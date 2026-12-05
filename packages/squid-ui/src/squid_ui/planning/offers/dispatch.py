@@ -12,7 +12,10 @@ from squid_ui.authoring.presentations import (
 )
 from squid_ui.native import NativeValue
 from squid_ui.planning.composition import (
+    ConstraintViolation,
+    OfferDiscovery,
     PlanningContext,
+    RealizationOffer,
     SemanticOccurrence,
 )
 from squid_ui.planning.interaction_semantics import DisclosureToggle, ItemBack, ItemSummary, NavigationChoice
@@ -49,6 +52,7 @@ from squid_ui.planning.offers.interactions import (
     _navigation_offers,
 )
 from squid_ui.planning.offers.policy import OfferPolicy, Offers, OfferScope
+from squid_ui.planning.realizations import EntityRealization, Realization, SelectRealization
 from squid_ui.planning.semantic_index import (
     FieldPart,
     ItemBranch,
@@ -65,7 +69,34 @@ def semantic_offers[RenderTargetT, ContextT](
     Ancestors decide how much text the occurrence may use and whether it may be shortened or spill.
     The planner then chooses among the offers. An empty tuple means the occurrence has no visible
     form on this target; an `OfferDiscovery` also explains why some forms are unsupported.
+    Menus that break a rule every target shares, such as a minimum above their option count,
+    carry the problem as a rejection, so backends check only their native limits.
     """
+    offers = _dispatch(occurrence, context, policy)
+    domain = offers.offers if isinstance(offers, OfferDiscovery) else offers
+    checked = tuple(_reject_malformed_control(offer) for offer in domain)
+    return replace(offers, offers=checked) if isinstance(offers, OfferDiscovery) else checked
+
+
+def _reject_malformed_control[RenderTargetT, ContextT](
+    offer: RealizationOffer[RenderTargetT, ContextT, Realization],
+) -> RealizationOffer[RenderTargetT, ContextT, Realization]:
+    match offer.payload:
+        case SelectRealization(node=node) | EntityRealization(node=node):
+            problems = node.problems()
+        case _:
+            return offer
+    if not problems:
+        return offer
+    identity = offer.occurrence.identity
+    return replace(
+        offer, rejections=(*offer.rejections, *(ConstraintViolation(identity, problem) for problem in problems))
+    )
+
+
+def _dispatch[RenderTargetT, ContextT](
+    occurrence: SemanticOccurrence[RenderTargetT, ContextT], context: PlanningContext, policy: OfferPolicy
+) -> Offers[RenderTargetT, ContextT]:
     context.work.consume()
     value = occurrence.graph.units[occurrence.reference].value
     scope = OfferScope.for_occurrence(occurrence, context, policy)

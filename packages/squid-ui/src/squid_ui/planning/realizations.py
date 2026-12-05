@@ -16,7 +16,6 @@ from squid_ui.authoring.presentations import (
 )
 from squid_ui.content.assets import Asset
 from squid_ui.content.emoji import Emoji
-from squid_ui.interactions import ActionMode
 from squid_ui.native import NativeRealization
 from squid_ui.palette import ActionStyle, Color
 from squid_ui.planning import controls
@@ -193,12 +192,9 @@ class DownloadRealization:
 @dataclass(frozen=True, slots=True)
 class ControlRealization:
     label: str
-    action: str | None = None
-    route: str | None = None
-    url: str | None = None
+    destination: controls.Destination
     style: ActionStyle = ActionStyle.SECONDARY
     disabled: bool = False
-    mode: ActionMode = ActionMode.EXCLUSIVE
     emoji: Emoji | None = None
     current: bool | None = None
 
@@ -217,7 +213,7 @@ class ActionsRealization:
 
 @dataclass(frozen=True, slots=True)
 class SelectRealization:
-    node: controls.Select | controls.RoutedSelect
+    node: controls.Select
     navigation: bool = False
     summaries: tuple[ReferencedText, ...] | None = None
 

@@ -15,6 +15,7 @@ from squid_ui.ext.discord.planning.composition_discord import (
     button_violations,
     constrain_offers,
     discord_text,
+    resolve_button,
     resolve_select,
     select_violations,
 )
@@ -362,24 +363,7 @@ class ClassicCompositionRules[RenderTargetT, ContextT]:
                         row.append(premium)
                 case ControlRealization() as control:
                     violations.extend(button_violations(control, self.limits.components, identity))
-                    button = (
-                        scene.Button(
-                            control.label,
-                            control.action,
-                            control.style,
-                            emoji=control.emoji,
-                            disabled=control.disabled,
-                            mode=control.mode,
-                        )
-                        if control.action is not None
-                        else scene.RoutedButton(
-                            control.label, control.route, control.style, emoji=control.emoji, disabled=control.disabled
-                        )
-                        if control.route is not None
-                        else scene.Link(
-                            control.label or None, control.url or "", emoji=control.emoji, disabled=control.disabled
-                        )
-                    )
+                    button = resolve_button(control)
                     if row is None:
                         rows.append(scene.ClassicRow((button,)))
                     else:

@@ -13,7 +13,6 @@ from squid_ui.planning import controls
 from squid_ui.planning.composition import (
     CandidateComposition,
     CandidateViolation,
-    ConstraintViolation,
     Evaluation,
     OccurrenceId,
     OfferDiscovery,
@@ -150,26 +149,18 @@ class HtmlCompositionRules[RenderTargetT, ContextT]:
                     )
                     if control.current:
                         attributes += (scene.HtmlAttribute(scene.HtmlAttributeName.ARIA_CURRENT, "page"),)
+                    action, route, url = _references(control.destination)
                     return (
                         scene.HtmlElement(
-                            scene.HtmlTag.A if control.url is not None else scene.HtmlTag.BUTTON,
+                            scene.HtmlTag.A if url is not None else scene.HtmlTag.BUTTON,
                             (scene.HtmlText(control.label),),
                             attributes=attributes,
-                            action=scene.HtmlActionRef(control.action, control.mode)
-                            if control.action is not None
-                            else None,
-                            route=scene.HtmlRouteRef(control.route) if control.route is not None else None,
-                            url=scene.HtmlUrlRef(control.url) if control.url is not None else None,
+                            action=action,
+                            route=route,
+                            url=url,
                         ),
                     )
                 case EntityRealization(node=control, choices=choices):
-                    identity = part.offer.occurrence.identity
-                    if not 0 <= control.min_values <= control.max_values or control.max_values < 1:
-                        violations.append(ConstraintViolation(identity, "entity select cardinality"))
-                    if len(control.default_values) > control.max_values:
-                        violations.append(ConstraintViolation(identity, "entity select default count"))
-                    if any(not control.entity_type.supports(value.kind) for value in control.default_values):
-                        violations.append(ConstraintViolation(identity, "entity select default kind"))
                     metadata = (
                         scene.HtmlAttribute(scene.HtmlAttributeName.NAME, control.action),
                         scene.HtmlAttribute(scene.HtmlAttributeName.ENTITY_TYPE, control.entity_type.value),
@@ -243,8 +234,9 @@ class HtmlCompositionRules[RenderTargetT, ContextT]:
                         if summaries is not None
                         else ()
                     )
-                    if not 0 <= control.min_values <= control.max_values <= len(control.options):
-                        violations.append(ConstraintViolation(part.offer.occurrence.identity, "select cardinality"))
+                    destination = control.destination
+                    name = destination.key if isinstance(destination, controls.Action) else destination.route_id
+                    action, route, _ = _references(destination)
                     texts.extend(option.label for option in control.options)
                     options = tuple(
                         scene.HtmlElement(
@@ -272,10 +264,7 @@ class HtmlCompositionRules[RenderTargetT, ContextT]:
                             scene.HtmlTag.SELECT,
                             options,
                             attributes=(
-                                scene.HtmlAttribute(
-                                    scene.HtmlAttributeName.NAME,
-                                    control.action if isinstance(control, controls.Select) else control.route_id,
-                                ),
+                                scene.HtmlAttribute(scene.HtmlAttributeName.NAME, name),
                                 *(
                                     (scene.HtmlAttribute(scene.HtmlAttributeName.MULTIPLE, value=True),)
                                     if control.max_values > 1
@@ -288,21 +277,11 @@ class HtmlCompositionRules[RenderTargetT, ContextT]:
                                 ),
                                 scene.HtmlAttribute(scene.HtmlAttributeName.SELECTION_MIN, control.min_values),
                                 scene.HtmlAttribute(scene.HtmlAttributeName.SELECTION_MAX, control.max_values),
-                                scene.HtmlAttribute(
-                                    scene.HtmlAttributeName.ARIA_LABEL,
-                                    control.placeholder
-                                    or (control.action if isinstance(control, controls.Select) else control.route_id),
-                                ),
+                                scene.HtmlAttribute(scene.HtmlAttributeName.ARIA_LABEL, control.placeholder or name),
                             ),
-                            action=scene.HtmlActionRef(control.action, control.mode)
-                            if isinstance(control, controls.Select)
-                            else None,
-                            route=scene.HtmlRouteRef(control.route_id)
-                            if isinstance(control, controls.RoutedSelect)
-                            else None,
-                            form=scene.HtmlFormRef(control.action, control.action)
-                            if isinstance(control, controls.Select)
-                            else None,
+                            action=action,
+                            route=route,
+                            form=scene.HtmlFormRef(name, name) if action is not None else None,
                         ),
                     )
                     result += tuple(node for child in part.children for node in visit(child))
@@ -600,3 +579,16 @@ class HtmlCompositionRules[RenderTargetT, ContextT]:
         ):
             message = "built HTML composition disagrees with evaluation"
             raise DrawInvariantError(message)
+
+
+def _references(
+    destination: controls.Destination,
+) -> tuple[scene.HtmlActionRef | None, scene.HtmlRouteRef | None, scene.HtmlUrlRef | None]:
+    """The one scene reference an element carries for its destination."""
+    match destination:
+        case controls.Action(key, mode):
+            return scene.HtmlActionRef(key, mode), None, None
+        case controls.Route(route_id):
+            return None, scene.HtmlRouteRef(route_id), None
+        case controls.Url(url):
+            return None, None, scene.HtmlUrlRef(url)

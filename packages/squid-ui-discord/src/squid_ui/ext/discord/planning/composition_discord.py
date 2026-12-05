@@ -31,17 +31,13 @@ from squid_ui.planning.realizations import (
 
 
 def select_violations(
-    node: scene.Select
-    | scene.RoutedSelect
-    | scene.EntitySelect
-    | controls.Select
-    | controls.RoutedSelect
-    | controls.EntitySelect,
+    node: scene.Select | scene.RoutedSelect | scene.EntitySelect,
     component: ComponentLimits,
     occurrence: OccurrenceId,
     *,
     paged: bool = False,
 ) -> tuple[CandidateViolation, ...]:
+    """Discord's native limits for one menu; core offers already reject malformed menus."""
     errors: list[CandidateViolation] = []
 
     def check(identity: OccurrenceId, name: str, used: int, capacity: int) -> None:
@@ -50,16 +46,10 @@ def select_violations(
 
     check(occurrence, "select.placeholder", len(node.placeholder or ""), component.select_placeholder)
     # Mounted controls encode their local binding key when wired to a message.
-    if isinstance(node, scene.RoutedSelect | controls.RoutedSelect):
+    if isinstance(node, scene.RoutedSelect):
         check(occurrence, "select.id", len(node.route_id), component.custom_id)
-    if isinstance(node, scene.EntitySelect | controls.EntitySelect):
+    if isinstance(node, scene.EntitySelect):
         check(occurrence, "select.max_values", node.max_values, component.select_options)
-        if not 0 <= node.min_values <= node.max_values or node.max_values < 1:
-            errors.append(ConstraintViolation(occurrence, "entity select cardinality"))
-        if len(node.default_values) > node.max_values:
-            errors.append(ConstraintViolation(occurrence, "entity select default count"))
-        if any(not node.entity_type.supports(value.kind) for value in node.default_values):
-            errors.append(ConstraintViolation(occurrence, "entity select default kind"))
         if any(
             value
             in (
@@ -74,14 +64,8 @@ def select_violations(
         return tuple(errors)
     if not paged or component.select_options == 0:
         check(occurrence, "select.options", len(node.options), component.select_options)
-    if not node.options:
-        errors.append(ConstraintViolation(occurrence, "select needs an option"))
-    if not 0 <= node.min_values <= node.max_values <= len(node.options):
-        errors.append(ConstraintViolation(occurrence, "select cardinality"))
     for index, option in enumerate(node.options):
         identity = OccurrenceId((*occurrence.path, "@option", str(index)))
-        if not option.label or not option.value:
-            errors.append(ConstraintViolation(identity, "select option needs a label and a value"))
         check(identity, "select.option.label", len(option.label), component.option_label)
         check(identity, "select.option.value", len(option.value), component.option_value)
         check(identity, "select.option.description", len(option.description or ""), component.option_description)
@@ -91,12 +75,14 @@ def select_violations(
 def button_violations(
     control: ControlRealization, component: ComponentLimits, occurrence: OccurrenceId
 ) -> tuple[CandidateViolation, ...]:
+    url = control.destination.url if isinstance(control.destination, controls.Url) else ""
+    route = control.destination.route_id if isinstance(control.destination, controls.Route) else ""
     errors: list[CandidateViolation] = [
         LocalCapacityExceeded(occurrence, name, used, capacity)
         for name, used, capacity in (
             ("button.label", len(control.label), component.button_label),
-            ("button.url", len(control.url or ""), component.link_url),
-            ("button.id", len(control.route or ""), component.custom_id),
+            ("button.url", len(url), component.link_url),
+            ("button.id", len(route), component.custom_id),
             ("row.buttons", 1, component.row_buttons),
         )
         if used > capacity
@@ -120,7 +106,7 @@ def constrain_offers[R, C](
             case ControlRealization() if offer.fragments is None:
                 errors = button_violations(payload, component, identity)
             case EntityRealization(node=node) if offer.fragments is None:
-                errors = select_violations(node, component, identity)
+                errors = select_violations(resolve_select(node), component, identity)
             case SelectRealization(node=node):
                 # Shared select offers preserve each option across all cuts.
                 # A native extension can supply its own fragment constructor.
@@ -129,7 +115,7 @@ def constrain_offers[R, C](
                 paged = offer.region is not None and offer.region.max_units is not None
                 if offer.fragments is None or (paged and not custom) or component.select_options == 0:
                     context.work.consume(len(node.options))
-                    errors = select_violations(node, component, identity, paged=paged)
+                    errors = select_violations(resolve_select(node), component, identity, paged=paged)
             case ImageRealization() | ThumbnailRealization() | GalleryRealization() if v2 is not None and (
                 offer.fragments is None
                 or (isinstance(payload, GalleryRealization) and offer.fragments.payload == payload.fragment)
@@ -179,7 +165,7 @@ def discord_time_prefix(payload: TimeRealization, escape: Callable[[str], str] |
 
 
 def resolve_select(
-    node: controls.Select | controls.RoutedSelect | controls.EntitySelect,
+    node: controls.Select | controls.EntitySelect,
 ) -> scene.Select | scene.RoutedSelect | scene.EntitySelect:
     """Draw a portable resolved choice using Discord's scene vocabulary."""
     if isinstance(node, controls.EntitySelect):
@@ -197,10 +183,25 @@ def resolve_select(
     options = tuple(
         scene.Option(item.label, item.value, item.description, item.default, item.emoji) for item in node.options
     )
-    if isinstance(node, controls.RoutedSelect):
-        return scene.RoutedSelect(
-            options, node.route_id, node.placeholder, node.min_values, node.max_values, node.disabled
-        )
-    return scene.Select(
-        options, node.action, node.placeholder, node.min_values, node.max_values, node.disabled, node.mode
-    )
+    match node.destination:
+        case controls.Route(route_id):
+            return scene.RoutedSelect(
+                options, route_id, node.placeholder, node.min_values, node.max_values, node.disabled
+            )
+        case controls.Action(key, mode):
+            return scene.Select(options, key, node.placeholder, node.min_values, node.max_values, node.disabled, mode)
+
+
+def resolve_button(control: ControlRealization) -> scene.Button | scene.RoutedButton | scene.Link:
+    """Draw a portable resolved button using Discord's scene vocabulary."""
+    match control.destination:
+        case controls.Action(key, mode):
+            return scene.Button(
+                control.label, key, control.style, emoji=control.emoji, disabled=control.disabled, mode=mode
+            )
+        case controls.Route(route_id):
+            return scene.RoutedButton(
+                control.label, route_id, control.style, emoji=control.emoji, disabled=control.disabled
+            )
+        case controls.Url(url):
+            return scene.Link(control.label or None, url, emoji=control.emoji, disabled=control.disabled)

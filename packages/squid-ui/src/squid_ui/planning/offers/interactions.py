@@ -86,7 +86,7 @@ def _item_back_offers[RenderTargetT, ContextT](
         RealizationOffer[RenderTargetT, ContextT, Realization](
             occurrence,
             "item-back",
-            ControlRealization(label, action=key),
+            ControlRealization(label, controls.Action(key)),
             interaction=True,
             binding=ActionBinding(
                 key, CloseItem(ItemCommit(value.items.opened, value.items.key, context.presentation))
@@ -173,7 +173,9 @@ def _items_offers[RenderTargetT, ContextT](
             nodes += (tree.literal(" — "), *resolve_text(item.summary, context.localization).nodes)
         summaries.append(ReferencedText(SemanticRef((*ref.keys, "@summary")), nodes))
         item_options.append(controls.Option("".join(tree.plain(node) for node in label), item.key))
-    payload = SelectRealization(controls.Select(tuple(item_options), key, "Choose an item"), summaries=tuple(summaries))
+    payload = SelectRealization(
+        controls.Select(tuple(item_options), controls.Action(key), "Choose an item"), summaries=tuple(summaries)
+    )
     cursor_key = f"{value.key}.items"
     return (
         RealizationOffer[RenderTargetT, ContextT, Realization](
@@ -210,7 +212,7 @@ def _disclosure_toggle_offers[RenderTargetT, ContextT](
         RealizationOffer[RenderTargetT, ContextT, Realization](
             occurrence,
             "disclosure-toggle",
-            ControlRealization(label, action=key),
+            ControlRealization(label, controls.Action(key)),
             interaction=True,
             binding=ActionBinding(key, ToggleDetails(details, open_, context.presentation)),
         ),
@@ -260,7 +262,7 @@ def _navigation_choice_offers[RenderTargetT, ContextT](
             "destination",
             ControlRealization(
                 label,
-                action=key,
+                controls.Action(key),
                 style=ActionStyle.PRIMARY if option.key == current else ActionStyle.SECONDARY,
                 current=option.key == current,
             ),
@@ -321,7 +323,7 @@ def _navigation_offers[RenderTargetT, ContextT](
                 )
                 for _, option in available
             ),
-            key,
+            controls.Action(key),
         ),
         navigation=True,
     )
@@ -432,7 +434,9 @@ def _choice_rows_offers[RenderTargetT, ContextT](
                 occurrence,
                 "choices.select",
                 SelectRealization(
-                    controls.Select(options, action, min_values=value.minimum, max_values=value.maximum),
+                    controls.Select(
+                        options, controls.Action(action), min_values=value.minimum, max_values=value.maximum
+                    ),
                     summaries=summaries,
                 ),
                 preference=1,
@@ -447,7 +451,7 @@ def _choice_rows_offers[RenderTargetT, ContextT](
 
     def fragment(start: int, end: int) -> Realization:
         return SelectRealization(
-            controls.Select(options[start:end], action, min_values=value.minimum),
+            controls.Select(options[start:end], controls.Action(action), min_values=value.minimum),
             summaries=summaries[boundaries[start] : boundaries[end]],
         )
 
@@ -519,7 +523,7 @@ def _entity_picker_offers[RenderTargetT, ContextT](
     fallback = RealizationOffer[RenderTargetT, ContextT, Realization](
         occurrence,
         "entity-choices",
-        SelectRealization(controls.Select(options, key, placeholder, value.minimum, value.maximum)),
+        SelectRealization(controls.Select(options, controls.Action(key), placeholder, value.minimum, value.maximum)),
         preference=1,
         interaction=True,
         binding=ActionBinding(
@@ -557,14 +561,16 @@ def _choices_offers[RenderTargetT, ContextT](
     )
     if isinstance(value, sem.RoutedChoices):
         payload = SelectRealization(
-            controls.RoutedSelect(
-                options, value.route_id, placeholder, value.minimum, value.maximum, not value.available
+            controls.Select(
+                options, controls.Route(value.route_id), placeholder, value.minimum, value.maximum, not value.available
             )
         )
         binding = None
     else:
         payload = SelectRealization(
-            controls.Select(options, key, placeholder, min_values=value.minimum, max_values=value.maximum)
+            controls.Select(
+                options, controls.Action(key), placeholder, min_values=value.minimum, max_values=value.maximum
+            )
         )
         binding = ActionBinding(
             key,
@@ -614,7 +620,7 @@ def _action_control_offers[RenderTargetT, ContextT](
             label += ": " + "".join(tree.plain(node) for node in resolve_text(state_label, context.localization).nodes)
             payload = ControlRealization(
                 label,
-                action=key,
+                controls.Action(key),
                 style=controls.button_style(value.tone, sem.Emphasis.NORMAL),
                 disabled=not value.available,
             )
@@ -622,10 +628,9 @@ def _action_control_offers[RenderTargetT, ContextT](
         case sem.Action():
             payload = ControlRealization(
                 label,
-                action=key,
+                controls.Action(key, value.mode),
                 style=controls.button_style(value.tone, value.emphasis),
                 disabled=not value.available,
-                mode=value.mode,
             )
             binding = ActionBinding(
                 key,
@@ -651,17 +656,17 @@ def _action_control_offers[RenderTargetT, ContextT](
                 label=value.label,
             )
             payload = ControlRealization(
-                label, action=key, style=controls.button_style(value.tone, value.emphasis), mode=value.mode
+                label, controls.Action(key, value.mode), style=controls.button_style(value.tone, value.emphasis)
             )
         case sem.RoutedAction():
             payload = ControlRealization(
                 label,
-                route=value.route_id,
+                controls.Route(value.route_id),
                 style=controls.button_style(value.tone, value.emphasis),
                 disabled=not value.available,
             )
         case sem.Link():
-            payload = ControlRealization(label, url=value.url)
+            payload = ControlRealization(label, controls.Url(value.url))
     return (
         RealizationOffer[RenderTargetT, ContextT, Realization](
             occurrence, "button", payload, interaction=True, binding=binding, form=form

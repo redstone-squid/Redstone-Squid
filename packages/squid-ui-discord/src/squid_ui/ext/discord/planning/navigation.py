@@ -55,10 +55,9 @@ def navigation_candidate[RenderTargetT, ContextT](
         case primitive.Button():
             payload = ControlRealization(
                 label(node.label) or "",
-                action=node.key,
+                controls.Action(node.key, node.mode),
                 style=node.style,
                 disabled=node.disabled,
-                mode=node.mode,
                 emoji=node.emoji,
             )
             binding = ActionBinding(
@@ -75,7 +74,7 @@ def navigation_candidate[RenderTargetT, ContextT](
         case primitive.RoutedButton():
             payload = ControlRealization(
                 label(node.label) or "",
-                route=node.route_id,
+                controls.Route(node.route_id),
                 style=node.style,
                 disabled=node.disabled,
                 emoji=node.emoji,
@@ -84,7 +83,7 @@ def navigation_candidate[RenderTargetT, ContextT](
             payload = PremiumRealization(node.sku_id)
         case primitive.LinkButton():
             payload = ControlRealization(
-                label(node.label) or "", url=node.url, disabled=node.disabled, emoji=node.emoji
+                label(node.label) or "", controls.Url(node.url), disabled=node.disabled, emoji=node.emoji
             )
         case primitive.SelectMenu() | primitive.RoutedSelect():
             options = tuple(
@@ -101,19 +100,23 @@ def navigation_candidate[RenderTargetT, ContextT](
                 payload = SelectRealization(
                     controls.Select(
                         options,
-                        node.key,
+                        controls.Action(node.key, node.mode),
                         label(node.placeholder),
                         node.min_values,
                         node.max_values,
                         node.disabled,
-                        node.mode,
                     )
                 )
                 binding = ActionBinding(node.key, node.on_select, node.mode, routes=node.routes)
             else:
                 payload = SelectRealization(
-                    controls.RoutedSelect(
-                        options, node.route_id, label(node.placeholder), node.min_values, node.max_values, node.disabled
+                    controls.Select(
+                        options,
+                        controls.Route(node.route_id),
+                        label(node.placeholder),
+                        node.min_values,
+                        node.max_values,
+                        node.disabled,
                     )
                 )
         case primitive.EntitySelect():

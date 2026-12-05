@@ -805,7 +805,7 @@ def container_offers[RenderTargetT, ContextT](
             grouped = RealizationOffer[RenderTargetT, ContextT, Realization](
                 occurrence,
                 "actions.grouped",
-                SelectRealization(controls.Select(options, key)),
+                SelectRealization(controls.Select(options, controls.Action(key))),
                 children=tuple(child for child in children if child.graph.units[child.reference].value not in eligible),
                 interaction=True,
                 binding=ActionBinding(key, RouteSelection(routes), ActionMode.EXCLUSIVE, routes=routes),
@@ -824,7 +824,7 @@ def container_offers[RenderTargetT, ContextT](
                 if len(eligible) > select_limit and len(eligible) != len(value.items):
                     return (container,)
                 if len(eligible) == len(value.items):
-                    payload = SelectRealization(controls.Select(options, key))
+                    payload = SelectRealization(controls.Select(options, controls.Action(key)))
                     grouped = replace(
                         grouped,
                         fragments=FragmentContract(

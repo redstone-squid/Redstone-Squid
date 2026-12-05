@@ -16,7 +16,7 @@ from squid_ui.authoring.presentations import (
 from squid_ui.authoring.semantic import Document, DocumentLike
 from squid_ui.content.text import TextLike, resolve_text
 from squid_ui.factories.containers import context as contextual
-from squid_ui.interactions import ActionBinding, ActionMode
+from squid_ui.interactions import ActionBinding
 from squid_ui.interactions.forms import FormBinding
 from squid_ui.layout import Known, LayoutContext
 from squid_ui.native import NativeValue
@@ -145,11 +145,9 @@ def navigation_candidate[R, C](
         label = "".join(tree.plain(part) for part in resolve_text(node.label, context.localization).nodes)
         payload = ControlRealization(
             label,
-            action=node.key if isinstance(node, sem.Action) else None,
-            route=node.route_id if isinstance(node, sem.RoutedAction) else None,
+            controls.Action(node.key, node.mode) if isinstance(node, sem.Action) else controls.Route(node.route_id),
             style=controls.button_style(node.tone, node.emphasis),
             disabled=not node.available,
-            mode=node.mode if isinstance(node, sem.Action) else ActionMode.EXCLUSIVE,
         )
         if isinstance(node, sem.Action):
             binding = ActionBinding(
@@ -168,9 +166,8 @@ def navigation_candidate[R, C](
         )
         payload = ControlRealization(
             "".join(tree.plain(part) for part in resolve_text(node.label, context.localization).nodes),
-            action=node.key,
+            controls.Action(node.key, node.mode),
             style=controls.button_style(node.tone, node.emphasis),
-            mode=node.mode,
         )
         binding = ActionBinding(
             node.key,
@@ -195,9 +192,13 @@ def navigation_candidate[R, C](
             else None
         )
         payload = SelectRealization(
-            controls.RoutedSelect(options, node.route_id, placeholder, node.minimum, node.maximum, not node.available)
+            controls.Select(
+                options, controls.Route(node.route_id), placeholder, node.minimum, node.maximum, not node.available
+            )
             if isinstance(node, sem.RoutedChoices)
-            else controls.Select(options, node.key, placeholder, min_values=node.minimum, max_values=node.maximum),
+            else controls.Select(
+                options, controls.Action(node.key), placeholder, min_values=node.minimum, max_values=node.maximum
+            ),
             navigation=True,
         )
         if isinstance(node, sem.Choices):

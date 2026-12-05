@@ -196,11 +196,7 @@ class SlackCompositionRules[RenderTargetT, ContextT, BodyT: scene.SlackBody]:
                             (
                                 scene.SlackButton(
                                     scene.SlackText(control.label, scene.SlackTextKind.PLAIN, emoji=False),
-                                    action=scene.SlackActionRef(control.action, control.mode)
-                                    if control.action is not None
-                                    else None,
-                                    route=scene.SlackRouteRef(control.route) if control.route is not None else None,
-                                    url=control.url,
+                                    *_references(control.destination),
                                     style=style,
                                 ),
                             )
@@ -224,8 +220,6 @@ class SlackCompositionRules[RenderTargetT, ContextT, BodyT: scene.SlackBody]:
                         )
                     if not set(control.conversation_types) <= supported_conversations:
                         violations.append(UnsupportedCapability(identity, "Slack conversation family"))
-                    if any(not control.entity_type.supports(value.kind) for value in control.default_values):
-                        violations.append(ConstraintViolation(identity, "entity select default kind"))
                     selector = scene.SlackSelect(
                         action=scene.SlackActionRef(control.action, control.mode),
                         kind=scene.SlackSelectKind.CONVERSATIONS
@@ -265,13 +259,10 @@ class SlackCompositionRules[RenderTargetT, ContextT, BodyT: scene.SlackBody]:
                         )
                         for option in control.options
                     )
+                    action, route, _ = _references(control.destination)
                     selector = scene.SlackSelect(
-                        action=scene.SlackActionRef(control.action, control.mode)
-                        if isinstance(control, controls.Select)
-                        else None,
-                        route=scene.SlackRouteRef(control.route_id)
-                        if isinstance(control, controls.RoutedSelect)
-                        else None,
+                        action=action,
+                        route=route,
                         placeholder=scene.SlackText(control.placeholder, scene.SlackTextKind.PLAIN, emoji=False)
                         if control.placeholder
                         else None,
@@ -575,3 +566,16 @@ def _attributed(identity: OccurrenceId, problems: list[Problem]) -> list[Candida
         else ConstraintViolation(identity, problem.message)
         for problem in problems
     ]
+
+
+def _references(
+    destination: controls.Destination,
+) -> tuple[scene.SlackActionRef | None, scene.SlackRouteRef | None, str | None]:
+    """A Slack element's action, route, and URL fields for its destination; only one is set."""
+    match destination:
+        case controls.Action(key, mode):
+            return scene.SlackActionRef(key, mode), None, None
+        case controls.Route(route_id):
+            return None, scene.SlackRouteRef(route_id), None
+        case controls.Url(url):
+            return None, None, url
