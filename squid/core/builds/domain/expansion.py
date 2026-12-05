@@ -13,12 +13,6 @@ from pydantic_core import PydanticCustomError
 
 _INVALID_VALUE = "value_error"
 
-EXPANDABLE = "expandable"
-INFINITELY_EXPANDABLE = "infinitely_expandable"
-FINITELY_EXPANDABLE = "finitely_expandable"
-EXPANSION_TAGS = frozenset({EXPANDABLE, INFINITELY_EXPANDABLE, FINITELY_EXPANDABLE})
-TILEABLE_TAGS = frozenset({"tileable", "full_tileable", "semi_tileable"})
-
 SourceText = Annotated[str, Field(min_length=1, max_length=10_000)]
 PositiveInteger = Annotated[int, Field(strict=True, ge=1)]
 

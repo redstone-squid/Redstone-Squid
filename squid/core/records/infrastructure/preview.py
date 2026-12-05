@@ -14,6 +14,7 @@ from squid.core.builds.application.editing import BuildEditPatch
 from squid.core.builds.domain import UnresolvedTags
 from squid.core.builds.domain.compatibility import CompatibilityChoice
 from squid.core.builds.domain.expansion import DoorParameterization
+from squid.core.builds.domain.tags import RESTRICTION_FIELD_BY_TYPE
 from squid.core.builds.history_models import BuildHistorySnapshot
 from squid.core.builds.models import Build, BuildCompatibleVersion, Door, Extender
 from squid.core.records.application.computation.snapshots import RecordSnapshot
@@ -258,12 +259,6 @@ def _historical_build(
         if definition.semantic_kind == "pattern":
             build.patterns.append(definition.display_name)
         elif definition.semantic_kind == "restriction":
-            fields = {
-                "wiring-placement": "wiring_placement_restrictions",
-                "component": "component_restrictions",
-                "animated": "animated_restrictions",
-            }
-            getattr(build, fields.get(definition.restriction_type or "", "miscellaneous_restrictions")).append(
-                definition.display_name
-            )
+            field_name = RESTRICTION_FIELD_BY_TYPE.get(definition.restriction_type or "", "miscellaneous_restrictions")
+            getattr(build, field_name).append(definition.display_name)
     return build, tuple(TimingVariant(tuple(row.get(method) for method in methods)) for row in variants or ())

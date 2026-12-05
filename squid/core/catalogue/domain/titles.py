@@ -15,6 +15,15 @@ from typing import Final, NotRequired, TypedDict
 from squid.core.catalogue.domain.title_terms import TITLE_TERMS
 from squid.core.errors import ValidationError
 from squid.core.i18n import tr
+from squid.core.tags.domain.keys import (
+    EXPANDABLE,
+    EXPANSION_TAGS,
+    FINITELY_EXPANDABLE,
+    FLOOR_HIPSTERS,
+    INFINITELY_EXPANDABLE,
+    REGULAR,
+    TRAPDOOR_TAGS,
+)
 from squid_i18n import current_localization
 
 
@@ -40,7 +49,6 @@ class TitleDiagnosticCode(StrEnum):
 
     UNKNOWN_TERM = "unknown_term"
     DUPLICATE_TERM = "duplicate_term"
-    DUPLICATE_ALIAS = "duplicate_alias"
     AMBIGUOUS_TRAPDOOR = "ambiguous_trapdoor"
 
 
@@ -58,6 +66,8 @@ class TitleToken:
 
     `source_value` defaults to `value`; it differs when rendering replaces the
     original text, such as an orientation replaced by a trapdoor placement.
+    The tag fields are set when the term came from a tag; storage keeps only
+    the ID and translations.
     """
 
     value: str
@@ -66,6 +76,7 @@ class TitleToken:
     source_value: str = ""
     tag_id: int | None = None
     translations: tuple[tuple[str, str], ...] = ()
+    tag_key: str | None = None
 
     def __post_init__(self) -> None:
         if not self.value.strip():
@@ -157,24 +168,19 @@ def criterion_term(criterion: str) -> str:
     return "Speed-Size Frontier" if criterion == "frontier" else criterion.replace("_", " ").title()
 
 
-_TAG_SECTIONS = {
-    "pattern": TitleSection.TYPE,
-    "wiring-placement": TitleSection.WIRING,
-    "animated": TitleSection.ANIMATED,
-    "component": TitleSection.COMPONENT,
-    "miscellaneous": TitleSection.MISCELLANEOUS,
-}
-
-
 @dataclass(frozen=True, slots=True)
 class TitleTag:
-    """A tag's wording and precedence within a title section."""
+    """A tag as a title term: its wording, identity, and precedence within its section."""
 
-    role: str
     name: str
     id: int
+    key: str
     rank: int | None = None
     translations: tuple[tuple[str, str], ...] = ()
+
+
+type TitleTerm = TitleTag | str
+"""A resolved tag, or a name that matched no tag and is shown as written."""
 
 
 class StoredTitleTerm(TypedDict):
@@ -185,7 +191,11 @@ class StoredTitleTerm(TypedDict):
 
 
 _SUBTITLE_SECTIONS = {TitleSection.COMPONENT, TitleSection.MISCELLANEOUS, TitleSection.ELIGIBILITY}
-EXPANSION_TERMS = ("Infinitely Expandable", "Finitely Expandable", "Expandable")
+_EXPANSION_NAMES = {
+    INFINITELY_EXPANDABLE: "Infinitely Expandable",
+    FINITELY_EXPANDABLE: "Finitely Expandable",
+    EXPANDABLE: "Expandable",
+}
 OPENING_FORMULAS_NOTE = "see opening formulas"
 
 
@@ -329,17 +339,20 @@ class FormattedTitle:
 
 @dataclass(frozen=True, slots=True)
 class DoorCategory:
-    """Facts used by the piston-door title grammar."""
+    """Facts used by the piston-door title grammar.
 
-    wiring_restrictions: tuple[str, ...]
-    animated_restrictions: tuple[str, ...]
+    `expansion` is the stable key of the door's expansion tag, which may be inferred rather than
+    assigned.
+    """
+
+    wiring_restrictions: tuple[TitleTerm, ...]
+    animated_restrictions: tuple[TitleTerm, ...]
     size: str
-    types: tuple[str, ...]
+    types: tuple[TitleTerm, ...]
     orientation: str
-    component_restrictions: tuple[str, ...] = ()
-    miscellaneous_restrictions: tuple[str, ...] = ()
+    component_restrictions: tuple[TitleTerm, ...] = ()
+    miscellaneous_restrictions: tuple[TitleTerm, ...] = ()
     trapdoor_placement: TrapdoorPlacement | None = None
-    tags: tuple[TitleTag, ...] = ()
     expansion: str | None = None
     expansion_note: str | None = None
     record_opening: bool = False
@@ -349,13 +362,12 @@ class DoorCategory:
 class ExtenderCategory:
     """Facts used by the piston-extender title grammar."""
 
-    wiring_restrictions: tuple[str, ...]
+    wiring_restrictions: tuple[TitleTerm, ...]
     orientation: str
     length: int | None
-    types: tuple[str, ...]
-    component_restrictions: tuple[str, ...] = ()
-    miscellaneous_restrictions: tuple[str, ...] = ()
-    tags: tuple[TitleTag, ...] = ()
+    types: tuple[TitleTerm, ...]
+    component_restrictions: tuple[TitleTerm, ...] = ()
+    miscellaneous_restrictions: tuple[TitleTerm, ...] = ()
 
     def __post_init__(self) -> None:
         if self.length is not None and self.length <= 0:
@@ -363,10 +375,7 @@ class ExtenderCategory:
             raise ValidationError(msg)
 
 
-_ORIENTATIONS = {"skydoor", "door", "trapdoor", "upward", "downward", "horizontal"}
-_ALIASES: Final = {"vault": "dual funnel"}
-# The community names floor hipster doors by the hipster alone: "3x3 Hipster", not "Full Floor Hipster 3x3 Door".
-_FLOOR_HIPSTERS: Final = {"full floor hipster": "Hipster", "semi floor hipster": "Semi Hipster"}
+_ORIENTATIONS: Final = {"skydoor", "door", "trapdoor", "upward", "downward", "horizontal"}
 
 
 class RulesTitleFormatter:
@@ -375,10 +384,11 @@ class RulesTitleFormatter:
     Within each section, ranked tags come first. Ties and unranked terms sort
     alphabetically. Unresolved terms remain visible and produce diagnostics. Duplicate
     terms within a section are rendered once; comparisons ignore case, repeated
-    whitespace, and hyphens.
+    whitespace, and hyphens. The Regular pattern is the default and never shown.
 
     Component and miscellaneous restrictions appear in the subtitle. Input
     spelling is otherwise preserved rather than converted to a canonical label.
+    Rules that single out particular tags recognize them by stable key.
     """
 
     def format_door(self, category: DoorCategory) -> FormattedTitle:
@@ -387,33 +397,30 @@ class RulesTitleFormatter:
         An explicit trapdoor placement replaces the orientation and removes
         trapdoor wiring terms. Without a placement, those terms remain and add
         an ambiguity diagnostic. A full or semi floor hipster replaces a `Door`
-        orientation with `Hipster` or `Semi Hipster`. The type `regular` is omitted.
+        orientation with `Hipster` or `Semi Hipster`.
         """
         diagnostics: list[TitleDiagnostic] = []
-        wiring = self._terms(category.wiring_restrictions, TitleSection.WIRING, category.tags, diagnostics)
+        wiring = self._terms(category.wiring_restrictions, TitleSection.WIRING, diagnostics)
         expansion = ()
         if category.expansion is not None:
-            term = next((token for token in wiring if _key(token.value) == _key(category.expansion)), None)
+            term = next((token for token in wiring if token.tag_key == category.expansion), None)
             expansion = (
                 replace(term, section=TitleSection.EXPANSION)
                 if term
-                else _fixed_token(category.expansion, TitleSection.EXPANSION),
+                else _fixed_token(_EXPANSION_NAMES[category.expansion], TitleSection.EXPANSION),
             )
-            wiring = tuple(token for token in wiring if _key(token.value) not in _EXPANSION_KEYS)
-        animated = self._terms(
-            category.animated_restrictions,
-            TitleSection.ANIMATED,
-            category.tags,
-            diagnostics,
-        )
-        types = self._terms(category.types, TitleSection.TYPE, category.tags, diagnostics, omit={"regular"})
+            wiring = tuple(token for token in wiring if token.tag_key not in EXPANSION_TAGS)
+        animated = self._terms(category.animated_restrictions, TitleSection.ANIMATED, diagnostics)
+        types = self._terms(category.types, TitleSection.TYPE, diagnostics)
         orientation = self._orientation(category, wiring, diagnostics)
         if category.trapdoor_placement is not None:
-            wiring = tuple(token for token in wiring if "trapdoor" not in _key(token.source_value))
-        hipster = next((token for token in wiring if _key(token.value) in _FLOOR_HIPSTERS), None)
-        if hipster is not None and _key(orientation.value) in {"door", "door*"}:
+            wiring = tuple(token for token in wiring if token.tag_key not in TRAPDOOR_TAGS)
+        hipster = next((token for token in wiring if token.tag_key in FLOOR_HIPSTERS), None)
+        if hipster is not None and hipster.tag_key is not None and _key(orientation.value) in {"door", "door*"}:
             wiring = tuple(token for token in wiring if token is not hipster)
-            orientation = replace(hipster, value=_FLOOR_HIPSTERS[_key(hipster.value)], section=TitleSection.ORIENTATION)
+            orientation = TitleToken(
+                FLOOR_HIPSTERS[hipster.tag_key], TitleSection.ORIENTATION, source_value=hipster.source_value
+            )
         size = (_fixed_token(category.size, TitleSection.SIZE),) if category.size else ()
         title_tokens = (
             *wiring,
@@ -424,7 +431,7 @@ class RulesTitleFormatter:
             orientation,
         )
         subtitle_tokens = self._subtitle(
-            category.component_restrictions, category.miscellaneous_restrictions, category.tags, diagnostics
+            category.component_restrictions, category.miscellaneous_restrictions, diagnostics
         )
         if category.expansion_note:
             subtitle_tokens += (_fixed_token(category.expansion_note, TitleSection.MISCELLANEOUS),)
@@ -436,14 +443,14 @@ class RulesTitleFormatter:
         qualifiers = tuple(
             replace(token, section=TitleSection.ELIGIBILITY)
             for token in category.title_tokens
-            if token.section is TitleSection.WIRING and _key(token.value) in _EXPANSION_KEYS
+            if token.section is TitleSection.WIRING and token.tag_key in EXPANSION_TAGS
         )
         return replace(
             category,
             title_tokens=tuple(
                 token
                 for token in category.title_tokens
-                if token.section is not TitleSection.WIRING or _key(token.value) not in _EXPANSION_KEYS
+                if token.section is not TitleSection.WIRING or token.tag_key not in EXPANSION_TAGS
             ),
             subtitle_tokens=(*qualifiers, *category.subtitle_tokens),
         )
@@ -451,9 +458,9 @@ class RulesTitleFormatter:
     def format_extender(self, category: ExtenderCategory) -> FormattedTitle:
         """Format wiring, orientation, length, and type before `Piston Extender`."""
         diagnostics: list[TitleDiagnostic] = []
-        wiring = self._terms(category.wiring_restrictions, TitleSection.WIRING, category.tags, diagnostics)
-        types = self._terms(category.types, TitleSection.TYPE, category.tags, diagnostics, omit={"regular"})
-        orientation = self._terms((category.orientation,), TitleSection.ORIENTATION, (), diagnostics)
+        wiring = self._terms(category.wiring_restrictions, TitleSection.WIRING, diagnostics)
+        types = self._terms(category.types, TitleSection.TYPE, diagnostics)
+        orientation = self._terms((category.orientation,), TitleSection.ORIENTATION, diagnostics)
         title_tokens = (
             *wiring,
             *orientation,
@@ -462,7 +469,7 @@ class RulesTitleFormatter:
             _fixed_token("Piston Extender", TitleSection.FIXED_NOUN),
         )
         subtitle_tokens = self._subtitle(
-            category.component_restrictions, category.miscellaneous_restrictions, category.tags, diagnostics
+            category.component_restrictions, category.miscellaneous_restrictions, diagnostics
         )
         return FormattedTitle(title_tokens, subtitle_tokens, tuple(diagnostics))
 
@@ -470,22 +477,21 @@ class RulesTitleFormatter:
         self,
         noun: str,
         *,
-        tags: tuple[TitleTag, ...] = (),
-        wiring: tuple[str, ...],
-        animated: tuple[str, ...],
-        patterns: tuple[str, ...],
-        components: tuple[str, ...],
-        miscellaneous: tuple[str, ...],
+        wiring: tuple[TitleTerm, ...],
+        animated: tuple[TitleTerm, ...],
+        patterns: tuple[TitleTerm, ...],
+        components: tuple[TitleTerm, ...],
+        miscellaneous: tuple[TitleTerm, ...],
     ) -> FormattedTitle:
         """Format a build category without a size or orientation grammar."""
         diagnostics: list[TitleDiagnostic] = []
         tokens = (
-            *self._terms(wiring, TitleSection.WIRING, tags, diagnostics),
-            *self._terms(animated, TitleSection.ANIMATED, tags, diagnostics),
-            *self._terms(patterns, TitleSection.TYPE, tags, diagnostics, omit={"regular"}),
+            *self._terms(wiring, TitleSection.WIRING, diagnostics),
+            *self._terms(animated, TitleSection.ANIMATED, diagnostics),
+            *self._terms(patterns, TitleSection.TYPE, diagnostics),
             _fixed_token(noun, TitleSection.FIXED_NOUN),
         )
-        return FormattedTitle(tokens, self._subtitle(components, miscellaneous, tags, diagnostics), tuple(diagnostics))
+        return FormattedTitle(tokens, self._subtitle(components, miscellaneous, diagnostics), tuple(diagnostics))
 
     def format_record(self, criterion: str, category: FormattedTitle) -> FormattedTitle:
         """Prefix the base title while preserving the category's subtitle and diagnostics."""
@@ -494,19 +500,14 @@ class RulesTitleFormatter:
 
     def _subtitle(
         self,
-        components: tuple[str, ...],
-        miscellaneous: tuple[str, ...],
-        tags: tuple[TitleTag, ...],
+        components: tuple[TitleTerm, ...],
+        miscellaneous: tuple[TitleTerm, ...],
         diagnostics: list[TitleDiagnostic],
     ) -> tuple[TitleToken, ...]:
-        component_tokens = self._terms(components, TitleSection.COMPONENT, tags, diagnostics)
-        miscellaneous_tokens = self._terms(
-            miscellaneous,
-            TitleSection.MISCELLANEOUS,
-            tags,
-            diagnostics,
+        return (
+            *self._terms(components, TitleSection.COMPONENT, diagnostics),
+            *self._terms(miscellaneous, TitleSection.MISCELLANEOUS, diagnostics),
         )
-        return (*component_tokens, *miscellaneous_tokens)
 
     def _orientation(
         self,
@@ -514,7 +515,7 @@ class RulesTitleFormatter:
         wiring: tuple[TitleToken, ...],
         diagnostics: list[TitleDiagnostic],
     ) -> TitleToken:
-        trapdoor_terms = tuple(token.source_value for token in wiring if "trapdoor" in _key(token.source_value))
+        trapdoor_terms = tuple(token.source_value for token in wiring if token.tag_key in TRAPDOOR_TAGS)
         if category.trapdoor_placement is not None:
             replacement = f"{category.trapdoor_placement.value.title()} Trapdoor"
             return TitleToken(
@@ -531,93 +532,61 @@ class RulesTitleFormatter:
                     message="Trapdoor placement is required to replace the door orientation.",
                 )
             )
-        tokens = self._terms((category.orientation,), TitleSection.ORIENTATION, (), diagnostics)
+        tokens = self._terms((category.orientation,), TitleSection.ORIENTATION, diagnostics)
         return tokens[0]
 
     def _terms(
-        self,
-        values: tuple[str, ...],
-        section: TitleSection,
-        tags: tuple[TitleTag, ...],
-        diagnostics: list[TitleDiagnostic],
-        *,
-        omit: set[str] | None = None,
+        self, terms: tuple[TitleTerm, ...], section: TitleSection, diagnostics: list[TitleDiagnostic]
     ) -> tuple[TitleToken, ...]:
-        omitted = omit or set()
-        by_name = {_key(tag.name): tag for tag in tags if _TAG_SECTIONS.get(tag.role) is section}
-        unique: dict[str, str] = {}
-        for raw_value in values:
-            value = raw_value.strip()
+        unique: dict[str, TitleTerm] = {}
+        for term in terms:
+            if isinstance(term, TitleTag) and term.key == REGULAR:
+                continue
+            value = (term.name if isinstance(term, TitleTag) else term).strip()
             if not value:
                 continue
             key = _key(value)
-            if key in omitted:
-                continue
-            if key in unique:
+            if (first := unique.get(key)) is not None:
                 diagnostics.append(
                     TitleDiagnostic(
                         code=TitleDiagnosticCode.DUPLICATE_TERM,
                         section=section,
-                        terms=(unique[key], value),
+                        terms=((first.name if isinstance(first, TitleTag) else first).strip(), value),
                         message="Duplicate terms are rendered once.",
                     )
                 )
                 continue
-            unique[key] = value
-
-        # Keep a lone alias as written. When both `vault` and `dual funnel` occur,
-        # retain the canonical term and report the duplicate to the moderator.
-        alias_groups: dict[str, list[str]] = {}
-        for key in unique:
-            alias_groups.setdefault(_ALIASES.get(key, key), []).append(key)
-        for canonical, keys in alias_groups.items():
-            if len(keys) < 2:
-                continue
-            retained = canonical if canonical in keys else keys[0]
-            removed = tuple(key for key in keys if key != retained)
-            diagnostics.append(
-                TitleDiagnostic(
-                    code=TitleDiagnosticCode.DUPLICATE_ALIAS,
-                    section=section,
-                    terms=tuple(unique[key] for key in keys),
-                    message=f"Aliases duplicate {unique[retained]!r}; the non-alias term is retained.",
-                )
-            )
-            for key in removed:
-                del unique[key]
+            unique[key] = term
 
         def sort_key(key: str) -> tuple[bool, int, str]:
-            tag = by_name.get(key)
-            rank = tag.rank if tag else None
+            term = unique[key]
+            rank = term.rank if isinstance(term, TitleTag) else None
             return rank is None, rank or 0, key
 
         tokens = []
         for key in sorted(unique, key=sort_key):
-            value = unique[key]
-            tag = by_name.get(key)
-            recognized = (
-                tag is not None
-                or _is_dynamic_known(key, section)
-                or (section is TitleSection.ORIENTATION and key in _ORIENTATIONS)
-            )
-            if not recognized:
-                diagnostics.append(
-                    TitleDiagnostic(
-                        code=TitleDiagnosticCode.UNKNOWN_TERM,
-                        section=section,
-                        terms=(value,),
-                        message="The term is retained but has no matching catalogue tag.",
+            match unique[key]:
+                case TitleTag() as tag:
+                    tokens.append(
+                        TitleToken(
+                            tag.name.strip(), section, tag_id=tag.id, translations=tag.translations, tag_key=tag.key
+                        )
                     )
-                )
-            tokens.append(
-                TitleToken(
-                    value,
-                    section,
-                    recognized=recognized,
-                    tag_id=tag.id if tag else None,
-                    translations=tag.translations if tag else (),
-                )
-            )
+                case str() as name:
+                    value = name.strip()
+                    recognized = _is_dynamic_known(key, section) or (
+                        section is TitleSection.ORIENTATION and key in _ORIENTATIONS
+                    )
+                    if not recognized:
+                        diagnostics.append(
+                            TitleDiagnostic(
+                                code=TitleDiagnosticCode.UNKNOWN_TERM,
+                                section=section,
+                                terms=(value,),
+                                message="The term is retained but has no matching catalogue tag.",
+                            )
+                        )
+                    tokens.append(TitleToken(value, section, recognized=recognized))
         return tuple(tokens)
 
 
@@ -626,9 +595,7 @@ def _key(value: str) -> str:
 
 
 def _is_dynamic_known(value: str, section: TitleSection) -> bool:
-    return section is TitleSection.WIRING and (
-        value in _EXPANSION_KEYS or re.fullmatch(r"\d+ (?:wide|high)", value) is not None
-    )
+    return section is TitleSection.WIRING and re.fullmatch(r"\d+ (?:wide|high)", value) is not None
 
 
 def _fixed_token(value: str, section: TitleSection) -> TitleToken:
@@ -637,6 +604,3 @@ def _fixed_token(value: str, section: TitleSection) -> TitleToken:
 
 def _render(tokens: tuple[TitleToken, ...]) -> str:
     return " ".join(token.value for token in tokens)
-
-
-_EXPANSION_KEYS = frozenset(map(_key, EXPANSION_TERMS))

@@ -2,6 +2,9 @@
 
 from squid.core.i18n import tr
 
+# A floor hipster restriction becomes the orientation, so "Hipster" is both.
+_HIPSTER = tr(t"catalogue-term-hipster = Hipster")
+
 TITLE_TERMS = {
     "type": {
         "always on lamp": tr(t"catalogue-term-always-on-lamp = Always On Lamp"),
@@ -66,6 +69,8 @@ TITLE_TERMS = {
         "downward": tr(t"catalogue-term-downward = Downward"),
         "floor trapdoor": tr(t"catalogue-term-floor-trapdoor = Floor Trapdoor"),
         "horizontal": tr(t"catalogue-term-horizontal = Horizontal"),
+        "hipster": _HIPSTER,
+        "semi hipster": tr(t"catalogue-term-semi-hipster = Semi Hipster"),
         "skydoor": tr(t"catalogue-term-skydoor = Skydoor"),
         "trapdoor": tr(t"catalogue-term-trapdoor = Trapdoor"),
         "unknown direction": tr(t"catalogue-term-unknown-direction = Unknown Direction"),
@@ -87,7 +92,7 @@ TITLE_TERMS = {
         "full tileable": tr(t"catalogue-term-full-tileable = Full Tileable"),
         "full trapdoor": tr(t"catalogue-term-full-trapdoor = Full Trapdoor"),
         "full wall hipster": tr(t"catalogue-term-full-wall-hipster = Full Wall Hipster"),
-        "hipster": tr(t"catalogue-term-hipster = Hipster"),
+        "hipster": _HIPSTER,
         "infinitely expandable": tr(t"catalogue-term-infinitely-expandable = Infinitely Expandable"),
         "minor dents only": tr(t"catalogue-term-minor-dents-only = Minor Dents Only"),
         "quart seamless": tr(t"catalogue-term-quart-seamless = Quart Seamless"),

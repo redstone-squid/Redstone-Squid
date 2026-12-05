@@ -17,6 +17,7 @@ from squid.core.builds.domain import (
 )
 from squid.core.builds.domain.compatibility import BuildEditions, CompatibilityChoice
 from squid.core.builds.domain.credits import name_credits, read_credits
+from squid.core.builds.domain.tags import RESTRICTION_FIELD_BY_TYPE
 from squid.core.builds.errors import InvalidBuildError
 from squid.core.builds.models import BUILD_CLASS_BY_CATEGORY, Build, BuildLink, Door, Extender
 from squid.core.errors import InvalidStateError, JSONValue, ValidationError
@@ -48,12 +49,6 @@ _EXTENDER_ORIENTATION = {
     ExtenderOrientation.HORIZONTAL: "Horizontal",
     ExtenderOrientation.VERTICAL_UP: "Upward",
     ExtenderOrientation.VERTICAL_DOWN: "Downward",
-}
-_RESTRICTION_FIELDS = {
-    "wiring-placement": "wiring_placement_restrictions",
-    "animated": "animated_restrictions",
-    "component": "component_restrictions",
-    "miscellaneous": "miscellaneous_restrictions",
 }
 
 
@@ -204,7 +199,7 @@ class SubmissionBuildPreparation:
                         issues.append(issue)
                     continue
                 if expected_kind is TagSemanticKind.RESTRICTION and (
-                    definition.restriction_type not in _RESTRICTION_FIELDS
+                    definition.restriction_type not in RESTRICTION_FIELD_BY_TYPE
                 ):
                     invalid = True
                     continue
@@ -228,25 +223,39 @@ class SubmissionBuildPreparation:
         return selected, showcase
 
 
-def _restriction_values(keys: Sequence[str], definitions: Mapping[str, TagDefinition]) -> dict[str, list[str]]:
-    """Sort restriction names into the build's wiring, animated, component, and miscellaneous lists.
+def _tag_values(
+    restriction_keys: Sequence[str],
+    pattern_keys: Sequence[str],
+    definitions: Mapping[str, TagDefinition],
+    showcase: list[TagAssignment],
+) -> dict[str, Any]:
+    """Build keyword arguments for the build's tags and its editable restriction and pattern names.
 
-    Keys without an approved restriction definition are skipped.
+    Keys without an approved definition of the right kind are skipped. Saving resolves the names
+    again; the assignments let an unsaved build show the same title.
     """
-    values: dict[str, list[str]] = {field_name: [] for field_name in _RESTRICTION_FIELDS.values()}
-    for key in keys:
+    values: dict[str, Any] = {field_name: [] for field_name in RESTRICTION_FIELD_BY_TYPE.values()}
+    values["patterns"] = []
+    assignments = list(showcase)
+    for key in restriction_keys:
         definition = definitions.get(key)
-        if definition is not None and definition.restriction_type in _RESTRICTION_FIELDS:
-            values[_RESTRICTION_FIELDS[definition.restriction_type]].append(definition.display_name)
+        if definition is not None and definition.restriction_type in RESTRICTION_FIELD_BY_TYPE:
+            values[RESTRICTION_FIELD_BY_TYPE[definition.restriction_type]].append(definition.display_name)
+            assignments.append(TagAssignment(definition))
+    for key in pattern_keys:
+        definition = definitions.get(key)
+        if definition is not None and definition.semantic_kind is TagSemanticKind.PATTERN:
+            values["patterns"].append(definition.display_name)
+            assignments.append(TagAssignment(definition))
+    values["tags"] = assignments
     return values
 
 
 def _to_build(
     submission: NormalizedSubmission, definitions: Mapping[str, TagDefinition], showcase: list[TagAssignment]
 ) -> Build:
-    restriction_values = _restriction_values(submission.tags.restriction_keys, definitions)
-
-    pattern_names = [definitions[key].display_name for key in submission.details.pattern_keys]
+    tag_values = _tag_values(submission.tags.restriction_keys, submission.details.pattern_keys, definitions, showcase)
+    pattern_names: list[str] = tag_values["patterns"]
     pattern_proposals = submission.details.pattern_proposals
 
     extra_info: dict[str, JSONValue] = {
@@ -266,11 +275,7 @@ def _to_build(
         "width": submission.capture_dimensions.width,
         "height": submission.capture_dimensions.height,
         "depth": submission.capture_dimensions.depth,
-        "wiring_placement_restrictions": restriction_values["wiring_placement_restrictions"],
-        "animated_restrictions": restriction_values["animated_restrictions"],
-        "component_restrictions": restriction_values["component_restrictions"],
-        "miscellaneous_restrictions": restriction_values["miscellaneous_restrictions"],
-        "tags": showcase,
+        **tag_values,
         "extra_info": cast(Info, extra_info),
         "credits": list(submission.credits),
         "links": [BuildLink(url=link.url, media_type=link.media_type) for link in submission.links],
@@ -291,7 +296,6 @@ def _to_build(
                 if submission.details.orientation is not None
                 else None
             ),
-            patterns=pattern_names,
             normal_opening_time=submission.details.timing.opening,
             visible_opening_time=submission.details.timing.visible_opening,
             normal_closing_time=submission.details.timing.closing,
@@ -306,12 +310,11 @@ def _to_build(
                 else None
             ),
             extension_length=submission.details.extension_length,
-            patterns=pattern_names,
             extender_type=pattern_names[0] if pattern_names else None,
             extension_time=submission.details.timing.extension,
             retraction_time=submission.details.timing.retraction,
         )
-    return BUILD_CLASS_BY_CATEGORY[_CATEGORY_MAP[submission.category]](**common, patterns=pattern_names)
+    return BUILD_CLASS_BY_CATEGORY[_CATEGORY_MAP[submission.category]](**common)
 
 
 def _target_rejected() -> BuildSubmissionRejected:
@@ -425,7 +428,13 @@ def preview_build(
         value = answers.get(field_id)
         return [item for item in value if isinstance(item, str)] if isinstance(value, list) else []
 
-    pattern_names = [definitions[key].display_name for key in keys("patterns") if key in definitions]
+    tag_values = _tag_values(
+        keys("restrictions"),
+        keys("patterns"),
+        definitions,
+        _preview_showcase(answers.get("showcase_tags"), definitions),
+    )
+    pattern_names: list[str] = tag_values["patterns"]
     extra_info: dict[str, JSONValue] = {}
     UnresolvedTags().add(
         restrictions=[("miscellaneous_restrictions", name) for name in keys("restriction_proposals")],
@@ -438,8 +447,7 @@ def preview_build(
         "width": integer("capture_width"),
         "height": integer("capture_height"),
         "depth": integer("capture_depth"),
-        **_restriction_values(keys("restrictions"), definitions),
-        "tags": _preview_showcase(answers.get("showcase_tags"), definitions),
+        **tag_values,
         "extra_info": cast(Info, extra_info),
         "credits": read_credits(answers.get("credits", [])) or name_credits(keys("creators"), legacy=True),
         "links": list(
@@ -462,7 +470,6 @@ def preview_build(
             orientation=(
                 cast(DoorOrientationLiteral, value.title()) if (value := text("door_orientation")) is not None else None
             ),
-            patterns=pattern_names,
             normal_opening_time=integer("opening_time"),
             visible_opening_time=integer("visible_opening_time"),
             normal_closing_time=integer("closing_time"),
@@ -476,13 +483,12 @@ def preview_build(
             if orientation is not None
             else None,
             extension_length=integer("extension_length"),
-            patterns=pattern_names,
             extender_type=pattern_names[0] if pattern_names else None,
             extension_time=integer("extension_time"),
             retraction_time=integer("retraction_time"),
         )
     else:
-        build = BUILD_CLASS_BY_CATEGORY[_CATEGORY_MAP[SubmissionCategory(category)]](**common, patterns=pattern_names)
+        build = BUILD_CLASS_BY_CATEGORY[_CATEGORY_MAP[SubmissionCategory(category)]](**common)
     build.display_name = text("display_name")
     build.ai_generated = ai_generated
     build.submission_status = BuildStatus.PENDING

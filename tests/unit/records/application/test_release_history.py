@@ -19,7 +19,7 @@ def source(build: int, day: int | None, volume: int, *versions: int) -> Candidat
         frozenset(versions),
         (),
         (),
-        door=DoorCategory((), (), "2x2", ("Regular",), "Door"),
+        door=DoorCategory((), (), "2x2", (), "Door"),
         door_opening=(2, 2, 1),
     )
 
@@ -81,10 +81,10 @@ def test_dual_edition_build_only_competes_in_matching_release_ids() -> None:
 
 
 def test_family_frontier_current_matches_live_configuration_standings() -> None:
-    base = replace(fixed(), door=DoorCategory((), (), "6x3", ("Regular",), "Door"), version_ids=frozenset({1}))
+    base = replace(fixed(), door=DoorCategory((), (), "6x3", (), "Door"), version_ids=frozenset({1}))
     expandable = replace(
         family(branch("10", "1"), branch("10", "1")),
-        door=DoorCategory((), (), "variable", ("Regular",), "Door"),
+        door=DoorCategory((), (), "variable", (), "Door"),
         version_ids=frozenset({1}),
     )
     unresolved = replace(
@@ -124,7 +124,7 @@ def test_undated_frontier_holder_leaves_history_incomplete() -> None:
     # Build 2 has no timing, but its volume still earns the smallest point.
     dated = replace(
         fixed(),
-        door=DoorCategory((), (), "2x2", ("Regular",), "Door"),
+        door=DoorCategory((), (), "2x2", (), "Door"),
         door_opening=(2, 2, 1),
         version_ids=frozenset({1}),
     )

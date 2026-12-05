@@ -60,7 +60,7 @@ def test_title_definitions_persist_canonical_title_metadata() -> None:
 
 
 def test_rules_versions_are_pinned() -> None:
-    assert TITLE_FORMAT_VERSION == "5"
+    assert TITLE_FORMAT_VERSION == "6"
     assert RANKING_VERSION == "14"
 
 

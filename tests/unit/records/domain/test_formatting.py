@@ -7,6 +7,7 @@ from squid.core.catalogue.domain import (
     TitleDiagnosticCode,
     TitleSection,
     TitleTag,
+    TitleTerm,
     TrapdoorPlacement,
 )
 from squid.core.records.domain.models import RecordCriterion
@@ -17,19 +18,12 @@ def test_formats_door_title_in_rules_order() -> None:
 
     category = formatter.format_door(
         DoorCategory(
-            tags=(
-                TitleTag("wiring-placement", "seamless", 1, 1),
-                TitleTag("wiring-placement", "flush", 2, 2),
-                TitleTag("pattern", "iris", 3, 1),
-                TitleTag("pattern", "funnel", 4, 2),
-                TitleTag("component", "observerless", 5, 1),
-            ),
-            wiring_restrictions=("flush", "seamless"),
+            wiring_restrictions=(TitleTag("flush", 2, "flush", 2), TitleTag("seamless", 1, "seamless", 1)),
             animated_restrictions=("full-sync",),
             size="5x5",
-            types=("iris", "funnel"),
+            types=(TitleTag("iris", 3, "iris", 1), TitleTag("funnel", 4, "funnel", 2)),
             orientation="trapdoor",
-            component_restrictions=("no slimes", "observerless"),
+            component_restrictions=("no slimes", TitleTag("observerless", 5, "observerless", 1)),
             miscellaneous_restrictions=("directional",),
         )
     )
@@ -74,7 +68,7 @@ def test_formats_base_title_before_category() -> None:
             wiring_restrictions=(),
             animated_restrictions=(),
             size="2x2",
-            types=("Regular",),
+            types=(TitleTag("Regular", 1, "regular", 1),),
             orientation="door",
         )
     )
@@ -87,26 +81,22 @@ def test_formats_base_title_before_category() -> None:
 
 def test_extender_category_rejects_non_positive_length() -> None:
     with pytest.raises(ValueError, match="positive"):
-        ExtenderCategory(wiring_restrictions=(), orientation="upward", length=0, types=("regular",))
+        ExtenderCategory(wiring_restrictions=(), orientation="upward", length=0, types=())
 
 
 def test_preserves_display_case_deduplicates_and_orders_unknown_terms_last() -> None:
     category = RulesTitleFormatter().format_door(
         DoorCategory(
-            tags=(
-                TitleTag("wiring-placement", "flush", 1, 1),
-                TitleTag("pattern", "iris", 2, 1),
-            ),
-            wiring_restrictions=("Unlisted Zebra", "FLUSH", "unlisted alpha", "flush"),
+            wiring_restrictions=("Unlisted Zebra", TitleTag("FLUSH", 1, "flush", 1), "unlisted alpha", "flush"),
             animated_restrictions=(),
             size="3x3",
-            types=("Regular", "Mystery", "IRIS"),
+            types=(TitleTag("Regular", 3, "regular", 1), "Mystery", TitleTag("IRIS", 2, "iris", 1)),
             orientation="DOOR",
         )
     )
 
     assert category.catalogue_name.formal.first_line == "FLUSH unlisted alpha Unlisted Zebra 3x3 IRIS Mystery DOOR"
-    assert category.title_tokens[0].source_value == "FLUSH"
+    assert category.title_tokens[0].tag_key == "flush"
     assert category.title_tokens[1].recognized is False
     assert {diagnostic.code for diagnostic in category.diagnostics} == {
         TitleDiagnosticCode.DUPLICATE_TERM,
@@ -114,33 +104,27 @@ def test_preserves_display_case_deduplicates_and_orders_unknown_terms_last() -> 
     }
 
 
-def test_prefers_non_alias_term_without_changing_stored_spelling() -> None:
+def test_regular_is_recognized_by_key_not_name() -> None:
     category = RulesTitleFormatter().format_door(
         DoorCategory(
             wiring_restrictions=(),
             animated_restrictions=(),
             size="4x4",
-            types=("VAULT", "Dual Funnel"),
+            types=(TitleTag("Standard", 1, "regular", 1), "Regular"),
             orientation="Door",
         )
     )
 
-    assert category.catalogue_name.formal.first_line == "4x4 Dual Funnel Door"
-    diagnostic = next(item for item in category.diagnostics if item.code is TitleDiagnosticCode.DUPLICATE_ALIAS)
-    assert diagnostic.as_dict()["terms"] == ["VAULT", "Dual Funnel"]
+    assert category.catalogue_name.formal.first_line == "4x4 Regular Door"
 
 
 def test_explicit_trapdoor_placement_rewrites_orientation_and_suppresses_restriction() -> None:
     category = RulesTitleFormatter().format_door(
         DoorCategory(
-            tags=(
-                TitleTag("wiring-placement", "full trapdoor", 1, 1),
-                TitleTag("wiring-placement", "flush", 2, None),
-            ),
-            wiring_restrictions=("Full Trapdoor", "Flush"),
+            wiring_restrictions=(TitleTag("Full Trapdoor", 1, "full_trapdoor", 1), TitleTag("Flush", 2, "flush")),
             animated_restrictions=(),
             size="2x2",
-            types=("Regular",),
+            types=(),
             orientation="Skydoor",
             trapdoor_placement=TrapdoorPlacement.FLOOR,
         )
@@ -153,7 +137,7 @@ def test_explicit_trapdoor_placement_rewrites_orientation_and_suppresses_restric
 def test_ambiguous_trapdoor_is_retained_with_diagnostic() -> None:
     category = RulesTitleFormatter().format_door(
         DoorCategory(
-            wiring_restrictions=("Trapdoor",),
+            wiring_restrictions=(TitleTag("Trapdoor", 1, "trapdoor"),),
             animated_restrictions=(),
             size="2x2",
             types=(),
@@ -172,8 +156,7 @@ def test_unknown_subtitle_terms_keep_section_origin() -> None:
             orientation="Horizontal",
             length=2,
             types=(),
-            tags=(TitleTag("component", "no observers", 1, 1),),
-            component_restrictions=("No Observers", "Custom Component"),
+            component_restrictions=(TitleTag("No Observers", 1, "no_observers", 1), "Custom Component"),
             miscellaneous_restrictions=("Up-To-Date",),
         )
     )
@@ -190,15 +173,16 @@ def test_unknown_subtitle_terms_keep_section_origin() -> None:
 def test_recognizes_rules_animated_and_dynamic_wiring_terms() -> None:
     category = RulesTitleFormatter().format_door(
         DoorCategory(
-            tags=(
-                TitleTag("wiring-placement", "full tileable", 1, 1),
-                TitleTag("wiring-placement", "weatherproof", 2, 2),
-                TitleTag("animated", "super sync", 3, 1),
-                TitleTag("animated", "clean", 4, 2),
-                TitleTag("animated", "scissor", 5, 3),
+            wiring_restrictions=(
+                TitleTag("Weatherproof", 2, "weatherproof", 2),
+                "3 Wide",
+                TitleTag("Full Tileable", 1, "full_tileable", 1),
             ),
-            wiring_restrictions=("Weatherproof", "3 Wide", "Full Tileable"),
-            animated_restrictions=("Scissor", "Clean", "Super Sync"),
+            animated_restrictions=(
+                TitleTag("Scissor", 5, "scissor", 3),
+                TitleTag("Clean", 4, "clean", 2),
+                TitleTag("Super Sync", 3, "super_sync", 1),
+            ),
             size="3 Wide",
             types=(),
             orientation="Trapdoor",
@@ -215,17 +199,18 @@ def test_recognizes_rules_animated_and_dynamic_wiring_terms() -> None:
 @pytest.mark.parametrize(
     ("restriction", "orientation", "expected"),
     [
-        ("Full Floor Hipster", "Door", "Flush 3x3 Hipster"),
-        ("Semi Floor Hipster", "Door*", "Flush 3x3 Semi Hipster"),
-        ("Full Ceiling Hipster", "Door", "Full Ceiling Hipster Flush 3x3 Door"),
-        ("Full Floor Hipster", "Skydoor", "Full Floor Hipster Flush 3x3 Skydoor"),
+        (TitleTag("Full Floor Hipster", 1, "full_floor_hipster", 1), "Door", "Flush 3x3 Hipster"),
+        (TitleTag("Semi Floor Hipster", 1, "semi_floor_hipster", 1), "Door*", "Flush 3x3 Semi Hipster"),
+        (TitleTag("Floor Hip", 1, "full_floor_hipster", 1), "Door", "Flush 3x3 Hipster"),
+        (TitleTag("Full Ceiling Hipster", 1, "full_ceiling_hipster", 1), "Door", "Full Ceiling Hipster Flush 3x3 Door"),
+        (TitleTag("Full Floor Hipster", 1, "full_floor_hipster", 1), "Skydoor", "Full Floor Hipster Flush 3x3 Skydoor"),
+        ("Full Floor Hipster", "Door", "Flush Full Floor Hipster 3x3 Door"),
     ],
 )
-def test_floor_hipster_replaces_door_orientation(restriction: str, orientation: str, expected: str) -> None:
+def test_floor_hipster_replaces_door_orientation(restriction: TitleTerm, orientation: str, expected: str) -> None:
     category = RulesTitleFormatter().format_door(
         DoorCategory(
-            tags=(TitleTag("wiring-placement", restriction, 1, 1), TitleTag("wiring-placement", "Flush", 2, 2)),
-            wiring_restrictions=(restriction, "Flush"),
+            wiring_restrictions=(restriction, TitleTag("Flush", 2, "flush", 2)),
             animated_restrictions=(),
             size="3x3",
             types=(),

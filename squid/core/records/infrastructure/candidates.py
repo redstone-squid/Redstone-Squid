@@ -16,15 +16,9 @@ from sqlalchemy.orm import selectinload
 
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.compatibility import CompatibilityChoice
-from squid.core.builds.domain.expansion import (
-    EXPANDABLE,
-    EXPANSION_TAGS,
-    FINITELY_EXPANDABLE,
-    INFINITELY_EXPANDABLE,
-    TILEABLE_TAGS,
-)
 from squid.core.builds.domain.expansion_evaluation import NormalizedExpansion
 from squid.core.builds.models import Door, Extender
+from squid.core.catalogue.domain import TitleTerm
 from squid.core.records.application.models import (
     CandidateBuild,
     CandidateTag,
@@ -40,6 +34,13 @@ from squid.core.records.models import (
     DoorTimingVariant,
     ExtenderTimingVariant,
     RecordTagRole,
+)
+from squid.core.tags.domain.keys import (
+    EXPANDABLE,
+    EXPANSION_TAGS,
+    FINITELY_EXPANDABLE,
+    INFINITELY_EXPANDABLE,
+    TILEABLE_TAGS,
 )
 from squid.core.tags.infrastructure.loading import assignment_display_options, definition_display_options
 from squid.core.tags.models import TagAssignment, TagDefinition, display_conversion_scale
@@ -296,7 +297,7 @@ def door_candidate(
             wiring_restrictions=(),
             animated_restrictions=(),
             size=size if size is not None else _door_size(door),
-            types=tuple(pattern.category_name for pattern in patterns) or ("Regular",),
+            types=tuple(pattern.title_tag() for pattern in patterns),
             orientation=door.orientation,
         ),
     )
@@ -354,7 +355,7 @@ def extender_candidate(
     restrictions = _restriction_tags(extender.tags)
     patterns = _pattern_tags(extender.tags)
     is_expandable = any(tag.stable_key == "expandable" and tag.edition is None for tag in restrictions)
-    type_names = tuple(pattern.category_name for pattern in patterns)
+    type_names: tuple[TitleTerm, ...] = tuple(pattern.title_tag() for pattern in patterns)
     if not type_names and extender.extender_type is not None:
         type_names = (extender.extender_type,)
     candidate = Candidate(
@@ -375,7 +376,7 @@ def extender_candidate(
             wiring_restrictions=(),
             orientation=extender.orientation,
             length=extender.extension_length,
-            types=type_names or ("Regular",),
+            types=type_names,
         ),
     )
 

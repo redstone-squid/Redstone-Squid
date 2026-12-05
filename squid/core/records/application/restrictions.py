@@ -6,10 +6,10 @@ from dataclasses import replace
 from decimal import Decimal, InvalidOperation
 from itertools import combinations, product
 
-from squid.core.builds.domain.expansion import EXPANSION_TAGS
 from squid.core.errors import DataIntegrityError
 from squid.core.i18n import tr
 from squid.core.records.application.models import CandidateBuild, CandidateTag
+from squid.core.tags.domain.keys import EXPANSION_TAGS
 
 
 def observed_thresholds(

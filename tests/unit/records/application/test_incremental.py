@@ -72,7 +72,7 @@ def _builds(draw: st.DrawFn, build_id: int) -> CandidateBuild:
         wiring_restrictions=(),
         animated_restrictions=(),
         size="variable" if family else f"{width}x2",
-        types=("Regular",),
+        types=(),
         orientation="Door",
     )
     if family:
@@ -183,9 +183,7 @@ def test_a_new_threshold_reaches_categories_without_the_changed_build() -> None:
         version_ids=frozenset(),
         restrictions=(_FLUSH, _width(2)),
         types=(_TYPE,),
-        door=DoorCategory(
-            wiring_restrictions=(), animated_restrictions=(), size="2x2", types=("Regular",), orientation="Door"
-        ),
+        door=DoorCategory(wiring_restrictions=(), animated_restrictions=(), size="2x2", types=(), orientation="Door"),
         door_opening=(2, 2, 1),
     )
     sources = {1: flush_door}
@@ -208,10 +206,10 @@ def test_reclassifying_a_java_door_plans_both_openings() -> None:
         frozenset({_PIN}),
         (),
         (),
-        door=DoorCategory((), (), "3x3", ("Regular",), "Door"),
+        door=DoorCategory((), (), "3x3", (), "Door"),
         door_opening=(3, 3, 1),
     )
-    corrected = replace(original, door=DoorCategory((), (), "4x4", ("Regular",), "Door"), door_opening=(4, 4, 1))
+    corrected = replace(original, door=DoorCategory((), (), "4x4", (), "Door"), door_opening=(4, 4, 1))
     publication = _published(service, {1: original})
     changed = frozenset({1})
     snapshot = _snapshot({1: corrected}, changed_builds=changed, full=False, prior=publication.prior(changed))

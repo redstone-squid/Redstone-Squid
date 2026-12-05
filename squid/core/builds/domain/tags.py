@@ -31,6 +31,13 @@ type RestrictionField = Literal[
 """A build's restriction list, which also groups its unresolved restriction names."""
 
 RESTRICTION_FIELDS: tuple[RestrictionField, ...] = get_args(RestrictionField.__value__)
+RESTRICTION_FIELD_BY_TYPE: dict[str, RestrictionField] = {
+    "wiring-placement": "wiring_placement_restrictions",
+    "animated": "animated_restrictions",
+    "component": "component_restrictions",
+    "miscellaneous": "miscellaneous_restrictions",
+}
+"""The restriction list that holds each restriction type's tags."""
 
 
 def normalize_tag_name(value: str) -> str:

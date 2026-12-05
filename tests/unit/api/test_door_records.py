@@ -22,7 +22,7 @@ from tests.unit.records.application.test_live import NOW, branch, family, fixed
 
 
 def test_exact_lookup_reconstructs_dated_fixed_and_family_holders() -> None:
-    category = DoorCategory((), (), "variable", ("Regular",), "Door")
+    category = DoorCategory((), (), "variable", (), "Door")
     earlier = NOW - timedelta(days=2)
     query = DoorPointQuery(opening=(6, 3, 2))
     completion = ExpansionCompletion(

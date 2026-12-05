@@ -11,6 +11,7 @@ from squid.core.catalogue.domain.titles import (
     TitleDiagnosticCode,
     TitleSection,
     TitleTag,
+    TitleTerm,
     TitleToken,
     TrapdoorPlacement,
 )
@@ -26,6 +27,7 @@ __all__ = [
     "TitleDiagnosticCode",
     "TitleSection",
     "TitleTag",
+    "TitleTerm",
     "TitleToken",
     "TrapdoorPlacement",
 ]

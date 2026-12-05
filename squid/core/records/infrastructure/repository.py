@@ -47,7 +47,6 @@ from squid.core.builds.domain import (
     DoorOpeningFilter,
     RestrictionTypeLiteral,
 )
-from squid.core.builds.domain.expansion import EXPANDABLE, EXPANSION_TAGS
 from squid.core.builds.domain.opening_filter import suggested_openings
 from squid.core.builds.infrastructure.listing import door_opening_conditions
 from squid.core.builds.models import BuildCredit
@@ -133,6 +132,7 @@ from squid.core.records.timeline_models import (
     TimelineTitle,
 )
 from squid.core.tags.domain import TagModerationStatus, TagSemanticKind
+from squid.core.tags.domain.keys import EXPANDABLE, EXPANSION_TAGS
 from squid.core.tags.models import TagAssignment, TagDefinition, TagRelation, TagSlug
 from squid.core.versions.domain import Edition
 from squid.core.versions.models import Version
@@ -141,7 +141,7 @@ from squid.core.versions.models import Version
 RULES_SOURCE_DIGEST = "312af53ee50a0cb0cee37673a763a6072321039777451997acc23cb26a6ba9ac"
 
 RANKING_VERSION = "14"
-TITLE_FORMAT_VERSION = "5"
+TITLE_FORMAT_VERSION = "6"
 
 RECORD_KINDS = (BuildKind.DOOR, BuildKind.EXTENDER)
 """The build kinds that have records."""

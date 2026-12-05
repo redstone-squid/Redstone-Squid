@@ -38,7 +38,7 @@ def test_captured_inputs_preserve_tag_types_and_compute_deterministically() -> N
                 frozenset({2, 1}),
                 (numeric, text),
                 (),
-                door=DoorCategory((), (), "2x2", ("Regular",), "Door"),
+                door=DoorCategory((), (), "2x2", (), "Door"),
                 door_opening=(2, 2, 1),
             ),
         ),
@@ -57,7 +57,7 @@ def test_editions_keep_independent_all_time_and_current_holders() -> None:
         frozenset({1}),
         (),
         (),
-        door=DoorCategory((), (), "2x2", ("Regular",), "Door"),
+        door=DoorCategory((), (), "2x2", (), "Door"),
         door_opening=(2, 2, 1),
     )
     bedrock = replace(
@@ -97,7 +97,7 @@ def test_dual_edition_record_uses_only_its_editions_predicates() -> None:
         frozenset(),
         (tag,),
         (pattern,),
-        door=DoorCategory((), (), "2x2", ("Bedrock pattern",), "Door"),
+        door=DoorCategory((), (), "2x2", (pattern.title_tag(),), "Door"),
         editions=frozenset({"Java", "Bedrock"}),
     )
     java = build.for_edition("Java")
@@ -105,7 +105,7 @@ def test_dual_edition_record_uses_only_its_editions_predicates() -> None:
     assert java.restrictions == (tag,)
     assert java.types == ()
     assert java.door is not None
-    assert java.door.types == ("Regular",)
+    assert java.door.types == ()
     assert bedrock.restrictions == ()
     assert bedrock.types == (pattern,)
 
@@ -126,7 +126,7 @@ def test_fixed_publication_preserves_the_existing_rank_for_every_door_criterion(
             frozenset(),
             (),
             (),
-            door=DoorCategory((), (), "5x7x2", ("Regular",), "Door"),
+            door=DoorCategory((), (), "5x7x2", (), "Door"),
             door_opening=opening,
         )
         for id in (1, 2)
@@ -155,7 +155,7 @@ def test_discovery_and_lookup_preserve_stored_text_thresholds() -> None:
     tag = CandidateTag(
         5, RecordTagRole.RESTRICTION, "Material", value_type="text", assigned_value=text, record_operator="exact"
     )
-    source = replace(source, door=DoorCategory((), (), "variable", ("Regular",), "Door"), restrictions=(tag,))
+    source = replace(source, door=DoorCategory((), (), "variable", (), "Door"), restrictions=(tag,))
     snapshot = RecordSnapshot(
         rules_revision_id=1,
         kind=BuildKind.DOOR,

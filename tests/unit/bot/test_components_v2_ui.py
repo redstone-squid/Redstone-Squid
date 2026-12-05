@@ -52,6 +52,7 @@ from squid_ui.selectors import index_tree, query, scope, select
 from tests.support.build_edit_runner import BuildEditRecorder, build_edit_actor, edit_workspace
 from tests.support.catalogue import catalogue_name
 from tests.support.discord import make_layout_bot
+from tests.support.tags import assign_tags, official_tag
 
 
 class SearchRecorder(SearchService):
@@ -84,7 +85,7 @@ class EditRecorder(BuildService):
 
 @pytest.fixture
 def display_build() -> Build:
-    return Door(
+    build = Door(
         id=7,
         submission_status=BuildStatus.PENDING,
         width=5,
@@ -93,9 +94,7 @@ def display_build() -> Build:
         door_width=2,
         door_height=2,
         door_depth=1,
-        patterns=["Regular"],
         orientation="Door",
-        component_restrictions=["Observerless"],
         credits=name_credits(["Builder"], legacy=True),
         version_spec="1.20+",
         versions=["Java 1.20"],
@@ -103,6 +102,7 @@ def display_build() -> Build:
         extra_info={},
         source_messages=(MessageRef(id=3, guild_id=1, channel_id=2),),
     )
+    return assign_tags(build, official_tag("Regular", "pattern"), official_tag("Observerless", "component"))
 
 
 @pytest.mark.asyncio
@@ -520,7 +520,7 @@ def test_build_card_isolates_submitter_markdown(display_build: Build) -> None:
 def test_build_card_escapes_inline_title_and_fits_a_long_description(display_build: Build) -> None:
     build = replace(
         display_build,
-        component_restrictions=["*Custom*\nrestriction"],
+        extra_info={"unknown_restrictions": {"component_restrictions": ["*Custom*\nrestriction"]}},
         description="Uses *two* observers. " * 250,
     )
 

@@ -4,7 +4,6 @@ from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 
-from squid.core.catalogue.domain import TitleTag
 from squid.core.catalogue.domain.titles import TitleSection, TitleToken
 from squid.core.errors import DataIntegrityError
 from squid.core.records.application.computation.affected import ScopeCategories, Threshold
@@ -238,19 +237,6 @@ class RecordPlanner:
         first, restrictions = items[0]
         category = _category_with_restrictions(first, restrictions)
         tags = tuple(sorted((*first.types, *restrictions), key=lambda tag: (tag.kind, tag.id)))
-        category = replace(
-            category,
-            tags=tuple(
-                TitleTag(
-                    tag.restriction_type or "pattern",
-                    tag.category_name,
-                    tag.id,
-                    tag.title_rank,
-                    tuple((locale, replace(tag, name=label).category_name) for locale, label in tag.translations),
-                )
-                for tag in tags
-            ),
-        )
         category_text = (
             self._formatter.format_door(category)
             if isinstance(category, DoorCategory)
@@ -286,7 +272,11 @@ def _identity(source: CandidateBuild, edition: Edition, restrictions: Sequence[C
     elif source.extender is not None:
         extender = source.extender
         shape = ExtenderShape(
-            extender.length, extender.orientation, type_ids, () if type_ids else tuple(extender.types)
+            extender.length,
+            extender.orientation,
+            type_ids,
+            # Untyped extenders keep their legacy type name, or Regular, in the identity.
+            () if type_ids else tuple(name for name in extender.types if isinstance(name, str)) or ("Regular",),
         )
     else:
         build_id = source.candidate.build_id
@@ -304,10 +294,10 @@ def _category_with_restrictions(
     source: CandidateBuild,
     restrictions: Sequence[CandidateTag],
 ) -> DoorCategory | ExtenderCategory:
-    wiring = tuple(tag.category_name for tag in restrictions if tag.restriction_type == "wiring-placement")
-    animated = tuple(tag.category_name for tag in restrictions if tag.restriction_type == "animated")
-    components = tuple(tag.category_name for tag in restrictions if tag.restriction_type == "component")
-    miscellaneous = tuple(tag.category_name for tag in restrictions if tag.restriction_type == "miscellaneous")
+    wiring = tuple(tag.title_tag() for tag in restrictions if tag.restriction_type == "wiring-placement")
+    animated = tuple(tag.title_tag() for tag in restrictions if tag.restriction_type == "animated")
+    components = tuple(tag.title_tag() for tag in restrictions if tag.restriction_type == "component")
+    miscellaneous = tuple(tag.title_tag() for tag in restrictions if tag.restriction_type == "miscellaneous")
     if source.door is not None:
         return replace(
             source.door,

@@ -8,8 +8,11 @@ from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.records.domain.models import MaterializationSource
 from squid.core.records.models import RecordDefinition
 from squid_i18n import localization_scope
+from tests.support.tags import assign_tags, official_tag
 
 SLIMELESS = BaselineRestriction(21, "No Slime Blocks", "Slimeful", ("Slimeless",), ("Door",))
+NO_SLIME = official_tag("No Slime Blocks", "component", id=21, translations={"zh-CN": "无黏液块"})
+NO_OBSERVERS = official_tag("No Observers", "component", translations={"zh-CN": "无侦测器"})
 
 
 def test_viewer_can_override_or_disable_the_catalogue_default() -> None:
@@ -22,7 +25,7 @@ def test_baseline_uses_build_restrictions_and_keeps_index_wording_canonical() ->
     door = Door(door_width=3, door_height=3, orientation="Door", submission_status=BuildStatus.APPROVED)
     with display_baseline.set(SLIMELESS):
         assert door.catalogue_name.inline == "Slimeful 3x3 Door"
-        door.component_restrictions = ["No Slime Blocks", "No Observers"]
+        assign_tags(door, NO_SLIME, NO_OBSERVERS)
         assert door.catalogue_name.inline == "No Observers 3x3 Door"
         assert "No Slime Blocks" in format_build_category(door).catalogue_name.inline
         assert Utility().catalogue_name.inline == "Utility"
@@ -39,9 +42,14 @@ def test_record_baseline_uses_the_category_and_preserves_the_criterion() -> None
 
 
 def test_chinese_titles_survive_record_storage_and_viewer_preferences() -> None:
-    door = Door(door_width=3, door_height=3, orientation="Door", submission_status=BuildStatus.APPROVED)
-    door.component_restrictions = ["No Slime Blocks", "No Observers"]
-    door.miscellaneous_restrictions = ["Workshop A"]
+    door = Door(
+        door_width=3,
+        door_height=3,
+        orientation="Door",
+        submission_status=BuildStatus.APPROVED,
+        extra_info={"unknown_restrictions": {"miscellaneous_restrictions": ["Workshop A"]}},
+    )
+    assign_tags(door, NO_SLIME, NO_OBSERVERS)
     title = RulesTitleFormatter().format_record("smallest", format_build_category(door))
     english = title.catalogue_name
     definition = RecordDefinition(
@@ -64,6 +72,7 @@ def test_chinese_titles_survive_record_storage_and_viewer_preferences() -> None:
             category = CategoryIdentity(DoorShape("3x3", "Door"), (21,))
             assert definition.name_for_category(category, "smallest", omit_criterion=True) == door.catalogue_name
             assert door.catalogue_name.inline == "无侦测器3x3门（Workshop A）"  # noqa: RUF001
+            door.tags = []
             door.component_restrictions = []
             assert door.catalogue_name.inline == "使用黏液块3x3门（Workshop A）"  # noqa: RUF001
     assert definition.catalogue_name == english

@@ -413,7 +413,7 @@ def _door(
             wiring_restrictions=(),
             animated_restrictions=(),
             size="2x2",
-            types=("Regular",),
+            types=(),
             orientation="Door",
         ),
     )

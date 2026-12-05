@@ -1,61 +1,69 @@
 """Catalogue and display title formatting for individual builds."""
 
 import re
+from collections import defaultdict
 
-from squid.core.builds.domain.expansion import TILEABLE_TAGS
 from squid.core.builds.domain.expansion_evaluation import NormalizedExpansion
 from squid.core.builds.domain.expansion_titles import OpeningTitle
 from squid.core.builds.models import Build, Door, Entrance, Extender, OtherBuild, Utility
-from squid.core.catalogue.domain import (
-    DoorCategory,
-    ExtenderCategory,
-    FormattedTitle,
-    RulesTitleFormatter,
-    TitleTag,
-)
-from squid.core.catalogue.domain.titles import EXPANSION_TERMS, OPENING_FORMULAS_NOTE
+from squid.core.catalogue.domain import DoorCategory, ExtenderCategory, FormattedTitle, RulesTitleFormatter, TitleTag
+from squid.core.catalogue.domain.titles import OPENING_FORMULAS_NOTE, TitleTerm
+from squid.core.tags.domain import TagSemanticKind
+from squid.core.tags.domain.keys import EXPANDABLE, FINITELY_EXPANDABLE, INFINITELY_EXPANDABLE, TILEABLE_TAGS
 
-from .tags import UnresolvedTags
+from .tags import RESTRICTION_FIELD_BY_TYPE, UnresolvedTags
 
 _SHOWCASE_QUALIFIER = re.compile(r"(?:\d+\.\d+\s*s|\d+\s*[Bb]locks)")
 
 
 def format_build_category(build: Build) -> FormattedTitle:
-    """Format the canonical category title without individual-build decoration."""
-    tags = tuple(
-        TitleTag(
-            definition.restriction_type or str(definition.semantic_kind),
-            definition.display_name,
-            definition.id,
-            definition.title_rank,
-            tuple(sorted((row.locale, row.label) for row in definition.translations)),
+    """Format the canonical category title without individual-build decoration.
+
+    Terms come from the build's restriction and pattern tags plus its unresolved names, so edited
+    names show once saving has resolved them into tags.
+    """
+    # Grouped by restriction field, with patterns under "patterns".
+    terms: defaultdict[str, list[TitleTerm]] = defaultdict(list)
+    for definition in (tag.definition for tag in build.tags):
+        if definition.semantic_kind is TagSemanticKind.PATTERN:
+            field = "patterns"
+        elif definition.semantic_kind is TagSemanticKind.RESTRICTION:
+            field = RESTRICTION_FIELD_BY_TYPE.get(definition.restriction_type or "", "miscellaneous_restrictions")
+        else:
+            continue
+        terms[field].append(
+            TitleTag(
+                definition.display_name,
+                definition.id,
+                definition.stable_key,
+                definition.title_rank,
+                tuple(sorted((row.locale, row.label) for row in definition.translations)),
+            )
         )
-        for definition in (tag.definition for tag in build.tags)
-    )
-    formatter = RulesTitleFormatter()
     unresolved = UnresolvedTags.read(build.extra_info)
-    components = (*build.component_restrictions, *unresolved.restriction_names("component_restrictions"))
-    miscellaneous = (
-        *build.miscellaneous_restrictions,
-        *(
-            value
-            for value in unresolved.restriction_names("miscellaneous_restrictions")
-            if not _SHOWCASE_QUALIFIER.match(value)
-        ),
+    for field in RESTRICTION_FIELD_BY_TYPE.values():
+        terms[field] += unresolved.restriction_names(field)
+    terms["patterns"] += unresolved.patterns
+    wiring = tuple(terms["wiring_placement_restrictions"])
+    components = tuple(terms["component_restrictions"])
+    miscellaneous = tuple(
+        term
+        for term in terms["miscellaneous_restrictions"]
+        if isinstance(term, TitleTag) or not _SHOWCASE_QUALIFIER.match(term)
     )
+    patterns = tuple(terms["patterns"])
+    formatter = RulesTitleFormatter()
     match build:
         case Door():
-            wiring = (
-                *build.wiring_placement_restrictions,
-                *unresolved.restriction_names("wiring_placement_restrictions"),
+            keys = {term.key for term in wiring if isinstance(term, TitleTag)}
+            expansion = next(
+                (key for key in (INFINITELY_EXPANDABLE, FINITELY_EXPANDABLE, EXPANDABLE) if key in keys), None
             )
-            keys = {"_".join(value.casefold().replace("-", " ").split()) for value in wiring}
-            expansion = next((term for term in EXPANSION_TERMS if term.casefold().replace(" ", "_") in keys), None)
-            if build.parameterization is not None and not keys & TILEABLE_TAGS and expansion in (None, "Expandable"):
+            if build.parameterization is not None and not keys & TILEABLE_TAGS and expansion in (None, EXPANDABLE):
                 expansion = (
-                    "Infinitely Expandable"
+                    INFINITELY_EXPANDABLE
                     if NormalizedExpansion.from_source(build.parameterization).proves_unbounded_opening()
-                    else "Expandable"
+                    else EXPANDABLE
                 )
             opening = (
                 OpeningTitle.from_expansion(
@@ -66,12 +74,8 @@ def format_build_category(build: Build) -> FormattedTitle:
             )
             return formatter.format_door(
                 DoorCategory(
-                    tags=tags,
                     wiring_restrictions=wiring,
-                    animated_restrictions=(
-                        *build.animated_restrictions,
-                        *unresolved.restriction_names("animated_restrictions"),
-                    ),
+                    animated_restrictions=tuple(terms["animated_restrictions"]),
                     size=opening.size,
                     expansion=expansion,
                     expansion_note=(
@@ -81,7 +85,7 @@ def format_build_category(build: Build) -> FormattedTitle:
                         if opening.even_parameter
                         else None
                     ),
-                    types=(*build.patterns, *unresolved.patterns),
+                    types=patterns,
                     orientation=build.orientation or "Door*",
                     component_restrictions=components,
                     miscellaneous_restrictions=miscellaneous,
@@ -90,17 +94,10 @@ def format_build_category(build: Build) -> FormattedTitle:
         case Extender():
             return formatter.format_extender(
                 ExtenderCategory(
-                    tags=tags,
-                    wiring_restrictions=(
-                        *build.wiring_placement_restrictions,
-                        *unresolved.restriction_names("wiring_placement_restrictions"),
-                    ),
+                    wiring_restrictions=wiring,
                     orientation=build.orientation or "Unknown direction",
                     length=build.extension_length,
-                    types=(
-                        *(build.patterns or ([build.extender_type] if build.extender_type else [])),
-                        *unresolved.patterns,
-                    ),
+                    types=patterns,
                     component_restrictions=components,
                     miscellaneous_restrictions=miscellaneous,
                 )
@@ -108,13 +105,9 @@ def format_build_category(build: Build) -> FormattedTitle:
         case Utility() | Entrance() | OtherBuild():
             return formatter.format_generic(
                 build.category.value,
-                tags=tags,
-                wiring=(
-                    *build.wiring_placement_restrictions,
-                    *unresolved.restriction_names("wiring_placement_restrictions"),
-                ),
-                animated=(*build.animated_restrictions, *unresolved.restriction_names("animated_restrictions")),
-                patterns=(*build.patterns, *unresolved.patterns),
+                wiring=wiring,
+                animated=tuple(terms["animated_restrictions"]),
+                patterns=patterns,
                 components=components,
                 miscellaneous=miscellaneous,
             )

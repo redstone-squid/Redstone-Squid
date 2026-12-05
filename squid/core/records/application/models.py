@@ -14,9 +14,9 @@ from squid.core.builds.domain import (
     DoorOrientationLiteral,
     RestrictionTypeLiteral,
 )
-from squid.core.builds.domain.expansion import EXPANDABLE, EXPANSION_TAGS, DoorParameterization
+from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.domain.expansion_evaluation import ExpansionDiagnostic, NormalizedExpansion, PointStatus
-from squid.core.catalogue.domain.titles import CatalogueName
+from squid.core.catalogue.domain.titles import CatalogueName, TitleTag
 from squid.core.errors import DataIntegrityError
 from squid.core.records.application.metrics import RecordHolderSummary, RecordMetric
 from squid.core.records.domain import (
@@ -36,6 +36,7 @@ from squid.core.records.domain.door_evidence import DoorRecordEvidence, LiveDoor
 from squid.core.records.domain.frontier import FrontierPeriod, FrontierPoint, FrontierResolution
 from squid.core.records.domain.models import MaterializationSource, RecomputeTarget, RecordRelease, RecordTagRole
 from squid.core.records.domain.regions.openings import DoorWinningRegion
+from squid.core.tags.domain.keys import EXPANDABLE, EXPANSION_TAGS
 from squid.core.versions.domain import Edition
 
 if TYPE_CHECKING:
@@ -80,6 +81,16 @@ class CandidateTag:
         rendered_value = _render_scalar(value)
         unit = self.display_unit or ""
         return self.render_template.format(name=self.name, value=rendered_value, unit=unit).strip()
+
+    def title_tag(self) -> TitleTag:
+        """This tag as a category title term, worded by its category threshold."""
+        return TitleTag(
+            self.category_name,
+            self.id,
+            self.stable_key or "",
+            self.title_rank,
+            tuple((locale, replace(self, name=label).category_name) for locale, label in self.translations),
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -153,7 +164,7 @@ class CandidateBuild:
             candidate = replace(candidate, fixed_volume=None, minimum_volume=None)
         if types == self.types and restrictions == self.restrictions and candidate == self.candidate:
             return self
-        names = tuple(tag.category_name for tag in types) or ("Regular",)
+        names = tuple(tag.title_tag() for tag in types)
         return replace(
             self,
             types=types,

@@ -17,6 +17,7 @@ from squid.core.builds.domain.titles import format_build_category
 from squid.core.builds.errors import InvalidBuildError
 from squid.core.builds.models import Build, Door, Entrance, Extender, OtherBuild, Utility
 from squid.core.errors import InvalidStateError
+from tests.support.tags import assign_tags, official_tag
 
 
 @pytest.fixture
@@ -31,16 +32,18 @@ def sample_build() -> Door:
         door_width=2,
         door_height=3,
         door_depth=1,
-        patterns=["Regular"],
         orientation="Door",
-        wiring_placement_restrictions=["1-wide"],
-        component_restrictions=["No pistons"],
-        miscellaneous_restrictions=[],
         credits=name_credits(["testuser"], legacy=True),
         version_spec="1.19+",
         versions=["Java 1.19.0", "Java 1.19.1", "Java 1.19.2", "Java 1.20.0"],
         ai_generated=False,
         extra_info={},
+    )
+    assign_tags(
+        build,
+        official_tag("Regular", "pattern"),
+        official_tag("1-wide", "wiring-placement"),
+        official_tag("No pistons", "component"),
     )
     build.replace_links("image", ["https://example.com/image.png"])
     build.replace_links("video", ["https://example.com/video.mp4"])
@@ -125,16 +128,13 @@ class TestBuildTitle:
         sample_build.door_width = 2
         sample_build.door_height = 3
         sample_build.door_depth = 1
-        sample_build.patterns = ["Regular"]
         sample_build.orientation = "Door"
-        sample_build.wiring_placement_restrictions = ["1-wide"]
-        sample_build.component_restrictions = ["No pistons"]
         sample_build.ai_generated = False
         assert sample_build.catalogue_name.inline == "No pistons 1-wide 2x3 Door"
 
     def test_inline_name_keeps_unknown_terms(self, sample_build: Door) -> None:
         sample_build.ai_generated = True
-        sample_build.animated_restrictions = ["Symmetrical"]
+        assign_tags(sample_build, official_tag("Symmetrical", "animated"))
         sample_build.extra_info = {
             "unknown_patterns": ["Mystery Shape"],
             "unknown_restrictions": {
@@ -149,12 +149,10 @@ class TestBuildTitle:
         )
 
     def test_extender_display_title(self) -> None:
-        extender = Extender(
-            submission_status=BuildStatus.APPROVED,
-            orientation="Upward",
-            extension_length=3,
-            extender_type="Regular",
-            component_restrictions=["Observerless"],
+        extender = assign_tags(
+            Extender(submission_status=BuildStatus.APPROVED, orientation="Upward", extension_length=3),
+            official_tag("Regular", "pattern"),
+            official_tag("Observerless", "component"),
         )
 
         assert extender.catalogue_name.inline == "Observerless Upward 3 Piston Extender"
@@ -179,7 +177,7 @@ class TestBuildTitle:
             }
         }
 
-        sample_build.miscellaneous_restrictions = ["Directional"]
+        assign_tags(sample_build, official_tag("Directional", "miscellaneous"))
         formatted = format_build_category(sample_build)
 
         assert formatted.catalogue_name.formal.first_line == "1-wide Odd Wiring 2x3 Door"

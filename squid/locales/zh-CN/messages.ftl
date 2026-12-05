@@ -298,6 +298,7 @@ catalogue-term-semi-ceiling-hipster = 半天花板隐藏式
 catalogue-term-semi-deluxe = 半豪华
 catalogue-term-semi-floor-hipster = 半地面隐藏式
 catalogue-term-semi-flush = 半平墙
+catalogue-term-semi-hipster = 半隐藏式
 catalogue-term-semi-seamless = 半无缝
 catalogue-term-semi-sync = 半同步
 catalogue-term-semi-tileable = 半可拼接

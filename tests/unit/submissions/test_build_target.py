@@ -307,7 +307,11 @@ async def test_adapter_preserves_tags_timings_rights_and_opaque_artifact_origin(
     assert build.orientation == "Trapdoor"
     assert build.patterns == ["Regular"]
     assert build.wiring_placement_restrictions == ["Seamless"]
-    assert [assignment.definition.stable_key for assignment in build.tags] == ["showcase_compact"]
+    assert [assignment.definition.stable_key for assignment in build.tags] == [
+        "showcase_compact",
+        restriction.stable_key,
+        pattern.stable_key,
+    ]
     assert (build.normal_opening_time, build.visible_opening_time) == (4, 3)
     assert (build.normal_closing_time, build.visible_closing_time) == (6, 5)
     extra_info = cast(Mapping[str, object], build.extra_info)
@@ -644,7 +648,11 @@ def test_preview_build_accepts_partial_answers_and_maps_known_tags() -> None:
     assert build.wiring_placement_restrictions == [restriction.display_name]
     assert build.patterns == [pattern.display_name]
     # A value the tag cannot take leaves the tag off the preview instead of failing it.
-    assert [(tag.definition.stable_key, tag.value) for tag in build.tags] == [("speed", Decimal(3))]
+    assert [(tag.definition.stable_key, tag.value) for tag in build.tags] == [
+        ("speed", Decimal(3)),
+        (restriction.stable_key, None),
+        (pattern.stable_key, None),
+    ]
     assert build.ai_generated
     assert build.versions == []
 
