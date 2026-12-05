@@ -17,7 +17,7 @@ OPTIONS = (
 
 
 def test_inert_tally_renders_counts_bars_and_reader_emphasis() -> None:
-    result = sl.planning.plan(sl.tally(OPTIONS, key="vote"), target=squid_ui.ext.discord.DISCORD_V2_DPY27)
+    result = sl.planning.plan(sp.tally(OPTIONS, key="vote"), target=squid_ui.ext.discord.DISCORD_V2_DPY27)
     text = [match.node.content for match in query(result.scene, select(discord_scene.Text)).all()]
 
     assert any(value.startswith("Yes:") and value.endswith("75%") for value in text)
@@ -32,7 +32,7 @@ async def test_mounted_tally_dispatches_the_selected_value() -> None:
     async def vote(event: sl.ChoiceEvent) -> None:
         seen.append(event)
 
-    result = sl.planning.plan(sl.tally(OPTIONS, key="vote", on_vote=vote), target=squid_ui.ext.discord.DISCORD_V2_DPY27)
+    result = sl.planning.plan(sp.tally(OPTIONS, key="vote", on_vote=vote), target=squid_ui.ext.discord.DISCORD_V2_DPY27)
     picker = query(result.scene, select(discord_scene.Select)).all()[0].node
     await result.bindings[picker.action].handler(
         sl.SelectionEvent(
@@ -50,14 +50,14 @@ def test_mounted_tally_inherits_select_adaptation_for_many_options() -> None:
     async def vote(_event: sl.ChoiceEvent) -> None: ...
 
     options = tuple(sp.TallyOption(str(index), f"Option {index}", index) for index in range(6))
-    result = sl.planning.plan(sl.tally(options, key="vote", on_vote=vote), target=squid_ui.ext.discord.DISCORD_V2_DPY27)
+    result = sl.planning.plan(sp.tally(options, key="vote", on_vote=vote), target=squid_ui.ext.discord.DISCORD_V2_DPY27)
 
     assert query(result.scene, "scene.Select").exists()
 
 
 def test_routed_tally_uses_one_restart_surviving_selection_route() -> None:
     result = sl.planning.plan(
-        sl.tally(OPTIONS, key="vote", route_id="poll:vote"),
+        sp.tally(OPTIONS, key="vote", route_id="poll:vote"),
         target=squid_ui.ext.discord.DISCORD_V2_DPY27,
     )
     picker = query(result.scene, select(discord_scene.RoutedSelect)).all()[0].node
@@ -70,17 +70,17 @@ def test_tally_rejects_invalid_inputs() -> None:
     async def vote(_event: sl.ChoiceEvent) -> None: ...
 
     with pytest.raises(ValueError, match="at least one option"):
-        sl.tally((), key="vote")
+        sp.tally((), key="vote")
     with pytest.raises(ValueError, match="on_vote or route_id"):
-        sl.tally(OPTIONS, key="vote", on_vote=vote, route_id="poll:vote")
+        sp.tally(OPTIONS, key="vote", on_vote=vote, route_id="poll:vote")
     with pytest.raises(ValueError, match="at least every option count"):
-        sl.tally(OPTIONS, key="vote", total=2)
+        sp.tally(OPTIONS, key="vote", total=2)
 
 
 def test_tally_uses_host_wording() -> None:
     chrome = sl.chrome.Chrome(tally_option=lambda label, count: sl.text.md(t"{label}: {count} votes"))
     result = sl.planning.plan(
-        sl.tally(OPTIONS, key="vote", chrome=chrome), target=squid_ui.ext.discord.DISCORD_V2_DPY27
+        sp.tally(OPTIONS, key="vote", chrome=chrome), target=squid_ui.ext.discord.DISCORD_V2_DPY27
     )
     text = [match.node.content for match in query(result.scene, select(discord_scene.Text)).all()]
     assert any("✅ **Yes**: 3 votes" in value for value in text)

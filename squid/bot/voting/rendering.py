@@ -203,7 +203,7 @@ def _generic_poll_nodes(
                     emoji=emoji,
                 )
             )
-        nodes.append(sl.tally(tally_options, key="poll.tally", chrome=CHROME))
+        nodes.append(sp.tally(tally_options, key="poll.tally", chrome=CHROME))
     else:
         nodes.append(poll_choices((option.id, option.label or option.id, emoji) for option, emoji in rows))
 

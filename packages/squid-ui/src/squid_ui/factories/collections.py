@@ -1,10 +1,9 @@
-"""Build structured collections, media, and host-owned counts and placements."""
+"""Build structured collections and media."""
 
-from collections.abc import Awaitable, Callable, Iterable, Sequence
-from dataclasses import dataclass
+from collections.abc import Awaitable, Callable, Iterable
 from string.templatelib import Template
 
-from squid_i18n import Text, emoji_text, strong
+from squid_i18n import Text
 from squid_ui.authoring.adaptations import Importance
 from squid_ui.authoring.semantic import (
     Column,
@@ -16,25 +15,20 @@ from squid_ui.authoring.semantic import (
     ItemDisplay,
     ItemLabel,
     Items,
-    LayoutNode,
     List,
     ListItem,
     Media,
     MediaDisplay,
     MediaItem,
-    Stack,
     Table,
     TableDisplay,
     TableRow,
 )
-from squid_ui.chrome import DEFAULT_CHROME, Chrome
 from squid_ui.content.assets import FileInput
 from squid_ui.content.text import TextLike
 from squid_ui.factories._inputs import ChildLike, Conditional, TextValue, _children, _collect
-from squid_ui.factories.containers import stack
-from squid_ui.factories.content import media_item, progress
-from squid_ui.factories.controls import choice, choices, routed_choices
-from squid_ui.interactions import ChoiceEvent, OpenEvent
+from squid_ui.factories.content import media_item
+from squid_ui.interactions import OpenEvent
 from squid_ui.interactions.ownership import layout_owner
 from squid_ui.overflow import PageEvent, RoutedPage, page_owner
 from squid_ui.pages import InitialPage
@@ -161,85 +155,6 @@ def table(
         display,
         flexibility,
     )
-
-
-def _tally_label(option: TallyOption, chrome: Chrome) -> Text:
-    label = strong(option.label) if option.mine else option.label
-    count = option.count
-    result = Text(chrome.tally_option(label, count))
-    return Text(t"{emoji_text(option.emoji)} {result}") if option.emoji is not None else result
-
-
-@dataclass(frozen=True, slots=True)
-class TallyOption:
-    """One option and its host-computed count."""
-
-    key: str
-    label: TextLike
-    count: int
-    mine: bool = False
-    emoji: str | None = None
-
-    def __post_init__(self) -> None:
-        if not self.key:
-            message = "tally option key must not be empty"
-            raise ValueError(message)
-        if self.count < 0:
-            message = "tally option count must not be negative"
-            raise ValueError(message)
-
-
-def tally[ContextT = object](
-    options: Sequence[TallyOption],
-    *,
-    key: str,
-    on_vote: Callable[[ChoiceEvent[ContextT]], Awaitable[None]] | None = None,
-    route_id: str | None = None,
-    total: int | None = None,
-    show_bars: bool = True,
-    chrome: Chrome = DEFAULT_CHROME,
-) -> Stack[RenderTarget, ContextT]:
-    """Show one count per option, such as votes for each build in a poll.
-
-    ``on_vote`` receives the reader's whole new selection, so a withdrawn vote arrives as
-    an empty ``selected``.
-    """
-    if not options:
-        message = "sl.tally() needs at least one option"
-        raise ValueError(message)
-    keys = {option.key for option in options}
-    if len(keys) != len(options):
-        message = "tally option keys must be unique"
-        raise ValueError(message)
-    if on_vote is not None and route_id is not None:
-        message = "sl.tally() takes on_vote or route_id, not both"
-        raise ValueError(message)
-    resolved_total = sum(option.count for option in options) if total is None else total
-    if resolved_total < 0 or any(option.count > resolved_total for option in options):
-        message = "tally total must be non-negative and at least every option count"
-        raise ValueError(message)
-
-    bars: tuple[LayoutNode, ...] = (
-        tuple(progress(option.count, label=option.label, maximum=max(1, resolved_total)) for option in options)
-        if show_bars
-        else ()
-    )
-    entries = tuple(choice(_tally_label(option, chrome), key=option.key) for option in options)
-    if on_vote is not None:
-        control: LayoutNode[RenderTarget, ContextT] = choices(
-            *entries,
-            key=key,
-            selection=tuple(option.key for option in options if option.mine),
-            on_change=on_vote,
-        )
-    elif route_id is not None:
-        control = routed_choices(*entries, route_id=route_id, key=key)
-    else:
-        control = bullets(
-            *(bullet(_tally_label(option, chrome), key=option.key) for option in options),
-            key=f"{key}.options",
-        )
-    return stack(*bars, control)
 
 
 def media(

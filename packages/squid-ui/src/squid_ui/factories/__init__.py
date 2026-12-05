@@ -43,7 +43,6 @@ from squid_ui.factories.collections import (
     media,
     table,
     table_row,
-    tally,
 )
 from squid_ui.factories.containers import (
     article,
@@ -139,7 +138,6 @@ __all__ = [
     "status",
     "table",
     "table_row",
-    "tally",
     "themed",
     "timestamp",
     "toggle",
