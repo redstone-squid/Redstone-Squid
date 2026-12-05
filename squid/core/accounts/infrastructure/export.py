@@ -45,6 +45,27 @@ class Section:
 
 SECTIONS = (
     Section(
+        "collections",
+        {"id": "id", "title": "string", "public": "boolean", "created_at": "timestamp", "updated_at": "timestamp"},
+        "SELECT id, title, public, created_at, updated_at FROM collections WHERE owner_account_id = :account ORDER BY id",
+    ),
+    Section(
+        "collection_entries",
+        {
+            "collection_id": "id",
+            "id": "id",
+            "position": "integer",
+            "note": "string?",
+            "build_id": "id?",
+            "record_id": "id?",
+            "tag_id": "id?",
+            "creator_id": "id?",
+        },
+        "SELECT e.collection_id, e.id, e.position, e.note, e.build_id, e.record_id, e.tag_id, a.public_account_id AS creator_id "
+        "FROM collection_entries e JOIN collections c ON c.id = e.collection_id LEFT JOIN accounts a ON a.id = e.creator_id "
+        "WHERE c.owner_account_id = :account ORDER BY e.collection_id, e.position",
+    ),
+    Section(
         "account",
         {
             "public_account_id": "id",

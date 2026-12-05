@@ -26,6 +26,7 @@ from squid.core.builds.infrastructure.repository import BuildRepository
 from squid.core.builds.infrastructure.restrictions import RestrictionRepository
 from squid.core.builds.infrastructure.tags import PostgresBuildTags
 from squid.core.cli_auth.repository import PostgresCliAuthorizationRepository
+from squid.core.collections.infrastructure.repository import PostgresCollectionRepository
 from squid.core.diagnostics.infrastructure.repository import PostgresErrorReportRepository
 from squid.core.edits.domain import ConcurrentEditError
 from squid.core.edits.infrastructure import PostgresEditRepository
@@ -104,6 +105,7 @@ class SqlAlchemyUnitOfWork:
         self._reconciliation = PostgresDiscordSyncQueue(self._active_session)
         self._notifications = PostgresNotificationRepository(self._active_session)
         self._votes = VoteRepository(self._active_session)
+        self._collections = PostgresCollectionRepository(self._active_session)
         self._records = PostgresRecordRepository(self._active_session)
         self._record_candidates = PostgresRecordCandidateRepository(self._active_session)
         self._record_ranges = PostgresRangePublicationRepository(self._active_session)
@@ -214,6 +216,11 @@ class SqlAlchemyUnitOfWork:
     def api_keys(self) -> PostgresApiKeyRepository:
         self._active_session()
         return self._api_keys
+
+    @property
+    def collections(self) -> PostgresCollectionRepository:
+        self._active_session()
+        return self._collections
 
     @property
     def accounts(self) -> AccountRepository:

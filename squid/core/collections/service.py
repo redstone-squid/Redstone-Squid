@@ -1,0 +1,200 @@
+"""Ordered collections of public catalogue items."""
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+from typing import Annotated, Literal, Protocol
+from uuid import UUID
+
+from pydantic import BaseModel, Field
+from whenever import Instant
+
+from squid.core.actors import ActingContext, application_operation
+from squid.core.collections.models import Collection, CollectionEntry
+from squid.core.errors import NotFoundError, StaleRevisionError, ValidationError
+from squid.core.unit_of_work import UnitOfWork, UnitOfWorkFactory
+
+
+class CatalogueTarget(BaseModel):
+    kind: Literal["build", "record", "tag"]
+    id: Annotated[int, Field(gt=0, le=2**63 - 1)]
+
+
+class CreatorTarget(BaseModel):
+    kind: Literal["creator"]
+    id: UUID
+
+
+type CollectionTarget = Annotated[CatalogueTarget | CreatorTarget, Field(discriminator="kind")]
+
+
+class CollectionSettings(BaseModel):
+    title: Annotated[str, Field(min_length=1, max_length=160)]
+    public: bool = False
+
+
+class AddEntry(BaseModel):
+    target: CollectionTarget
+    note: Annotated[str | None, Field(max_length=4000)] = None
+
+
+@dataclass(frozen=True)
+class MoveEntry:
+    entry_id: UUID
+    before_entry_id: UUID | None
+
+
+@dataclass(frozen=True)
+class EditNote:
+    entry_id: UUID
+    note: str | None
+
+
+@dataclass(frozen=True)
+class RemoveEntry:
+    entry_id: UUID
+
+
+@dataclass(frozen=True)
+class CollectionSummary:
+    id: UUID
+    title: str
+    public: bool
+    revision: int
+
+
+@dataclass(frozen=True)
+class CollectionItem:
+    id: UUID
+    note: str | None
+    target: CollectionTarget | None
+    title: str | None
+    holder_build_ids: tuple[int, ...] = ()
+
+
+@dataclass(frozen=True)
+class CollectionDetail(CollectionSummary):
+    entries: tuple[CollectionItem, ...]
+
+
+def collection_title(settings: CollectionSettings) -> str:
+    title = settings.title.strip()
+    if not title:
+        msg = "A collection title must contain text."
+        raise ValidationError(msg)
+    return title
+
+
+class CollectionRepository(Protocol):
+    def add(self, collection: Collection) -> None: ...
+    async def delete(self, row: Collection | CollectionEntry) -> None: ...
+    async def list_owned(self, owner: int, offset: int, limit: int) -> tuple[CollectionSummary, ...]: ...
+    async def get(self, collection_id: UUID, *, editing: bool) -> Collection | None: ...
+    async def entries(self, collection_id: UUID) -> list[CollectionEntry]: ...
+    async def resolve(self, entries: Sequence[CollectionEntry]) -> tuple[CollectionItem, ...]: ...
+    async def append(
+        self, collection_id: UUID, position: int, target: CollectionTarget, note: str | None
+    ) -> CollectionEntry: ...
+
+
+class CollectionUnitOfWork(UnitOfWork, Protocol):
+    @property
+    def collections(self) -> CollectionRepository: ...
+
+
+class CollectionService:
+    def __init__(self, uow_factory: UnitOfWorkFactory[CollectionUnitOfWork]):
+        self._uow_factory = uow_factory
+
+    @application_operation
+    async def create(self, settings: CollectionSettings, *, context: ActingContext) -> CollectionSummary:
+        async with self._uow_factory() as uow:
+            row = Collection(
+                owner_account_id=context.effective.require_account_id(),
+                title=collection_title(settings),
+                public=settings.public,
+            )
+            uow.collections.add(row)
+            await uow.commit()
+            return CollectionSummary(row.id, row.title, row.public, row.revision)
+
+    @application_operation
+    async def list_owned(self, offset: int, limit: int, *, context: ActingContext) -> tuple[CollectionSummary, ...]:
+        async with self._uow_factory() as uow:
+            return await uow.collections.list_owned(context.effective.require_account_id(), offset, limit)
+
+    @application_operation
+    async def get(self, collection_id: UUID, *, include_private: bool, context: ActingContext) -> CollectionDetail:
+        async with self._uow_factory() as uow:
+            row = await uow.collections.get(collection_id, editing=False)
+            if row is None or (
+                not row.public and (not include_private or row.owner_account_id != context.effective.linked_account_id)
+            ):
+                raise NotFoundError
+            entries = await uow.collections.entries(collection_id)
+            return CollectionDetail(row.id, row.title, row.public, row.revision, await uow.collections.resolve(entries))
+
+    @staticmethod
+    async def _owned(repo: CollectionRepository, collection_id: UUID, owner: int, expected: int | None) -> Collection:
+        row = await repo.get(collection_id, editing=True)
+        if row is None or row.owner_account_id != owner:
+            raise NotFoundError
+        if expected is not None and expected != row.revision:
+            raise StaleRevisionError(expected, row.revision)
+        return row
+
+    @application_operation
+    async def delete(self, collection_id: UUID, expected: int | None, *, context: ActingContext) -> None:
+        async with self._uow_factory() as uow:
+            await uow.collections.delete(
+                await self._owned(uow.collections, collection_id, context.effective.require_account_id(), expected)
+            )
+            await uow.commit()
+
+    @application_operation
+    async def edit(
+        self,
+        collection_id: UUID,
+        expected: int | None,
+        change: CollectionSettings | AddEntry | MoveEntry | RemoveEntry | EditNote,
+        *,
+        context: ActingContext,
+    ) -> CollectionDetail:
+        async with self._uow_factory() as uow:
+            row = await self._owned(uow.collections, collection_id, context.effective.require_account_id(), expected)
+            entries = await uow.collections.entries(collection_id)
+            by_id = {entry.id: entry for entry in entries}
+            match change:
+                case CollectionSettings():
+                    row.title = collection_title(change)
+                    row.public = change.public
+                case AddEntry():
+                    position = entries[-1].position + 1 if entries else 0
+                    entry = await uow.collections.append(collection_id, position, change.target, change.note)
+                    entries.append(entry)
+                case _:
+                    entry = by_id.get(change.entry_id)
+                    if entry is None:
+                        raise NotFoundError
+                    match change:
+                        case RemoveEntry():
+                            entries.remove(entry)
+                            await uow.collections.delete(entry)
+                        case EditNote():
+                            entry.note = change.note
+                        case MoveEntry() if change.before_entry_id != entry.id:
+                            entries.remove(entry)
+                            if change.before_entry_id is None:
+                                entries.append(entry)
+                            elif change.before_entry_id in by_id:
+                                entries.insert(entries.index(by_id[change.before_entry_id]), entry)
+                            else:
+                                raise NotFoundError
+                            for position, item in enumerate(entries):
+                                item.position = position
+            row.revision += 1
+            row.updated_at = Instant.now()
+            result = CollectionDetail(
+                row.id, row.title, row.public, row.revision, await uow.collections.resolve(entries)
+            )
+            await uow.commit()
+            return result

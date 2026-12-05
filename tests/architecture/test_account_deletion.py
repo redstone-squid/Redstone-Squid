@@ -21,6 +21,7 @@ def test_every_account_foreign_key_has_an_explicit_deletion_disposition() -> Non
         AccountReference("vote_sessions", "author_account_id"),
     )
     kept_on_tombstone = (
+        AccountReference("collection_entries", "creator_id"),
         AccountReference("api_keys", "created_by_account_id"),
         AccountReference("build_schematics", "rights_attested_by_account_id"),
         AccountReference("build_schematics", "uploaded_by_account_id"),
