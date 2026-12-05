@@ -1,4 +1,4 @@
-"""Build structured collections and media."""
+"""Build collections of keyed entries: items, fields, bullets, and table rows."""
 
 from collections.abc import Awaitable, Callable, Iterable
 from string.templatelib import Template
@@ -17,16 +17,11 @@ from squid_ui.authoring.semantic import (
     Items,
     List,
     ListItem,
-    Media,
-    MediaDisplay,
-    MediaItem,
     Table,
     TableDisplay,
     TableRow,
 )
-from squid_ui.content.assets import FileInput
 from squid_ui.factories._inputs import ChildLike, Conditional, _children, _collect
-from squid_ui.factories.content import media_item
 from squid_ui.interactions import OpenEvent
 from squid_ui.interactions.ownership import layout_owner
 from squid_ui.overflow import PageEvent, RoutedPage, page_owner
@@ -150,46 +145,6 @@ def table(
     return Table(
         columns,
         _collect(rows, (TableRow,), "sl.table()"),
-        key,
-        display,
-        flexibility,
-    )
-
-
-def media(
-    *sources: Conditional[MediaItem | FileInput],
-    key: str,
-    filename: str | None = None,
-    media_type: str | None = None,
-    description: TextLike | None = None,
-    spoiler: bool = False,
-    display: MediaDisplay = MediaDisplay.AUTO,
-    flexibility: Flexibility = Flexibility.NORMAL,
-) -> Media:
-    """Preview paths, bytes, binary streams, or URLs, without reading local files yet.
-
-    Bytes and unnamed streams need filename=. Metadata keywords describe a single
-    source; for galleries, use media_item() on entries that need metadata.
-    """
-    description = None if description is None else Text(description)
-    entries = tuple(source for source in sources if source is not None and source is not False)
-    metadata = filename is not None or media_type is not None or description is not None or spoiler
-    if metadata and (len(entries) != 1 or isinstance(entries[0], MediaItem)):
-        msg = "media metadata requires one bare source; use media_item() for gallery entries"
-        raise ValueError(msg)
-    return Media(
-        tuple(
-            source
-            if isinstance(source, MediaItem)
-            else media_item(
-                source,
-                filename=filename,
-                media_type=media_type,
-                description=description,
-                spoiler=spoiler,
-            )
-            for source in entries
-        ),
         key,
         display,
         flexibility,

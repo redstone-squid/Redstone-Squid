@@ -27,7 +27,6 @@ from squid_ui.factories.collections import (
     fields,
     item,
     items,
-    media,
     table,
     table_row,
 )
@@ -46,6 +45,7 @@ from squid_ui.factories.content import (
     code,
     figure,
     heading,
+    media,
     media_item,
     metric,
     note,

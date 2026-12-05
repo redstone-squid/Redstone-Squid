@@ -1,4 +1,4 @@
-"""Build text, status, time, and figure content."""
+"""Build text, status, time, and media content."""
 
 from datetime import datetime
 
@@ -8,7 +8,10 @@ from squid_ui.authoring.semantic import (
     Code,
     Emphasis,
     Figure,
+    Flexibility,
     Heading,
+    Media,
+    MediaDisplay,
     MediaItem,
     Metric,
     Note,
@@ -23,6 +26,7 @@ from squid_ui.authoring.semantic import (
 )
 from squid_ui.content.assets import FileInput, file
 from squid_ui.content.temporal import ZonedDateTime
+from squid_ui.factories._inputs import Conditional
 from squid_ui.palette import Role
 
 
@@ -123,3 +127,43 @@ def media_item(
     description = None if description is None else Text(description)
     asset = file(source, filename=filename, media_type=media_type)
     return MediaItem(key, asset.url or asset, description, spoiler)
+
+
+def media(
+    *sources: Conditional[MediaItem | FileInput],
+    key: str,
+    filename: str | None = None,
+    media_type: str | None = None,
+    description: TextLike | None = None,
+    spoiler: bool = False,
+    display: MediaDisplay = MediaDisplay.AUTO,
+    flexibility: Flexibility = Flexibility.NORMAL,
+) -> Media:
+    """Preview paths, bytes, binary streams, or URLs, without reading local files yet.
+
+    Bytes and unnamed streams need filename=. Metadata keywords describe a single
+    source; for galleries, use media_item() on entries that need metadata.
+    """
+    description = None if description is None else Text(description)
+    entries = tuple(source for source in sources if source is not None and source is not False)
+    metadata = filename is not None or media_type is not None or description is not None or spoiler
+    if metadata and (len(entries) != 1 or isinstance(entries[0], MediaItem)):
+        msg = "media metadata requires one bare source; use media_item() for gallery entries"
+        raise ValueError(msg)
+    return Media(
+        tuple(
+            source
+            if isinstance(source, MediaItem)
+            else media_item(
+                source,
+                filename=filename,
+                media_type=media_type,
+                description=description,
+                spoiler=spoiler,
+            )
+            for source in entries
+        ),
+        key,
+        display,
+        flexibility,
+    )
