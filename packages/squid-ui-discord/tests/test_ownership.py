@@ -6,7 +6,6 @@ import squid_ui as sl
 from squid_ui import TextLike
 from squid_ui.authoring.semantic import (
     Choice,
-    ChoiceEvent,
     Choices,
     Controlled,
     Details,
@@ -19,7 +18,7 @@ from squid_ui.authoring.semantic import (
 )
 from squid_ui.ext.discord import DISCORD_V2_DPY27
 from squid_ui.ext.discord import scene as discord_scene
-from squid_ui.interactions import ActionMode, Actor, SelectionEvent, Visibility
+from squid_ui.interactions import ActionMode, Actor, ChoiceEvent, SelectionEvent, Visibility
 from squid_ui.interactions.forms import FormLike, SubmitHandler
 from squid_ui.planning import plan
 from squid_ui.runtime import PresentationState

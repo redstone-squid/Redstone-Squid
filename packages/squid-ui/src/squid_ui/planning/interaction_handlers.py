@@ -11,18 +11,13 @@ from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, Self, cast, override
 
 from squid_ui.authoring.semantic import (
-    ChoiceEvent,
     ChoiceOwnership,
     Controlled,
     Details,
-    EntityEvent,
     EntityOwnership,
     ItemOwnership,
-    NavigateEvent,
     NavOwnership,
-    OpenEvent,
     Toggle,
-    ToggleEvent,
     Uncontrolled,
 )
 from squid_ui.content.entity import EntityRef
@@ -31,9 +26,14 @@ from squid_ui.interactions import (
     ActionBinding,
     ActionEvent,
     ActionMode,
+    ChoiceEvent,
+    EntityEvent,
     EntitySelectionEvent,
+    NavigateEvent,
+    OpenEvent,
     PressEvent,
     SelectionEvent,
+    ToggleEvent,
 )
 from squid_ui.interactions.forms import FormSpec, SubmitHandler
 from squid_ui.interactions.handlers import _HandlerBinder, _HandlerComposition

@@ -21,7 +21,7 @@ from squid_ui.authoring import semantic as sem
 from squid_ui.chrome import DEFAULT_CHROME, Chrome
 from squid_ui.content.text import TextLike
 from squid_ui.context_keys import ContextKey
-from squid_ui.interactions import ActionEvent, ActionMode, PressEvent, SelectionEvent, SubmitEvent
+from squid_ui.interactions import ActionEvent, ActionMode, ChoiceEvent, PressEvent, SelectionEvent, SubmitEvent
 from squid_ui.interactions.forms import FormBinding, FormSpec, IntField
 from squid_ui.interactions.handlers import _HandlerBinder, _HandlerComposition
 from squid_ui.interactions.ownership import Controlled, Ownership, Uncontrolled, bind_ownership
@@ -429,7 +429,7 @@ class _SeekChoice(_HandlerComposition):
             return replace(self, seek=seek) if seek is not self.seek else self
         return self
 
-    async def __call__(self, event: sem.ChoiceEvent) -> None:
+    async def __call__(self, event: ChoiceEvent) -> None:
         if event.selected:
             await self.seek(event, int(event.selected[0]))
 

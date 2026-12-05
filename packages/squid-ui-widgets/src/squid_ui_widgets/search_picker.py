@@ -7,7 +7,7 @@ from typing import override
 from squid_reactivity import state
 from squid_reactivity.operations import Failed, Pending
 from squid_ui.authoring.document import DocumentLike
-from squid_ui.authoring.semantic import ChoiceEvent, ControlOverflow, LayoutNode, Tone
+from squid_ui.authoring.semantic import ControlOverflow, LayoutNode, Tone
 from squid_ui.chrome import CHROME_CONTEXT, DEFAULT_CHROME
 from squid_ui.content.text import TextLike
 from squid_ui.factories import (
@@ -24,7 +24,7 @@ from squid_ui.factories import (
 from squid_ui.factories import (
     actions as build_actions,
 )
-from squid_ui.interactions import ActionEvent, SubmitEvent
+from squid_ui.interactions import ActionEvent, ChoiceEvent, SubmitEvent
 from squid_ui.interactions.forms import FormSpec, TextField
 from squid_ui.runtime.definition import Component
 from squid_ui.sources import BatchSource, batch_footer

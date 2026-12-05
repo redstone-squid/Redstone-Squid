@@ -16,7 +16,6 @@ from squid_ui.authoring.document import DocumentLike
 from squid_ui.authoring.semantic import (
     Action,
     Choice,
-    ChoiceEvent,
     Choices,
     Emphasis,
     FormTrigger,
@@ -37,7 +36,7 @@ from squid_ui.factories import (
     routed_action,
     routed_choices,
 )
-from squid_ui.interactions import ActionEventView, SubmitEvent
+from squid_ui.interactions import ActionEventView, ChoiceEvent, SubmitEvent
 from squid_ui.interactions.forms import Form, FormLike, FormSpec
 from squid_ui.interactions.ownership import Controlled
 from squid_ui.overflow import PageEvent, RoutedPage

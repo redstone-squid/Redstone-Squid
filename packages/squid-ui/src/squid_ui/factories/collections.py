@@ -8,7 +8,6 @@ from squid_i18n import Text, emoji_text, strong
 from squid_ui.authoring.grids import GridCell
 from squid_ui.authoring.rosters import RosterPlacement
 from squid_ui.authoring.semantic import (
-    ChoiceEvent,
     Column,
     Columns,
     Field,
@@ -26,7 +25,6 @@ from squid_ui.authoring.semantic import (
     Media,
     MediaDisplay,
     MediaItem,
-    OpenEvent,
     Roster,
     Stack,
     Table,
@@ -40,7 +38,7 @@ from squid_ui.factories._inputs import ChildLike, Conditional, TextValue, _child
 from squid_ui.factories.containers import stack
 from squid_ui.factories.content import media_item, progress
 from squid_ui.factories.controls import choice, choices, routed_choices
-from squid_ui.interactions import SelectionEvent
+from squid_ui.interactions import ChoiceEvent, OpenEvent, SelectionEvent
 from squid_ui.interactions.ownership import layout_owner
 from squid_ui.overflow import PageEvent, RoutedPage, page_owner
 from squid_ui.pages import InitialPage

@@ -245,6 +245,46 @@ class EntitySelectionEvent[ContextT = object](ActionEvent[ContextT]):
 
 
 @dataclass(frozen=True, slots=True)
+class ChoiceEvent[ContextT = object](ActionEvent[ContextT]):
+    selected: tuple[str, ...] = ()
+    added: tuple[str, ...] = ()
+    removed: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class EntityEvent[ContextT = object](ActionEvent[ContextT]):
+    selected: tuple[EntityRef, ...] = ()
+    added: tuple[EntityRef, ...] = ()
+    removed: tuple[EntityRef, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class ToggleEvent[ContextT = object](ActionEvent[ContextT]):
+    """The reader requested a new boolean value."""
+
+    value: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class ScaleEvent[ContextT = object](ActionEvent[ContextT]):
+    """The reader picked one point on an ordinal scale."""
+
+    value: int = 0
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class OpenEvent[ValueT, ContextT = object](ActionEvent[ContextT]):
+    """The reader asked to open something: one of N entries, or one disclosure."""
+
+    opened: ValueT
+
+
+@dataclass(frozen=True, slots=True)
+class NavigateEvent[ContextT = object](ActionEvent[ContextT]):
+    destination: str = ""
+
+
+@dataclass(frozen=True, slots=True)
 class SubmitEvent[ContextT = object](ActionEvent[ContextT]):
     """A form attempt with parsed values, original attempted input, and validation issues.
 
@@ -356,13 +396,19 @@ __all__ = [
     "ActionResponder",
     "Actor",
     "BusySpec",
+    "ChoiceEvent",
+    "EntityEvent",
     "EntitySelectionEvent",
     "EntitySelectionHandler",
     "InteractionKind",
+    "NavigateEvent",
+    "OpenEvent",
     "PressEvent",
     "PressHandler",
+    "ScaleEvent",
     "SelectionEvent",
     "SelectionHandler",
     "SubmitEvent",
+    "ToggleEvent",
     "Visibility",
 ]

@@ -8,15 +8,7 @@ from squid_reactivity import untracked
 from squid_reactivity.operations import Failed, Pending
 from squid_reactivity.resources import PendingMode, resource
 from squid_ui.authoring.document import DocumentLike
-from squid_ui.authoring.semantic import (
-    Action,
-    Actions,
-    ChoiceEvent,
-    ControlOverflow,
-    Link,
-    ListItem,
-    RoutedAction,
-)
+from squid_ui.authoring.semantic import Action, Actions, ControlOverflow, Link, ListItem, RoutedAction
 from squid_ui.chrome import CHROME_CONTEXT, DEFAULT_CHROME
 from squid_ui.content.text import Text, TextLike
 from squid_ui.factories import (
@@ -32,7 +24,7 @@ from squid_ui.factories import (
 from squid_ui.factories import (
     actions as build_actions,
 )
-from squid_ui.interactions import ActionEvent, ActionEventView
+from squid_ui.interactions import ActionEvent, ActionEventView, ChoiceEvent
 from squid_ui.layout import element_ref
 from squid_ui.planning.pagination.navigation import (
     NAV_FACTORY_CONTEXT,

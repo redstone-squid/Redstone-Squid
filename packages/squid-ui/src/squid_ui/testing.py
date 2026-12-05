@@ -14,12 +14,13 @@ from pathlib import Path
 from string.templatelib import Template
 from typing import Any
 
-from squid_ui.authoring.semantic import Action, AnyLayoutNode, ChoiceEvent, Choices, FormTrigger
+from squid_ui.authoring.semantic import Action, AnyLayoutNode, Choices, FormTrigger
 from squid_ui.content.text import NEUTRAL, Text, TextLike, resolve_text
 from squid_ui.interactions import (
     ActionMode,
     ActionResponder,
     Actor,
+    ChoiceEvent,
     PressEvent,
     SelectionEvent,
     SubmitEvent,

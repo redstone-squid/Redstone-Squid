@@ -25,7 +25,18 @@ from squid_ui.content.assets import Asset
 from squid_ui.content.entity import ConversationType, EntityRef, EntityType
 from squid_ui.content.temporal import ZonedDateTime
 from squid_ui.content.text import Text, TextLike, timestamp_text
-from squid_ui.interactions import ActionEvent, ActionMode, BusySpec, PressHandler, SelectionEvent
+from squid_ui.interactions import (
+    ActionMode,
+    BusySpec,
+    ChoiceEvent,
+    EntityEvent,
+    NavigateEvent,
+    OpenEvent,
+    PressHandler,
+    ScaleEvent,
+    SelectionEvent,
+    ToggleEvent,
+)
 from squid_ui.interactions.forms import FormSpec, SubmitHandler
 from squid_ui.interactions.guards import Guard
 from squid_ui.interactions.ownership import Controlled, Ownership, Uncontrolled
@@ -506,13 +517,6 @@ class Details[RenderTargetT = RenderTarget, ContextT = object](Adaptable[RenderT
 
 
 @dataclass(frozen=True, slots=True)
-class ToggleEvent[ContextT = object](ActionEvent[ContextT]):
-    """The reader requested a new boolean value."""
-
-    value: bool = False
-
-
-@dataclass(frozen=True, slots=True)
 class Toggle[ContextT = object](Adaptable[RenderTarget, ContextT]):
     """One keyed boolean control with explicit state ownership."""
 
@@ -721,39 +725,11 @@ class Choice:
 
 
 @dataclass(frozen=True, slots=True)
-class ChoiceEvent[ContextT = object](ActionEvent[ContextT]):
-    selected: tuple[str, ...] = ()
-    added: tuple[str, ...] = ()
-    removed: tuple[str, ...] = ()
-
-
-@dataclass(frozen=True, slots=True)
-class EntityEvent[ContextT = object](ActionEvent[ContextT]):
-    selected: tuple[EntityRef, ...] = ()
-    added: tuple[EntityRef, ...] = ()
-    removed: tuple[EntityRef, ...] = ()
-
-
-@dataclass(frozen=True, slots=True)
 class EntityChoice:
     ref: EntityRef
     label: TextLike
     description: TextLike | None = None
     available: bool = True
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class OpenEvent[ValueT, ContextT = object](ActionEvent[ContextT]):
-    """The reader asked to open something: one of N entries, or one disclosure."""
-
-    opened: ValueT
-
-
-@dataclass(frozen=True, slots=True)
-class ScaleEvent[ContextT = object](ActionEvent[ContextT]):
-    """The reader picked one point on an ordinal scale."""
-
-    value: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -848,11 +824,6 @@ class NavOption:
     key: str
     label: TextLike
     available: bool = True
-
-
-@dataclass(frozen=True, slots=True)
-class NavigateEvent[ContextT = object](ActionEvent[ContextT]):
-    destination: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -1231,7 +1202,6 @@ __all__ = [
     "BestEffort",
     "Budgeted",
     "Choice",
-    "ChoiceEvent",
     "ChoiceOwnership",
     "Choices",
     "Cluster",
@@ -1247,7 +1217,6 @@ __all__ = [
     "Download",
     "Emphasis",
     "EntityChoice",
-    "EntityEvent",
     "EntityOwnership",
     "EntityPicker",
     "FallbackContent",
@@ -1275,11 +1244,9 @@ __all__ = [
     "Metric",
     "NavOption",
     "NavOwnership",
-    "NavigateEvent",
     "Navigation",
     "NavigationDisplay",
     "Note",
-    "OpenEvent",
     "OptionalContent",
     "Ownership",
     "Paged",
@@ -1291,7 +1258,6 @@ __all__ = [
     "Roster",
     "RoutedAction",
     "RoutedChoices",
-    "ScaleEvent",
     "ScaleOwnership",
     "Section",
     "SemanticNode",
@@ -1306,7 +1272,6 @@ __all__ = [
     "TimeStyle",
     "Timestamp",
     "Toggle",
-    "ToggleEvent",
     "ToggleOwnership",
     "Tone",
     "Truncated",

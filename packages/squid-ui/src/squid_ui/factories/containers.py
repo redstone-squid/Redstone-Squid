@@ -13,7 +13,6 @@ from squid_ui.authoring.semantic import (
     Details,
     Heading,
     LayoutNode,
-    OpenEvent,
     Paginated,
     Section,
     Stack,
@@ -23,6 +22,7 @@ from squid_ui.authoring.semantic import (
 )
 from squid_ui.boundary import Boundary
 from squid_ui.factories._inputs import ChildLike, TextValue, _children
+from squid_ui.interactions import OpenEvent
 from squid_ui.interactions.ownership import layout_owner
 from squid_ui.overflow import PageEvent, RoutedPage, page_owner
 from squid_ui.pages import InitialPage

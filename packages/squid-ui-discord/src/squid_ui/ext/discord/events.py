@@ -10,7 +10,6 @@ from typing import Any, cast
 
 import discord
 from squid_ui import interactions
-from squid_ui.authoring import semantic
 from squid_ui.ext.discord.request import Request
 from squid_ui.interactions.handlers import FrontendHandler
 
@@ -24,12 +23,12 @@ type SubmitEvent[ClientT: discord.Client = discord.Client] = interactions.Submit
 type InvalidSubmitEvent[ClientT: discord.Client = discord.Client] = interactions.InvalidSubmitEvent[
     Request[Any, ClientT]
 ]
-type ChoiceEvent[ClientT: discord.Client = discord.Client] = semantic.ChoiceEvent[Request[Any, ClientT]]
-type EntityEvent[ClientT: discord.Client = discord.Client] = semantic.EntityEvent[Request[Any, ClientT]]
-type ToggleEvent[ClientT: discord.Client = discord.Client] = semantic.ToggleEvent[Request[Any, ClientT]]
-type NavigateEvent[ClientT: discord.Client = discord.Client] = semantic.NavigateEvent[Request[Any, ClientT]]
-type ScaleEvent[ClientT: discord.Client = discord.Client] = semantic.ScaleEvent[Request[Any, ClientT]]
-type OpenEvent[ValueT, ClientT: discord.Client = discord.Client] = semantic.OpenEvent[ValueT, Request[Any, ClientT]]
+type ChoiceEvent[ClientT: discord.Client = discord.Client] = interactions.ChoiceEvent[Request[Any, ClientT]]
+type EntityEvent[ClientT: discord.Client = discord.Client] = interactions.EntityEvent[Request[Any, ClientT]]
+type ToggleEvent[ClientT: discord.Client = discord.Client] = interactions.ToggleEvent[Request[Any, ClientT]]
+type NavigateEvent[ClientT: discord.Client = discord.Client] = interactions.NavigateEvent[Request[Any, ClientT]]
+type ScaleEvent[ClientT: discord.Client = discord.Client] = interactions.ScaleEvent[Request[Any, ClientT]]
+type OpenEvent[ValueT, ClientT: discord.Client = discord.Client] = interactions.OpenEvent[ValueT, Request[Any, ClientT]]
 
 
 def _register[EventT: interactions.ActionEvent[Any]](
@@ -82,34 +81,34 @@ def on_invalid_submit[ClientT: discord.Client](
 
 def on_choice[ClientT: discord.Client](
     callback: Callable[[ChoiceEvent[ClientT]], Awaitable[None]],
-) -> FrontendHandler[semantic.ChoiceEvent]:
+) -> FrontendHandler[interactions.ChoiceEvent]:
     """Register a Discord choice implementation for frontend selection."""
     return _register(callback)
 
 
 def on_entity[ClientT: discord.Client](
     callback: Callable[[EntityEvent[ClientT]], Awaitable[None]],
-) -> FrontendHandler[semantic.EntityEvent]:
+) -> FrontendHandler[interactions.EntityEvent]:
     """Register a Discord entity implementation for frontend selection."""
     return _register(callback)
 
 
 def on_toggle[ClientT: discord.Client](
     callback: Callable[[ToggleEvent[ClientT]], Awaitable[None]],
-) -> FrontendHandler[semantic.ToggleEvent]:
+) -> FrontendHandler[interactions.ToggleEvent]:
     """Register a Discord toggle implementation for frontend selection."""
     return _register(callback)
 
 
 def on_navigate[ClientT: discord.Client](
     callback: Callable[[NavigateEvent[ClientT]], Awaitable[None]],
-) -> FrontendHandler[semantic.NavigateEvent]:
+) -> FrontendHandler[interactions.NavigateEvent]:
     """Register a Discord navigate implementation for frontend selection."""
     return _register(callback)
 
 
 def on_scale[ClientT: discord.Client](
     callback: Callable[[ScaleEvent[ClientT]], Awaitable[None]],
-) -> FrontendHandler[semantic.ScaleEvent]:
+) -> FrontendHandler[interactions.ScaleEvent]:
     """Register a Discord scale implementation for frontend selection."""
     return _register(callback)

@@ -10,32 +10,36 @@ from squid_ui.authoring.semantic import (
     ActionRow,
     Actions,
     Choice,
-    ChoiceEvent,
     Choices,
     Controlled,
     ControlOverflow,
     Download,
     Emphasis,
     EntityChoice,
-    EntityEvent,
     EntityPicker,
     Flexibility,
     FormTrigger,
     Link,
-    NavigateEvent,
     Navigation,
     NavigationDisplay,
     NavOption,
     RoutedAction,
     RoutedChoices,
-    ScaleEvent,
     Toggle,
-    ToggleEvent,
     Tone,
 )
 from squid_ui.content.assets import FileInput, file
 from squid_ui.content.entity import ConversationType, EntityRef, EntityType
-from squid_ui.interactions import ActionMode, BusySpec, PressHandler
+from squid_ui.interactions import (
+    ActionMode,
+    BusySpec,
+    ChoiceEvent,
+    EntityEvent,
+    NavigateEvent,
+    PressHandler,
+    ScaleEvent,
+    ToggleEvent,
+)
 from squid_ui.interactions.forms import FormLike, SubmitHandler, bind_form
 from squid_ui.interactions.guards import Guard
 from squid_ui.interactions.ownership import layout_owner

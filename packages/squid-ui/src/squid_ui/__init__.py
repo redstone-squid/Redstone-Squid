@@ -53,14 +53,8 @@ from squid_ui.authoring.document import (
     DocumentLike,
 )
 from squid_ui.authoring.semantic import (
-    ChoiceEvent,
     Contextual,
-    EntityEvent,
     LayoutNode,
-    NavigateEvent,
-    OpenEvent,
-    ScaleEvent,
-    ToggleEvent,
     Tone,
     best_effort,
     fallback,
@@ -158,11 +152,17 @@ from squid_ui.focus import Focusable
 from squid_ui.interactions import (
     ActionEvent,
     ActionEventView,
+    ChoiceEvent,
+    EntityEvent,
     EntitySelectionEvent,
     InvalidSubmitEvent,
+    NavigateEvent,
+    OpenEvent,
     PressEvent,
+    ScaleEvent,
     SelectionEvent,
     SubmitEvent,
+    ToggleEvent,
 )
 from squid_ui.interactions import forms as forms
 from squid_ui.interactions import guards as guards
