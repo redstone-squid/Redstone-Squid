@@ -25,10 +25,10 @@ from squid_ui.ext.discord.delivery import DeliveryResult, MessageDestination
 from squid_ui.ext.discord.durability import (
     ComponentRegistry,
     DurabilityHealth,
+    DurableAddress,
     DurableSession,
     DurableSessionCodec,
     DurableSessionRuntime,
-    FrontendAddress,
     MemorySessionStore,
     MessageRootStateError,
     Missing,
@@ -91,10 +91,7 @@ class FakeFrontend:
             return NotDurable("message has no durable binding")
         await message_root.adopt_handle(result.handle)
         return Promoted(
-            FrontendAddress(
-                "fake",
-                {"channel_id": result.message.channel.id, "message_id": result.message.id},
-            ),
+            DurableAddress(result.message.channel.id, result.message.id),
             result.handle,
         )
 
@@ -112,9 +109,7 @@ class FakeFrontend:
         if unreachable:
             return Unreachable(unreachable, tuple("test frontend is unavailable" for _ in unreachable))
         for binding in bindings:
-            message_id = binding.address.values["message_id"]
-            assert isinstance(message_id, int)
-            await binding.message_root.send(delivered_to(message_harness(message_id=message_id)))
+            await binding.message_root.send(delivered_to(message_harness(message_id=binding.address.message_id)))
         return Reconnected(tuple(binding.record_message_root_id for binding in bindings))
 
 

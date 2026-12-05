@@ -59,7 +59,7 @@ from .session_records import (
     encode_session_scope,
     loads_snapshot,
 )
-from .state import ComponentRegistry, FrontendAddress, MessageRootStateError, RestoreContext
+from .state import ComponentRegistry, DurableAddress, MessageRootStateError, RestoreContext
 
 logger = logging.getLogger(__name__)
 
@@ -78,7 +78,7 @@ class RecoveryItem:
 
     record_key: str
     session_key: SessionKey | None
-    addresses: tuple[FrontendAddress, ...]
+    addresses: tuple[DurableAddress, ...]
     reason: str
 
 
@@ -148,7 +148,7 @@ class _ActiveSession:
     expires_at: float | None
     message_root_ids: dict[MessageRoot, str]
     recipes: dict[MessageRoot, str]
-    addresses: dict[MessageRoot, FrontendAddress]
+    addresses: dict[MessageRoot, DurableAddress]
     health: DurabilityHealth = DurabilityHealth.HEALTHY
     # Capture and save together, so a slower writer cannot land its older snapshot after a
     # newer one. Membership makes this ordinary: joins are far more frequent than attaches.
@@ -647,7 +647,7 @@ class DurableSessionRuntime:
         expires_at: float | None,
         message_root_ids: dict[MessageRoot, str],
         recipes: dict[MessageRoot, str],
-        addresses: dict[MessageRoot, FrontendAddress],
+        addresses: dict[MessageRoot, DurableAddress],
     ) -> None:
         active = _ActiveSession(session, token, expires_at, message_root_ids, recipes, addresses)
         self._active[token.key] = active

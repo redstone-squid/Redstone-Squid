@@ -5,6 +5,7 @@ combination against the message's current mode, even when no Discord message obj
 """
 
 import io
+from dataclasses import replace
 from typing import Any, override
 
 import discord
@@ -17,7 +18,7 @@ from squid_ui.content.assets import Asset, InlineAsset
 from squid_ui.errors import LimitViolationError
 from squid_ui.ext.discord import delivery
 from squid_ui.ext.discord import testing as sd
-from squid_ui.ext.discord.durability import FrontendAddress
+from squid_ui.ext.discord.durability import DurableAddress
 from squid_ui.ext.discord.durability.frontend import DiscordFrontend, Promoted, Reconnected, RecoveredBinding
 from squid_ui.ext.discord.limits import LIMITS
 from squid_ui.ext.discord.messages.payload import MessageMode, MessageModeError, MessagePayload, message_mode
@@ -407,12 +408,12 @@ class TestDurableMode:
         promoted = await frontend.promote(message_root, sent.result)
 
         assert isinstance(promoted, Promoted)
-        assert promoted.address.values["mode"] == "components_v2"
+        assert promoted.address.mode is MessageMode.COMPONENTS_V2
 
         # The stored mode wins over the flag on the message that comes back, which is what
         # makes it a restored fact rather than a re-derived one.
         restored = squid_ui.ext.discord.MessageRoot(Panel(), access=squid_ui.ext.discord.Everyone(), timeout=None)
-        address = FrontendAddress("discord", {**promoted.address.values, "mode": "classic"})
+        address = replace(promoted.address, mode=MessageMode.CLASSIC)
         message.edit.records.clear()
 
         result = await frontend.reconnect([RecoveredBinding("mount-1", restored, address)])
@@ -426,7 +427,7 @@ class TestDurableMode:
         message_root = squid_ui.ext.discord.MessageRoot(Panel(), access=squid_ui.ext.discord.Everyone(), timeout=None)
         client = _Client(message)
         frontend = DiscordFrontend(client)  # type: ignore[arg-type]
-        address = FrontendAddress("discord", {"channel_id": message.channel.id, "message_id": message.id})
+        address = DurableAddress(message.channel.id, message.id)
 
         result = await frontend.reconnect([RecoveredBinding("mount-1", message_root, address)])
 
@@ -434,7 +435,7 @@ class TestDurableMode:
         assert "content" not in message.edit.await_args.kwargs
 
     def test_the_mode_survives_a_durable_record_round_trip(self) -> None:
-        address = FrontendAddress("discord", {"channel_id": 5, "message_id": 99, "mode": "components_v2"})
+        address = DurableAddress(5, 99, mode=MessageMode.COMPONENTS_V2)
         record = squid_ui.ext.discord.durability.DurableMessageRootRecord(
             protocol=1,
             state=squid_ui.ext.discord.durability.MessageRootState(
@@ -455,4 +456,4 @@ class TestDurableMode:
         assert '"locator"' not in encoded
 
         restored = squid_ui.ext.discord.durability.DurableMessageRootCodec.loads(encoded)
-        assert restored.address.values["mode"] == "components_v2"
+        assert restored.address.mode is MessageMode.COMPONENTS_V2

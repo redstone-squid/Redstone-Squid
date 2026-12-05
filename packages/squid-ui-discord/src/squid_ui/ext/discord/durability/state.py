@@ -22,6 +22,7 @@ from squid_ui.ext.discord.durability._wire import (
     WireState,
     WireTarget,
 )
+from squid_ui.ext.discord.messages.payload import MessageMode
 from squid_ui.ext.discord.messages.root import AnyMessageRoot, MessageRoot
 from squid_ui.ext.discord.sessions import SessionKey
 from squid_ui.ext.discord.target import DEFAULT_TARGETS, DISCORD_V2_DPY27, TargetRegistry
@@ -80,11 +81,42 @@ class MessageRootState:
 
 
 @dataclass(frozen=True, slots=True)
-class FrontendAddress:
-    """Frontend-neutral coordinates needed to reconnect a rendered message."""
+class DurableAddress:
+    """The Discord message a durable mount reconnects to after a restart."""
 
-    frontend: str
-    values: Mapping[str, str | int]
+    channel_id: int
+    message_id: int
+    guild_id: int | None = None
+    mode: MessageMode | None = None
+    """The message's component mode when it was promoted, or `None` in a record written before
+    modes were stored. It decides whether the first edit after a restart clears legacy fields."""
+
+    def to_wire(self) -> WireAddress:
+        """The stored form, which keeps the frontend name and value map of older records."""
+        values: dict[str, str | int] = {"channel_id": self.channel_id, "message_id": self.message_id}
+        if self.guild_id is not None:
+            values["guild_id"] = self.guild_id
+        if self.mode is not None:
+            values["mode"] = self.mode.value
+        return WireAddress(frontend="discord", values=values)
+
+    @classmethod
+    def from_wire(cls, wire: WireAddress) -> DurableAddress:
+        """Read a stored address, rejecting one that does not name a Discord message."""
+        values = wire.values
+        channel_id, message_id, guild_id = (values.get(name) for name in ("channel_id", "message_id", "guild_id"))
+        mode = values.get("mode")
+        if (
+            wire.frontend != "discord"
+            or not isinstance(channel_id, int)
+            or not isinstance(message_id, int)
+            or not (guild_id is None or isinstance(guild_id, int))
+            or not (mode is None or mode in set(MessageMode))
+            or not values.keys() <= {"channel_id", "message_id", "guild_id", "mode"}
+        ):
+            message = f"stored address {wire.model_dump()!r} does not name a Discord message"
+            raise MessageRootStateError(message)
+        return cls(channel_id, message_id, guild_id, None if mode is None else MessageMode(mode))
 
 
 @dataclass(frozen=True, slots=True)
@@ -93,7 +125,7 @@ class DurableMessageRootRecord:
 
     protocol: int
     state: MessageRootState
-    address: FrontendAddress
+    address: DurableAddress
     expires_at: float | None = None
 
 
@@ -111,7 +143,7 @@ class DurableMessageRootCodec:
             wire = WireMount(
                 protocol=cls.protocol,
                 state=MessageRootStateCodec.to_wire(record.state),
-                address=WireAddress(frontend=record.address.frontend, values=dict(record.address.values)),
+                address=record.address.to_wire(),
                 expires_at=record.expires_at,
             )
             return json.dumps(
@@ -130,7 +162,7 @@ class DurableMessageRootCodec:
         return DurableMessageRootRecord(
             wire.protocol,
             MessageRootStateCodec.from_wire(wire.state),
-            FrontendAddress(wire.address.frontend, wire.address.values),
+            DurableAddress.from_wire(wire.address),
             wire.expires_at,
         )
 
@@ -328,7 +360,7 @@ class RestoreContext:
     session_key: SessionKey
     actor_id: int | None
     message_root_actor_id: int | None
-    address: FrontendAddress
+    address: DurableAddress
     expires_at: float | None
     parent_id: str | None
 

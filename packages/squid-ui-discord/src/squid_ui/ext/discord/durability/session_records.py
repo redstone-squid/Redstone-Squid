@@ -25,7 +25,6 @@ from squid_ui.ext.discord.sessions import (
 )
 
 from ._wire import (
-    WireAddress,
     WireCustomScope,
     WireGlobalScope,
     WireGuildScope,
@@ -36,7 +35,7 @@ from ._wire import (
     WireUserGuildScope,
     WireUserScope,
 )
-from .state import FrontendAddress, MessageRootState, MessageRootStateCodec, MessageRootStateError
+from .state import DurableAddress, MessageRootState, MessageRootStateCodec, MessageRootStateError
 
 
 @dataclass(frozen=True, slots=True)
@@ -45,7 +44,7 @@ class SessionRootRecord:
 
     id: str
     state: MessageRootState
-    address: FrontendAddress
+    address: DurableAddress
     parent_id: str | None
     actor_id: int | None
 
@@ -91,7 +90,7 @@ class DurableSessionCodec:
                     WireSessionRoot(
                         id=root.id,
                         state=MessageRootStateCodec.to_wire(root.state),
-                        address=WireAddress(frontend=root.address.frontend, values=dict(root.address.values)),
+                        address=root.address.to_wire(),
                         parent_id=root.parent_id,
                         actor_id=root.actor_id,
                     )
@@ -132,7 +131,7 @@ class DurableSessionCodec:
                 SessionRootRecord(
                     id=root.id,
                     state=MessageRootStateCodec.from_wire(root.state),
-                    address=FrontendAddress(root.address.frontend, root.address.values),
+                    address=DurableAddress.from_wire(root.address),
                     parent_id=root.parent_id,
                     actor_id=root.actor_id,
                 )

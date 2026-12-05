@@ -90,8 +90,8 @@ operation progress, while the other describes why a screen closed.
 | `Token` | transferable, opaque authority | yes |
 | `Handle` | authority to write to one subject | yes |
 
-`Locator` retires into `Address`. `FrontendAddress` holds durable, frontend-neutral
-coordinates; `MessageAddress` holds typed Discord coordinates. Their heads keep the two values
+`Locator` retires into `Address`. `DurableAddress` holds the stored coordinates recovery
+reconnects to; `MessageAddress` holds where a live message is. Their heads keep the two values
 distinct without reusing the retired suffix.
 
 ### Configuration
@@ -304,8 +304,8 @@ require more exceptions than rules. New synonyms fail without constraining new c
 
 ## Exceptions and boundaries
 
-- `FrontendAddress` and `MessageAddress` stay separate because one is durable and
-  frontend-neutral while the other carries typed Discord coordinates.
+- `DurableAddress` and `MessageAddress` stay separate because one is what a stored record
+  keeps, including the message mode, while the other describes a live message.
 - `BusySpec` is an interim-paint recipe, not a settled result.
 - `semantic.Summary` keeps the HTML `<summary>` term of art.
 - `PatternControls.content/action/choices/form` mirror the module-level factories.

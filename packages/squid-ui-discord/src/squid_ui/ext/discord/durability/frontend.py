@@ -11,8 +11,8 @@ from typing import Protocol
 
 import discord
 from squid_ui.ext.discord.delivery import Abandoned, DeliveryResult, EditHandle, StaleHandleError, handle_for
-from squid_ui.ext.discord.durability.state import FrontendAddress
-from squid_ui.ext.discord.messages.payload import MessageMode, MessagePayload
+from squid_ui.ext.discord.durability.state import DurableAddress
+from squid_ui.ext.discord.messages.payload import MessagePayload
 from squid_ui.ext.discord.messages.root import MessageRoot
 
 
@@ -20,7 +20,7 @@ from squid_ui.ext.discord.messages.root import MessageRoot
 class Promoted:
     """A delivered message root now has portable coordinates and permanent edit authority."""
 
-    address: FrontendAddress
+    address: DurableAddress
     handle: EditHandle
 
 
@@ -40,7 +40,7 @@ class RecoveredBinding:
 
     record_message_root_id: str
     message_root: MessageRoot
-    address: FrontendAddress
+    address: DurableAddress
 
 
 @dataclass(frozen=True, slots=True)
@@ -86,8 +86,6 @@ class _ResolvedBinding:
 class DiscordFrontend:
     """Promote and reconnect durable message roots through bot-token Discord messages."""
 
-    frontend = "discord"
-
     def __init__(self, client: discord.Client) -> None:
         self.client = client
 
@@ -109,16 +107,10 @@ class DiscordFrontend:
 
         handle = handle_for(durable_message)
         await message_root.adopt_handle(handle)
-        values: dict[str, str | int] = {
-            "channel_id": durable_message.channel.id,
-            "message_id": durable_message.id,
-            # Recorded, not re-derived on recovery: which mode the message is in decides
-            # whether the first edit after a restart has legacy fields to clear.
-            "mode": handle.mode.value,
-        }
-        if durable_message.guild is not None:
-            values["guild_id"] = durable_message.guild.id
-        return Promoted(FrontendAddress(self.frontend, values), handle)
+        guild_id = None if durable_message.guild is None else durable_message.guild.id
+        # The mode is recorded, not re-derived on recovery: it decides whether the first edit
+        # after a restart has legacy fields to clear.
+        return Promoted(DurableAddress(durable_message.channel.id, durable_message.id, guild_id, handle.mode), handle)
 
     async def reconnect(self, bindings: Sequence[RecoveredBinding]) -> ReconnectResult:
         """Fetch all recorded messages before redrawing any restored root.
@@ -133,8 +125,7 @@ class DiscordFrontend:
 
         for binding in bindings:
             try:
-                channel_id, message_id = self._coordinates(binding.address)
-                message = await self._fetch_message(channel_id, message_id)
+                message = await self._fetch_message(binding.address.channel_id, binding.address.message_id)
             except discord.NotFound:
                 missing.append((binding.record_message_root_id, "Discord no longer has the channel or message"))
             except discord.Forbidden:
@@ -150,7 +141,7 @@ class DiscordFrontend:
             return Unreachable(tuple(item[0] for item in unreachable), tuple(item[1] for item in unreachable))
 
         for item in resolved:
-            handle = handle_for(item.message, mode=self._mode(item.binding.address))
+            handle = handle_for(item.message, mode=item.binding.address.mode)
 
             async def edit(
                 payload: MessagePayload,
@@ -199,27 +190,3 @@ class DiscordFrontend:
             message = f"Discord channel {channel_id} cannot contain messages"
             raise TypeError(message)
         return await fetch_message(message_id)
-
-    def _coordinates(self, address: FrontendAddress) -> tuple[int, int]:
-        if address.frontend != self.frontend:
-            message = f"unsupported frontend {address.frontend!r}"
-            raise ValueError(message)
-        channel_id = address.values.get("channel_id")
-        message_id = address.values.get("message_id")
-        if not isinstance(channel_id, int) or isinstance(channel_id, bool):
-            message = "Discord address channel_id must be an integer"
-            raise TypeError(message)
-        if not isinstance(message_id, int) or isinstance(message_id, bool):
-            message = "Discord address message_id must be an integer"
-            raise TypeError(message)
-        return channel_id, message_id
-
-    def _mode(self, address: FrontendAddress) -> MessageMode | None:
-        """The message mode this address recorded, or `None` for one written before it did."""
-        mode = address.values.get("mode")
-        if mode is None:
-            return None
-        if not isinstance(mode, str) or mode not in set(MessageMode):
-            message = f"Discord address mode {mode!r} is not a message mode"
-            raise TypeError(message)
-        return MessageMode(mode)
