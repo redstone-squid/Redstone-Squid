@@ -6,7 +6,6 @@ from types import MappingProxyType
 from typing import Any
 
 from squid_reactivity import Subscriptions
-from squid_reactivity.resources import AsyncBinding
 from squid_reactivity.topics import BusAddress, DependencyAddress
 from squid_ui._placements import PlacementScopes
 from squid_ui.authoring.semantic import ComponentPlacement, Document, LayoutNode
@@ -31,57 +30,17 @@ from squid_ui.target_types import RenderTarget
 class RenderCandidate[RenderTargetT: RenderTarget = RenderTarget]:
     """A prospective tree and its subscriptions, settled once after delivery.
 
-    Obtain one with runtime.prepare(). Changes during delivery remain pending
-    after commit. Discovery and terminal candidates can only be discarded.
-    Superseding or finishing the runtime discards outstanding candidates.
+    Obtain one with ``runtime.prepare()`` or ``runtime.load()``, then pass it to
+    ``runtime.commit`` or ``runtime.discard``. Changes during delivery remain pending
+    after commit. Discovery and terminal candidates can only be discarded. Superseding
+    or finishing the runtime discards outstanding candidates.
     """
 
-    _runtime: ComponentRuntime[RenderTargetT]
     tree: ComponentTree[RenderTargetT]
     revision: int
-    _terminal: bool = False
+    terminal: bool = False
     settled: bool = False
-
-    def _require_pending(self) -> None:
-        if self.settled or self._runtime._staged is not self:
-            message = "render candidate already settled or superseded"
-            raise LayoutInvariantError(message)
-
-    def commit(
-        self, *, visible: Iterable[str] | None = None, document: Document[RenderTargetT] | None = None
-    ) -> ExceptionGroup[Exception] | None:
-        """Adopt the tree and return any lifecycle errors to report after publication."""
-        self._require_pending()
-        if self._terminal:
-            message = "a terminal render cannot be committed"
-            raise LayoutInvariantError(message)
-        if self.tree.deferred or self.tree.suspended:
-            message = "a discovery render cannot be committed"
-            raise LayoutInvariantError(message)
-        paths = frozenset(self.tree.components if visible is None else visible)
-        if paths - self.tree.components.keys():
-            message = "visible placements must belong to the delivered component tree"
-            raise LayoutInvariantError(message)
-        self.settled = True
-        self._runtime._staged = None
-        self._runtime.subscriptions.commit()
-        self._runtime._commit_tree(self.tree, rendered_revision=self.revision, visible=paths, document=document)
-        return self._runtime._take_hook_errors()
-
-    def discard(self) -> None:
-        """Release prospective reads while retaining the delivered tree's reads."""
-        self._discard(release=True)
-
-    def _discard(self, *, release: bool) -> None:
-        self._require_pending()
-        self.settled = True
-        self._runtime._staged = None
-        self._runtime.subscriptions.discard()
-        if release:
-            self._runtime.placements.retain(self._runtime.components)
-            self._runtime._release_unused_claims(set(self._runtime.components.values()))
-        if self._runtime._cached_tree is self.tree:
-            self._runtime._cached_tree = None
+    """Whether the runtime has committed, discarded, or superseded this candidate."""
 
 
 class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
@@ -141,10 +100,7 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
         self._components: dict[str, AnyComponent] = {}
         self._components_view = MappingProxyType(self._components)
         self._cache = RenderCache[RenderTargetT]()
-        self._cached_tree: ComponentTree[RenderTargetT] | None = None
-        self._cached_revision = -1
         self._staged: RenderCandidate[RenderTargetT] | None = None
-        self._committed_tree: ComponentTree[RenderTargetT] | None = None
         self.revision = 0
         """Which render inputs the next render would see; a render captures it and `commit`
         compares against it. Not component state alone -- anything a render reads and a later
@@ -210,15 +166,68 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
             self._staged is not None
             and self._staged.tree is tree
             and self._staged.revision == self.revision
-            and self._staged._terminal == terminal
+            and self._staged.terminal == terminal
         ):
             return self._staged
         if self._staged is not None:
-            self._staged._discard(release=False)
+            self._settle(self._staged, release=False)
         self._release_unused_claims(set(self._components.values()) | set(tree.components.values()) | set(tree.deferred))
         self.subscriptions.stage(tree.observations)
-        self._staged = RenderCandidate(self, tree, self.revision, terminal)
+        self._staged = RenderCandidate(tree, self.revision, terminal)
         return self._staged
+
+    def commit(
+        self,
+        candidate: RenderCandidate[RenderTargetT],
+        *,
+        visible: Iterable[str] | None = None,
+        document: Document[RenderTargetT] | None = None,
+    ) -> ExceptionGroup[Exception] | None:
+        """Adopt a delivered candidate's tree and return lifecycle errors to report after publication.
+
+        Args:
+            candidate: The staged candidate that was delivered.
+            visible: The placements the delivered message shows; all of them by default.
+            document: The planned document, used to answer selector queries by placement.
+        """
+        self._require_staged(candidate)
+        if candidate.terminal:
+            message = "a terminal render cannot be committed"
+            raise LayoutInvariantError(message)
+        tree = candidate.tree
+        if tree.deferred or tree.suspended:
+            message = "a discovery render cannot be committed"
+            raise LayoutInvariantError(message)
+        paths = frozenset(tree.components if visible is None else visible)
+        if paths - tree.components.keys():
+            message = "visible placements must belong to the delivered component tree"
+            raise LayoutInvariantError(message)
+        candidate.settled = True
+        self._staged = None
+        self.subscriptions.commit()
+        self._commit_tree(tree, rendered_revision=candidate.revision, visible=paths, document=document)
+        return self._take_hook_errors()
+
+    def discard(self, candidate: RenderCandidate[RenderTargetT]) -> None:
+        """Release a candidate's prospective reads while retaining the delivered tree's reads."""
+        self._require_staged(candidate)
+        self._settle(candidate, release=True)
+
+    def _require_staged(self, candidate: RenderCandidate[RenderTargetT]) -> None:
+        if candidate.settled or self._staged is not candidate:
+            message = "render candidate already settled or superseded"
+            raise LayoutInvariantError(message)
+
+    def _settle(self, candidate: RenderCandidate[RenderTargetT], *, release: bool) -> None:
+        """Drop the staged candidate without adopting it; ``release`` also frees its claims."""
+        candidate.settled = True
+        self._staged = None
+        self.subscriptions.discard()
+        if release:
+            self.placements.retain(self._components)
+            self._release_unused_claims(set(self._components.values()))
+        # Its components may be released, so the tree must not be reused for a later render.
+        self._cache.forget(candidate.tree)
 
     def invalidate(self, component: AnyComponent | None = None, *, check_dependencies: bool = False) -> None:
         """Declare the render inputs moved, so anything rendered before now is stale."""
@@ -235,11 +244,7 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
         requested = set(addresses)
         if not requested:
             return
-        active: set[DependencyAddress] = set(self.subscriptions.dependencies)
-        if self._committed_tree is not None:
-            active.update(self._committed_tree.observations)
-        if self._cached_tree is not None:
-            active.update(self._cached_tree.observations)
+        active = set(self.subscriptions.dependencies) | self._cache.tree_observations()
         relevant = active & requested
         if not relevant:
             return
@@ -263,7 +268,6 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
             return
         self.revision += 1
         self.dirty = True
-        self._cached_tree = None
         self._cache.invalidate(components, force_all=force_all, check_dependencies=check_dependencies)
         if self.on_invalidate is not None:
             self.on_invalidate()
@@ -323,12 +327,12 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
                 self.root,
                 render,
                 self.preparation,
-                cached_atomic=self.pending_cached_atomic_resources,
+                cached_atomic=self._cache.pending_atomic_resources,
                 profile=profile,
             )
         except BaseException:
             if candidate is not None and not candidate.settled:
-                candidate.discard()
+                self.discard(candidate)
             raise
         assert candidate is not None, "a renderable tree comes from a render"
         return candidate
@@ -342,17 +346,8 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
             self.revision += 1
             self.dirty = True
             self._cache.require_full_render()
-            self._cached_tree = None
-        if reuse_committed and self._cached_tree is not None and self._cached_revision == self.revision:
-            return self._cached_tree
-        if reuse_committed and not self.dirty and self._committed_tree is not None:
-            return self._committed_tree
-        if reuse_committed and self._backdated_to_committed():
-            committed = self._committed_tree
-            if committed is None:
-                message = "backdating succeeded without a committed tree"
-                raise AssertionError(message)
-            return committed
+        if reuse_committed and (tree := self._cache.reusable_tree(self.revision, dirty=self.dirty)) is not None:
+            return tree
         tree = render_component_tree(
             self.root,
             runtime=self,
@@ -360,43 +355,12 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
             defer=defer,
             incremental=self._cache.expansion(),
         )
-        if tree.suspended:
-            # The incomplete pass has no replacement render snapshot for the component
-            # that suspended. Retrying must not reuse its old subtree or clear its cause.
-            self._cached_tree = None
-            return tree
-        if reuse_committed and self._committed_tree is not None and tree == self._committed_tree:
-            tree = self._committed_tree
-        self._cache.rendered()
-        if not tree.deferred:
-            self._cached_tree = tree
-            self._cached_revision = self.revision
-        return tree
+        return self._cache.rendered_tree(tree, self.revision, prefer_committed=reuse_committed)
 
     def _validate_execution_host(self, tree: ComponentTree[RenderTargetT]) -> None:
         # A host can close between renders, including while a candidate waits for delivery.
         if any(component._owned_services is not None for component in tree.components.values()):
             self._services.validate()
-
-    def _backdated_to_committed(self) -> bool:
-        """Whether every attributed invalidation settled to its committed render value."""
-        if self._committed_tree is None or not self._cache.can_backdate():
-            return False
-        self._cache.rendered()
-        self._cached_tree = self._committed_tree
-        self._cached_revision = self.revision
-        return True
-
-    def pending_cached_atomic_resources(self) -> tuple[AsyncBinding[object], ...]:
-        """Return atomic bindings that can settle before the next component-tree render.
-
-        This is deliberately narrower than general cache reuse. Every directly moved render
-        source must be an atomic binding from that same snapshot, and no dirty ancestor may
-        remove or recontextualize the component before it renders again.
-        """
-        if self._committed_tree is None:
-            return ()
-        return self._cache.pending_atomic_resources()
 
     def _commit_tree(
         self,
@@ -409,21 +373,20 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
         """Reconcile lifecycle after the candidate has adopted its subscriptions."""
         desired = {path: tree.components[path] for path in visible}
         self._hide_removed(desired)
-        if tree is not self._committed_tree:
+        if tree is not self._cache.committed:
             incremental = self._can_reconcile_incrementally(tree)
             if incremental:
                 self._reconcile_incremental(tree)
             else:
                 self._reconcile_components(tree)
-            self._committed_tree = tree
+            self._cache.adopt(tree)
             self.placements.retain(tree.components)
             if not incremental:
                 self._cache.retain(tree.components)
         self.queries.publish(self._query_tree(tree, document) if document is not None else tree)
         self._show_added(desired)
         if self.revision == rendered_revision:
-            self._cached_tree = tree
-            self._cached_revision = self.revision
+            self._cache.remember(tree, self.revision)
         self.dirty = self.revision != rendered_revision
 
     def _query_tree(
@@ -471,9 +434,10 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
 
     def _can_reconcile_incrementally(self, tree: ComponentTree[RenderTargetT]) -> bool:
         # Shared or relocated instances need reconciliation by identity across the whole tree.
+        committed = self._cache.committed
         return (
-            self._committed_tree is not None
-            and tree._topology_base is self._committed_tree._topology
+            committed is not None
+            and tree._topology_base is committed._topology
             and len(set(self._components.values())) == len(self._components)
             and len(set(tree.components.values())) == len(tree.components)
             and not (
@@ -586,7 +550,7 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
         self._closed = True
         self._hide_removed({})
         if self._staged is not None:
-            self._staged.discard()
+            self.discard(self._staged)
         self.placements.retain({})
         self.presentation.apply_updates((RevealsConsumed(tuple(self.presentation.pending_reveals.values())),))
         self.subscriptions.clear()
@@ -605,8 +569,6 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
         self.preparation.reports.clear()
         self._components.clear()
         self._cache.clear()
-        self._cached_tree = None
-        self._committed_tree = None
         self.queries.publish(())
         self.exact_plan_cache.clear()
         self.presentation.retained_composition = None

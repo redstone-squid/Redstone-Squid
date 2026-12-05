@@ -46,7 +46,7 @@ class Root(ui.Component):
 def commit(runtime: ComponentRuntime, *, incremental: bool = True) -> None:
     if not incremental:
         runtime.invalidate()
-    runtime.prepare(reuse_committed=True).commit()
+    runtime.commit(runtime.prepare(reuse_committed=True))
 
 
 @pytest.mark.parametrize("incremental", [False, True])
@@ -64,7 +64,7 @@ def test_new_child_mount_writes_survive_cache_reconciliation(incremental: bool) 
     refreshed_render = runtime.prepare(reuse_committed=True)
     refreshed = refreshed_render.tree
     assert testing.texts(refreshed.nodes) == ["1", "0"]
-    refreshed_render.commit()
+    runtime.commit(refreshed_render)
     assert not runtime.dirty
 
 
@@ -120,7 +120,7 @@ def test_deferred_discovery_can_expand_the_child_on_retry() -> None:
     discovery = discovery_render.tree
     assert discovery.deferred == (child,)
     with pytest.raises(ui.LayoutInvariantError, match="discovery render"):
-        discovery_render.commit()
+        runtime.commit(discovery_render)
 
     child.value = 3
     complete = runtime.prepare(reuse_committed=True).tree
@@ -153,13 +153,13 @@ async def test_new_atomic_resource_suspends_without_accepting_an_old_render(nest
     assert pending.suspended
     assert pending.async_bindings == (detail.content,)
     with pytest.raises(ui.errors.LayoutInvariantError, match="discovery"):
-        pending_render.commit()
+        runtime.commit(pending_render)
     await detail.content.resolve()
     ready_render = runtime.prepare(reuse_committed=True)
     ready = ready_render.tree
     assert not ready.suspended
     assert testing.texts(ready.nodes) == ["detail"]
-    ready_render.commit()
+    runtime.commit(ready_render)
 
 
 async def test_initial_atomic_suspension_reuses_completed_ancestor_render() -> None:
@@ -189,7 +189,7 @@ async def test_initial_atomic_suspension_reuses_completed_ancestor_render() -> N
     ready = ready_render.tree
     assert testing.texts(ready.nodes) == ["detail"]
     assert root.renders == 1
-    ready_render.commit()
+    runtime.commit(ready_render)
 
 
 async def test_suspended_candidate_observes_reads_from_completed_siblings() -> None:
@@ -223,7 +223,7 @@ async def test_suspended_candidate_observes_reads_from_completed_siblings() -> N
 
     assert suspended.settled
     assert testing.texts(ready.tree.nodes) == ["new", "detail"]
-    ready.commit()
+    runtime.commit(ready)
     runtime.finish()
 
 
@@ -251,4 +251,4 @@ async def test_suspended_full_render_cannot_backdate_completed_siblings_to_old_c
     ready_render = runtime.prepare(reuse_committed=True)
     ready = ready_render.tree
     assert testing.texts(ready.nodes) == ["1", "detail"]
-    ready_render.commit()
+    runtime.commit(ready_render)

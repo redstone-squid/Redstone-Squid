@@ -86,7 +86,7 @@ async def test_failed_delivery_preserves_the_request_and_old_cursor(monkeypatch:
 @pytest.mark.parametrize("cancel", [False, True])
 async def test_rollback_discards_reveal_commands(cancel: bool) -> None:
     runtime = ComponentRuntime(Rows())
-    runtime.prepare().commit()
+    runtime.commit(runtime.prepare())
     scope = runtime.placements.for_key("reveal")
     assert scope is not None
     error = anyio.get_cancelled_exc_class() if cancel else ValueError
@@ -265,7 +265,7 @@ async def test_reveal_can_certify_a_partial_destination() -> None:
 
 async def test_readonly_action_cannot_queue_a_reveal() -> None:
     runtime = ComponentRuntime(Rows())
-    runtime.prepare().commit()
+    runtime.commit(runtime.prepare())
     scope = runtime.placements.for_key("reveal")
     assert scope is not None
     with scope.activate(), readonly_transaction() as tx:

@@ -1,4 +1,4 @@
-"""Own render snapshots, invalidation causes, and their component-path index.
+"""Own reusable trees, render snapshots, invalidation causes, and their component-path index.
 
 The component runtime owns one cache for its lifetime. Expansion borrows its mutable
 collections for one synchronous render; lifecycle reconciliation prunes them only after
@@ -11,14 +11,23 @@ from squid_reactivity.resources import AsyncBinding, PendingMode
 from squid_reactivity.topics import DependencyAddress
 from squid_ui.runtime.async_bindings import async_render_policy
 from squid_ui.runtime.definition import AnyComponent
-from squid_ui.runtime.tree import IncrementalRender, _ComponentRender, _ExpandedSubtree
+from squid_ui.runtime.tree import ComponentTree, IncrementalRender, _ComponentRender, _ExpandedSubtree
 from squid_ui.target_types import RenderTarget
 
 
 class RenderCache[RenderTargetT: RenderTarget]:
-    """Retain reusable tree work until reconciliation removes it or the owner finishes."""
+    """Retain reusable tree work until reconciliation removes it or the owner finishes.
+
+    Reuse happens at two levels. Whole trees: the committed tree, and the latest complete
+    render with the runtime revision it was rendered at, which can be returned without
+    expanding anything. Component snapshots: individual renders and expanded subtrees,
+    which expansion reuses when only part of the tree changed.
+    """
 
     def __init__(self) -> None:
+        self._committed: ComponentTree[RenderTargetT] | None = None
+        self._latest: ComponentTree[RenderTargetT] | None = None
+        self._latest_revision = -1
         self._renders: dict[tuple[AnyComponent, str], _ComponentRender[RenderTargetT]] = {}
         self._subtrees: dict[str, _ExpandedSubtree[RenderTargetT]] = {}
         self._dirty: set[AnyComponent] = set()
@@ -27,6 +36,68 @@ class RenderCache[RenderTargetT: RenderTarget]:
         self._paths: dict[AnyComponent, set[str]] = {}
         self._force_all = True
         self._incomplete = False
+
+    @property
+    def committed(self) -> ComponentTree[RenderTargetT] | None:
+        """The tree the runtime last committed."""
+        return self._committed
+
+    def adopt(self, tree: ComponentTree[RenderTargetT]) -> None:
+        """Record a newly committed tree."""
+        self._committed = tree
+
+    def remember(self, tree: ComponentTree[RenderTargetT], revision: int) -> None:
+        """Offer a complete tree for reuse until the runtime revision moves past ``revision``."""
+        self._latest = tree
+        self._latest_revision = revision
+
+    def forget(self, tree: ComponentTree[RenderTargetT]) -> None:
+        """Stop offering ``tree`` for reuse, for example after its candidate was discarded."""
+        if self._latest is tree:
+            self._latest = None
+
+    def tree_observations(self) -> set[DependencyAddress]:
+        """The addresses read by the committed tree and the latest reusable tree."""
+        return {
+            address for tree in (self._committed, self._latest) if tree is not None for address in tree.observations
+        }
+
+    def reusable_tree(self, revision: int, *, dirty: bool) -> ComponentTree[RenderTargetT] | None:
+        """Return a tree that still describes the inputs at ``revision``, without rendering.
+
+        That is the latest complete render at this revision, or else the committed tree when
+        nothing is dirty or every attributed change settled back to its committed value.
+        """
+        if self._latest is not None and self._latest_revision == revision:
+            return self._latest
+        if self._committed is None:
+            return None
+        if dirty and not self.can_backdate():
+            return None
+        if dirty:
+            self.rendered()
+            self.remember(self._committed, revision)
+        return self._committed
+
+    def rendered_tree(
+        self, tree: ComponentTree[RenderTargetT], revision: int, *, prefer_committed: bool
+    ) -> ComponentTree[RenderTargetT]:
+        """Record a fresh expansion and return the tree to stage for it.
+
+        A suspended render keeps its invalidation causes: it has no replacement snapshot for
+        the component that suspended, so a retry must not reuse its old subtree. With
+        ``prefer_committed``, an equal render returns the committed tree so callers can
+        recognize that nothing changed.
+        """
+        if tree.suspended:
+            self._latest = None
+            return tree
+        if prefer_committed and self._committed is not None and tree == self._committed:
+            tree = self._committed
+        self.rendered()
+        if not tree.deferred:
+            self.remember(tree, revision)
+        return tree
 
     def expansion(self) -> IncrementalRender[RenderTargetT]:
         """Lend the expansion algorithm a view valid for one synchronous render.
@@ -74,8 +145,10 @@ class RenderCache[RenderTargetT: RenderTarget]:
 
         Unknown component paths require a full expansion. Explicit invalidations force
         rendering even if observed dependencies still match; dependency invalidations
-        may instead be satisfied by the cached observation.
+        may instead be satisfied by the cached observation. The latest tree is no longer
+        offered, so its reads stop counting as observed.
         """
+        self._latest = None
         if force_all:
             self._force_all = True
         for component in components:
@@ -94,6 +167,7 @@ class RenderCache[RenderTargetT: RenderTarget]:
 
     def require_full_render(self) -> None:
         """Ignore reuse when the host explicitly samples nonreactive inputs."""
+        self._latest = None
         self._force_all = True
 
     def can_backdate(self) -> bool:
@@ -122,7 +196,7 @@ class RenderCache[RenderTargetT: RenderTarget]:
         source must be an atomic binding from that same snapshot, and no dirty ancestor may
         remove or recontextualize the component before it renders again.
         """
-        if self._force_all or not self._dirty:
+        if self._committed is None or self._force_all or not self._dirty:
             return ()
 
         # Shared placements may observe different contexts. Let normal expansion settle them.
@@ -219,7 +293,9 @@ class RenderCache[RenderTargetT: RenderTarget]:
         self.invalidate(tuple(self._dirty), force_all=False, check_dependencies=True)
 
     def clear(self) -> None:
-        """Release every snapshot and path when the component runtime finishes."""
+        """Release every tree, snapshot, and path when the component runtime finishes."""
+        self._committed = None
+        self._latest = None
         self._incomplete = False
         self._renders.clear()
         self._subtrees.clear()

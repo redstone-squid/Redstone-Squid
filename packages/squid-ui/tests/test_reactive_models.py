@@ -46,7 +46,7 @@ def test_nested_model_invalidates_multiple_runtimes_without_a_bus() -> None:
     readers = [Reader(search), Reader(search)]
     runtimes = [ComponentRuntime(reader) for reader in readers]
     for runtime in runtimes:
-        runtime.prepare().commit()
+        runtime.commit(runtime.prepare())
     with transaction():
         search.query = " first "
     for runtime in runtimes:
@@ -54,7 +54,7 @@ def test_nested_model_invalidates_multiple_runtimes_without_a_bus() -> None:
         tree_render = runtime.prepare(reuse_committed=True)
         tree = tree_render.tree
         assert tree.nodes == (Text("FIRST"),)
-        tree_render.commit()
+        runtime.commit(tree_render)
     runtimes[0].finish()
     search.query = "second"
     assert not runtimes[0].subscriptions.subscribed_addresses
@@ -85,7 +85,7 @@ def test_a_sibling_reading_component_state_is_invalidated_with_its_owner() -> No
             return [source.keyed("source"), self.sibling.keyed("sibling")]
 
     runtime = ComponentRuntime(Parent())
-    runtime.prepare().commit()
+    runtime.commit(runtime.prepare())
     source.count = 1
     updated = runtime.prepare(reuse_committed=True).tree
     assert tuple(node.content for node in find_all(updated.nodes, Text)) == ("1", "also 1")
@@ -106,15 +106,15 @@ def test_discard_preserves_old_reads_and_releases_prospective_reads() -> None:
 
     panel = Switch()
     runtime = ComponentRuntime(panel)
-    runtime.prepare().commit()
+    runtime.commit(runtime.prepare())
     panel.search = second
     candidate_render = runtime.prepare()
     assert CellAddress(first, "query") in runtime.subscriptions.subscribed_addresses
     assert CellAddress(second, "query") in runtime.subscriptions.subscribed_addresses
-    candidate_render.discard()
+    runtime.discard(candidate_render)
     assert CellAddress(first, "query") in runtime.subscriptions.subscribed_addresses
     assert CellAddress(second, "query") not in runtime.subscriptions.subscribed_addresses
-    runtime.prepare().commit()
+    runtime.commit(runtime.prepare())
     assert CellAddress(first, "query") not in runtime.subscriptions.subscribed_addresses
     assert CellAddress(second, "query") in runtime.subscriptions.subscribed_addresses
 
@@ -122,7 +122,7 @@ def test_discard_preserves_old_reads_and_releases_prospective_reads() -> None:
 def test_a_retained_model_does_not_keep_an_abandoned_runtime_alive() -> None:
     search = Search()
     runtime = ComponentRuntime(Reader(search))
-    runtime.prepare().commit()
+    runtime.commit(runtime.prepare())
     reference = weakref.ref(runtime)
     del runtime
     gc.collect()
@@ -151,7 +151,7 @@ def test_service_state_is_transactional_and_observed_by_multiple_readers() -> No
     service = Service()
     runtimes = [ComponentRuntime(Reader(service)), ComponentRuntime(Reader(service))]
     for runtime in runtimes:
-        runtime.prepare().commit()
+        runtime.commit(runtime.prepare())
     with pytest.raises(ValueError), transaction():
         service.query = "discard"
         raise ValueError("discard")

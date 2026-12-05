@@ -100,7 +100,7 @@ class TestUndeclaredWrites:
         """Rendering assigns _runtime and _parent; that is not an author's undeclared write."""
         runtime = ComponentRuntime(Panel(Uncopyable()))
         with transaction():
-            runtime.prepare().commit()
+            runtime.commit(runtime.prepare())
 
 
 class TestOpaqueState:
@@ -334,7 +334,7 @@ class TestMutatedInPlace:
     def test_it_does_not_schedule_a_draw_for_an_unobserved_change(self):
         panel = Panel(Uncopyable())
         runtime = ComponentRuntime(panel)
-        runtime.prepare().commit()
+        runtime.commit(runtime.prepare())
         assert runtime.dirty is False
 
         panel.mutated(panel.service)
@@ -351,7 +351,7 @@ class TestMutatedInPlace:
         """The object changed for good; announcing it is still the action's to take back."""
         panel = Panel(Uncopyable())
         runtime = ComponentRuntime(panel)
-        runtime.prepare().commit()
+        runtime.commit(runtime.prepare())
         assert runtime.dirty is False
 
         with pytest.raises(RuntimeError, match="abort"), transaction():
@@ -370,7 +370,7 @@ class TestMutatedInPlace:
 
         panel = Reader(Uncopyable())
         runtime = ComponentRuntime(panel)
-        runtime.prepare().commit()
+        runtime.commit(runtime.prepare())
 
         revision = runtime.revision
         with transaction():

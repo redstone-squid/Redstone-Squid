@@ -49,7 +49,7 @@ class Parent(ui.Component):
 
 
 def _commit(runtime: ComponentRuntime) -> None:
-    runtime.prepare(reuse_committed=True).commit()
+    runtime.commit(runtime.prepare(reuse_committed=True))
 
 
 @pytest.mark.parametrize("explicit", [False, True])
@@ -60,14 +60,14 @@ def test_reordering_retains_namespaces_state_and_mounts(explicit: bool) -> None:
     runtime = ComponentRuntime(parent)
     before_render = runtime.prepare()
     before = before_render.tree
-    before_render.commit()
+    runtime.commit(before_render)
     paths = {component: path for path, component in before.components.items()}
 
     first.value = 3
     parent.children = tuple(reversed(children))
     after_render = runtime.prepare(reuse_committed=True)
     after = after_render.tree
-    after_render.commit()
+    runtime.commit(after_render)
 
     assert texts(after.nodes) == ["0", "3"]
     assert {component: path for path, component in after.components.items()} == paths
@@ -79,7 +79,7 @@ def test_reordering_retains_namespaces_state_and_mounts(explicit: bool) -> None:
     updated_render = runtime.prepare(reuse_committed=True)
     updated = updated_render.tree
     assert texts(updated.nodes) == ["0", "4"]
-    updated_render.commit()
+    runtime.commit(updated_render)
 
     parent.children = (children[0],)
     _commit(runtime)
@@ -123,7 +123,7 @@ def test_a_new_instance_at_the_same_key_gets_its_own_state_and_lifecycle() -> No
     parent.children = (new.keyed("editor"),)
     replacement_render = runtime.prepare(reuse_committed=True)
     replacement = replacement_render.tree
-    replacement_render.commit()
+    runtime.commit(replacement_render)
 
     assert replacement.components["editor"] is new
     assert texts(replacement.nodes) == ["0"]
@@ -141,7 +141,7 @@ def test_direct_child_discovery_defers_until_loaded() -> None:
     child.value = 5
     delivered_render = runtime.prepare(reuse_committed=True)
     delivered = delivered_render.tree
-    delivered_render.commit()
+    runtime.commit(delivered_render)
     assert texts(delivered.nodes) == ["5"]
     assert child.events == ["mount"]
 
@@ -247,7 +247,7 @@ def test_discarding_a_placement_removal_keeps_the_instance_mounted() -> None:
     runtime = ComponentRuntime(parent)
     _commit(runtime)
     parent.children = ()
-    runtime.prepare(reuse_committed=True).discard()
+    runtime.discard(runtime.prepare(reuse_committed=True))
     assert child._runtime is runtime
     assert child.events == ["mount"]
     runtime.finish()
@@ -262,7 +262,7 @@ def test_instances_cannot_be_claimed_by_two_runtimes() -> None:
     with pytest.raises(ui.LayoutInvariantError, match="multiple runtimes"):
         second.prepare()
     assert child._runtime is first
-    candidate.discard()
+    first.discard(candidate)
     _commit(second)
     assert child._runtime is second
     second.finish()
@@ -305,7 +305,7 @@ def test_new_placement_observes_shared_state_written_by_a_mount_hook() -> None:
     updated_render = runtime.prepare(reuse_committed=True)
     updated = updated_render.tree
     assert texts(updated.nodes) == ["9", "9"]
-    updated_render.commit()
+    runtime.commit(updated_render)
     runtime.finish()
 
 
@@ -320,7 +320,7 @@ def test_state_changes_reach_placements_in_a_superseded_candidate() -> None:
     replacement_render = runtime.prepare(reuse_committed=True)
     replacement = replacement_render.tree
     assert texts(replacement.nodes) == ["4", "4"]
-    replacement_render.commit()
+    runtime.commit(replacement_render)
     runtime.finish()
 
 
@@ -336,7 +336,7 @@ def test_failed_prepare_preserves_previous_candidate_and_releases_new_claims() -
         runtime.prepare()
     assert available._runtime is None
     assert foreign._runtime is other
-    candidate.commit()
+    runtime.commit(candidate)
     assert existing.events == ["mount"]
     runtime.finish()
     other.finish()

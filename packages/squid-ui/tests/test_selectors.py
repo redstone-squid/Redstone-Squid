@@ -138,11 +138,11 @@ def test_runtime_snapshots_survive_reuse_and_removed_placements(incremental: boo
     runtime = ComponentRuntime(root)
     initial_render = runtime.prepare()
     initial = initial_render.tree
-    initial_render.commit()
+    runtime.commit(initial_render)
     root.editor.count = 1
     updated_render = runtime.prepare(reuse_committed=incremental)
     updated = updated_render.tree
-    updated_render.commit()
+    runtime.commit(updated_render)
     assert query(index_tree(updated), select(s.Paragraph).text("1")).count() == 2
     assert query(index_tree(initial), select(s.Paragraph).text("0")).count() == 2
     root.shown = False
@@ -253,15 +253,15 @@ def test_live_queries_publish_only_delivered_trees_and_captures_stay_pinned() ->
     assert editors.count() == 0
     first_render = runtime.prepare()
     assert editors.count() == 0
-    first_render.commit()
+    runtime.commit(first_render)
     captured = editors.capture()
     original = captured.all()[0]
     assert captured.count() == 2
 
     screen.shown = False
-    runtime.prepare().discard()
+    runtime.discard(runtime.prepare())
     assert editors.count() == 2
-    runtime.prepare().commit()
+    runtime.commit(runtime.prepare())
     assert editors.count() == 0
     assert captured.count() == 2
     assert captured.all()[0] is original

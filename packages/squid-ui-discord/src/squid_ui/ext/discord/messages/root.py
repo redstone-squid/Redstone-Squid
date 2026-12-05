@@ -809,7 +809,7 @@ class MessageRoot[
         try:
             candidate = self._draw(self._plan_tree(render), disabled=disabled)
         except BaseException:
-            render.discard()
+            self.runtime.discard(render)
             raise
         self._publication.stage_only(candidate)
         return candidate
@@ -1284,7 +1284,7 @@ class MessageRoot[
                 return self._draw(self._plan_tree(render, profile), disabled=disabled, profile=profile)
         except BaseException:
             if not render.settled:
-                render.discard()
+                self.runtime.discard(render)
             raise
 
     async def _settle_visible(

@@ -41,7 +41,7 @@ def shown_error(boundary: ui.ErrorBoundary[Any, Any]) -> ui.LayoutNode:
 
 def texts(runtime: ComponentRuntime) -> list[str]:
     render = runtime.prepare(reuse_committed=True)
-    render.commit()
+    runtime.commit(render)
     return testing.texts(render.tree.nodes)
 
 

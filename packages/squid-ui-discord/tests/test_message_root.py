@@ -3968,7 +3968,7 @@ class TestDeferredExpansion:
         tree_render = runtime.prepare(defer=lambda component: component is child)
 
         with pytest.raises(LayoutInvariantError, match="discovery render"):
-            tree_render.commit()
+            runtime.commit(tree_render)
 
     def test_no_defer_predicate_expands_everything(self):
         log: list[str] = []

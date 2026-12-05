@@ -33,13 +33,13 @@ def test_candidate_preserves_changes_during_delivery_without_a_separate_revision
     candidate = runtime.prepare()
     assert runtime.prepare(reuse_committed=True) is candidate
     model.value = 1
-    candidate.commit()
+    runtime.commit(candidate)
 
     assert candidate.settled
     assert runtime.dirty
     assert runtime.prepare(reuse_committed=True).tree.nodes == (Text("1"),)
     with pytest.raises(LayoutInvariantError, match="already settled"):
-        candidate.commit()
+        runtime.commit(candidate)
     runtime.finish()
 
 
@@ -47,7 +47,7 @@ def test_superseded_candidate_cannot_release_its_successors_subscriptions() -> N
     first, second, third = Model(), Model(), Model()
     panel = Panel(first)
     runtime = ComponentRuntime(panel)
-    runtime.prepare().commit()
+    runtime.commit(runtime.prepare())
     panel.model = second
     abandoned = runtime.prepare()
     panel.model = third
@@ -58,8 +58,8 @@ def test_superseded_candidate_cannot_release_its_successors_subscriptions() -> N
     assert CellAddress(second, "value") not in runtime.subscriptions.subscribed_addresses
     assert CellAddress(third, "value") in runtime.subscriptions.subscribed_addresses
     with pytest.raises(LayoutInvariantError, match="already settled"):
-        abandoned.discard()
-    successor.discard()
+        runtime.discard(abandoned)
+    runtime.discard(successor)
     assert CellAddress(first, "value") in runtime.subscriptions.subscribed_addresses
     assert CellAddress(third, "value") not in runtime.subscriptions.subscribed_addresses
     runtime.finish()
@@ -67,7 +67,7 @@ def test_superseded_candidate_cannot_release_its_successors_subscriptions() -> N
 
 def test_finish_discards_an_outstanding_candidate() -> None:
     runtime = ComponentRuntime(Panel(Model()))
-    runtime.prepare().commit()
+    runtime.commit(runtime.prepare())
     scope = runtime.placements.for_key("action")
     assert scope is not None
     candidate = runtime.prepare()
@@ -77,7 +77,7 @@ def test_finish_discards_an_outstanding_candidate() -> None:
     assert runtime.placements.for_key("action") is None
     assert runtime.subscriptions.subscribed_addresses == ()
     with pytest.raises(LayoutInvariantError, match="already settled"):
-        candidate.commit()
+        runtime.commit(candidate)
 
 
 def test_mount_failure_leaves_the_delivered_candidate_committed() -> None:
@@ -89,7 +89,7 @@ def test_mount_failure_leaves_the_delivered_candidate_committed() -> None:
     model = Model()
     runtime = ComponentRuntime(Broken(model))
     candidate = runtime.prepare()
-    errors = candidate.commit()
+    errors = runtime.commit(candidate)
     assert errors is not None
     (error,) = errors.exceptions
     assert isinstance(error, ValueError)
@@ -97,7 +97,7 @@ def test_mount_failure_leaves_the_delivered_candidate_committed() -> None:
     assert candidate.settled
     assert CellAddress(model, "value") in runtime.subscriptions.committed
     with pytest.raises(LayoutInvariantError, match="already settled"):
-        candidate.discard()
+        runtime.discard(candidate)
     model.value = 1
     assert runtime.dirty
     runtime.finish()
@@ -115,20 +115,20 @@ def test_discovery_candidate_must_be_discarded_instead_of_committed() -> None:
     runtime = ComponentRuntime(Parent())
     candidate = runtime.prepare(defer=lambda _: True)
     with pytest.raises(LayoutInvariantError, match="discovery render"):
-        candidate.commit()
+        runtime.commit(candidate)
     assert not candidate.settled
-    candidate.discard()
+    runtime.discard(candidate)
     assert candidate.settled
     runtime.finish()
 
 
 def test_terminal_candidate_can_only_be_discarded() -> None:
     runtime = ComponentRuntime(Panel(Model()))
-    runtime.prepare().commit()
+    runtime.commit(runtime.prepare())
     candidate = runtime.prepare(terminal=True)
     assert candidate.tree.nodes == (Text("0"),)
     with pytest.raises(LayoutInvariantError, match="terminal render"):
-        candidate.commit()
-    candidate.discard()
+        runtime.commit(candidate)
+    runtime.discard(candidate)
     assert runtime.components == {"$": runtime.root}
     runtime.finish()

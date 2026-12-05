@@ -31,7 +31,7 @@ class Reader(sl.Component[ComponentsV2Target]):
 
 def mount(read: Callable[[], str]) -> ComponentRuntime[ComponentsV2Target]:
     runtime = ComponentRuntime(Reader(read))
-    runtime.prepare().commit()
+    runtime.commit(runtime.prepare())
     return runtime
 
 
@@ -74,7 +74,7 @@ async def test_operation_progress_updates_every_reader_including_computed_values
             tree_render = runtime.prepare(reuse_committed=True)
             tree = tree_render.tree
             assert tree.nodes == (Text("uploading"),)
-            tree_render.commit()
+            runtime.commit(tree_render)
         assert not unrelated.dirty
         release.set()
 
@@ -104,7 +104,7 @@ async def test_model_history_updates_readers_without_a_component_owner() -> None
         tree_render = runtime.prepare(reuse_committed=True)
         tree = tree_render.tree
         assert tree.nodes == (Text("True/False"),)
-        tree_render.commit()
+        runtime.commit(tree_render)
 
     assert (await model.edits.undo()).applied
     for runtime in runtimes:
@@ -112,11 +112,11 @@ async def test_model_history_updates_readers_without_a_component_owner() -> None
         tree_render = runtime.prepare(reuse_committed=True)
         tree = tree_render.tree
         assert tree.nodes == (Text("False/True"),)
-        tree_render.commit()
+        runtime.commit(tree_render)
     assert (await model.edits.redo()).applied
     for runtime in runtimes:
         assert runtime.dirty
-        runtime.prepare(reuse_committed=True).commit()
+        runtime.commit(runtime.prepare(reuse_committed=True))
     model.edits.clear()
     for runtime in runtimes:
         assert runtime.dirty
@@ -165,7 +165,7 @@ async def test_post_commit_status_is_observable_without_starting_work_from_rende
         tree_render = runtime.prepare(reuse_committed=True)
         tree = tree_render.tree
         assert tree.async_bindings == ()
-        tree_render.commit()
+        runtime.commit(tree_render)
         release.set()
         assert await handle == 42
         assert runtime.dirty

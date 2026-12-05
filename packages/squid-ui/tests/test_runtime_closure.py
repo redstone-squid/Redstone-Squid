@@ -36,12 +36,12 @@ def test_closed_runtime_rejects_new_work_without_changing_retained_state(termina
     with pytest.raises(RuntimeError, match="runtime is closed"):
         runtime.claim(panel)
     with pytest.raises(ui.LayoutInvariantError, match="already settled"):
-        candidate.commit()
+        runtime.commit(candidate)
     with pytest.raises(AttributeError):
         runtime.closed = False  # type: ignore  # Verify runtime rejection as well as the read-only annotation.
     assert runtime.context[key] == "before"
     assert runtime.components == {}
-    assert runtime.pending_cached_atomic_resources() == ()
+    assert runtime._cache.pending_atomic_resources() == ()
 
 
 @pytest.mark.parametrize("fail", [False, True])
@@ -60,7 +60,7 @@ def test_finish_is_final_and_reentrant_even_when_an_unmount_hook_fails(fail: boo
 
     panel = ClosingPanel()
     runtime = ComponentRuntime(panel, on_invalidate=lambda: events.append("invalidated"))
-    runtime.prepare().commit()
+    runtime.commit(runtime.prepare())
     if fail:
         with pytest.raises(ExceptionGroup, match="lifecycle hooks"):
             runtime.finish()
@@ -74,7 +74,7 @@ def test_finish_is_final_and_reentrant_even_when_an_unmount_hook_fails(fail: boo
     assert runtime.subscriptions.subscribed_addresses == ()
 
     replacement = ComponentRuntime(panel)
-    replacement.prepare().commit()
+    replacement.commit(replacement.prepare())
     runtime.finish()
     assert not replacement.closed
     assert replacement.components == {"$": panel}
@@ -88,7 +88,7 @@ def test_finish_is_final_and_reentrant_even_when_an_unmount_hook_fails(fail: boo
 
 async def test_service_waits_remain_available_after_closure() -> None:
     runtime = ComponentRuntime(Panel())
-    runtime.prepare().commit()
+    runtime.commit(runtime.prepare())
     runtime.finish()
     runtime.check_service_wait()
     await runtime.wait_services_ready()

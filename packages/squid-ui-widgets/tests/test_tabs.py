@@ -146,13 +146,13 @@ async def test_shared_child_keeps_its_namespace_when_tab_and_position_change() -
     runtime = ComponentRuntime(tabs)
     before_render = runtime.prepare()
     before = before_render.tree
-    before_render.commit()
+    runtime.commit(before_render)
     child_placement = query(index_tree(before), select(child)).one().qualified_key
 
     await wt.driving(tabs).press("tabs.second")
     after_render = runtime.prepare(reuse_committed=True)
     after = after_render.tree
-    after_render.commit()
+    runtime.commit(after_render)
 
     assert query(index_tree(after), select(child)).one().qualified_key == child_placement
     assert "Before" in engine.texts(after.nodes)

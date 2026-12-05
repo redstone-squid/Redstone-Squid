@@ -34,7 +34,7 @@ def test_context_view_tracks_supported_updates_and_render_invalidation() -> None
     supplied = {LABEL: "initial"}
     runtime = ComponentRuntime(Label(), context=supplied)
     context = runtime.context
-    runtime.prepare().commit()
+    runtime.commit(runtime.prepare())
     revision = runtime.revision
     assert not runtime.dirty
 
@@ -54,7 +54,7 @@ def test_context_view_tracks_supported_updates_and_render_invalidation() -> None
     tree_render = runtime.prepare(reuse_committed=True)
     tree = tree_render.tree
     assert testing.texts(tree.nodes) == ["updated"]
-    tree_render.commit()
+    runtime.commit(tree_render)
     assert not runtime.dirty
     runtime.finish()
 
@@ -66,7 +66,7 @@ def test_component_view_tracks_only_committed_placements_and_finish(incremental:
     runtime = ComponentRuntime(root, context={LABEL: "child"})
     components = runtime.components
     assert components == {}
-    runtime.prepare().commit()
+    runtime.commit(runtime.prepare())
     assert components == {"$": root}
 
     with pytest.raises(TypeError):
@@ -81,14 +81,14 @@ def test_component_view_tracks_only_committed_placements_and_finish(incremental:
     candidate_render = runtime.prepare(reuse_committed=True)
     candidate = candidate_render.tree
     assert components == {"$": root}
-    candidate_render.commit()
+    runtime.commit(candidate_render)
     assert set(components.values()) == {root, child}
     assert components == candidate.components
 
     root.shown = False
     if not incremental:
         runtime.invalidate()
-    runtime.prepare(reuse_committed=True).commit()
+    runtime.commit(runtime.prepare(reuse_committed=True))
     assert components == {"$": root}
     runtime.finish()
     assert components == {}
@@ -117,7 +117,7 @@ def test_render_retains_authored_boundaries_and_local_keys() -> None:
     assert testing.texts(tree.authored_nodes["child"]) == ["child"]
     with pytest.raises(TypeError):
         tree.authored_nodes["$"] = ()  # type: ignore  # Inspection must not rewrite a render.
-    tree_render.commit()
+    runtime.commit(tree_render)
     root.shown = False
     updated = runtime.prepare(reuse_committed=True).tree
     assert set(updated.authored_nodes) == {"$"}

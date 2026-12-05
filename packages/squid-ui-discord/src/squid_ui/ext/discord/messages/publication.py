@@ -302,7 +302,7 @@ class _MessagePublication[RenderTargetT: DiscordTarget]:
             if any(plan.visible_components is None for plan in plans)
             else {"$"}.union(*(plan.visible_components or frozenset() for plan in plans))
         )
-        errors = candidate.render.commit(visible=visible, document=candidate.plan.query_document)
+        errors = self._runtime.commit(candidate.render, visible=visible, document=candidate.plan.query_document)
         self._adopted = _AdoptedPlan(
             (candidate.primary, *candidate.planned_continuations),
             candidate.handlers,
@@ -418,7 +418,7 @@ class _MessagePublication[RenderTargetT: DiscordTarget]:
                 if index >= len(self.messages) or drawn.view is not self.messages[index].view:
                     drawn.view.stop()
         if not isinstance(candidate, _LifecycleCandidate):
-            candidate.render.discard()
+            self._runtime.discard(candidate.render)
         self.mark_dirty()
 
     @contextmanager

@@ -143,14 +143,14 @@ async def test_declared_slots_prepare_and_remain_logically_mounted_when_omitted(
     result = plan(tree.nodes, target=html.target())
     assert "editor" not in sl.scene.Codec.dumps(result.scene)
     assert events == ["load"]
-    tree_render.commit()
+    runtime.commit(tree_render)
     assert events == ["load", "mount"]
     screen.shown = True
     tree_render = runtime.prepare(reuse_committed=True)
     tree = tree_render.tree
     result = plan(tree.nodes, target=html.target())
     assert "editor" in sl.scene.Codec.dumps(result.scene)
-    tree_render.commit()
+    runtime.commit(tree_render)
     assert events == ["load", "mount"]
     runtime.finish()
 
@@ -212,7 +212,7 @@ def test_context_references_are_scoped_to_the_producing_component_placement() ->
     result = plan(tree.nodes, target=html.target())
     text = sl.scene.Codec.dumps(result.scene)
     assert "2 groups" in text and "4 groups" in text
-    tree_render.discard()
+    runtime.discard(tree_render)
     runtime.finish()
 
 
