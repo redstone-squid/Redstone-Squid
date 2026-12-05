@@ -52,7 +52,7 @@ def test_combine_preserves_every_typed_patch_field() -> None:
         command_to_get_to_build="/warp door",
         completion_time="2026-08-30",
         extra_info={"unknown_patterns": ["Spiral"]},
-        ai_generated=False,
+        details_verified=True,
     )
 
     assert BuildEditPatch.combine([patch]) == patch

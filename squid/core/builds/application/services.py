@@ -554,8 +554,6 @@ class BuildService:
                 self._check_revision(current, build.revision)
                 if actor is not None:
                     fields = {name for name, _, _ in changed_build_values(build_values(current), build_values(build))}
-                    if current.ai_generated != build.ai_generated:
-                        fields.add("ai_generated")
                     if changes_extra_info:
                         fields.add("extra_info")
                     if (

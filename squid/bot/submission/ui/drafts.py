@@ -224,7 +224,9 @@ class DraftWorkspace(sl.Reactive):
         """Fields visible for the current answers and draft origin, in manifest order."""
         answers = self.answers
         return tuple(
-            field for field in self.manifest.fields_for(self.category) if field.is_visible(answers, self.draft.origin)
+            field
+            for field in self.manifest.fields_for(self.category)
+            if field.id != "ai_generated" and field.is_visible(answers, self.draft.origin)
         )
 
     @property

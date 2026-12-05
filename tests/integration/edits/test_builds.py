@@ -788,6 +788,7 @@ async def test_finalize_edit_draft_once_or_retain_it_on_revision_conflict(
         published = await uow.builds.get_for_update(build.id)
         assert published is not None
         published.submission_status = BuildStatus.APPROVED
+        published.ai_generated = True
         await uow.commit()
     actor = owner
     async with migrated_session_factory.begin() as session:
@@ -812,7 +813,10 @@ async def test_finalize_edit_draft_once_or_retain_it_on_revision_conflict(
         0,
         "web:browser",
         DraftChangeKey("change-title"),
-        (FieldOperation(uuid4(), "display_name", FieldOperationKind.SET, "New name"),),
+        (
+            FieldOperation(uuid4(), "display_name", FieldOperationKind.SET, "New name"),
+            FieldOperation(uuid4(), "details_verified", FieldOperationKind.SET, value=True),
+        ),
     )
     await drafts.apply_change(draft.snapshot.id, change, context=context, locale="en")
     result = await editor.finish(draft.snapshot.id, "en", context=context)
@@ -822,6 +826,7 @@ async def test_finalize_edit_draft_once_or_retain_it_on_revision_conflict(
     if contributor:
         assert result.review_vote_id is not None
         assert saved.display_name is None
+        assert saved.ai_generated
         vote = await VoteService(uow_factory=factory).get_session(result.review_vote_id, context=context)
         assert vote is not None
         assert isinstance(vote.target, BuildEditVoteTarget)
@@ -835,13 +840,16 @@ async def test_finalize_edit_draft_once_or_retain_it_on_revision_conflict(
         revised = await builds.get(build.id, context=context)
         assert revised is not None
         assert revised.display_name == "New name"
+        assert not revised.ai_generated
     else:
         assert result.review_vote_id is None
         assert saved.display_name == "New name"
+        assert not saved.ai_generated
         with pytest.raises(RevisionConflictError) as conflict:
             await editor.finish(stale.snapshot.id, "en", context=context)
         assert conflict.value.public_context["changes"] == [
-            {"field": "display_name", "before": None, "after": "New name"}
+            {"field": "details_verified", "before": False, "after": None},
+            {"field": "display_name", "before": None, "after": "New name"},
         ]
         assert (await drafts.get_accessible(stale.snapshot.id, context=context)).snapshot == stale.snapshot
         described = DraftChange(

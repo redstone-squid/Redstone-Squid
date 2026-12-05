@@ -513,7 +513,7 @@ async def test_public_visibility_reveals_required_license_and_permission() -> No
     ws = (await open_editor(services, drafts)).workspace
     rights = ws.section("publishing")
     assert rights is not None
-    assert [field.id for field in rights.fields] == ["schematic_visibility", "ai_generated"]
+    assert [field.id for field in rights.fields] == ["schematic_visibility"]
     with transaction() as tx:
         await ws.save_values(tx, {"schematic_visibility": "public_download"})
     rights = ws.section("publishing")
@@ -522,7 +522,6 @@ async def test_public_visibility_reveals_required_license_and_permission() -> No
         "schematic_visibility",
         "schematic_license",
         "rights_attestation",
-        "ai_generated",
     ]
 
 
@@ -585,7 +584,7 @@ async def test_door_editor_pages_after_adding_a_schematic() -> None:
     intake.files = (SuppliedAttachment(uuid4(), "door.litematic", "schematic", IntakeStatus.READY),)
     editor = await open_editor(services, drafts, render_card=Mock(return_value=sl.paragraph("Preview card")))
     with transaction() as tx:
-        await editor.workspace.save_values(tx, {"ai_generated": False})
+        await editor.workspace.save_values(tx, {"display_name": "Door at spawn"})
 
     async with stage(editor, owner=object()) as ui:
         ui.control("preview")

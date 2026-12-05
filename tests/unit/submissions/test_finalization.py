@@ -378,13 +378,16 @@ async def test_minecraft_origins_require_backend_verified_schematic(origin: Subm
 
 @pytest.mark.asyncio
 async def test_web_can_omit_schematic_and_enqueues_typed_payload() -> None:
-    result, jobs = await _submit(SubmissionOrigin.WEB, SubmissionArtifactReadiness())
+    result, jobs = await _submit(
+        SubmissionOrigin.WEB, SubmissionArtifactReadiness(), answers=_answers() | {"ai_generated": True}
+    )
 
     assert result.status is FinalizationJobStatus.PENDING
     assert jobs.enqueued is not None
     assert jobs.enqueued.source_draft_id == DRAFT_ID
     assert jobs.enqueued.owner_account_id == 7
     assert jobs.enqueued.display_name == "Compact vault"
+    assert not jobs.enqueued.ai_generated
     assert jobs.enqueued.category is SubmissionCategory.OTHER
     assert isinstance(jobs.enqueued.details, GeneralSubmissionDetails)
     assert jobs.enqueued.tags.restriction_keys == ("locational",)
@@ -817,6 +820,7 @@ async def test_only_ingested_drafts_may_omit_metadata(category: str, ingested: b
     if ingested:
         assert result.status is FinalizationJobStatus.PENDING
         assert jobs.enqueued is not None
+        assert jobs.enqueued.ai_generated is True
         assert jobs.enqueued.creators == ()
         assert jobs.enqueued.source_version is None
         assert decode_submission(encode_submission(jobs.enqueued)) == jobs.enqueued

@@ -439,6 +439,19 @@ def _build_form_manifest(revision: int, *, purpose: FormPurpose) -> FormManifest
             purposes=_SUBMIT_ONLY,
         ),
     )
+    verification = (
+        FormField(
+            id="details_verified",
+            label=localize(tr(t"build-edit-verify-details = I've verified all the build details")),
+            help_text=localize(
+                tr(t"build-edit-verify-details-help = Once this edit is applied, 🤖 will disappear from the title.")
+            ),
+            control=ControlKind.BOOLEAN,
+            value_kind=ValueKind.BOOLEAN,
+            visible_when=VisibilityRule("details_verified", VisibilityOperator.NOT_EQUALS, None),
+            purposes=_EDIT_ONLY,
+        ),
+    )
     links = _links_and_location(localize, revision)
 
     if revision >= SECTION_ORDER_REVISION:
@@ -448,7 +461,7 @@ def _build_form_manifest(revision: int, *, purpose: FormPurpose) -> FormManifest
             FormSection(
                 id="identity",
                 title=localize(tr(t"submissions-name-and-credits = Name and credits")),
-                fields=(display_name, description, credits, completion),
+                fields=(display_name, description, credits, completion, *verification),
             ),
             FormSection(
                 id="build_size",
@@ -497,7 +510,6 @@ def _build_form_manifest(revision: int, *, purpose: FormPurpose) -> FormManifest
                     if revision == 2
                     else tr(t"submissions-about-submission = About this submission")
                 ),
-                # Editing leaves only the completion date, which describes the build, not its submission.
                 edit_title=localize(tr(t"build-edit-form-about = About this build")),
                 fields=(completion, *disclosures),
             ),

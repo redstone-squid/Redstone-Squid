@@ -169,7 +169,6 @@ class NotifiedBuildDetail(BaseModel):
     id: int
     catalogue_name: CatalogueName | None
     status: PublicBuildStatus
-    ai_generated: bool | None
     author_name: str | None
 
     @classmethod
@@ -179,7 +178,6 @@ class NotifiedBuildDetail(BaseModel):
             catalogue_name=build.catalogue_name,
             author_name=build.author_name,
             status=build.status,
-            ai_generated=build.ai_generated,
         )
 
 

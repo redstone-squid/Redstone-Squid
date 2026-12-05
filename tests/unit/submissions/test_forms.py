@@ -85,9 +85,10 @@ def test_manifest_validates_category_fields_and_server_defaults() -> None:
     }
 
     assert manifest.validate_answers("door", answers, origin=SubmissionOrigin.FABRIC) == {}
-    assert manifest.apply_defaults("door", answers, origin=SubmissionOrigin.FABRIC) | {
-        "ai_generated": False,
-    } == manifest.apply_defaults("door", answers, origin=SubmissionOrigin.FABRIC)
+    assert "ai_generated" not in manifest.apply_defaults("door", answers, origin=SubmissionOrigin.FABRIC)
+    assert manifest.validate_answers("door", answers | {"ai_generated": True}, origin=SubmissionOrigin.FABRIC) == {
+        "ai_generated": "unknown_field"
+    }
 
 
 def test_new_submission_requires_an_explicit_compatibility_choice() -> None:
@@ -192,7 +193,7 @@ async def test_checked_in_registry_retains_v2_and_serves_v3_vocabulary() -> None
 
     assert revision_two is not None
     assert revision_three is not None
-    assert current.revision == 12
+    assert current.revision == 13
     old_context = next(section for section in revision_two.common_sections if section.id == "submission_context")
     new_context = next(section for section in revision_three.common_sections if section.id == "submission_context")
     assert (

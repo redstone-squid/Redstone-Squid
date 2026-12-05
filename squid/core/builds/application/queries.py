@@ -145,11 +145,18 @@ class PublicBuildMention:
     author_name: str | None
     creators: tuple[PublicBuildCreator, ...]
     preview: PublicBuildPreview | None
-    ai_generated: bool = False
+    details_need_verification: bool = False
 
     @classmethod
     def from_summary(cls, build: PublicBuildSummary) -> PublicBuildMention:
-        return cls(build.id, build.catalogue_name, build.author_name, build.creators, build.preview, build.ai_generated)
+        return cls(
+            build.id,
+            build.catalogue_name,
+            build.author_name,
+            build.creators,
+            build.preview,
+            build.details_need_verification,
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -179,7 +186,7 @@ class PublicBuildSummary:
     closing_time: int | None
     created_at: datetime | None
     updated_at: datetime | None
-    ai_generated: bool = False
+    details_need_verification: bool = False
     record_summary: BuildRecordSummary = BuildRecordSummary()
     credits: tuple[PublicBuildCredit, ...] = ()
 
@@ -202,7 +209,7 @@ class PublicBuildSummary:
             record_summary=BuildRecordSummary(len(build.published_records.held), len(build.published_records.former)),
             author_name=build.display_name,
             status=PublicBuildStatus.from_status(build.submission_status),
-            ai_generated=bool(build.ai_generated),
+            details_need_verification=bool(build.ai_generated),
             category=build.category,
             dimensions=PublicBuildDimensions(width=build.width, height=build.height, depth=build.depth),
             creators=tuple(

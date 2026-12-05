@@ -56,7 +56,7 @@ class PreviewHolder:
     author_name: str | None
     deltas: tuple[MetricDelta, ...]
     status: PublicBuildStatus = PublicBuildStatus.UNKNOWN
-    ai_generated: bool | None = None
+    details_need_verification: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -282,7 +282,7 @@ class RecordPreviews:
                             catalogue_name=build.catalogue_name,
                             author_name=build.author_name,
                             status=build.status,
-                            ai_generated=build.ai_generated,
+                            details_need_verification=build.details_need_verification,
                         )
                         if (build := builds.get(holder.build_id))
                         else holder

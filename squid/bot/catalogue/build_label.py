@@ -28,4 +28,7 @@ def build_label(
         title = Text(t"{BUILD_STATUSES[BuildStatus.PENDING]}: {title}")
     elif status in (BuildStatus.REJECTED, "rejected"):
         title = Text(t"{BUILD_STATUSES[BuildStatus.REJECTED]}: {title}")
-    return title + " 🤖" if build.ai_generated else title
+    needs_verification = (
+        build.details_need_verification if isinstance(build, RecordHolderSummary) else build.ai_generated
+    )
+    return title + " 🤖" if needs_verification else title

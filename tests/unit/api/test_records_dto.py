@@ -247,7 +247,7 @@ async def test_record_listing_serializes_holders_and_metrics_and_passes_filters(
                 "medium_url": None,
             },
             "status": "approved",
-            "ai_generated": True,
+            "details_need_verification": True,
         }
     ]
     assert item["metrics"] == {"opening_time": {"value": 8, "unit": "game_ticks", "display": "8 gt"}}
@@ -294,7 +294,7 @@ def _holder() -> PublicBuildSummary:
         closing_time=None,
         created_at=datetime(2026, 8, 1, 9, 30, tzinfo=UTC),
         updated_at=None,
-        ai_generated=True,
+        details_need_verification=True,
     )
 
 
@@ -373,7 +373,7 @@ async def test_record_detail_serializes_the_application_read_model() -> None:
                 "closing_time": None,
                 "created_at": "2026-08-01T09:30:00Z",
                 "updated_at": None,
-                "ai_generated": True,
+                "details_need_verification": True,
             }
         ],
     }

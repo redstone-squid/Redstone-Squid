@@ -176,7 +176,9 @@ class BuildFieldsEdit:
                 build=build,
                 revisions=(expected,),
             )
-        return PreparedBuildEdit(before, after, build=build, revisions=(expected,))
+        return PreparedBuildEdit(
+            before, after, final=changed == {"details_verified"}, build=build, revisions=(expected,)
+        )
 
     async def apply(
         self, uow: BuildEditUnitOfWork, actor: Actor, command: EditCommand, prepared: PreparedEdit

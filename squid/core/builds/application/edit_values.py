@@ -28,8 +28,9 @@ def patch_values(patch: BuildEditPatch) -> EditValues:
 
 
 def build_values(build: Build) -> EditValues:
-    """Capture editable facts without derived values or submission origin."""
+    """Capture editable facts without derived values."""
     patch = BuildEditPatch(
+        details_verified=not bool(build.ai_generated),
         display_name=build.display_name,
         version_spec=build.version_spec,
         versions=list(build.versions),

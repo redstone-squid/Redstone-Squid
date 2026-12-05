@@ -359,3 +359,6 @@ versions-record-alias-edition-conflict = 更改版本所属的平台前，请先
 catalogue-title-qualifier-join = { $left }；{ $right }
 catalogue-title-opening-formulas = 见开口公式
 catalogue-title-even = { $parameter } 为偶数
+build-edit-verify-details = 我已核实作品的所有信息
+build-edit-verify-details-help = 此编辑生效后，标题中的 🤖 将消失。
+build-import-needs-verification = 🤖 此作品的信息由语言模型导入，尚待核实。

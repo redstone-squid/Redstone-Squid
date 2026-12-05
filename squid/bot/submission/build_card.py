@@ -32,6 +32,7 @@ from squid.core.builds.application.ports import BuildSchematicSummary, BuildSche
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.models import AttachmentFailureInfo, SchematicDuplicateInfo
 from squid.core.builds.models import Build, Door, Extender
+from squid.core.i18n import tr
 from squid.core.media.application.build_media import PublishedBuildMedia
 from squid.core.observability import add_counter
 from squid.core.tags.domain import TagModerationStatus, TagSemanticKind
@@ -257,6 +258,13 @@ def build_card(
             sl.media(*items, key=f"media-{index}")
             for index, items in enumerate(batched(media, V2Limits().gallery_items, strict=False))
         ),
+        sl.note(
+            tr(
+                t"build-import-needs-verification = 🤖 A language model imported these build details. Verification is pending."
+            )
+        )
+        if build.ai_generated
+        else None,
         *_build_source(build),
         title=sl.heading(build_label(build, formal=True, render_name=user_inline_text)),
         accent=_status_tone(build.submission_status, build_id=build.id),

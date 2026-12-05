@@ -86,6 +86,27 @@ async def test_editor_renders_both_histories_when_saved_refresh_fails() -> None:
         ui.control("refresh-saved")
 
 
+async def test_import_verification_is_a_one_way_build_edit() -> None:
+    build = _door(ai_generated=True)
+    workspace = editor(build).workspace
+    section = next(section for section in workspace.sections if any(f.id == "details_verified" for f in section.fields))
+    child = SectionEditorScreen(workspace, section.id)
+    assert "I've verified all the build details" in _payload(child)
+    assert workspace.patch().details_verified is UNSET
+
+    with transaction() as tx:
+        await workspace.save_values(tx, {"details_verified": True})
+    assert build.ai_generated
+    workspace.patch().apply(build)
+    assert not build.ai_generated
+
+    workspace.reset(build)
+    assert "details_verified" not in {field.id for field in workspace.fields}
+    with transaction() as tx:
+        await workspace.save_values(tx, {"details_verified": False})
+    assert workspace.patch().details_verified is UNSET
+
+
 async def test_changes_stay_staged_and_undo_steps_back_through_them() -> None:
     build = _door(version_spec="1.20")
     workspace = editor(build).workspace

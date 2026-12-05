@@ -39547,7 +39547,7 @@
               }
             ]
           },
-          "ai_generated": {
+          "details_need_verification": {
             "type": "boolean",
             "default": false
           },
@@ -39963,6 +39963,10 @@
       },
       "BuildPatch": {
         "properties": {
+          "details_verified": {
+            "type": "boolean",
+            "default": false
+          },
           "display_name": {
             "oneOf": [
               {
@@ -46768,16 +46772,6 @@
           "status": {
             "$ref": "#/components/schemas/PublicBuildStatus"
           },
-          "ai_generated": {
-            "oneOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "author_name": {
             "oneOf": [
               {
@@ -46791,7 +46785,6 @@
         },
         "type": "object",
         "required": [
-          "ai_generated",
           "author_name",
           "catalogue_name",
           "id",
@@ -48684,7 +48677,7 @@
           "status": {
             "$ref": "#/components/schemas/PublicBuildStatus"
           },
-          "ai_generated": {
+          "details_need_verification": {
             "oneOf": [
               {
                 "type": "boolean"
@@ -49439,7 +49432,7 @@
               }
             ]
           },
-          "ai_generated": {
+          "details_need_verification": {
             "type": "boolean",
             "default": false
           }
@@ -49691,7 +49684,7 @@
               }
             ]
           },
-          "ai_generated": {
+          "details_need_verification": {
             "type": "boolean",
             "default": false
           },
@@ -51546,7 +51539,7 @@
           "status": {
             "$ref": "#/components/schemas/PublicBuildStatus"
           },
-          "ai_generated": {
+          "details_need_verification": {
             "type": "boolean",
             "default": false
           }
@@ -57803,7 +57796,7 @@
           "status": {
             "$ref": "#/components/schemas/PublicBuildStatus"
           },
-          "ai_generated": {
+          "details_need_verification": {
             "type": "boolean",
             "default": false
           }

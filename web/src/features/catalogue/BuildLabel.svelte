@@ -9,8 +9,8 @@
   const label = $derived(buildLabelParts(build, formal));
 </script>
 
-{label.title}{#if label.assisted}&nbsp;<span
+{label.title}{#if label.needsVerification}&nbsp;<span
     role="img"
-    aria-label={m.buildAiAssisted()}
-    title={m.buildAiAssisted()}>🤖</span
+    aria-label={m.buildImportNeedsVerification()}
+    title={m.buildImportNeedsVerification()}>🤖</span
   >{/if}{#if label.author}{` · ${label.author}`}{/if}

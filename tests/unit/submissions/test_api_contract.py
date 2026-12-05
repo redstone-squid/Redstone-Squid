@@ -285,12 +285,14 @@ def test_manifest_dto_is_stable_strict_and_json_safe() -> None:
     payload = response.model_dump(mode="json")
 
     assert payload["schema_id"] == "build_submission.v1"
-    assert payload["revision"] == 12
+    assert payload["revision"] == 13
     assert any(section["id"] == "tags" for section in payload["common_sections"])
     assert payload["common_sections"][0]["fields"][0]["control"] == "text"
     assert payload["common_sections"][0]["fields"][0]["origins"] == ["cli", "discord", "fabric", "paper", "web"]
     fields = {field["id"] for section in payload["common_sections"] for field in section["fields"]}
-    assert {"type_label", "include_inventories", "include_free_text"}.isdisjoint(fields)
+    assert {"type_label", "include_inventories", "include_free_text", "ai_generated", "details_verified"}.isdisjoint(
+        fields
+    )
 
     with pytest.raises(PydanticValidationError):
         DraftCreateRequest.model_validate(

@@ -12,8 +12,8 @@ class BuildEditDecision(StrEnum):
     DENY = "deny"
 
 
-_MAINTAINER_DIRECT = frozenset({"display_name", "extra_user_info", "showcase_tags"})
-_MODERATOR_ONLY = frozenset({"credits", "creators_ign", "ai_generated", "extra_info"})
+_MAINTAINER_DIRECT = frozenset({"display_name", "extra_user_info", "showcase_tags", "details_verified"})
+_MODERATOR_ONLY = frozenset({"credits", "creators_ign", "extra_info"})
 
 
 def decide_build_edit(

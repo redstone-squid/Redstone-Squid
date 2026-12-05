@@ -632,9 +632,9 @@ def test_preview_build_accepts_partial_answers_and_maps_known_tags() -> None:
             "patterns": ["regular"],
             "pattern_proposals": ["Spiral"],
             "showcase_tags": [{"key": "speed", "value": "3"}, {"key": "compact", "value": "1"}],
-            "ai_generated": True,
         },
         {definition.stable_key: definition for definition in (restriction, pattern, speed, compact)},
+        ai_generated=True,
     )
     assert isinstance(build, Door)
     assert build.id is None

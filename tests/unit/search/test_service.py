@@ -113,7 +113,7 @@ class OnePublicBuild:
                 catalogue_name=catalogue_name("Current title"),
                 author_name=None,
                 status=PublicBuildStatus.APPROVED,
-                ai_generated=True,
+                details_need_verification=True,
                 category=BuildCategory.DOOR,
                 dimensions=PublicBuildDimensions(None, None, None),
                 creators=(PublicBuildCreator("Alice", UUID(int=1)),),
@@ -147,7 +147,7 @@ async def test_record_holders_are_current_public_summaries_loaded_once() -> None
             (PublicBuildCreator("Alice", UUID(int=1)),),
             None,
             status=PublicBuildStatus.APPROVED,
-            ai_generated=True,
+            details_need_verification=True,
         ),
     )
     assert record.holders == build.records[0].holders == expected

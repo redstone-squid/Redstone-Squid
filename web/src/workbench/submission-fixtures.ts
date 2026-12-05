@@ -292,7 +292,7 @@ const blocks = (id: string, label: string, required: boolean) =>
 export function doorManifest(): FormManifestResponse {
   return {
     schema_id: "squid.build-submission",
-    revision: 12,
+    revision: 13,
     minimum_protocol: 1,
     maximum_protocol: 1,
     common_sections: [
@@ -357,10 +357,6 @@ export function doorManifest(): FormManifestResponse {
               value: "public_download",
             },
           }),
-          field("ai_generated", "AI-generated or AI-assisted", "boolean", {
-            required: true,
-            default: false,
-          }),
         ],
       },
     ],
@@ -418,7 +414,7 @@ function storedDraft(overrides: Partial<StoredDraftResponse> = {}): StoredDraftR
     viewer: { role: "owner", can_edit: true, can_discard: true },
     id: "story-draft",
     schema_id: "squid.build-submission",
-    schema_revision: 12,
+    schema_revision: 13,
     category: "door",
     revision: 3,
     status: "editing",
@@ -496,7 +492,7 @@ export function draftSummaries(): DraftSummaryResponse[] {
     role: "owner",
     inferred: false,
     schema_id: "squid.build-submission",
-    schema_revision: 12,
+    schema_revision: 13,
     category: "door",
     revision: 3,
     status: "editing",

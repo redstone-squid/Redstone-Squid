@@ -40,7 +40,7 @@ export type BuildIdentity = {
   id: number;
   catalogue_name: CatalogueName;
   status?: PublicBuildStatus;
-  ai_generated?: boolean | null;
+  details_need_verification?: boolean | null;
   author_name?: string | null;
   preview: PublicBuildPreview | null;
   creators?: PublicBuildCreator[];
@@ -53,7 +53,10 @@ export const holderBuild = (
   id: holder.build_id,
 });
 
-type NamedBuild = Pick<BuildIdentity, "catalogue_name" | "author_name" | "status" | "ai_generated">;
+type NamedBuild = Pick<
+  BuildIdentity,
+  "catalogue_name" | "author_name" | "status" | "details_need_verification"
+>;
 
 export function buildLabelParts(build: NamedBuild, formal = false) {
   const name = formal ? build.catalogue_name.formal.first_line : build.catalogue_name.inline;
@@ -65,13 +68,13 @@ export function buildLabelParts(build: NamedBuild, formal = false) {
     !formal && build.author_name != null && build.author_name !== "" && build.author_name !== name
       ? build.author_name
       : "";
-  return { title, author, assisted: build.ai_generated === true };
+  return { title, author, needsVerification: build.details_need_verification === true };
 }
 
 /** Text equivalent for selectors, image descriptions, and other string-only contexts. */
 export function buildName(build: NamedBuild): string {
-  const { title, author, assisted } = buildLabelParts(build);
-  return [title, assisted && m.buildAiAssisted(), author].filter(Boolean).join(" · ");
+  const { title, author } = buildLabelParts(build);
+  return [title, author].filter(Boolean).join(" · ");
 }
 
 export const buildHref = (id: number): string => localizePath(`/builds/${String(id)}`);

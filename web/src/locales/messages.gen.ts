@@ -837,15 +837,19 @@ export function creatorClaimPending(locale: Locale = getLocale()): string {
   }
 }
 
-/** AI-assisted submission */
-export function buildAiAssisted(locale: Locale = getLocale()): string {
+/** A language model imported these build details. Verification is pending. */
+export function buildImportNeedsVerification(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "AI-assisted submission";
+      return "A language model imported these build details. Verification is pending.";
     case "zh-CN":
-      return "AI 辅助投稿";
+      return "此作品的信息由语言模型导入，尚待核实。";
     case "en-XA":
-      return "[" + "ÅÎ-åššîšţéđ šûƀɱîššîöñ" + "·········]";
+      return (
+        "[" +
+        "Å ļåñĝûåĝé ɱöđéļ îɱþöŕţéđ ţĥéšé ƀûîļđ đéţåîļš. Ṽéŕîƒîçåţîöñ îš þéñđîñĝ." +
+        "·····························]"
+      );
   }
 }
 

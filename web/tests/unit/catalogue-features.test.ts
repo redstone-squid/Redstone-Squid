@@ -6,7 +6,7 @@ import BuildTable from "@/features/catalogue/BuildTable.svelte";
 import RecordDetail from "@/features/catalogue/RecordDetail.svelte";
 import RecordList from "@/features/catalogue/RecordList.svelte";
 import RecordShowcase from "@/features/catalogue/RecordShowcase.svelte";
-import { recordPath } from "@/features/catalogue/presentation";
+import { buildName, buildShareImage, recordPath } from "@/features/catalogue/presentation";
 import type { RecordCategorySummary } from "@/generated/types.gen";
 import * as m from "@/locales/messages.gen";
 import {
@@ -41,11 +41,19 @@ describe("catalogue", () => {
   it("announces the review prefix and AI marker on the build link", () => {
     const [fixture] = buildFixtures();
     if (!fixture) throw new Error("The workbench needs a build fixture.");
-    render(BuildRow, { build: { ...fixture, status: "pending", ai_generated: true } });
-    const link = screen.getByRole("link", { name: /Pending: .*AI-assisted submission/ });
-    expect(within(link).getByRole("img", { name: "AI-assisted submission" })).toHaveTextContent(
-      "🤖",
-    );
+    const build = { ...fixture, status: "pending", details_need_verification: true } as const;
+    render(BuildRow, { build });
+    const verified = { ...build, details_need_verification: false };
+    expect(buildName(build)).toBe(buildName(verified));
+    expect(buildShareImage(build)).toEqual(buildShareImage(verified));
+    const link = screen.getByRole("link", {
+      name: /Pending: .*A language model imported these build details. Verification is pending./,
+    });
+    expect(
+      within(link).getByRole("img", {
+        name: "A language model imported these build details. Verification is pending.",
+      }),
+    ).toHaveTextContent("🤖");
   });
 
   it("keeps each timing column in one unit and shows the other unit on hover", () => {

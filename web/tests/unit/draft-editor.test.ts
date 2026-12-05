@@ -380,12 +380,14 @@ describe("draft fields", () => {
 
   it("saves a checkbox at once", async () => {
     const onedit = renderField({
-      id: "ai_generated",
-      label: "AI-assisted",
+      id: "details_verified",
+      label: "I’ve verified all the build details",
       control: "boolean",
       value_kind: "boolean",
     });
-    await userEvent.click(screen.getByRole("checkbox", { name: "AI-assisted" }));
+    await userEvent.click(
+      screen.getByRole("checkbox", { name: "I’ve verified all the build details" }),
+    );
     expect(onedit).toHaveBeenLastCalledWith(true, "now");
   });
 
@@ -471,7 +473,6 @@ it("has a sentence for every attention reason, using the field's bound when it h
   expect(form.issue("above_maximum", width)).toBe("Must be at most 512.");
   expect(form.issue("above_maximum")).toBe("This value isn't valid here.");
   expect(form.target({ field_id: "", reason: "retry_exhausted" })).toBe("draft-submit");
-  expect(form.display(given(form.field("ai_generated")), false)).toBe("No");
   expect(form.display(given(form.field("display_name")), "")).toBeNull();
 });
 

@@ -269,7 +269,7 @@ export type BuildDetail = {
     closing_time: number | null;
     created_at: string | null;
     updated_at: string | null;
-    ai_generated?: boolean;
+    details_need_verification?: boolean;
     record_summary?: BuildRecordSummary;
     credits?: Array<PublicBuildCredit>;
     details: DoorDetails | ExtenderDetails | GeneralDetails;
@@ -370,6 +370,7 @@ export type BuildOutcomeNotification = {
  * BuildPatch
  */
 export type BuildPatch = {
+    details_verified?: boolean;
     display_name?: string | null;
     version_spec?: string | null;
     versions?: Array<string> | null;
@@ -2321,7 +2322,6 @@ export type NotifiedBuildDetail = {
     id: number;
     catalogue_name: CatalogueName | null;
     status: PublicBuildStatus;
-    ai_generated: boolean | null;
     author_name: string | null;
 };
 
@@ -2861,7 +2861,7 @@ export type PreviewHolder = {
     author_name: string | null;
     deltas: Array<MetricDelta>;
     status?: PublicBuildStatus;
-    ai_generated?: boolean | null;
+    details_need_verification?: boolean | null;
 };
 
 /**
@@ -3033,7 +3033,7 @@ export type PublicBuildMention = {
     author_name: string | null;
     creators: Array<PublicBuildCreator>;
     preview: PublicBuildPreview | null;
-    ai_generated?: boolean;
+    details_need_verification?: boolean;
 };
 
 /**
@@ -3085,7 +3085,7 @@ export type PublicBuildSummary = {
     closing_time: number | null;
     created_at: string | null;
     updated_at: string | null;
-    ai_generated?: boolean;
+    details_need_verification?: boolean;
     record_summary?: BuildRecordSummary;
     credits?: Array<PublicBuildCredit>;
 };
@@ -3562,7 +3562,7 @@ export type RecordHolderSummary = {
     preview: PublicBuildPreview | null;
     author_name?: string | null;
     status?: PublicBuildStatus;
-    ai_generated?: boolean;
+    details_need_verification?: boolean;
 };
 
 /**
@@ -5412,7 +5412,7 @@ export type CoreSubmissionsApplicationReviewsCreditedBuild = {
     author_name: string | null;
     roles: Array<string>;
     status?: PublicBuildStatus;
-    ai_generated?: boolean;
+    details_need_verification?: boolean;
 };
 
 export type JsonValue2 = unknown;

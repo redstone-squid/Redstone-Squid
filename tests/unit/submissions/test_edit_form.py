@@ -8,13 +8,12 @@ SUBMISSION_ONLY = {
     "schematic_visibility",
     "schematic_license",
     "rights_attestation",
-    "ai_generated",
     "sponsor_attribution",
     "restriction_proposals",
     "pattern_proposals",
     "source_version",
 }
-EDIT_ONLY = {"versions", "server_ip", "coordinates"}
+EDIT_ONLY = {"versions", "server_ip", "coordinates", "details_verified"}
 SHARED_LINKS = {"image_urls", "video_urls", "world_download_urls"}
 
 

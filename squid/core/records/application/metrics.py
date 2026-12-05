@@ -83,7 +83,7 @@ class RecordHolderSummary:
 
     author_name: str | None = None
     status: PublicBuildStatus = PublicBuildStatus.UNKNOWN
-    ai_generated: bool = False
+    details_need_verification: bool = False
 
     @classmethod
     def from_build(cls, build: PublicBuildSummary) -> Self:
@@ -94,5 +94,5 @@ class RecordHolderSummary:
             build.preview,
             build.author_name,
             build.status,
-            build.ai_generated,
+            build.details_need_verification,
         )

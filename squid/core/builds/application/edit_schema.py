@@ -88,6 +88,8 @@ class BuildPatch(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
+    details_verified: bool = Field(default=False, strict=True)
+    """Clear the import marker when true. False leaves it as it is."""
     display_name: str | None = None
     version_spec: str | None = None
     versions: list[str] | None = None

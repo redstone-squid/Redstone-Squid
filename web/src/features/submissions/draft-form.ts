@@ -92,7 +92,9 @@ export class DraftForm {
         ...section,
         fields: section.fields.filter(
           (field) =>
-            field.origins.includes(draft.origin) && (editable == null || field.id in editable),
+            field.id !== "ai_generated" && // Older pinned manifests still have the retired question.
+            field.origins.includes(draft.origin) &&
+            (editable == null || field.id in editable),
         ),
       }))
       .filter((section) => section.fields.length > 0);

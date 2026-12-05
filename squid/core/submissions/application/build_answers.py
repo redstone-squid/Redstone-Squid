@@ -76,6 +76,8 @@ def answers_from_build(build: Build, options: CatalogueOptions | None = None) ->
         "coordinates": build.server_coordinates,
         "command_to_get_to_build": build.server_command,
     }
+    if build.ai_generated:
+        answers["details_verified"] = False
     unresolved = UnresolvedTags.read(build.extra_info)
     if options is None:
         for field_id, kind in (("restrictions", TagSemanticKind.RESTRICTION), ("patterns", TagSemanticKind.PATTERN)):
@@ -139,6 +141,8 @@ def patch_from_answers(
         return any(before.answers.get(field_id) != after.get(field_id) for field_id in field_ids)
 
     changes: dict[str, object] = {}
+    if before.answers.get("details_verified") is False and after.get("details_verified") is True:
+        changes["details_verified"] = True
     simple = {
         "display_name": "display_name",
         "description": "extra_user_info",

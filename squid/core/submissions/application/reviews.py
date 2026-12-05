@@ -52,7 +52,7 @@ class CreditedBuild:
     author_name: str | None
     roles: tuple[str, ...]
     status: PublicBuildStatus = PublicBuildStatus.UNKNOWN
-    ai_generated: bool = False
+    details_need_verification: bool = False
 
 
 @dataclass(frozen=True, slots=True)

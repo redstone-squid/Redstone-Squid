@@ -83,7 +83,7 @@ class BuildEditPatch:
     command_to_get_to_build: PatchValue[str | None] = UNSET
     completion_time: PatchValue[str | None] = UNSET
     extra_info: PatchValue[Info] = UNSET
-    ai_generated: PatchValue[bool] = UNSET
+    details_verified: PatchValue[bool] = UNSET
 
     @classmethod
     def combine(cls, patches: Iterable[BuildEditPatch]) -> Self:
@@ -133,7 +133,7 @@ class BuildEditPatch:
                 command_to_get_to_build=_latest(combined.command_to_get_to_build, patch.command_to_get_to_build),
                 completion_time=_latest(combined.completion_time, patch.completion_time),
                 extra_info=_latest(combined.extra_info, patch.extra_info),
-                ai_generated=_latest(combined.ai_generated, patch.ai_generated),
+                details_verified=_latest(combined.details_verified, patch.details_verified),
             )
         return combined
 
@@ -188,12 +188,14 @@ class BuildEditPatch:
             "credits",
             "completion_time",
             "extra_info",
-            "ai_generated",
         )
         for name in direct_fields:
             value = getattr(self, name)
             if value is not UNSET:
                 setattr(build, name, value)
+
+        if self.details_verified is True:
+            build.ai_generated = False
 
         if self.display_name is not UNSET:
             build.display_name = (self.display_name or "").strip() or None

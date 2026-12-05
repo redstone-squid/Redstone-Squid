@@ -72,7 +72,7 @@ class PostgresViewerRepository:
                     build.author_name,
                     tuple(sorted(set(roles))),
                     build.status,
-                    build.ai_generated,
+                    build.details_need_verification,
                 )
                 for identifier, roles in page.items
                 if (build := summaries.get(identifier)) is not None
