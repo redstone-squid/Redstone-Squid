@@ -40,6 +40,7 @@ from squid.core.cli_auth.application import CliAuthorizationService
 from squid.core.cli_auth.domain import CliIdentity, IssuedCliEnrollment, IssuedCliSession, IssuedCliSessionChallenge
 from squid.core.cli_auth.errors import InvalidCliEnrollmentError
 from squid.core.cli_auth.models import CliDevice, CliDeviceEnrollment
+from squid.core.collections.service import CollectionService
 from squid.core.diagnostics.application import ErrorReportService
 from squid.core.edits.application import EditRunner
 from squid.core.edits.domain import EditCommand, EditResult
@@ -893,6 +894,7 @@ def build_services(
     rejects unknown sources. Other services use the transport fakes above.
     """
     return ApiServices(
+        collections=create_autospec(CollectionService, instance=True),
         catalogue_reports=create_autospec(CatalogueReports, instance=True),
         catalogue_exports=create_autospec(CatalogueExports, instance=True),
         account_exports=create_autospec(AccountExports, instance=True),

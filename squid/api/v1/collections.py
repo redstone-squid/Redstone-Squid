@@ -1,0 +1,285 @@
+"""Catalogue collection management and shared reads."""
+
+from typing import Annotated
+from uuid import UUID
+
+from litestar import Response, Router, delete, get, post, put
+from litestar.di import NamedDependency, Provide
+from litestar.params import FromPath, HeaderParameter, JSONBody, QueryParameter, SkipValidation
+from pydantic import BaseModel, Field
+
+from squid.api.contract import ANONYMOUS, DEVICE, WEB, WEB_WRITE, contract, transport_only
+from squid.api.dependencies import CurrentCaller, Services
+from squid.api.errors import responses
+from squid.api.idempotency import reserve_idempotent_request
+from squid.api.revisions import EDIT_ETAG, expected_revision, revision_etag
+from squid.api.security import requires
+from squid.core.collections.service import (
+    AddEntry,
+    CollectionDetail,
+    CollectionSettings,
+    CollectionSummary,
+    EditNote,
+    MoveEntry,
+    RemoveEntry,
+)
+from squid.core.edits.domain import EditTarget, Revision
+from squid.core.permissions.domain.catalogue import ACCOUNT_SELF_MANAGE, ACCOUNT_SELF_READ
+
+IfMatch = Annotated[str | None, HeaderParameter(name="If-Match")]
+
+
+class CollectionEntryNote(BaseModel):
+    note: Annotated[str | None, Field(max_length=4000)]
+
+
+class CollectionEntryPosition(BaseModel):
+    before_entry_id: UUID | None
+
+
+def collection_response[T: CollectionSummary](result: T, status_code: int = 200) -> Response[T]:
+    version = Revision(EditTarget("collection", str(result.id)), result.revision)
+    return Response(result, status_code=status_code, headers={"ETag": revision_etag(version)})
+
+
+def precondition(collection_id: UUID, if_match: str | None) -> int | None:
+    return expected_revision(EditTarget("collection", str(collection_id)), if_match).value
+
+
+@get(
+    "/",
+    operation_id="collections_list",
+    responses=responses(401, 403, 422, 503),
+    security=[WEB, DEVICE],
+    opt=contract(cli=transport_only()),
+    guards=[requires(ACCOUNT_SELF_READ)],
+)
+async def list_collections(
+    services: Services,
+    caller: CurrentCaller,
+    offset: Annotated[int, QueryParameter(ge=0)] = 0,
+    limit: Annotated[int, QueryParameter(ge=1, le=100)] = 50,
+) -> tuple[CollectionSummary, ...]:
+    """List the caller's collections, newest first."""
+    return await services.collections.list_owned(offset, limit, context=caller.context())
+
+
+@get(
+    "/{collection_id:uuid}",
+    operation_id="collections_get",
+    responses=responses(404, 422, 503),
+    security=[ANONYMOUS, WEB, DEVICE],
+    response_headers=[EDIT_ETAG],
+    opt=contract(cli=transport_only()),
+)
+async def get_collection(
+    collection_id: FromPath[UUID], services: Services, caller: CurrentCaller
+) -> Response[CollectionDetail]:
+    """Read a public collection or one owned by the caller."""
+    include_private = caller.account_id is not None and await caller.allows(services.permissions, ACCOUNT_SELF_READ)
+    return collection_response(
+        await services.collections.get(collection_id, include_private=include_private, context=caller.context())
+    )
+
+
+@post(
+    "/",
+    operation_id="collections_create",
+    status_code=201,
+    responses=responses(400, 401, 403, 404, 409, 412, 422, 503),
+    security=[WEB_WRITE, DEVICE],
+    opt=contract(cli=transport_only()),
+    guards=[requires(ACCOUNT_SELF_MANAGE)],
+    dependencies={"_reservation": Provide(reserve_idempotent_request)},
+    response_headers=[EDIT_ETAG],
+)
+async def create_collection(
+    services: Services,
+    caller: CurrentCaller,
+    _reservation: NamedDependency[SkipValidation[None]],
+    data: JSONBody[CollectionSettings],
+) -> Response[CollectionSummary]:
+    """Create a collection owned by the caller."""
+    return collection_response(await services.collections.create(data, context=caller.context()), 201)
+
+
+@put(
+    "/{collection_id:uuid}",
+    operation_id="collections_update",
+    status_code=200,
+    responses=responses(400, 401, 403, 404, 409, 412, 422, 503),
+    security=[WEB_WRITE, DEVICE],
+    opt=contract(cli=transport_only()),
+    guards=[requires(ACCOUNT_SELF_MANAGE)],
+    dependencies={"_reservation": Provide(reserve_idempotent_request)},
+    response_headers=[EDIT_ETAG],
+)
+async def update_collection(
+    services: Services,
+    caller: CurrentCaller,
+    _reservation: NamedDependency[SkipValidation[None]],
+    data: JSONBody[CollectionSettings],
+    collection_id: FromPath[UUID],
+    if_match: IfMatch = None,
+) -> Response[CollectionDetail]:
+    """Replace the collection title and visibility."""
+    return collection_response(
+        await services.collections.edit(
+            collection_id, precondition(collection_id, if_match), data, context=caller.context()
+        )
+    )
+
+
+@post(
+    "/{collection_id:uuid}/entries",
+    operation_id="collections_entries_add",
+    status_code=200,
+    responses=responses(400, 401, 403, 404, 409, 412, 422, 503),
+    security=[WEB_WRITE, DEVICE],
+    opt=contract(cli=transport_only()),
+    guards=[requires(ACCOUNT_SELF_MANAGE)],
+    dependencies={"_reservation": Provide(reserve_idempotent_request)},
+    response_headers=[EDIT_ETAG],
+)
+async def add_entry(
+    services: Services,
+    caller: CurrentCaller,
+    _reservation: NamedDependency[SkipValidation[None]],
+    data: JSONBody[AddEntry],
+    collection_id: FromPath[UUID],
+    if_match: IfMatch = None,
+) -> Response[CollectionDetail]:
+    """Append one catalogue item."""
+    return collection_response(
+        await services.collections.edit(
+            collection_id, precondition(collection_id, if_match), data, context=caller.context()
+        )
+    )
+
+
+@put(
+    "/{collection_id:uuid}/entries/{entry_id:uuid}/note",
+    operation_id="collections_entries_note",
+    status_code=200,
+    responses=responses(400, 401, 403, 404, 409, 412, 422, 503),
+    security=[WEB_WRITE, DEVICE],
+    opt=contract(cli=transport_only()),
+    guards=[requires(ACCOUNT_SELF_MANAGE)],
+    dependencies={"_reservation": Provide(reserve_idempotent_request)},
+    response_headers=[EDIT_ETAG],
+)
+async def update_note(
+    services: Services,
+    caller: CurrentCaller,
+    _reservation: NamedDependency[SkipValidation[None]],
+    data: JSONBody[CollectionEntryNote],
+    collection_id: FromPath[UUID],
+    entry_id: FromPath[UUID],
+    if_match: IfMatch = None,
+) -> Response[CollectionDetail]:
+    """Replace or clear the note on an entry."""
+    return collection_response(
+        await services.collections.edit(
+            collection_id,
+            precondition(collection_id, if_match),
+            EditNote(entry_id, data.note),
+            context=caller.context(),
+        )
+    )
+
+
+@put(
+    "/{collection_id:uuid}/entries/{entry_id:uuid}/position",
+    operation_id="collections_entries_move",
+    status_code=200,
+    responses=responses(400, 401, 403, 404, 409, 412, 422, 503),
+    security=[WEB_WRITE, DEVICE],
+    opt=contract(cli=transport_only()),
+    guards=[requires(ACCOUNT_SELF_MANAGE)],
+    dependencies={"_reservation": Provide(reserve_idempotent_request)},
+    response_headers=[EDIT_ETAG],
+)
+async def move_entry(
+    services: Services,
+    caller: CurrentCaller,
+    _reservation: NamedDependency[SkipValidation[None]],
+    data: JSONBody[CollectionEntryPosition],
+    collection_id: FromPath[UUID],
+    entry_id: FromPath[UUID],
+    if_match: IfMatch = None,
+) -> Response[CollectionDetail]:
+    """Move an entry before another entry or to the end."""
+    return collection_response(
+        await services.collections.edit(
+            collection_id,
+            precondition(collection_id, if_match),
+            MoveEntry(entry_id, data.before_entry_id),
+            context=caller.context(),
+        )
+    )
+
+
+@delete(
+    "/{collection_id:uuid}/entries/{entry_id:uuid}",
+    operation_id="collections_entries_remove",
+    status_code=200,
+    responses=responses(400, 401, 403, 404, 409, 412, 422, 503),
+    security=[WEB_WRITE, DEVICE],
+    opt=contract(cli=transport_only()),
+    guards=[requires(ACCOUNT_SELF_MANAGE)],
+    dependencies={"_reservation": Provide(reserve_idempotent_request)},
+    response_headers=[EDIT_ETAG],
+)
+async def remove_entry(
+    services: Services,
+    caller: CurrentCaller,
+    _reservation: NamedDependency[SkipValidation[None]],
+    collection_id: FromPath[UUID],
+    entry_id: FromPath[UUID],
+    if_match: IfMatch = None,
+) -> Response[CollectionDetail]:
+    """Remove one entry."""
+    return collection_response(
+        await services.collections.edit(
+            collection_id, precondition(collection_id, if_match), RemoveEntry(entry_id), context=caller.context()
+        )
+    )
+
+
+@delete(
+    "/{collection_id:uuid}",
+    operation_id="collections_delete",
+    status_code=204,
+    responses=responses(400, 401, 403, 404, 409, 412, 422, 503),
+    security=[WEB_WRITE, DEVICE],
+    opt=contract(cli=transport_only()),
+    guards=[requires(ACCOUNT_SELF_MANAGE)],
+    dependencies={"_reservation": Provide(reserve_idempotent_request)},
+)
+async def delete_collection(
+    services: Services,
+    caller: CurrentCaller,
+    _reservation: NamedDependency[SkipValidation[None]],
+    collection_id: FromPath[UUID],
+    if_match: IfMatch = None,
+) -> None:
+    """Delete the collection and its entries."""
+    await services.collections.delete(collection_id, precondition(collection_id, if_match), context=caller.context())
+
+
+router = Router(
+    path="/collections",
+    tags=["collections"],
+    opt={"x-squid-private-response": True},
+    route_handlers=[
+        list_collections,
+        get_collection,
+        create_collection,
+        update_collection,
+        add_entry,
+        update_note,
+        move_entry,
+        remove_entry,
+        delete_collection,
+    ],
+)

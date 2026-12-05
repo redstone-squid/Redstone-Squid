@@ -58,6 +58,7 @@ from squid.core.builds.infrastructure.text_generation import OpenAITextGenerator
 from squid.core.catalogue.application import CatalogueStatsService
 from squid.core.catalogue_exports import CatalogueExports
 from squid.core.cli_auth import CliAuthorizationService, CliSecretCodec
+from squid.core.collections.service import CollectionService
 from squid.core.community.application import WelcomeRelayService
 from squid.core.community.domain import WelcomeRelayPolicy
 from squid.core.diagnostics.application import ErrorReportService
@@ -689,6 +690,7 @@ def create_api_services(db: DatabaseEngine, config: RuntimeConfig, resources_sta
         raise RuntimeError(msg)
     views = ViewerQueries(graph.uow_factory, graph.permissions)
     return ApiServices(
+        collections=CollectionService(graph.uow_factory),
         catalogue_reports=graph.catalogue_reports,
         catalogue_exports=CatalogueExports(
             partial(export_snapshot, db.async_session), graph.embedding_service, graph.permissions

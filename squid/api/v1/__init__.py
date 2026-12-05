@@ -8,6 +8,7 @@ from squid.api.v1.auth import router as auth_router
 from squid.api.v1.builds import router as builds_router
 from squid.api.v1.capabilities import router as capabilities_router
 from squid.api.v1.cli_auth import router as cli_auth_router
+from squid.api.v1.collections import router as collections_router
 from squid.api.v1.creators import claims_router
 from squid.api.v1.creators import router as creator_aliases_router
 from squid.api.v1.diagnostics import router as diagnostics_router
@@ -50,6 +51,7 @@ router = Router(
         builds_router,
         capabilities_router,
         cli_auth_router,
+        collections_router,
         privacy_router,
         diagnostics_router,
         minecraft_auth_router,
@@ -82,6 +84,7 @@ router = Router(
 )
 
 TAGS_METADATA = [
+    {"name": "collections", "description": "Ordered collections of catalogue entries."},
     {"name": "settings", "description": "Global runtime configuration for application administrators."},
     {"name": "capabilities", "description": "API, protocol, renderer, and upload compatibility."},
     {"name": "authentication", "description": "Discord OAuth2 browser sessions."},

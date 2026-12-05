@@ -33,6 +33,7 @@ from squid.core.builds.application.ports import BuildSchematicSummaryProvider
 from squid.core.catalogue.application import CatalogueStatsService
 from squid.core.catalogue_exports import CatalogueExports
 from squid.core.cli_auth import CliAuthorizationService
+from squid.core.collections.service import CollectionService
 from squid.core.community.application import WelcomeRelayService
 from squid.core.diagnostics.application import ErrorReportService
 from squid.core.diagnostics.log_capture import captured, install_log_capture
@@ -121,6 +122,7 @@ PERMISSION_EPOCH_JOB = RuntimeJob.PERMISSION_EPOCH
 class ApiServices:
     """Capabilities exposed by the HTTP API process."""
 
+    collections: CollectionService
     catalogue_reports: CatalogueReports
     catalogue_exports: CatalogueExports
     account_exports: AccountExports
