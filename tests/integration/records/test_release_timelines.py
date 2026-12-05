@@ -22,6 +22,7 @@ from squid.core.records.domain.categories import CategoryIdentity, DoorShape, Ex
 from squid.core.records.domain.events import RecordChange, RecordChangeKind, RecordRunPublished
 from squid.core.records.domain.frontier import FrontierPoint, FrontierResolution
 from squid.core.records.infrastructure.release_timelines import (
+    build_title_counts,
     build_titles,
     release_outcome_at,
     release_runs,
@@ -302,7 +303,9 @@ async def test_build_titles_list_each_title_once_with_its_scopes(
         )
 
         builds = await build_titles(session, [5, 7, 9])
+        counts = await build_title_counts(session, [5, 7, 9])
 
+    assert counts == {build: (len(titles.held), len(titles.former)) for build, titles in builds.items()}
     (held,) = builds[7].held
     assert held.catalogue_name.inline == "Smallest door"
     assert (held.all_time, held.aliases, held.since) == (True, ("up_to_date",), start)

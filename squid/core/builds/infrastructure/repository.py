@@ -85,7 +85,7 @@ from squid.core.messages.domain import MessageSnapshot, snowflake_timestamp_ms
 from squid.core.messages.models import Message
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector
 from squid.core.persistence.paging import KeysetOrder
-from squid.core.records.infrastructure.release_timelines import build_titles
+from squid.core.records.infrastructure.release_timelines import build_title_counts, build_titles
 from squid.core.records.models import DoorTimingVariant, ExtenderTimingVariant
 from squid.core.search.models import SearchDocument
 from squid.core.settings.infrastructure.repository import ensure_server_settings
@@ -259,10 +259,8 @@ class BuildRepository:
         evidence, so those aggregate-only facts never cross this read boundary.
         """
         by_id = await self._public_display_summaries(build_ids)
-        for build_id, holdings in (await build_titles(self._session(), tuple(by_id))).items():
-            by_id[build_id] = replace(
-                by_id[build_id], record_summary=BuildRecordSummary(len(holdings.held), len(holdings.former))
-            )
+        for build_id, (held, former) in (await build_title_counts(self._session(), tuple(by_id))).items():
+            by_id[build_id] = replace(by_id[build_id], record_summary=BuildRecordSummary(held, former))
         return tuple(by_id[build_id] for build_id in build_ids if build_id in by_id)
 
     async def get_public_links(self, build_id: int) -> Sequence[BuildLink]:

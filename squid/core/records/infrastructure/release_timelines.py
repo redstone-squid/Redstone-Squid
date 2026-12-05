@@ -771,14 +771,8 @@ class _Standing:
         return min(start for start, _, _ in periods), max(ends) if ends else None
 
 
-async def build_titles(session: AsyncSession, build_ids: Collection[int]) -> dict[int, BuildRecords]:
-    """Return the titles each build holds, ties or held, each once with its scopes.
-
-    A build holds a title where a current outcome lists it as a holder, and held it
-    where a reconstructed period did. A title held before but in no scope now is former.
-    """
-    if not build_ids:
-        return {}
+async def _standings(session: AsyncSession, build_ids: Collection[int]) -> dict[tuple[int, int, bool], _Standing]:
+    """Map (build, title, tied) to where and when the build stands on the title."""
     held: dict[tuple[int, int, bool], _Standing] = defaultdict(_Standing)
     builds = TimelineOutcomeBuild
     no_period = null().cast(TimelinePeriod.held_during.type)
@@ -803,6 +797,42 @@ async def build_titles(session: AsyncSession, build_ids: Collection[int]) -> dic
             standing.all_time = True
         else:
             standing.releases.update(release_ids(releases))
+    return held
+
+
+async def build_title_counts(session: AsyncSession, build_ids: Collection[int]) -> dict[int, tuple[int, int]]:
+    """Count the titles each build holds and formerly held, grouped as `build_titles` groups them."""
+    if not build_ids:
+        return {}
+    held = await _standings(session, build_ids)
+    named = set(
+        await session.scalars(
+            select(RecordDefinition.record_id)
+            .where(RecordDefinition.record_id.in_({key[1] for key in held}))
+            .distinct()
+        )
+    )
+    counts: dict[int, tuple[int, int]] = {}
+    for (build_id, title_id, tied), standing in held.items():
+        if tied or title_id not in named:
+            continue
+        current, former = counts.get(build_id, (0, 0))
+        if standing.all_time or standing.releases:
+            counts[build_id] = current + 1, former
+        else:
+            counts[build_id] = current, former + 1
+    return counts
+
+
+async def build_titles(session: AsyncSession, build_ids: Collection[int]) -> dict[int, BuildRecords]:
+    """Return the titles each build holds, ties or held, each once with its scopes.
+
+    A build holds a title where a current outcome lists it as a holder, and held it
+    where a reconstructed period did. A title held before but in no scope now is former.
+    """
+    if not build_ids:
+        return {}
+    held = await _standings(session, build_ids)
     if not held:
         return {}
     titles = await title_definitions(session, {title_id for _, title_id, _ in held})
