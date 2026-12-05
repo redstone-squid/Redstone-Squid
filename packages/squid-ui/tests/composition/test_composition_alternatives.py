@@ -9,7 +9,6 @@ import squid_ui as sl
 from squid_ui.authoring.presentations import (
     alternative,
     alternatives,
-    budget,
     equivalent,
     losses,
     present_text,
@@ -36,7 +35,6 @@ from squid_ui.planning.composition import (
     select_composition,
 )
 from squid_ui.planning.realizations import Realization, TextRealization
-from squid_ui.planning.resources import Axis
 from squid_ui.planning.semantic_index import semantic_graph
 from squid_ui.target_types import Renderable, RenderTarget
 
@@ -175,10 +173,10 @@ def test_alternative_preserves_inner_budget_but_can_rearrange_inside_it() -> Non
 
     source = sl.stack(
         sl.paragraph("Title", key="title"),
-        budget(sl.stack(sl.paragraph("A", key="a"), sl.paragraph("B", key="b")), limits={Axis.DISPLAY_TEXT: 10}),
+        sl.stack(sl.paragraph("A", key="a"), sl.paragraph("B", key="b")).budget(prefer=10),
     )
     presentation = sl.stack(
-        budget(present_text(ref("b"), ref("a"), key="combined"), limits={Axis.DISPLAY_TEXT: 5}),
+        present_text(ref("b"), ref("a"), key="combined").budget(prefer=5),
         sl.paragraph("Title", key="title"),
     )
     group = alternatives(alternative(presentation, key="reordered", fidelity=equivalent()), content=source, key="group")
@@ -192,16 +190,14 @@ def test_alternative_cannot_cross_remove_or_relax_an_inner_budget(change: str) -
 
     description = sl.paragraph("Description", key="description")
     title = sl.paragraph("Title", key="title")
-    source = sl.stack(title, budget(description, limits={Axis.DISPLAY_TEXT: 100}))
+    source = sl.stack(title, description.budget(prefer=100))
     match change:
         case "merge":
-            presentation = budget(
-                present_text(ref("title"), ref("description"), key="combined"), limits={Axis.DISPLAY_TEXT: 100}
-            )
+            presentation = present_text(ref("title"), ref("description"), key="combined").budget(prefer=100)
         case "remove":
             presentation = sl.stack(title, description)
         case _:
-            presentation = sl.stack(title, budget(description, limits={Axis.DISPLAY_TEXT: 101}))
+            presentation = sl.stack(title, description.budget(prefer=101))
     group = alternatives(alternative(presentation, key="changed", fidelity=equivalent()), content=source, key="group")
-    with pytest.raises(LayoutInvariantError, match="Budget boundary"):
+    with pytest.raises(LayoutInvariantError, match="Budgeted boundary"):
         compose(group, V2CompositionRules[RenderTarget, object]())

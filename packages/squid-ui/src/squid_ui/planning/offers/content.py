@@ -9,7 +9,6 @@ from squid_ui.authoring import adaptations
 from squid_ui.authoring import semantic as sem
 from squid_ui.authoring.presentations import (
     Alternatives,
-    Budget,
     Omission,
     Replacement,
     SemanticRef,
@@ -666,7 +665,6 @@ def container_offers[RenderTargetT, ContextT](
     | adaptations.Budgeted[RenderTargetT, ContextT]
     | NativeValue
     | StructuralGroup
-    | Budget[RenderTargetT, ContextT]
     | adaptations.Unbreakable[RenderTargetT, ContextT]
     | adaptations.KeepWithNext[RenderTargetT, ContextT],
 ) -> Offers[RenderTargetT, ContextT]:

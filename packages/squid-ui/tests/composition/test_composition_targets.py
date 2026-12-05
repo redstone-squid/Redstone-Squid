@@ -35,9 +35,8 @@ from squid_ui.planning.composition import (
     select_composition,
 )
 from squid_ui.planning.realizations import TableRealization
-from squid_ui.planning.resources import Axis
 from squid_ui.planning.semantic_index import semantic_graph
-from squid_ui.target_types import RenderTarget
+from squid_ui.target_types import Axis, RenderTarget
 
 
 def test_v2_shares_an_unread_attachment_across_sibling_regions(tmp_path: Path) -> None:

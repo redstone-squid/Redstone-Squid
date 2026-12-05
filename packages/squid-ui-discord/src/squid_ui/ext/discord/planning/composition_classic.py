@@ -60,7 +60,8 @@ from squid_ui.planning.realizations import (
     matrix_text,
     record_text,
 )
-from squid_ui.planning.resources import Axis, ResourceCost
+from squid_ui.planning.resources import ResourceCost
+from squid_ui.target_types import Axis
 
 
 def embed_text_size(embed: scene.Embed) -> int:

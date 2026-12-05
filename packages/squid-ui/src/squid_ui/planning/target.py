@@ -16,7 +16,8 @@ from squid_ui.planning.adapter import (
 )
 from squid_ui.planning.dialect import TargetDialect
 from squid_ui.planning.resources import EMPTY_COST as EMPTY_COST
-from squid_ui.planning.resources import Axis, ResourceCost, TargetLimits
+from squid_ui.planning.resources import ResourceCost, TargetLimits
+from squid_ui.target_types import Axis
 
 
 class TargetIdentity(Protocol):

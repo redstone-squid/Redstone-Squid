@@ -26,9 +26,9 @@ from squid_ui.pages import PagePosition, resolve_page_position
 from squid_ui.planning import plan
 from squid_ui.planning.adapter import AdapterProfile
 from squid_ui.planning.composition import CertificateScope
-from squid_ui.planning.resources import Axis
 from squid_ui.runtime import PresentationState
 from squid_ui.selectors import select as select_node
+from squid_ui.target_types import Axis
 from tests.support.planning import retained_allocation
 
 

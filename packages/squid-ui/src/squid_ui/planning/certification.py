@@ -5,7 +5,6 @@ from dataclasses import dataclass, replace
 from math import prod
 
 from squid_ui.authoring.adaptations import Budgeted
-from squid_ui.authoring.presentations import Budget
 from squid_ui.interactions import ActionBinding
 from squid_ui.interactions.ownership import Controlled
 from squid_ui.layout import FactUnavailableError
@@ -32,9 +31,10 @@ from squid_ui.planning.composition import (
 )
 from squid_ui.planning.fragments import FragmentTree
 from squid_ui.planning.layout_snapshot import FamilyLayout
-from squid_ui.planning.resources import EMPTY_COST, Axis, ResourceCost
+from squid_ui.planning.resources import EMPTY_COST, ResourceCost
 from squid_ui.planning.reveals import RevealResolver
 from squid_ui.planning.semantic_correspondence import budget_floor
+from squid_ui.target_types import Axis
 
 
 @dataclass(frozen=True, slots=True)
@@ -135,7 +135,8 @@ def _allocation_checks[RenderTargetT, ContextT, PayloadT, ResourceT, Preparation
                     )
             costs[identity] = body_cost + extra
         semantic = occurrence.graph.units[occurrence.reference].value
-        if isinstance(character_budget := semantic, Budgeted):
+        budget = semantic if isinstance(semantic, Budgeted) else None
+        if budget is not None and (characters := budget.characters) is not None:
             actual = cost.get(Axis.DISPLAY_TEXT) - navigation_chars[occurrence.identity]
             extra += ResourceCost(
                 {
@@ -147,7 +148,7 @@ def _allocation_checks[RenderTargetT, ContextT, PayloadT, ResourceT, Preparation
                     )
                 }
             )
-            ceiling = character_budget.preferred + character_budget.stretch
+            ceiling = characters.ceiling
             if actual + extra.get(Axis.DISPLAY_TEXT) > ceiling:
                 violations.append(
                     CapacityExceeded(
@@ -157,10 +158,10 @@ def _allocation_checks[RenderTargetT, ContextT, PayloadT, ResourceT, Preparation
                         ceiling,
                     )
                 )
-        if isinstance(semantic, Budget):
+        if budget is not None:
             violations.extend(
                 CapacityExceeded(occurrence.identity, axis, used, cap)
-                for axis, used, cap in (cost + extra).over(semantic.limits)
+                for axis, used, cap in (cost + extra).over(budget.limits)
             )
         return extra
 

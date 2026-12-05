@@ -12,7 +12,7 @@ from squid_ui.ext.discord.rendering.v2 import V2Renderer
 from squid_ui.ext.discord.target import NativeItem, v2
 from squid_ui.planning import plan
 from squid_ui.planning.composition import CertificateScope
-from squid_ui.planning.resources import Axis
+from squid_ui.target_types import Axis
 from tests.support.planning import retained_allocation
 
 

@@ -27,7 +27,8 @@ from squid_ui.planning.composition import (
     SemanticOccurrence,
 )
 from squid_ui.planning.fragments import FragmentTree, fragment_tree
-from squid_ui.planning.resources import EMPTY_COST, Axis, ResourceCost, ResourceIdentity
+from squid_ui.planning.resources import EMPTY_COST, ResourceCost, ResourceIdentity
+from squid_ui.target_types import Axis
 
 
 @dataclass(frozen=True, slots=True)

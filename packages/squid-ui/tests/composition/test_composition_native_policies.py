@@ -13,8 +13,8 @@ from squid_ui.planning import CompositionOptions, OccurrenceId, plan
 from squid_ui.planning.adapter import AdapterProfile
 from squid_ui.planning.composition import CertificateScope
 from squid_ui.planning.composition_search import CompositionInfeasibleError, CompositionUnsupportedError
-from squid_ui.planning.resources import Axis
 from squid_ui.presentation_state import PresentationState
+from squid_ui.target_types import Axis
 from tests.support.planning import retained_allocation
 
 ADAPTER = AdapterProfile(DiscordAdapter, "native-policies", "1")

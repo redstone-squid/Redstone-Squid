@@ -5,15 +5,16 @@ such as shortening prose or keeping a region on one page. Framework nodes build 
 with the `Adaptable` methods, for example ``sl.paragraph(text).truncate()``.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import Field as DataclassField
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import IntEnum
+from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, ClassVar, Literal
 
 from squid_ui.content.text import TextLike
 from squid_ui.overflow import FIRST_PAGE, PageOwnership
-from squid_ui.target_types import Renderable, RenderTarget, Structure
+from squid_ui.target_types import Axis, Renderable, RenderTarget, Structure
 
 if TYPE_CHECKING:
     from squid_ui.layout import LayoutContext
@@ -51,9 +52,20 @@ class Adaptable[RenderTargetT = RenderTarget, ContextT = object](Renderable[Rend
         """Allow safe prose truncation and static collection spill, never consequential loss."""
         return BestEffort(self)
 
-    def budget(self, *, min: int, prefer: int, stretch: int = 0) -> Budgeted[RenderTargetT, ContextT]:
-        """Give this node a hard character floor, a preferred size, and a lossless stretch band."""
-        return Budgeted(self, min, prefer, stretch)
+    def budget(
+        self, *, min: int = 0, prefer: int | None = None, stretch: int = 0, limits: Mapping[Axis, int] | None = None
+    ) -> Budgeted[RenderTargetT, ContextT]:
+        """Reserve and cap the resources this node may use.
+
+        ``min``, ``prefer`` and ``stretch`` budget its text: a hard floor, a preferred size, and
+        a lossless stretch band. ``limits`` caps other resources, such as attachments.
+        """
+        if prefer is None:
+            if min or stretch:
+                message = "a character budget needs prefer"
+                raise ValueError(message)
+            return Budgeted(self, limits=limits or {})
+        return Budgeted(self, CharacterBudget(min, prefer, stretch), limits=limits or {})
 
     def unbreakable(self) -> Unbreakable[RenderTargetT, ContextT]:
         """Keep this node atomic when its containing region paginates."""
@@ -76,7 +88,7 @@ class Adaptable[RenderTargetT = RenderTarget, ContextT = object](Renderable[Rend
         footer: Callable[[LayoutContext], TextLike] | None = None,
     ) -> Budgeted[RenderTargetT, ContextT]:
         """Split this node's children into pages of about ``chars`` characters, keyed by ``key``."""
-        return Budgeted(Paged(self, key, chars, min_fill, widows, page, footer), min, chars, stretch)
+        return Budgeted(Paged(self, key, chars, min_fill, widows, page, footer), CharacterBudget(min, chars, stretch))
 
 
 class Wrapper[RenderTargetT = RenderTarget, ContextT = object](Renderable[RenderTargetT, ContextT]):
@@ -123,12 +135,9 @@ class BestEffort[RenderTargetT = RenderTarget, ContextT = object](
 
 
 @dataclass(frozen=True, slots=True)
-class Budgeted[RenderTargetT = RenderTarget, ContextT = object](
-    Wrapper[RenderTargetT, ContextT], Adaptable[RenderTargetT, ContextT]
-):
-    """Reserve and cap the character grant for one logical region."""
+class CharacterBudget:
+    """A text grant: a hard floor, a preferred size, and a lossless stretch band."""
 
-    node: Renderable[RenderTargetT, ContextT]
     minimum: int
     preferred: int
     stretch: int = 0
@@ -140,6 +149,39 @@ class Budgeted[RenderTargetT = RenderTarget, ContextT = object](
         if self.minimum > self.preferred:
             message = "layout budget min must not exceed prefer"
             raise ValueError(message)
+
+    @property
+    def ceiling(self) -> int:
+        """The most text the region may hold."""
+        return self.preferred + self.stretch
+
+
+@dataclass(frozen=True, slots=True)
+class Budgeted[RenderTargetT = RenderTarget, ContextT = object](
+    Wrapper[RenderTargetT, ContextT], Adaptable[RenderTargetT, ContextT]
+):
+    """Reserve and cap the resources of one logical region.
+
+    Limits use the target's counting rules for each axis. They never relax platform
+    capacities or authorize content loss, and a target that cannot count an axis rejects
+    the candidate. Text is budgeted only through ``characters``.
+    """
+
+    node: Renderable[RenderTargetT, ContextT]
+    characters: CharacterBudget | None = None
+    limits: Mapping[Axis, int] = field(default_factory=dict, kw_only=True)
+
+    def __post_init__(self) -> None:
+        if self.characters is None and not self.limits:
+            message = "a budget needs a character budget or resource limits"
+            raise ValueError(message)
+        if Axis.DISPLAY_TEXT in self.limits:
+            message = "budget text with min, prefer and stretch, not limits"
+            raise ValueError(message)
+        if any(value < 0 for value in self.limits.values()):
+            message = "resource limits must not be negative"
+            raise ValueError(message)
+        object.__setattr__(self, "limits", MappingProxyType(dict(self.limits)))
 
 
 @dataclass(frozen=True, slots=True)
@@ -193,6 +235,7 @@ __all__ = [
     "Adaptable",
     "BestEffort",
     "Budgeted",
+    "CharacterBudget",
     "Importance",
     "KeepWithNext",
     "OptionalContent",

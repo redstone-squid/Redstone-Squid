@@ -10,7 +10,6 @@ from squid_ui.authoring import semantic as sem
 from squid_ui.authoring.presentations import (
     Alternatives,
     AtomicNode,
-    Budget,
     SemanticRef,
     TextPresentation,
 )
@@ -97,7 +96,6 @@ type SemanticValue[RenderTargetT, ContextT] = (
     | sem.Adaptation[RenderTargetT, ContextT]
     | sem.FallbackContent[RenderTargetT, ContextT]
     | EmbeddedValue[ContextT]
-    | Budget[RenderTargetT, ContextT]
     | Alternatives[RenderTargetT, ContextT]
     | AtomicNode[RenderTargetT, ContextT]
     | RosterSection

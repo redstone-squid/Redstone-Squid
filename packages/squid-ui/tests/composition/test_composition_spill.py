@@ -23,9 +23,9 @@ from squid_ui.planning import CompositionOptions, OccurrenceId, plan
 from squid_ui.planning.adapter import AdapterProfile
 from squid_ui.planning.composition import CertificateScope
 from squid_ui.planning.composition_search import CompositionInfeasibleError
-from squid_ui.planning.resources import Axis
 from squid_ui.planning.semantic_correspondence import check_alternative
 from squid_ui.planning.target import Target
+from squid_ui.target_types import Axis
 
 DISCORD = AdapterProfile(DiscordAdapter, "spill.discord", "1")
 SLACK = AdapterProfile(SlackAdapter, "spill.slack", "1")
@@ -57,7 +57,7 @@ def test_spill_keeps_the_higher_priority_field_and_counts_its_notice(target: Tar
         sl.field("H", "high", key="high", importance=Importance.HIGH),
         sl.field("L", "low value too long", key="low", importance=Importance.LOW),
     ).spill()
-    constrained = sl.presentations.budget(node, limits={Axis.DISPLAY_TEXT: 9}) if target.id == "html.semantic" else node
+    constrained = node.budget(prefer=9) if target.id == "html.semantic" else node
     result = plan(constrained, target=target, chrome=CHROME)
     wire = scene.Codec.dumps(result.scene)
     assert "high" in wire and "low value" not in wire and "+1" in wire

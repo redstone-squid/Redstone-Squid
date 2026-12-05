@@ -12,7 +12,6 @@ from squid_ui.authoring import adaptations
 from squid_ui.authoring import semantic as sem
 from squid_ui.authoring.document import Document, DocumentLike
 from squid_ui.authoring.presentations import (
-    Budget,
     SemanticRef,
 )
 from squid_ui.content.text import TextLike, resolve_text
@@ -210,7 +209,6 @@ def region_cursor_key[RenderTargetT, ContextT](occurrence: SemanticOccurrence[Re
             | adaptations.Truncated
             | adaptations.Spilled
             | adaptations.BestEffort
-            | Budget
             | RootRegion,
         ):
             parts.append(quote(ref.keys[-1], safe=""))

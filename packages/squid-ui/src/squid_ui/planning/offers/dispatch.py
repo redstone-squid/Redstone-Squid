@@ -8,7 +8,6 @@ from squid_ui.authoring import semantic as sem
 from squid_ui.authoring.presentations import (
     Alternatives,
     AtomicNode,
-    Budget,
     TextPresentation,
 )
 from squid_ui.native import NativeValue
@@ -81,7 +80,9 @@ def semantic_offers[RenderTargetT, ContextT](
         context = replace(context, palette=value.palette)
     scope = replace(scope, context=context, text_capacity=text_capacity)
     match value:
-        case adaptations.Budgeted() | adaptations.Paged() if not policy.character_budgets:
+        case adaptations.Budgeted(characters=adaptations.CharacterBudget()) | adaptations.Paged() if (
+            not policy.character_budgets
+        ):
             return ()
         case sem.FallbackContent():
             return _fallback_content_offers(scope, value)
@@ -155,7 +156,6 @@ def semantic_offers[RenderTargetT, ContextT](
             | adaptations.Paged()
             | adaptations.Budgeted()
             | StructuralGroup()
-            | Budget()
             | adaptations.Unbreakable()
             | adaptations.KeepWithNext()
         ):

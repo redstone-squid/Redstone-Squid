@@ -8,7 +8,6 @@ from squid_i18n import tree
 from squid_ui.authoring import adaptations
 from squid_ui.authoring import semantic as sem
 from squid_ui.authoring.presentations import (
-    Budget,
     Shortening,
 )
 from squid_ui.native import NativeTraits
@@ -24,11 +23,11 @@ from squid_ui.planning.realizations import (
     TableForm,
     TextRealization,
 )
-from squid_ui.planning.resources import Axis
 from squid_ui.planning.text_presentations import (
     _unsupported,
     text_ends,
 )
+from squid_ui.target_types import Axis
 
 type Offers[RenderTargetT, ContextT] = (
     tuple[RealizationOffer[RenderTargetT, ContextT, Realization], ...]
@@ -45,7 +44,7 @@ class OfferPolicy:
         panels: Whether grouped content may become a panel (a Discord container or HTML section).
         nested_panels: Whether a panel may contain another panel.
         disabled_controls: Whether the target can show a disabled control instead of omitting it.
-        character_budgets: Whether `Budgeted`, `Paged`, and primitive `Budget` regions are honored.
+        character_budgets: Whether character budgets and `Paged` regions are honored.
             When False, those regions produce no offers.
         text_limit: Characters one text display may hold, unless the planning context sets a
             `DISPLAY_TEXT` capacity.
@@ -118,10 +117,8 @@ class OfferScope[RenderTargetT, ContextT]:
             cap = (
                 ancestor.chars
                 if isinstance(ancestor, adaptations.Paged)
-                else ancestor.preferred + ancestor.stretch
-                if isinstance(ancestor, adaptations.Budgeted)
-                else ancestor.limits.get(Axis.DISPLAY_TEXT)
-                if isinstance(ancestor, Budget)
+                else ancestor.characters.ceiling
+                if isinstance(ancestor, adaptations.Budgeted) and ancestor.characters is not None
                 else None
             )
             if cap is not None:

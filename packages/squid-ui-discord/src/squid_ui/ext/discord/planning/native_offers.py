@@ -69,7 +69,7 @@ from squid_ui.planning.realizations import (
     TextRealization,
     TextSequenceRealization,
 )
-from squid_ui.planning.resources import EMPTY_COST, Axis
+from squid_ui.planning.resources import EMPTY_COST
 from squid_ui.planning.semantic_correspondence import interaction
 from squid_ui.planning.semantic_index import UnsupportedSemanticError
 from squid_ui.planning.text_presentations import (
@@ -77,6 +77,7 @@ from squid_ui.planning.text_presentations import (
     text_ends,
     text_fragments,
 )
+from squid_ui.target_types import Axis
 
 
 def _lines_offers[RenderTargetT, ContextT](

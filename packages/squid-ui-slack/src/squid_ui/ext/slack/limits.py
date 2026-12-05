@@ -4,7 +4,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, fields, is_dataclass, replace
 from typing import Any, Self
 
-from squid_ui.planning.resources import Axis
+from squid_ui.target_types import Axis
 
 
 class SlackAxis:

@@ -25,9 +25,8 @@ from squid_ui.planning.composition_search import (
     CompositionSearchExhaustedError,
     search_composition,
 )
-from squid_ui.planning.resources import Axis
 from squid_ui.planning.semantic_index import semantic_graph
-from squid_ui.target_types import RenderTarget
+from squid_ui.target_types import Axis, RenderTarget
 
 
 def occurrence(node: sl.Renderable[RenderTarget, object]) -> SemanticOccurrence[RenderTarget, object]:

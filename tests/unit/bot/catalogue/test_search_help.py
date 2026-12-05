@@ -13,7 +13,8 @@ from squid_ui.ext.discord.rendering import render_static
 from squid_ui.ext.discord.testing import payload_texts
 from squid_ui.planning import CertificateScope, OccurrenceId, plan
 from squid_ui.planning.composition import CapacityExceeded
-from squid_ui.planning.resources import Axis, ResourceCost
+from squid_ui.planning.resources import ResourceCost
+from squid_ui.target_types import Axis
 
 
 @pytest.mark.parametrize(

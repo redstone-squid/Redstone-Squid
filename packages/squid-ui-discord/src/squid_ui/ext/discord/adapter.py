@@ -23,8 +23,9 @@ from squid_ui.extensions import ExtensionKind
 from squid_ui.interactions.forms import FormSpec
 from squid_ui.planning.adapter import AdapterProfile, AdapterProfileView, ExtensionAdapter, PreparedExtension
 from squid_ui.planning.composition import AtomicContract, PlanningContext, ResourceIdentity, SharedUse
-from squid_ui.planning.resources import Axis, ResourceCost
+from squid_ui.planning.resources import ResourceCost
 from squid_ui.planning.target import PlanningTarget
+from squid_ui.target_types import Axis
 
 type ItemFactory = Callable[[], discord.ui.Item[Any]]
 

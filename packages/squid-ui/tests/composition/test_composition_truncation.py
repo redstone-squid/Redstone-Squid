@@ -10,7 +10,6 @@ import squid_ui.ext.html
 import squid_ui.ext.slack
 from squid_ui import scene
 from squid_ui.authoring.adaptations import Importance
-from squid_ui.authoring.presentations import budget
 from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.ext.discord.limits import ClassicLimits, V2Limits
 from squid_ui.ext.discord.planning.discord import classic_target, components_v2_target
@@ -22,7 +21,6 @@ from squid_ui.planning import OccurrenceId, plan
 from squid_ui.planning.adapter import AdapterProfile
 from squid_ui.planning.composition import CertificateScope
 from squid_ui.planning.composition_search import CompositionInfeasibleError, CompositionUnsupportedError
-from squid_ui.planning.resources import Axis
 from squid_ui.planning.target import Target
 from squid_ui.target_types import RenderTarget
 from tests.support.planning import retained_allocation
@@ -50,7 +48,7 @@ def test_truncation_retains_the_requested_end_and_reports_loss(
     target: Target[Any, Any, Any, Any], keep: Literal["head", "tail"]
 ) -> None:
     node = sl.paragraph("abcdefghijklmnopqrst", key="body").truncate(keep=keep)
-    constrained = budget(node, limits={Axis.DISPLAY_TEXT: 10}) if target.id == "html.semantic" else node
+    constrained = node.budget(prefer=10) if target.id == "html.semantic" else node
     result = plan(constrained, target=target)
     assert result.certificate is CertificateScope.FAMILY
     expected = "abcdefghi…" if keep == "head" else "…lmnopqrst"
@@ -68,7 +66,7 @@ def test_truncation_retains_the_requested_end_and_reports_loss(
 @pytest.mark.parametrize("target", TARGETS, ids=lambda target: target.id)
 def test_styled_shortening_keeps_balanced_markup(target: Target[Any, Any, Any, Any]) -> None:
     node = sl.paragraph(sl.strong("abcdefghijklmnopqrst")).truncate()
-    constrained = budget(node, limits={Axis.DISPLAY_TEXT: 10}) if target.id == "html.semantic" else node
+    constrained = node.budget(prefer=10) if target.id == "html.semantic" else node
     result = plan(constrained, target=target)
     wire = scene.Codec.dumps(result.scene)
     assert "abc" in wire and "abcdefghijklmnopqrst" not in wire
@@ -182,7 +180,7 @@ def test_shortened_links_retain_destinations_on_every_target(target: Target[Any,
     label = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
     content = sl.paragraph(sl.text_link(label, "https://x.co")).truncate()
     if target.id == "html.semantic":
-        content = budget(content, limits={Axis.DISPLAY_TEXT: 6})
+        content = content.budget(prefer=6)
     result = plan(content, target=target)
     wire = scene.Codec.dumps(result.scene)
     assert "https://x.co" in wire

@@ -9,7 +9,7 @@ import squid_ui as sl
 import squid_ui.ext.html
 import squid_ui.ext.slack
 from squid_ui import scene
-from squid_ui.authoring.presentations import alternative, alternatives, budget, corresponds, equivalent
+from squid_ui.authoring.presentations import alternative, alternatives, corresponds, equivalent
 from squid_ui.ext.discord.limits import ClassicLimits, DiscordAxis, V2Limits
 from squid_ui.ext.discord.planning.discord import classic_target, components_v2_target
 from squid_ui.ext.discord.target_types import DiscordAdapter
@@ -18,9 +18,9 @@ from squid_ui.planning import CompositionOptions, OccurrenceId, plan
 from squid_ui.planning.adapter import AdapterProfile
 from squid_ui.planning.composition import CertificateScope
 from squid_ui.planning.composition_search import CompositionInfeasibleError
-from squid_ui.planning.resources import Axis
 from squid_ui.planning.target import Target
 from squid_ui.presentation_state import PresentationState
+from squid_ui.target_types import Axis
 from tests.support.planning import retained_allocation
 
 DISCORD = AdapterProfile(DiscordAdapter, "fallback.discord", "1")
@@ -110,7 +110,7 @@ def test_equivalence_requires_checked_alternatives() -> None:
         key="equivalent",
     )
     result = plan(
-        budget(node, limits={Axis.DISPLAY_TEXT: 1}),
+        node.budget(prefer=1),
         target=TARGETS[0],
         strict=True,
         composition=CompositionOptions(automatic=True),
@@ -183,9 +183,9 @@ def test_classic_field_replacements_obey_native_value_limits() -> None:
 def test_classic_field_text_counts_against_the_authored_embed_budget() -> None:
     fields = sl.fields(sl.field("A", "Long", key="a"))
     result = plan(
-        sl.paginated(budget(fields, limits={DiscordAxis.EMBED_TEXT: 5}), key="r", title="R"), target=TARGETS[1]
+        sl.paginated(fields.budget(limits={DiscordAxis.EMBED_TEXT: 5}), key="r", title="R"), target=TARGETS[1]
     )
     assert result.cost.get(DiscordAxis.EMBED_TEXT) == 5
     assert not result.scene.body.content
     with pytest.raises(CompositionInfeasibleError):
-        plan(sl.paginated(budget(fields, limits={DiscordAxis.EMBED_TEXT: 4}), key="r", title="R"), target=TARGETS[1])
+        plan(sl.paginated(fields.budget(limits={DiscordAxis.EMBED_TEXT: 4}), key="r", title="R"), target=TARGETS[1])

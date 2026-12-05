@@ -78,8 +78,9 @@ from squid_ui.planning.realizations import (
     matrix_text,
     record_text,
 )
-from squid_ui.planning.resources import EMPTY_COST, Axis, ResourceCost
+from squid_ui.planning.resources import EMPTY_COST, ResourceCost
 from squid_ui.planning.semantic_index import StructuralGroup
+from squid_ui.target_types import Axis
 
 _COMPONENT_COSTS = (EMPTY_COST, *(ResourceCost({Axis.COMPONENTS: count}) for count in range(1, 4)))
 

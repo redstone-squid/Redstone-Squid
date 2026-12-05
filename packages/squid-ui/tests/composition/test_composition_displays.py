@@ -26,9 +26,9 @@ from squid_ui.planning import CompositionOptions, OccurrenceId, plan
 from squid_ui.planning.adapter import AdapterProfile
 from squid_ui.planning.composition import CertificateScope
 from squid_ui.planning.composition_search import CompositionInfeasibleError
-from squid_ui.planning.resources import Axis
 from squid_ui.planning.target import Target
 from squid_ui.presentation_state import PresentationState
+from squid_ui.target_types import Axis
 from tests.support.planning import retained_allocation
 
 DISCORD = AdapterProfile(DiscordAdapter, "displays", "1")
@@ -98,11 +98,7 @@ def test_display_text_cannot_escape_a_hard_resource_cap(target: Target[Any, Any,
             target, limits=replace(target.limits, components=replace(target.limits.components, section_text=1))
         )
     for content in (sl.metric(100, "Count"), sl.timestamp(INSTANT), sl.zoned_timestamp(ZONED)):
-        constrained = (
-            sl.presentations.budget(content, limits={Axis.DISPLAY_TEXT: 1})
-            if target.id in ("html.semantic", "discord.components-v2")
-            else content
-        )
+        constrained = content.budget(prefer=1) if target.id in ("html.semantic", "discord.components-v2") else content
         with pytest.raises(CompositionInfeasibleError):
             plan(sl.paginated(constrained, key="r", title="R"), target=target)
 

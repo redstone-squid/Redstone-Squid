@@ -350,10 +350,7 @@ def test_shared_slack_cache_rebuilds_handlers_and_preserves_document_assets() ->
 
 
 def test_shared_slack_preserves_authored_budget_diagnostics_and_strict_failure() -> None:
-    document = sl.presentations.budget(
-        sl.stack(sl.paragraph("keep"), sl.paragraph("omit").optional()),
-        limits={SlackAxis.BLOCKS: 1},
-    )
+    document = sl.stack(sl.paragraph("keep"), sl.paragraph("omit").optional()).budget(limits={SlackAxis.BLOCKS: 1})
     result = plan_request(document, PlanRequest(target=MESSAGE))
     assert result.scene.body.text == "keep"
     assert any(event.code == "composition.effect" for event in result.report.events)

@@ -50,7 +50,8 @@ from squid_ui.planning.realizations import (
     TimeRealization,
     record_text,
 )
-from squid_ui.planning.resources import EMPTY_COST, Axis, ResourceCost
+from squid_ui.planning.resources import EMPTY_COST, ResourceCost
+from squid_ui.target_types import Axis
 
 _INLINE = frozenset(
     {

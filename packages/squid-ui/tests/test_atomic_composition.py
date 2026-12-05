@@ -7,7 +7,7 @@ import pytest
 
 import squid_ui as sl
 from squid_i18n import tree
-from squid_ui.authoring.presentations import AtomicNode, budget
+from squid_ui.authoring.presentations import AtomicNode
 from squid_ui.content.assets import Asset
 from squid_ui.errors import DrawInvariantError
 from squid_ui.ext.discord import scene as discord_scene
@@ -36,7 +36,8 @@ from squid_ui.planning.composition import (
 )
 from squid_ui.planning.composition_search import CompositionUnsupportedError
 from squid_ui.planning.realizations import DownloadRealization, Realization, TextRealization
-from squid_ui.planning.resources import Axis, ResourceCost
+from squid_ui.planning.resources import ResourceCost
+from squid_ui.target_types import Axis
 from tests.support.planning import retained_allocation
 
 TARGET = components_v2_target(AdapterProfile(DiscordAdapter, "composition.atoms", ">=1"))
@@ -156,7 +157,7 @@ def test_atomic_placement_constraints_apply_to_repeated_chrome() -> None:
 
 def test_atomic_shared_resources_deduplicate_and_obey_enclosing_budgets() -> None:
     asset = sl.file(b"data", filename="report.txt")
-    content = budget(sl.stack(FileBadge("one", asset), FileBadge("two", asset)), limits={Axis.ATTACHMENTS: 1})
+    content = sl.stack(FileBadge("one", asset), FileBadge("two", asset)).budget(limits={Axis.ATTACHMENTS: 1})
     result = sl.planning.plan(content, target=TARGET, composition=FixedComposition(BadgeRules()))
     assert result.cost.get(Axis.ATTACHMENTS) == 1
     assert result.cost.get(Axis.COMPONENTS) == 2

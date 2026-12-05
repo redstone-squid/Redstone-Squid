@@ -25,8 +25,9 @@ from squid_ui.planning import (
 from squid_ui.planning.adapter import AdapterProfile
 from squid_ui.planning.composition import CertificateScope, OccurrenceId
 from squid_ui.planning.exact_plan_cache import ExactPlanCache
-from squid_ui.planning.resources import Axis, ResourceCost
+from squid_ui.planning.resources import ResourceCost
 from squid_ui.presentation_state import PresentationState
+from squid_ui.target_types import Axis
 from tests.support.planning import retained_allocation
 
 V2 = components_v2_target(AdapterProfile(DiscordAdapter, "joint.discord", ">=1"))

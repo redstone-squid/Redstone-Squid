@@ -8,14 +8,13 @@ from squid_ui import scene
 from squid_ui.authoring import adaptations
 from squid_ui.authoring import semantic as sem
 from squid_ui.authoring.document import Document
-from squid_ui.authoring.presentations import Alternatives, Budget, TextPresentation
+from squid_ui.authoring.presentations import Alternatives, TextPresentation
 from squid_ui.authoring.traversal import map_layout_children
 from squid_ui.content.text import Localization, resolve_text
 from squid_ui.native import NativeNode, NativeTraits
 from squid_ui.planning.adapter import ExtensionAdapter
 from squid_ui.planning.dialect import InputPolicy, NativeInput
 from squid_ui.planning.request import PlanRequest
-from squid_ui.planning.resources import Axis
 from squid_ui.planning.semantic_index import UnsupportedSemanticError, semantic_graph
 from squid_ui.target_types import Renderable, RenderTarget
 
@@ -87,12 +86,9 @@ class InputPreparation:
                     self.shortening_depth -= 1
             case sem.Fields():
                 return node
-            case adaptations.Unbreakable() | adaptations.KeepWithNext() | adaptations.Budgeted() | Budget():
-                if self.policy.budget_ladder:
-                    if isinstance(node, adaptations.Budgeted):
-                        self.combinations = max(self.combinations, node.preferred)
-                    elif isinstance(node, Budget):
-                        self.combinations = max(self.combinations, node.limits.get(Axis.DISPLAY_TEXT, 1))
+            case adaptations.Unbreakable() | adaptations.KeepWithNext() | adaptations.Budgeted():
+                if self.policy.budget_ladder and isinstance(node, adaptations.Budgeted) and node.characters is not None:
+                    self.combinations = max(self.combinations, node.characters.preferred)
                 return replace(node, node=self.visit(node.node))
             case (
                 sem.Heading()

@@ -12,7 +12,7 @@ from itertools import zip_longest
 
 from squid_ui.authoring.presentations import FidelityEffect
 from squid_ui.planning.composition import CandidateViolation, CapacityExceeded, OccurrenceId
-from squid_ui.planning.resources import Axis
+from squid_ui.target_types import Axis
 
 
 @dataclass(frozen=True, slots=True)

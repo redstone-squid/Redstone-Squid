@@ -79,7 +79,7 @@ class TestAdaptationMethods:
         body = sl.paragraph("body")
 
         assert body.truncate().budget(min=10, prefer=20) == sl.adaptations.Budgeted(
-            sl.adaptations.Truncated(body), 10, 20
+            sl.adaptations.Truncated(body), sl.adaptations.CharacterBudget(10, 20)
         )
 
 

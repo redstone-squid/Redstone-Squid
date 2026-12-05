@@ -9,30 +9,10 @@ from making a layout appear to fit when it still contains too many components.
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
 from types import MappingProxyType
-from typing import ClassVar, Protocol, Self
+from typing import Protocol, Self
 
 from squid_ui.errors import LayoutInvariantError
-
-
-class Axis(str):
-    """An open resource name measured using a target's counting rules."""
-
-    DISPLAY_TEXT: ClassVar[Axis]
-    COMPONENTS: ClassVar[Axis]
-    ATTACHMENTS: ClassVar[Axis]
-    ROWS: ClassVar[Axis]
-    CONTROLS: ClassVar[Axis]
-
-    @property
-    def value(self) -> str:
-        return str(self)
-
-
-Axis.DISPLAY_TEXT = Axis("display_text")
-Axis.COMPONENTS = Axis("components")
-Axis.ATTACHMENTS = Axis("attachments")
-Axis.ROWS = Axis("rows")
-Axis.CONTROLS = Axis("controls")
+from squid_ui.target_types import Axis
 
 
 @dataclass(frozen=True, slots=True)
@@ -95,7 +75,7 @@ class TargetLimits(Protocol):
     def digest(self) -> tuple[tuple[str, object], ...]: ...
 
 
-__all__ = ["EMPTY_COST", "Axis", "ResourceCost", "TargetLimits"]
+__all__ = ["EMPTY_COST", "ResourceCost", "TargetLimits"]
 
 
 @dataclass(frozen=True, slots=True)

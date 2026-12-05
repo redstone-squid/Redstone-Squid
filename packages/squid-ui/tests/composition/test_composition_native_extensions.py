@@ -6,7 +6,6 @@ import pytest
 
 import squid_ui as sl
 from squid_ui import scene
-from squid_ui.authoring.presentations import budget
 from squid_ui.content.assets import Asset
 from squid_ui.errors import DrawInvariantError
 from squid_ui.ext.discord import scene as discord_scene
@@ -21,8 +20,9 @@ from squid_ui.planning import AtomicContract, ExactPlanCache, plan
 from squid_ui.planning.adapter import AdapterProfile, PreparedExtension
 from squid_ui.planning.composition import CertificateScope, Placement, PlanningContext, ResourceIdentity, SharedUse
 from squid_ui.planning.composition_search import CompositionInfeasibleError, CompositionUnsupportedError
-from squid_ui.planning.resources import Axis, ResourceCost
+from squid_ui.planning.resources import ResourceCost
 from squid_ui.presentation_state import PresentationState
+from squid_ui.target_types import Axis
 
 ADAPTER = AdapterProfile(DiscordAdapter, "composition.extensions", "1")
 KIND = ExtensionKind[str, object]("test.badge")
@@ -95,7 +95,7 @@ def test_extension_uses_its_authored_fallback_without_a_native_adapter() -> None
 def test_opaque_shared_assets_are_charged_once_across_siblings() -> None:
     asset = sl.file(b"data", filename="report.txt")
     result = plan(
-        budget(sl.stack(badge("A", asset=asset), badge("B", asset=asset)), limits={Axis.ATTACHMENTS: 1}),
+        sl.stack(badge("A", asset=asset), badge("B", asset=asset)).budget(limits={Axis.ATTACHMENTS: 1}),
         target=components_v2_target(ADAPTER),
     )
     assert result.cost.get(Axis.ATTACHMENTS) == 1

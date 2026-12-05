@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, Any, Protocol
 
 from squid_ui.authoring.adaptations import Budgeted
 from squid_ui.authoring.document import Document
-from squid_ui.authoring.presentations import AtomicNode, Budget, FidelityEffect, Omission, SemanticRef, Shortening
+from squid_ui.authoring.presentations import AtomicNode, FidelityEffect, Omission, SemanticRef, Shortening
 from squid_ui.authoring.semantic import ComponentPlacement, Contextual
 from squid_ui.chrome import DEFAULT_CHROME, Chrome
 from squid_ui.content.assets import Asset
@@ -26,11 +26,12 @@ from squid_ui.overflow import FIRST_PAGE, PageOwnership
 from squid_ui.pages import PagePosition
 from squid_ui.palette import DEFAULT_PALETTE, Palette
 from squid_ui.planning.pagination.navigation import PlannedNav
-from squid_ui.planning.resources import EMPTY_COST, Axis, ResourceCost, TargetLimits
+from squid_ui.planning.resources import EMPTY_COST, ResourceCost, TargetLimits
 from squid_ui.planning.resources import ResourceIdentity as ResourceIdentity
 from squid_ui.planning.semantic_correspondence import SourceScope, budget_floor
 from squid_ui.planning.semantic_index import SemanticGraph, SemanticValue
 from squid_ui.presentation_state import PresentationState
+from squid_ui.target_types import Axis
 
 if TYPE_CHECKING:
     from squid_ui.layout import LayoutContext
@@ -647,13 +648,14 @@ def evaluate_composition[RenderTargetT, ContextT, PayloadT, ResourceT, BodyT, Pr
             preflight.extend(part.offer.atomic_violations(context))
         if (contract := part.offer.atomic) is not None:
             atoms[identity] = contract
-        if isinstance(semantic, Budget) and semantic.limits:
-            budgets[identity] = semantic.limits
         if isinstance(semantic, Budgeted):
-            floors[identity] = budget_floor(
-                part.offer.occurrence.graph, part.offer.occurrence.reference, part.offer.occurrence.ancestors()
-            )
-            budgets[identity] = {Axis.DISPLAY_TEXT: semantic.preferred + semantic.stretch}
+            limits = dict(semantic.limits)
+            if semantic.characters is not None:
+                floors[identity] = budget_floor(
+                    part.offer.occurrence.graph, part.offer.occurrence.reference, part.offer.occurrence.ancestors()
+                )
+                limits[Axis.DISPLAY_TEXT] = semantic.characters.ceiling
+            budgets[identity] = limits
         pending.extend(part.children)
     if preflight:
         return Evaluation(violations=tuple(preflight))

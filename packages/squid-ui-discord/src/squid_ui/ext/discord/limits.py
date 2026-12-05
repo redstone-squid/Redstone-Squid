@@ -16,7 +16,7 @@ from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, fields, is_dataclass, replace
 from typing import Self, override
 
-from squid_ui.planning.resources import Axis as Axis
+from squid_ui.target_types import Axis as Axis
 
 
 class DiscordAxis:

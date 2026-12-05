@@ -11,7 +11,8 @@ from squid_ui.ext.slack.adapter import SlackAdapterCapability
 from squid_ui.ext.slack.limits import SlackAxis
 from squid_ui.ext.slack.target_types import SlackAdapter
 from squid_ui.planning.adapter import AdapterProfile
-from squid_ui.planning.resources import Axis, ResourceCost
+from squid_ui.planning.resources import ResourceCost
+from squid_ui.target_types import Axis
 
 SLACK_TEST_ADAPTER = AdapterProfile(
     SlackAdapter,

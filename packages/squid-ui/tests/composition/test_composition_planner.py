@@ -9,7 +9,6 @@ import squid_ui as sl
 import squid_ui.ext.html
 import squid_ui.ext.slack
 from squid_ui import scene
-from squid_ui.authoring.presentations import budget
 from squid_ui.errors import LayoutInvariantError, LayoutSearchExhaustedError
 from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.ext.discord.limits import V2Limits
@@ -22,8 +21,9 @@ from squid_ui.ext.slack.target_types import SlackAdapter
 from squid_ui.planning import CompositionOptions, CompositionRejectedError, ExactPlanCache, PartitionHintCache
 from squid_ui.planning.adapter import AdapterProfile
 from squid_ui.planning.composition import CapacityExceeded, OccurrenceId
-from squid_ui.planning.resources import Axis, ResourceCost
+from squid_ui.planning.resources import ResourceCost
 from squid_ui.presentation_state import PresentationState
+from squid_ui.target_types import Axis
 
 V2 = components_v2_target(AdapterProfile(DiscordAdapter, "composition.discord", ">=1"))
 SLACK = squid_ui.ext.slack.message_target(adapter=AdapterProfile(SlackAdapter, "composition.slack", ">=1"))
@@ -63,7 +63,7 @@ def test_failed_explicit_choice_is_not_a_claim_of_unsolvability() -> None:
         sl.table_row("b", key="b"),
         key="table",
     )
-    content = budget(table, limits={SlackAxis.BLOCKS: 1})
+    content = table.budget(limits={SlackAxis.BLOCKS: 1})
     path = OccurrenceId(("root", "@0", "table"))
     with pytest.raises(CompositionRejectedError) as caught:
         sl.planning.plan(content, target=SLACK, composition=CompositionOptions({path: "records"}))

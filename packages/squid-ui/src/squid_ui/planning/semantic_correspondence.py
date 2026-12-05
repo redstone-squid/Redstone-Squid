@@ -10,7 +10,6 @@ from squid_ui.authoring import semantic as sem
 from squid_ui.authoring.presentations import (
     Alternative,
     Alternatives,
-    Budget,
     InteractionChange,
     Omission,
     Replacement,
@@ -261,7 +260,11 @@ def budget_floor[RenderTargetT, ContextT](
     """Return the hard character reservation after explicit best-effort permission."""
     unit = graph.units[reference]
     budget = unit.value
-    if not isinstance(budget, adaptations.Budgeted) or isinstance(budget.node, adaptations.BestEffort):
+    if (
+        not isinstance(budget, adaptations.Budgeted)
+        or budget.characters is None
+        or isinstance(budget.node, adaptations.BestEffort)
+    ):
         return 0
     if any(isinstance(value, adaptations.BestEffort) for value in inherited):
         return 0
@@ -271,7 +274,7 @@ def budget_floor[RenderTargetT, ContextT](
         if isinstance(ancestor.value, adaptations.BestEffort):
             return 0
         parent = ancestor.parent
-    return budget.minimum
+    return budget.characters.minimum
 
 
 def _check_boundaries[RenderTargetT, ContextT](checked: CheckedAlternative[RenderTargetT, ContextT]) -> None:
@@ -281,8 +284,7 @@ def _check_boundaries[RenderTargetT, ContextT](checked: CheckedAlternative[Rende
         if (
             not isinstance(
                 constraint,
-                Budget
-                | adaptations.Budgeted
+                adaptations.Budgeted
                 | adaptations.Unbreakable
                 | adaptations.KeepWithNext
                 | adaptations.Paged
@@ -312,16 +314,21 @@ def _check_boundaries[RenderTargetT, ContextT](checked: CheckedAlternative[Rende
         for target, other in matches:
             # Avoid expanding every pair of generic node types before matching concrete cases.
             match cast(object, constraint), cast(object, other):
-                case Budget() as constraint, Budget() as other:
-                    preserved = all(
-                        axis in other.limits and other.limits[axis] <= cap for axis, cap in constraint.limits.items()
-                    )
                 case adaptations.Budgeted() as constraint, adaptations.Budgeted() as other:
-                    preserved = (constraint.minimum, constraint.preferred, constraint.stretch) == (
-                        other.minimum,
-                        other.preferred,
-                        other.stretch,
-                    ) and budget_floor(checked.presentation, target) >= budget_floor(checked.source, reference)
+                    preserved = (
+                        (
+                            constraint.characters is None
+                            or (
+                                other.characters is not None
+                                and other.characters.ceiling <= constraint.characters.ceiling
+                            )
+                        )
+                        and all(
+                            axis in other.limits and other.limits[axis] <= cap
+                            for axis, cap in constraint.limits.items()
+                        )
+                        and budget_floor(checked.presentation, target) >= budget_floor(checked.source, reference)
+                    )
                 case adaptations.Paged() as constraint, adaptations.Paged() as other:
                     preserved = (
                         constraint.key,

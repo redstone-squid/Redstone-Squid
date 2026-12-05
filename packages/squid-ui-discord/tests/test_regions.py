@@ -20,9 +20,10 @@ from squid_ui.ext.discord.testing import assert_within_limits, commit_render, ht
 from squid_ui.overflow import PageEvent, RoutedPage
 from squid_ui.pages import PagePosition
 from squid_ui.planning import plan
-from squid_ui.planning.resources import Axis, ResourceCost
+from squid_ui.planning.resources import ResourceCost
 from squid_ui.planning.target import Target
 from squid_ui.presentation_state import PresentationState
+from squid_ui.target_types import Axis
 from tests.support.planning import retained_allocation
 
 

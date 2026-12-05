@@ -25,9 +25,8 @@ from squid_ui.planning.composition import (
     select_composition,
 )
 from squid_ui.planning.realizations import Realization
-from squid_ui.planning.resources import Axis
 from squid_ui.planning.semantic_index import semantic_graph
-from squid_ui.target_types import Renderable, RenderTarget
+from squid_ui.target_types import Axis, Renderable, RenderTarget
 
 
 async def forbidden(event: sl.PressEvent[object]) -> None:

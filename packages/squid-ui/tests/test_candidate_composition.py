@@ -25,9 +25,9 @@ from squid_ui.planning.composition import (
     WorkBudget,
     build_composition,
 )
-from squid_ui.planning.resources import Axis, ResourceCost
+from squid_ui.planning.resources import ResourceCost
 from squid_ui.planning.semantic_index import semantic_graph
-from squid_ui.target_types import RenderTarget
+from squid_ui.target_types import Axis, RenderTarget
 
 
 def test_shared_resources_are_counted_once_across_region_boundaries() -> None:

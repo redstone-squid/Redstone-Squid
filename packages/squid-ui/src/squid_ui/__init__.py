@@ -176,7 +176,7 @@ from squid_ui.palette import INHERIT, Accent, AccentRole, Palette, PaletteRegist
 from squid_ui.runtime.definition import Component
 from squid_ui.runtime.error_boundary import ErrorBoundary
 from squid_ui.runtime.suspense import Suspense
-from squid_ui.target_types import Renderable, RenderTarget
+from squid_ui.target_types import Axis, Renderable, RenderTarget
 
 __all__ = [
     "INHERIT",
@@ -184,6 +184,7 @@ __all__ = [
     "AccentRole",
     "ActionEvent",
     "ActionEventView",
+    "Axis",
     "ChildLike",
     "ChoiceEvent",
     "Component",

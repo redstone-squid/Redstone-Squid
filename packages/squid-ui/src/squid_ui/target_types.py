@@ -1,9 +1,30 @@
 """Dependency-leaf static vocabulary for portable render targets."""
 
 from dataclasses import dataclass, fields, is_dataclass
-from typing import Generic, TypeVar
+from typing import ClassVar, Generic, TypeVar
 
 from squid_ui.errors import LayoutInvariantError
+
+
+class Axis(str):
+    """An open resource name measured using a target's counting rules."""
+
+    DISPLAY_TEXT: ClassVar[Axis]
+    COMPONENTS: ClassVar[Axis]
+    ATTACHMENTS: ClassVar[Axis]
+    ROWS: ClassVar[Axis]
+    CONTROLS: ClassVar[Axis]
+
+    @property
+    def value(self) -> str:
+        return str(self)
+
+
+Axis.DISPLAY_TEXT = Axis("display_text")
+Axis.COMPONENTS = Axis("components")
+Axis.ATTACHMENTS = Axis("attachments")
+Axis.ROWS = Axis("rows")
+Axis.CONTROLS = Axis("controls")
 
 
 class RenderTarget:
