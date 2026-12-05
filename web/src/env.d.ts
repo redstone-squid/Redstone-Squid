@@ -5,6 +5,15 @@ interface ImportMetaEnv {
   readonly SITE_URL?: string;
   readonly DISCORD_COMMUNITY_URL?: string;
   readonly BOT_INVITE_URL?: string;
+  readonly TURNSTILE_SITE_KEY?: string;
+}
+
+/** Cloudflare Turnstile, once its script has loaded (`features/catalogue/HumanCheck`). */
+interface Window {
+  turnstile?: {
+    render(element: HTMLElement, options: Record<string, string>): string;
+    remove(id: string): void;
+  };
 }
 
 interface ImportMeta {

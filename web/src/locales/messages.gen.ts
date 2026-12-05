@@ -6687,6 +6687,18 @@ export function reportsFormerMember(locale: Locale = getLocale()): string {
   }
 }
 
+/** Someone anonymous */
+export function reportsAnonymous(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Someone anonymous";
+    case "zh-CN":
+      return "匿名访客";
+    case "en-XA":
+      return "[" + "Šöɱéöñé åñöñýɱöûš" + "·······]";
+  }
+}
+
 /** Change the category with /build change-category on Discord, then mark this fixed. */
 export function reportsCategoryHint(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -8729,6 +8741,50 @@ export function recordReportBack(locale: Locale = getLocale()): string {
       return "返回纪录";
     case "en-XA":
       return "[" + "Ɓåçķ ţö ţĥé ŕéçöŕđ" + "········]";
+  }
+}
+
+/** You're not signed in, so moderators can't ask you about this report. */
+export function reportsSignedOut(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "You're not signed in, so moderators can't ask you about this report.";
+    case "zh-CN":
+      return "你尚未登录，管理员无法就这份举报联系你。";
+    case "en-XA":
+      return (
+        "[" +
+        "Ýöû'ŕé ñöţ šîĝñéđ îñ, šö ɱöđéŕåţöŕš çåñ'ţ åšķ ýöû åƀöûţ ţĥîš ŕéþöŕţ." +
+        "····························]"
+      );
+  }
+}
+
+/** Sign in to report instead */
+export function reportsSignIn(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Sign in to report instead";
+    case "zh-CN":
+      return "改为登录后举报";
+    case "en-XA":
+      return "[" + "Šîĝñ îñ ţö ŕéþöŕţ îñšţéåđ" + "··········]";
+  }
+}
+
+/** Reporting without signing in needs JavaScript. Sign in to report instead. */
+export function reportsNeedsJavascript(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Reporting without signing in needs JavaScript. Sign in to report instead.";
+    case "zh-CN":
+      return "未登录时举报需要 JavaScript。请登录后再举报。";
+    case "en-XA":
+      return (
+        "[" +
+        "Ŕéþöŕţîñĝ ŵîţĥöûţ šîĝñîñĝ îñ ñééđš ĴåṽåŠçŕîþţ. Šîĝñ îñ ţö ŕéþöŕţ îñšţéåđ." +
+        "······························]"
+      );
   }
 }
 

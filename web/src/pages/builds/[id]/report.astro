@@ -1,6 +1,7 @@
 ---
 import { ApiError } from "@/api-client/api-error";
 import { errorMessage } from "@/api-client/mutation";
+import HumanCheck from "@/features/catalogue/HumanCheck.svelte";
 import { buildName, categoryLabel } from "@/features/catalogue/presentation";
 import { buildsGet, catalogueReportSubmit } from "@/generated/sdk.gen";
 import type { BuildCategory, ReportKind } from "@/generated/types.gen";
@@ -8,9 +9,10 @@ import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import { localizePath } from "@/locales/locale";
 import * as m from "@/locales/messages.gen";
 import { load } from "@/server/api";
-import { requireSession, writeHeaders } from "@/server/session";
+import { requireSession, signInHref, writeHeaders } from "@/server/session";
 import Button from "@/ui/actions/Button.svelte";
 import Link from "@/ui/content/Link.svelte";
+import Text from "@/ui/content/Text.svelte";
 import Notice from "@/ui/feedback/Notice.svelte";
 import ChoiceGroup from "@/ui/forms/ChoiceGroup.svelte";
 import FormActions from "@/ui/forms/FormActions.svelte";
@@ -23,7 +25,10 @@ import PageHeader from "@/ui/patterns/PageHeader.svelte";
 const id = Number(Astro.params.id);
 if (!Number.isSafeInteger(id) || id < 1) throw new ApiError(404);
 const client = Astro.locals.api;
-const headers = { Cookie: requireSession(Astro) };
+// Signed-out visitors may report when this deployment has a human check; otherwise sign in.
+const siteKey = Astro.locals.session?.user ? null : Astro.locals.config.turnstileSiteKey;
+const headers = siteKey === null ? { Cookie: requireSession(Astro) } : {};
+const signIn = signInHref(Astro.locals.requestedPath);
 const build = await load(buildsGet({ client, headers, path: { build_id: id } }));
 // Better-build reports are about records and have their own form.
 const kinds: Record<Exclude<ReportKind, "better_build">, { label: string; description: string }> = {
@@ -42,7 +47,7 @@ let failure: string | null = null;
 let sent = false;
 let values = { kind: "", category: "", note: "" };
 if (Astro.request.method === "POST") {
-  const writes = writeHeaders(Astro);
+  const writes = siteKey === null ? writeHeaders(Astro) : {};
   if (!writes) throw new ApiError(403);
   const form = await Astro.request.formData();
   const text = (name: string) => {
@@ -50,6 +55,7 @@ if (Astro.request.method === "POST") {
     return typeof value === "string" ? value : "";
   };
   values = { kind: text("kind"), category: text("category"), note: text("note") };
+  const humanProof = siteKey === null ? null : text("cf-turnstile-response");
   if (!(values.kind in kinds)) return new Response(null, { status: 400 });
   const kind = values.kind as ReportKind;
   const category = categories.find((item) => item === values.category);
@@ -63,6 +69,7 @@ if (Astro.request.method === "POST") {
           kind,
           note: values.note.trim() || null,
           category: kind === "wrong_category" ? (category ?? null) : null,
+          human_proof: humanProof,
         },
       }),
     );
@@ -128,6 +135,16 @@ const buildPath = localizePath(`/builds/${id}`);
             value={values.note}
           />
           <Link href={`${buildPath}#versions`}>{m.buildReportVersionsHint()}</Link>
+          {siteKey !== null && (
+            <Layout pattern="stack" gap="sm">
+              <Text>{m.reportsSignedOut()}</Text>
+              <Link href={signIn}>{m.reportsSignIn()}</Link>
+              <noscript>
+                <Text>{m.reportsNeedsJavascript()}</Text>
+              </noscript>
+              <HumanCheck client:load {siteKey} />
+            </Layout>
+          )}
           <FormActions>
             <Button slot="primary" type="submit" variant="primary">
               {m.buildReportSend()}

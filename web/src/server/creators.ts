@@ -16,7 +16,7 @@ import * as m from "@/locales/messages.gen";
 import { load } from "./api";
 import { apiSessionCookie } from "./cookies";
 import { pageLinks, readPageAddress } from "./pagination";
-import { writeHeaders } from "./session";
+import { signInHref, writeHeaders } from "./session";
 
 /**
  * Loading for `/creators/[id]`, a person's page by public account ID, and `/credits/[name]`,
@@ -46,10 +46,6 @@ async function buildPage(
   // An old link, or a listing that shrank, can ask for a page past the end.
   if (builds.items.length === 0 && last !== null) throw new ApiError(404);
   return { builds, pagination };
-}
-
-function signInHref(back: string): string {
-  return `${localizePath("/sign-in")}?redirect_to=${encodeURIComponent(back)}`;
 }
 
 export async function loadAccountPage(context: Context, id: string) {

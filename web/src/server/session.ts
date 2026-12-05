@@ -7,6 +7,11 @@ import { apiCsrfToken, apiSessionCookie, clearApiSession } from "./cookies";
 
 type Context = Pick<APIContext, "cookies" | "locals">;
 
+/** The sign-in page, returning to `back` (a localized path) afterwards. */
+export function signInHref(back: string): string {
+  return `${localizePath("/sign-in")}?redirect_to=${encodeURIComponent(back)}`;
+}
+
 /**
  * The visitor's session, or null when they sent no session cookie. An expired cookie comes
  * back as a snapshot with a null user. A failed call is logged and also counts as signed out,

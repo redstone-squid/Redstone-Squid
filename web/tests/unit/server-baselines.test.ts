@@ -13,6 +13,7 @@ const config: RuntimeConfig = {
   siteUrl: "https://catalogue.test",
   discordCommunityUrl: "https://discord.gg/redstone",
   botInviteUrl: "https://discord.com/oauth2/authorize",
+  turnstileSiteKey: null,
 };
 const preferences: BaselinePreferences = { options: [], selection: null, default: 0 };
 

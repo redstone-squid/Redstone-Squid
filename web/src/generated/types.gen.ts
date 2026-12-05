@@ -3720,6 +3720,7 @@ export type RecordReleaseAlias = {
  */
 export type RecordReportInput = {
     note: string;
+    human_proof?: string | null;
 };
 
 /**
@@ -3910,6 +3911,7 @@ export type ReportInput = {
     kind: ReportKind;
     note?: string | null;
     category?: BuildCategory | null;
+    human_proof?: string | null;
 };
 
 /**

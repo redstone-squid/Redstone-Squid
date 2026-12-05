@@ -17,6 +17,7 @@ describe("runtime configuration", () => {
       siteUrl: "http://127.0.0.1:4321",
       discordCommunityUrl: "https://discord.gg/redstone",
       botInviteUrl: "https://discord.com/oauth2/authorize",
+      turnstileSiteKey: null,
     });
   });
 
@@ -29,6 +30,7 @@ describe("runtime configuration", () => {
       siteUrl: "https://squid.test",
       discordCommunityUrl: "https://discord.gg/redstone",
       botInviteUrl: "https://discord.com/oauth2/authorize?client_id=123",
+      turnstileSiteKey: null,
     });
   });
 

@@ -17,9 +17,14 @@ export type RuntimeConfig = {
   siteUrl: string;
   discordCommunityUrl: string;
   botInviteUrl: string;
+  /**
+   * Cloudflare Turnstile's site key, from `TURNSTILE_SITE_KEY`. With it, signed-out visitors may
+   * report builds and records; the API needs the matching secret.
+   */
+  turnstileSiteKey: string | null;
 };
 
-type Setting = keyof typeof DEVELOPMENT_DEFAULTS | "API_INTERNAL_URL";
+type Setting = keyof typeof DEVELOPMENT_DEFAULTS | "API_INTERNAL_URL" | "TURNSTILE_SITE_KEY";
 
 export type RuntimeEnvironment = Partial<Record<Setting, string | undefined>>;
 
@@ -50,7 +55,7 @@ function checkedUrl(name: Setting, value: string, production: boolean): string {
  *
  * Production requires all four public settings and rejects known development/placeholder hosts.
  * Missing production values or invalid URLs throw; development uses defaults for absent values.
- * `API_INTERNAL_URL` is optional everywhere.
+ * `API_INTERNAL_URL` and `TURNSTILE_SITE_KEY` are optional everywhere.
  */
 export function getRuntimeConfig(
   environment: RuntimeEnvironment = process.env,
@@ -78,5 +83,6 @@ export function getRuntimeConfig(
     siteUrl: value("SITE_URL"),
     discordCommunityUrl: value("DISCORD_COMMUNITY_URL"),
     botInviteUrl: value("BOT_INVITE_URL"),
+    turnstileSiteKey: configuredValue("TURNSTILE_SITE_KEY") ?? null,
   };
 }

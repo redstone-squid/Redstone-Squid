@@ -47,7 +47,7 @@
     [
       report.category != null && m.reportsBelongsIn({ category: categoryLabel(report.category) }),
       m.reportsFiledBy({
-        reporter: report.reporter ?? m.reportsFormerMember(),
+        reporter: report.reporter ?? m.reportsAnonymous(),
         date: new Date(report.created_at),
       }),
     ]

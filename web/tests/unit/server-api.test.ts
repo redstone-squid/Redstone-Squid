@@ -15,6 +15,7 @@ const config: RuntimeConfig = {
   siteUrl: "https://catalogue.test",
   discordCommunityUrl: "https://discord.gg/redstone",
   botInviteUrl: "https://discord.com/oauth2/authorize",
+  turnstileSiteKey: null,
 };
 const emptyPage: BuildsListResponse = { items: [], total: 0, next: null, prev: null };
 

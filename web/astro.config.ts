@@ -74,8 +74,9 @@ export default defineConfig({
         "img-src 'self' https: data: blob:",
         // Uploaded videos are served from the API's media host, which may be another origin.
         "media-src 'self' https:",
-        // The gallery plays linked YouTube videos in the privacy-enhanced player.
-        "frame-src https://www.youtube-nocookie.com",
+        // The gallery plays linked YouTube videos in the privacy-enhanced player. Report forms
+        // show Cloudflare Turnstile's check to signed-out visitors.
+        "frame-src https://www.youtube-nocookie.com https://challenges.cloudflare.com",
         // The schematic viewer's mesh workers fetch their WebAssembly from a data URL (Schem-at/schematic-renderer#12).
         "connect-src 'self' data:",
         // The workbench's specimen fonts are inlined into its stylesheet.
@@ -91,7 +92,8 @@ export default defineConfig({
       ],
       scriptDirective: {
         // The schematic viewer and its workers compile Nucleation's WebAssembly.
-        resources: ["'self'", "'wasm-unsafe-eval'"],
+        // Turnstile's script updates in place, so it cannot carry an integrity hash.
+        resources: ["'self'", "'wasm-unsafe-eval'", "https://challenges.cloudflare.com"],
         // Chrome ignores 'inline-speculation-rules' once a policy lists hashes, as Astro's does.
         hashes: [
           SPECULATION_RULES,

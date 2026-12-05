@@ -38,6 +38,8 @@ services:
       SITE_URL: ${SITE_URL:?SITE_URL must be the public catalogue origin}
       DISCORD_COMMUNITY_URL: ${DISCORD_COMMUNITY_URL:-https://discord.gg/redstone}
       BOT_INVITE_URL: ${BOT_INVITE_URL:-https://discord.com/oauth2/authorize?client_id=528946065668308992&scope=bot%20applications.commands}
+      # Public. Signed-out reports also need SQUID_API_TURNSTILE_SECRET on the API.
+      TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-0x4AAAAAAGhRJvyQDPzcoUGg}
     networks:
       default: {}
       edge:

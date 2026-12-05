@@ -2582,7 +2582,8 @@ export const catalogueReportList = <ThrowOnError extends boolean = false>(option
  *
  * Report a published build and return the report ID.
  *
- * Reporting the same build for the same reason again updates your open report.
+ * Reporting the same build for the same reason again updates your open report. Without a
+ * sign-in, send `human_proof`; each such report is filed anew.
  */
 export const catalogueReportSubmit = <ThrowOnError extends boolean = false>(options: Options<CatalogueReportSubmitData, ThrowOnError>): RequestResult<CatalogueReportSubmitResponses, CatalogueReportSubmitErrors, ThrowOnError> => (options.client ?? client).post<CatalogueReportSubmitResponses, CatalogueReportSubmitErrors, ThrowOnError>({
     security: [
@@ -2611,7 +2612,8 @@ export const catalogueReportSubmit = <ThrowOnError extends boolean = false>(opti
  *
  * Report that another build should hold a record and return the report ID.
  *
- * Reporting the same record again updates your open report.
+ * Reporting the same record again updates your open report. Without a sign-in, send
+ * `human_proof`; each such report is filed anew.
  */
 export const catalogueReportSubmitRecord = <ThrowOnError extends boolean = false>(options: Options<CatalogueReportSubmitRecordData, ThrowOnError>): RequestResult<CatalogueReportSubmitRecordResponses, CatalogueReportSubmitRecordErrors, ThrowOnError> => (options.client ?? client).post<CatalogueReportSubmitRecordResponses, CatalogueReportSubmitRecordErrors, ThrowOnError>({
     security: [
