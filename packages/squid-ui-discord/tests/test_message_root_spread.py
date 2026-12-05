@@ -120,7 +120,7 @@ async def test_a_single_message_in_a_spread_commits_the_exact_plan() -> None:
 
     assert len(delivery.sent) == 1
     assert root.plan is not None
-    assert root._publication.plans.exact.committed is root.plan
+    assert root._presenter.publication.plans.exact.committed is root.plan
 
 
 async def test_a_single_message_root_still_fails_to_lay_out() -> None:
@@ -133,8 +133,8 @@ async def test_a_single_message_root_still_fails_to_lay_out() -> None:
 async def test_a_press_edits_only_the_message_it_changed_and_answers_through_it() -> None:
     delivery = Delivery()
     root, _ = await mounted(delivery)
-    primary = root._publication.view
-    old_continuation = root._publication.continuations[0].view
+    primary = root._presenter.publication.view
+    old_continuation = root._presenter.publication.continuations[0].view
     interaction = press_from(delivery, 1)
 
     await root.dispatch("inc", interaction)
@@ -145,8 +145,8 @@ async def test_a_press_edits_only_the_message_it_changed_and_answers_through_it(
     assert payload_texts(continuation) == ["count: 1"]
     assert delivery.messages[0].edits == []
     assert interaction.deferrals == []
-    assert root._publication.view is primary
-    assert root._publication.continuations[0].view is continuation
+    assert root._presenter.publication.view is primary
+    assert root._presenter.publication.continuations[0].view is continuation
     assert old_continuation is not None and old_continuation.is_finished()
 
 
@@ -166,7 +166,7 @@ async def test_a_press_that_changes_another_message_edits_it_and_is_acknowledged
 async def test_controls_on_a_message_that_was_not_rewritten_keep_working() -> None:
     delivery = Delivery()
     root, panel = await mounted(delivery)
-    untouched = root._publication.continuations[0].generation
+    untouched = root._presenter.publication.continuations[0].generation
     await root.dispatch("rename", press_from(delivery, 0), generation=root.generation)
     assert root.generation != untouched
 
@@ -204,13 +204,13 @@ async def test_growth_sends_another_message_and_shrinking_deletes_it() -> None:
     panel.notes = 6
     await root.refresh(interaction)
 
-    assert len(root._publication.continuations) == 2
+    assert len(root._presenter.publication.continuations) == 2
     assert len(interaction.followup.send.records) == 1
 
     panel.notes = 1
     await root.refresh(press_from(delivery, 0))
 
-    assert len(root._publication.continuations) == 1
+    assert len(root._presenter.publication.continuations) == 1
     # The third message was sent as a follow-up to the press, so that press deletes it.
     assert delivery.messages[1].deletions == []
     assert len(interaction.deletions) == 1
@@ -231,25 +231,25 @@ async def test_a_message_that_could_not_be_sent_arrives_with_the_next_press() ->
     delivery = Delivery(follow_ups=False)
     root, _ = await mounted(delivery)
     assert len(delivery.sent) == 1
-    assert root._publication.stale == {1}
+    assert root._presenter.publication.stale == {1}
     interaction = press_from(delivery, 0)
     interaction.followup.send.return_value = delivery.messages[1]
 
     await root.dispatch("rename", interaction)
 
     assert len(interaction.followup.send.records) == 1
-    assert root._publication.stale == frozenset()
+    assert root._presenter.publication.stale == frozenset()
 
 
 async def test_an_unreachable_message_goes_stale_and_is_repainted_when_pressed() -> None:
     delivery = Delivery()
     root, panel = await mounted(delivery)
-    root._publication.first.handle = None  # as for an ephemeral first message nobody pressed for 15 minutes
+    root._presenter.publication.first.handle = None  # as for an ephemeral first message nobody pressed for 15 minutes
 
     await root.dispatch("rename", press_from(delivery, 1))
 
     assert panel.title == "Renamed"
-    assert root._publication.stale == {0}
+    assert root._presenter.publication.stale == {0}
 
     # A press on the stale message repaints it instead of acting on what it no longer shows.
     interaction = press_from(delivery, 0)
@@ -257,21 +257,21 @@ async def test_an_unreachable_message_goes_stale_and_is_repainted_when_pressed()
 
     assert len(interaction.deferrals) == 1
     assert payload_texts(interaction.followup.edit_message.records[0].kwargs["view"]) == ["Renamed", "Note 0"]
-    assert root._publication.stale == frozenset()
+    assert root._presenter.publication.stale == frozenset()
 
 
 async def test_a_partial_write_keeps_the_last_confirmed_view_of_the_missed_message() -> None:
     delivery = Delivery()
     root, panel = await mounted(delivery)
-    before = root._publication.messages[0]
-    root._publication.first.handle = None
+    before = root._presenter.publication.messages[0]
+    root._presenter.publication.first.handle = None
     panel.title = "Updated"
     panel.count = 7
 
     interaction = press_from(delivery, 1)
     await root.refresh(interaction)
 
-    primary, continuation = root._publication.messages
+    primary, continuation = root._presenter.publication.messages
     assert primary.needs_repair
     assert primary.confirmed == before.confirmed
     assert primary.view is before.view
@@ -282,15 +282,15 @@ async def test_a_partial_write_keeps_the_last_confirmed_view_of_the_missed_messa
 
     await root.dispatch("inc", press_from(delivery, 1), generation=continuation.generation)
     assert panel.count == 8
-    assert root._publication.messages[0].needs_repair
+    assert root._presenter.publication.messages[0].needs_repair
 
 
 async def test_an_interrupted_spread_can_repair_a_message_already_written(monkeypatch: pytest.MonkeyPatch) -> None:
     delivery = Delivery()
     root, panel = await mounted(delivery)
     adopted = root.plan
-    before = root._publication.messages[1]
-    continuation = root._publication.continuations[0]
+    before = root._presenter.publication.messages[1]
+    continuation = root._presenter.publication.continuations[0]
     delivery_type = type(continuation)
     write = delivery_type.write
 
@@ -306,7 +306,7 @@ async def test_an_interrupted_spread_can_repair_a_message_already_written(monkey
         with pytest.raises(RuntimeError, match="interrupted continuation write"):
             await root.refresh()
 
-    primary, later = root._publication.messages
+    primary, later = root._presenter.publication.messages
     assert root.plan is adopted
     assert primary.needs_repair and later.needs_repair
     assert primary.view is not None and not primary.view.is_finished()
@@ -318,7 +318,7 @@ async def test_an_interrupted_spread_can_repair_a_message_already_written(monkey
 
     assert panel.title == "Updated"
     assert root.plan is not adopted
-    assert not root._publication.stale
+    assert not root._presenter.publication.stale
     assert delivery.texts(1) == ["count: 7"]
 
 
@@ -328,7 +328,7 @@ async def test_a_press_renews_the_credentials_that_delete_its_message() -> None:
     grown = press_from(delivery, 1)
     panel.notes = 6
     await root.refresh(grown)
-    third = root._publication.continuations[1]
+    third = root._presenter.publication.continuations[1]
     # The follow-up's own token has expired; a later press on the message still reaches it.
     grown.expired = True
     assert third.message_id is not None
@@ -373,15 +373,15 @@ async def test_editing_another_ephemeral_message_acknowledges_before_the_webhook
 async def test_unreachable_spread_commits_for_recovery_without_claiming_a_write() -> None:
     delivery = Delivery()
     root, panel = await mounted(delivery)
-    root._publication.first.handle = None
-    for slot in root._publication.continuations:
+    root._presenter.publication.first.handle = None
+    for slot in root._presenter.publication.continuations:
         slot.handle = None
     panel.title = "Changed while unreachable"
     panel.count = 7
 
-    candidate = root._stage()
-    with root._publication.attempt(candidate):
-        outcome = await root._deliver(
+    candidate = root._presenter.stage()
+    with root._presenter.publication.attempt(candidate):
+        outcome = await root._presenter._deliver(
             candidate,
             destination=None,
             through=None,
@@ -395,15 +395,15 @@ async def test_unreachable_spread_commits_for_recovery_without_claiming_a_write(
         assert outcome.written == frozenset()
         assert outcome.missed == {0, 1}
         assert not outcome.interaction_written
-        root._publication.commit(candidate, outcome)
+        root._presenter.publication.commit(candidate, outcome)
 
-    assert root._publication.stale == {0, 1}
+    assert root._presenter.publication.stale == {0, 1}
     assert root.pending
     # The next press repairs what its reader sees, without applying that stale action.
     interaction = press_from(delivery, 1)
     await root.dispatch("inc", interaction, generation=root.generation)
     assert panel.count == 7
-    assert root._publication.stale == {0}
+    assert root._presenter.publication.stale == {0}
     assert len(interaction.deferrals) == 1
     assert "count: 7" in payload_texts(interaction.followup.edit_message.records[0].kwargs["view"])
 
@@ -412,10 +412,10 @@ async def test_a_press_renews_primary_delete_authority_too() -> None:
     delivery = Delivery()
     root, _ = await mounted(delivery)
     old = press_from(delivery, 0)
-    root._publication.first.handle = None
+    root._presenter.publication.first.handle = None
     handle = handle_from(old)
     assert handle is not None
-    root._publication.first.renew(handle)
+    root._presenter.publication.first.renew(handle)
     old.expired = True
     fresh = press_from(delivery, 0)
 

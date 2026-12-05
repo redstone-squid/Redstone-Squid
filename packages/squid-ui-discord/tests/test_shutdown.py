@@ -29,14 +29,14 @@ class Panel(Component[ComponentsV2Target]):
 async def test_cancel_before_acceptance_leaves_panel_open() -> None:
     root = MessageRoot(Panel(), access=Everyone())
     # Hold closure before acceptance so cancellation cannot race a completed shutdown.
-    await root._render_lock.acquire()
+    await root._presenter.lock.acquire()
     try:
         with anyio.move_on_after(0):
             await root.finish(wait=False, reason=CloseReason.TIMEOUT)
         assert not root.finished
         assert root.close_reason is None
     finally:
-        root._render_lock.release()
+        root._presenter.lock.release()
     await root.finish()
     assert root.close_reason is CloseReason.CLOSED
 

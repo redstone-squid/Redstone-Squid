@@ -63,6 +63,7 @@ from squid_ui.ext.discord import testing as sd
 from squid_ui.ext.discord.access import Allowed, Check, Denied
 from squid_ui.ext.discord.messages.candidates import _BusyPaint, _DeliveryReport
 from squid_ui.ext.discord.messages.contracts import MessageRootStatus
+from squid_ui.ext.discord.messages.presenter import _acknowledge
 from squid_ui.ext.discord.messages.wiring import control_id
 from squid_ui.ext.discord.primitives import (
     Button,
@@ -242,33 +243,33 @@ class TestCandidateSettlement:
     async def test_a_candidate_cannot_be_rolled_back_twice(self) -> None:
         message_root = MessageRoot(Counter(), access=Everyone())
         await message_root.send(delivered_to(message_harness()))
-        candidate = message_root._stage()
+        candidate = message_root._presenter.stage()
 
-        message_root._publication.discard(candidate)
+        message_root._presenter.publication.discard(candidate)
 
         with pytest.raises(LayoutInvariantError, match="already settled"):
-            message_root._publication.discard(candidate)
+            message_root._presenter.publication.discard(candidate)
 
     async def test_a_committed_candidate_cannot_be_rolled_back(self) -> None:
         message_root = MessageRoot(Counter(), access=Everyone())
         await message_root.send(delivered_to(message_harness()))
-        candidate = message_root._stage()
+        candidate = message_root._presenter.stage()
 
-        message_root._publication.commit(
+        message_root._presenter.publication.commit(
             candidate, _DeliveryReport(committable=True, written=frozenset({0}), interaction_written=False)
         )
 
         with pytest.raises(LayoutInvariantError, match="already settled"):
-            message_root._publication.discard(candidate)
+            message_root._presenter.publication.discard(candidate)
 
     async def test_only_one_candidate_may_be_outstanding_at_a_time(self) -> None:
         """Staging a second render must not replace the candidate still awaiting settlement."""
         message_root = MessageRoot(Counter(), access=Everyone())
         await message_root.send(delivered_to(message_harness()))
-        message_root._stage()
+        message_root._presenter.stage()
 
         with pytest.raises(RuntimeError, match="already staged"):
-            message_root._stage()
+            message_root._presenter.stage()
 
 
 async def _armed_root(
@@ -292,7 +293,7 @@ async def _armed_root(
     )
     await message_root.send(delivered_to(message_harness(ephemeral=True), handle=delivery.handle_from(interaction)))
     assert message_root.handle is not None
-    message_root._queue_expiry_arm(message_root.handle)
+    message_root._presenter.queue_expiry_arm(message_root.handle)
     await message_root.refresh()
     return message_root, interaction, scheduler
 
@@ -448,8 +449,8 @@ class TestEphemeralRenewal:
                 raise delivery.StaleHandleError("expired")
 
         stale = StaleHandle()
-        message_root._publication.first.handle = stale
-        message_root._queue_expiry_arm(stale)
+        message_root._presenter.publication.first.handle = stale
+        message_root._presenter.queue_expiry_arm(stale)
         interaction.response.edit_message.records.clear()
 
         await message_root.refresh()
@@ -1045,7 +1046,7 @@ class TestRenderAndWire:
         interaction.response.defer.error = error
 
         with pytest.raises(discord.HTTPException) as raised:
-            await message_root._acknowledge(interaction)
+            await _acknowledge(interaction)
 
         assert raised.value is error
 
@@ -1229,7 +1230,7 @@ class TestFinishHooks:
 
         assert seen == [message_root]
         assert message_root.finished
-        assert message_root._publication.view is None
+        assert message_root._presenter.publication.view is None
 
     async def test_a_hook_fires_even_when_the_disable_edit_raises(self):
         """Shutdown observers still run when the terminal Discord edit fails."""
@@ -1260,7 +1261,7 @@ class TestFinishHooks:
 
         assert seen == [message_root]
         assert message_root.finished
-        assert message_root._publication.view is None
+        assert message_root._presenter.publication.view is None
 
     async def test_finishing_from_inside_a_hook_does_not_recurse(self):
         message_root = MessageRoot(Counter(), access=Everyone(), timeout=None)
@@ -1472,7 +1473,7 @@ class TestActionPolicy:
         editor = Editor()
         message_root = MessageRoot(editor, access=Everyone(), timeout=None)
         commit_render(message_root)
-        binding = message_root._publication.form_bindings["rename"]
+        binding = message_root._presenter.publication.form_bindings["rename"]
 
         await message_root.dispatch_submit(
             "rename",
@@ -1999,13 +2000,13 @@ class TestLifecycle:
         message_root = MessageRoot(component, access=Everyone(), timeout=None)
         await message_root.send(delivered_to(message_harness()))
         component._loaded = False
-        message_root._publication.first.handle = delivery.handle_from(interaction_harness(expired=True))
-        issued = message_root._publication.issued
+        message_root._presenter.publication.first.handle = delivery.handle_from(interaction_harness(expired=True))
+        issued = message_root._presenter.publication.issued
 
         await message_root.refresh()
 
         assert component.loads == 1
-        assert message_root._publication.issued == issued
+        assert message_root._presenter.publication.issued == issued
         assert message_root.pending
 
     async def test_accepted_click_clears_status_and_flushes_without_it(self):
@@ -2043,11 +2044,11 @@ class TestDeliveryAtomicity:
         """A synchronous staging call must leave handlers, generation, and assets uncommitted."""
         message_root = MessageRoot(Counter(), access=Everyone(), timeout=None)
 
-        message_root._stage_view()
+        message_root._presenter.stage_view()
 
         assert message_root.snapshot().handler_keys == ()
         assert message_root.generation == 0
-        assert message_root._publication.assets == ()
+        assert message_root._presenter.publication.assets == ()
 
     async def test_failed_edit_keeps_the_visible_generation_live(self, monkeypatch):
         mounted: list[str] = []
@@ -2059,7 +2060,7 @@ class TestDeliveryAtomicity:
 
         live_generation = message_root.generation
         # Compare mapping identity: snapshot handler keys would miss a premature replacement.
-        live_handlers = message_root._publication.handlers
+        live_handlers = message_root._presenter.publication.handlers
         panel.entries = (*panel.entries, "entry 6")  # a new fingerprint: the staged render resets the cursor
         panel.show_child = True  # a component the failed generation must not mount
 
@@ -2068,7 +2069,7 @@ class TestDeliveryAtomicity:
             await message_root.refresh(interaction_harness())
 
         assert message_root.generation == live_generation
-        assert message_root._publication.handlers is live_handlers
+        assert message_root._presenter.publication.handlers is live_handlers
         assert message_root.pending
         assert mounted == []
         assert message_root.presentation.cursor("entries").position.page == 1
@@ -2194,13 +2195,13 @@ class TestDeliveryAtomicity:
 
         # The click is answered with the state the failed edit did not show, not dropped.
         interaction = interaction_harness()
-        preflight = message_root._preflight
+        preflight = message_root._presenter.preflight
 
         def acknowledged_preflight(*args: Any, **kwargs: Any) -> Any:
             assert interaction.response.is_done()
             return preflight(*args, **kwargs)
 
-        monkeypatch.setattr(message_root, "_preflight", acknowledged_preflight)
+        monkeypatch.setattr(message_root._presenter, "preflight", acknowledged_preflight)
         await message_root.dispatch("add", interaction, generation=live_generation)
 
         assert "added" not in panel.entries
@@ -2649,7 +2650,7 @@ class TestSend:
         message_root = MessageRoot(component, access=Everyone(), timeout=None)
         await message_root.send(_Destination(message))
         generation = message_root.generation
-        view = message_root._publication.view
+        view = message_root._presenter.publication.view
         component.version = 1
         message_root.invalidate()
 
@@ -2658,7 +2659,7 @@ class TestSend:
         assert result is PresentationStatus.UNCHANGED
         message.edit.assert_not_awaited()
         assert message_root.generation == generation
-        assert message_root._publication.view is view
+        assert message_root._presenter.publication.view is view
 
         await message_root.dispatch("same", interaction_harness(), generation=generation)
 
@@ -2668,16 +2669,16 @@ class TestSend:
         message_root = MessageRoot(Counter(), access=Everyone(), timeout=None)
         message: Any = message_harness()
         await message_root.send(_Destination(message))
-        issued = message_root._publication.issued
+        issued = message_root._presenter.publication.issued
 
         def unexpected_renderer(_timeout):
             message = "an identical refresh must not construct a renderer"
             raise AssertionError(message)
 
-        monkeypatch.setattr(message_root, "_renderer", unexpected_renderer)
+        monkeypatch.setattr(message_root._presenter, "_renderer", unexpected_renderer)
 
         assert await message_root.refresh() is PresentationStatus.UNCHANGED
-        assert message_root._publication.issued == issued
+        assert message_root._presenter.publication.issued == issued
         assert message.edit.await_count == 0
 
     async def test_suppression_publishes_runtime_only_action_semantics(self) -> None:
@@ -2719,7 +2720,7 @@ class TestSend:
     async def test_send_supersedes_a_render_that_was_only_staged(self):
         component = Counter()
         message_root = MessageRoot(component, access=Everyone(), timeout=None)
-        staged = message_root._stage_view()
+        staged = message_root._presenter.stage_view()
         component.count = 5
 
         destination = _Destination(message_harness())
@@ -2728,9 +2729,9 @@ class TestSend:
         delivered, _ = destination.calls[0]
         assert delivered is not staged
         assert staged.is_finished()
-        assert message_root._publication.pending is None
+        assert message_root._presenter.publication.pending is None
         # The message root now uses the view that was delivered.
-        assert message_root._publication.view is delivered
+        assert message_root._presenter.publication.view is delivered
 
     async def test_a_finished_message_root_does_not_send(self):
         message_root = MessageRoot(Counter(), access=Everyone(), timeout=None)
@@ -3109,7 +3110,7 @@ class TestEditHandles:
         await message_root.send(
             delivered_to(message_harness(ephemeral=True), handle=delivery.handle_from(interaction_harness()))
         )
-        message_root._publication.first.handle = delivery.handle_from(interaction_harness(expired=True))
+        message_root._presenter.publication.first.handle = delivery.handle_from(interaction_harness(expired=True))
         component.count += 1
 
         await message_root.refresh()
@@ -3144,7 +3145,7 @@ class TestEditHandles:
         await message_root.send(
             delivered_to(message_harness(ephemeral=True), handle=delivery.handle_from(interaction_harness()))
         )
-        message_root._publication.first.handle = _Stale()
+        message_root._presenter.publication.first.handle = _Stale()
         component.count += 1
 
         await message_root.refresh()
@@ -3855,16 +3856,16 @@ class TestResourceLoading:
 
         assert isinstance(panel.value.status, Ready)
         assert message_root.pending
-        assert message_root._publication.view is not None
-        assert "pending" in str(message_root._publication.view.to_components())
+        assert message_root._presenter.publication.view is not None
+        assert "pending" in str(message_root._presenter.publication.view.to_components())
 
         message.edit.error = None
         message.edit.result = message
         await message_root.refresh()
 
         assert not message_root.pending
-        assert message_root._publication.view is not None
-        assert "ready:loaded" in str(message_root._publication.view.to_components())
+        assert message_root._presenter.publication.view is not None
+        assert "ready:loaded" in str(message_root._presenter.publication.view.to_components())
 
     async def test_a_load_superseded_mid_settle_is_abandoned(self) -> None:
         """The message root cancels a blocked loader when its resource is invalidated."""
@@ -4197,7 +4198,7 @@ class TestLoading:
         log: list[str] = []
         message_root = MessageRoot(Leaf(log, "panel"), access=Everyone(), timeout=None)
 
-        message_root._stage_view()
+        message_root._presenter.stage_view()
         await message_root.finish(disable=True)
 
         assert log == ["render:panel"]
@@ -4567,7 +4568,7 @@ class TestBusyFeedback:
         lock_held = asyncio.Event()
 
         async def hold_render_lock() -> None:
-            async with message_root._render_lock:
+            async with message_root._presenter.lock:
                 lock_held.set()
                 await release_lock.wait()
 
@@ -4691,7 +4692,7 @@ class TestBusyFeedback:
         message_root = MessageRoot(panel, access=Everyone(), timeout=None, pending_after=0)
         commit_render(message_root)
         interaction = interaction_harness()
-        busy = _BusyPaint(message_root, "go", sl.interactions.BusySpec(), interaction)
+        busy = _BusyPaint(message_root._presenter, "go", sl.interactions.BusySpec(), interaction)
         profile = _AcknowledgementRecorder([])
 
         assert await busy.close() is False

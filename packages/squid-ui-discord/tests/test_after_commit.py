@@ -60,7 +60,7 @@ async def test_continuation_can_dispatch_another_action_on_the_same_root() -> No
     calls = 0
 
     async def again() -> None:
-        assert not root._action_lock.locked()
+        assert not root._actions.lock.locked()
         await root.dispatch("save", interaction_harness())
 
     async def handler(panel: Panel, event: ActionEvent) -> None:
@@ -118,7 +118,7 @@ async def test_committed_continuation_survives_failure_after_handler_returns(can
             raise ValueError("middleware failed after commit")
 
     async def callback() -> None:
-        assert not root._action_lock.locked()
+        assert not root._actions.lock.locked()
         assert panel.value == 1
         completed.set()
 

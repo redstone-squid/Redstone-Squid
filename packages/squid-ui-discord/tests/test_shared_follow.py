@@ -176,21 +176,21 @@ async def test_backdated_scheduled_refresh_skips_render_planning_and_drawing(mon
     message_root = MessageRoot(component, access=Everyone(), scheduler=scheduler, timeout=None)
     message: Any = message_harness()
     await message_root.send(delivered_to(message))
-    issued = message_root._publication.issued
+    issued = message_root._presenter.publication.issued
 
     def unexpected(*_args, **_kwargs):
         message = "a backdated scheduled refresh must reuse the committed owner plan"
         raise AssertionError(message)
 
-    monkeypatch.setattr(message_root, "_plan_tree", unexpected)
-    monkeypatch.setattr(message_root, "_renderer", unexpected)
+    monkeypatch.setattr(message_root._presenter, "plan_tree", unexpected)
+    monkeypatch.setattr(message_root._presenter, "_renderer", unexpected)
 
     with transaction():
         workspace.selected = 2
     await sd.drain(scheduler)
 
     assert component.renders == 1
-    assert message_root._publication.issued == issued
+    assert message_root._presenter.publication.issued == issued
     assert message.edit.await_count == 0
     assert scheduler.snapshot().unchanged == 1
 
@@ -302,13 +302,13 @@ async def test_a_discarded_staged_render_leaves_no_permanent_follow() -> None:
     await message_root.send(delivered_to(message_harness()))
 
     panel.show_detail = True
-    candidate = message_root._stage()
+    candidate = message_root._presenter.stage()
     assert set(message_root.followed) == {
         CellAddress(panel, "show_detail"),
         address(workspace, "selected"),
         address(workspace, "detail"),
     }
-    message_root._publication.discard(candidate)
+    message_root._presenter.publication.discard(candidate)
 
     panel.show_detail = False
     await message_root.refresh()
@@ -331,8 +331,8 @@ async def test_a_discarded_staged_render_keeps_the_visible_generations_follow() 
     assert address(workspace, "selected") in message_root.followed
 
     panel.other = True
-    candidate = message_root._stage()
-    message_root._publication.discard(candidate)
+    candidate = message_root._presenter.stage()
+    message_root._presenter.publication.discard(candidate)
     assert address(workspace, "selected") in message_root.followed
 
     refreshes = 0

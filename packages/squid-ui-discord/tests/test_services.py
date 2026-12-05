@@ -66,7 +66,7 @@ class Activity(ManagedService):
     async def cleanup(self) -> None:
         await anyio.sleep(0)
         if self.root is not None:
-            assert not self.root._render_lock.locked()
+            assert not self.root._presenter.lock.locked()
         self.stopped.set()
 
 

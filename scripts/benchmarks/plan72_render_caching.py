@@ -116,9 +116,9 @@ def _result(name: str, components: int, samples: list[int]) -> ChangeScenarioRes
 
 def _commit_candidate(message_root: MessageRoot, candidate: Any) -> PresentationStatus:
     if candidate.drawn is None:
-        message_root._publication.suppress(candidate)
+        message_root._presenter.publication.suppress(candidate)
         return PresentationStatus.UNCHANGED
-    message_root._publication.commit(
+    message_root._presenter.publication.commit(
         candidate, _DeliveryReport(committable=True, written=frozenset({0}), interaction_written=False)
     )
     return PresentationStatus.WRITTEN
@@ -126,7 +126,7 @@ def _commit_candidate(message_root: MessageRoot, candidate: Any) -> Presentation
 
 def _refresh(message_root: MessageRoot) -> PresentationStatus:
     render = message_root.runtime.prepare(reuse_committed=True)
-    return _commit_candidate(message_root, message_root._preflight(render))
+    return _commit_candidate(message_root, message_root._presenter.preflight(render))
 
 
 def _measure_changes(name: str, components: int, samples: int, prepare, operation) -> ChangeScenarioResult:
@@ -202,9 +202,9 @@ def measure_case(
             root.leaves[0].source = (index + 1) * 2
             started = time.perf_counter_ns()
             render = message_root.runtime.prepare(reuse_committed=True)
-            candidate = message_root._preflight(render)
+            candidate = message_root._presenter.preflight(render)
             assert candidate.drawn is None
-            message_root._publication.suppress(candidate)
+            message_root._presenter.publication.suppress(candidate)
             unchanged.append(time.perf_counter_ns() - started)
     finally:
         if gc_enabled:
@@ -387,7 +387,7 @@ def _measure_text_crossing(components: int, samples: int) -> ChangeScenarioResul
         )
         assert root.renders == 1
         assert leaf.renders == samples + 1
-        assert message_root._publication.plan is not None
+        assert message_root._presenter.publication.plan is not None
         return result
     finally:
         message_root._teardown()
@@ -423,7 +423,7 @@ async def _measure_resource_resolution(components: int, samples: int) -> ChangeS
         leaf.key = index + 1
 
     async def operation() -> PresentationStatus:
-        candidate = await message_root._stage_loaded(preflight=True, reuse_committed=True)
+        candidate = await message_root._presenter.stage_loaded(preflight=True, reuse_committed=True)
         return _commit_candidate(message_root, candidate)
 
     try:
@@ -466,7 +466,7 @@ async def measure_resource_pipeline(
             leaf.key = index + 1
             started = time.perf_counter_ns()
             with profiler.operation(OperationKind.REFRESH, name="atomic_resource_pipeline") as operation:
-                candidate = await message_root._stage_loaded(
+                candidate = await message_root._presenter.stage_loaded(
                     profile=operation,
                     preflight=True,
                     reuse_committed=True,

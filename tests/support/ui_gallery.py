@@ -32,7 +32,7 @@ import pytest
 
 from squid_ui import scene
 from squid_ui.ext.discord import scene as discord_scene
-from squid_ui.ext.discord.messages.root import MessageRoot
+from squid_ui.ext.discord.messages.presenter import _Presenter
 from squid_ui.ext.discord.preview import PREVIEW_CSS, DiscordPreviewRenderer
 from squid_ui.planning.result import PlanResult
 
@@ -54,7 +54,7 @@ class Render:
 class GalleryRecorder:
     """Record renders from every message root while installed.
 
-    ``MessageRoot._draw`` is the one step every Components V2 render passes through, including the
+    ``_Presenter.draw`` is the one step every Components V2 render passes through, including the
     test helpers that commit a render without delivering it, so the recorder wraps that private
     method. ``tests/unit/test_ui_gallery.py`` fails if the hook stops seeing renders.
     """
@@ -67,20 +67,20 @@ class GalleryRecorder:
 
     def install(self) -> Callable[[], None]:
         """Start recording and return a function that stops it."""
-        original = MessageRoot._draw
+        original = _Presenter.draw
         recorder = self
 
-        def _draw(root: MessageRoot, *args: Any, **kwargs: Any) -> Any:
-            candidate = original(root, *args, **kwargs)
+        def draw(presenter: _Presenter[Any], *args: Any, **kwargs: Any) -> Any:
+            candidate = original(presenter, *args, **kwargs)
             # The framework's renewal screen is not the component's render.
             if not candidate.renewal:
-                recorder.record(type(root.component), candidate.planned.plan)
+                recorder.record(type(presenter.root.component), candidate.planned.plan)
             return candidate
 
-        MessageRoot._draw = _draw  # type: ignore[method-assign]
+        _Presenter.draw = draw  # type: ignore[method-assign]
 
         def uninstall() -> None:
-            MessageRoot._draw = original  # type: ignore[method-assign]
+            _Presenter.draw = original  # type: ignore[method-assign]
 
         return uninstall
 

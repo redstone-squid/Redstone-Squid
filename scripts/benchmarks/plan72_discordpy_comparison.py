@@ -195,7 +195,7 @@ class _ButtonRoot(sl.Component[ComponentsV2Target]):
 
 def _commit(message_root: MessageRoot, candidate: _Candidate) -> None:
     assert candidate.drawn is not None, "the changed row must be drawn"
-    message_root._publication.commit(
+    message_root._presenter.publication.commit(
         candidate, _DeliveryReport(committable=True, written=frozenset({0}), interaction_written=False)
     )
 
@@ -206,7 +206,7 @@ def _measure_pipeline(controls: int, samples: int) -> tuple[int, int]:
     message_root = MessageRoot(root, access=Everyone(), timeout=None)
     commit_render(message_root)
     root.rows[0].alternate = True
-    candidate = message_root._preflight(message_root.runtime.prepare(reuse_committed=True))
+    candidate = message_root._presenter.preflight(message_root.runtime.prepare(reuse_committed=True))
     _commit(message_root, candidate)
     elapsed: list[int] = []
     gc.collect()
@@ -216,7 +216,7 @@ def _measure_pipeline(controls: int, samples: int) -> tuple[int, int]:
         for index in range(samples):
             root.rows[0].alternate = index % 2 == 1
             started = time.perf_counter_ns()
-            candidate = message_root._preflight(message_root.runtime.prepare(reuse_committed=True))
+            candidate = message_root._presenter.preflight(message_root.runtime.prepare(reuse_committed=True))
             elapsed.append(time.perf_counter_ns() - started)
             _commit(message_root, candidate)
     finally:

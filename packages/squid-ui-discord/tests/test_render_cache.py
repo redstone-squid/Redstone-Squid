@@ -237,7 +237,7 @@ async def test_explicit_render_cache_shares_programs_without_sharing_frontend_ob
     await first.send(delivered_to(message_harness()))
     await second.send(delivered_to(message_harness()))
 
-    assert first._publication.view is not second._publication.view
+    assert first._presenter.publication.view is not second._presenter.publication.view
     assert cache.snapshot().hits == 1
     assert cache.snapshot().misses == 1
     await first.finish(disable=False)

@@ -72,7 +72,7 @@ async def test_staged_queries_read_delivery_without_rendering_pending_state() ->
         counter.count = 10
         assert staged.root.pending
         # Even an explicitly rendered candidate must not replace the delivered output.
-        candidate = staged.root._stage_view()
+        candidate = staged.root._presenter.stage_view()
         assert staged.query('TextDisplay[content="Count 10"]', view=candidate).exists()
         assert staged.query('TextDisplay[content="Count 0"]').exists()
         assert not staged.query('TextDisplay[content="Count 10"]').exists()

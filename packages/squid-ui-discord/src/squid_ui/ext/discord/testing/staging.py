@@ -282,7 +282,7 @@ class StagedUI[ComponentT: Component[ComponentsV2Target, Request[Any, Any]]]:
                 assert_within_limits(view)
 
     def _view(self) -> discord.ui.LayoutView:
-        view = self.root._publication.view  # pyrefly: ignore[missing-attribute]
+        view = self.root._presenter.publication.view  # pyrefly: ignore[missing-attribute]
         if not isinstance(view, discord.ui.LayoutView):
             message = "the staged root has no current Components V2 view"
             raise TypeError(message)
@@ -293,7 +293,7 @@ class StagedUI[ComponentT: Component[ComponentsV2Target, Request[Any, Any]]]:
         views: list[tuple[discord.ui.LayoutView, int, int | None]] = [(self._view(), self.root.generation, None)]
         views.extend(
             (live.view, live.generation, live.message_id)
-            for live in self.root._publication.continuations
+            for live in self.root._presenter.publication.continuations
             if live.sent and isinstance(live.view, discord.ui.LayoutView)
         )
         return views

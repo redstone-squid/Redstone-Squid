@@ -72,7 +72,7 @@ async def test_failed_delivery_preserves_the_request_and_old_cursor(monkeypatch:
             async def fail(*args: object, **kwargs: object) -> None:
                 raise RuntimeError("delivery failed")
 
-            patch.setattr(ui.root, "_deliver", fail)
+            patch.setattr(ui.root._presenter, "_deliver", fail)
             with pytest.raises(RuntimeError, match="delivery failed"):
                 await ui.press("reveal")
         assert ui.root.presentation.cursor("$/rows") == old
@@ -124,12 +124,12 @@ async def test_older_candidate_does_not_consume_a_newer_request_for_the_same_tar
     assert scope is not None
     reference = sl.element_ref(sl.semantic.Action, "row-2")
     root.presentation.request_reveal(scope, reference)
-    candidate = root._stage()
+    candidate = root._presenter.stage()
     root.presentation.request_reveal(scope, reference)
     latest = tuple(root.presentation.pending_reveals.values())
     root.presentation.apply_updates(candidate.planned.session_updates)
     assert tuple(root.presentation.pending_reveals.values()) == latest
-    root._publication.discard(candidate)
+    root._presenter.publication.discard(candidate)
     await root.finish()
 
 
@@ -212,7 +212,7 @@ async def test_later_page_turn_supersedes_a_failed_reveal(monkeypatch: pytest.Mo
             async def fail(*args: object, **kwargs: object) -> None:
                 raise RuntimeError("delivery failed")
 
-            patch.setattr(ui.root, "_deliver", fail)
+            patch.setattr(ui.root._presenter, "_deliver", fail)
             with pytest.raises(RuntimeError, match="delivery failed"):
                 await ui.press("reveal")
         next_page = next(

@@ -44,7 +44,7 @@ from squid_ui.runtime.owner import RenderCandidate
 from squid_ui.runtime.tree import ComponentTree
 
 if TYPE_CHECKING:
-    from squid_ui.ext.discord.messages.root import AnyMessageRoot
+    from squid_ui.ext.discord.messages.presenter import _Presenter
 
 
 @dataclass(frozen=True, slots=True)
@@ -250,7 +250,7 @@ class _DispatchProfile:
 
     A resumed press carries the interaction that asked the question, not one that came from
     this mount's message, so nothing in the dispatch may take a handle from it: not the
-    flush's edit target, not `_renew`'s standing-handle trade-up, and not the address a
+    flush's edit target, not the presenter's standing-handle trade-up, and not the address a
     mount without one would otherwise learn. The mount redraws where it already lives.
     """
 
@@ -304,14 +304,14 @@ class _BusyPaint:
 
     def __init__(
         self,
-        message_root: AnyMessageRoot,
+        presenter: _Presenter[Any],
         key: str,
         busy: BusySpec,
         interaction: discord.Interaction,
         *,
         resumed: bool = False,
     ) -> None:
-        self._root = message_root
+        self._presenter = presenter
         self._key = key
         self._busy = busy
         self._interaction = interaction
@@ -327,14 +327,15 @@ class _BusyPaint:
 
     async def show(self, profile: _DispatchProfile) -> None:
         """Relabel the pressed control and disable the panel, once."""
+        presenter = self._presenter
         async with self._lock:
-            if self._closed or self._shown or self._root.finished:
+            if self._closed or self._shown or presenter.root.finished:
                 return
             pending = self._busy.pending
-            label = self._root._chrome_text(self._root.chrome.working if pending is None else pending)
-            source = self._root._source(self._interaction, resumed=self._resumed)
-            wrote = await self._root._repaint(
-                self._key, label, through=source, source=self._root._message_index(self._interaction)
+            label = presenter.chrome_text(presenter.root.chrome.working if pending is None else pending)
+            source = presenter.source(self._interaction, resumed=self._resumed)
+            wrote = await presenter.repaint(
+                self._key, label, through=source, source=presenter.message_index(self._interaction)
             )
             if wrote is None:
                 # Nothing could write, so the click is still unanswered: the watchdog goes
@@ -352,13 +353,14 @@ class _BusyPaint:
 
     async def restore(self) -> None:
         """Put the committed scene back, live controls and all."""
+        presenter = self._presenter
         async with self._lock:
-            if not self._shown or self._root.finished:
+            if not self._shown or presenter.root.finished:
                 return
             self._shown = False
-            await self._root._repaint(
+            await presenter.repaint(
                 None,
                 None,
-                through=self._root._source(self._interaction, resumed=self._resumed),
-                source=self._root._message_index(self._interaction),
+                through=presenter.source(self._interaction, resumed=self._resumed),
+                source=presenter.message_index(self._interaction),
             )

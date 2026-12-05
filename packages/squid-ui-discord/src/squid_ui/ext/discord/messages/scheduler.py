@@ -355,11 +355,11 @@ class MessageRootScheduler(Scheduler):
         now = self.clock()
         for message_root in tuple(self._watched):
             handle = message_root.handle
-            if handle is None or not message_root._should_arm_expiry(handle, now):
+            if handle is None or not message_root._presenter.should_arm_expiry(handle, now):
                 self._warned_handles.pop(message_root, None)
                 continue
             if self._warned_handles.get(message_root) is handle:
                 continue
             self._warned_handles[message_root] = handle
-            message_root._queue_expiry_arm(handle)
+            message_root._presenter.queue_expiry_arm(handle)
             self.schedule(message_root)

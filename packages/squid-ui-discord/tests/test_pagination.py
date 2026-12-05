@@ -202,17 +202,17 @@ class TestMountPagination:
 
     def test_the_message_root_draws_once_per_render(self, monkeypatch):
         """One committed render must make one planner call, including cursor fingerprinting."""
-        from squid_ui.ext.discord.messages import root as message_root_module
+        from squid_ui.ext.discord.messages import presenter as presenter_module
 
         calls = 0
-        planner = message_root_module.plan_document  # pyright: ignore[reportPrivateImportUsage]  # monkeypatch target: the caller resolves it here
+        planner = presenter_module.plan_document  # pyright: ignore[reportPrivateImportUsage]  # monkeypatch target: the caller resolves it here
 
         def counted(*args, **kwargs):
             nonlocal calls
             calls += 1
             return planner(*args, **kwargs)
 
-        monkeypatch.setattr(message_root_module, "plan_document", counted)
+        monkeypatch.setattr(presenter_module, "plan_document", counted)
         message_root = MessageRoot(TwoBrowsers(), access=Everyone(), timeout=None)
         commit_render(message_root)
         assert calls == 1

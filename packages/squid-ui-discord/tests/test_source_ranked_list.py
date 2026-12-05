@@ -121,8 +121,8 @@ async def test_source_ranked_list_gates_numeric_chrome_by_capability(
 
     await message_root.send(delivered_to(message_harness()))
 
-    assert message_root._publication.view is not None
-    numeric = [text for text in _texts(message_root._publication.view) if text.startswith("-#")]
+    assert message_root._presenter.publication.view is not None
+    numeric = [text for text in _texts(message_root._presenter.publication.view) if text.startswith("-#")]
     assert numeric == ([] if expected is None else [expected])
 
 
@@ -141,9 +141,9 @@ async def test_source_ranked_list_shows_progress_and_follows_source_navigation()
     message_root = MessageRoot(ranked, access=Everyone(), timeout=None)
     await message_root.send(delivered_to(message_harness()))
 
-    assert message_root._publication.view is not None
+    assert message_root._presenter.publication.view is not None
     # A ranking is not ordered by time, so the step is "Next", not "Newer".
-    assert _labels(message_root._publication.view) == ["Next"]
+    assert _labels(message_root._presenter.publication.view) == ["Next"]
     interaction = interaction_harness()
     await message_root.dispatch("stream.next", interaction)
 
@@ -239,8 +239,10 @@ async def test_a_sequential_source_offers_no_jump_control() -> None:
     await message_root.send(delivered_to(message_harness()))
 
     assert seen[-1].on_seek is None
-    assert message_root._publication.view is not None
-    assert not [item for item in message_root._publication.view.walk_children() if isinstance(item, discord.ui.Select)]
+    assert message_root._presenter.publication.view is not None
+    assert not [
+        item for item in message_root._presenter.publication.view.walk_children() if isinstance(item, discord.ui.Select)
+    ]
 
 
 async def test_source_ranked_list_uses_the_message_root_navigation_factory() -> None:
@@ -265,7 +267,9 @@ async def test_source_ranked_list_uses_the_message_root_navigation_factory() -> 
     assert seen[-1].key == "leaderboard"
     assert seen[-1].visible_range == (1, 2)
     assert seen[-1].total == 3
-    assert message_root._publication.view is not None and _labels(message_root._publication.view) == ["More"]
+    assert message_root._presenter.publication.view is not None and _labels(
+        message_root._presenter.publication.view
+    ) == ["More"]
 
 
 async def test_page_form_jumps_to_a_source_offset_beyond_25_pages() -> None:
@@ -302,8 +306,8 @@ async def test_optional_fetch_size_form_can_shrink_a_single_page(show_fetch_size
     )
     root = MessageRoot(ranked, access=Everyone(), timeout=None)
     await root.send(delivered_to(message_harness()))
-    assert root._publication.view is not None
-    assert ("Items per page" in _labels(root._publication.view)) is show_fetch_size
+    assert root._presenter.publication.view is not None
+    assert ("Items per page" in _labels(root._presenter.publication.view)) is show_fetch_size
     if not show_fetch_size:
         return
     interaction = interaction_harness()

@@ -262,8 +262,8 @@ async def test_a_discarded_staged_render_leaves_no_permanent_follow() -> None:
     message_root, message = await mounted(panel, bus, scheduler)
 
     panel.topic = OTHER
-    candidate = message_root._stage()
-    message_root._publication.discard(candidate)
+    candidate = message_root._presenter.stage()
+    message_root._presenter.publication.discard(candidate)
 
     panel.topic = BUILD
     await message_root.refresh()

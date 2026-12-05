@@ -102,7 +102,7 @@ class TestIssuing:
 
         assert panel.count == 0
         assert message_root.generation == generation
-        assert not message_root._action_lock.locked(), "the dialog must not hold the panel's dispatch lock"
+        assert not message_root._actions.lock.locked(), "the dialog must not hold the panel's dispatch lock"
         assert presenter.only.key == "go"
 
     async def test_a_second_press_does_not_wait_behind_an_outstanding_challenge(self):
@@ -270,7 +270,7 @@ class TestResuming:
         panel = _Panel(guard=sp.guards.confirm("Sure?"))
         presenter = _Recorder()
         message_root = MessageRoot(panel, access=Everyone(), timeout=None, challenge=presenter)
-        # A handle the mount could be tempted to trade away: not the bot's own, so `_renew`
+        # A handle the mount could be tempted to trade away: not the bot's own, so renewal
         # would replace it with any fresher one a click carried.
         opening = interaction_harness(message_id=99)
         handle = delivery.handle_from(opening)
@@ -281,10 +281,14 @@ class TestResuming:
 
         # Deliberately a click from somewhere else, which is what a dialog's answer would be.
         elsewhere = interaction_harness(message_id=4242)
-        await message_root._approve_challenge("go", elsewhere, None, "1")
+        ledger = message_root.guards.for_action("go")
+        ledger.write(approvals(ledger, "1"), 1)
+        await message_root.dispatch("go", elsewhere, generation=None, resumed=True)
 
         assert panel.count == 1
-        assert message_root._publication.first.handle is handle, "a resumed press must not re-address the mount"
+        assert message_root._presenter.publication.first.handle is handle, (
+            "a resumed press must not re-address the mount"
+        )
         assert message_root.address == address
         elsewhere.response.edit_message.assert_not_awaited()
         elsewhere.edit_original_response.assert_not_awaited()

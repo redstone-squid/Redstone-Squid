@@ -8,5 +8,7 @@ from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 
 async def staging(root: MessageRoot[ComponentsV2Target], preflight: bool, disabled: bool) -> None:
-    assert_type(await root._stage_loaded(), _Candidate[ComponentsV2Target])
-    assert_type(await root._stage_loaded(disabled=disabled, preflight=preflight), _Candidate[ComponentsV2Target])
+    assert_type(await root._presenter.stage_loaded(), _Candidate[ComponentsV2Target])
+    assert_type(
+        await root._presenter.stage_loaded(disabled=disabled, preflight=preflight), _Candidate[ComponentsV2Target]
+    )

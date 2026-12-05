@@ -36,7 +36,7 @@ async def test_result_uses_parent_transaction_after_child_unlock_and_preserves_m
     parent_panel = Panel()
     parent = MessageRoot(parent_panel, access=Everyone())
     await parent.send(delivered_to(message_harness(message_id=100)))
-    parent_handle = parent._publication.first.handle
+    parent_handle = parent._presenter.publication.first.handle
     child_transaction: object = None
     child_panel: Panel
     child: MessageRoot
@@ -45,8 +45,8 @@ async def test_result_uses_parent_transaction_after_child_unlock_and_preserves_m
     async def completed(event: ActionEventView) -> None:
         assert isinstance(event.responder, ActionResponder)
         assert event.responder.message_root is parent
-        assert parent._action_lock.locked()
-        assert not child._action_lock.locked()
+        assert parent._actions.lock.locked()
+        assert not child._actions.lock.locked()
         assert current_transaction() is not None
         assert current_transaction() is not child_transaction
         assert child_panel.value == 1
@@ -71,8 +71,8 @@ async def test_result_uses_parent_transaction_after_child_unlock_and_preserves_m
     await child.dispatch("complete", interaction_harness(message_id=200))
     assert observed == [True]
     assert parent_panel.value == 2
-    assert parent._publication.first.handle is parent_handle
-    assert not child._action_lock.locked()
+    assert parent._presenter.publication.first.handle is parent_handle
+    assert not child._actions.lock.locked()
     await child.finish()
     await parent.finish()
 

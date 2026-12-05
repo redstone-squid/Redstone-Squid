@@ -1,232 +1,86 @@
 """Bind a live component tree to one Discord message and dispatch its local actions.
 
-MessageRoot is the Discord frontend for ComponentRuntime. It loads and renders the
-component tree, plans a candidate scene, then draws and delivers a native view. Only
-after delivery does it commit that candidate's handlers, presentation state, and visible
-generation. If the scene already matches the message, it can commit updated application
-state and bindings without another Discord edit.
-
-Mounted interactions enter dispatch for access checks, action policy, guards, and the
-handler transaction, followed by a refresh. Each message retains the generation of its
-controls until it is rewritten. Dispatch uses the originating message to recognize clicks
-from an older view and the adopted plan to resolve the action.
+MessageRoot is the Discord frontend for ComponentRuntime and owns its public API and
+lifecycle: configuration, refresh, closure, and cleanup. Its presenter
+(`messages/presenter.py`) loads, plans, draws, and delivers candidates, committing each
+only after Discord shows it. Each interaction becomes a dispatch object
+(`messages/dispatch.py`) that runs access checks, action policy, guards, and the handler
+transaction, then presents the result through the presenter.
 """
 
-import asyncio
 import logging
 import secrets
 import weakref
-from collections.abc import AsyncIterator, Awaitable, Callable, Iterator, Mapping, Sequence
-from contextlib import ExitStack, asynccontextmanager, contextmanager
-from contextvars import ContextVar
-from dataclasses import dataclass, replace
+from collections.abc import Awaitable, Callable, Mapping, Sequence
+from dataclasses import dataclass
 from dataclasses import field as dataclass_field
-from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any, Unpack, cast, overload
-
-import anyio
 
 import discord
 from squid_reactivity import CellAddress, Subscriptions
-from squid_reactivity.resources import AsyncBinding, PendingMode, abandon_superseded_loads
 from squid_reactivity.topics import DependencyAddress
-from squid_reactivity.transactions import (
-    ActorRef,
-    CausalRef,
-    Transaction,
-    TransactionCommit,
-    TransactionContext,
-    current_causality,
-    current_transaction,
-    readonly_transaction,
-    transaction,
-)
-from squid_ui.authoring.semantic import Document, Status
+from squid_reactivity.transactions import current_causality, current_transaction
 from squid_ui.chrome import CHROME_CONTEXT, LOCALIZATION_CONTEXT, localize_chrome
-from squid_ui.content.text import Localization, TextLike, localization_scope, resolve_text
-from squid_ui.errors import LayoutInvariantError, LayoutSearchExhaustedError, UnsolvableLayoutError
+from squid_ui.content.text import Localization, TextLike
+from squid_ui.errors import LayoutSearchExhaustedError, UnsolvableLayoutError
 from squid_ui.ext.discord import delivery as deliver
-from squid_ui.ext.discord import live
 from squid_ui.ext.discord._shutdown import Shutdown
-from squid_ui.ext.discord.access import AccessPolicy, Allowed, Denied, Owner
+from squid_ui.ext.discord.access import AccessPolicy, Owner
 from squid_ui.ext.discord.actions import ActionResponder
 from squid_ui.ext.discord.adapter import require_discord_py_target
 from squid_ui.ext.discord.capabilities import DiscordAdapterCapability
-from squid_ui.ext.discord.lifetime import CloseReason, DiscordUIRuntimeMissing, Lifetime
+from squid_ui.ext.discord.lifetime import CloseReason, Lifetime
 from squid_ui.ext.discord.messages.attachments import files_for
-from squid_ui.ext.discord.messages.candidates import (
-    _BusyPaint,
-    _Candidate,
-    _DeliveryAttempt,
-    _DeliveryReport,
-    _DispatchProfile,
-    _DrawnMessage,
-    _MessagePlan,
-    _PlanEnvironment,
-    _PlannedRender,
-    _RenewalBinding,
-    _SubmitBinding,
-)
+from squid_ui.ext.discord.messages.candidates import _Candidate, _SubmitBinding
 from squid_ui.ext.discord.messages.contracts import (
     DEFAULT_MESSAGE_ROOT_CONFIG,
-    ChallengeRequest,
     CommittedHook,
     FinishHook,
     MessageAddress,
     MessageRootBehaviorOptions,
     MessageRootConfig,
     MessageRootSnapshot,
-    MessageRootStatus,
     PresentedHook,
     RenewEphemeral,
 )
-from squid_ui.ext.discord.messages.payload import MessageMode
-from squid_ui.ext.discord.messages.publication import _ControlDisposition, _MessagePublication
-from squid_ui.ext.discord.messages.wiring import (
-    AnyMountedView,
-    ClassicMountedView,
-    MountedView,
-    _disable_all,
-    _EntityValues,
-    _SelectionValues,
-    _Wiring,
+from squid_ui.ext.discord.messages.dispatch import (
+    _Actions,
+    _EventOrigin,
+    _PressDispatch,
+    _ScreenResultDispatch,
+    _SubmitDispatch,
 )
-from squid_ui.ext.discord.planning.discord import CLASSIC_TARGET_ID, V2_TARGET_ID
-from squid_ui.ext.discord.primitives.nodes import Button, Row
+from squid_ui.ext.discord.messages.presenter import _DiscordBinding, _Presenter
+from squid_ui.ext.discord.messages.wiring import _SelectionValues
 from squid_ui.ext.discord.rendering.cache import RenderProgramCache
-from squid_ui.ext.discord.rendering.classic import ClassicRenderer
-from squid_ui.ext.discord.rendering.controls import RoutedItem, RoutedSelectItem
-from squid_ui.ext.discord.rendering.pipeline import MountedRenderer, RenderedMessage
-from squid_ui.ext.discord.rendering.v2 import V2Renderer
-from squid_ui.ext.discord.request import _resolve_request
 from squid_ui.ext.discord.target_types import ComponentsV2Target, DiscordPy27Adapter, DiscordPyAdapter, DiscordTarget
-from squid_ui.interactions import (
-    ActionBinding,
-    ActionEvent,
-    ActionMiddleware,
-    ActionMode,
-    ActionProceed,
-    ActionRequest,
-    Actor,
-    EntitySelectionEvent,
-    InteractionKind,
-    InvalidSubmitEvent,
-    PressEvent,
-    SelectionEvent,
-    SubmitEvent,
-)
-from squid_ui.interactions.forms import FormSpec, FormValidationMode, SubmitHandler
-from squid_ui.interactions.guards import Challenge, GuardLedger, approvals
+from squid_ui.interactions import ActionEvent, ActionMode
+from squid_ui.interactions.forms import FormSpec, SubmitHandler
+from squid_ui.interactions.guards import GuardLedger
 from squid_ui.palette import Palette
 from squid_ui.planning.pagination.navigation import NAV_FACTORY_CONTEXT, default_nav
-from squid_ui.planning.planner import plan as plan_document
-from squid_ui.planning.request import PlanRequest
-from squid_ui.planning.result import PlanResult, PlanSeverity
-from squid_ui.planning.spread import plan_spread
+from squid_ui.planning.result import PlanResult
 from squid_ui.planning.target import AnyTarget, Target
 from squid_ui.presentation_state import PresentationState
 from squid_ui.profiling import (
-    NOOP_OPERATION,
     ActionStatus,
-    DispatchDisposition,
-    DispatchResult,
-    GenerationDecision,
     NoOpProfiler,
     OperationKind,
-    OperationRecorder,
     PresentationStatus,
     TraceLink,
     TraceResult,
     TraceStatus,
 )
-from squid_ui.runtime.async_bindings import async_render_policy
 from squid_ui.runtime.definition import Component
 from squid_ui.runtime.histories import History
-from squid_ui.runtime.loading import MAX_LOAD_PASSES, settle_bindings
-from squid_ui.runtime.owner import ComponentRuntime, RenderCandidate
-from squid_ui.runtime.tree import ComponentTree
+from squid_ui.runtime.owner import ComponentRuntime
 
 if TYPE_CHECKING:
     from squid_ui.ext.discord.request import Request
 
 logger = logging.getLogger(__name__)
 
-
-@dataclass(frozen=True, slots=True)
-class _DiscordBinding:
-    """The renderer, native view factory, and message mode selected by a Discord dialect."""
-
-    mode: MessageMode
-    render_capability: DiscordAdapterCapability
-    renderer: Callable[[MessageRoot[Any, Any], float | None], MountedRenderer[Any]]
-
-
-_BINDINGS: dict[str, _DiscordBinding] = {
-    V2_TARGET_ID: _DiscordBinding(
-        mode=MessageMode.COMPONENTS_V2,
-        render_capability=DiscordAdapterCapability.RENDER_V2,
-        renderer=lambda message_root, timeout: V2Renderer(
-            limits=message_root.limits,
-            view_factory=lambda: MountedView(message_root, timeout),
-            cache=message_root.render_cache,
-        ),
-    ),
-    CLASSIC_TARGET_ID: _DiscordBinding(
-        mode=MessageMode.CLASSIC,
-        render_capability=DiscordAdapterCapability.RENDER_CLASSIC,
-        renderer=lambda message_root, timeout: ClassicRenderer(
-            limits=message_root.limits,
-            view_factory=lambda: ClassicMountedView(message_root, timeout),
-            always_view=True,
-            cache=message_root.render_cache,
-        ),
-    ),
-}
-
-
-def _binding_for(target: AnyTarget) -> _DiscordBinding:
-    binding = _BINDINGS.get(target.dialect.id)
-    if binding is None:
-        known = ", ".join(sorted(_BINDINGS))
-        message = f"squid_ui.ext.discord cannot mount dialect {target.dialect.id!r} (known: {known})"
-        raise LayoutInvariantError(message)
-    return binding
-
-
 _NOOP_PROFILER = NoOpProfiler()
-
-
-def _sole_error(group: BaseExceptionGroup[Any]) -> Exception | None:
-    """The one ordinary exception `group` holds, or `None` if it holds anything else."""
-    leaves: list[BaseException] = []
-    stack: list[BaseException] = list(group.exceptions)
-    while stack:
-        error = stack.pop()
-        if isinstance(error, BaseExceptionGroup):
-            stack.extend(error.exceptions)
-        else:
-            leaves.append(error)
-    if len(leaves) == 1 and isinstance(leaves[0], Exception):
-        return leaves[0]
-    return None
-
-
-@contextmanager
-def _unwrapped() -> Iterator[None]:
-    """Let a task group's lone failure through as itself.
-
-    anyio wraps even a single exception, and error routing downstream of a mount is
-    `isinstance`-based: a host that answers `AccountNotFoundError` with its own wording would
-    show the generic crash card instead. Several failures at once stay a group, which a caller
-    branching on type should catch with `except*`.
-    """
-    try:
-        yield
-    except BaseExceptionGroup as group:
-        if (sole := _sole_error(group)) is not None:
-            raise sole from None
-        raise
-
 
 type AnyMessageRoot = MessageRoot[Any, Any]
 """A mount for any render target and adapter.
@@ -236,29 +90,6 @@ type AnyMessageRoot = MessageRoot[Any, Any]
 including `Self` inside `MessageRoot`'s own methods. Internal machinery that works for any mount
 takes this instead; public signatures keep the precise generic.
 """
-
-
-def _unique_by_identity(middleware: Sequence[ActionMiddleware]) -> tuple[ActionMiddleware, ...]:
-    """Freeze middleware while treating the same installed instance as idempotent."""
-    unique: list[ActionMiddleware] = []
-    for candidate in middleware:
-        if not any(existing is candidate for existing in unique):
-            unique.append(candidate)
-    return tuple(unique)
-
-
-_SETTLING_ROOT: ContextVar[object | None] = ContextVar("squid_ui.ext.discord_settling_root", default=None)
-"""The root whose own resource settlement is running; it redraws what it loads."""
-
-
-@dataclass(frozen=True, slots=True)
-class _Presentation:
-    """What presenting one candidate did: its status, whether the interaction's own edit
-    answered the press, and the result a first send's destination returned."""
-
-    status: PresentationStatus
-    interaction_written: bool = False
-    sent: deliver.DeliveryResult | None = None
 
 
 @dataclass(slots=True)
@@ -383,23 +214,17 @@ class MessageRoot[
         target = config.target
         self.config = config
         """What this mount was configured with, for a replacement that should match it."""
-        self._presentation_values = tuple((var, var.get()) for var in config.presentation_variables)
         self.id = secrets.token_urlsafe(6)
         self.component = cast(Component[RenderTargetT, Any], component)
         self.clock = clock
-        # Diagnostics only. `_active` is what the idle timeout counts from: the initial send
-        # and each accepted click move it, while unattended refreshes deliberately do not.
-        self._born = self._active = self.clock()
-        self.address: MessageAddress | None = None
-        """Where this mount's message is, once it has one. Read `handle` to write to it."""
-        self._chrome = chrome
+        self._born = self.clock()  # Diagnostics only; the presenter keeps the idle clock.
         self.localization = localization
         self.palette = config.palette
         self.chrome = localize_chrome(chrome, localization)
         self.nav = nav if nav is not None else default_nav
         self.runtime = ComponentRuntime(
             component,
-            on_invalidate=self._mark_dirty,
+            on_invalidate=lambda: self._presenter.mark_dirty(),
             execution_host=config.execution_host,
             on_service_error=self._service_failed,
             context={
@@ -425,9 +250,9 @@ class MessageRoot[
         a live message root's renderer out from under its action bindings.
         """
         self.limits = target.limits
-        self._binding = _binding_for(target)
-        self.mode = self._binding.mode
-        require_discord_py_target(target, self._binding.render_capability, "mount this message mode")
+        binding = _DiscordBinding.of(target)
+        self.mode = binding.mode
+        require_discord_py_target(target, binding.render_capability, "mount this message mode")
         require_discord_py_target(target, DiscordAdapterCapability.DISPATCH, "dispatch mounted interactions")
         require_discord_py_target(target, DiscordAdapterCapability.INTERACTION_DELIVERY, "deliver mounted interactions")
         """Which kind of Discord message this mount owns, for its whole life."""
@@ -440,7 +265,7 @@ class MessageRoot[
         self.max_messages = config.max_messages
         self.access = access
         self.on_error = config.on_error
-        self._middleware = _unique_by_identity(config.middleware)
+        self._actions = _Actions.of(config.middleware)
         if (profiler := config.profiler) is not None:
             self.profiler = profiler
         elif scheduler is not None:
@@ -450,7 +275,6 @@ class MessageRoot[
         self._owns_render_cache = (render_cache := config.render_cache) is None
         self.render_cache = render_cache if render_cache is not None else RenderProgramCache()
         self.scheduler = scheduler
-        self._dispatch_origins: set[CausalRef] = set()
         subscriptions_ref: weakref.ReferenceType[Subscriptions] | None = None
 
         def collected(_reference: weakref.ReferenceType[Any]) -> None:
@@ -480,14 +304,7 @@ class MessageRoot[
         """Framework-drawn status appended to the document until the next accepted interaction."""
         self._unscheduled_change: str | None = None
         """What last changed outside this message's interactions and has not been drawn yet."""
-        self._ephemeral: bool | None = None
         self._unwatch_expiry: Callable[[], None] | None = None
-        self._expiry_arm_requested: deliver.EditHandle | None = None
-        self._action_lock = asyncio.Lock()
-        # Every operation that can replace what Discord shows shares this lock. Handler
-        # execution stays outside it; only staged generations and terminal teardown serialize.
-        self._render_lock = asyncio.Lock()
-        self._settlement_wake: asyncio.Event | None = None
         self._close_reason: CloseReason | None = None
         self._shutdown = Shutdown()
         self._finishing_hooks: list[Callable[[AnyMessageRoot], None]] = []
@@ -495,18 +312,13 @@ class MessageRoot[
         self._shutdown.add_done_callback(self._lifetime.detach)
         self._acceptance_errors: list[Exception] = []
         self._hooks = _LifecycleHooks()
-        self._publication = _MessagePublication(
-            self.id,
-            self.runtime,
-            environment=self._plan_environment,
-            remaining_timeout=self._remaining_timeout,
+        self._presenter = _Presenter[RenderTargetT](
+            self,
+            binding,
+            active=self._born,
             committed=self._note_render_commit,
             presented=lambda: self._hooks.notify_presented(self),
-            track=lambda: live.track(self),
         )
-        self._document_tree: ComponentTree[RenderTargetT, Any] | None = None
-        self._document_status: TextLike | None = None
-        self._document: Document[RenderTargetT, Any] | None = None
         # What the committed generation read, what its single staged successor read, and what
         # this mount managed to subscribe to are three different things. A mount with no bus
         # still knows what it is looking at, which lets its own writes repaint it. A follow is
@@ -516,7 +328,12 @@ class MessageRoot[
     @property
     def handle(self) -> deliver.EditHandle | None:
         """How this mount can write to its first message right now, if it still can."""
-        return self._publication.first.handle
+        return self._presenter.publication.first.handle
+
+    @property
+    def address(self) -> MessageAddress | None:
+        """Where this mount's message is, once it has one. Read `handle` to write to it."""
+        return self._presenter.address
 
     async def adopt_handle(self, handle: deliver.EditHandle) -> None:
         """Retain newly established edit authority for this mount's existing message.
@@ -532,24 +349,12 @@ class MessageRoot[
             RuntimeError: The mount has already finished.
             StaleHandleError: The supplied handle is already expired.
         """
-        async with self._rendering():
-            if self.finished:
-                message = f"mount {self.id} has already finished"
-                raise RuntimeError(message)
-            if handle.expired():
-                message = "cannot adopt an expired edit handle"
-                raise deliver.StaleHandleError(message)
-            if not self._publication.first.adopt(handle):
-                return
-            if handle.permanent:
-                self._ephemeral = False
-            if self._publication.status is MessageRootStatus.RENEWAL_ARMED:
-                await self._restore(handle)
+        await self._presenter.adopt(handle)
 
     @property
     def pending(self) -> bool:
         """Whether invalidated state still needs presentation; a candidate need not be staged yet."""
-        return self._publication.dirty
+        return self._presenter.publication.dirty
 
     @property
     def observed(self) -> tuple[DependencyAddress, ...]:
@@ -572,17 +377,19 @@ class MessageRoot[
     @property
     def middleware(self) -> tuple[str, ...]:
         """Qualified action-middleware identities in effective execution order."""
-        return tuple(f"{type(candidate).__module__}.{type(candidate).__qualname__}" for candidate in self._middleware)
+        return tuple(
+            f"{type(candidate).__module__}.{type(candidate).__qualname__}" for candidate in self._actions.middleware
+        )
 
     @property
     def generation(self) -> int:
         """The generation of the controls last confirmed on the primary message."""
-        return self._publication.generation
+        return self._presenter.publication.generation
 
     @property
     def delivered(self) -> bool:
         """Whether Discord has shown any generation of this mount, even through a failed send."""
-        return self._publication.generation > 0
+        return self._presenter.publication.generation > 0
 
     def _note_unscheduled_change(self, address: DependencyAddress) -> None:
         """Remember a change made outside this message's interactions while it has no scheduler.
@@ -591,12 +398,12 @@ class MessageRoot[
         an explicit refresh(), or a press. _report_missed_redraw warns if a press or closure
         finds the change still undrawn, because the user saw stale content until then.
         """
-        if self._unscheduled_change is not None or self._publication.first.handle is None or self.finished:
+        if self._unscheduled_change is not None or self.handle is None or self.finished:
             return
         origin = current_causality()
-        if origin is not None and origin.cause in self._dispatch_origins:
+        if origin is not None and origin.cause in self._actions.origins:
             return
-        if _SETTLING_ROOT.get() is self:
+        if self._presenter.settling:
             return
         self._unscheduled_change = (
             f"{type(address.owner).__name__}.{address.name}" if isinstance(address, CellAddress) else str(address)
@@ -623,7 +430,7 @@ class MessageRoot[
     @property
     def ephemeral(self) -> bool:
         """Whether the delivered message is visible only to its recipient; False before delivery."""
-        return self._ephemeral is True
+        return self._presenter.ephemeral is True
 
     @property
     def close_reason(self) -> CloseReason | None:
@@ -640,397 +447,38 @@ class MessageRoot[
 
         Its scene, report, and metrics can be newer than the message when an edit needs repair.
         """
-        return self._publication.plan
+        return self._presenter.publication.plan
 
     def snapshot(self) -> MessageRootSnapshot:
         """Describe this mount for a diagnostics surface. See :class:`MessageRootSnapshot`."""
         now = self.clock()
-        idle = now - self._active
+        idle = now - self._presenter.active
         component = type(self.component)
+        publication = self._presenter.publication
         handle_expires_in = None
-        handle = self._publication.first.handle
+        handle = publication.first.handle
         if handle is not None and not handle.permanent and handle.expires_at is not None:
-            handle_expires_in = max(0.0, (handle.expires_at - self._wall_clock()).total_seconds())
+            handle_expires_in = max(0.0, (handle.expires_at - self._presenter.wall_clock()).total_seconds())
         return MessageRootSnapshot(
             id=self.id,
             component=f"{component.__module__}.{component.__qualname__}",
             address=self.address,
-            generation=self._publication.generation,
-            pending=self._publication.dirty,
+            generation=publication.generation,
+            pending=publication.dirty,
             finished=self.finished,
             age=now - self._born,
             idle=idle,
             expires_in=None if self.timeout is None else max(0.0, self.timeout - idle),
-            lifecycle=self._publication.status,
+            lifecycle=publication.status,
             handle_expires_in=handle_expires_in,
             access=self.access,
-            handler_keys=tuple(sorted(self._publication.handlers)),
-            suppressed=self._publication.suppressed,
+            handler_keys=tuple(sorted(publication.handlers)),
+            suppressed=publication.suppressed,
             render_cache=self.render_cache.snapshot(),
-            scene=None if self._publication.plan is None else self._publication.plan.scene,
-            report=None if self._publication.plan is None else self._publication.plan.report,
-            metrics=None if self._publication.plan is None else self._publication.plan.metrics,
+            scene=None if publication.plan is None else publication.plan.scene,
+            report=None if publication.plan is None else publication.plan.report,
+            metrics=None if publication.plan is None else publication.plan.metrics,
         )
-
-    def _remaining_timeout(self) -> float | None:
-        if self.timeout is None:
-            return None
-        return max(0.0, self.timeout - (self.clock() - self._active))
-
-    def _wall_clock(self) -> datetime:
-        """The scheduler's clock, which tests drive to reach expiry deterministically."""
-        return datetime.now(UTC) if self.scheduler is None else self.scheduler.clock()
-
-    def _queue_expiry_arm(self, handle: deliver.EditHandle) -> None:
-        """Retain the handle identity a scheduler wants rechecked under the render lock."""
-        self._expiry_arm_requested = handle
-
-    def _should_arm_expiry(self, handle: deliver.EditHandle, now: datetime) -> bool:
-        """Whether current delivery and timeout facts permit this handle's policy UI."""
-        policy = self.expiry
-        if (
-            policy is None
-            or self.finished
-            or self._publication.status is not MessageRootStatus.ACTIVE
-            or self._publication.plan is None
-            or handle is not self._publication.first.handle
-            or handle.permanent
-            or handle.expires_at is None
-            or (isinstance(policy, RenewEphemeral) and self._ephemeral is not True)
-        ):
-            return False
-        remaining = (handle.expires_at - now).total_seconds()
-        timeout = self._remaining_timeout()
-        return remaining <= policy.warning and (timeout is None or timeout > remaining)
-
-    async def _apply_expiry_arm(self, profile: OperationRecorder) -> PresentationStatus | None:
-        """Apply queued policy UI, returning a status when renewal consumed the refresh."""
-        requested = self._expiry_arm_requested
-        self._expiry_arm_requested = None
-        if requested is None:
-            return None
-        now = self._wall_clock()
-        if not self._should_arm_expiry(requested, now) or requested.expired():
-            return None
-        if isinstance(self.expiry, RenewEphemeral):
-            candidate = self._draw(self._plan_renewal(), profile=profile)
-            presented = await self._present(candidate, files=False, profile=profile)
-            if presented.status is PresentationStatus.ABANDONED:
-                logger.debug("mount %s could not arm renewal before its edit handle expired", self.id)
-            return presented.status
-        self.status = self.chrome.updates_paused
-        self.invalidate()
-        return None
-
-    def _note_address(self, message: discord.Message | None) -> None:
-        """Remember where this mount's first message is, the first time Discord says.
-
-        Coordinates never change for a given mount, so this is set once and kept. It reads
-        only what a `Message` already carries, and a `None` from an interaction that has no
-        message simply leaves the mount unlocated.
-        """
-        if message is None or self.address is not None:
-            return
-        self._publication.first.message_id = message.id
-        self.address = MessageAddress(
-            message_id=message.id,
-            channel_id=message.channel.id,
-            guild_id=None if message.guild is None else message.guild.id,
-            jump_url=message.jump_url,
-            ephemeral=bool(message.flags.ephemeral),
-        )
-
-    # --- Rendering ---------------------------------------------------------------------
-
-    def _stage_view(self, *, disabled: bool = False) -> AnyMountedView:
-        """Stage a render of the component's current state into a fresh view, committing none of it.
-
-        Private, because a staged generation is not the mount's state: nothing here moves
-        handlers, lifecycle hooks, page positions or the live generation, so handing one to a
-        send path shows Discord a generation the mount does not own. Delivery goes through
-        :meth:`send` or :meth:`refresh`, which stage their own render and commit it; a view
-        staged here and never delivered is superseded by the next one.
-        """
-        self._publication.supersede()
-        return self._stage(disabled=disabled).views[0]
-
-    def _stage(self, *, disabled: bool = False) -> _Candidate[RenderTargetT]:
-        """Render and draw one candidate generation, publishing none of it.
-
-        Runs no `on_load`, because it cannot: the paths that can await one stage through
-        :meth:`_stage_loaded`, and the terminal and stage-only paths deliberately do not.
-        """
-        if self._publication.pending is not None:
-            message = "a delivery candidate is already staged"
-            raise RuntimeError(message)
-        render = self.runtime.prepare(terminal=self.finished)
-        try:
-            candidate = self._draw(self._plan_tree(render), disabled=disabled)
-        except BaseException:
-            self.runtime.discard(render)
-            raise
-        self._publication.stage_only(candidate)
-        return candidate
-
-    def _document_for(self, tree: ComponentTree[RenderTargetT, Any]) -> Document[RenderTargetT, Any]:
-        """Build the authored document once for an identical runtime tree and status."""
-        if tree is self._document_tree and self.status == self._document_status and self._document is not None:
-            return self._document
-        nodes = tree.nodes if self.status is None else (*tree.nodes, Status(self.status))
-        document = Document(nodes, tree.assets, tree.document_key)
-        self._document_tree = tree
-        self._document_status = self.status
-        self._document = document
-        return document
-
-    def _plan_environment(self) -> _PlanEnvironment:
-        return _PlanEnvironment(
-            self.target,
-            self._chrome,
-            self.localization,
-            self.palette,
-            self.strict,
-            self.nav,
-            self.status,
-            self.presentation.revision,
-        )
-
-    def _plan_tree(
-        self, render: RenderCandidate[RenderTargetT], profile: OperationRecorder = NOOP_OPERATION
-    ) -> _PlannedRender[RenderTargetT]:
-        """Plan one complete component tree without constructing Discord objects."""
-        tree = render.tree
-        frontend = self.target.adapter.frontend or self.target.adapter.name
-        for component in tree.components.values():
-            if component.event_frontend is not None and component.event_frontend != frontend:
-                message = f"{type(component).__name__} requires frontend {component.event_frontend!r}, got {frontend!r}"
-                raise TypeError(message)
-        later: tuple[PlanResult, ...] = ()
-        anchors: tuple[str | None, ...] = ()
-        with profile.span("planner") as planner_span:
-            try:
-                if self.max_messages > 1:
-                    spread = plan_spread(
-                        self._document_for(tree),
-                        PlanRequest(
-                            target=self.target,
-                            chrome=self._chrome,
-                            localization=self.localization,
-                            palette=self.palette,
-                            strict=self.strict,
-                            nav=self.nav,
-                            session=self.presentation,
-                        ),
-                        max_messages=self.max_messages,
-                        retained=self._publication.anchors,
-                        cache=self._publication.plans.hints,
-                        snapshot=self._publication.plans.exact,
-                    )
-                    result, *rest = spread.messages
-                    later, anchors = tuple(rest), spread.anchors
-                    session_updates = (
-                        *(update for message in spread.messages for update in message.session_updates),
-                        *spread.session_updates,
-                    )
-                else:
-                    result = plan_document(
-                        self._document_for(tree),
-                        target=self.target,
-                        chrome=self._chrome,
-                        localization=self.localization,
-                        palette=self.palette,
-                        strict=self.strict,
-                        nav=self.nav,
-                        session=self.presentation,
-                        cache=self._publication.plans.hints,
-                        snapshot=self._publication.plans.exact,
-                    )
-                    session_updates = result.session_updates
-            except (UnsolvableLayoutError, LayoutSearchExhaustedError) as error:
-                error.context["screen"] = f"{type(self.component).__module__}.{type(self.component).__qualname__}"
-                raise
-            planner_span.set_attribute("cache_hit", result.metrics.cache_hit)
-            planner_span.set_attribute("reuse", result.metrics.reuse.value)
-            planner_span.set_attribute("target_evaluations", result.metrics.target_evaluations)
-            planner_span.set_attribute("work_used", result.metrics.work_used)
-            planner_span.set_attribute("generated_states", result.metrics.generated_states)
-        profile.increment("planner.calls")
-        profile.increment("planner.cache_hits", int(result.metrics.cache_hit))
-        profile.increment("planner.target_evaluations", result.metrics.target_evaluations)
-        profile.increment("planner.work_used", result.metrics.work_used)
-        profile.increment("planner.generated_states", result.metrics.generated_states)
-        # Adaptation events record ordinary layout choices, such as showing actions as buttons.
-        # Only lost content or a warning is worth logging.
-        degraded = tuple(
-            event
-            for message in (result, *later)
-            for event in message.report.events
-            if event.severity != PlanSeverity.ADAPTATION
-        )
-        if degraded:
-            logger.warning("layout degraded: %s", "; ".join(event.message for event in degraded))
-        messages = tuple(_MessagePlan.from_plan(message) for message in (result, *later))
-        return _PlannedRender(
-            messages,
-            render,
-            {key: binding for message in messages for key, binding in message.bindings.items()},
-            {key: binding for message in messages for key, binding in message.plan.form_bindings.items()},
-            session_updates,
-            anchors,
-        )
-
-    def _draw(
-        self,
-        planned: _PlannedRender[RenderTargetT],
-        *,
-        disabled: bool = False,
-        profile: OperationRecorder = NOOP_OPERATION,
-    ) -> _Candidate[RenderTargetT]:
-        """Draw every planned message into a candidate generation."""
-        generation = self._publication.issue_generation()
-        wiring = _Wiring(self, generation)
-        drawn: list[_DrawnMessage] = []
-        with ExitStack() as cleanup:
-            before = self.render_cache.snapshot()
-            with profile.span("renderer") as renderer_span:
-                for index, message in enumerate(planned.messages):
-                    # Only the first message's view owns the root's idle timer.
-                    timeout = self._remaining_timeout() if index == 0 else None
-                    presentation = self._renderer(timeout).draw(message.plan.scene, plan=message.plan, wire=wiring)
-                    rendered = RenderedMessage(presentation, message.plan)
-                    view = rendered.payload.view
-                    if not isinstance(view, MountedView | ClassicMountedView):
-                        error = "mounted Discord renderer returned the wrong view type"
-                        raise TypeError(error)
-                    cleanup.callback(view.stop)
-                    if disabled:
-                        _disable_all(view)
-                    drawn.append(_DrawnMessage(message, view, rendered))
-                hit = self.render_cache.snapshot().hits > before.hits
-                renderer_span.set_attribute("program_cache_hit", hit)
-            profile.increment("renderer.program_hits", int(hit))
-            profile.increment("renderer.program_misses", int(not hit))
-            if wiring.keys != planned.handlers.keys() or drawn[0].rendered.assets != planned.assets:
-                message = "Discord drawing changed the planned action or attachment shape"
-                raise LayoutInvariantError(message)
-            cleanup.pop_all()
-        return _Candidate(planned, tuple(drawn), generation)
-
-    def _preflight(
-        self,
-        render: RenderCandidate[RenderTargetT],
-        *,
-        profile: OperationRecorder = NOOP_OPERATION,
-    ) -> _Candidate[RenderTargetT]:
-        """Plan first, returning an undrawn candidate only when the live messages already show it."""
-        reused = self._publication.reuse_adopted(render)
-        if reused is not None:
-            profile.increment("planner.owner_hits")
-            return _Candidate(reused)
-        planned = self._plan_tree(render, profile)
-        if self._publication.same_as_live(planned):
-            return _Candidate(planned)
-        return self._draw(planned, profile=profile)
-
-    def _plan_renewal(self) -> _PlannedRender[RenderTargetT]:
-        """Plan the compact framework-owned renewal screen without rendering the component.
-
-        Its one button carries a `_RenewalBinding`, which dispatch recognizes and never runs.
-        """
-        policy = self.expiry
-        if not isinstance(policy, RenewEphemeral):
-            message = "a renewal screen requires RenewEphemeral policy"
-            raise TypeError(message)
-
-        async def renew_marker(event: PressEvent) -> None:
-            return None
-
-        label = self.chrome.continue_session if policy.label is None else self._chrome_text(policy.label)
-        document = Document(
-            (
-                Status(self.chrome.session_expiring),
-                Row((Button(label, renew_marker, "__squid_continue_session"),)),
-            )
-        )
-        plan = plan_document(
-            document,
-            target=self.target,
-            chrome=self._chrome,
-            localization=self.localization,
-            palette=self.palette,
-            strict=self.strict,
-            nav=lambda state: (),
-            session=self.presentation,
-            cache=self._publication.plans.hints,
-            snapshot=self._publication.plans.exact,
-        )
-        message = _MessagePlan.from_plan(plan)
-        bindings: dict[str, ActionBinding] = {
-            key: _RenewalBinding(key, binding.handler, binding.mode, binding.routes, binding.guard, binding.busy)
-            for key, binding in message.bindings.items()
-        }
-        return _PlannedRender((replace(message, bindings=bindings),), None, bindings)
-
-    @contextmanager
-    def _action_transaction(self, mode: ActionMode, context: TransactionContext) -> Iterator[Transaction]:
-        """Run a handler and preserve application commits even for unrendered writes."""
-        if mode is ActionMode.PARALLEL_READ:
-            with readonly_transaction(transaction_context=context) as tx:
-                yield tx
-            return
-        with transaction(transaction_context=context) as tx:
-            tx.after_commit(self._note_action_commit, key=self)
-            yield tx
-
-    def _note_action_commit(self, commit: TransactionCommit) -> None:
-        # Direct subscriptions already invalidate every affected render cache. A write to
-        # unrendered state still needs application commit hooks, including persistence,
-        # even when the existing tree and visible generation can be reused.
-        if commit.patches:
-            self._publication.mark_behind()
-
-    def _renderer(self, timeout: float | None) -> MountedRenderer[Any]:
-        return self._binding.renderer(self, timeout)
-
-    def _chrome_text(self, text: TextLike) -> str:
-        return resolve_text(text, self.localization).content
-
-    async def _repaint(
-        self,
-        busy_key: str | None,
-        pending: str | None,
-        *,
-        through: deliver.EditHandle | None,
-        source: int,
-    ) -> deliver.EditHandle | None:
-        """Draw the first message's confirmed scene with its existing control IDs.
-
-        A busy paint applies `pending` to the pressed button and disables all controls.
-        The restore draws the original controls. Both use the confirmed scene because
-        the handler may still have a transaction open. `source` is the message `through`
-        addresses.
-        """
-        async with self._rendering():
-            if self.finished:
-                return None
-            plan = self._publication.repaint_plan()
-            if plan is None:
-                return None
-            if through is not None and source != 0:
-                # The press came from a later message. Painting the first message's scene
-                # through its handle would put that scene on the wrong message.
-                return None
-            busy = busy_key is not None
-            relabel = (busy_key, pending) if busy_key is not None and pending is not None else None
-            wiring = _Wiring(self, self._publication.generation, relabel)
-            # No timeout on the paint: the committed view still owns the mount's idle timer,
-            # and a second one would race it. For the same reason the paint is never
-            # `stop()`ed -- it shares the committed generation's custom ids, so unregistering
-            # it would take the live controls' dispatch entries with it.
-            presentation = self._renderer(None).draw(plan.scene, plan=plan, wire=wiring)
-            if busy and presentation.view is not None:
-                _disable_all(presentation.view)
-            return await self._publication.first.write(presentation, keep_attachments=True, through=through)
 
     def _note_render_commit(self) -> None:
         if not self.runtime.dirty:
@@ -1045,18 +493,13 @@ class MessageRoot[
     def presentation(self, value: PresentationState) -> None:
         self.runtime.presentation = value
 
-    def _mark_dirty(self) -> None:
-        self._publication.mark_dirty()
-        if self._settlement_wake is not None:
-            self._settlement_wake.set()
-
     def invalidate(self) -> None:
         self.runtime.invalidate()
 
     def localize(self, localization: Localization) -> None:
         """Change the locale used by the next render of this live message root."""
         self.localization = localization
-        self.chrome = localize_chrome(self._chrome, localization)
+        self.chrome = localize_chrome(self.config.chrome, localization)
         self.runtime.set_context(CHROME_CONTEXT, self.chrome)
         self.runtime.set_context(LOCALIZATION_CONTEXT, localization)
         self.invalidate()
@@ -1079,208 +522,13 @@ class MessageRoot[
     def attachment_files(self) -> list[discord.File]:
         """Materialize a fresh Discord file set from the current declarative assets.
 
-        A staged render's assets win, so files fetched alongside a `_stage_view()` belong to
+        A staged render's assets win, so files fetched alongside a staged view belong to
         that render rather than to the generation it will replace.
         """
-        return files_for(
-            self._publication.pending.assets if self._publication.pending is not None else self._publication.assets
-        )
+        publication = self._presenter.publication
+        return files_for(publication.pending.assets if publication.pending is not None else publication.assets)
 
-    # --- Loading -----------------------------------------------------------------------
-
-    # Bind the target through self: Pyrefly otherwise substitutes the class default when
-    # comparing these overloads with their implementation.
-    async def _stage_loaded(
-        self,
-        *,
-        disabled: bool = False,
-        profile: OperationRecorder = NOOP_OPERATION,
-        preflight: bool = False,
-        reuse_committed: bool = False,
-    ) -> _Candidate[RenderTargetT]:
-        """Load the component tree, then plan and draw a candidate.
-
-        With `preflight`, a candidate whose plan the live messages already show comes back
-        undrawn. Atomic resources settle before drawing, so their pending state never becomes
-        a visible candidate. Explicit resources instead show a pending state and settle after
-        delivery. No candidate is committed here.
-        """
-        # Error routing downstream of a mount is isinstance-based, so a lone load failure
-        # must escape the preparation task group as itself.
-        with _unwrapped():
-            render = await self.runtime.load(reuse_committed=reuse_committed, profile=profile)
-        try:
-            if preflight and not disabled:
-                with profile.span("preflight"):
-                    return self._preflight(render, profile=profile)
-            with profile.span("draw"):
-                return self._draw(self._plan_tree(render, profile), disabled=disabled, profile=profile)
-        except BaseException:
-            if not render.settled:
-                self.runtime.discard(render)
-            raise
-
-    async def _settle_visible(
-        self,
-        committed: _Candidate[RenderTargetT],
-        *,
-        through: deliver.EditHandle | None = None,
-        source: int = 0,
-        profile: OperationRecorder = NOOP_OPERATION,
-    ) -> None:
-        """Advance explicit async bindings through progress and terminal paints."""
-        if self._publication.status is MessageRootStatus.RENEWAL_ARMED:
-            return
-        candidate = committed
-        for pass_index in range(MAX_LOAD_PASSES):
-            bindings = candidate.tree.pending_bindings(PendingMode.EXPLICIT)
-            if not bindings or self.runtime.dirty:
-                return
-            wake = asyncio.Event()
-            done = asyncio.Event()
-            handle = self._publication.first.handle
-            delivery_open = handle is not None and not handle.expired()
-            if not delivery_open:
-                bindings = tuple(
-                    binding for binding in bindings if async_render_policy(binding).settle_without_delivery
-                )
-                if not bindings:
-                    self._publication.mark_dirty()
-                    return
-
-            async def settle(
-                current_bindings: tuple[AsyncBinding[object], ...] = bindings,
-                current_done: asyncio.Event = done,
-                current_wake: asyncio.Event = wake,
-            ) -> None:
-                token = _SETTLING_ROOT.set(self)
-                try:
-                    await settle_bindings(current_bindings)
-                finally:
-                    _SETTLING_ROOT.reset(token)
-                    current_done.set()
-                    current_wake.set()
-
-            async def reconcile(
-                current_done: asyncio.Event = done,
-                current_wake: asyncio.Event = wake,
-                current_bindings: tuple[AsyncBinding[object], ...] = bindings,
-            ) -> None:
-                nonlocal candidate, delivery_open
-                while True:
-                    await current_wake.wait()
-                    current_wake.clear()
-                    live_progress = any(
-                        async_render_policy(binding).reconcile_while_pending and binding.pending
-                        for binding in current_bindings
-                    )
-                    while delivery_open and self.runtime.dirty and (current_done.is_set() or live_progress):
-                        presented = await self._present_async_update(through=through, source=source, profile=profile)
-                        if presented is None:
-                            delivery_open = False
-                            break
-                        candidate = presented
-                    if current_done.is_set():
-                        return
-
-            self._settlement_wake = wake
-            try:
-                with profile.span("resource_settle.visible", attributes={"count": len(bindings), "pass": pass_index}):
-                    async with anyio.create_task_group() as tasks:
-                        tasks.start_soon(settle)
-                        tasks.start_soon(reconcile)
-            finally:
-                self._settlement_wake = None
-            if not delivery_open:
-                return
-        self._publication.mark_dirty()
-        logger.error(
-            "mount %s: explicit async bindings did not settle in %s passes",
-            self.id,
-            MAX_LOAD_PASSES,
-        )
-
-    async def _present_async_update(
-        self,
-        *,
-        through: deliver.EditHandle | None,
-        source: int,
-        profile: OperationRecorder,
-    ) -> _Candidate[RenderTargetT] | None:
-        """Present the latest coalesced status of async bindings, if it changed the scene."""
-        try:
-            candidate = await self._stage_loaded(profile=profile, preflight=True)
-            presented = await self._present(candidate, through=through, source=source, profile=profile)
-        except Exception:
-            logger.exception("mount %s could not deliver an async binding update", self.id)
-            return None
-        return None if presented.status is PresentationStatus.ABANDONED else candidate
-
-    async def _present(
-        self,
-        candidate: _Candidate[RenderTargetT],
-        *,
-        profile: OperationRecorder,
-        destination: deliver.MessageDestination | None = None,
-        through: deliver.EditHandle | None = None,
-        source: int = 0,
-        interaction: discord.Interaction | None = None,
-        files: bool = True,
-        everything: bool = False,
-        commit: bool = True,
-    ) -> _Presentation:
-        """Show a candidate on Discord, then commit it or discard it.
-
-        Every presentation goes through here: a first send through `destination`, redraws
-        through `through` or standing authority, the renewal screen, and the terminal edit,
-        which passes `commit=False` because a finished root adopts nothing. An undrawn
-        candidate needs no write and only commits application state. A destination that
-        abandons, or a write that no authority could make, discards the candidate and
-        reports ABANDONED; any other failure discards it and propagates.
-        """
-        with self._publication.attempt(candidate):
-            if candidate.drawn is None:
-                with profile.span("suppress"):
-                    self._publication.suppress(candidate, profile)
-                return _Presentation(PresentationStatus.UNCHANGED)
-            try:
-                report = await self._deliver(
-                    candidate,
-                    destination=destination,
-                    through=through,
-                    source=source,
-                    interaction=interaction,
-                    files=files,
-                    everything=everything,
-                    profile=profile,
-                )
-            except deliver.DeliveryAbandoned:
-                logger.debug("mount %s was not delivered: the message_destination abandoned it", self.id)
-                report = _DeliveryReport(committable=False, written=frozenset(), interaction_written=False)
-            except Exception:
-                with profile.span("rollback"):
-                    self._publication.discard(candidate)
-                raise
-            if not report.committable:
-                with profile.span("rollback"):
-                    self._publication.discard(candidate)
-                return _Presentation(PresentationStatus.ABANDONED)
-            if commit:
-                with profile.span("commit"):
-                    self._publication.commit(candidate, report)
-            return _Presentation(PresentationStatus.WRITTEN, report.interaction_written, report.sent)
-
-    async def _restore(
-        self, through: deliver.EditHandle, *, source: int = 0, profile: OperationRecorder = NOOP_OPERATION
-    ) -> _Presentation:
-        """Replace the renewal screen with the application's latest render through fresh authority."""
-        candidate = await self._stage_loaded(profile=profile)
-        presented = await self._present(candidate, through=through, source=source, profile=profile)
-        if presented.status is PresentationStatus.WRITTEN:
-            await self._settle_visible(candidate, through=through, source=source, profile=profile)
-        return presented
-
-    # --- Lifecycle ---------------------------------------------------------------------
+    # --- Delivery and dispatch -------------------------------------------------------
 
     async def send(self, message_destination: deliver.MessageDestination) -> deliver.SendResult:
         """Stage and deliver a render, then commit its handlers and visible generation.
@@ -1293,181 +541,33 @@ class MessageRoot[
         A Delivered result can have no edit handle. Explicit resources may continue settling
         after the initial commit, and later settlement errors can occur after delivery.
         """
+        presenter = self._presenter
         component = type(self.component)
         name = f"{component.__module__}.{component.__qualname__}"
         with self.profiler.operation(OperationKind.SEND, name=name, attributes={"message_root_id": self.id}) as profile:
-            async with self._rendering(profile):
+            async with presenter.rendering(profile):
                 if self.finished:
                     profile.set_result(TraceResult(TraceStatus.ABANDONED, presentation=PresentationStatus.ABANDONED))
                     return deliver.Abandoned()
-                # A render staged by `_stage_view` and never delivered is superseded, not delivered.
-                if self._publication.pending is not None:
+                # A render staged for a test and never delivered is superseded, not delivered.
+                if presenter.publication.pending is not None:
                     with profile.span("supersede"):
-                        self._publication.supersede()
+                        presenter.publication.supersede()
                 # Component on_load and atomic resources settle first. Visible resources
                 # deliberately make this the pending paint and settle after it commits.
-                candidate = await self._stage_loaded(profile=profile)
+                candidate = await presenter.stage_loaded(profile=profile)
                 # The idle timeout counts from delivery, and the commit gives the view its timeout.
-                self._active = self.clock()
-                presented = await self._present(candidate, destination=message_destination, profile=profile)
+                presenter.touch()
+                presented = await presenter.present(candidate, destination=message_destination, profile=profile)
                 if presented.sent is None:
                     profile.set_result(TraceResult(TraceStatus.ABANDONED, presentation=PresentationStatus.ABANDONED))
                     return deliver.Abandoned()
                 if self._unwatch_expiry is None and self.scheduler is not None:
                     self._unwatch_expiry = self.scheduler.watch(self)
-                await self._settle_visible(candidate, profile=profile)
+                await presenter.settle_visible(candidate, profile=profile)
                 profile.set_result(TraceResult(TraceStatus.COMPLETED, presentation=PresentationStatus.WRITTEN))
                 settled = all(not binding.pending for binding in candidate.tree.async_bindings)
                 return deliver.Delivered(presented.sent, settled=settled)
-
-    async def _deliver(
-        self,
-        candidate: _Candidate[RenderTargetT],
-        *,
-        destination: deliver.MessageDestination | None,
-        through: deliver.EditHandle | None,
-        source: int,
-        interaction: discord.Interaction | None,
-        files: bool,
-        everything: bool,
-        profile: OperationRecorder,
-    ) -> _DeliveryReport:
-        """Write a drawn candidate's messages, and report which were written or missed.
-
-        A first send writes message 0 through `destination`; later writes use `through`,
-        which addresses message `source`, before the message's standing authority.
-        `files=False` leaves the messages' attachments alone: a terminal disable-edit changes
-        only the controls, and an empty asset set would otherwise strip them.
-
-        A single message is committable only if it was written. A spread is committable
-        even when no message could be reached: the commit then records each missed message
-        as stale. Rolling back instead would leave the reachable messages unable to act,
-        because every later press would find the root behind its state and only try the
-        same repaint again. `everything` writes every message regardless, for the terminal
-        edit whose disabled controls look like the live scene.
-
-        An interrupted attempt records completed writes and marks the in-flight write
-        uncertain so publication can repair affected messages.
-        """
-        drawn = candidate.drawn
-        assert drawn is not None
-        publication = self._publication
-        keep_attachments = not files
-        with publication.delivery(candidate) as attempt:
-            if destination is not None:
-                destination_type = f"{type(destination).__module__}.{type(destination).__qualname__}"
-                with profile.span("discord_write", attributes={"message_destination": destination_type}):
-                    sent = await destination(drawn[0].payload)
-                publication.first.take(sent)
-                publication.follow_up = sent.follow_up
-                self._ephemeral = sent.ephemeral
-                self._note_address(sent.message)
-                attempt.written.add(0)
-                await self._send_unsent(candidate, attempt, interaction=None)
-                return _DeliveryReport(
-                    committable=True,
-                    written=frozenset(attempt.written),
-                    interaction_written=False,
-                    missed=frozenset(range(len(drawn))) - attempt.written,
-                    sent=sent,
-                )
-            if not publication.needs_spread_delivery(candidate, max_messages=self.max_messages):
-                attempt.writing = 0
-                handle = await publication.first.write(
-                    drawn[0].payload, keep_attachments=keep_attachments, through=through, profile=profile
-                )
-                attempt.completed(written=handle is not None)
-                return _DeliveryReport(
-                    committable=handle is not None,
-                    written=frozenset(attempt.written),
-                    interaction_written=handle is not None and handle is through,
-                )
-            # The message `through` addresses is written first, so the press is answered
-            # before the slower edits. New messages are sent last: a follow-up needs the
-            # interaction to have been answered, and is acknowledged here when no write did so.
-            needed = (True,) * len(drawn) if everything else publication.needs_write(candidate)
-            answered = False
-            for index in sorted(range(len(needed)), key=lambda index: index != source):
-                if not needed[index] or index >= len(publication.messages) or not publication.messages[index].sent:
-                    continue
-                own = through if index == source else None
-                if own is None and interaction is not None:
-                    # A different message's webhook edit cannot answer this click. Do not
-                    # leave its acknowledgement waiting for that network request to finish.
-                    await self._acknowledge(interaction)
-                attempt.writing = index
-                handle = await publication.messages[index].write(
-                    drawn[index].payload, keep_attachments=keep_attachments, through=own, profile=profile
-                )
-                attempt.completed(written=handle is not None)
-                answered = answered or (handle is not None and handle is through)
-            await self._send_unsent(candidate, attempt, interaction=interaction)
-            await publication.trim(len(drawn))
-            return _DeliveryReport(
-                committable=True,
-                written=frozenset(attempt.written),
-                interaction_written=answered,
-                missed=frozenset(
-                    index for index, required in enumerate(needed) if required and index not in attempt.written
-                ),
-            )
-
-    async def _send_unsent(
-        self,
-        candidate: _Candidate[RenderTargetT],
-        attempt: _DeliveryAttempt,
-        *,
-        interaction: discord.Interaction | None,
-    ) -> None:
-        """Send the candidate's messages that Discord does not have yet, in reading order.
-
-        A message that cannot be sent now is sent by the next press, and later messages wait
-        for it so they keep their order.
-        """
-        drawn = candidate.drawn
-        assert drawn is not None
-        publication = self._publication
-        start = next((index for index, message in enumerate(publication.messages) if not message.sent), None)
-        for index in range(len(publication.messages) if start is None else max(start, 1), len(drawn)):
-            destination = publication.follow_up
-            if interaction is not None and not interaction.is_expired():
-                if not interaction.response.is_done():
-                    await self._acknowledge(interaction)
-                destination = deliver.respond_to(interaction, ephemeral=bool(self._ephemeral), wait=True)
-            attempt.writing = index
-            written = await publication.create(index, drawn[index].payload, destination)
-            attempt.completed(written=written)
-            if not written:
-                break
-
-    def _source(self, interaction: discord.Interaction, *, resumed: bool) -> deliver.EditHandle | None:
-        """The handle a dispatch may write this mount's message through, if any.
-
-        A resumed press has none. Its interaction came from the panel but has already spent
-        its response on the question, so `handle_from` refuses it anyway -- this states the
-        rule as the mount's own rather than leaving it to what the presenter happened to do
-        with the interaction.
-        """
-        return None if resumed else deliver.handle_from(interaction)
-
-    def _renew(self, interaction: discord.Interaction, *, resumed: bool = False) -> None:
-        """Trade up to the credentials this click carries, for the message it came from.
-
-        The bot's own never expire, so a message holding them keeps them. Anything else is
-        worth replacing: each interaction resets the clock, so a mount in use stays writable
-        even when its message was only ever writable through the interaction that sent it.
-
-        A resumed press trades nothing: taking the handle would re-address the mount to
-        wherever the question was answered, permanently, and outlive the press that did it.
-        """
-        fresher = self._source(interaction, resumed=resumed)
-        if fresher is not None:
-            self._publication.messages[self._message_index(interaction)].renew(fresher)
-
-    def _message_index(self, interaction: discord.Interaction) -> int:
-        """Which of this root's messages a press came from; 0 is the first."""
-        message = interaction.message
-        return self._publication.index_of(None if message is None else message.id)
 
     async def dispatch(
         self,
@@ -1480,201 +580,28 @@ class MessageRoot[
     ) -> None:
         """The funnel: finished check -> access policy -> guard -> handler -> flush.
 
-        `resumed` says an approved challenge started this press. Approval re-enters here
-        rather than resuming mid-funnel on purpose: the actor may have lost access and the
-        panel may have re-rendered while the dialog was open, so every stage runs again
-        against current truth.
+        `resumed` says an approved challenge started this press, which then re-enters here
+        from the top so every stage runs again against current truth.
         """
-        kind = InteractionKind.PRESS if values is None else InteractionKind.SELECTION
-        message_index = self._message_index(interaction)
-        unknown_source = (
-            self.max_messages > 1
-            and generation is not None
-            and not resumed
-            and message_index == 0
-            and interaction.message is not None
-            and self._publication.first.message_id not in {None, interaction.message.id}
-        )
         self._report_missed_redraw("pressed")
-        with (
-            localization_scope(self.localization),
-            self.profiler.operation(
-                OperationKind.DISPATCH,
-                name=key,
-                attributes={
-                    "kind": kind.value,
-                    "message_root_id": self.id,
-                    "resumed": resumed,
-                    "actor": interaction.user.id,
-                },
-            ) as operation,
-        ):
-            profile = _DispatchProfile(
-                operation,
-                interaction,
-                GenerationDecision(generation, self._publication.message_generation(message_index)),
-                operation.start_span("acknowledgement"),
-                resumed=resumed,
-            )
-            try:
-                if not await self._begin_dispatch(interaction, profile):
-                    return
-                disposition = self._publication.check_control_source(
-                    None if unknown_source else message_index, generation
-                )
-                if disposition is not _ControlDisposition.RUN:
-                    await self._reject_control(interaction, profile, disposition)
-                    return
-                with operation.span("binding"):
-                    binding = self._publication.handlers.get(key)
-                if binding is None:
-                    # A click raced a re-render that removed the control; acknowledge and move on.
-                    profile.presentation = await self.refresh(interaction, profile=profile)
-                    profile.finish(DispatchDisposition.MISSING)
-                    return
-                if isinstance(binding, _RenewalBinding):
-                    await self._dispatch_renewal(binding, interaction, generation, profile)
-                    return
-                if isinstance(values, list):
-                    with operation.span("selection"):
-                        binding = binding.routed(tuple(values))
-                    if binding is None:
-                        await self._acknowledge(interaction, profile=profile, source="invalid_selection")
-                        profile.presentation = PresentationStatus.ACKNOWLEDGED
-                        profile.finish(DispatchDisposition.INVALID_SELECTION)
-                        return
-                    key = binding.key
-
-                async def invoke(
-                    current: ActionBinding, rebased: bool, active_generation: int, release: Callable[[], None]
-                ) -> None:
-                    await self._invoke(
-                        current,
-                        key,
-                        interaction,
-                        values,
-                        generation,
-                        active_generation,
-                        rebased,
-                        profile,
-                        release,
-                    )
-
-                await self._dispatch_binding(
-                    binding,
-                    key,
-                    interaction,
-                    generation,
-                    invoke,
-                    profile,
-                    control_message=message_index,
-                    values=values,
-                    rebase=lambda: self._publication.handlers.get(key),
-                )
-            except anyio.get_cancelled_exc_class():
-                profile.action = ActionStatus.CANCELLED
-                profile.finish(DispatchDisposition.CANCELLED)
-                raise
-            except Exception as error:
-                if isinstance(error, UnsolvableLayoutError | LayoutSearchExhaustedError):
-                    error.context["action"] = key
-                profile.presentation = PresentationStatus.FAILED
-                profile.finish(DispatchDisposition.DELIVERY_FAILED, error)
-                raise
+        await _PressDispatch(
+            self, self._presenter, self._actions, interaction, key, generation, selection=values, resumed=resumed
+        )()
 
     async def _dispatch_screen_result(
         self, interaction: discord.Interaction, callback: Callable[[ActionEvent[Request[Any]]], Awaitable[None]]
     ) -> bool:
         """Dispatch a child result as a fresh serialized action on this parent.
 
-        The completing child's interaction identifies the actor and supplies reply authority;
-        it never supplies an edit handle for the parent's message. Call after the child's
-        transaction and action lock end. False means the callback did not commit successfully.
+        Call after the child's transaction and action lock end. False means the callback
+        did not commit successfully.
         """
         if current_transaction() is not None:
             message = "screen results must run after the child action commits"
             raise RuntimeError(message)
-        key = "screen:result"
-        completed = False
-
-        async def accept(event: ActionEvent) -> None:
-            nonlocal completed
-            # The Discord event resolver supplies a parent-scoped Request; the generic
-            # dispatch machinery erases invocation contexts to support other bindings.
-            await callback(cast(ActionEvent[Any], event))
-            if self.finished:
-                message = "parent screen closed before accepting its child result"
-                raise RuntimeError(message)
-            completed = True
-
-        binding = ActionBinding(key, accept)
-        with (
-            localization_scope(self.localization),
-            self.profiler.operation(OperationKind.DISPATCH, name=key) as operation,
-        ):
-            profile = _DispatchProfile(
-                operation,
-                interaction,
-                GenerationDecision(None, self._publication.generation),
-                operation.start_span("acknowledgement"),
-                resumed=True,
-            )
-
-            async def invoke(
-                current: ActionBinding, rebased: bool, generation: int, release: Callable[[], None]
-            ) -> None:
-                # Access and shutdown are checked after acquiring the parent's lock: either
-                # can change while another action holds it.
-                if await self._begin_dispatch(interaction, profile):
-                    await self._invoke(current, key, interaction, None, None, generation, rebased, profile, release)
-
-            await self._dispatch_binding(binding, key, interaction, None, invoke, profile)
-            return completed and profile.action is ActionStatus.HANDLED
-
-    async def _dispatch_renewal(
-        self,
-        binding: _RenewalBinding,
-        interaction: discord.Interaction,
-        generation: int | None,
-        profile: _DispatchProfile,
-    ) -> None:
-        """Restore the latest application tree through a renewal click's fresh authority."""
-        source = deliver.handle_from(interaction)
-        acknowledge = False
-        failure: Exception | None = None
-        async with self._rendering(profile.operation):
-            if (
-                source is None
-                or source.expired()
-                or self.finished
-                or not self._publication.can_renew(binding, generation)
-            ):
-                acknowledge = True
-            else:
-                # Adopt before staging or responding. A failed restore remains armed but now
-                # has the authority needed for another attempt.
-                self._publication.first.renew(source)
-                try:
-                    presented = await self._restore(source, profile=profile.operation)
-                except Exception as error:
-                    failure = error
-                else:
-                    if presented.status is PresentationStatus.WRITTEN:
-                        profile.presentation = PresentationStatus.WRITTEN
-                        if presented.interaction_written:
-                            profile.acknowledge("interaction_write")
-                    acknowledge = not presented.interaction_written
-        if failure is not None:
-            profile.presentation = PresentationStatus.FAILED
-            await self.handle_error(interaction, failure, "renewal")
-            profile.acknowledge("error_hook")
-            profile.finish(DispatchDisposition.ACTION_FAILED, failure)
-            return
-        if acknowledge:
-            await self._acknowledge(interaction, profile=profile, source="renewal")
-            if profile.presentation is PresentationStatus.NOT_REQUIRED:
-                profile.presentation = PresentationStatus.ACKNOWLEDGED
-        profile.finish(DispatchDisposition.COMPLETED)
+        dispatch = _ScreenResultDispatch(self, self._presenter, self._actions, interaction, callback)
+        await dispatch()
+        return dispatch.accepted and dispatch.profile.action is ActionStatus.HANDLED
 
     async def dispatch_submit(
         self,
@@ -1700,836 +627,8 @@ class MessageRoot[
         discarding a filled-in form is the worse of the two surprises. Supplying `unavailable`
         instead rejects a rebased submission whose current binding is missing or incompatible.
         """
-        with (
-            localization_scope(self.localization),
-            self.profiler.operation(
-                OperationKind.DISPATCH,
-                name=key,
-                attributes={
-                    "kind": InteractionKind.SUBMIT.value,
-                    "message_root_id": self.id,
-                    "actor": interaction.user.id,
-                },
-            ) as operation,
-        ):
-            profile = _DispatchProfile(
-                operation,
-                interaction,
-                GenerationDecision(generation, self._publication.generation),
-                operation.start_span("acknowledgement"),
-            )
-            try:
-                if not await self._begin_dispatch(interaction, profile):
-                    return
-                binding = _SubmitBinding(
-                    key,
-                    handler,
-                    mode,
-                    label=label,
-                    record=record,
-                    spec=spec,
-                    unavailable=unavailable,
-                )
-                missing = False
-
-                def rebase() -> ActionBinding | None:
-                    nonlocal missing
-                    newest = self._publication.form_bindings.get(key)
-                    missing = newest is None or newest.spec.field_keys != spec.field_keys
-                    if missing:
-                        return binding
-                    assert newest is not None
-                    return _SubmitBinding(
-                        key,
-                        newest.on_submit,
-                        mode,
-                        label=newest.label,
-                        record=newest.record,
-                        spec=newest.spec,
-                        unavailable=newest.unavailable,
-                    )
-
-                async def invoke(
-                    current: ActionBinding, rebased: bool, active_generation: int, release: Callable[[], None]
-                ) -> None:
-                    if missing and unavailable is not None:
-                        await deliver.respond_text(
-                            interaction,
-                            self._chrome_text(unavailable),
-                            ephemeral=True,
-                        )
-                        profile.acknowledge("form_unavailable")
-                        profile.presentation = PresentationStatus.WRITTEN
-                        profile.finish(DispatchDisposition.STALE)
-                        return
-                    resolved = (
-                        current.spec if isinstance(current, _SubmitBinding) and current.spec is not None else spec
-                    )
-                    await self._invoke_submit(
-                        current,
-                        key,
-                        interaction,
-                        resolved,
-                        values,
-                        generation,
-                        active_generation,
-                        rebased,
-                        profile,
-                        release,
-                    )
-
-                await self._dispatch_binding(
-                    binding,
-                    key,
-                    interaction,
-                    generation,
-                    invoke,
-                    profile,
-                    rebase=rebase,
-                )
-            except anyio.get_cancelled_exc_class():
-                profile.action = ActionStatus.CANCELLED
-                profile.finish(DispatchDisposition.CANCELLED)
-                raise
-            except Exception as error:
-                if isinstance(error, UnsolvableLayoutError | LayoutSearchExhaustedError):
-                    error.context["action"] = key
-                profile.presentation = PresentationStatus.FAILED
-                profile.finish(DispatchDisposition.DELIVERY_FAILED, error)
-                raise
-
-    async def _begin_dispatch(self, interaction: discord.Interaction, profile: _DispatchProfile) -> bool:
-        # A mount sent through an unwaited interaction response never saw its own message; the
-        # click is where it finally learns where it lives. A resumed press is not that click:
-        # what it carries is where the question was answered.
-        if not profile.resumed:
-            self._note_address(interaction.message)
-        if self.finished:
-            # A finished mount can still be on screen with live controls: its disable-edit
-            # may have failed, or a replacement may have taken over the session while this
-            # message stayed visible. Say so rather than running a handler against state
-            # nobody will see again.
-            text = resolve_text(self.chrome.session_ended, self.localization).content
-            await deliver.respond_text(interaction, text, ephemeral=True)
-            profile.presentation = PresentationStatus.WRITTEN
-            profile.acknowledge("message_root_finished")
-            profile.finish(DispatchDisposition.MESSAGE_ROOT_FINISHED)
-            return False
-        try:
-            with profile.operation.span(
-                "access",
-                attributes={"policy": f"{type(self.access).__module__}.{type(self.access).__qualname__}"},
-            ):
-                decision = await self.access.check(interaction)
-        except Exception as error:
-            await self.handle_error(interaction, error, "access")
-            profile.acknowledge("error_hook")
-            profile.finish(DispatchDisposition.ACCESS_FAILED, error)
-            return False
-        if isinstance(decision, Denied):
-            reason = self.chrome.not_yours if decision.reason is None else decision.reason
-            text = resolve_text(reason, self.localization).content
-            await deliver.respond_text(interaction, text, ephemeral=True)
-            profile.presentation = PresentationStatus.WRITTEN
-            profile.acknowledge("access_denied")
-            profile.finish(DispatchDisposition.ACCESS_DENIED)
-            return False
-        if not isinstance(decision, Allowed):
-            error = TypeError(f"access policy returned unsupported decision {type(decision).__name__}")
-            await self.handle_error(interaction, error, "access")
-            profile.acknowledge("error_hook")
-            profile.finish(DispatchDisposition.ACCESS_FAILED, error)
-            return False
-        self._active = self.clock()
-        if self._message_index(interaction) and self._publication.view is not None:
-            # discord.py restarts a view's idle timer only for presses on that view, and
-            # the first message's view is the one that times this root out.
-            self._publication.view.timeout = self._remaining_timeout()
-        if self.status is not None:
-            self.status = None
-            self.invalidate()
-        return True
-
-    async def _event_context(self, interaction: discord.Interaction) -> object:
-        try:
-            request = await _resolve_request(interaction, root=cast(MessageRoot, self))
-        except DiscordUIRuntimeMissing:
-            return None
-        if request.root is not self:
-            # A child result uses the current child interaction but the parent's scope.
-            # Keep the interaction's original memoized request bound to the child.
-            return replace(
-                request,
-                root=cast(MessageRoot, self),
-                _scope=request.runtime.scope_of_root(cast(MessageRoot, self)),
-                localization=self.localization,
-            )
-        return request
-
-    async def _event(self, interaction: discord.Interaction, values: _SelectionValues) -> ActionEvent:
-        """The portable event one Discord interaction becomes."""
-        context = await self._event_context(interaction)
-        actor = Actor(str(interaction.user.id), getattr(interaction.user, "display_name", None))
-        responder = ActionResponder(interaction, self, () if not isinstance(values, _EntityValues) else values.resolved)
-        locale = self.localization.locale
-        if values is None:
-            return PressEvent(actor, responder, locale, {"frontend": "discord"}, context=context)
-        if isinstance(values, _EntityValues):
-            return EntitySelectionEvent(actor, responder, locale, {"frontend": "discord"}, values.refs, context=context)
-        return SelectionEvent(actor, responder, locale, {"frontend": "discord"}, tuple(values), context=context)
-
-    async def _admit(
-        self,
-        binding: ActionBinding,
-        key: str,
-        interaction: discord.Interaction,
-        values: _SelectionValues,
-        profile: _DispatchProfile,
-    ) -> bool | Challenge:
-        """Evaluate the action guard before starting the handler transaction.
-
-        Access has already established who may use the panel; the guard decides whether
-        this action may run now, for example after a cooldown or confirmation.
-
-        Allow and denial decisions commit staged guard-ledger changes; challenges discard
-        them and start a fresh dispatch only after approval. A denial sends its private
-        reason without running the handler or committing a new render generation.
-        """
-        guard = binding.guard
-        if guard is None:
-            return True
-        ledger = self.guards.for_action(key).staged()
-        try:
-            with profile.operation.span(
-                "guard",
-                attributes={"guard": f"{type(guard).__module__}.{type(guard).__qualname__}"},
-            ):
-                decision = await guard.admit(await self._event(interaction, values), ledger)
-        except Exception as error:
-            await self.handle_error(interaction, error, f"guard:{key}")
-            profile.acknowledge("error_hook")
-            profile.finish(DispatchDisposition.GUARD_FAILED, error)
-            return False
-        if isinstance(decision, Challenge):
-            return decision
-        ledger.commit()
-        if decision.allowed:
-            return True
-        reason = decision.reason
-        if reason is None:
-            reason = (
-                self.chrome.not_now if decision.retry_after is None else self.chrome.try_again_in(decision.retry_after)
-            )
-        await deliver.respond_text(interaction, self._chrome_text(reason), ephemeral=True)
-        profile.presentation = PresentationStatus.WRITTEN
-        profile.acknowledge("guard_denied")
-        profile.finish(DispatchDisposition.GUARD_DENIED)
-        return False
-
-    async def _present_challenge(
-        self,
-        challenge: Challenge,
-        key: str,
-        interaction: discord.Interaction,
-        values: _SelectionValues,
-        profile: _DispatchProfile,
-    ) -> None:
-        """Put the guard's question to the actor, outside the action lock, and end this press.
-
-        Presenting through the interaction *is* the acknowledgement, which is why nothing may
-        be awaited ahead of it: admission runs before the watchdog starts, so a challenge has
-        the click's own three seconds and no safety net.
-        """
-        presenter = self.challenge
-        if presenter is None:
-            error = LayoutInvariantError(
-                f"the guard on {key!r} challenged this press, but the mount has no challenge presenter"
-            )
-            await self.handle_error(interaction, error, f"guard:{key}")
-            profile.acknowledge("error_hook")
-            profile.finish(DispatchDisposition.GUARD_FAILED, error)
-            return
-        if key in self._publication.form_bindings:
-            # The press that opens a modal cannot be challenged: asking spends the response,
-            # and a resumed press has no fresh interaction to open the modal through.
-            error = LayoutInvariantError(f"a form trigger cannot be challenged, and the guard on {key!r} did")
-            await self.handle_error(interaction, error, f"guard:{key}")
-            profile.acknowledge("error_hook")
-            profile.finish(DispatchDisposition.GUARD_FAILED, error)
-            return
-        actor = str(interaction.user.id)
-
-        async def approve() -> None:
-            await self._approve_challenge(key, interaction, values, actor)
-
-        async def decline() -> None:
-            await self._decline_challenge(challenge, key, interaction)
-
-        request = ChallengeRequest(self, interaction, challenge, key, approve, decline)
-        try:
-            with profile.operation.span("challenge"):
-                await presenter.present(request)
-        except Exception as error:
-            await self.handle_error(interaction, error, f"guard:{key}")
-            profile.acknowledge("error_hook")
-            profile.finish(DispatchDisposition.GUARD_FAILED, error)
-            return
-        profile.presentation = PresentationStatus.WRITTEN
-        profile.acknowledge("challenge_issued")
-        profile.finish(DispatchDisposition.CHALLENGE_ISSUED)
-
-    async def _approve_challenge(
-        self,
-        key: str,
-        interaction: discord.Interaction,
-        values: _SelectionValues,
-        actor: str,
-    ) -> None:
-        """Record one approval and re-enter the funnel from the top.
-
-        `generation=None` on purpose: a dialog outlives renders, and the actor confirmed an
-        intent rather than a pixel. That is the contract `ActionMode.REBASE` already
-        offers, and `EXCLUSIVE` would otherwise reject the press it just asked about.
-        """
-        ledger = self.guards.for_action(key)
-        bucket = approvals(ledger, actor)
-        ledger.write(bucket, ledger.read(bucket, 0) + 1)
-        await self.dispatch(key, interaction, values, generation=None, resumed=True)
-
-    async def _decline_challenge(
-        self,
-        challenge: Challenge,
-        key: str,
-        interaction: discord.Interaction,
-    ) -> None:
-        """Note the refusal, and say so when the challenge asked for wording.
-
-        There is nothing to undo: the press was never admitted and the approval that would
-        have admitted it was never written.
-        """
-        with self.profiler.operation(
-            OperationKind.DISPATCH,
-            name=key,
-            attributes={
-                "kind": InteractionKind.PRESS.value,
-                "message_root_id": self.id,
-                "resumed": True,
-                "actor": interaction.user.id,
-            },
-        ) as operation:
-            if challenge.on_decline is not None:
-                await deliver.respond_text(interaction, self._chrome_text(challenge.on_decline), ephemeral=True)
-            operation.set_result(
-                TraceResult(
-                    TraceStatus.COMPLETED,
-                    None,
-                    DispatchResult(
-                        DispatchDisposition.CHALLENGE_DECLINED,
-                        ActionStatus.NOT_RUN,
-                        PresentationStatus.WRITTEN
-                        if challenge.on_decline is not None
-                        else PresentationStatus.NOT_REQUIRED,
-                        GenerationDecision(None, self._publication.generation),
-                    ),
-                )
-            )
-
-    async def _dispatch_binding(
-        self,
-        binding: ActionBinding,
-        key: str,
-        interaction: discord.Interaction,
-        generation: int | None,
-        invoke: Callable[[ActionBinding, bool, int, Callable[[], None]], Awaitable[None]],
-        profile: _DispatchProfile,
-        *,
-        control_message: int | None = None,
-        values: _SelectionValues = None,
-        rebase: Callable[[], ActionBinding | None] | None = None,
-    ) -> None:
-        locked = False
-
-        def release() -> None:
-            nonlocal locked
-            if locked:
-                locked = False
-                self._action_lock.release()
-
-        if binding.mode not in {ActionMode.IMMEDIATE, ActionMode.PARALLEL_READ}:
-            with profile.operation.span("action_lock"):
-                await self._action_lock.acquire()
-            locked = True
-        try:
-            disposition, decision = self._publication.decide_action(
-                0 if control_message is None else control_message,
-                generation,
-                mode=binding.mode,
-                repair_message=self._message_index(interaction) if control_message is None else None,
-            )
-            profile.generation = decision
-            if disposition is not _ControlDisposition.RUN:
-                await self._reject_control(interaction, profile, disposition)
-                return
-            if binding.mode is ActionMode.REBASE and rebase is not None:
-                # Resolved inside the lock: outside it, "newest" is whatever happened to be
-                # committed before this action started waiting for its turn.
-                with profile.operation.span("generation"):
-                    refreshed = rebase()
-                if refreshed is None:
-                    await self._reject_control(interaction, profile, _ControlDisposition.STALE)
-                    return
-                binding = refreshed
-            # Serialize guards for locked action modes; immediate actions can still run.
-            # Admission precedes the handler transaction.
-            admission = await self._admit(binding, key, interaction, values, profile)
-            if not isinstance(admission, Challenge):
-                if admission:
-                    await invoke(binding, decision.rebased, decision.active, release)
-                return
-        finally:
-            release()
-        # Only a challenge falls out of the block above rather than returning from inside it.
-        # The dialog is opened with the lock released and the press already over, so every
-        # other control on the panel stays live while the actor reads the question.
-        await self._present_challenge(admission, key, interaction, values, profile)
-
-    async def _reject_control(
-        self, interaction: discord.Interaction, profile: _DispatchProfile, disposition: _ControlDisposition
-    ) -> None:
-        await self._acknowledge(interaction, profile=profile, source="stale")
-        profile.presentation = (
-            await self.refresh(interaction, profile=profile)
-            if disposition is _ControlDisposition.REFRESH
-            else PresentationStatus.ACKNOWLEDGED
-        )
-        profile.finish(DispatchDisposition.STALE)
-
-    @asynccontextmanager
-    async def _interaction_tasks(
-        self, interaction: discord.Interaction, profile: _DispatchProfile, busy: _BusyPaint | None = None
-    ) -> AsyncIterator[None]:
-        """Keep acknowledgement independent of rendering and end helpers with the interaction."""
-
-        async def acknowledge_by_deadline() -> None:
-            await anyio.sleep(self.acknowledgement_timeout)
-            deferred = await self._acknowledge(interaction, profile=profile, source="watchdog")
-            if deferred:
-                profile.operation.mark_deadline_missed()
-
-        async def paint_when_slow(paint: _BusyPaint) -> None:
-            await anyio.sleep(min(self.pending_after, self.acknowledgement_timeout))
-            await paint.show(profile)
-
-        # Handler-triggered reloads can supersede loads just like render settlement does.
-        with abandon_superseded_loads(anyio.CancelScope), _unwrapped():
-            async with anyio.create_task_group() as tasks:
-                tasks.start_soon(acknowledge_by_deadline)
-                if busy is not None:
-                    tasks.start_soon(paint_when_slow, busy)
-                yield
-                tasks.cancel_scope.cancel()
-
-    async def _invoke(
-        self,
-        binding: ActionBinding,
-        key: str,
-        interaction: discord.Interaction,
-        values: _SelectionValues,
-        submitted_generation: int | None,
-        active_generation: int,
-        rebased: bool,
-        profile: _DispatchProfile,
-        release: Callable[[], None],
-    ) -> None:
-        busy = (
-            None if binding.busy is None else _BusyPaint(self, key, binding.busy, interaction, resumed=profile.resumed)
-        )
-        async with self._interaction_tasks(interaction, profile, busy):
-            event = await self._event(interaction, values)
-            transaction_context = TransactionContext.create(
-                f"{type(self.component).__name__}.{key}",
-                actor=ActorRef("discord_user", str(interaction.user.id)),
-                metadata={"message_root_id": self.id, "generation": str(active_generation)},
-            )
-            request = ActionRequest(
-                event,
-                key,
-                InteractionKind.PRESS if values is None else InteractionKind.SELECTION,
-                binding.mode,
-                submitted_generation,
-                active_generation,
-                transaction_context,
-                rebased,
-            )
-
-            async def handle() -> None:
-                await self._run_action(binding, event, transaction_context)
-
-            try:
-                handled = await self._execute_action(
-                    request, handle, profile.operation, cast(ActionResponder, event.responder), release
-                )
-            except Exception as error:
-                profile.action = ActionStatus.FAILED
-                # Before the error hook: the failed action leaves no flush behind, so without
-                # this the panel would sit on "working" with every control dead.
-                restore = binding.busy is not None and binding.busy.restore_on_error
-                if busy is not None and await busy.close() and restore:
-                    await busy.restore()
-                await self.handle_error(interaction, error, f"action:{key}")
-                profile.acknowledge("error_hook")
-                profile.finish(DispatchDisposition.ACTION_FAILED, error)
-                return
-            profile.action = ActionStatus.HANDLED if handled else ActionStatus.SHORT_CIRCUITED
-            await self._complete_interaction(
-                interaction, cast(ActionResponder, event.responder), profile, busy=busy, resumed=profile.resumed
-            )
-
-    async def _invoke_submit(
-        self,
-        binding: ActionBinding,
-        key: str,
-        interaction: discord.Interaction,
-        spec: FormSpec,
-        values: Mapping[str, object],
-        generation: int | None,
-        active_generation: int,
-        rebased: bool,
-        profile: _DispatchProfile,
-        release: Callable[[], None],
-    ) -> None:
-        async with self._interaction_tasks(interaction, profile):
-            try:
-                with profile.operation.span("form_evaluation"):
-                    evaluation = await spec.evaluate(values, chrome=self.chrome)
-                context = await self._event_context(interaction)
-                actor = Actor(str(interaction.user.id), getattr(interaction.user, "display_name", None))
-                responder = ActionResponder(interaction, self)
-                event = SubmitEvent(
-                    actor,
-                    responder,
-                    self.localization.locale,
-                    {"frontend": "discord"},
-                    evaluation.values,
-                    evaluation.attempted,
-                    evaluation.errors,
-                    context=context,
-                )
-                submission_handler = binding.handler
-
-                async def retry() -> None:
-                    await responder.retry_form(
-                        replace(
-                            spec.with_prefill(evaluation.attempted), on_submit=submission_handler, mode=binding.mode
-                        ),
-                        evaluation.errors,
-                        key=key,
-                        generation=self._publication.generation if generation is None else generation,
-                        actor_id=interaction.user.id,
-                        label=binding.label,
-                        record=binding.record,
-                        unavailable=binding.unavailable if isinstance(binding, _SubmitBinding) else None,
-                    )
-
-                if evaluation.errors and spec.on_invalid is not None:
-                    event = InvalidSubmitEvent(
-                        actor,
-                        responder,
-                        self.localization.locale,
-                        {"frontend": "discord"},
-                        evaluation.values,
-                        evaluation.attempted,
-                        evaluation.errors,
-                        _retry=retry,
-                        context=context,
-                    )
-                    invalid_handler = spec.on_invalid
-
-                    async def handle_invalid(submission: SubmitEvent) -> None:
-                        assert isinstance(submission, InvalidSubmitEvent)
-                        await invalid_handler(submission)
-
-                    binding = replace(binding, handler=handle_invalid)
-                elif evaluation.errors and spec.validation is FormValidationMode.RETRY:
-                    await retry()
-                    profile.presentation = PresentationStatus.WRITTEN
-                    profile.acknowledge("validation_retry")
-                    profile.finish(DispatchDisposition.VALIDATION_RETRY)
-                    return
-                request = ActionRequest(
-                    event,
-                    key,
-                    InteractionKind.SUBMIT,
-                    binding.mode,
-                    generation,
-                    active_generation,
-                    transaction_context := TransactionContext.create(
-                        f"{type(self.component).__name__}.{key}",
-                        actor=ActorRef("discord_user", str(interaction.user.id)),
-                        metadata={"message_root_id": self.id, "generation": str(active_generation)},
-                    ),
-                    rebased,
-                )
-
-                async def handle() -> None:
-                    await self._run_action(binding, event, transaction_context)
-
-                handled = await self._execute_action(
-                    request, handle, profile.operation, cast(ActionResponder, event.responder), release
-                )
-                profile.action = ActionStatus.HANDLED if handled else ActionStatus.SHORT_CIRCUITED
-            except Exception as error:
-                profile.action = ActionStatus.FAILED
-                await self.handle_error(interaction, error, f"form:{key}")
-                profile.acknowledge("error_hook")
-                profile.finish(DispatchDisposition.ACTION_FAILED, error)
-                return
-            await self._complete_interaction(interaction, cast(ActionResponder, event.responder), profile)
-
-    async def _complete_interaction(
-        self,
-        interaction: discord.Interaction,
-        responder: ActionResponder,
-        profile: _DispatchProfile,
-        *,
-        busy: _BusyPaint | None = None,
-        resumed: bool = False,
-    ) -> None:
-        profile.acknowledge("action")
-        self._renew(interaction, resumed=resumed)
-        painted = busy is not None and await busy.close()
-        try:
-            profile.presentation = await self._present_action_result(responder, interaction, profile)
-        except Exception as error:
-            profile.presentation = PresentationStatus.FAILED
-            profile.finish(DispatchDisposition.DELIVERY_FAILED, error)
-            raise
-        # Even an unchanged action must clear a visible busy indicator.
-        if painted and busy is not None and profile.presentation is not PresentationStatus.WRITTEN:
-            await busy.restore()
-        profile.finish(DispatchDisposition.COMPLETED)
-
-    async def _present_action_result(
-        self, adapter: ActionResponder, interaction: discord.Interaction, profile: _DispatchProfile
-    ) -> PresentationStatus:
-        errors = await adapter._wait_after_commit()
-        presentation = PresentationStatus.NOT_REQUIRED
-        try:
-            if adapter._finish_accepted or self.finished:
-                await self.wait()
-                # Closing through the original message can leave the button press unanswered.
-                await self._acknowledge(interaction, profile=profile, source="finish")
-                presentation = PresentationStatus.WRITTEN
-            else:
-                presentation = await self.refresh(interaction, profile=profile)
-        except Exception as error:
-            errors.append(error)
-        if errors:
-            message = "action committed, but its subsequent work failed"
-            raise ExceptionGroup(message, errors)
-        return presentation
-
-    async def _execute_action(
-        self,
-        request: ActionRequest,
-        handler: ActionProceed,
-        operation: OperationRecorder,
-        responder: ActionResponder,
-        release: Callable[[], None],
-    ) -> bool:
-        """Commit handler state, release serialization, then start committed continuations.
-
-        Middleware can fail or be cancelled after the handler commits. Accepted work still
-        belongs to the host in that case; releasing and starting it require no checkpoint.
-        """
-        with self._presentation_scope():
-            try:
-                return await self._run_middleware(request, handler, operation)
-            finally:
-                release()
-                responder._start_after_commit()
-
-    async def _run_action(self, binding: ActionBinding, event: ActionEvent, context: TransactionContext) -> None:
-        adapter = event.responder
-        assert isinstance(adapter, ActionResponder)
-        locked = False
-        # Request imports MessageRoot, so resolve this reverse dependency at dispatch time.
-        from squid_ui.ext.discord.request import Request
-
-        request = event.context if isinstance(event.context, Request) else None
-        previous_transaction = None if request is None else request._transaction
-        self._dispatch_origins.add(context.causal_ref())
-        try:
-            with self._action_transaction(binding.mode, context) as tx:
-                event = replace(event, _transaction=tx)
-                adapter._transaction = tx
-                if request is not None:
-                    request._transaction = tx
-                adapter._action_active = True
-                adapter._transaction_context = context
-                if binding.record is not None:
-                    binding.record.record(tx, binding.label)
-                await binding.handler(event)
-                adapter._action_active = False
-                if adapter._finish_requested or adapter._after_commit:
-                    if binding.mode is not ActionMode.PARALLEL_READ and tx.context is not context:
-                        message = "after-commit work requires a dispatcher-owned transaction, not a nested dispatch"
-                        raise RuntimeError(message)
-                    if adapter._after_commit:
-                        assert self.config.execution_host is not None
-                        self.config.execution_host._require_running()
-                if adapter._finish_requested:
-                    # Reserve delivery before commit. Cancellation while acquiring the
-                    # lock rolls back the action and leaves its closure unaccepted.
-                    await self._render_lock.acquire()
-                    locked = True
-                    if not self.finished:
-                        if self.config.execution_host is None:
-                            message = "action closure requires a running UIExecutionHost"
-                            raise RuntimeError(message)
-                        self.config.execution_host._require_running()
-            if adapter._finish_requested:
-                # Commit, capture the terminal view, and accept closure without another
-                # checkpoint. The host executes delivery and cleanup outside the action.
-                self._accept_finish_locked(interaction=adapter.interaction)
-                adapter._finish_accepted = True
-        finally:
-            self._dispatch_origins.discard(context.causal_ref())
-            adapter._action_active = False
-            adapter._transaction_context = None
-            adapter._transaction = None
-            if request is not None:
-                request._transaction = previous_transaction
-            if locked:
-                self._render_lock.release()
-
-    async def _run_middleware(
-        self,
-        request: ActionRequest,
-        endpoint: ActionProceed,
-        operation: OperationRecorder,
-    ) -> bool:
-        """Compose the frozen mount middleware in first-listed, outermost order."""
-
-        handled = False
-        action_attributes = {"transaction_id": str(request.context.transaction_id)}
-
-        async def invoke(index: int) -> None:
-            nonlocal handled
-            if index == len(self._middleware):
-                handled = True
-                with operation.span("handler", attributes=action_attributes):
-                    await endpoint()
-                return
-
-            active = True
-            called = False
-
-            async def proceed() -> None:
-                nonlocal called
-                if not active:
-                    message = "action middleware proceed() is only valid during dispatch()"
-                    raise RuntimeError(message)
-                if called:
-                    message = "action middleware proceed() may only be called once"
-                    raise RuntimeError(message)
-                called = True
-                await invoke(index + 1)
-
-            try:
-                middleware = self._middleware[index]
-                provenance = f"{type(middleware).__module__}.{type(middleware).__qualname__}"
-                with operation.span(f"middleware:{provenance}", attributes=action_attributes):
-                    await middleware.dispatch(request, proceed)
-            finally:
-                active = False
-
-        await invoke(0)
-        return handled
-
-    async def _acknowledge(
-        self,
-        interaction: discord.Interaction,
-        *,
-        profile: _DispatchProfile | None = None,
-        source: str = "framework",
-    ) -> bool:
-        deferred = False
-        if not interaction.response.is_done():
-            try:
-                await interaction.response.defer()
-            except discord.InteractionResponded:
-                pass
-            except discord.HTTPException as error:
-                # Discord can accept an in-flight handler response before discord.py
-                # marks it done. Losing that race must not cancel the handler's task group.
-                if error.code != 40060:
-                    raise
-            else:
-                deferred = True
-        if profile is not None:
-            profile.acknowledge(source if deferred else "action")
-        return deferred
-
-    async def _refresh_through(
-        self,
-        interaction: discord.Interaction,
-        *,
-        profile: _DispatchProfile | None = None,
-    ) -> PresentationStatus:
-        """Apply pending state changes as an interaction edit, or just acknowledge."""
-        if profile is not None:
-            with profile.operation.span("flush"):
-                return await self._flush(interaction, profile.operation, dispatch=profile)
-        with self.profiler.operation(
-            OperationKind.DELIVERY, name="flush", attributes={"message_root_id": self.id}
-        ) as operation:
-            try:
-                presentation = await self._flush(interaction, operation)
-            except Exception:
-                operation.set_result(TraceResult(TraceStatus.FAILED, presentation=PresentationStatus.FAILED))
-                raise
-            status = TraceStatus.ABANDONED if presentation is PresentationStatus.ABANDONED else TraceStatus.COMPLETED
-            operation.set_result(TraceResult(status, presentation=presentation))
-            return presentation
-
-    async def _flush(
-        self,
-        interaction: discord.Interaction,
-        operation: OperationRecorder,
-        *,
-        dispatch: _DispatchProfile | None = None,
-    ) -> PresentationStatus:
-        acknowledge = False
-        presentation = PresentationStatus.NO_CHANGE
-        async with self._rendering(operation):
-            if self.finished:
-                return PresentationStatus.ABANDONED
-            if self._publication.status is MessageRootStatus.RENEWAL_ARMED:
-                acknowledge = True
-            if not self._publication.dirty:
-                acknowledge = True
-            elif self._publication.status is MessageRootStatus.ACTIVE:
-                # A component cannot enter the tree without a state write, so a click that
-                # changed nothing never reaches this at all.
-                candidate = await self._stage_loaded(profile=operation, preflight=True)
-                through = self._source(interaction, resumed=dispatch is not None and dispatch.resumed)
-                source = self._message_index(interaction)
-                presented = await self._present(
-                    candidate, through=through, source=source, interaction=interaction, profile=operation
-                )
-                presentation = presented.status
-                if presentation is not PresentationStatus.ABANDONED:
-                    await self._settle_visible(candidate, through=through, source=source, profile=operation)
-                if dispatch is not None and presented.interaction_written:
-                    dispatch.acknowledge("interaction_write")
-                # An edit through the standing handle still needs a click acknowledgement.
-                acknowledge = not presented.interaction_written
-        if acknowledge:
-            await self._acknowledge(interaction, profile=dispatch, source="flush")
-            if presentation is PresentationStatus.NO_CHANGE:
-                presentation = PresentationStatus.ACKNOWLEDGED
-        return presentation
+        binding = _SubmitBinding(key, handler, mode, label=label, record=record, spec=spec, unavailable=unavailable)
+        await _SubmitDispatch(self, self._presenter, self._actions, interaction, key, generation, binding, values)()
 
     async def finish_via(
         self, interaction: discord.Interaction, *, wait: bool = True, reason: CloseReason = CloseReason.CLOSED
@@ -2556,7 +655,6 @@ class MessageRoot[
         interaction: discord.Interaction | None = None,
         *,
         links: Sequence[TraceLink] = (),
-        profile: _DispatchProfile | None = None,
         reuse_committed: bool = False,
     ) -> PresentationStatus:
         """Present pending state through an interaction, or render using the standing handle.
@@ -2569,56 +667,8 @@ class MessageRoot[
         components that the invalidation left valid keep their committed render.
         """
         if interaction is not None:
-            return await self._refresh_through(interaction, profile=profile)
-        return await self._refresh_now(links=links, reuse_committed=reuse_committed)
-
-    async def _refresh_now(
-        self,
-        *,
-        links: Sequence[TraceLink] = (),
-        reuse_committed: bool = False,
-    ) -> PresentationStatus:
-        component = type(self.component)
-        name = f"{component.__module__}.{component.__qualname__}"
-        with self.profiler.operation(
-            OperationKind.REFRESH, name=name, attributes={"message_root_id": self.id}, links=links
-        ) as profile:
-            async with self._rendering(profile):
-                if self.finished:
-                    profile.set_result(TraceResult(TraceStatus.ABANDONED, presentation=PresentationStatus.ABANDONED))
-                    return PresentationStatus.ABANDONED
-                armed = await self._apply_expiry_arm(profile)
-                if armed is not None:
-                    status = TraceStatus.ABANDONED if armed is PresentationStatus.ABANDONED else TraceStatus.COMPLETED
-                    profile.set_result(TraceResult(status, presentation=armed))
-                    return armed
-                if self._publication.status is MessageRootStatus.RENEWAL_ARMED:
-                    profile.set_result(TraceResult(TraceStatus.COMPLETED, presentation=PresentationStatus.NO_CHANGE))
-                    return PresentationStatus.NO_CHANGE
-                handle = self._publication.first.handle
-                if handle is None or handle.expired():
-                    self._publication.mark_dirty()
-                    profile.set_result(TraceResult(TraceStatus.ABANDONED, presentation=PresentationStatus.ABANDONED))
-                    return PresentationStatus.ABANDONED
-                candidate = await self._stage_loaded(
-                    profile=profile,
-                    preflight=True,
-                    reuse_committed=reuse_committed,
-                )
-                try:
-                    presented = await self._present(candidate, profile=profile)
-                except Exception:
-                    profile.set_result(TraceResult(TraceStatus.FAILED, presentation=PresentationStatus.FAILED))
-                    raise
-                if presented.status is not PresentationStatus.ABANDONED:
-                    await self._settle_visible(candidate, profile=profile)
-                status = (
-                    TraceStatus.ABANDONED if presented.status is PresentationStatus.ABANDONED else TraceStatus.COMPLETED
-                )
-                if status is TraceStatus.ABANDONED:
-                    logger.debug("mount %s has no live edit handle; render deferred", self.id)
-                profile.set_result(TraceResult(status, presentation=presented.status))
-                return presented.status
+            return await self._presenter.flush(interaction)
+        return await self._presenter.refresh(links=links, reuse_committed=reuse_committed)
 
     def on_presented(self, callback: PresentedHook) -> None:
         """Synchronously observe future generations after delivery and commit succeed.
@@ -2713,7 +763,7 @@ class MessageRoot[
                 "for this panel or event.on_success(...) for another target"
             )
             raise RuntimeError(message)
-        async with self._render_lock:
+        async with self._presenter.lock:
             self._accept_finish_locked(
                 disable=disable, retain_routed=retain_routed, interaction=interaction, delete=delete, reason=reason
             )
@@ -2739,14 +789,9 @@ class MessageRoot[
         # Even immediate low-level closure captures the caller's current render state.
         self._shutdown.start(self.config.execution_host, work)
         self._close_reason = reason
-        if not delete and disable and (self._publication.first.handle is not None or interaction is not None):
+        if not delete and disable and (self.handle is not None or interaction is not None):
             try:
-                self._publication.supersede()
-                candidate = (
-                    self._draw(self._plan_renewal(), disabled=True)
-                    if self._publication.status is MessageRootStatus.RENEWAL_ARMED
-                    else self._stage(disabled=True)
-                )
+                candidate = self._presenter.stage_terminal()
             except Exception as error:
                 self._acceptance_errors.append(error)
         for callback in self._finishing_hooks:
@@ -2769,39 +814,14 @@ class MessageRoot[
                 await self._lifetime.close_children(reason=CloseReason.PARENT_CLOSED, disable=disable)
             except Exception as error:
                 errors.append(error)
-            async with self._render_lock:
-                try:
-                    if delete:
-                        await self._publication.trim(0)
-                    elif candidate is not None:
-                        if retain_routed:
-                            for view in candidate.views:
-                                children = (
-                                    view.walk_children() if isinstance(view, discord.ui.LayoutView) else view.children
-                                )
-                                for item in children:
-                                    target = item.item if isinstance(item, discord.ui.DynamicItem) else item
-                                    if isinstance(target, RoutedItem | RoutedSelectItem):
-                                        target.disabled = False
-                        through = None if interaction is None else deliver.handle_from(interaction)
-                        presented = await self._present(
-                            candidate,
-                            through=through,
-                            source=0 if interaction is None else self._message_index(interaction),
-                            files=False,
-                            everything=True,
-                            commit=False,
-                            profile=NOOP_OPERATION,
-                        )
-                        if interaction is not None and not presented.interaction_written:
-                            await self._acknowledge(interaction)
-                except discord.NotFound:
-                    pass
+            await self._presenter.present_terminal(
+                candidate, delete=delete, retain_routed=retain_routed, interaction=interaction
+            )
         except Exception as error:
             errors.append(error)
         finally:
             if candidate is not None and not candidate.settled:
-                self._publication.discard(candidate)
+                self._presenter.publication.discard(candidate)
         try:
             self._teardown()
         except Exception as error:
@@ -2824,8 +844,7 @@ class MessageRoot[
         if self._unwatch_expiry is not None:
             cleanup.append(self._unwatch_expiry)
             self._unwatch_expiry = None
-        cleanup.append(self._publication.close)
-        self._expiry_arm_requested = None
+        cleanup.append(self._presenter.stop)
         cleanup.extend((self._subscriptions.close, self.runtime.finish))
         if self._owns_render_cache:
             cleanup.append(self.render_cache.clear)
@@ -2838,37 +857,6 @@ class MessageRoot[
         if errors:
             message = "message root teardown failed"
             raise ExceptionGroup(message, errors)
-
-    @contextmanager
-    def _presentation_scope(self) -> Iterator[None]:
-        with ExitStack() as bindings:
-            for variable, value in self._presentation_values:
-                bindings.enter_context(variable.set(value))
-            yield
-
-    @asynccontextmanager
-    async def _rendering(self, profile: OperationRecorder = NOOP_OPERATION) -> AsyncIterator[None]:
-        """Hold the render lock for delivery, then wait for service cleanup.
-
-        Cleanup can render again, so release the lock before waiting for it.
-        """
-        with profile.span("render_lock"):
-            await self._render_lock.acquire()
-        try:
-            with self._presentation_scope():
-                yield
-        finally:
-            self._render_lock.release()
-            if not self.finished:
-                await self._wait_services()
-
-    async def _wait_services(self) -> None:
-        """Give service cleanup time to finish, even when this operation is cancelled."""
-        with anyio.CancelScope(shield=True):
-            try:
-                await self.runtime.wait_services(allow_reentry=True)
-            except Exception:
-                logger.exception("service cleanup failed for mount %s", self.id)
 
     async def _service_failed(self, error: Exception) -> None:
         """Finish the message root when one of its services fails."""
@@ -2895,7 +883,8 @@ class MessageRoot[
         except DiscordUIRuntimeMissing:
             host = None
         if host is not None:
-            await host._handle_component_error(await self._event(interaction, None), error, source)
+            origin = await _EventOrigin.of(self, ActionResponder(interaction, self))
+            await host._handle_component_error(origin.press(None), error, source)
             return
         if self.on_error is not None:
             await self.on_error(interaction, error, source)
