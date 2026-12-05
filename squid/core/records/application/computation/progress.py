@@ -11,6 +11,7 @@ import anyio
 
 from squid.core.observability import record_gauge
 from squid.core.records.domain import BuildKind
+from squid.core.records.errors import RecordRebuildTimeoutError
 
 _IDLE_TIMEOUT = 15 * 60
 _RUN_TIMEOUT = 4 * 60 * 60
@@ -42,7 +43,7 @@ class _RebuildProgress:
         with self.lock:
             now = monotonic()
             if error := self.timeout(now, self.latest):
-                raise TimeoutError(error)
+                raise RecordRebuildTimeoutError(error)
             self.latest = _Checkpoint(phase, now)
 
     async def watch(self, kind: BuildKind, scope: anyio.CancelScope) -> None:
@@ -88,7 +89,7 @@ async def monitor_record_rebuild(kind: BuildKind) -> AsyncIterator[None]:
             if scope.cancel_called:
                 with progress.lock:
                     timeout = progress.timeout(monotonic(), progress.latest)
-                raise TimeoutError(timeout or "Record rebuild exceeded its deadline")
+                raise RecordRebuildTimeoutError(timeout or "Record rebuild exceeded its deadline")
             if error is not None:
                 raise error
         finally:

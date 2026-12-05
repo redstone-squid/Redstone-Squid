@@ -6,6 +6,7 @@ from re import fullmatch
 from typing import Literal, Self
 
 from squid.core.catalogue.domain.titles import CatalogueName
+from squid.core.errors import DataIntegrityError
 from squid.core.pagination import PageAnchor
 from squid.core.records.application.metrics import RecordHolderSummary, RecordMetric
 from squid.core.records.domain import RecordCriterion
@@ -69,7 +70,7 @@ class RecordSearchHit:
         key = RecordDocumentKey.parse(self.source_id)
         if key is None:
             msg = f"Not a record document key: {self.source_id!r}"
-            raise ValueError(msg)
+            raise DataIntegrityError(msg)
         return key.record_id
 
 

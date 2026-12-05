@@ -1,6 +1,6 @@
 """Record context errors."""
 
-from squid.core.errors import ErrorCode, NotFoundError
+from squid.core.errors import ErrorCode, InternalError, NotFoundError
 from squid.core.i18n import tr
 
 
@@ -28,3 +28,7 @@ class NoMatchingRecordCategoryError(NotFoundError):
     def __init__(self, *, kind: str, category: str) -> None:
         # Logs keep the requested category; API payloads do not.
         super().__init__(context={"kind": kind, "category": category}, public_context={"kind": kind})
+
+
+class RecordRebuildTimeoutError(InternalError, TimeoutError):
+    """A record rebuild stopped making progress or ran past its deadline. The queue retries it."""
