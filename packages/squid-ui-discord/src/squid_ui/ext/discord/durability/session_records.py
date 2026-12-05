@@ -9,6 +9,7 @@ import json
 import math
 from collections.abc import Hashable, Mapping
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import ClassVar, Literal
 
 from pydantic import ValidationError
@@ -18,6 +19,7 @@ from squid_ui.ext.discord.sessions import (
     GlobalScope,
     GuildScope,
     SessionKey,
+    SessionSnapshot,
     UserGuildScope,
     UserScope,
 )
@@ -30,6 +32,7 @@ from ._wire import (
     WireSession,
     WireSessionKey,
     WireSessionRoot,
+    WireSessionSnapshot,
     WireUserGuildScope,
     WireUserScope,
 )
@@ -223,6 +226,42 @@ def decode_session_key(raw: Mapping[str, object] | WireSessionKey) -> SessionKey
             return SessionKey.global_(key.name)
         case WireCustomScope(value=value):
             return SessionKey.custom(key.name, _decode_custom_scope(value))
+
+
+def dumps_snapshot(snapshot: SessionSnapshot) -> str:
+    """Encode the admission facts other runtimes read while this session holds its key."""
+    if not isinstance(snapshot.key, SessionKey):
+        message = "durable session snapshots require a SessionKey"
+        raise MessageRootStateError(message)
+    wire = WireSessionSnapshot(
+        id=snapshot.id,
+        opened_at=snapshot.opened_at.timestamp(),
+        key=WireSessionKey.model_validate(encode_session_key(snapshot.key)),
+        actor_id=snapshot.actor_id,
+        members=sorted(snapshot.members),
+        attachment_actors=sorted(snapshot.attachment_actors),
+    )
+    return json.dumps(wire.model_dump(mode="json"), ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+
+
+def loads_snapshot(payload: str, *, local: bool) -> SessionSnapshot:
+    """Decode a snapshot from :func:`dumps_snapshot`; `local` says whether this runtime owns it."""
+    try:
+        wire = WireSessionSnapshot.model_validate_json(payload)
+        opened_at = datetime.fromtimestamp(wire.opened_at, UTC)
+    except (ValidationError, ValueError, OverflowError) as error:
+        message = "durable session snapshot is malformed"
+        raise MessageRootStateError(message) from error
+    return SessionSnapshot(
+        wire.id,
+        opened_at,
+        decode_session_key(wire.key),
+        wire.actor_id,
+        durable=True,
+        local=local,
+        members=frozenset(wire.members),
+        attachment_actors=frozenset(wire.attachment_actors),
+    )
 
 
 def encode_session_scope(key: SessionKey) -> str:

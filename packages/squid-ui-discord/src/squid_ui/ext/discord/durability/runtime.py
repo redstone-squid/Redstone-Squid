@@ -11,9 +11,7 @@ owner after ownership changes.
 """
 
 import asyncio
-import json
 import logging
-import math
 import secrets
 import time
 from collections.abc import Callable, Sequence
@@ -57,9 +55,9 @@ from .session_records import (
     DurableSessionCodec,
     DurableSessionRecord,
     SessionRootRecord,
-    decode_session_key,
-    encode_session_key,
+    dumps_snapshot,
     encode_session_scope,
+    loads_snapshot,
 )
 from .state import ComponentRegistry, FrontendAddress, MessageRootStateError, RestoreContext
 
@@ -366,7 +364,7 @@ class DurableSessionRuntime:
             stored = await self.store.inspect(reservation)
             if stored is None:
                 return Rejected((), RejectionReason.ADMISSION_BUSY)
-            remote = tuple(_loads_snapshot(record.snapshot_payload, local=False) for record in stored)
+            remote = tuple(loads_snapshot(record.snapshot_payload, local=False) for record in stored)
             now = datetime.now(UTC)
             snapshot = SessionSnapshot(str(uuid4()), now, key, actor_id, durable=True, local=True)
 
@@ -407,7 +405,7 @@ class DurableSessionRuntime:
                 token = await self.store.commit(
                     reservation,
                     key=snapshot.id,
-                    snapshot_payload=_dumps_snapshot(newcomer.snapshot),
+                    snapshot_payload=dumps_snapshot(newcomer.snapshot),
                     record_payload=DurableSessionCodec.dumps(record),
                     victims=tuple(victim.id for victim in victims if victim.durable),
                     lease_seconds=self.lease_seconds,
@@ -511,7 +509,7 @@ class DurableSessionRuntime:
                     await self.store.delete(token)
                     report.expired.append(_item_from_record(record, "session expired before recovery"))
                     continue
-                snapshot = _loads_snapshot(listed.snapshot_payload, local=True)
+                snapshot = loads_snapshot(listed.snapshot_payload, local=True)
                 _validate_snapshot_record(snapshot, record)
                 by_id: dict[str, MessageRoot] = {}
                 states_by_id = {state.id: state for state in record.message_roots}
@@ -705,7 +703,7 @@ class DurableSessionRuntime:
                 record = self._capture(active)
                 saved = await self.store.save(
                     active.token,
-                    _dumps_snapshot(active.session.snapshot),
+                    dumps_snapshot(active.session.snapshot),
                     DurableSessionCodec.dumps(record),
                 )
             if not saved:
@@ -787,80 +785,9 @@ class DurableSessionRuntime:
             raise RuntimeError(message)
 
 
-def _dumps_snapshot(snapshot: SessionSnapshot) -> str:
-    if not isinstance(snapshot.key, SessionKey):
-        message = "durable session snapshots require a SessionKey"
-        raise MessageRootStateError(message)
-    raw = {
-        "id": snapshot.id,
-        "opened_at": snapshot.opened_at.timestamp(),
-        "key": encode_session_key(snapshot.key),
-        "actor_id": snapshot.actor_id,
-        "members": sorted(snapshot.members),
-        "attachment_actors": sorted(snapshot.attachment_actors),
-        "durable": True,
-    }
-    return json.dumps(raw, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)
-
-
-def _loads_snapshot(payload: str, *, local: bool) -> SessionSnapshot:
-    try:
-        raw = json.loads(payload)
-    except json.JSONDecodeError as error:
-        raise MessageRootStateError(str(error)) from error
-    if not isinstance(raw, dict):
-        message = "durable session snapshot must be an object"
-        raise MessageRootStateError(message)
-    try:
-        opened_timestamp = _finite_timestamp(raw["opened_at"])
-        opened_at = datetime.fromtimestamp(opened_timestamp, UTC)
-        key = decode_session_key(raw["key"])
-        actor_id = raw.get("actor_id")
-        members = _snapshot_ids(raw.get("members"))
-        attachment_actors = _snapshot_ids(raw.get("attachment_actors", ()))
-    except (KeyError, TypeError, ValueError, OverflowError) as error:
-        message = "durable session snapshot is malformed"
-        raise MessageRootStateError(message) from error
-    if actor_id is not None and (not isinstance(actor_id, int) or isinstance(actor_id, bool)):
-        message = "durable session snapshot actor_id is malformed"
-        raise MessageRootStateError(message)
-    record_id = raw.get("id")
-    if not isinstance(record_id, str) or not record_id:
-        message = "durable session snapshot id is malformed"
-        raise MessageRootStateError(message)
-    return SessionSnapshot(
-        record_id,
-        opened_at,
-        key,
-        actor_id,
-        durable=True,
-        local=local,
-        members=members,
-        attachment_actors=attachment_actors,
-    )
-
-
-def _finite_timestamp(value: object) -> float:
-    if not isinstance(value, int | float | str):
-        message = f"timestamp must be a number, got {type(value).__name__}"
-        raise TypeError(message)
-    timestamp = float(value)
-    if not math.isfinite(timestamp):
-        raise ValueError
-    return timestamp
-
-
-def _snapshot_ids(value: object) -> frozenset[int]:
-    if not isinstance(value, list | tuple) or not all(
-        isinstance(item, int) and not isinstance(item, bool) for item in value
-    ):
-        raise ValueError
-    return frozenset(value)
-
-
 def _item_from_stored(record: SessionRecord, reason: str) -> RecoveryItem:
     try:
-        snapshot = _loads_snapshot(record.snapshot_payload, local=False)
+        snapshot = loads_snapshot(record.snapshot_payload, local=False)
     except MessageRootStateError:
         return RecoveryItem(record.key, None, (), reason)
     return RecoveryItem(record.key, snapshot.key if isinstance(snapshot.key, SessionKey) else None, (), reason)

@@ -118,3 +118,18 @@ class WireSession(WireModel):
     capacity: Annotated[int, Field(gt=0)] | None
     quota: Annotated[int, Field(gt=0)] | None
     domain: Annotated[str, Field(min_length=1)] | None
+
+
+class WireSessionSnapshot(WireModel):
+    """The admission facts stored beside a session record, readable without decoding it."""
+
+    # Older writers may have added fields that admission does not read.
+    model_config = ConfigDict(extra="ignore", strict=True)
+
+    id: str = Field(min_length=1)
+    opened_at: float = Field(allow_inf_nan=False)
+    key: WireSessionKey
+    actor_id: int | None = None
+    members: list[int]
+    attachment_actors: list[int] = Field(default_factory=list)
+    durable: Literal[True] = True
