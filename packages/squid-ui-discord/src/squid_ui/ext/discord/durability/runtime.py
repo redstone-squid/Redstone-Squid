@@ -639,7 +639,7 @@ class DurableSessionRuntime:
             active.addresses[message_root] = promoted.address
             self._observe(active, message_root)
         await self._checkpoint(active)
-        return Opened(session)
+        return Opened(session, result)
 
     def _bind(
         self,

@@ -621,6 +621,11 @@ class MessageRoot[
         """The generation of the controls last confirmed on the primary message."""
         return self._publication.generation
 
+    @property
+    def delivered(self) -> bool:
+        """Whether Discord has shown any generation of this mount, even through a failed send."""
+        return self._publication.generation > 0
+
     def _note_unscheduled_change(self, address: DependencyAddress) -> None:
         """Remember a change made outside this message's interactions while it has no scheduler.
 

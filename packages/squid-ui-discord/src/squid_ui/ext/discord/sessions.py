@@ -26,10 +26,9 @@ import anyio
 
 from squid_reactivity.transactions import Transaction
 from squid_ui.content.text import TextLike
-from squid_ui.ext.discord.delivery import Abandoned, Delivered, DeliveryResult, MessageDestination
+from squid_ui.ext.discord.delivery import Abandoned, Delivered, MessageDestination
 from squid_ui.ext.discord.lifetime import CloseReason, Lifetime
 from squid_ui.ext.discord.messages.defaults import MessageRootDefaults
-from squid_ui.ext.discord.messages.payload import MessagePayload
 from squid_ui.ext.discord.messages.root import MessageRoot
 
 logger = logging.getLogger(__name__)
@@ -169,6 +168,8 @@ class Opened[SessionT]:
     """A session is live and registered."""
 
     session: SessionT
+    delivered: Delivered
+    """The delivery of the mount this call opened or attached."""
 
     def __bool__(self) -> Literal[True]:
         return True
@@ -499,7 +500,7 @@ class Session:
             if not isinstance(result, Delivered):
                 return result
             self._attach_existing(message_root, parent=parent, actor_id=actor_id)
-            return Opened(self)
+            return Opened(self, result)
 
     def _accepts_attachment(self, parent: MessageRoot) -> bool:
         return not (self.root.finished or parent not in self._attachments or parent.finished)
@@ -518,22 +519,14 @@ class Session:
                 yield Rejected((self.snapshot,), RejectionReason.SESSION_FINISHED)
                 return
             parent._lifetime.check_adoption(message_root._lifetime)
-            delivered = False
-
-            async def deliver(payload: MessagePayload) -> DeliveryResult:
-                nonlocal delivered
-                result = await message_destination(payload)
-                delivered = True
-                return result
-
             try:
-                result = await message_root.send(deliver)
+                result = await message_root.send(message_destination)
                 if isinstance(result, Delivered) and not self._accepts_attachment(parent):
                     yield Rejected((self.snapshot,), RejectionReason.SESSION_FINISHED)
                 else:
                     yield result
             finally:
-                if delivered and message_root not in self._attachments:
+                if message_root.delivered and message_root not in self._attachments:
                     # Cancellation must not interrupt the transfer to host-owned cleanup.
                     with anyio.CancelScope(shield=True):
                         await message_root.finish(wait=False)
@@ -976,7 +969,7 @@ class SessionManager:
             transaction.after_commit(lambda _commit: host.start_cleanup(partial(self._retire, victims, newcomer)))
         else:
             await self._retire(victims, newcomer)
-        return Opened(newcomer)
+        return Opened(newcomer, result)
 
     async def _retire(self, victims: tuple[Session, ...], newcomer: Session) -> None:
         """Close sessions replaced by newcomer, logging failures instead of raising them."""

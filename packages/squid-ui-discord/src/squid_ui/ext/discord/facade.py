@@ -17,8 +17,7 @@ from squid_ui import paragraph
 from squid_ui.content.text import Localization
 from squid_ui.ext.discord._shutdown import cleanup_outside_action
 from squid_ui.ext.discord.contracts import Audience, FacadeContent, RequestSource, SendDestination
-from squid_ui.ext.discord.delivery import Abandoned as DeliveryAbandoned
-from squid_ui.ext.discord.delivery import DeliveryResult, MessageDestination, edit_to, no_mentions, send_to
+from squid_ui.ext.discord.delivery import MessageDestination, edit_to, no_mentions, send_to
 from squid_ui.ext.discord.lifetime import CloseReason, Lifetime
 from squid_ui.ext.discord.messages.contracts import MessageRootBehaviorOptions, PauseUpdates, RenewEphemeral
 from squid_ui.ext.discord.messages.payload import MessagePayload
@@ -36,8 +35,8 @@ from squid_ui.ext.discord.response import (
 )
 from squid_ui.ext.discord.screen import Screen
 from squid_ui.ext.discord.session_specs import OpenContext
-from squid_ui.ext.discord.sessions import Opened, RejectionReason
 from squid_ui.ext.discord.sessions import Rejected as SessionRejected
+from squid_ui.ext.discord.sessions import RejectionReason
 from squid_ui.runtime.definition import Component
 
 if TYPE_CHECKING:
@@ -297,7 +296,7 @@ class Scope[OwnerT = Any, ClientT: discord.Client = discord.Client]:
         parent_session = self._runtime.sessions.session_for(parent) if parent is not None else None
         if parent is not None:
             if parent_session is None:
-                return Rejected(RejectionReason.SESSION_FINISHED)
+                return Rejected(SessionRejected((), RejectionReason.SESSION_FINISHED))
             self._runtime._track(self, parent)
         root = self._runtime.mount(content, access=access, **self._root_options(policy, localization))
         opened = False
@@ -308,21 +307,14 @@ class Scope[OwnerT = Any, ClientT: discord.Client = discord.Client]:
                 content._screen_bind(root)
             if session_spec is None:
                 result = await root.send(destination)
-                if isinstance(result, DeliveryAbandoned):
-                    return Abandoned()
+                if isinstance(result, Abandoned):
+                    return result
                 opened = True
                 return Presented(content, root, None, result.result)
-            captured: DeliveryResult | None = None
-
-            async def capture(payload: MessagePayload) -> DeliveryResult:
-                nonlocal captured
-                captured = await destination(payload)
-                return captured
-
             if parent is None:
                 result = await self._runtime.sessions.open(
                     root,
-                    capture,
+                    destination,
                     key=session_key,
                     admission=session_spec.admission,
                     transaction=transaction,
@@ -333,19 +325,16 @@ class Scope[OwnerT = Any, ClientT: discord.Client = discord.Client]:
                 )
             else:
                 assert parent_session is not None
-                result = await parent_session.attach(root, capture, actor_id=actor_id, parent=parent)
+                result = await parent_session.attach(root, destination, actor_id=actor_id, parent=parent)
             if isinstance(result, SessionRejected):
-                notice_delivery = None
+                notice = None
                 if result.notice is not None:
-                    notice_delivery = await destination(
-                        self.render(paragraph(result.notice), localization=localization)
-                    )
-                return Rejected(result.reason, notice_delivery)
-            if isinstance(result, DeliveryAbandoned):
-                return Abandoned()
-            assert isinstance(result, Opened) and captured is not None
+                    notice = await destination(self.render(paragraph(result.notice), localization=localization))
+                return Rejected(result, notice)
+            if isinstance(result, Abandoned):
+                return result
             opened = True
-            return Presented(content, root, result.session, captured)
+            return Presented(content, root, result.session, result.delivered.result)
         except BaseException as error:
             opening_error = error
             raise

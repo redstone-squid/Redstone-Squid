@@ -211,7 +211,7 @@ result = await sessions.open(
     actor_id=interaction.user.id,
 )
 
-if isinstance(result, sd.Rejected):
+if isinstance(result, sd.sessions.Rejected):
     await interaction.followup.send("You already have settings open.", ephemeral=True)
 ```
 

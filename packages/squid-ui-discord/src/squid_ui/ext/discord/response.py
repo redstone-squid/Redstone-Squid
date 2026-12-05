@@ -17,7 +17,7 @@ import discord
 from squid_ui.chrome import Chrome
 from squid_ui.ext.discord.access import AccessPolicy, Owner
 from squid_ui.ext.discord.contracts import Audience, FacadeContent, Private
-from squid_ui.ext.discord.delivery import DeliveryResult
+from squid_ui.ext.discord.delivery import Abandoned, DeliveryResult
 from squid_ui.ext.discord.messages.contracts import ExpiryPolicy
 from squid_ui.ext.discord.messages.payload import MessagePayload
 from squid_ui.ext.discord.target_types import ComponentsV2Target
@@ -27,7 +27,8 @@ from squid_ui.runtime.definition import Component
 if TYPE_CHECKING:
     from squid_ui.ext.discord.messages.root import MessageRoot
     from squid_ui.ext.discord.session_specs import SessionSpec
-    from squid_ui.ext.discord.sessions import RejectionReason, Session
+    from squid_ui.ext.discord.sessions import Rejected as SessionRejected
+    from squid_ui.ext.discord.sessions import Session
 
 
 class _Unset(Enum):
@@ -201,16 +202,9 @@ class Presented[ComponentT: Component[ComponentsV2Target, Any]]:
 class Rejected:
     """Session admission was refused after any configured notice was delivered."""
 
-    reason: RejectionReason
-    delivery: DeliveryResult | None = None
-
-    def __bool__(self) -> bool:
-        return False
-
-
-@dataclass(frozen=True, slots=True)
-class Abandoned:
-    """Delivery was deliberately abandoned after any required notice."""
+    rejection: SessionRejected
+    notice: DeliveryResult | None = None
+    """The delivered rejection notice, when the admission policy supplied one."""
 
     def __bool__(self) -> bool:
         return False
