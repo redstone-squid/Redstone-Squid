@@ -44,6 +44,7 @@ NOTIFICATION_DELIVERY_OWNER_REVISION = "b5d9f2a7c0e3"
 NOTIFICATION_DELIVERY_OWNER_PARENT_REVISION = "a4c8e1f6b9d2"
 IMMUTABLE_FINALIZATION_INPUT_REVISION = "c8e2a5b0d3f6"
 QUEUE_CLAIM_CHECK_REVISION = "f3c6b9e4a1d7"
+CANONICAL_TAG_KEYS_REVISION = "b2d47e9a6c13"
 
 pytestmark = pytest.mark.filterwarnings("ignore:Expression #.* detected to include an operator clause:UserWarning")
 """Autogenerate cannot compare an index expression carrying an operator class.
@@ -3856,5 +3857,63 @@ def test_current_standings_copy_their_title_category(
         command.downgrade(config, "b5c71e9a3d20")
         with engine.connect() as connection:
             assert connection.execute(text("SELECT count(*) FROM record_timeline_current")).scalar_one() == 1
+    finally:
+        engine.dispose()
+
+
+def test_imported_tags_take_the_keys_their_names_spell(
+    migration_database_url: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Legacy keys become name keys unless taken, and "dual funnel" names the Vault tag."""
+    monkeypatch.setenv("SQUID_DATABASE_URL", migration_database_url)
+    config = Config(toml_file="pyproject.toml")
+    command.upgrade(config, f"{CANONICAL_TAG_KEYS_REVISION}-1")
+    engine = create_engine(migration_database_url)
+    insert = text(
+        "INSERT INTO tag_definitions (stable_key, display_name, normalized_name, authority, semantic_kind,"
+        " restriction_type, value_type, render_template, moderation_status)"
+        " VALUES (:key, :name, lower(:name), 'official', :kind, :type, 'none', '{name}', 'approved') RETURNING id"
+    )
+    tags = {
+        "legacy_restriction_1": ("Full Floor Hipster", "restriction", "wiring-placement"),
+        "legacy_restriction_2": ("Semi-Floor  Hipster", "restriction", "wiring-placement"),
+        "full_tileable": ("Full Tileable", "restriction", "wiring-placement"),
+        "legacy_restriction_3": ("Full Tileable", "restriction", "wiring-placement"),
+        "legacy_pattern_4": ("Vault", "pattern", None),
+        "legacy_pattern_5": ("Vault", "pattern", None),
+    }
+    try:
+        with engine.begin() as connection:
+            ids = {
+                key: connection.execute(insert, {"key": key, "name": name, "kind": kind, "type": type_}).scalar_one()
+                for key, (name, kind, type_) in tags.items()
+            }
+
+        command.upgrade(config, CANONICAL_TAG_KEYS_REVISION)
+        with engine.connect() as connection:
+            keys = {
+                row.id: row.stable_key for row in connection.execute(text("SELECT id, stable_key FROM tag_definitions"))
+            }
+            vault_aliases = (
+                connection.execute(
+                    text(
+                        "SELECT a.alias FROM tag_aliases a JOIN tag_definitions d ON d.id = a.tag_id WHERE d.stable_key = 'vault'"
+                    )
+                )
+                .scalars()
+                .all()
+            )
+
+        assert keys[ids["legacy_restriction_1"]] == "full_floor_hipster"
+        assert keys[ids["legacy_restriction_2"]] == "semi_floor_hipster"
+        assert keys[ids["legacy_restriction_3"]] == "legacy_restriction_3"
+        assert keys[ids["legacy_pattern_4"]] == "vault"
+        assert keys[ids["legacy_pattern_5"]] == "legacy_pattern_5"
+        assert vault_aliases == ["dual funnel"]
+
+        command.downgrade(config, f"{CANONICAL_TAG_KEYS_REVISION}-1")
+        with engine.connect() as connection:
+            assert connection.execute(text("SELECT count(*) FROM tag_aliases")).scalar_one() == 0
     finally:
         engine.dispose()

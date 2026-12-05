@@ -69,6 +69,7 @@ with inserted_restrictions as (
     ('quart_seamless', 'Quart Seamless', 'quart seamless', 'official', 'restriction', 'wiring-placement', 'none', 'present', '{name}', 4, 'approved'),
     ('dentless', 'Dentless', 'dentless', 'official', 'restriction', 'wiring-placement', 'none', 'present', '{name}', 6, 'approved'),
     ('full_trapdoor', 'Full Trapdoor', 'full trapdoor', 'official', 'restriction', 'wiring-placement', 'none', 'present', '{name}', 8, 'approved'),
+    ('trapdoor', 'Trapdoor', 'trapdoor', 'official', 'restriction', 'wiring-placement', 'none', 'present', '{name}', 9, 'approved'),
     ('flush', 'Flush', 'flush', 'official', 'restriction', 'wiring-placement', 'none', 'present', '{name}', 12, 'approved'),
     ('deluxe', 'Deluxe', 'deluxe', 'official', 'restriction', 'wiring-placement', 'none', 'present', '{name}', 15, 'approved'),
     ('flush_layout', 'Flush Layout', 'flush layout', 'official', 'restriction', 'wiring-placement', 'none', 'present', '{name}', NULL, 'approved'),
@@ -80,9 +81,12 @@ with inserted_restrictions as (
     ('semi_floor_hipster', 'Semi Floor Hipster', 'semi floor hipster', 'official', 'restriction', 'wiring-placement', 'none', 'present', '{name}', 19, 'approved'),
     ('semi_ceiling_hipster', 'Semi Ceiling Hipster', 'semi ceiling hipster', 'official', 'restriction', 'wiring-placement', 'none', 'present', '{name}', 20, 'approved'),
     ('semi_wall_hipster', 'Semi Wall Hipster', 'semi wall hipster', 'official', 'restriction', 'wiring-placement', 'none', 'present', '{name}', 21, 'approved'),
+    ('infinitely_expandable', 'Infinitely Expandable', 'infinitely expandable', 'official', 'restriction', 'wiring-placement', 'none', 'present', '{name}', 23, 'approved'),
+    ('finitely_expandable', 'Finitely Expandable', 'finitely expandable', 'official', 'restriction', 'wiring-placement', 'none', 'present', '{name}', 24, 'approved'),
     ('expandable', 'Expandable', 'expandable', 'official', 'restriction', 'wiring-placement', 'none', 'present', '{name}', 25, 'approved'),
     ('full_tileable', 'Full Tileable', 'full tileable', 'official', 'restriction', 'wiring-placement', 'none', 'present', '{name}', 26, 'approved'),
     ('semi_tileable', 'Semi Tileable', 'semi tileable', 'official', 'restriction', 'wiring-placement', 'none', 'present', '{name}', 27, 'approved'),
+    ('tileable', 'Tileable', 'tileable', 'official', 'restriction', 'wiring-placement', 'none', 'present', '{name}', 28, 'approved'),
     ('no_slime_blocks', 'No Slime Blocks', 'no slime blocks', 'official', 'restriction', 'component', 'none', 'present', '{name}', 2, 'approved'),
     ('no_honey_blocks', 'No Honey Blocks', 'no honey blocks', 'official', 'restriction', 'component', 'none', 'present', '{name}', 3, 'approved'),
     ('no_gravity_blocks', 'No Gravity Blocks', 'no gravity blocks', 'official', 'restriction', 'component', 'none', 'present', '{name}', 4, 'approved'),
@@ -118,6 +122,11 @@ where kind = 'Door' or restriction_type = 'component' or stable_key = 'flush'
     or (kind = 'Entrance' and stable_key = 'full_floor_hipster');
 
 update tag_definitions set opposite_names = ARRAY['Slimeful', 'Uses Slime'] where stable_key = 'no_slime_blocks';
+
+insert into tag_relations (source_tag_id, relation_kind, target_tag_id)
+select child.id, 'is_a', parent.id
+from tag_definitions child, tag_definitions parent
+where child.stable_key in ('infinitely_expandable', 'finitely_expandable') and parent.stable_key = 'expandable';
 
 -- Common aliases for the example catalogue. The live catalogue
 -- uses separate catalogue data.
@@ -158,6 +167,7 @@ with aliases (stable_key, alias) as (
     ('full_floor_hipster', 'full hipster'),
     ('full_floor_hipster', 'floor hipster'),
     ('full_tnt', 'tnt'),
+    ('vault', 'dual funnel'),
     ('dual_cave_corner', 'dual corner'),
     ('dual_cave_corner', 'double corner'),
     ('no_gravity_blocks', 'sandless'),
@@ -604,6 +614,7 @@ JOIN (VALUES
     ('quart_seamless', '四分之一无缝'),
     ('dentless', '无凹陷'),
     ('full_trapdoor', '全活板门式'),
+    ('trapdoor', '活板门式'),
     ('flush', '平墙'),
     ('deluxe', '豪华'),
     ('flush_layout', '平墙布局'),
@@ -615,9 +626,12 @@ JOIN (VALUES
     ('semi_floor_hipster', '半地面隐藏式'),
     ('semi_ceiling_hipster', '半天花板隐藏式'),
     ('semi_wall_hipster', '半墙面隐藏式'),
+    ('infinitely_expandable', '无限可扩展'),
+    ('finitely_expandable', '有限可扩展'),
     ('expandable', '可扩展'),
     ('full_tileable', '完全可拼接'),
     ('semi_tileable', '半可拼接'),
+    ('tileable', '可拼接'),
     ('no_slime_blocks', '无黏液块'),
     ('no_honey_blocks', '无蜂蜜块'),
     ('no_gravity_blocks', '无重力方块'),
