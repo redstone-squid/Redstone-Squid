@@ -265,6 +265,16 @@ class BuildRepository:
             )
         return tuple(by_id[build_id] for build_id in build_ids if build_id in by_id)
 
+    async def get_public_links(self, build_id: int) -> Sequence[BuildLink]:
+        builds = Build.__table__
+        return (
+            await self._session().scalars(
+                select(BuildLink)
+                .join(builds, builds.c.id == BuildLink.build_id)
+                .where(BuildLink.build_id == build_id, builds.c.submission_status == BuildStatus.APPROVED)
+            )
+        ).all()
+
     async def get_public_mentions(self, build_ids: Sequence[int]) -> Sequence[PublicBuildMention]:
         by_id = await self._public_display_summaries(build_ids)
         return tuple(PublicBuildMention.from_summary(by_id[id]) for id in build_ids if id in by_id)

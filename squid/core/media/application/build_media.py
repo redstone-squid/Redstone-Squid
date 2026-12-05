@@ -1,5 +1,6 @@
 """Read the ready media outputs attached to approved builds."""
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal, Protocol
 from urllib.parse import urlsplit
@@ -9,7 +10,7 @@ from squid.core.actors import ActingContext
 from squid.core.artifacts import ArtifactStore
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.models import PublicBuildPreview
-from squid.core.builds.models import Build
+from squid.core.builds.models import BuildLink
 from squid.core.media.domain import VideoEmbed
 from squid.core.media.domain.models import IMAGE_CONTENT_TYPES
 from squid.core.media.models import MediaArtifactRecord
@@ -23,6 +24,17 @@ class PublishedMediaRepository(Protocol):
     async def published_outputs(
         self, build_id: int, *, upload_id: UUID | None, approved_only: bool = True
     ) -> list[MediaArtifactRecord]: ...
+
+
+class GalleryBuild(Protocol):
+    """The parts of a build its gallery reads; a loaded `Build` is one."""
+
+    @property
+    def id(self) -> int: ...
+    @property
+    def submission_status(self) -> BuildStatus | None: ...
+    @property
+    def links(self) -> Sequence[BuildLink]: ...
 
 
 class PublishedMediaUnitOfWork(UnitOfWork, Protocol):
@@ -69,7 +81,7 @@ class PublishedMediaItem:
         )
 
     @classmethod
-    def linked(cls, build: Build) -> list[PublishedMediaItem]:
+    def linked(cls, build: GalleryBuild) -> list[PublishedMediaItem]:
         approved = build.submission_status is BuildStatus.APPROVED
         items: list[PublishedMediaItem] = [
             cls(
@@ -148,7 +160,7 @@ class PublishedBuildMedia:
                     build_id, upload_id=upload_id, approved_only=not unreviewed
                 )
 
-    async def gallery(self, build: Build, *, context: ActingContext) -> list[PublishedMediaItem]:
+    async def gallery(self, build: GalleryBuild, *, context: ActingContext) -> list[PublishedMediaItem]:
         """Return retained uploads and linked media for a build the viewer can see."""
         approved = build.submission_status is BuildStatus.APPROVED
         items: list[PublishedMediaItem] = []

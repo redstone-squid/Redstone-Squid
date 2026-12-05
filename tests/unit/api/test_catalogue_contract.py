@@ -11,7 +11,7 @@ from squid.api.security import ANONYMOUS
 from squid.api.v1.records import get_record
 from squid.api.v1.schemas.builds import BuildDetail, DoorDetails, ExtenderDetails, GeneralDetails
 from squid.core.actors import ActingContext
-from squid.core.builds.application import PublicBuildPreview, PublicBuildSummary
+from squid.core.builds.application import PublicBuildLinks, PublicBuildPreview, PublicBuildSummary
 from squid.core.builds.domain import BuildStatus, MediaTypeLiteral
 from squid.core.builds.models import Build, Door, Extender, Utility
 from squid.core.messages.domain.models import MessageRef
@@ -80,6 +80,10 @@ class HolderQueries(MockBuildQueries):
     @override
     async def get(self, build_id: int, *, context: ActingContext) -> Build | None:
         return self.builds.get(build_id)
+
+    @override
+    async def get_public_links(self, build_id: int, *, context: ActingContext) -> PublicBuildLinks:
+        return PublicBuildLinks(build_id, tuple(self.builds[build_id].links))
 
 
 class PublicRecordFake(PublicRecordQueryService):

@@ -1,7 +1,7 @@
 """Application queries for builds, shared by the bot, the API, and the worker."""
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from decimal import Decimal
 from enum import StrEnum
@@ -15,7 +15,7 @@ from squid.core.builds.domain.models import PublicBuildPreview as PublicBuildPre
 from squid.core.builds.domain.models import PublicBuildStatus as PublicBuildStatus
 from squid.core.builds.errors import BuildNotFoundError
 from squid.core.builds.history import BuildPublication, HistoryActor, PublicBuildRevision
-from squid.core.builds.models import Build, Entrance
+from squid.core.builds.models import Build, BuildLink, Entrance
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.errors import DataIntegrityError
 from squid.core.media.application.build_media import PublishedMediaItem
@@ -160,6 +160,15 @@ class PublicBuildMention:
 
 
 @dataclass(frozen=True, slots=True)
+class PublicBuildLinks:
+    """An approved build's links: enough to show its gallery without loading the whole build."""
+
+    id: int
+    links: tuple[BuildLink, ...]
+    submission_status: BuildStatus = field(default=BuildStatus.APPROVED, init=False)
+
+
+@dataclass(frozen=True, slots=True)
 class PublicBuildSummary:
     """Build fields exposed by public catalogue queries.
 
@@ -272,6 +281,8 @@ class BuildQueryRepository(Protocol):
     async def get_public_mentions(self, build_ids: Sequence[int]) -> Sequence[PublicBuildMention]: ...
 
     async def get_public_summaries(self, build_ids: Sequence[int]) -> Sequence[PublicBuildSummary]: ...
+
+    async def get_public_links(self, build_id: int) -> Sequence[BuildLink]: ...
 
     async def list_page(
         self,
@@ -426,6 +437,12 @@ class BuildQueryService:
         with context.scope():
             async with self._uow_factory() as uow:
                 return await uow.builds.get_public_summaries(build_ids)
+
+    async def get_public_links(self, build_id: int, *, context: ActingContext) -> PublicBuildLinks:
+        """Return the links of an approved build; any other build has none."""
+        with context.scope():
+            async with self._uow_factory() as uow:
+                return PublicBuildLinks(build_id, tuple(await uow.builds.get_public_links(build_id)))
 
     async def list_page(
         self,

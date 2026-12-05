@@ -15,7 +15,7 @@ from squid.core.accounts.domain.profiles import PublicCreatorProfile
 from squid.core.auth.application.viewer import SessionCounts, SessionUser
 from squid.core.builds.domain.edit_policy import BuildEditMode
 from squid.core.builds.models import Build
-from squid.core.media.application.build_media import PublishedMediaItem
+from squid.core.media.application.build_media import GalleryBuild, PublishedMediaItem
 from squid.core.notifications.domain import RecordSubscriptionFilter, SubscriptionKind, SubscriptionTarget, TagPredicate
 from squid.core.permissions.domain.catalogue import (
     BUILD_SCHEMATIC_DOWNLOAD_PRIVATE,
@@ -165,7 +165,7 @@ class BrowserViews:
             )
         return detail
 
-    async def _gallery(self, build: Build) -> list[PublishedMediaItem]:
+    async def _gallery(self, build: GalleryBuild) -> list[PublishedMediaItem]:
         """Return retained uploads and linked media, or only linked media without the media service."""
         if media := self.services.published_build_media:
             return await media.gallery(build, context=self.caller.context())
@@ -182,9 +182,10 @@ class BrowserViews:
     async def record(self, detail: PublicRecordDetail, version: str) -> RecordView:
         """Add the sole holder's gallery and the viewer's follow of the record in the `version` scope."""
         view = RecordView(**{field.name: getattr(detail, field.name) for field in fields(detail) if field.init})
-        if len(detail.holder_build_ids) == 1 and (
-            holder := await self.services.build_queries.get(detail.holder_build_ids[0], context=self.caller.context())
-        ):
+        if len(detail.holder_builds) == 1:
+            holder = await self.services.build_queries.get_public_links(
+                detail.holder_builds[0].id, context=self.caller.context()
+            )
             view = replace(view, holder_media=tuple(BuildMedia.from_item(item) for item in await self._gallery(holder)))
         if self.account_id is None:
             return view

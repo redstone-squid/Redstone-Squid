@@ -29,7 +29,7 @@ from squid.core.auth.application.web import WebSessionService
 from squid.core.auth.impersonation import ImpersonationService
 from squid.core.builds.application import BuildQueryService, BuildService
 from squid.core.builds.application.editing import BuildEditPatch
-from squid.core.builds.application.queries import BuildListSort
+from squid.core.builds.application.queries import BuildListSort, PublicBuildLinks
 from squid.core.builds.domain import EMPTY_BUILD_FILTERS, BuildListFilters
 from squid.core.builds.domain.models import BuildStatus
 from squid.core.builds.errors import BuildNotFoundError
@@ -296,6 +296,10 @@ class MockBuildQueries(BuildQueryService):
     @override
     async def get_public(self, build_id: int, *, context: ActingContext) -> Build:
         raise BuildNotFoundError(build_id)
+
+    @override
+    async def get_public_links(self, build_id: int, *, context: ActingContext) -> PublicBuildLinks:
+        return PublicBuildLinks(build_id, ())
 
     @override
     async def get_many(self, build_ids: Sequence[int], *, context: ActingContext) -> list[Build]:
