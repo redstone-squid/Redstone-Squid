@@ -210,6 +210,12 @@ describe("catalogue", () => {
     expect(screen.getByText(m.recordNoHoldersIn({ release: "1.21.7" }))).toBeVisible();
   });
 
+  it("identifies a retired record without holder history", () => {
+    const { retired } = recordDetailScenarios();
+    render(RecordDetail, { record: { ...retired, history: [] } });
+    expect(screen.getByText(m.recordRetired())).toBeVisible();
+  });
+
   it("lists each run of releases with every holder on its own line", () => {
     const [record] = recordFixtures();
     const [first, second] = buildFixtures();

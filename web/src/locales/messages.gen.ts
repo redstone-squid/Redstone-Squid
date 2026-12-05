@@ -3448,6 +3448,18 @@ export function buildMissingFacts(
   }
 }
 
+/** This record has been retired. */
+export function recordRetired(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "This record has been retired.";
+    case "zh-CN":
+      return "此纪录已退役。";
+    case "en-XA":
+      return "[" + "Ţĥîš ŕéçöŕđ ĥåš ƀééñ ŕéţîŕéđ." + "············]";
+  }
+}
+
 /** Last held by { $holders } until { DATETIME($date, dateStyle: "medium") } */
 export function recordLastHeld(
   args: { date: Date | string; holders: string | number },

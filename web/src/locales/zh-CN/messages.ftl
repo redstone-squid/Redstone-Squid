@@ -264,6 +264,7 @@ record-tied-description = 各项指标均与现有纪录相同，但完成时间
 build-missing-facts = 缺少：{ $facts }
 record-no-holders = 暂无作品保持此纪录。
 record-no-holders-in = { $release } 中暂无作品保持此纪录。
+record-retired = 此纪录已退役。
 record-last-held = 上一次由{ $holders }保持，直至 { DATETIME($date, dateStyle: "medium") }
 record-history = 纪录历史
 record-history-build = 作品 #{ $id }

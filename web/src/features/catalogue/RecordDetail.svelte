@@ -208,7 +208,7 @@
                 holders: formatList(lastNames),
                 date: lastPeriod?.held_until ?? retiredAt,
               })
-            : noHolders}</Text
+            : m.recordRetired()}</Text
         >
       {/if}
       <MetaList

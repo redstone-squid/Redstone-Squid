@@ -280,6 +280,7 @@ record-contenders-description = Each of these builds is missing a fact needed to
 record-tied = Tied record
 record-tied-description = Matched the record on every measure, but was completed later.
 build-missing-facts = Missing: { $facts }
+record-retired = This record has been retired.
 record-last-held = Last held by { $holders } until { DATETIME($date, dateStyle: "medium") }
 record-history = Record history
 record-history-build = Build #{ $id }
