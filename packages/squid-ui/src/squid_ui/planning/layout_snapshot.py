@@ -193,7 +193,7 @@ class FamilyLayout:
 
     def __init__(
         self,
-        family: PageFamily[Any, Any, Any],
+        family: PageFamily[Any, Any],
         context: PlanningContext,
         selected: Mapping[OccurrenceId, int] | None = None,
     ) -> None:
@@ -281,9 +281,9 @@ class FamilyLayout:
 class LayoutSnapshot:
     """Immutable facts for a materialized family, reusable across its certified views."""
 
-    def __init__[R, C, P](
+    def __init__[R, P](
         self,
-        family: PageFamily[R, C, P],
+        family: PageFamily[R, P],
         context: PlanningContext,
         selected: Mapping[OccurrenceId, int] | None = None,
         *,
@@ -315,7 +315,7 @@ class LayoutSnapshot:
         current_invocations: dict[str, tuple[OccurrenceId | None, bool]] = {}
         base_invocations: dict[str, tuple[OccurrenceId | None, bool]] = {}
         if context.certificate_scope is CertificateScope.FAMILY:
-            pending_scopes: list[tuple[CandidateComposition[R, C, P], OccurrenceId | None]] = [(family.root, None)]
+            pending_scopes: list[tuple[CandidateComposition[R, P], OccurrenceId | None]] = [(family.root, None)]
             while pending_scopes:
                 part, containing = pending_scopes.pop()
                 context.work.consume()
@@ -338,7 +338,7 @@ class LayoutSnapshot:
                 fragments.setdefault(source, {})[replace(fragment, source=source)] = None
 
         def visit(
-            part: CandidateComposition[R, C, P],
+            part: CandidateComposition[R, P],
             coordinates: Mapping[OccurrenceId, int],
             chain: tuple[tuple[OccurrenceId, int], ...],
             repeated: frozenset[SemanticRef],

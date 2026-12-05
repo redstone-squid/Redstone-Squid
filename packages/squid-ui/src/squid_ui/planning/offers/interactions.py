@@ -2,7 +2,7 @@
 
 from dataclasses import replace
 from itertools import pairwise
-from typing import cast
+from typing import Any, cast
 
 from squid_i18n import tree
 from squid_ui.authoring import semantic as sem
@@ -59,13 +59,13 @@ from squid_ui.planning.structure import disclosure_state, navigation_current, op
 from squid_ui.target_types import Capability
 
 
-def _item_summary_offers[RenderTargetT, ContextT](
-    scope: OfferScope[RenderTargetT, ContextT], value: ItemSummary[ContextT]
-) -> Offers[RenderTargetT, ContextT]:
+def _item_summary_offers[RenderTargetT](
+    scope: OfferScope[RenderTargetT], value: ItemSummary[Any]
+) -> Offers[RenderTargetT]:
     occurrence = scope.occurrence
     context = scope.context
     return (
-        RealizationOffer[RenderTargetT, ContextT, Realization](
+        RealizationOffer[RenderTargetT, Realization](
             occurrence,
             "item-heading",
             TextRealization(
@@ -75,15 +75,13 @@ def _item_summary_offers[RenderTargetT, ContextT](
     )
 
 
-def _item_back_offers[RenderTargetT, ContextT](
-    scope: OfferScope[RenderTargetT, ContextT], value: ItemBack[ContextT]
-) -> Offers[RenderTargetT, ContextT]:
+def _item_back_offers[RenderTargetT](scope: OfferScope[RenderTargetT], value: ItemBack[Any]) -> Offers[RenderTargetT]:
     occurrence = scope.occurrence
     context = scope.context
     key = control_key(occurrence, consume=context.work.consume)
     label = "".join(tree.plain(node) for node in resolve_text(context.chrome.back, context.localization).nodes)
     return (
-        RealizationOffer[RenderTargetT, ContextT, Realization](
+        RealizationOffer[RenderTargetT, Realization](
             occurrence,
             "item-back",
             ControlRealization(label, controls.Action(key)),
@@ -95,9 +93,9 @@ def _item_back_offers[RenderTargetT, ContextT](
     )
 
 
-def _item_branch_offers[RenderTargetT, ContextT](
-    scope: OfferScope[RenderTargetT, ContextT], value: ItemBranch[RenderTargetT, ContextT]
-) -> Offers[RenderTargetT, ContextT]:
+def _item_branch_offers[RenderTargetT](
+    scope: OfferScope[RenderTargetT], value: ItemBranch[RenderTargetT, Any]
+) -> Offers[RenderTargetT]:
     occurrence = scope.occurrence
     context = scope.context
     refs = occurrence.graph.children.get(occurrence.reference, ())
@@ -114,15 +112,13 @@ def _item_branch_offers[RenderTargetT, ContextT](
         for index, ref in enumerate(refs)
     )
     return (
-        RealizationOffer[RenderTargetT, ContextT, Realization](
-            occurrence, "item-detail", FlowRealization(), children, flow=True
-        ),
+        RealizationOffer[RenderTargetT, Realization](occurrence, "item-detail", FlowRealization(), children, flow=True),
     )
 
 
-def _items_offers[RenderTargetT, ContextT](
-    scope: OfferScope[RenderTargetT, ContextT], value: sem.Items[RenderTargetT, ContextT]
-) -> Offers[RenderTargetT, ContextT]:
+def _items_offers[RenderTargetT](
+    scope: OfferScope[RenderTargetT], value: sem.Items[RenderTargetT, Any]
+) -> Offers[RenderTargetT]:
     occurrence = scope.occurrence
     context = scope.context
     opened = opened_item(value, context.presentation)
@@ -144,7 +140,7 @@ def _items_offers[RenderTargetT, ContextT](
         )
         pager = cursor_key(occurrence, item=opened)
         return (
-            RealizationOffer[RenderTargetT, ContextT, Realization](
+            RealizationOffer[RenderTargetT, Realization](
                 occurrence,
                 "items.opened",
                 FlowRealization(),
@@ -158,11 +154,7 @@ def _items_offers[RenderTargetT, ContextT](
             ),
         )
     if not value.items:
-        return (
-            RealizationOffer[RenderTargetT, ContextT, Realization](
-                occurrence, "items.empty", FlowRealization(), flow=True
-            ),
-        )
+        return (RealizationOffer[RenderTargetT, Realization](occurrence, "items.empty", FlowRealization(), flow=True),)
     key = control_key(occurrence, consume=context.work.consume)
     summaries: list[ReferencedText] = []
     item_options: list[controls.Option] = []
@@ -178,7 +170,7 @@ def _items_offers[RenderTargetT, ContextT](
     )
     pager = cursor_key(occurrence)
     return (
-        RealizationOffer[RenderTargetT, ContextT, Realization](
+        RealizationOffer[RenderTargetT, Realization](
             occurrence,
             "items.overview",
             payload,
@@ -199,9 +191,9 @@ def _items_offers[RenderTargetT, ContextT](
     )
 
 
-def _disclosure_toggle_offers[RenderTargetT, ContextT](
-    scope: OfferScope[RenderTargetT, ContextT], value: DisclosureToggle[ContextT]
-) -> Offers[RenderTargetT, ContextT]:
+def _disclosure_toggle_offers[RenderTargetT](
+    scope: OfferScope[RenderTargetT], value: DisclosureToggle[Any]
+) -> Offers[RenderTargetT]:
     occurrence = scope.occurrence
     context = scope.context
     details = value.details
@@ -209,7 +201,7 @@ def _disclosure_toggle_offers[RenderTargetT, ContextT](
     key = control_key(occurrence, consume=context.work.consume)
     label = "".join(tree.plain(node) for node in resolve_text(details.summary.content, context.localization).nodes)
     return (
-        RealizationOffer[RenderTargetT, ContextT, Realization](
+        RealizationOffer[RenderTargetT, Realization](
             occurrence,
             "disclosure-toggle",
             ControlRealization(label, controls.Action(key)),
@@ -219,9 +211,9 @@ def _disclosure_toggle_offers[RenderTargetT, ContextT](
     )
 
 
-def _details_offers[RenderTargetT, ContextT](
-    scope: OfferScope[RenderTargetT, ContextT], value: sem.Details[RenderTargetT, ContextT]
-) -> Offers[RenderTargetT, ContextT]:
+def _details_offers[RenderTargetT](
+    scope: OfferScope[RenderTargetT], value: sem.Details[RenderTargetT, Any]
+) -> Offers[RenderTargetT]:
     occurrence = scope.occurrence
     context = scope.context
     open_ = disclosure_state(value, context.presentation)
@@ -241,15 +233,15 @@ def _details_offers[RenderTargetT, ContextT](
         for index, ref in enumerate(visible)
     )
     return (
-        RealizationOffer[RenderTargetT, ContextT, Realization](
+        RealizationOffer[RenderTargetT, Realization](
             occurrence, "disclosure", DisclosureRealization(open_), children, flow=True
         ),
     )
 
 
-def _navigation_choice_offers[RenderTargetT, ContextT](
-    scope: OfferScope[RenderTargetT, ContextT], value: NavigationChoice[ContextT]
-) -> Offers[RenderTargetT, ContextT]:
+def _navigation_choice_offers[RenderTargetT](
+    scope: OfferScope[RenderTargetT], value: NavigationChoice[Any]
+) -> Offers[RenderTargetT]:
     occurrence = scope.occurrence
     context = scope.context
     navigation, option = value.navigation, value.option
@@ -257,7 +249,7 @@ def _navigation_choice_offers[RenderTargetT, ContextT](
     key = control_key(occurrence, consume=context.work.consume)
     label = "".join(tree.plain(node) for node in resolve_text(option.label, context.localization).nodes)
     return (
-        RealizationOffer[RenderTargetT, ContextT, Realization](
+        RealizationOffer[RenderTargetT, Realization](
             occurrence,
             "destination",
             ControlRealization(
@@ -276,9 +268,9 @@ def _navigation_choice_offers[RenderTargetT, ContextT](
     )
 
 
-def _navigation_offers[RenderTargetT, ContextT](
-    scope: OfferScope[RenderTargetT, ContextT], value: sem.Navigation[ContextT]
-) -> Offers[RenderTargetT, ContextT]:
+def _navigation_offers[RenderTargetT](
+    scope: OfferScope[RenderTargetT], value: sem.Navigation[Any]
+) -> Offers[RenderTargetT]:
     occurrence = scope.occurrence
     context = scope.context
     refs = occurrence.graph.children.get(occurrence.reference, ())
@@ -290,7 +282,7 @@ def _navigation_offers[RenderTargetT, ContextT](
         pagination_chrome(occurrence, scope.context, scope.policy.disabled_controls, default_controls=True),
         cursor_key=pager,
     )
-    individual = RealizationOffer[RenderTargetT, ContextT, Realization](
+    individual = RealizationOffer[RenderTargetT, Realization](
         occurrence,
         "navigation.individual",
         ActionsRealization(navigation=True),
@@ -327,7 +319,7 @@ def _navigation_offers[RenderTargetT, ContextT](
         ),
         navigation=True,
     )
-    grouped = RealizationOffer[RenderTargetT, ContextT, Realization](
+    grouped = RealizationOffer[RenderTargetT, Realization](
         occurrence,
         "navigation.grouped",
         payload,
@@ -346,9 +338,9 @@ def _navigation_offers[RenderTargetT, ContextT](
     )
 
 
-def _choice_rows_offers[RenderTargetT, ContextT](
-    scope: OfferScope[RenderTargetT, ContextT], value: sem.Choices[ContextT]
-) -> Offers[RenderTargetT, ContextT]:
+def _choice_rows_offers[RenderTargetT](
+    scope: OfferScope[RenderTargetT], value: sem.Choices[Any]
+) -> Offers[RenderTargetT]:
     """Offer rowed choices as buttons in their rows, else a menu or, with nothing to pick, a list."""
     occurrence = scope.occurrence
     context = scope.context
@@ -367,13 +359,13 @@ def _choice_rows_offers[RenderTargetT, ContextT](
         for ref in rows
     )
     refs = tuple(ref for row in rows for ref in graph.children[row])
-    presses = tuple(cast(sem.Action[ContextT], graph.units[ref].value) for ref in refs)
+    presses = tuple(cast(sem.Action[Any], graph.units[ref].value) for ref in refs)
     contract = RegionContract(
         cursor_key(occurrence),
         pagination_chrome(occurrence, scope.context, scope.policy.disabled_controls),
         cursor_key=cursor_key(occurrence),
     )
-    buttons = RealizationOffer[RenderTargetT, ContextT, Realization](
+    buttons = RealizationOffer[RenderTargetT, Realization](
         occurrence,
         "choices.buttons",
         ActionsRealization(),
@@ -408,7 +400,7 @@ def _choice_rows_offers[RenderTargetT, ContextT](
         payload = TextSequenceRealization(summaries)
         return (
             *button_offers,
-            RealizationOffer[RenderTargetT, ContextT, Realization](
+            RealizationOffer[RenderTargetT, Realization](
                 occurrence,
                 "choices.readonly",
                 payload,
@@ -430,7 +422,7 @@ def _choice_rows_offers[RenderTargetT, ContextT](
         # Splitting a multiple choice across pages would drop the choices made elsewhere.
         return (
             *button_offers,
-            RealizationOffer[RenderTargetT, ContextT, Realization](
+            RealizationOffer[RenderTargetT, Realization](
                 occurrence,
                 "choices.select",
                 SelectRealization(
@@ -455,7 +447,7 @@ def _choice_rows_offers[RenderTargetT, ContextT](
             summaries=summaries[boundaries[start] : boundaries[end]],
         )
 
-    select = RealizationOffer[RenderTargetT, ContextT, Realization](
+    select = RealizationOffer[RenderTargetT, Realization](
         occurrence,
         "choices.select",
         fragment(0, len(available)),
@@ -473,9 +465,9 @@ def _choice_rows_offers[RenderTargetT, ContextT](
     return (*button_offers, select)
 
 
-def _entity_picker_offers[RenderTargetT, ContextT](
-    scope: OfferScope[RenderTargetT, ContextT], value: sem.EntityPicker[ContextT]
-) -> Offers[RenderTargetT, ContextT]:
+def _entity_picker_offers[RenderTargetT](
+    scope: OfferScope[RenderTargetT], value: sem.EntityPicker[Any]
+) -> Offers[RenderTargetT]:
     occurrence = scope.occurrence
     context = scope.context
     previous = value.selection.value
@@ -498,7 +490,7 @@ def _entity_picker_offers[RenderTargetT, ContextT](
         if value.placeholder is not None
         else None
     )
-    native = RealizationOffer[RenderTargetT, ContextT, Realization](
+    native = RealizationOffer[RenderTargetT, Realization](
         occurrence,
         "entity",
         EntityRealization(
@@ -520,7 +512,7 @@ def _entity_picker_offers[RenderTargetT, ContextT](
         return (native,)
     by_key = {choice.ref.encode(): choice.ref for choice in value.choices if choice.available}
     selected = tuple(ref.encode() for ref in previous if ref.encode() in by_key)
-    fallback = RealizationOffer[RenderTargetT, ContextT, Realization](
+    fallback = RealizationOffer[RenderTargetT, Realization](
         occurrence,
         "entity-choices",
         SelectRealization(controls.Select(options, controls.Action(key), placeholder, value.minimum, value.maximum)),
@@ -535,9 +527,9 @@ def _entity_picker_offers[RenderTargetT, ContextT](
     return (native, fallback)
 
 
-def _choices_offers[RenderTargetT, ContextT](
-    scope: OfferScope[RenderTargetT, ContextT], value: sem.Choices[ContextT] | sem.RoutedChoices
-) -> Offers[RenderTargetT, ContextT]:
+def _choices_offers[RenderTargetT](
+    scope: OfferScope[RenderTargetT], value: sem.Choices[Any] | sem.RoutedChoices
+) -> Offers[RenderTargetT]:
     occurrence = scope.occurrence
     context = scope.context
     previous = value.selected if isinstance(value, sem.RoutedChoices) else value.selection.value
@@ -577,7 +569,7 @@ def _choices_offers[RenderTargetT, ContextT](
             SelectChoices(ChoiceCommit(value.selection, previous)),
             ActionMode.EXCLUSIVE,
         )
-    offer = RealizationOffer[RenderTargetT, ContextT, Realization](
+    offer = RealizationOffer[RenderTargetT, Realization](
         occurrence, "select", payload, interaction=True, binding=binding
     )
     if isinstance(value, sem.Choices) and value.maximum == 1 and options:
@@ -600,17 +592,17 @@ def _choices_offers[RenderTargetT, ContextT](
     return (offer,)
 
 
-def _action_control_offers[RenderTargetT, ContextT](
-    scope: OfferScope[RenderTargetT, ContextT],
-    value: sem.Action[ContextT] | sem.RoutedAction | sem.Link | sem.FormTrigger[ContextT] | sem.Toggle[ContextT],
-) -> Offers[RenderTargetT, ContextT]:
+def _action_control_offers[RenderTargetT](
+    scope: OfferScope[RenderTargetT],
+    value: sem.Action[Any] | sem.RoutedAction | sem.Link | sem.FormTrigger[Any] | sem.Toggle[Any],
+) -> Offers[RenderTargetT]:
     occurrence = scope.occurrence
     context = scope.context
     # Wire IDs follow semantic ownership, independently of presentation keys.
     key = control_key(occurrence, consume=context.work.consume)
     label = "".join(tree.plain(node) for node in resolve_text(value.label, context.localization).nodes)
     binding = None
-    form: FormBinding[ContextT] | None = None
+    form: FormBinding[Any] | None = None
     match value:
         case sem.Toggle():
             on = value.on.value
@@ -666,7 +658,7 @@ def _action_control_offers[RenderTargetT, ContextT](
         case sem.Link():
             payload = ControlRealization(label, controls.Url(value.url))
     return (
-        RealizationOffer[RenderTargetT, ContextT, Realization](
+        RealizationOffer[RenderTargetT, Realization](
             occurrence, "button", payload, interaction=True, binding=binding, form=form
         ),
     )

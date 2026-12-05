@@ -66,13 +66,13 @@ class TextRules:
     construction_suffix: str = ""
 
     def offers(
-        self, occurrence: SemanticOccurrence[RenderTarget, object], context: PlanningContext
-    ) -> OfferDiscovery[RenderTarget, object, str]:
+        self, occurrence: SemanticOccurrence[RenderTarget], context: PlanningContext
+    ) -> OfferDiscovery[RenderTarget, str]:
         context.work.consume()
         return OfferDiscovery((RealizationOffer(occurrence, "literal", "hello"),))
 
     def evaluate(
-        self, candidate: CandidateComposition[RenderTarget, object, str], context: PlanningContext
+        self, candidate: CandidateComposition[RenderTarget, str], context: PlanningContext
     ) -> Evaluation[Asset, str]:
         context.work.consume()
         length = len(candidate.offer.payload)
@@ -166,7 +166,7 @@ def test_target_cannot_introduce_undeclared_loss_in_nonstrict_mode() -> None:
     class LosingRules(TextRules):
         @override
         def evaluate(
-            self, candidate: CandidateComposition[RenderTarget, object, str], context: PlanningContext
+            self, candidate: CandidateComposition[RenderTarget, str], context: PlanningContext
         ) -> Evaluation[Asset, str]:
             return replace(super().evaluate(candidate, context), effects=(omit("text"),))
 

@@ -12,7 +12,7 @@ from squid_ui.planning.composition import CandidateComposition, OccurrenceId, Pl
 from squid_ui.planning.resources import EMPTY_COST
 
 
-class AllocationFrontier[RenderTargetT, ContextT, PayloadT, OutputT]:
+class AllocationFrontier[RenderTargetT, PayloadT, OutputT]:
     """Keep complete certified snapshots for the nondominated search results.
 
     One frontier belongs to one search. A certificate covers every reachable
@@ -34,8 +34,8 @@ class AllocationFrontier[RenderTargetT, ContextT, PayloadT, OutputT]:
 
     def consider(
         self,
-        family: PageFamily[RenderTargetT, ContextT, PayloadT],
-        choices: tuple[tuple[RealizationOffer[RenderTargetT, ContextT, PayloadT], int], ...],
+        family: PageFamily[RenderTargetT, PayloadT],
+        choices: tuple[tuple[RealizationOffer[RenderTargetT, PayloadT], int], ...],
         regions: Collection[OccurrenceId],
         certificate: FamilyCertificate[OutputT],
     ) -> bool:
@@ -87,8 +87,8 @@ class AllocationFrontier[RenderTargetT, ContextT, PayloadT, OutputT]:
         return allocation, qualities
 
 
-def preference_tree[RenderTargetT, ContextT, PayloadT](
-    candidate: CandidateComposition[RenderTargetT, ContextT, PayloadT],
+def preference_tree[RenderTargetT, PayloadT](
+    candidate: CandidateComposition[RenderTargetT, PayloadT],
     ranks: Mapping[OccurrenceId, int],
     policies: Mapping[OccurrenceId, RegionPolicy],
     context: PlanningContext,
@@ -96,7 +96,7 @@ def preference_tree[RenderTargetT, ContextT, PayloadT](
     own: list[int] = []
     children: list[tuple[int, PreferenceTree]] = []
 
-    def visit(part: CandidateComposition[RenderTargetT, ContextT, PayloadT]) -> None:
+    def visit(part: CandidateComposition[RenderTargetT, PayloadT]) -> None:
         context.work.consume()
         own.append(ranks[part.offer.occurrence.identity])
         for child in part.children:
@@ -112,9 +112,9 @@ def preference_tree[RenderTargetT, ContextT, PayloadT](
     return PreferenceTree(tuple(sorted(own, reverse=True)), tuple(children))
 
 
-def score_family[RenderTargetT, ContextT, PayloadT, OutputT](
-    family: PageFamily[RenderTargetT, ContextT, PayloadT],
-    choices: tuple[tuple[RealizationOffer[RenderTargetT, ContextT, PayloadT], int], ...],
+def score_family[RenderTargetT, PayloadT, OutputT](
+    family: PageFamily[RenderTargetT, PayloadT],
+    choices: tuple[tuple[RealizationOffer[RenderTargetT, PayloadT], int], ...],
     regions: Collection[OccurrenceId],
     certificate: FamilyCertificate[OutputT],
     policies: Mapping[OccurrenceId, RegionPolicy],

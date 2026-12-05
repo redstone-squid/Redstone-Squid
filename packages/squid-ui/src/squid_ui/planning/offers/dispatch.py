@@ -61,9 +61,9 @@ from squid_ui.planning.semantic_index import (
 )
 
 
-def semantic_offers[RenderTargetT, ContextT](
-    occurrence: SemanticOccurrence[RenderTargetT, ContextT], context: PlanningContext, policy: OfferPolicy
-) -> Offers[RenderTargetT, ContextT]:
+def semantic_offers[RenderTargetT](
+    occurrence: SemanticOccurrence[RenderTargetT], context: PlanningContext, policy: OfferPolicy
+) -> Offers[RenderTargetT]:
     """Propose every realization `policy` allows for one occurrence.
 
     Ancestors decide how much text the occurrence may use and whether it may be shortened or spill.
@@ -78,9 +78,9 @@ def semantic_offers[RenderTargetT, ContextT](
     return replace(offers, offers=checked) if isinstance(offers, OfferDiscovery) else checked
 
 
-def _reject_malformed_control[RenderTargetT, ContextT](
-    offer: RealizationOffer[RenderTargetT, ContextT, Realization],
-) -> RealizationOffer[RenderTargetT, ContextT, Realization]:
+def _reject_malformed_control[RenderTargetT](
+    offer: RealizationOffer[RenderTargetT, Realization],
+) -> RealizationOffer[RenderTargetT, Realization]:
     match offer.payload:
         case SelectRealization(node=node) | EntityRealization(node=node):
             problems = node.problems()
@@ -94,9 +94,9 @@ def _reject_malformed_control[RenderTargetT, ContextT](
     )
 
 
-def _dispatch[RenderTargetT, ContextT](
-    occurrence: SemanticOccurrence[RenderTargetT, ContextT], context: PlanningContext, policy: OfferPolicy
-) -> Offers[RenderTargetT, ContextT]:
+def _dispatch[RenderTargetT](
+    occurrence: SemanticOccurrence[RenderTargetT], context: PlanningContext, policy: OfferPolicy
+) -> Offers[RenderTargetT]:
     context.work.consume()
     value = occurrence.graph.units[occurrence.reference].value
     scope = OfferScope.for_occurrence(occurrence, context, policy)

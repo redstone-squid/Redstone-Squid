@@ -74,12 +74,12 @@ def embed_text_size(embed: scene.Embed) -> int:
 
 
 @dataclass(frozen=True, slots=True)
-class ClassicCompositionRules[RenderTargetT, ContextT]:
+class ClassicCompositionRules[RenderTargetT]:
     limits: ClassicLimits = ClassicLimits()
 
     def offers(
-        self, occurrence: SemanticOccurrence[RenderTargetT, ContextT], context: PlanningContext
-    ) -> OfferDiscovery[RenderTargetT, ContextT, Realization]:
+        self, occurrence: SemanticOccurrence[RenderTargetT], context: PlanningContext
+    ) -> OfferDiscovery[RenderTargetT, Realization]:
         offers = semantic_offers(
             occurrence,
             context,
@@ -99,7 +99,7 @@ class ClassicCompositionRules[RenderTargetT, ContextT]:
         return OfferDiscovery.of(constrain_offers(offers, context, self.limits.components))
 
     def evaluate(
-        self, candidate: CandidateComposition[RenderTargetT, ContextT, Realization], context: PlanningContext
+        self, candidate: CandidateComposition[RenderTargetT, Realization], context: PlanningContext
     ) -> Evaluation[Asset, scene.ClassicMessage]:
         content: list[str] = []
         texts: list[str] = []
@@ -136,7 +136,7 @@ class ClassicCompositionRules[RenderTargetT, ContextT]:
             )
 
         def visit(
-            part: CandidateComposition[RenderTargetT, ContextT, Realization],
+            part: CandidateComposition[RenderTargetT, Realization],
             output: list[str],
             *,
             embedded: bool = False,

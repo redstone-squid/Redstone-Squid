@@ -118,14 +118,14 @@ def _mrkdwn(nodes: tuple[tree.Node, ...]) -> str | None:
 
 
 @dataclass(frozen=True, slots=True)
-class SlackCompositionRules[RenderTargetT, ContextT, BodyT: scene.SlackBody]:
+class SlackCompositionRules[RenderTargetT, BodyT: scene.SlackBody]:
     """Realize semantic offers as Block Kit blocks for one Slack surface."""
 
     surface: SlackSurface[BodyT]
 
     def offers(
-        self, occurrence: SemanticOccurrence[RenderTargetT, ContextT], context: PlanningContext
-    ) -> OfferDiscovery[RenderTargetT, ContextT, Realization]:
+        self, occurrence: SemanticOccurrence[RenderTargetT], context: PlanningContext
+    ) -> OfferDiscovery[RenderTargetT, Realization]:
         if not self.surface.admits(occurrence.graph.units[occurrence.reference].value):
             return OfferDiscovery.of(())
         components = self.surface.limits.components
@@ -145,7 +145,7 @@ class SlackCompositionRules[RenderTargetT, ContextT, BodyT: scene.SlackBody]:
         return replace(discovery, offers=tuple(self.surface.adapt(offer) for offer in discovery.offers))
 
     def evaluate(
-        self, candidate: CandidateComposition[RenderTargetT, ContextT, Realization], context: PlanningContext
+        self, candidate: CandidateComposition[RenderTargetT, Realization], context: PlanningContext
     ) -> Evaluation[Asset, BodyT]:
         texts: list[str] = []
         scopes: dict[OccurrenceId, ResourceCost] = {}
@@ -157,7 +157,7 @@ class SlackCompositionRules[RenderTargetT, ContextT, BodyT: scene.SlackBody]:
         blocks = 0
         prepared_blocks: list[scene.SlackBlock] = []
 
-        def realize(part: CandidateComposition[RenderTargetT, ContextT, Realization]) -> None:
+        def realize(part: CandidateComposition[RenderTargetT, Realization]) -> None:
             nonlocal blocks
             context.work.consume()
             identity = part.offer.occurrence.identity
@@ -511,7 +511,7 @@ class SlackCompositionRules[RenderTargetT, ContextT, BodyT: scene.SlackBody]:
                 case _:
                     violations.append(UnsupportedCapability(identity, type(part.offer.payload).__name__))
 
-        def visit(part: CandidateComposition[RenderTargetT, ContextT, Realization]) -> None:
+        def visit(part: CandidateComposition[RenderTargetT, Realization]) -> None:
             before = blocks
             realize(part)
             scopes[part.offer.occurrence.identity] = ResourceCost({SlackAxis.BLOCKS: blocks - before})

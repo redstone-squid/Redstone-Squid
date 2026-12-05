@@ -44,16 +44,16 @@ class NativeSemantics(Protocol):
         self, value: NativeValue, index: SemanticIndexer[Any, Any], path: tuple[str, ...], parent: Any
     ) -> None: ...
 
-    def offers[R, C](self, value: NativeValue, scope: OfferScope[R, C]) -> Offers[R, C]: ...
+    def offers[R](self, value: NativeValue, scope: OfferScope[R]) -> Offers[R]: ...
 
-    def navigation_candidate[R, C](
+    def navigation_candidate[R](
         self,
         value: NativeValue,
-        occurrence: SemanticOccurrence[R, C],
+        occurrence: SemanticOccurrence[R],
         context: PlanningContext,
         *,
         disabled_controls: bool = True,
-    ) -> CandidateComposition[R, C, Realization]: ...
+    ) -> CandidateComposition[R, Realization]: ...
 
     def namespace(self, value: NativeValue, prefix: str) -> NativeValue: ...
 

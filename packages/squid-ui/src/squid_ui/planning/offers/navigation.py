@@ -73,17 +73,17 @@ class _PaginationContent:
 
 
 @dataclass(frozen=True, slots=True)
-class _PaginationRealization[R, C]:
-    occurrence: SemanticOccurrence[R, C]
+class _PaginationRealization[R]:
+    occurrence: SemanticOccurrence[R]
     disabled_controls: bool
 
     def __call__(
-        self, document: Document[R, C], context: PlanningContext
-    ) -> tuple[CandidateComposition[R, C, Realization], ...]:
+        self, document: Document[R, Any], context: PlanningContext
+    ) -> tuple[CandidateComposition[R, Realization], ...]:
         if document.assets or document.key is not None:
             message = "pagination chrome cannot declare document assets or identity"
             raise UnsupportedSemanticError(message)
-        result: list[CandidateComposition[R, C, Realization]] = []
+        result: list[CandidateComposition[R, Realization]] = []
         for index, node in enumerate(document.children):
             identity = OccurrenceId(
                 (
@@ -103,15 +103,15 @@ class _PaginationRealization[R, C]:
         return tuple(result)
 
 
-def pagination_chrome[R, C](
-    occurrence: SemanticOccurrence[R, C],
+def pagination_chrome[R](
+    occurrence: SemanticOccurrence[R],
     context: PlanningContext,
     disabled_controls: bool,
     footer: Callable[[LayoutContext], TextLike] | None = None,
     *,
     default_controls: bool = False,
     page_footer: Callable[[int, int], TextLike] | None = None,
-) -> ContextualChrome[R, C, Realization]:
+) -> ContextualChrome[R, Realization]:
     """Navigation chrome for a paged region. `page_footer` replaces the chrome's "Page n of m"."""
     factory = context.navigation or (default_nav if default_controls or not context.mounted else None)
     return ContextualChrome(
@@ -120,9 +120,9 @@ def pagination_chrome[R, C](
     )
 
 
-def navigation_candidate[R, C](
-    node: object, occurrence: SemanticOccurrence[R, C], context: PlanningContext, *, disabled_controls: bool = True
-) -> CandidateComposition[R, C, Realization]:
+def navigation_candidate[R](
+    node: object, occurrence: SemanticOccurrence[R], context: PlanningContext, *, disabled_controls: bool = True
+) -> CandidateComposition[R, Realization]:
     """Expose target-independent navigation actions before resource certification."""
     if isinstance(node, NativeValue):
         return node.semantics.navigation_candidate(node, occurrence, context, disabled_controls=disabled_controls)
@@ -206,7 +206,7 @@ def navigation_candidate[R, C](
         message = f"navigation {type(node).__name__}"
         raise UnsupportedSemanticError(message)
     return CandidateComposition(
-        RealizationOffer[R, C, Realization](
+        RealizationOffer[R, Realization](
             occurrence,
             "navigation",
             payload,
@@ -218,9 +218,7 @@ def navigation_candidate[R, C](
     )
 
 
-def cursor_key[RenderTargetT, ContextT](
-    occurrence: SemanticOccurrence[RenderTargetT, ContextT], *, item: str | None = None
-) -> str:
+def cursor_key[RenderTargetT](occurrence: SemanticOccurrence[RenderTargetT], *, item: str | None = None) -> str:
     """Name the cursor of the region that an occurrence's unit paginates.
 
     Offers name their region contracts with it, and presentation uses it to keep the
@@ -272,8 +270,8 @@ def cursor_key[RenderTargetT, ContextT](
     return "$/" + "/".join(reversed(parts))
 
 
-def control_key[RenderTargetT, ContextT](
-    occurrence: SemanticOccurrence[RenderTargetT, ContextT], *, consume: Callable[[int], None] | None = None
+def control_key[RenderTargetT](
+    occurrence: SemanticOccurrence[RenderTargetT], *, consume: Callable[[int], None] | None = None
 ) -> str:
     """Resolve an authored control's identity independently of its live callback."""
     sources = occurrence.sources
@@ -309,7 +307,7 @@ def control_key[RenderTargetT, ContextT](
     return grouped_control_key(occurrence)
 
 
-def grouped_control_key[RenderTargetT, ContextT](occurrence: SemanticOccurrence[RenderTargetT, ContextT]) -> str:
+def grouped_control_key[RenderTargetT](occurrence: SemanticOccurrence[RenderTargetT]) -> str:
     """Identify a grouped control from its complete semantic source scope."""
     encoded = json.dumps(sorted(ref.keys for ref in occurrence.sources), ensure_ascii=True)
     return "composition." + sha256(encoded.encode()).hexdigest()[:32]

@@ -60,7 +60,7 @@ class FixedComposition[RenderTargetT, BodyT: scene.Body]:
     to a dialect's own rules.
     """
 
-    rules: TargetRules[RenderTargetT, object, Any, Any, BodyT, Any]
+    rules: TargetRules[RenderTargetT, Any, Any, BodyT, Any]
     selections: Mapping[OccurrenceId, str] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
@@ -71,7 +71,7 @@ class FixedComposition[RenderTargetT, BodyT: scene.Body]:
 class AutomaticComposition[RenderTargetT, BodyT: scene.Body]:
     """Search custom rules with the built-in allocation search and page selection."""
 
-    rules: TargetRules[RenderTargetT, object, Any, Any, BodyT, Any]
+    rules: TargetRules[RenderTargetT, Any, Any, BodyT, Any]
     options: CompositionOptions = CompositionOptions(automatic=True)
 
     def __post_init__(self) -> None:
@@ -181,7 +181,7 @@ class PlanRequest[BodyT: scene.Body, RenderTargetT, AdapterT]:
         return self.nav
 
     @property
-    def custom_rules(self) -> TargetRules[RenderTargetT, object, Any, Any, BodyT, Any] | None:
+    def custom_rules(self) -> TargetRules[RenderTargetT, Any, Any, BodyT, Any] | None:
         """Rules supplied in place of the target's own, if any."""
         if isinstance(self.composition, FixedComposition | AutomaticComposition):
             return self.composition.rules

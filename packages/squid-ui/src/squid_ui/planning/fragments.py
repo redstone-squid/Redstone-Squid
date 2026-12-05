@@ -20,9 +20,9 @@ from squid_ui.planning.composition import (
 
 
 @dataclass(frozen=True, slots=True)
-class FragmentTree[RenderTargetT, ContextT, PayloadT]:
-    candidate: CandidateComposition[RenderTargetT, ContextT, PayloadT]
-    children: tuple[FragmentTree[RenderTargetT, ContextT, PayloadT], ...]
+class FragmentTree[RenderTargetT, PayloadT]:
+    candidate: CandidateComposition[RenderTargetT, PayloadT]
+    children: tuple[FragmentTree[RenderTargetT, PayloadT], ...]
     units: tuple[frozenset[SemanticRef], ...]
     legal_ends: tuple[int, ...]
     keep_with_next: bool = False
@@ -32,9 +32,9 @@ class FragmentTree[RenderTargetT, ContextT, PayloadT]:
         return 1 if self.candidate.offer.region is not None else len(self.units)
 
 
-def fragment_tree[RenderTargetT, ContextT, PayloadT](
-    candidate: CandidateComposition[RenderTargetT, ContextT, PayloadT], context: PlanningContext
-) -> FragmentTree[RenderTargetT, ContextT, PayloadT]:
+def fragment_tree[RenderTargetT, PayloadT](
+    candidate: CandidateComposition[RenderTargetT, PayloadT], context: PlanningContext
+) -> FragmentTree[RenderTargetT, PayloadT]:
     context.work.consume()
     offer = candidate.offer
     children = tuple(fragment_tree(child, context) for child in candidate.children)
@@ -80,11 +80,11 @@ def fragment_tree[RenderTargetT, ContextT, PayloadT](
     return FragmentTree(candidate, children, tuple(units), tuple(ends), keep)
 
 
-def _repeat[RenderTargetT, ContextT, PayloadT](
-    candidate: CandidateComposition[RenderTargetT, ContextT, PayloadT],
+def _repeat[RenderTargetT, PayloadT](
+    candidate: CandidateComposition[RenderTargetT, PayloadT],
     suffix: tuple[str, ...],
     context: PlanningContext,
-) -> CandidateComposition[RenderTargetT, ContextT, PayloadT]:
+) -> CandidateComposition[RenderTargetT, PayloadT]:
     context.work.consume()
     occurrence = candidate.offer.occurrence
     children = tuple(_repeat(child, suffix, context) for child in candidate.children)
@@ -99,12 +99,12 @@ def _repeat[RenderTargetT, ContextT, PayloadT](
     )
 
 
-def slice_fragment[RenderTargetT, ContextT, PayloadT](
-    node: FragmentTree[RenderTargetT, ContextT, PayloadT],
+def slice_fragment[RenderTargetT, PayloadT](
+    node: FragmentTree[RenderTargetT, PayloadT],
     start: int,
     end: int,
     context: PlanningContext,
-) -> CandidateComposition[RenderTargetT, ContextT, PayloadT]:
+) -> CandidateComposition[RenderTargetT, PayloadT]:
     """Construct one legal fragment, with explicit placements and source coverage."""
     context.work.consume()
     if (
@@ -120,7 +120,7 @@ def slice_fragment[RenderTargetT, ContextT, PayloadT](
     offer = node.candidate.offer
     occurrence = offer.occurrence
     suffix = ("@fragment", str(start), str(end))
-    selected: list[CandidateComposition[RenderTargetT, ContextT, PayloadT]] = []
+    selected: list[CandidateComposition[RenderTargetT, PayloadT]] = []
     payload = offer.payload
     repeated: frozenset[SemanticRef] = frozenset()
     if offer.fragments is not None:

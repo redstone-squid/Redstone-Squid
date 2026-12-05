@@ -40,7 +40,7 @@ async def submitted(event: sl.forms.SubmitEvent[object]) -> None:
 
 def compose[BodyT, PreparationT, ResourceT](
     node: Renderable[RenderTarget, object],
-    rules: TargetRules[RenderTarget, object, Realization, ResourceT, BodyT, PreparationT],
+    rules: TargetRules[RenderTarget, Realization, ResourceT, BodyT, PreparationT],
     *,
     strict: bool = True,
 ) -> BuiltComposition[ResourceT, BodyT, PreparationT] | Evaluation[ResourceT, PreparationT]:
@@ -60,11 +60,11 @@ def test_visible_controls_keep_handlers_and_source_references(target: Literal["v
     node = sl.actions(control, key="actions", overflow="menu")
     match target:
         case "v2":
-            result = compose(node, V2CompositionRules[RenderTarget, object]())
+            result = compose(node, V2CompositionRules[RenderTarget]())
         case "slack":
-            result = compose(node, SlackCompositionRules[RenderTarget, object, SlackMessage](MessageSurface()))
+            result = compose(node, SlackCompositionRules[RenderTarget, SlackMessage](MessageSurface()))
         case "html":
-            result = compose(node, HtmlCompositionRules[RenderTarget, object]())
+            result = compose(node, HtmlCompositionRules[RenderTarget]())
     assert isinstance(result, BuiltComposition)
     assert result.evaluation.interactions == {ref("actions", "open")}
     binding = next(iter(result.bindings.values()))
@@ -78,7 +78,7 @@ def test_controls_in_omitted_content_do_not_produce_live_bindings() -> None:
     content = sl.actions(first, second, key="actions", overflow="menu")
     choice = alternative(sl.actions(second, key="actions", overflow="menu"), key="one", fidelity=losses(omit("first")))
     result = compose(
-        alternatives(choice, content=content, key="toolbar"), V2CompositionRules[RenderTarget, object](), strict=False
+        alternatives(choice, content=content, key="toolbar"), V2CompositionRules[RenderTarget](), strict=False
     )
     assert isinstance(result, BuiltComposition)
     assert len(result.bindings) == 1
@@ -88,7 +88,7 @@ def test_controls_in_omitted_content_do_not_produce_live_bindings() -> None:
 def test_control_wire_id_follows_shared_semantics_across_presentation_containers() -> None:
     button = sl.action("Open", forbidden, key="open")
     source = sl.actions(button, key="original", overflow="menu")
-    rules = V2CompositionRules[RenderTarget, object]()
+    rules = V2CompositionRules[RenderTarget]()
     keys: list[tuple[str, ...]] = []
     for container in ("one", "two"):
         group = alternatives(
@@ -104,9 +104,7 @@ def test_control_wire_id_follows_shared_semantics_across_presentation_containers
 
 def test_form_trigger_retains_live_schema_and_submission_handler() -> None:
     spec = sl.forms.FormSpec("Edit", (sl.forms.TextField(key="name", label="Name"),))
-    result = compose(
-        sl.form_trigger("Edit", spec, key="edit", on_submit=submitted), V2CompositionRules[RenderTarget, object]()
-    )
+    result = compose(sl.form_trigger("Edit", spec, key="edit", on_submit=submitted), V2CompositionRules[RenderTarget]())
     assert isinstance(result, BuiltComposition)
     form = next(iter(result.forms.values()))
     assert form.spec.items == spec.items and form.on_submit is submitted
@@ -119,7 +117,7 @@ def test_slack_rejects_disabled_control_instead_of_enabling_it() -> None:
     button = sl.action("Open", forbidden, key="open")
     result = compose(
         sl.actions(replace(button, available=False), key="actions", overflow="menu"),
-        SlackCompositionRules[RenderTarget, object, SlackMessage](MessageSurface()),
+        SlackCompositionRules[RenderTarget, SlackMessage](MessageSurface()),
     )
     assert isinstance(result, Evaluation)
     assert any(isinstance(failure, UnsupportedCapability) for failure in result.violations)
@@ -138,7 +136,7 @@ def test_region_page_ownership_is_not_invoked_or_rewritten(routed: bool) -> None
         region = sl.paginated(sl.paragraph("All content"), key="region", title="Region", page=owner)
     else:
         region = sl.paginated(sl.paragraph("All content"), key="region", title="Region", page=8, on_change=changed)
-    result = compose(region, V2CompositionRules[RenderTarget, object]())
+    result = compose(region, V2CompositionRules[RenderTarget]())
     assert isinstance(result, BuiltComposition)
     assert isinstance(region.page, sl.RoutedPage | sl.semantic.Controlled)
     assert region.page.value == 8

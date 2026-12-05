@@ -30,9 +30,8 @@ from squid_ui.planning.text_presentations import (
 )
 from squid_ui.target_types import Axis
 
-type Offers[RenderTargetT, ContextT] = (
-    tuple[RealizationOffer[RenderTargetT, ContextT, Realization], ...]
-    | OfferDiscovery[RenderTargetT, ContextT, Realization]
+type Offers[RenderTargetT] = (
+    tuple[RealizationOffer[RenderTargetT, Realization], ...] | OfferDiscovery[RenderTargetT, Realization]
 )
 
 
@@ -68,7 +67,7 @@ class OfferPolicy:
 
 
 @dataclass(frozen=True, slots=True)
-class OfferScope[RenderTargetT, ContextT]:
+class OfferScope[RenderTargetT]:
     """One occurrence's offer inputs, after its ancestors have set the text rules.
 
     Attributes:
@@ -79,7 +78,7 @@ class OfferScope[RenderTargetT, ContextT]:
         inside_panel: Whether a block, section, article, aside, panel, or card encloses the occurrence.
     """
 
-    occurrence: SemanticOccurrence[RenderTargetT, ContextT]
+    occurrence: SemanticOccurrence[RenderTargetT]
     context: PlanningContext
     policy: OfferPolicy
     text_capacity: int | None
@@ -90,10 +89,10 @@ class OfferScope[RenderTargetT, ContextT]:
     @classmethod
     def for_occurrence(
         cls,
-        occurrence: SemanticOccurrence[RenderTargetT, ContextT],
+        occurrence: SemanticOccurrence[RenderTargetT],
         context: PlanningContext,
         policy: OfferPolicy,
-    ) -> OfferScope[RenderTargetT, ContextT]:
+    ) -> OfferScope[RenderTargetT]:
         """Resolve ancestor constraints before proposing this occurrence's realizations."""
         text_capacity = context.capacities.get(Axis.DISPLAY_TEXT, policy.text_limit)
         keep: Literal["head", "tail"] | None = None
@@ -162,11 +161,11 @@ class OfferScope[RenderTargetT, ContextT]:
 
     def text_offers(
         self,
-        full: RealizationOffer[RenderTargetT, ContextT, Realization],
+        full: RealizationOffer[RenderTargetT, Realization],
         payload: TextRealization,
         permission: Literal["head", "tail"] | EllipsisType | None = ...,
         priority: int = 0,
-    ) -> Offers[RenderTargetT, ContextT]:
+    ) -> Offers[RenderTargetT]:
         """Offer `full` plus each shorter cut of its text that fits the capacity.
 
         `permission` defaults to the enclosing `keep`; None offers only the full text.

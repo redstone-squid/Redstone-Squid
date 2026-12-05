@@ -48,7 +48,7 @@ def test_v2_shares_an_unread_attachment_across_sibling_regions(tmp_path: Path) -
         sl.paginated(sl.download(asset, key="file"), key="right", title="Right"),
         key="root",
     )
-    rules = V2CompositionRules[RenderTarget, object](V2Limits(attachments=1))
+    rules = V2CompositionRules[RenderTarget](V2Limits(attachments=1))
     context = PlanningContext(WorkBudget(100))
     occurrence = SemanticOccurrence(OccurrenceId(("root",)), semantic_graph(node), ref("root"))
     candidate = select_composition(occurrence, rules, context, selections={})
@@ -77,7 +77,7 @@ def test_v2_repeated_header_and_container_costs_remain_per_occurrence() -> None:
         ),
         key="root",
     )
-    rules, context = V2CompositionRules[RenderTarget, object](), PlanningContext(WorkBudget(100))
+    rules, context = V2CompositionRules[RenderTarget](), PlanningContext(WorkBudget(100))
     occurrence = SemanticOccurrence(OccurrenceId(("root",)), semantic_graph(node), ref("root"))
     candidate = select_composition(occurrence, rules, context, selections={})
     assert isinstance(candidate, CandidateComposition)
@@ -89,7 +89,7 @@ def test_v2_repeated_header_and_container_costs_remain_per_occurrence() -> None:
 
 def test_v2_checks_container_nesting_in_the_composed_context() -> None:
     node = sl.section(primitives.Panel((primitives.Text("Nested"),)), key="outer")
-    rules, context = V2CompositionRules[ComponentsV2Target, object](), PlanningContext(WorkBudget(100))
+    rules, context = V2CompositionRules[ComponentsV2Target](), PlanningContext(WorkBudget(100))
     occurrence = SemanticOccurrence(OccurrenceId(("root",)), semantic_graph(node), ref("outer"))
     candidate = select_composition(occurrence, rules, context, selections={})
     assert isinstance(candidate, CandidateComposition)
@@ -106,7 +106,7 @@ def test_slack_native_overflow_is_a_candidate_failure_and_records_keep_every_cel
     )
     limits = SlackMessageLimits(components=SlackComponentLimits(table_rows=3, table_columns=2))
     rules, context = (
-        SlackCompositionRules[RenderTarget, object, SlackMessage](MessageSurface(limits)),
+        SlackCompositionRules[RenderTarget, SlackMessage](MessageSurface(limits)),
         PlanningContext(WorkBudget(200)),
     )
     occurrence = SemanticOccurrence(OccurrenceId(("root",)), semantic_graph(node), ref("table"))
@@ -132,7 +132,7 @@ def test_slack_native_overflow_is_a_candidate_failure_and_records_keep_every_cel
 
 def test_slack_checks_aggregate_table_text_before_building() -> None:
     node = sl.table(sl.columns(sl.column("Label", key="label")), sl.table_row("Value", key="row"), key="table")
-    rules = SlackCompositionRules[RenderTarget, object, SlackMessage](
+    rules = SlackCompositionRules[RenderTarget, SlackMessage](
         MessageSurface(SlackMessageLimits(components=SlackComponentLimits(table_text=8)))
     )
     context = PlanningContext(WorkBudget(100))
@@ -146,7 +146,7 @@ def test_slack_checks_aggregate_table_text_before_building() -> None:
 
 def test_independent_validation_detects_changed_text_even_at_equal_cost() -> None:
     node = sl.paragraph("original", key="text")
-    rules, context = V2CompositionRules[RenderTarget, object](), PlanningContext(WorkBudget(100))
+    rules, context = V2CompositionRules[RenderTarget](), PlanningContext(WorkBudget(100))
     occurrence = SemanticOccurrence(OccurrenceId(("root",)), semantic_graph(node), ref("text"))
     candidate = select_composition(occurrence, rules, context, selections={})
     assert isinstance(candidate, CandidateComposition)
@@ -162,7 +162,7 @@ def test_independent_validation_detects_changed_text_even_at_equal_cost() -> Non
 
 def test_v2_validation_checks_container_metadata() -> None:
     node = sl.section(sl.paragraph("Content"), accent=0x112233, key="panel")
-    rules, context = V2CompositionRules[RenderTarget, object](), PlanningContext(WorkBudget(100))
+    rules, context = V2CompositionRules[RenderTarget](), PlanningContext(WorkBudget(100))
     occurrence = SemanticOccurrence(OccurrenceId(("root",)), semantic_graph(node), ref("panel"))
     candidate = select_composition(occurrence, rules, context, selections={})
     assert isinstance(candidate, CandidateComposition)
@@ -180,7 +180,7 @@ def test_slack_validation_preserves_cell_relationships_at_equal_text_and_cost() 
         sl.columns(sl.column("A", key="a"), sl.column("B", key="b")), sl.table_row("1", "2", key="r"), key="table"
     )
     rules, context = (
-        SlackCompositionRules[RenderTarget, object, SlackMessage](MessageSurface()),
+        SlackCompositionRules[RenderTarget, SlackMessage](MessageSurface()),
         PlanningContext(WorkBudget(100)),
     )
     occurrence = SemanticOccurrence(OccurrenceId(("root",)), semantic_graph(node), ref("table"))
@@ -202,7 +202,7 @@ def test_slack_builds_the_prepared_native_table_without_losing_rows() -> None:
         sl.columns(sl.column("A", key="a"), sl.column("B", key="b")), sl.table_row("1", "2", key="r"), key="table"
     )
     rules, context = (
-        SlackCompositionRules[RenderTarget, object, SlackMessage](MessageSurface()),
+        SlackCompositionRules[RenderTarget, SlackMessage](MessageSurface()),
         PlanningContext(WorkBudget(100)),
     )
     occurrence = SemanticOccurrence(OccurrenceId(("root",)), semantic_graph(node), ref("table"))
@@ -218,7 +218,7 @@ def test_slack_builds_the_prepared_native_table_without_losing_rows() -> None:
 
 def test_v2_constructs_and_validates_without_serializing_again(monkeypatch: pytest.MonkeyPatch) -> None:
     node = sl.paragraph("Content", key="text")
-    rules, context = V2CompositionRules[RenderTarget, object](), PlanningContext(WorkBudget(100))
+    rules, context = V2CompositionRules[RenderTarget](), PlanningContext(WorkBudget(100))
     occurrence = SemanticOccurrence(OccurrenceId(("root",)), semantic_graph(node), ref("text"))
     candidate = select_composition(occurrence, rules, context, selections={})
     assert isinstance(candidate, CandidateComposition)
@@ -233,7 +233,7 @@ def test_v2_constructs_and_validates_without_serializing_again(monkeypatch: pyte
 def test_slack_constructs_and_validates_without_serializing_again(monkeypatch: pytest.MonkeyPatch) -> None:
     node = sl.paragraph("Content", key="text")
     rules, context = (
-        SlackCompositionRules[RenderTarget, object, SlackMessage](MessageSurface()),
+        SlackCompositionRules[RenderTarget, SlackMessage](MessageSurface()),
         PlanningContext(WorkBudget(100)),
     )
     occurrence = SemanticOccurrence(OccurrenceId(("root",)), semantic_graph(node), ref("text"))
@@ -254,7 +254,7 @@ def reject_reserialization(nodes: tuple[tree.Node, ...]) -> str:
 def test_html_has_no_implicit_message_size_limit() -> None:
     content = "a" * 20000
     node = sl.paragraph(content, key="text")
-    rules, context = HtmlCompositionRules[RenderTarget, object](), PlanningContext(WorkBudget(100))
+    rules, context = HtmlCompositionRules[RenderTarget](), PlanningContext(WorkBudget(100))
     occurrence = SemanticOccurrence(OccurrenceId(("root",)), semantic_graph(node), ref("text"))
     candidate = select_composition(occurrence, rules, context, selections={})
     assert isinstance(candidate, CandidateComposition)
@@ -270,7 +270,7 @@ def test_html_preserves_table_structure_and_source_references() -> None:
     node = sl.table(
         sl.columns(sl.column("A", key="a"), sl.column("B", key="b")), sl.table_row("1", "2", key="r"), key="table"
     )
-    rules, context = HtmlCompositionRules[RenderTarget, object](), PlanningContext(WorkBudget(100))
+    rules, context = HtmlCompositionRules[RenderTarget](), PlanningContext(WorkBudget(100))
     occurrence = SemanticOccurrence(OccurrenceId(("root",)), semantic_graph(node), ref("table"))
     candidate = select_composition(occurrence, rules, context, selections={occurrence.identity: "table"})
     assert isinstance(candidate, CandidateComposition)
@@ -289,7 +289,7 @@ def test_html_preserves_table_structure_and_source_references() -> None:
 
 def test_unbounded_html_enforces_authored_text_budgets() -> None:
     node = sl.paragraph("Too much for an authored budget", key="text").budget(min=0, prefer=3)
-    rules, context = HtmlCompositionRules[RenderTarget, object](), PlanningContext(WorkBudget(100))
+    rules, context = HtmlCompositionRules[RenderTarget](), PlanningContext(WorkBudget(100))
     occurrence = SemanticOccurrence(OccurrenceId(("root",)), semantic_graph(node), ref("@0"))
     candidate = select_composition(occurrence, rules, context, selections={})
     assert isinstance(candidate, CandidateComposition)
@@ -306,7 +306,7 @@ def test_html_retains_styled_links_and_shared_asset_references(tmp_path: Path) -
         sl.download(asset, key="b"),
         key="root",
     )
-    rules, context = HtmlCompositionRules[RenderTarget, object](), PlanningContext(WorkBudget(100))
+    rules, context = HtmlCompositionRules[RenderTarget](), PlanningContext(WorkBudget(100))
     occurrence = SemanticOccurrence(OccurrenceId(("root",)), semantic_graph(node), ref("root"))
     candidate = select_composition(occurrence, rules, context, selections={})
     assert isinstance(candidate, CandidateComposition)
@@ -326,7 +326,7 @@ def test_representation_preference_does_not_forbid_lossless_alternatives() -> No
     node = sl.table(
         sl.columns(sl.column("A", key="a")), sl.table_row("1", key="r"), key="table", display=TableDisplay.RECORDS
     )
-    rules, context = HtmlCompositionRules[RenderTarget, object](), PlanningContext(WorkBudget(100))
+    rules, context = HtmlCompositionRules[RenderTarget](), PlanningContext(WorkBudget(100))
     occurrence = SemanticOccurrence(OccurrenceId(("root",)), semantic_graph(node), ref("table"))
     offers = rules.offers(occurrence, context).offers
     assert {offer.key: offer.preference for offer in offers} == {"table": 1, "records": 0}

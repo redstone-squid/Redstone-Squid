@@ -44,8 +44,8 @@ class ClassicDialect:
     def input_policy(self, limits: ClassicLimits) -> InputPolicy:
         return InputPolicy(max(limits.content, limits.embeds.description), native=ClassicInput)
 
-    def rules[R](self, document: DocumentLike[R], limits: ClassicLimits) -> ClassicCompositionRules[R, object]:
-        return ClassicCompositionRules[R, object](limits)
+    def rules[R](self, document: DocumentLike[R], limits: ClassicLimits) -> ClassicCompositionRules[R]:
+        return ClassicCompositionRules[R](limits)
 
 
 CLASSIC_DIALECT = ClassicDialect()
@@ -83,8 +83,8 @@ class V2Dialect:
     def input_policy(self, limits: V2Limits) -> InputPolicy:
         return InputPolicy(limits.total_text, character_axis=True, native=V2Input)
 
-    def rules[R](self, document: DocumentLike[R], limits: V2Limits) -> V2CompositionRules[R, object]:
-        return V2CompositionRules[R, object](limits)
+    def rules[R](self, document: DocumentLike[R], limits: V2Limits) -> V2CompositionRules[R]:
+        return V2CompositionRules[R](limits)
 
 
 V2_DIALECT = V2Dialect()

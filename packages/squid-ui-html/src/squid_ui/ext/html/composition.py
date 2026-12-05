@@ -88,10 +88,10 @@ def _text_leaves(node: scene.HtmlNode) -> tuple[str, ...]:
 
 
 @dataclass(frozen=True, slots=True)
-class HtmlCompositionRules[RenderTargetT, ContextT]:
+class HtmlCompositionRules[RenderTargetT]:
     def offers(
-        self, occurrence: SemanticOccurrence[RenderTargetT, ContextT], context: PlanningContext
-    ) -> OfferDiscovery[RenderTargetT, ContextT, Realization]:
+        self, occurrence: SemanticOccurrence[RenderTargetT], context: PlanningContext
+    ) -> OfferDiscovery[RenderTargetT, Realization]:
         return OfferDiscovery.of(
             semantic_offers(
                 occurrence,
@@ -101,7 +101,7 @@ class HtmlCompositionRules[RenderTargetT, ContextT]:
         )
 
     def evaluate(
-        self, candidate: CandidateComposition[RenderTargetT, ContextT, Realization], context: PlanningContext
+        self, candidate: CandidateComposition[RenderTargetT, Realization], context: PlanningContext
     ) -> Evaluation[Asset, scene.HtmlBody]:
         texts: list[str] = []
         uses: list[SharedUse[Asset]] = [
@@ -112,14 +112,14 @@ class HtmlCompositionRules[RenderTargetT, ContextT]:
         interactions: set[SemanticRef] = set()
         scopes: dict[OccurrenceId, ResourceCost] = {}
 
-        def visit(part: CandidateComposition[RenderTargetT, ContextT, Realization]) -> tuple[scene.HtmlNode, ...]:
+        def visit(part: CandidateComposition[RenderTargetT, Realization]) -> tuple[scene.HtmlNode, ...]:
             start = len(texts)
             rendered = render(part)
             context.work.consume(1 + len(texts) - start)
             scopes[part.offer.occurrence.identity] = ResourceCost({Axis.DISPLAY_TEXT: sum(map(len, texts[start:]))})
             return rendered
 
-        def render(part: CandidateComposition[RenderTargetT, ContextT, Realization]) -> tuple[scene.HtmlNode, ...]:
+        def render(part: CandidateComposition[RenderTargetT, Realization]) -> tuple[scene.HtmlNode, ...]:
             context.work.consume()
             effects.extend(part.offer.effects)
             if part.offer.interaction:

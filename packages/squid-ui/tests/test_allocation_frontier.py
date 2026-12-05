@@ -21,18 +21,18 @@ def test_interrupted_replacement_preserves_the_previous_certificate() -> None:
     graph = semantic_graph(sl.paragraph("Body"))
     root = next(reference for reference, unit in graph.units.items() if unit.parent is None)
     occurrence = SemanticOccurrence(OccurrenceId(("root",)), graph, root)
-    offer = RealizationOffer[RenderTarget, object, object](occurrence, "body", object())
+    offer = RealizationOffer[RenderTarget, object](occurrence, "body", object())
     family = PageFamily(CandidateComposition(offer), {})
     certificate = FamilyCertificate({}, {}, (CertifiedPage((), "body"),))
     work = WorkBudget(1000)
-    complete = AllocationFrontier[RenderTarget, object, object, str](PlanningContext(work), {})
+    complete = AllocationFrontier[RenderTarget, object, str](PlanningContext(work), {})
     complete.consider(family, ((offer, 1),), {}, certificate)
     complete.consider(family, ((offer, 0),), {}, certificate)
     assert complete.best()[1][0].preferences.ranks == (0,)
 
     # The second quality dominates the first, but its final work charge can
     # exhaust the allowance before the replacement snapshot is retained.
-    bounded = AllocationFrontier[RenderTarget, object, object, str](PlanningContext(WorkBudget(work.spent - 1)), {})
+    bounded = AllocationFrontier[RenderTarget, object, str](PlanningContext(WorkBudget(work.spent - 1)), {})
     bounded.consider(family, ((offer, 1),), {}, certificate)
     previous = bounded.best()[0]
     with pytest.raises(LayoutSearchExhaustedError):

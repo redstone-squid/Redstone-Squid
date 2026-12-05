@@ -22,11 +22,11 @@ class DiscordOfferPolicy(OfferPolicy):
 
 
 @dataclass(frozen=True, slots=True)
-class DiscordOfferScope[R, C](OfferScope[R, C]):
+class DiscordOfferScope[R](OfferScope[R]):
     policy: DiscordOfferPolicy
 
     @classmethod
-    def from_scope(cls, scope: OfferScope[R, C]) -> DiscordOfferScope[R, C]:
+    def from_scope(cls, scope: OfferScope[R]) -> DiscordOfferScope[R]:
         """Keep shared constraints while supplying native defaults on other targets."""
         policy = scope.policy
         if not isinstance(policy, DiscordOfferPolicy):

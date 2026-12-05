@@ -1,6 +1,7 @@
 """Build region navigation and stable identities for composed controls."""
 
 from dataclasses import replace
+from typing import Any
 
 from squid_i18n import tree
 from squid_ui.content.text import TextLike, resolve_text
@@ -26,11 +27,11 @@ from squid_ui.planning.realizations import (
 from squid_ui.planning.semantic_index import UnsupportedSemanticError
 
 
-def navigation_candidate[RenderTargetT, ContextT](
-    node: primitive.Node[ContextT],
-    occurrence: SemanticOccurrence[RenderTargetT, ContextT],
+def navigation_candidate[RenderTargetT](
+    node: primitive.Node[Any],
+    occurrence: SemanticOccurrence[RenderTargetT],
     context: PlanningContext,
-) -> CandidateComposition[RenderTargetT, ContextT, Realization]:
+) -> CandidateComposition[RenderTargetT, Realization]:
     """Expose navigation structure and bindings before its resource certification."""
     context.work.consume()
 
@@ -40,8 +41,8 @@ def navigation_candidate[RenderTargetT, ContextT](
         )
 
     binding = None
-    form: FormBinding[ContextT] | None = None
-    children: tuple[CandidateComposition[RenderTargetT, ContextT, Realization], ...] = ()
+    form: FormBinding[Any] | None = None
+    children: tuple[CandidateComposition[RenderTargetT, Realization], ...] = ()
     payload: Realization
     match node:
         case primitive.Row(items=items):
@@ -138,7 +139,7 @@ def navigation_candidate[RenderTargetT, ContextT](
             msg = f"navigation {type(node).__name__}"
             raise UnsupportedSemanticError(msg)
     return CandidateComposition(
-        RealizationOffer[RenderTargetT, ContextT, Realization](
+        RealizationOffer[RenderTargetT, Realization](
             occurrence,
             "navigation",
             payload,

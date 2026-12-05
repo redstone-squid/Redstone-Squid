@@ -62,8 +62,8 @@ class HtmlDialect:
     def input_policy(self, limits: HtmlLimits) -> InputPolicy:
         return InputPolicy(character_axis=True, budget_ladder=True)
 
-    def rules[R](self, document: DocumentLike[R], limits: HtmlLimits) -> HtmlCompositionRules[R, object]:
-        return HtmlCompositionRules[R, object]()
+    def rules[R](self, document: DocumentLike[R], limits: HtmlLimits) -> HtmlCompositionRules[R]:
+        return HtmlCompositionRules[R]()
 
 
 HTML_DIALECT = HtmlDialect()

@@ -91,7 +91,7 @@ class CompositionSearchResult[OutputT]:
     nondominated: tuple[AllocationQuality, ...]
 
 
-class _CompositionSearch[RenderTargetT, ContextT, PayloadT, ResourceT, BodyT, PreparationT, OutputT]:
+class _CompositionSearch[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT, OutputT]:
     """Schedule one composition search across offer, partition, and certification work.
 
     The queue holds two kinds of task. An `AssignmentTask` chooses one offer per occurrence, depth first;
@@ -103,11 +103,11 @@ class _CompositionSearch[RenderTargetT, ContextT, PayloadT, ResourceT, BodyT, Pr
 
     def __init__(
         self,
-        root: SemanticOccurrence[RenderTargetT, ContextT],
-        rules: TargetRules[RenderTargetT, ContextT, PayloadT, ResourceT, BodyT, PreparationT],
+        root: SemanticOccurrence[RenderTargetT],
+        rules: TargetRules[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT],
         context: PlanningContext,
         *,
-        finalize: Callable[[BuiltComposition[ResourceT, BodyT, PreparationT, ContextT], PlanningContext], OutputT],
+        finalize: Callable[[BuiltComposition[ResourceT, BodyT, PreparationT], PlanningContext], OutputT],
         selections: Mapping[OccurrenceId, str] | None,
         policies: Mapping[OccurrenceId, RegionPolicy] | None,
         partitions: Mapping[OccurrenceId, tuple[int, ...]] | None,
@@ -126,10 +126,10 @@ class _CompositionSearch[RenderTargetT, ContextT, PayloadT, ResourceT, BodyT, Pr
                 int,
                 int,
                 int,
-                AssignmentTask[RenderTargetT, ContextT, PayloadT] | PartitionTask[RenderTargetT, ContextT, PayloadT],
+                AssignmentTask[RenderTargetT, PayloadT] | PartitionTask[RenderTargetT, PayloadT],
             ]
         ] = []
-        self.frontier = AllocationFrontier[RenderTargetT, ContextT, PayloadT, OutputT](context, self.policy)
+        self.frontier = AllocationFrontier[RenderTargetT, PayloadT, OutputT](context, self.policy)
         self.certifier = FamilyCertifier(rules, context, self.policy, finalize)
         self.unsupported: set[OccurrenceId] = set()
         self.violations: list[CandidateViolation] = []
@@ -186,16 +186,14 @@ class _CompositionSearch[RenderTargetT, ContextT, PayloadT, ResourceT, BodyT, Pr
 
     def _enqueue(
         self,
-        tasks: Iterator[
-            AssignmentTask[RenderTargetT, ContextT, PayloadT] | PartitionTask[RenderTargetT, ContextT, PayloadT]
-        ],
+        tasks: Iterator[AssignmentTask[RenderTargetT, PayloadT] | PartitionTask[RenderTargetT, PayloadT]],
     ) -> None:
         for task in tasks:
             self._push(task)
 
     def _push(
         self,
-        task: AssignmentTask[RenderTargetT, ContextT, PayloadT] | PartitionTask[RenderTargetT, ContextT, PayloadT],
+        task: AssignmentTask[RenderTargetT, PayloadT] | PartitionTask[RenderTargetT, PayloadT],
     ) -> None:
         if isinstance(task, AssignmentTask):
             self.context.work.consume()
@@ -225,7 +223,7 @@ class _CompositionSearch[RenderTargetT, ContextT, PayloadT, ResourceT, BodyT, Pr
             ),
         )
 
-    def _certify(self, task: PartitionTask[RenderTargetT, ContextT, PayloadT]) -> tuple[bool, bool]:
+    def _certify(self, task: PartitionTask[RenderTargetT, PayloadT]) -> tuple[bool, bool]:
         """Certify a partition and retain its measured result when feasible."""
         self.context.work.consume()
         family = PageFamily.from_cuts(task.candidate, task.regions, task.cuts, self.context)
@@ -289,12 +287,12 @@ class _CompositionSearch[RenderTargetT, ContextT, PayloadT, ResourceT, BodyT, Pr
         return CompositionSearchResult(allocation, diagnostics, qualities)
 
 
-def search_composition[RenderTargetT, ContextT, PayloadT, ResourceT, BodyT, PreparationT, OutputT](
-    root: SemanticOccurrence[RenderTargetT, ContextT],
-    rules: TargetRules[RenderTargetT, ContextT, PayloadT, ResourceT, BodyT, PreparationT],
+def search_composition[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT, OutputT](
+    root: SemanticOccurrence[RenderTargetT],
+    rules: TargetRules[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT],
     context: PlanningContext,
     *,
-    finalize: Callable[[BuiltComposition[ResourceT, BodyT, PreparationT, ContextT], PlanningContext], OutputT],
+    finalize: Callable[[BuiltComposition[ResourceT, BodyT, PreparationT], PlanningContext], OutputT],
     selections: Mapping[OccurrenceId, str] | None = None,
     policies: Mapping[OccurrenceId, RegionPolicy] | None = None,
     partitions: Mapping[OccurrenceId, tuple[int, ...]] | None = None,

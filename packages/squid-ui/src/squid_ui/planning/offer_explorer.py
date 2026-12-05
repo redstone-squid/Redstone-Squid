@@ -45,9 +45,9 @@ class Pending[T]:
 
 
 @dataclass(frozen=True, slots=True)
-class AssignmentTask[RenderTargetT, ContextT, PayloadT]:
-    pending: Pending[SemanticOccurrence[RenderTargetT, ContextT]] | None
-    history: List[tuple[RealizationOffer[RenderTargetT, ContextT, PayloadT], int]] = field(default_factory=List)
+class AssignmentTask[RenderTargetT, PayloadT]:
+    pending: Pending[SemanticOccurrence[RenderTargetT]] | None
+    history: List[tuple[RealizationOffer[RenderTargetT, PayloadT], int]] = field(default_factory=List)
     selected: HashTrieMap[OccurrenceId, str] = field(default_factory=HashTrieMap)
     ranks: tuple[tuple[int, int], ...] = ()
     probe: bool = False
@@ -56,13 +56,13 @@ class AssignmentTask[RenderTargetT, ContextT, PayloadT]:
     minimum_cost: ResourceCost = EMPTY_COST
 
 
-class OfferExplorer[RenderTargetT, ContextT, PayloadT, ResourceT, BodyT, PreparationT]:
+class OfferExplorer[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT]:
     """Discover choices and yield assignment tasks without owning the search queue."""
 
     def __init__(
         self,
-        root: SemanticOccurrence[RenderTargetT, ContextT],
-        rules: TargetRules[RenderTargetT, ContextT, PayloadT, ResourceT, BodyT, PreparationT],
+        root: SemanticOccurrence[RenderTargetT],
+        rules: TargetRules[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT],
         context: PlanningContext,
         selections: Mapping[OccurrenceId, str],
         violations: list[CandidateViolation],
@@ -88,8 +88,8 @@ class OfferExplorer[RenderTargetT, ContextT, PayloadT, ResourceT, BodyT, Prepara
         self.bound_rejections: set[CapacityExceeded] = set()
         self.choice_counts: dict[OccurrenceId, int] = {}
         # Keep each occurrence alive while its identity keys a cached discovery.
-        self.discoveries: dict[int, OfferDiscovery[RenderTargetT, ContextT, PayloadT]] = {}
-        self.discovery_owners: dict[int, SemanticOccurrence[RenderTargetT, ContextT]] = {}
+        self.discoveries: dict[int, OfferDiscovery[RenderTargetT, PayloadT]] = {}
+        self.discovery_owners: dict[int, SemanticOccurrence[RenderTargetT]] = {}
 
     @cached_property
     def exclusions_by_choice(self) -> Mapping[OfferChoice, list[frozenset[OfferChoice]]]:
@@ -103,8 +103,8 @@ class OfferExplorer[RenderTargetT, ContextT, PayloadT, ResourceT, BodyT, Prepara
         return indexed
 
     def _discover(
-        self, occurrence: SemanticOccurrence[RenderTargetT, ContextT], *, speculative: bool = False
-    ) -> OfferDiscovery[RenderTargetT, ContextT, PayloadT]:
+        self, occurrence: SemanticOccurrence[RenderTargetT], *, speculative: bool = False
+    ) -> OfferDiscovery[RenderTargetT, PayloadT]:
         discovery = self.discoveries.get(id(occurrence))
         if discovery is None:
             discovery = self.rules.offers(
@@ -131,7 +131,7 @@ class OfferExplorer[RenderTargetT, ContextT, PayloadT, ResourceT, BodyT, Prepara
             for axis, cost, capacity in minimum.over(self.context.capacities)
         )
 
-    def _minimum(self, occurrence: SemanticOccurrence[RenderTargetT, ContextT]) -> ResourceCost:
+    def _minimum(self, occurrence: SemanticOccurrence[RenderTargetT]) -> ResourceCost:
         key = id(occurrence)
         if (cached := self.minimums.get(key)) is not None:
             return cached
@@ -173,8 +173,8 @@ class OfferExplorer[RenderTargetT, ContextT, PayloadT, ResourceT, BodyT, Prepara
         return result
 
     def branch(
-        self, task: AssignmentTask[RenderTargetT, ContextT, PayloadT]
-    ) -> Iterator[AssignmentTask[RenderTargetT, ContextT, PayloadT]]:
+        self, task: AssignmentTask[RenderTargetT, PayloadT]
+    ) -> Iterator[AssignmentTask[RenderTargetT, PayloadT]]:
         """Yield eligible assignments in queue order for the next occurrence."""
         assert task.pending is not None
         occurrence = task.pending.siblings[task.pending.index]
@@ -194,7 +194,7 @@ class OfferExplorer[RenderTargetT, ContextT, PayloadT, ResourceT, BodyT, Prepara
         self.context.work.consume(len(offers))
         ranks = dense_ranks(tuple(offer.preference for offer in offers))
         keys: set[str] = set()
-        eligible: list[tuple[RealizationOffer[RenderTargetT, ContextT, PayloadT], int]] = []
+        eligible: list[tuple[RealizationOffer[RenderTargetT, PayloadT], int]] = []
         for offer, rank in zip(offers, ranks, strict=True):
             self.context.work.consume()
             if offer.key in keys or offer.occurrence != occurrence:
@@ -292,13 +292,13 @@ class OfferExplorer[RenderTargetT, ContextT, PayloadT, ResourceT, BodyT, Prepara
             raise LayoutInvariantError(message)
 
     def repair(
-        self, choices: tuple[tuple[RealizationOffer[RenderTargetT, ContextT, PayloadT], int], ...]
-    ) -> Iterator[AssignmentTask[RenderTargetT, ContextT, PayloadT]]:
+        self, choices: tuple[tuple[RealizationOffer[RenderTargetT, PayloadT], int], ...]
+    ) -> Iterator[AssignmentTask[RenderTargetT, PayloadT]]:
         # Try one structural step at a time before the broad compact
         # probes. This finds useful fits under component pressure without
         # shortening every independent text ladder. Failed probes never prune.
         self.repair_started = True
-        steps: list[tuple[int, int, tuple[str, ...], RealizationOffer[RenderTargetT, ContextT, PayloadT]]] = []
+        steps: list[tuple[int, int, tuple[str, ...], RealizationOffer[RenderTargetT, PayloadT]]] = []
         for current, rank in choices:
             if current.occurrence.identity in self.selected:
                 continue
@@ -328,10 +328,10 @@ class OfferExplorer[RenderTargetT, ContextT, PayloadT, ResourceT, BodyT, Prepara
 
     def degradation_probes(
         self,
-        choices: tuple[tuple[RealizationOffer[RenderTargetT, ContextT, PayloadT], int], ...],
+        choices: tuple[tuple[RealizationOffer[RenderTargetT, PayloadT], int], ...],
         *,
         has_regions: bool,
-    ) -> Iterator[AssignmentTask[RenderTargetT, ContextT, PayloadT]]:
+    ) -> Iterator[AssignmentTask[RenderTargetT, PayloadT]]:
         # Find a compact certificate before enumerating combinations of
         # independent ladders. This changes work order only: ordinary
         # assignments remain queued and still establish optimality.

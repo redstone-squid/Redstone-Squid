@@ -55,7 +55,7 @@ class FileBadge(AtomicNode):
 
 
 @dataclass(frozen=True, slots=True)
-class BadgeRules(V2CompositionRules[ComponentsV2Target, object]):
+class BadgeRules(V2CompositionRules[ComponentsV2Target]):
     cost_error: int = 0
     requires: frozenset[str] = frozenset()
     placements: frozenset[Placement] = frozenset(Placement)
@@ -63,8 +63,8 @@ class BadgeRules(V2CompositionRules[ComponentsV2Target, object]):
 
     @override
     def offers(
-        self, occurrence: SemanticOccurrence[ComponentsV2Target, object], context: PlanningContext
-    ) -> OfferDiscovery[ComponentsV2Target, object, Realization]:
+        self, occurrence: SemanticOccurrence[ComponentsV2Target], context: PlanningContext
+    ) -> OfferDiscovery[ComponentsV2Target, Realization]:
         value = occurrence.graph.units[occurrence.reference].value
         if isinstance(value, Badge):
             context.work.consume()
@@ -108,7 +108,7 @@ class BadgeRules(V2CompositionRules[ComponentsV2Target, object]):
 
     @override
     def evaluate(
-        self, candidate: CandidateComposition[ComponentsV2Target, object, Realization], context: PlanningContext
+        self, candidate: CandidateComposition[ComponentsV2Target, Realization], context: PlanningContext
     ) -> Evaluation[object, discord_scene.ComponentsV2]:
         self.calls.append("prepare")
         return super().evaluate(candidate, context)

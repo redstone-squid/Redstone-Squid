@@ -43,7 +43,7 @@ from squid_ui.target_types import Axis, Renderable, RenderTarget
 
 def evaluate[BodyT, PreparationT, ResourceT](
     node: Renderable[RenderTarget, object],
-    rules: TargetRules[RenderTarget, object, Realization, ResourceT, BodyT, PreparationT],
+    rules: TargetRules[RenderTarget, Realization, ResourceT, BodyT, PreparationT],
     *,
     localization: Localization = NEUTRAL,
     strict: bool = True,
@@ -66,13 +66,11 @@ def on_target(
 ):
     match target:
         case "v2":
-            return evaluate(node, V2CompositionRules[RenderTarget, object](), strict=strict)
+            return evaluate(node, V2CompositionRules[RenderTarget](), strict=strict)
         case "html":
-            return evaluate(node, HtmlCompositionRules[RenderTarget, object](), strict=strict)
+            return evaluate(node, HtmlCompositionRules[RenderTarget](), strict=strict)
         case "slack":
-            return evaluate(
-                node, SlackCompositionRules[RenderTarget, object, SlackMessage](MessageSurface()), strict=strict
-            )
+            return evaluate(node, SlackCompositionRules[RenderTarget, SlackMessage](MessageSurface()), strict=strict)
 
 
 @pytest.mark.parametrize("strict", [True, False])
@@ -85,7 +83,7 @@ def test_text_limit_rejects_without_authorizing_truncation(strict: bool) -> None
 
 def test_text_budget_uses_localized_protocol_text_including_markup_and_url() -> None:
     content = sl.strong(sl.text_link(sl.tr(t"budget-link = Docs"), "https://example.com/destination"))
-    rules = V2CompositionRules[RenderTarget, object]()
+    rules = V2CompositionRules[RenderTarget]()
     original = evaluate(sl.paragraph(content), rules)
     length = original.cost.get(Axis.DISPLAY_TEXT)
     assert length > 4
@@ -98,7 +96,7 @@ def test_text_budget_uses_localized_protocol_text_including_markup_and_url() -> 
 
 def test_large_author_limit_cannot_relax_platform_capacity() -> None:
     node = sl.paragraph("four").budget(prefer=100)
-    result = evaluate(node, V2CompositionRules[RenderTarget, object](V2Limits(total_text=3)))
+    result = evaluate(node, V2CompositionRules[RenderTarget](V2Limits(total_text=3)))
     assert result.violations == (CapacityExceeded(OccurrenceId(("root",)), Axis.DISPLAY_TEXT, 4, 3),)
 
 
@@ -124,7 +122,7 @@ def test_slack_representation_changes_block_usage() -> None:
         sl.table_row("b", key="b"),
         key="table",
     ).budget(limits={SlackAxis.BLOCKS: 1})
-    rules = SlackCompositionRules[RenderTarget, object, SlackMessage](MessageSurface())
+    rules = SlackCompositionRules[RenderTarget, SlackMessage](MessageSurface())
     native = evaluate(node, rules, selections={OccurrenceId(("root", "table")): "table"})
     records = evaluate(node, rules, selections={OccurrenceId(("root", "table")): "records"})
     assert native.feasible and native.cost.get(SlackAxis.BLOCKS) == 1
@@ -180,10 +178,10 @@ def test_budget_copies_its_limits_and_rejects_negative_values() -> None:
 
 
 def test_target_cannot_certify_a_supported_budget_without_measuring_its_scope() -> None:
-    class ForgetfulRules(V2CompositionRules[RenderTarget, object]):
+    class ForgetfulRules(V2CompositionRules[RenderTarget]):
         @override
         def evaluate(
-            self, candidate: CandidateComposition[RenderTarget, object, Realization], context: PlanningContext
+            self, candidate: CandidateComposition[RenderTarget, Realization], context: PlanningContext
         ) -> Evaluation[object, discord_scene.ComponentsV2]:
             return replace(super().evaluate(candidate, context), scoped_costs={})
 
@@ -192,7 +190,7 @@ def test_target_cannot_certify_a_supported_budget_without_measuring_its_scope() 
 
 
 def test_rejected_budget_never_constructs_the_candidate() -> None:
-    class BuildMustNotRun(V2CompositionRules[RenderTarget, object]):
+    class BuildMustNotRun(V2CompositionRules[RenderTarget]):
         @override
         def build(
             self, preparation: discord_scene.ComponentsV2, context: PlanningContext

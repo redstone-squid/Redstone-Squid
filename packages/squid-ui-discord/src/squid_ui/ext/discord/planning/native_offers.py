@@ -1,7 +1,7 @@
 """Offer realizations for explicitly authored primitive nodes."""
 
 from dataclasses import replace
-from typing import cast
+from typing import Any, cast
 
 from squid_i18n import tree
 from squid_ui.authoring import semantic as sem
@@ -62,9 +62,9 @@ from squid_ui.planning.text_presentations import (
 from squid_ui.target_types import Axis
 
 
-def _lines_offers[RenderTargetT, ContextT](
-    scope: DiscordOfferScope[RenderTargetT, ContextT], value: primitive.Lines
-) -> Offers[RenderTargetT, ContextT]:
+def _lines_offers[RenderTargetT](
+    scope: DiscordOfferScope[RenderTargetT], value: primitive.Lines
+) -> Offers[RenderTargetT]:
     occurrence = scope.occurrence
     context = scope.context
     if not scope.policy.native_controls:
@@ -107,7 +107,7 @@ def _lines_offers[RenderTargetT, ContextT](
         else:
             units.append(item)
     sequence = TextSequenceRealization(tuple(units), separator=line_separator)
-    full = RealizationOffer[RenderTargetT, ContextT, Realization](
+    full = RealizationOffer[RenderTargetT, Realization](
         occurrence,
         "lines",
         payload,
@@ -127,7 +127,7 @@ def _lines_offers[RenderTargetT, ContextT](
             return discovered
         lengths = tuple(sum(len(tree.plain(node)) for node in item.nodes) for item in items)
         total = sum(lengths) + max(0, len(items) - 1) * len(value.join)
-        shortened_lines: list[RealizationOffer[RenderTargetT, ContextT, Realization]] = []
+        shortened_lines: list[RealizationOffer[RenderTargetT, Realization]] = []
         for offer in discovered:
             operation = offer.payload.shortening if isinstance(offer.payload, TextRealization) else None
             if operation is None:
@@ -170,10 +170,10 @@ def _lines_offers[RenderTargetT, ContextT](
     return tuple(offers)
 
 
-def _primitive_text_offers[RenderTargetT, ContextT](
-    scope: DiscordOfferScope[RenderTargetT, ContextT],
+def _primitive_text_offers[RenderTargetT](
+    scope: DiscordOfferScope[RenderTargetT],
     value: primitive.Text | primitive.Heading | primitive.Footer | primitive.Code,
-) -> Offers[RenderTargetT, ContextT]:
+) -> Offers[RenderTargetT]:
     occurrence = scope.occurrence
     context = scope.context
     if not scope.policy.native_controls:
@@ -191,14 +191,12 @@ def _primitive_text_offers[RenderTargetT, ContextT](
     elif isinstance(value, primitive.Footer):
         if not any(tree.plain(node).strip() for node in payload.nodes):
             return (
-                RealizationOffer[RenderTargetT, ContextT, Realization](
-                    occurrence, "empty-note", FlowRealization(), flow=True
-                ),
+                RealizationOffer[RenderTargetT, Realization](occurrence, "empty-note", FlowRealization(), flow=True),
             )
         payload = replace(payload, role="note")
     elif isinstance(value, primitive.Code):
         payload = replace(payload, role="code", language=value.lang)
-    full = RealizationOffer[RenderTargetT, ContextT, Realization](
+    full = RealizationOffer[RenderTargetT, Realization](
         occurrence,
         "native-text",
         payload,
@@ -208,9 +206,9 @@ def _primitive_text_offers[RenderTargetT, ContextT](
     return scope.text_offers(full, payload, keep, value.priority)
 
 
-def _gallery_offers[RenderTargetT, ContextT](
-    scope: DiscordOfferScope[RenderTargetT, ContextT], value: primitive.Gallery | primitive.MediaCollection
-) -> Offers[RenderTargetT, ContextT]:
+def _gallery_offers[RenderTargetT](
+    scope: DiscordOfferScope[RenderTargetT], value: primitive.Gallery | primitive.MediaCollection
+) -> Offers[RenderTargetT]:
     occurrence = scope.occurrence
     context = scope.context
     if not scope.policy.native_v2:
@@ -230,7 +228,7 @@ def _gallery_offers[RenderTargetT, ContextT](
     )
     refs = occurrence.graph.children.get(occurrence.reference, ())
     return (
-        RealizationOffer[RenderTargetT, ContextT, Realization](
+        RealizationOffer[RenderTargetT, Realization](
             occurrence,
             "native-gallery",
             gallery,
@@ -243,13 +241,13 @@ def _gallery_offers[RenderTargetT, ContextT](
     )
 
 
-def _file_offers[RenderTargetT, ContextT](
-    scope: DiscordOfferScope[RenderTargetT, ContextT], value: primitive.File
-) -> Offers[RenderTargetT, ContextT]:
+def _file_offers[RenderTargetT](
+    scope: DiscordOfferScope[RenderTargetT], value: primitive.File
+) -> Offers[RenderTargetT]:
     occurrence = scope.occurrence
     return (
         (
-            RealizationOffer[RenderTargetT, ContextT, Realization](
+            RealizationOffer[RenderTargetT, Realization](
                 occurrence,
                 "native-file",
                 FileRealization(
@@ -267,28 +265,28 @@ def _file_offers[RenderTargetT, ContextT](
     )
 
 
-def _thumbnail_offers[RenderTargetT, ContextT](
-    scope: DiscordOfferScope[RenderTargetT, ContextT], value: primitive.Thumbnail
-) -> Offers[RenderTargetT, ContextT]:
+def _thumbnail_offers[RenderTargetT](
+    scope: DiscordOfferScope[RenderTargetT], value: primitive.Thumbnail
+) -> Offers[RenderTargetT]:
     occurrence = scope.occurrence
     context = scope.context
     if not scope.policy.native_v2:
         return ()
     description = resolve_text(value.description, context.localization).plain() if value.description else None
     return (
-        RealizationOffer[RenderTargetT, ContextT, Realization](
+        RealizationOffer[RenderTargetT, Realization](
             occurrence, "thumbnail", ThumbnailRealization(scene.Thumbnail(value.url, description, value.spoiler))
         ),
     )
 
 
-def _separator_offers[RenderTargetT, ContextT](
-    scope: DiscordOfferScope[RenderTargetT, ContextT], value: primitive.Sep
-) -> Offers[RenderTargetT, ContextT]:
+def _separator_offers[RenderTargetT](
+    scope: DiscordOfferScope[RenderTargetT], value: primitive.Sep
+) -> Offers[RenderTargetT]:
     occurrence = scope.occurrence
     return (
         (
-            RealizationOffer[RenderTargetT, ContextT, Realization](
+            RealizationOffer[RenderTargetT, Realization](
                 occurrence,
                 "separator",
                 SeparatorRealization(scene.Separator(large=value.large, visible=value.visible)),
@@ -299,15 +297,15 @@ def _separator_offers[RenderTargetT, ContextT](
     )
 
 
-def _primitive_container_offers[RenderTargetT, ContextT](
-    scope: DiscordOfferScope[RenderTargetT, ContextT],
-    value: primitive.Row[ContextT]
-    | primitive.ControlGroup[ContextT]
-    | primitive.Section[ContextT]
-    | primitive.Panel[ContextT]
+def _primitive_container_offers[RenderTargetT](
+    scope: DiscordOfferScope[RenderTargetT],
+    value: primitive.Row[Any]
+    | primitive.ControlGroup[Any]
+    | primitive.Section[Any]
+    | primitive.Panel[Any]
     | primitive.Card
     | primitive.Content,
-) -> Offers[RenderTargetT, ContextT]:
+) -> Offers[RenderTargetT]:
     occurrence = scope.occurrence
     context = scope.context
     if isinstance(value, primitive.Card | primitive.Content) and scope.policy.embed_limits is None:
@@ -329,7 +327,7 @@ def _primitive_container_offers[RenderTargetT, ContextT](
         for ref in occurrence.graph.children.get(occurrence.reference, ())
     )
     return (
-        RealizationOffer[RenderTargetT, ContextT, Realization](
+        RealizationOffer[RenderTargetT, Realization](
             occurrence,
             "native-layout",
             CardRealization(value)
@@ -351,16 +349,16 @@ def _primitive_container_offers[RenderTargetT, ContextT](
     )
 
 
-def _primitive_control_offers[RenderTargetT, ContextT](
-    scope: DiscordOfferScope[RenderTargetT, ContextT],
-    value: primitive.Button[ContextT]
+def _primitive_control_offers[RenderTargetT](
+    scope: DiscordOfferScope[RenderTargetT],
+    value: primitive.Button[Any]
     | primitive.RoutedButton
     | primitive.LinkButton
     | primitive.PremiumButton
-    | primitive.SelectMenu[ContextT]
+    | primitive.SelectMenu[Any]
     | primitive.RoutedSelect
-    | primitive.EntitySelect[ContextT],
-) -> Offers[RenderTargetT, ContextT]:
+    | primitive.EntitySelect[Any],
+) -> Offers[RenderTargetT]:
     occurrence = scope.occurrence
     context = scope.context
     if not scope.policy.native_controls:
@@ -371,9 +369,7 @@ def _primitive_control_offers[RenderTargetT, ContextT](
     return (replace(candidate.offer, key="native-control", interaction=True),)
 
 
-def native_offers[RenderTargetT, ContextT](
-    value: NativeValue, scope: DiscordOfferScope[RenderTargetT, ContextT]
-) -> Offers[RenderTargetT, ContextT]:
+def native_offers[RenderTargetT](value: NativeValue, scope: DiscordOfferScope[RenderTargetT]) -> Offers[RenderTargetT]:
     occurrence, context, policy = scope.occurrence, scope.context, scope.policy
     text_capacity = scope.text_capacity
     if isinstance(value, primitive.Extension):
@@ -390,7 +386,7 @@ def native_offers[RenderTargetT, ContextT](
                 enclosing=occurrence.enclosing,
             )
             return (
-                RealizationOffer[RenderTargetT, ContextT, Realization](
+                RealizationOffer[RenderTargetT, Realization](
                     occurrence, "extension-fallback", FlowRealization(), (child,), flow=True
                 ),
             )
@@ -422,7 +418,7 @@ def native_offers[RenderTargetT, ContextT](
             native.contract, shared_costs={**native.contract.shared_costs, resource.identity: EMPTY_COST}
         )
         return (
-            RealizationOffer[RenderTargetT, ContextT, Realization](
+            RealizationOffer[RenderTargetT, Realization](
                 occurrence, "native-extension", OpaqueRealization(node, resource, native), atomic=contract
             ),
         )

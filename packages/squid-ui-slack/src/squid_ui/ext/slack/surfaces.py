@@ -48,7 +48,7 @@ class SlackSurface[BodyT: scene.SlackBody](ABC):
         """Whether composition may offer realizations for this semantic value."""
         return True
 
-    def adapt(self, offer: RealizationOffer[Any, Any, Realization]) -> RealizationOffer[Any, Any, Realization]:
+    def adapt(self, offer: RealizationOffer[Any, Realization]) -> RealizationOffer[Any, Realization]:
         """Adjust one discovered offer for this surface."""
         return offer
 
@@ -152,7 +152,7 @@ class ModalSurface(SlackSurface[scene.SlackModalView]):
         return not isinstance(value, sem.Paginated | adaptations.Paged)
 
     @override
-    def adapt(self, offer: RealizationOffer[Any, Any, Realization]) -> RealizationOffer[Any, Any, Realization]:
+    def adapt(self, offer: RealizationOffer[Any, Realization]) -> RealizationOffer[Any, Realization]:
         # The modal's submission is the form's; there is no button press to bind.
         return replace(offer, binding=None) if offer.form is not None else offer
 

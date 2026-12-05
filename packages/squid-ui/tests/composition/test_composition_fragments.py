@@ -28,7 +28,7 @@ from squid_ui.target_types import RenderTarget
 
 
 def check_table_fragments[ResourceT, BodyT, PreparationT](
-    rules: TargetRules[RenderTarget, object, Realization, ResourceT, BodyT, PreparationT], form: str
+    rules: TargetRules[RenderTarget, Realization, ResourceT, BodyT, PreparationT], form: str
 ) -> None:
     table = sl.table(
         sl.columns(sl.column("Name", key="name")),
@@ -55,9 +55,9 @@ def check_table_fragments[ResourceT, BodyT, PreparationT](
 
 
 def test_table_continuations_on_three_targets() -> None:
-    check_table_fragments(V2CompositionRules[RenderTarget, object](), "records")
-    check_table_fragments(SlackCompositionRules[RenderTarget, object, SlackMessage](MessageSurface()), "table")
-    check_table_fragments(HtmlCompositionRules[RenderTarget, object](), "table")
+    check_table_fragments(V2CompositionRules[RenderTarget](), "records")
+    check_table_fragments(SlackCompositionRules[RenderTarget, SlackMessage](MessageSurface()), "table")
+    check_table_fragments(HtmlCompositionRules[RenderTarget](), "table")
 
 
 def test_wrappers_preserve_legal_breaks_and_repeated_chrome() -> None:
@@ -71,7 +71,7 @@ def test_wrappers_preserve_legal_breaks_and_repeated_chrome() -> None:
         header=(sl.paragraph("Header"),),
         footer=(sl.paragraph("Footer"),),
     )
-    rules, context = V2CompositionRules[RenderTarget, object](), PlanningContext(WorkBudget(1000))
+    rules, context = V2CompositionRules[RenderTarget](), PlanningContext(WorkBudget(1000))
     occurrence = SemanticOccurrence(OccurrenceId(("root",)), semantic_graph(node), ref("region"))
     candidate = select_composition(occurrence, rules, context, selections={})
     assert isinstance(candidate, CandidateComposition)
@@ -91,7 +91,7 @@ def test_wrappers_preserve_legal_breaks_and_repeated_chrome() -> None:
 def test_navigation_is_real_target_content() -> None:
     node = sl.paginated(sl.paragraph("Body"), sl.paragraph("Next"), key="region", title="Region")
     rules, context = (
-        SlackCompositionRules[RenderTarget, object, SlackMessage](MessageSurface()),
+        SlackCompositionRules[RenderTarget, SlackMessage](MessageSurface()),
         PlanningContext(WorkBudget(1000)),
     )
     occurrence = SemanticOccurrence(OccurrenceId(("root",)), semantic_graph(node), ref("region"))

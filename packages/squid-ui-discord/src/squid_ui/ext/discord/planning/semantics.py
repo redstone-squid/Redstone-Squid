@@ -87,7 +87,7 @@ class DiscordSemantics:
     def index(self, value: NativeValue, index: SemanticIndexer[Any, Any], path: tuple[str, ...], parent: Any) -> None:
         index_native(value, index, path, parent)
 
-    def offers[R, C](self, value: NativeValue, scope: OfferScope[R, C]) -> Offers[R, C]:
+    def offers[R](self, value: NativeValue, scope: OfferScope[R]) -> Offers[R]:
         return native_offers(value, DiscordOfferScope.from_scope(scope))
 
     def navigation_candidate(self, value, occurrence, context, *, disabled_controls=True):

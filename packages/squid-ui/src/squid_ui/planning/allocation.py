@@ -39,13 +39,13 @@ if TYPE_CHECKING:
 
 
 @dataclass(frozen=True, slots=True)
-class RegionAllocation[RenderTargetT, ContextT, PayloadT]:
+class RegionAllocation[RenderTargetT, PayloadT]:
     identity: OccurrenceId
     key: str
     cuts: tuple[int, ...]
-    pages: tuple[CandidateComposition[RenderTargetT, ContextT, PayloadT], ...]
+    pages: tuple[CandidateComposition[RenderTargetT, PayloadT], ...]
     anchors: tuple[frozenset[SemanticRef], ...]
-    contract: RegionContract[RenderTargetT, ContextT, PayloadT]
+    contract: RegionContract[RenderTargetT, PayloadT]
     allocation: ResourceCost = EMPTY_COST
     source_order: tuple[SemanticRef, ...] = ()
 
@@ -63,9 +63,9 @@ class RegionAllocation[RenderTargetT, ContextT, PayloadT]:
 
 
 @dataclass(frozen=True, slots=True)
-class PageFamily[RenderTargetT, ContextT, PayloadT]:
-    root: CandidateComposition[RenderTargetT, ContextT, PayloadT]
-    regions: Mapping[OccurrenceId, RegionAllocation[RenderTargetT, ContextT, PayloadT]]
+class PageFamily[RenderTargetT, PayloadT]:
+    root: CandidateComposition[RenderTargetT, PayloadT]
+    regions: Mapping[OccurrenceId, RegionAllocation[RenderTargetT, PayloadT]]
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "regions", MappingProxyType(dict(self.regions)))
@@ -73,13 +73,13 @@ class PageFamily[RenderTargetT, ContextT, PayloadT]:
     @classmethod
     def from_cuts(
         cls,
-        root: CandidateComposition[RenderTargetT, ContextT, PayloadT],
-        regions: tuple[FragmentTree[RenderTargetT, ContextT, PayloadT], ...],
+        root: CandidateComposition[RenderTargetT, PayloadT],
+        regions: tuple[FragmentTree[RenderTargetT, PayloadT], ...],
         cuts: tuple[tuple[int, ...], ...],
         context: PlanningContext,
-    ) -> PageFamily[RenderTargetT, ContextT, PayloadT]:
+    ) -> PageFamily[RenderTargetT, PayloadT]:
         """Build source fragments from legal cuts; contextual chrome is resolved per view."""
-        allocated: dict[OccurrenceId, RegionAllocation[RenderTargetT, ContextT, PayloadT]] = {}
+        allocated: dict[OccurrenceId, RegionAllocation[RenderTargetT, PayloadT]] = {}
         for node, ends in zip(regions, cuts, strict=True):
             context.work.consume()
             offer = node.candidate.offer
@@ -104,7 +104,7 @@ class PageFamily[RenderTargetT, ContextT, PayloadT]:
                         sources.difference_update(covered)
                         sources.add(reference)
                 anchor_units.append(frozenset(sources))
-            pages: list[CandidateComposition[RenderTargetT, ContextT, PayloadT]] = []
+            pages: list[CandidateComposition[RenderTargetT, PayloadT]] = []
             anchors: list[frozenset[SemanticRef]] = []
             start = 0
             for end in ends:
@@ -128,10 +128,10 @@ class PageFamily[RenderTargetT, ContextT, PayloadT]:
 
     def contextualize(
         self,
-        part: CandidateComposition[RenderTargetT, ContextT, PayloadT],
+        part: CandidateComposition[RenderTargetT, PayloadT],
         layout: LayoutContext,
         context: PlanningContext,
-    ) -> CandidateComposition[RenderTargetT, ContextT, PayloadT]:
+    ) -> CandidateComposition[RenderTargetT, PayloadT]:
         context.work.consume()
         children = tuple(self.contextualize(child, layout, context) for child in part.children)
         coverage = part.offer.occurrence.fragment
@@ -151,12 +151,10 @@ class PageFamily[RenderTargetT, ContextT, PayloadT]:
 
     def combinations(
         self, context: PlanningContext, selected: Mapping[OccurrenceId, int] | None = None
-    ) -> Iterator[tuple[tuple[tuple[OccurrenceId, int], ...], CandidateComposition[RenderTargetT, ContextT, PayloadT]]]:
+    ) -> Iterator[tuple[tuple[tuple[OccurrenceId, int], ...], CandidateComposition[RenderTargetT, PayloadT]]]:
         def visit(
-            part: CandidateComposition[RenderTargetT, ContextT, PayloadT],
-        ) -> Iterator[
-            tuple[tuple[tuple[OccurrenceId, int], ...], CandidateComposition[RenderTargetT, ContextT, PayloadT]]
-        ]:
+            part: CandidateComposition[RenderTargetT, PayloadT],
+        ) -> Iterator[tuple[tuple[tuple[OccurrenceId, int], ...], CandidateComposition[RenderTargetT, PayloadT]]]:
             context.work.consume()
             if part.offer.region is not None:
                 occurrence = part.offer.occurrence
@@ -176,9 +174,7 @@ class PageFamily[RenderTargetT, ContextT, PayloadT]:
 
             # Enumerate the sibling product lazily. Only nesting consumes Python stack.
             cursors = [visit(part.children[0])]
-            path: list[
-                tuple[tuple[tuple[OccurrenceId, int], ...], CandidateComposition[RenderTargetT, ContextT, PayloadT]]
-            ] = []
+            path: list[tuple[tuple[tuple[OccurrenceId, int], ...], CandidateComposition[RenderTargetT, PayloadT]]] = []
             while cursors:
                 context.work.consume()
                 choice = next(cursors[-1], None)
@@ -380,9 +376,9 @@ class AllocationSnapshot[OutputT]:
         object.__setattr__(self, "_page_index", _index_pages(self.pages))
 
     @classmethod
-    def certify[RenderTargetT, ContextT, PayloadT](
+    def certify[RenderTargetT, PayloadT](
         cls,
-        family: PageFamily[RenderTargetT, ContextT, PayloadT],
+        family: PageFamily[RenderTargetT, PayloadT],
         pages: tuple[CertifiedPage[OutputT], ...],
         selection: tuple[tuple[OccurrenceId, str], ...],
         *,

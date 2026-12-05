@@ -57,10 +57,10 @@ def variant_alternatives(value: primitive.Variants[Any]) -> Alternatives[Any, An
     )
 
 
-def _timestamp_offers[RenderTargetT, ContextT](
-    scope: DiscordOfferScope[RenderTargetT, ContextT],
+def _timestamp_offers[RenderTargetT](
+    scope: DiscordOfferScope[RenderTargetT],
     value: sem.Timestamp | sem.ZonedTimestamp | primitive.Time | primitive.ZonedTime,
-) -> Offers[RenderTargetT, ContextT]:
+) -> Offers[RenderTargetT]:
     occurrence = scope.occurrence
     context = scope.context
     if isinstance(value, primitive.Time | primitive.ZonedTime) and not scope.policy.native_controls:
@@ -92,7 +92,7 @@ def _timestamp_offers[RenderTargetT, ContextT](
         prefix = resolve_text(value.prefix, context.localization).nodes
         label = prefix
     return (
-        RealizationOffer[RenderTargetT, ContextT, Realization](
+        RealizationOffer[RenderTargetT, Realization](
             occurrence,
             "time",
             TimeRealization(

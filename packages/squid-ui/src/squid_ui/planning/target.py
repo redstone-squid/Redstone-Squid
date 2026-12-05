@@ -151,7 +151,7 @@ class TargetDialect[LimitsT: TargetLimits, BodyT: scene.Body, RenderTargetT](Pro
 
     def input_policy(self, limits: LimitsT) -> InputPolicy: ...
 
-    def rules[R](self, document: DocumentLike[R], limits: LimitsT) -> TargetRules[R, object, Any, Any, BodyT, Any]:
+    def rules[R](self, document: DocumentLike[R], limits: LimitsT) -> TargetRules[R, Any, Any, BodyT, Any]:
         """Return the composition rules for one document within these limits.
 
         Payload, resource, and preparation types are private to the rules: the planner

@@ -97,11 +97,11 @@ class FragmentContract[PayloadT]:
 
 
 @dataclass(frozen=True, slots=True)
-class ContextualChrome[RenderTargetT, ContextT, PayloadT]:
-    content: Contextual[RenderTargetT, ContextT]
+class ContextualChrome[RenderTargetT, PayloadT]:
+    content: Contextual[RenderTargetT, Any]
     realize: Callable[
-        [Document[RenderTargetT, ContextT], PlanningContext],
-        tuple[CandidateComposition[RenderTargetT, ContextT, PayloadT], ...],
+        [Document[RenderTargetT, Any], PlanningContext],
+        tuple[CandidateComposition[RenderTargetT, PayloadT], ...],
     ]
 
 
@@ -125,11 +125,11 @@ class PageWeights:
 
 
 @dataclass(frozen=True, slots=True)
-class RegionContract[RenderTargetT, ContextT, PayloadT]:
+class RegionContract[RenderTargetT, PayloadT]:
     """Target-declared pagination chrome, composed and charged on every visible page."""
 
     key: str
-    chrome: ContextualChrome[RenderTargetT, ContextT, PayloadT]
+    chrome: ContextualChrome[RenderTargetT, PayloadT]
     chars: int | None = None
     min_fill: int = 0
     widows: int = 1
@@ -148,16 +148,16 @@ class RegionContract[RenderTargetT, ContextT, PayloadT]:
 
 
 @dataclass(frozen=True, slots=True)
-class SemanticOccurrence[RenderTargetT, ContextT]:
+class SemanticOccurrence[RenderTargetT]:
     identity: OccurrenceId
-    graph: SemanticGraph[RenderTargetT, ContextT]
+    graph: SemanticGraph[RenderTargetT, Any]
     reference: SemanticRef
     placement: Placement = Placement.CONTENT
-    origin: SourceScope[RenderTargetT, ContextT] | None = None
+    origin: SourceScope[RenderTargetT, Any] | None = None
     fragment: FragmentCoverage | None = None
     palette: Palette | None = None
     """Inherited palette for this presentation, including across alternative graphs."""
-    enclosing: SemanticOccurrence[RenderTargetT, ContextT] | None = None
+    enclosing: SemanticOccurrence[RenderTargetT] | None = None
     """The original scope surrounding an alternative's separate presentation graph."""
 
     def __post_init__(self) -> None:
@@ -165,8 +165,8 @@ class SemanticOccurrence[RenderTargetT, ContextT]:
             message = "an occurrence needs a resolved reference in its semantic graph"
             raise LayoutInvariantError(message)
 
-    def ancestors(self) -> Iterator[SemanticValue[RenderTargetT, ContextT]]:
-        occurrence: SemanticOccurrence[RenderTargetT, ContextT] | None = self
+    def ancestors(self) -> Iterator[SemanticValue[RenderTargetT, Any]]:
+        occurrence: SemanticOccurrence[RenderTargetT] | None = self
         while occurrence is not None:
             parent = occurrence.graph.units[occurrence.reference].parent
             while parent is not None:
@@ -222,7 +222,7 @@ class AtomicContract:
 
 
 @dataclass(frozen=True, slots=True)
-class RealizationOffer[RenderTargetT, ContextT, PayloadT]:
+class RealizationOffer[RenderTargetT, PayloadT]:
     """A target's declared representation, with its source structure still available.
 
     Payloads describe the selected representation; they cannot authorize hidden
@@ -230,21 +230,21 @@ class RealizationOffer[RenderTargetT, ContextT, PayloadT]:
     The target must expose further structure before the core can split an atom.
     """
 
-    occurrence: SemanticOccurrence[RenderTargetT, ContextT]
+    occurrence: SemanticOccurrence[RenderTargetT]
     key: str
     payload: PayloadT
-    children: tuple[SemanticOccurrence[RenderTargetT, ContextT], ...] = ()
+    children: tuple[SemanticOccurrence[RenderTargetT], ...] = ()
     effects: tuple[FidelityEffect, ...] = ()
     preference: int = 0
     interaction: bool = False
     binding: ActionBinding | None = None
-    form: FormBinding[ContextT] | None = None
+    form: FormBinding[Any] | None = None
     atomic: AtomicContract | None = None
     flow: bool = False
     """Allow contiguous fragments of the declared children, preserving this shell."""
     keep_with_next: bool = False
     fragments: FragmentContract[PayloadT] | None = None
-    region: RegionContract[RenderTargetT, ContextT, PayloadT] | None = None
+    region: RegionContract[RenderTargetT, PayloadT] | None = None
     preference_priority: int | None = None
     """Compare this subtree as a sibling preference scope, even without a pager."""
     rejections: tuple[CandidateViolation, ...] = ()
@@ -294,22 +294,21 @@ class DiscoveryCompletion(StrEnum):
 
 
 @dataclass(frozen=True, slots=True)
-class OfferDiscovery[RenderTargetT, ContextT, PayloadT]:
+class OfferDiscovery[RenderTargetT, PayloadT]:
     """The offers rules found for one occurrence, and whether that search was complete.
 
     A complete empty domain is infeasible; interrupted discovery must never look like one.
     """
 
-    offers: tuple[RealizationOffer[RenderTargetT, ContextT, PayloadT], ...]
+    offers: tuple[RealizationOffer[RenderTargetT, PayloadT], ...]
     completion: DiscoveryCompletion = DiscoveryCompletion.COMPLETE
     limitation: str | None = None
 
     @classmethod
     def of(
         cls,
-        offers: tuple[RealizationOffer[RenderTargetT, ContextT, PayloadT], ...]
-        | OfferDiscovery[RenderTargetT, ContextT, PayloadT],
-    ) -> OfferDiscovery[RenderTargetT, ContextT, PayloadT]:
+        offers: tuple[RealizationOffer[RenderTargetT, PayloadT], ...] | OfferDiscovery[RenderTargetT, PayloadT],
+    ) -> OfferDiscovery[RenderTargetT, PayloadT]:
         """Wrap a plain offer tuple: nonempty is complete, empty is unsupported vocabulary."""
         if isinstance(offers, OfferDiscovery):
             return offers
@@ -317,9 +316,9 @@ class OfferDiscovery[RenderTargetT, ContextT, PayloadT]:
 
 
 @dataclass(frozen=True, slots=True)
-class CandidateComposition[RenderTargetT, ContextT, PayloadT]:
-    offer: RealizationOffer[RenderTargetT, ContextT, PayloadT]
-    children: tuple[CandidateComposition[RenderTargetT, ContextT, PayloadT], ...] = ()
+class CandidateComposition[RenderTargetT, PayloadT]:
+    offer: RealizationOffer[RenderTargetT, PayloadT]
+    children: tuple[CandidateComposition[RenderTargetT, PayloadT], ...] = ()
 
     def __post_init__(self) -> None:
         expected = tuple(child.identity for child in self.offer.children)
@@ -537,10 +536,10 @@ class Evaluation[ResourceT, PreparationT = None]:
         return not self.violations
 
 
-class TargetRules[RenderTargetT, ContextT, PayloadT, ResourceT, BodyT, PreparationT = None](Protocol):
+class TargetRules[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT = None](Protocol):
     def offers(
-        self, occurrence: SemanticOccurrence[RenderTargetT, ContextT], context: PlanningContext
-    ) -> OfferDiscovery[RenderTargetT, ContextT, PayloadT]:
+        self, occurrence: SemanticOccurrence[RenderTargetT], context: PlanningContext
+    ) -> OfferDiscovery[RenderTargetT, PayloadT]:
         """Discover realizations for an immutable occurrence and planning context.
 
         Search memoizes discovery within one call. Offers must not depend on the
@@ -549,7 +548,7 @@ class TargetRules[RenderTargetT, ContextT, PayloadT, ResourceT, BodyT, Preparati
         ...
 
     def evaluate(
-        self, candidate: CandidateComposition[RenderTargetT, ContextT, PayloadT], context: PlanningContext
+        self, candidate: CandidateComposition[RenderTargetT, PayloadT], context: PlanningContext
     ) -> Evaluation[ResourceT, PreparationT]: ...
 
     def build(self, preparation: PreparationT, context: PlanningContext) -> BodyT: ...
@@ -560,7 +559,7 @@ class TargetRules[RenderTargetT, ContextT, PayloadT, ResourceT, BodyT, Preparati
 
 
 @runtime_checkable
-class IndependentPageRules[RenderTargetT, ContextT, PayloadT, BodyT](Protocol):
+class IndependentPageRules[RenderTargetT, PayloadT, BodyT](Protocol):
     """Optional target rules for messages that are a sequence of independent parts.
 
     With several pagers on one message, certifying every combination of their pages
@@ -573,8 +572,8 @@ class IndependentPageRules[RenderTargetT, ContextT, PayloadT, BodyT](Protocol):
     """
 
     def independent_page_parts(
-        self, root: CandidateComposition[RenderTargetT, ContextT, PayloadT], context: PlanningContext
-    ) -> tuple[CandidateComposition[RenderTargetT, ContextT, PayloadT], ...] | None:
+        self, root: CandidateComposition[RenderTargetT, PayloadT], context: PlanningContext
+    ) -> tuple[CandidateComposition[RenderTargetT, PayloadT], ...] | None:
         """Split ``root`` into top-level parts, or return None when it cannot be split."""
         ...
 
@@ -584,23 +583,23 @@ class IndependentPageRules[RenderTargetT, ContextT, PayloadT, BodyT](Protocol):
 
 
 @dataclass(frozen=True, slots=True)
-class BuiltComposition[ResourceT, BodyT, PreparationT = None, ContextT = object]:
+class BuiltComposition[ResourceT, BodyT, PreparationT = None]:
     body: BodyT
     evaluation: Evaluation[ResourceT, PreparationT]
     bindings: Mapping[str, ActionBinding] = field(default_factory=dict)
-    forms: Mapping[str, FormBinding[ContextT]] = field(default_factory=dict)
+    forms: Mapping[str, FormBinding[Any]] = field(default_factory=dict)
     layout: LayoutContext | None = field(default=None, kw_only=True)
     choices: tuple[tuple[OccurrenceId, str], ...] = field(default=(), kw_only=True)
     visible_components: frozenset[str] = field(default=frozenset(), kw_only=True)
 
 
-def select_composition[RenderTargetT, ContextT, PayloadT, ResourceT, BodyT, PreparationT](
-    occurrence: SemanticOccurrence[RenderTargetT, ContextT],
-    rules: TargetRules[RenderTargetT, ContextT, PayloadT, ResourceT, BodyT, PreparationT],
+def select_composition[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT](
+    occurrence: SemanticOccurrence[RenderTargetT],
+    rules: TargetRules[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT],
     context: PlanningContext,
     *,
     selections: Mapping[OccurrenceId, str],
-) -> CandidateComposition[RenderTargetT, ContextT, PayloadT] | UnsupportedCapability:
+) -> CandidateComposition[RenderTargetT, PayloadT] | UnsupportedCapability:
     """Compose explicit choices without running a fit search or deciding page allocations.
 
     An occurrence with one offer needs no selection entry. Every choice among
@@ -620,7 +619,7 @@ def select_composition[RenderTargetT, ContextT, PayloadT, ResourceT, BodyT, Prep
         if selected is None:
             message = f"an explicit valid representation is required for {occurrence.identity.path!r}"
             raise LayoutInvariantError(message)
-    children: list[CandidateComposition[RenderTargetT, ContextT, PayloadT]] = []
+    children: list[CandidateComposition[RenderTargetT, PayloadT]] = []
     for child in selected.children:
         candidate = select_composition(child, rules, context, selections=selections)
         if isinstance(candidate, UnsupportedCapability):
@@ -629,11 +628,11 @@ def select_composition[RenderTargetT, ContextT, PayloadT, ResourceT, BodyT, Prep
     return CandidateComposition(selected, tuple(children))
 
 
-def evaluate_composition[RenderTargetT, ContextT, PayloadT, ResourceT, BodyT, PreparationT](
-    candidate: CandidateComposition[RenderTargetT, ContextT, PayloadT],
-    rules: TargetRules[RenderTargetT, ContextT, PayloadT, ResourceT, BodyT, PreparationT],
+def evaluate_composition[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT](
+    candidate: CandidateComposition[RenderTargetT, PayloadT],
+    rules: TargetRules[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT],
     context: PlanningContext,
-) -> AdmittedComposition[ResourceT, PreparationT, ContextT] | Evaluation[ResourceT, PreparationT]:
+) -> AdmittedComposition[ResourceT, PreparationT] | Evaluation[ResourceT, PreparationT]:
     """Admit and prepare a selection, retaining all shared policy checks."""
     allowed: set[FidelityEffect] = set()
     pending = [candidate]
@@ -641,7 +640,7 @@ def evaluate_composition[RenderTargetT, ContextT, PayloadT, ResourceT, BodyT, Pr
     budgets: dict[OccurrenceId, Mapping[Axis, int]] = {}
     floors: dict[OccurrenceId, int] = {}
     bindings: dict[str, ActionBinding] = {}
-    forms: dict[str, FormBinding[ContextT]] = {}
+    forms: dict[str, FormBinding[Any]] = {}
     interactions: set[SemanticRef] = set()
     atoms: dict[OccurrenceId, AtomicContract] = {}
     visible_components: set[str] = set()
@@ -703,7 +702,7 @@ def evaluate_composition[RenderTargetT, ContextT, PayloadT, ResourceT, BodyT, Pr
     reserved: dict[OccurrenceId, ResourceCost] = {}
     navigation_chars: dict[OccurrenceId, int] = {}
 
-    def reserve(part: CandidateComposition[RenderTargetT, ContextT, PayloadT]) -> ResourceCost:
+    def reserve(part: CandidateComposition[RenderTargetT, PayloadT]) -> ResourceCost:
         extra = EMPTY_COST
         for child in part.children:
             extra += reserve(child)
@@ -777,18 +776,18 @@ def evaluate_composition[RenderTargetT, ContextT, PayloadT, ResourceT, BodyT, Pr
 
 
 @dataclass(frozen=True, slots=True)
-class AdmittedComposition[ResourceT, PreparationT, ContextT]:
+class AdmittedComposition[ResourceT, PreparationT]:
     evaluation: Evaluation[ResourceT, PreparationT]
     bindings: Mapping[str, ActionBinding]
-    forms: Mapping[str, FormBinding[ContextT]]
+    forms: Mapping[str, FormBinding[Any]]
     visible_components: frozenset[str] = frozenset()
 
 
-def construct_composition[RenderTargetT, ContextT, PayloadT, ResourceT, BodyT, PreparationT](
-    admitted: AdmittedComposition[ResourceT, PreparationT, ContextT],
-    rules: TargetRules[RenderTargetT, ContextT, PayloadT, ResourceT, BodyT, PreparationT],
+def construct_composition[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT](
+    admitted: AdmittedComposition[ResourceT, PreparationT],
+    rules: TargetRules[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT],
     context: PlanningContext,
-) -> BuiltComposition[ResourceT, BodyT, PreparationT, ContextT]:
+) -> BuiltComposition[ResourceT, BodyT, PreparationT]:
     """Build admitted immutable preparation and independently validate it."""
     evaluation = admitted.evaluation
     assert evaluation.preparation is not None
@@ -801,11 +800,11 @@ def construct_composition[RenderTargetT, ContextT, PayloadT, ResourceT, BodyT, P
     )
 
 
-def build_composition[RenderTargetT, ContextT, PayloadT, ResourceT, BodyT, PreparationT](
-    candidate: CandidateComposition[RenderTargetT, ContextT, PayloadT],
-    rules: TargetRules[RenderTargetT, ContextT, PayloadT, ResourceT, BodyT, PreparationT],
+def build_composition[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT](
+    candidate: CandidateComposition[RenderTargetT, PayloadT],
+    rules: TargetRules[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT],
     context: PlanningContext,
-) -> BuiltComposition[ResourceT, BodyT, PreparationT, ContextT] | Evaluation[ResourceT, PreparationT]:
+) -> BuiltComposition[ResourceT, BodyT, PreparationT] | Evaluation[ResourceT, PreparationT]:
     """Evaluate and validate a fixed selection without publishing state or retrying it."""
     admitted = evaluate_composition(candidate, rules, context)
     if isinstance(admitted, Evaluation):

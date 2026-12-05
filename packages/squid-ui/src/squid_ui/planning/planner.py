@@ -169,7 +169,7 @@ class CompositionRejectedError(LayoutError):
 
 def _prepare[RenderTargetT, AdapterT, BodyT: scene.Body](
     rendered: DocumentLike[RenderTargetT], request: PlanRequest[BodyT, RenderTargetT, AdapterT]
-) -> tuple[Document[RenderTargetT], TargetRules[RenderTargetT, object, Any, Any, BodyT, Any], CompositionOptions]:
+) -> tuple[Document[RenderTargetT], TargetRules[RenderTargetT, Any, Any, BodyT, Any], CompositionOptions]:
     """Resolve the rules and options for a request.
 
     Only the target's own rules under automatic composition prepare the authored input
@@ -256,7 +256,7 @@ class _Planner[RenderTargetT, AdapterT, BodyT: scene.Body, PayloadT, ResourceT, 
         self,
         document: Document[RenderTargetT],
         request: PlanRequest[BodyT, RenderTargetT, AdapterT],
-        rules: TargetRules[RenderTargetT, object, PayloadT, ResourceT, BodyT, PreparationT],
+        rules: TargetRules[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT],
         options: CompositionOptions,
         cache: PartitionHintCache | None,
     ) -> None:
@@ -315,7 +315,7 @@ class _Planner[RenderTargetT, AdapterT, BodyT: scene.Body, PayloadT, ResourceT, 
 def _plan_once[RenderTargetT, AdapterT, BodyT: scene.Body, PayloadT, ResourceT, PreparationT](
     document: Document[RenderTargetT],
     request: PlanRequest[BodyT, RenderTargetT, AdapterT],
-    rules: TargetRules[RenderTargetT, object, PayloadT, ResourceT, BodyT, PreparationT],
+    rules: TargetRules[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT],
     options: CompositionOptions,
     cache: PartitionHintCache | None,
     *,
@@ -366,7 +366,7 @@ def _plan_once[RenderTargetT, AdapterT, BodyT: scene.Body, PayloadT, ResourceT, 
         controls = ControlTable.of(graph)
 
         def finalize(
-            built: BuiltComposition[ResourceT, BodyT, PreparationT, object], work_context: PlanningContext
+            built: BuiltComposition[ResourceT, BodyT, PreparationT], work_context: PlanningContext
         ) -> DetachedPage[BodyT]:
             # Handlers are bound once, when a page is presented, not for every certified page.
             output = replace(_output(built, request, work_context, ()), certificate=request.certificate_scope)
@@ -438,7 +438,7 @@ def _plan_once[RenderTargetT, AdapterT, BodyT: scene.Body, PayloadT, ResourceT, 
 
 
 def _output[RenderTargetT, AdapterT, BodyT: scene.Body, ResourceT, PreparationT](
-    built: BuiltComposition[ResourceT, BodyT, PreparationT, object],
+    built: BuiltComposition[ResourceT, BodyT, PreparationT],
     request: PlanRequest[BodyT, RenderTargetT, AdapterT],
     context: PlanningContext,
     selection_events: tuple[PlanEvent, ...],

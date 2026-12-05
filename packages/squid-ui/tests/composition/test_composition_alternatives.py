@@ -43,13 +43,13 @@ from squid_ui.target_types import Renderable, RenderTarget
 
 def compose[BodyT, PreparationT, ResourceT](
     node: Renderable[RenderTarget, object],
-    rules: TargetRules[RenderTarget, object, Realization, ResourceT, BodyT, PreparationT],
+    rules: TargetRules[RenderTarget, Realization, ResourceT, BodyT, PreparationT],
     *,
     selections: Mapping[OccurrenceId, str] | None = None,
     strict: bool = True,
     localization: Localization = NEUTRAL,
 ) -> tuple[
-    CandidateComposition[RenderTarget, object, Realization],
+    CandidateComposition[RenderTarget, Realization],
     BuiltComposition[ResourceT, BodyT, PreparationT] | Evaluation[ResourceT, PreparationT],
 ]:
     context = PlanningContext(WorkBudget(1000), localization=localization, strict=strict)
@@ -73,13 +73,11 @@ def test_equivalent_combined_text_builds_on_each_target(target: Literal["v2", "s
     )
     match target:
         case "v2":
-            candidate, result = compose(group, V2CompositionRules[RenderTarget, object]())
+            candidate, result = compose(group, V2CompositionRules[RenderTarget]())
         case "slack":
-            candidate, result = compose(
-                group, SlackCompositionRules[RenderTarget, object, SlackMessage](MessageSurface())
-            )
+            candidate, result = compose(group, SlackCompositionRules[RenderTarget, SlackMessage](MessageSurface()))
         case "html":
-            candidate, result = compose(group, HtmlCompositionRules[RenderTarget, object]())
+            candidate, result = compose(group, HtmlCompositionRules[RenderTarget]())
     assert isinstance(result, BuiltComposition)
     assert "".join(result.evaluation.text) == "3 / Java"
     text = candidate.children[0]
@@ -95,7 +93,7 @@ def test_shortening_is_localized_and_its_effect_is_scoped() -> None:
         content=sl.paragraph(sl.tr(t"description = Description"), key="description"),
         key="help",
     )
-    rules = V2CompositionRules[RenderTarget, object]()
+    rules = V2CompositionRules[RenderTarget]()
     candidate, result = compose(
         group, rules, strict=False, localization=Localization(locale="de", resources=("description = Hilfe",))
     )
@@ -118,7 +116,7 @@ def test_nested_alternatives_keep_outer_source_identity() -> None:
         key="inner",
     )
     outer = alternatives(alternative(inner, key="nested", fidelity=equivalent()), content=source, key="outer")
-    candidate, result = compose(outer, V2CompositionRules[RenderTarget, object]())
+    candidate, result = compose(outer, V2CompositionRules[RenderTarget]())
     assert isinstance(result, BuiltComposition)
     assert result.evaluation.text == ("Reworded",)
     assert candidate.children[0].children[0].offer.occurrence.sources == {ref("outer", "body")}
@@ -132,7 +130,7 @@ def test_sibling_alternatives_have_distinct_semantic_scopes() -> None:
         alternatives(choice, content=source, key="right"),
         key="layout",
     )
-    candidate, result = compose(node, V2CompositionRules[RenderTarget, object]())
+    candidate, result = compose(node, V2CompositionRules[RenderTarget]())
     assert isinstance(result, BuiltComposition)
     left, right = (child.children[0].offer.occurrence.sources for child in candidate.children)
     assert left == {ref("layout", "left", "body")}
@@ -145,7 +143,7 @@ def test_alternative_order_does_not_change_selected_source_identity() -> None:
         alternative(source, key="full", fidelity=equivalent()),
         alternative(sl.paragraph("Reworded", key="body"), key="compact", fidelity=equivalent()),
     )
-    rules = V2CompositionRules[RenderTarget, object]()
+    rules = V2CompositionRules[RenderTarget]()
     for ordered in (choices, tuple(reversed(choices))):
         candidate, result = compose(
             alternatives(*ordered, content=source, key="group"), rules, selections={OccurrenceId(("root",)): "compact"}
@@ -165,7 +163,7 @@ def test_unsupported_block_shortening_rejects_a_candidate_without_flattening() -
     context = PlanningContext(WorkBudget(100))
     result = select_composition(
         SemanticOccurrence(OccurrenceId(("root",)), semantic_graph(group), ref("group")),
-        V2CompositionRules[RenderTarget, object](),
+        V2CompositionRules[RenderTarget](),
         context,
         selections={},
     )
@@ -184,7 +182,7 @@ def test_alternative_preserves_inner_budget_but_can_rearrange_inside_it() -> Non
         sl.paragraph("Title", key="title"),
     )
     group = alternatives(alternative(presentation, key="reordered", fidelity=equivalent()), content=source, key="group")
-    _, result = compose(group, V2CompositionRules[RenderTarget, object]())
+    _, result = compose(group, V2CompositionRules[RenderTarget]())
     assert isinstance(result, BuiltComposition)
     assert result.evaluation.text == ("BA", "Title")
 
@@ -204,4 +202,4 @@ def test_alternative_cannot_cross_remove_or_relax_an_inner_budget(change: str) -
             presentation = sl.stack(title, description.budget(prefer=101))
     group = alternatives(alternative(presentation, key="changed", fidelity=equivalent()), content=source, key="group")
     with pytest.raises(LayoutInvariantError, match="Budgeted boundary"):
-        compose(group, V2CompositionRules[RenderTarget, object]())
+        compose(group, V2CompositionRules[RenderTarget]())

@@ -73,8 +73,8 @@ class SlackMessageDialect:
 
     def rules[R](
         self, document: DocumentLike[R], limits: SlackMessageLimits
-    ) -> SlackCompositionRules[R, object, scene.SlackMessage]:
-        return SlackCompositionRules[R, object, scene.SlackMessage](MessageSurface(limits))
+    ) -> SlackCompositionRules[R, scene.SlackMessage]:
+        return SlackCompositionRules[R, scene.SlackMessage](MessageSurface(limits))
 
 
 class SlackModalDialect:
@@ -97,8 +97,8 @@ class SlackModalDialect:
 
     def rules[R](
         self, document: DocumentLike[R], limits: SlackModalLimits
-    ) -> SlackCompositionRules[R, object, scene.SlackModalView]:
-        return SlackCompositionRules[R, object, scene.SlackModalView](ModalSurface(limits, modal_form(document)))
+    ) -> SlackCompositionRules[R, scene.SlackModalView]:
+        return SlackCompositionRules[R, scene.SlackModalView](ModalSurface(limits, modal_form(document)))
 
 
 class SlackHomeDialect:
@@ -123,8 +123,8 @@ class SlackHomeDialect:
 
     def rules[R](
         self, document: DocumentLike[R], limits: SlackHomeLimits
-    ) -> SlackCompositionRules[R, object, scene.SlackHomeView]:
-        return SlackCompositionRules[R, object, scene.SlackHomeView](HomeSurface(limits))
+    ) -> SlackCompositionRules[R, scene.SlackHomeView]:
+        return SlackCompositionRules[R, scene.SlackHomeView](HomeSurface(limits))
 
 
 SLACK_MESSAGE_DIALECT = SlackMessageDialect()

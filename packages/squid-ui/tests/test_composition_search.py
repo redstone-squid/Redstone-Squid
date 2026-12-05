@@ -31,13 +31,13 @@ from squid_ui.planning.semantic_index import semantic_graph
 from squid_ui.target_types import Axis, RenderTarget
 
 
-def occurrence(node: sl.Renderable[RenderTarget, object]) -> SemanticOccurrence[RenderTarget, object]:
+def occurrence(node: sl.Renderable[RenderTarget, object]) -> SemanticOccurrence[RenderTarget]:
     graph = semantic_graph(node)
     root = next(reference for reference, unit in graph.units.items() if unit.parent is None)
     return SemanticOccurrence(OccurrenceId(("root",)), graph, root)
 
 
-def finish[R, B, P, C](built: BuiltComposition[R, B, P, C], context: PlanningContext) -> BuiltComposition[R, B, P, C]:
+def finish[R, B, P, C](built: BuiltComposition[R, B, P], context: PlanningContext) -> BuiltComposition[R, B, P]:
     context.work.consume()
     return built
 
@@ -53,7 +53,7 @@ def test_joint_sibling_pages_are_certified_and_cursor_independent() -> None:
     limits = V2Limits(total_text=47)
     result = search_composition(
         occurrence(node),
-        V2CompositionRules[RenderTarget, object](limits),
+        V2CompositionRules[RenderTarget](limits),
         PlanningContext(WorkBudget(100000), capacities=limits.capacities),
         finalize=finish,
     )
@@ -81,7 +81,7 @@ def test_native_table_keeps_presentation_across_pages() -> None:
     limits = SlackMessageLimits(blocks=4, components=SlackComponentLimits(table_rows=3))
     result = search_composition(
         occurrence(node),
-        SlackCompositionRules[RenderTarget, object, SlackMessage](MessageSurface(limits)),
+        SlackCompositionRules[RenderTarget, SlackMessage](MessageSurface(limits)),
         PlanningContext(WorkBudget(100000), capacities=limits.capacities),
         finalize=finish,
     )
@@ -95,7 +95,7 @@ def test_html_has_no_invented_global_message_budget() -> None:
     node = sl.paginated(*(sl.paragraph("long " * 1000, key=str(i)) for i in range(5)), key="region", title="Region")
     result = search_composition(
         occurrence(node),
-        HtmlCompositionRules[RenderTarget, object](),
+        HtmlCompositionRules[RenderTarget](),
         PlanningContext(WorkBudget(10000)),
         finalize=finish,
     )
@@ -113,7 +113,7 @@ def test_nested_regions_only_certify_visible_combinations() -> None:
     outer, inner = OccurrenceId(("root",)), OccurrenceId(("root", "inner"))
     result = search_composition(
         occurrence(node),
-        V2CompositionRules[RenderTarget, object](),
+        V2CompositionRules[RenderTarget](),
         PlanningContext(WorkBudget(10000)),
         finalize=finish,
         partitions={outer: (1, 2), inner: (1, 2)},
@@ -132,7 +132,7 @@ def test_shared_resources_are_deduplicated_in_actual_visible_pages(tmp_path: Pat
     limits = V2Limits(attachments=1)
     result = search_composition(
         occurrence(node),
-        V2CompositionRules[RenderTarget, object](limits),
+        V2CompositionRules[RenderTarget](limits),
         PlanningContext(WorkBudget(10000), capacities=limits.capacities),
         finalize=finish,
     )
@@ -148,14 +148,14 @@ def test_hard_and_soft_allocation_minimums_are_distinct() -> None:
     limits = V2Limits(total_text=15)
     context = PlanningContext(WorkBudget(10000), capacities=limits.capacities)
     result = search_composition(
-        occurrence(node), V2CompositionRules[RenderTarget, object](limits), context, finalize=finish, policies=policies
+        occurrence(node), V2CompositionRules[RenderTarget](limits), context, finalize=finish, policies=policies
     )
     assert result.nondominated[0].minimum_shortfalls == (9, 9)
     hard = {key: replace(value, goals=(replace(value.goals[0], hard=True),)) for key, value in policies.items()}
     with pytest.raises(CompositionInfeasibleError):
         search_composition(
             occurrence(node),
-            V2CompositionRules[RenderTarget, object](limits),
+            V2CompositionRules[RenderTarget](limits),
             PlanningContext(WorkBudget(10000), capacities=limits.capacities),
             finalize=finish,
             policies=hard,
@@ -165,7 +165,7 @@ def test_hard_and_soft_allocation_minimums_are_distinct() -> None:
 def test_empty_region_is_valid_and_impossible_atom_is_infeasible() -> None:
     empty = search_composition(
         occurrence(sl.paginated(key="empty", title="Empty")),
-        V2CompositionRules[RenderTarget, object](),
+        V2CompositionRules[RenderTarget](),
         PlanningContext(WorkBudget(1000)),
         finalize=finish,
     )
@@ -173,7 +173,7 @@ def test_empty_region_is_valid_and_impossible_atom_is_infeasible() -> None:
     with pytest.raises(CompositionInfeasibleError):
         search_composition(
             occurrence(sl.paginated(sl.paragraph("x" * 100), key="r", title="R")),
-            V2CompositionRules[RenderTarget, object](V2Limits(total_text=10)),
+            V2CompositionRules[RenderTarget](V2Limits(total_text=10)),
             PlanningContext(WorkBudget(10000)),
             finalize=finish,
         )
@@ -181,7 +181,7 @@ def test_empty_region_is_valid_and_impossible_atom_is_infeasible() -> None:
 
 def test_budget_exhaustion_keeps_only_fully_certified_families() -> None:
     node = sl.paginated(*(sl.paragraph("x" * 10, key=str(i)) for i in range(6)), key="region", title="Region")
-    rules = V2CompositionRules[RenderTarget, object](V2Limits(total_text=35))
+    rules = V2CompositionRules[RenderTarget](V2Limits(total_text=35))
     statuses: set[str] = set()
     for budget in (1, 100, 500, 1000, 3000, 10000, 50000):
         try:
@@ -227,7 +227,7 @@ def test_fair_compromise_matches_independent_ordinal_oracle(preferences: tuple[i
         key="root",
     )
     limits = V2Limits(total_text=12)
-    rules = V2CompositionRules[RenderTarget, object](limits)
+    rules = V2CompositionRules[RenderTarget](limits)
     result = search_composition(occurrence(node), rules, PlanningContext(WorkBudget(20000)), finalize=finish)
     feasible = {(a, b) for a, b in product(range(3), repeat=2) if (9, 6, 3)[a] + (9, 6, 3)[b] <= 12}
     expected = min(feasible, key=lambda ranks: (tuple(sorted(ranks, reverse=True)), ranks))
@@ -254,7 +254,7 @@ def test_explicit_region_priority_can_choose_first_and_third() -> None:
     node = sl.stack(preferred_region("a"), preferred_region("b"), key="root")
     result = search_composition(
         occurrence(node),
-        V2CompositionRules[RenderTarget, object](V2Limits(total_text=12)),
+        V2CompositionRules[RenderTarget](V2Limits(total_text=12)),
         PlanningContext(WorkBudget(20000)),
         finalize=finish,
         policies={OccurrenceId(("root", "a")): RegionPolicy(priority=1)},
@@ -280,7 +280,7 @@ def test_authorized_loss_preference_and_detail_ties(strict: bool, preference: in
     )
     result = search_composition(
         occurrence(node),
-        V2CompositionRules[RenderTarget, object](),
+        V2CompositionRules[RenderTarget](),
         PlanningContext(WorkBudget(10000), strict=strict),
         finalize=finish,
     )
@@ -301,7 +301,7 @@ def test_incomparable_losses_remain_in_the_nondominated_set() -> None:
     )
     result = search_composition(
         occurrence(node),
-        V2CompositionRules[RenderTarget, object](),
+        V2CompositionRules[RenderTarget](),
         PlanningContext(WorkBudget(10000), strict=False),
         finalize=finish,
     )
@@ -323,7 +323,7 @@ def test_partitions_match_exhaustive_multiaxis_oracle() -> None:
         key="root",
     )
     limits = V2Limits(total_text=230, total_components=14)
-    rules = V2CompositionRules[RenderTarget, object](limits)
+    rules = V2CompositionRules[RenderTarget](limits)
     identities = tuple(OccurrenceId(("root", str(i))) for i in range(2))
 
     def partitions(size: int) -> list[tuple[int, ...]]:
@@ -372,7 +372,7 @@ def test_character_hints_survive_wrappers_and_hard_budget_floors() -> None:
     )
     result = search_composition(
         occurrence(node),
-        V2CompositionRules[RenderTarget, object](),
+        V2CompositionRules[RenderTarget](),
         PlanningContext(WorkBudget(100000)),
         finalize=finish,
     )
@@ -385,7 +385,7 @@ def test_character_hints_survive_wrappers_and_hard_budget_floors() -> None:
     with pytest.raises(CompositionInfeasibleError):
         search_composition(
             occurrence(budgeted),
-            V2CompositionRules[RenderTarget, object](limits),
+            V2CompositionRules[RenderTarget](limits),
             PlanningContext(WorkBudget(10000), capacities=limits.capacities),
             finalize=finish,
         )
@@ -397,7 +397,7 @@ def test_resource_conflicts_only_reject_pages_where_uses_coexist() -> None:
     node = sl.paginated(sl.download(asset, key="a"), sl.download(changed, key="b"), key="r", title="R")
     result = search_composition(
         occurrence(node),
-        V2CompositionRules[RenderTarget, object](),
+        V2CompositionRules[RenderTarget](),
         PlanningContext(WorkBudget(10000)),
         finalize=finish,
     )
@@ -413,7 +413,7 @@ def test_unbreakable_and_keep_with_next_survive_budget_wrappers() -> None:
     node = sl.paginated(joined, sl.paragraph("bbb"), sl.paragraph("ccc"), key="r", title="R")
     result = search_composition(
         occurrence(node),
-        V2CompositionRules[RenderTarget, object](),
+        V2CompositionRules[RenderTarget](),
         PlanningContext(WorkBudget(10000)),
         finalize=finish,
         partitions={OccurrenceId(("root",)): (2, 3)},
@@ -422,7 +422,7 @@ def test_unbreakable_and_keep_with_next_survive_budget_wrappers() -> None:
     with pytest.raises(LayoutInvariantError, match="legal boundaries"):
         search_composition(
             occurrence(node),
-            V2CompositionRules[RenderTarget, object](),
+            V2CompositionRules[RenderTarget](),
             PlanningContext(WorkBudget(10000)),
             finalize=finish,
             partitions={OccurrenceId(("root",)): (1, 3)},
@@ -452,7 +452,7 @@ def test_shared_asset_oracle_does_not_prune_a_costlier_standalone_offer() -> Non
             )
         )
     node = sl.stack(*regions, key="root")
-    rules = V2CompositionRules[RenderTarget, object](V2Limits(attachments=1))
+    rules = V2CompositionRules[RenderTarget](V2Limits(attachments=1))
     feasible = set()
     observed = set()
     for a, b in product(("a", "b"), repeat=2):
@@ -486,7 +486,7 @@ def test_existing_budget_floor_and_new_hard_goal_share_one_capacity() -> None:
     with pytest.raises(CompositionInfeasibleError):
         search_composition(
             occurrence(node),
-            V2CompositionRules[RenderTarget, object](limits),
+            V2CompositionRules[RenderTarget](limits),
             PlanningContext(WorkBudget(10000), capacities=limits.capacities),
             finalize=finish,
             policies={
@@ -504,7 +504,7 @@ def test_hidden_nested_assets_do_not_create_a_false_union_overflow() -> None:
     )
     result = search_composition(
         occurrence(node),
-        V2CompositionRules[RenderTarget, object](V2Limits(attachments=1)),
+        V2CompositionRules[RenderTarget](V2Limits(attachments=1)),
         PlanningContext(WorkBudget(10000)),
         finalize=finish,
         partitions={OccurrenceId(("root",)): (1, 2)},
@@ -535,7 +535,7 @@ def test_conditional_choices_only_charge_active_dissatisfaction(inner_fits: bool
     )
     result = search_composition(
         occurrence(node),
-        V2CompositionRules[RenderTarget, object](V2Limits(total_text=10)),
+        V2CompositionRules[RenderTarget](V2Limits(total_text=10)),
         PlanningContext(WorkBudget(20000)),
         finalize=finish,
     )
@@ -547,7 +547,7 @@ def test_enclosing_floor_does_not_double_reserve_a_nested_hard_goal() -> None:
     limits = V2Limits(total_text=9)
     result = search_composition(
         occurrence(node),
-        V2CompositionRules[RenderTarget, object](limits),
+        V2CompositionRules[RenderTarget](limits),
         PlanningContext(WorkBudget(10000), capacities=limits.capacities),
         finalize=finish,
         policies={OccurrenceId(("root", "r")): RegionPolicy(goals=(AllocationGoal(Axis.DISPLAY_TEXT, 9, hard=True),))},
@@ -569,7 +569,7 @@ def test_fitting_preferred_representation_does_not_evaluate_inferior_choices() -
     )
     result = search_composition(
         occurrence(node),
-        V2CompositionRules[RenderTarget, object](V2Limits()),
+        V2CompositionRules[RenderTarget](V2Limits()),
         PlanningContext(WorkBudget(100000)),
         finalize=finish,
     )

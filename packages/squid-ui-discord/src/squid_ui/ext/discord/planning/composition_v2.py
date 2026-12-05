@@ -83,12 +83,12 @@ _COMPONENT_COSTS = (EMPTY_COST, *(ResourceCost({Axis.COMPONENTS: count}) for cou
 
 
 @dataclass(frozen=True, slots=True)
-class V2CompositionRules[RenderTargetT, ContextT]:
+class V2CompositionRules[RenderTargetT]:
     limits: V2Limits = V2Limits()
 
     def independent_page_parts(
-        self, root: CandidateComposition[RenderTargetT, ContextT, Realization], context: PlanningContext
-    ) -> tuple[CandidateComposition[RenderTargetT, ContextT, Realization], ...] | None:
+        self, root: CandidateComposition[RenderTargetT, Realization], context: PlanningContext
+    ) -> tuple[CandidateComposition[RenderTargetT, Realization], ...] | None:
         """Split a flow root into top-level text and uncontrolled pagers.
 
         Transparent groups around them flatten away. Each part's V2 components and
@@ -101,7 +101,7 @@ class V2CompositionRules[RenderTargetT, ContextT]:
         ):
             return None
 
-        parts: list[CandidateComposition[RenderTargetT, ContextT, Realization]] = []
+        parts: list[CandidateComposition[RenderTargetT, Realization]] = []
         pending = [(child, True) for child in reversed(root.children)]
         while pending:
             context.work.consume()
@@ -134,8 +134,8 @@ class V2CompositionRules[RenderTargetT, ContextT]:
         return scene.ComponentsV2(tuple(node for part in parts for node in part.children))
 
     def offers(
-        self, occurrence: SemanticOccurrence[RenderTargetT, ContextT], context: PlanningContext
-    ) -> OfferDiscovery[RenderTargetT, ContextT, Realization]:
+        self, occurrence: SemanticOccurrence[RenderTargetT], context: PlanningContext
+    ) -> OfferDiscovery[RenderTargetT, Realization]:
         value = occurrence.graph.units[occurrence.reference].value
         if isinstance(value, primitive.Section) and not 1 <= len(value.texts) <= self.limits.section_texts:
             context.work.consume()
@@ -159,8 +159,8 @@ class V2CompositionRules[RenderTargetT, ContextT]:
         return replace(checked, offers=tuple(self._bound_offer(offer, context) for offer in checked.offers))
 
     def _bound_offer(
-        self, offer: RealizationOffer[RenderTargetT, ContextT, Realization], context: PlanningContext
-    ) -> RealizationOffer[RenderTargetT, ContextT, Realization]:
+        self, offer: RealizationOffer[RenderTargetT, Realization], context: PlanningContext
+    ) -> RealizationOffer[RenderTargetT, Realization]:
         match offer.payload:
             case NativeSectionRealization():
                 accessory = offer.children[-1]
@@ -220,7 +220,7 @@ class V2CompositionRules[RenderTargetT, ContextT]:
         return replace(offer, minimum_cost=_COMPONENT_COSTS[count])
 
     def evaluate(
-        self, candidate: CandidateComposition[RenderTargetT, ContextT, Realization], context: PlanningContext
+        self, candidate: CandidateComposition[RenderTargetT, Realization], context: PlanningContext
     ) -> Evaluation[object, scene.ComponentsV2]:
         texts: list[str] = []
         text_chars = 0
@@ -254,7 +254,7 @@ class V2CompositionRules[RenderTargetT, ContextT]:
             return ()
 
         def realize(
-            part: CandidateComposition[RenderTargetT, ContextT, Realization],
+            part: CandidateComposition[RenderTargetT, Realization],
             *,
             in_panel: bool,
             in_row: bool = False,
@@ -629,7 +629,7 @@ class V2CompositionRules[RenderTargetT, ContextT]:
                     return ()
 
         def visit(
-            part: CandidateComposition[RenderTargetT, ContextT, Realization],
+            part: CandidateComposition[RenderTargetT, Realization],
             *,
             in_panel: bool,
             in_row: bool = False,

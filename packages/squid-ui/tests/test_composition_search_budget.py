@@ -32,19 +32,19 @@ from squid_ui.planning.semantic_index import semantic_graph
 from squid_ui.target_types import RenderTarget
 
 
-def occurrence(node: sl.Renderable[RenderTarget, object]) -> SemanticOccurrence[RenderTarget, object]:
+def occurrence(node: sl.Renderable[RenderTarget, object]) -> SemanticOccurrence[RenderTarget]:
     graph = semantic_graph(node)
     root = next(reference for reference, unit in graph.units.items() if unit.parent is None)
     return SemanticOccurrence(OccurrenceId(("root",)), graph, root)
 
 
-def finish[R, B, P, C](built: BuiltComposition[R, B, P, C], context: PlanningContext) -> BuiltComposition[R, B, P, C]:
+def finish[R, B, P, C](built: BuiltComposition[R, B, P], context: PlanningContext) -> BuiltComposition[R, B, P]:
     context.work.consume()
     return built
 
 
 @dataclass(frozen=True, slots=True)
-class FaultRules(V2CompositionRules[RenderTarget, object]):
+class FaultRules(V2CompositionRules[RenderTarget]):
     stage: str = ""
     fail_at: int = 2
     calls: dict[str, int] = field(default_factory=dict)
@@ -56,15 +56,15 @@ class FaultRules(V2CompositionRules[RenderTarget, object]):
 
     @override
     def offers(
-        self, occurrence: SemanticOccurrence[RenderTarget, object], context: PlanningContext
-    ) -> OfferDiscovery[RenderTarget, object, Realization]:
+        self, occurrence: SemanticOccurrence[RenderTarget], context: PlanningContext
+    ) -> OfferDiscovery[RenderTarget, Realization]:
         if isinstance(occurrence.graph.units[occurrence.reference].value, Paragraph):
             self.checkpoint("offers", context)
         return super().offers(occurrence, context)
 
     @override
     def evaluate(
-        self, candidate: CandidateComposition[RenderTarget, object, Realization], context: PlanningContext
+        self, candidate: CandidateComposition[RenderTarget, Realization], context: PlanningContext
     ) -> Evaluation[object, discord_scene.ComponentsV2]:
         self.checkpoint("evaluate", context)
         return super().evaluate(candidate, context)
@@ -88,9 +88,9 @@ class FaultRules(V2CompositionRules[RenderTarget, object]):
 
     def finalize(
         self,
-        built: BuiltComposition[object, discord_scene.ComponentsV2, discord_scene.ComponentsV2, object],
+        built: BuiltComposition[object, discord_scene.ComponentsV2, discord_scene.ComponentsV2],
         context: PlanningContext,
-    ) -> BuiltComposition[object, discord_scene.ComponentsV2, discord_scene.ComponentsV2, object]:
+    ) -> BuiltComposition[object, discord_scene.ComponentsV2, discord_scene.ComponentsV2]:
         self.checkpoint("finalize", context)
         return finish(built, context)
 
@@ -167,18 +167,16 @@ def test_exclusion_prunes_before_discovering_descendants() -> None:
 
 @dataclass(frozen=True, slots=True)
 class DiscoveryRules:
-    discover: Callable[
-        [SemanticOccurrence[RenderTarget, object], PlanningContext], OfferDiscovery[RenderTarget, object, Realization]
-    ]
-    target: V2CompositionRules[RenderTarget, object] = V2CompositionRules()
+    discover: Callable[[SemanticOccurrence[RenderTarget], PlanningContext], OfferDiscovery[RenderTarget, Realization]]
+    target: V2CompositionRules[RenderTarget] = V2CompositionRules()
 
     def offers(
-        self, occurrence: SemanticOccurrence[RenderTarget, object], context: PlanningContext
-    ) -> OfferDiscovery[RenderTarget, object, Realization]:
+        self, occurrence: SemanticOccurrence[RenderTarget], context: PlanningContext
+    ) -> OfferDiscovery[RenderTarget, Realization]:
         return self.discover(occurrence, context)
 
     def evaluate(
-        self, candidate: CandidateComposition[RenderTarget, object, Realization], context: PlanningContext
+        self, candidate: CandidateComposition[RenderTarget, Realization], context: PlanningContext
     ) -> Evaluation[object, discord_scene.ComponentsV2]:
         return self.target.evaluate(candidate, context)
 
@@ -209,11 +207,11 @@ def test_empty_discovery_preserves_its_reason(completion: DiscoveryCompletion, e
 
 
 def test_partial_discovery_can_return_output_without_claiming_optimality() -> None:
-    target = V2CompositionRules[RenderTarget, object]()
+    target = V2CompositionRules[RenderTarget]()
 
     def partial_offers(
-        occurrence: SemanticOccurrence[RenderTarget, object], context: PlanningContext
-    ) -> OfferDiscovery[RenderTarget, object, Realization]:
+        occurrence: SemanticOccurrence[RenderTarget], context: PlanningContext
+    ) -> OfferDiscovery[RenderTarget, Realization]:
         return replace(target.offers(occurrence, context), completion=DiscoveryCompletion.EXHAUSTED)
 
     rules = DiscoveryRules(partial_offers)

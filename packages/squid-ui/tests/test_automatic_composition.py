@@ -168,7 +168,7 @@ def test_custom_automatic_rules_share_the_public_boundary() -> None:
     result = sl.planning.plan(
         sl.paragraph("Body"),
         target=V2,
-        composition=AutomaticComposition(V2CompositionRules[ComponentsV2Target, object]()),
+        composition=AutomaticComposition(V2CompositionRules[ComponentsV2Target]()),
     )
     assert result.certificate is CertificateScope.FAMILY
     assert result.report.search is not None and result.report.search.optimal

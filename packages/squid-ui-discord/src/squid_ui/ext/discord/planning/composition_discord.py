@@ -92,9 +92,9 @@ def button_violations(
     return tuple(errors)
 
 
-def constrain_offers[R, C](
-    offers: Offers[R, C], context: PlanningContext, component: ComponentLimits, *, v2: V2Limits | None = None
-) -> Offers[R, C]:
+def constrain_offers[R](
+    offers: Offers[R], context: PlanningContext, component: ComponentLimits, *, v2: V2Limits | None = None
+) -> Offers[R]:
     """Attach failures that cannot be repaired by placing the offer on a different page."""
     domain = offers.offers if isinstance(offers, OfferDiscovery) else offers
     checked = []

@@ -70,9 +70,9 @@ from squid_ui.planning.text_presentations import (
 )
 
 
-def _fallback_content_offers[RenderTargetT, ContextT](
-    scope: OfferScope[RenderTargetT, ContextT], value: sem.FallbackContent[RenderTargetT, ContextT]
-) -> Offers[RenderTargetT, ContextT]:
+def _fallback_content_offers[RenderTargetT](
+    scope: OfferScope[RenderTargetT], value: sem.FallbackContent[RenderTargetT, Any]
+) -> Offers[RenderTargetT]:
     occurrence = scope.occurrence
     context = scope.context
     refs = occurrence.graph.children[occurrence.reference]
@@ -83,7 +83,7 @@ def _fallback_content_offers[RenderTargetT, ContextT](
     context.work.consume(len(sources) + len(refs))
     effects = tuple(Replacement(source) for source in sorted(sources or {primary}, key=lambda ref: ref.keys))
     return tuple(
-        RealizationOffer[RenderTargetT, ContextT, Realization](
+        RealizationOffer[RenderTargetT, Realization](
             occurrence,
             f"fallback-{index}",
             FlowRealization(),
@@ -106,9 +106,9 @@ def _fallback_content_offers[RenderTargetT, ContextT](
     )
 
 
-def _optional_content_offers[RenderTargetT, ContextT](
-    scope: OfferScope[RenderTargetT, ContextT], value: adaptations.OptionalContent[RenderTargetT, ContextT]
-) -> Offers[RenderTargetT, ContextT]:
+def _optional_content_offers[RenderTargetT](
+    scope: OfferScope[RenderTargetT], value: adaptations.OptionalContent[RenderTargetT, Any]
+) -> Offers[RenderTargetT]:
     occurrence = scope.occurrence
     context = scope.context
     ref = occurrence.graph.children[occurrence.reference][0]
@@ -124,10 +124,10 @@ def _optional_content_offers[RenderTargetT, ContextT](
     sources = sorted(occurrence.sources, key=lambda source: source.keys)
     context.work.consume(len(sources))
     return (
-        RealizationOffer[RenderTargetT, ContextT, Realization](
+        RealizationOffer[RenderTargetT, Realization](
             occurrence, "retain", FlowRealization(), (child,), flow=True, preference_priority=value.importance
         ),
-        RealizationOffer[RenderTargetT, ContextT, Realization](
+        RealizationOffer[RenderTargetT, Realization](
             occurrence,
             "omit",
             FlowRealization(),
@@ -139,12 +139,12 @@ def _optional_content_offers[RenderTargetT, ContextT](
     )
 
 
-def _alternatives_offers[RenderTargetT, ContextT](
-    scope: OfferScope[RenderTargetT, ContextT], value: Alternatives[RenderTargetT, ContextT]
-) -> Offers[RenderTargetT, ContextT]:
+def _alternatives_offers[RenderTargetT](
+    scope: OfferScope[RenderTargetT], value: Alternatives[RenderTargetT, Any]
+) -> Offers[RenderTargetT]:
     occurrence = scope.occurrence
     context = scope.context
-    choices: list[RealizationOffer[RenderTargetT, ContextT, Realization]] = []
+    choices: list[RealizationOffer[RenderTargetT, Realization]] = []
     for choice in value.choices:
         context.work.consume()
         if not choice.requires <= context.capabilities:
@@ -169,7 +169,7 @@ def _alternatives_offers[RenderTargetT, ContextT](
             )
         )
         choices.append(
-            RealizationOffer[RenderTargetT, ContextT, Realization](
+            RealizationOffer[RenderTargetT, Realization](
                 occurrence,
                 choice.key,
                 FlowRealization(),
@@ -184,7 +184,7 @@ def _alternatives_offers[RenderTargetT, ContextT](
 
 
 def _list_sequence(
-    scope: OfferScope[Any, Any], value: sem.List, items: tuple[ReferencedText, ...], *, fixed: bool
+    scope: OfferScope[Any], value: sem.List, items: tuple[ReferencedText, ...], *, fixed: bool
 ) -> tuple[TextSequenceRealization, FragmentContract | None, tuple[int, ...]]:
     """Lay out list items as one text sequence and say where pages may end.
 
@@ -253,12 +253,12 @@ def _shortened_items(
     return tuple(shortened), tuple(effects)
 
 
-def _fixed_group_offers[RenderTargetT, ContextT](
-    scope: OfferScope[RenderTargetT, ContextT],
+def _fixed_group_offers[RenderTargetT](
+    scope: OfferScope[RenderTargetT],
     value: sem.List,
     items: tuple[ReferencedText, ...],
-    complete: RealizationOffer[RenderTargetT, ContextT, Realization],
-) -> tuple[RealizationOffer[RenderTargetT, ContextT, Realization], ...]:
+    complete: RealizationOffer[RenderTargetT, Realization],
+) -> tuple[RealizationOffer[RenderTargetT, Realization], ...]:
     """Offer a fixed group whole, then with shorter items, then split when the list allows it.
 
     Shorter items need a `Truncated` ancestor. Each step cuts every long item to three
@@ -309,9 +309,7 @@ def _fixed_group_offers[RenderTargetT, ContextT](
     return tuple(offers)
 
 
-def _list_offers[RenderTargetT, ContextT](
-    scope: OfferScope[RenderTargetT, ContextT], value: sem.List
-) -> Offers[RenderTargetT, ContextT]:
+def _list_offers[RenderTargetT](scope: OfferScope[RenderTargetT], value: sem.List) -> Offers[RenderTargetT]:
     occurrence = scope.occurrence
     context = scope.context
     fixed = value.group_size is not None
@@ -334,7 +332,7 @@ def _list_offers[RenderTargetT, ContextT](
         cursor_key=cursor_key(occurrence),
         required_ends=required,
     )
-    complete = RealizationOffer[RenderTargetT, ContextT, Realization](
+    complete = RealizationOffer[RenderTargetT, Realization](
         occurrence,
         "lines" if value.flows else "text-pages",
         payload,
@@ -419,9 +417,9 @@ def _list_offers[RenderTargetT, ContextT](
     return tuple(spilled_lists)
 
 
-def _text_presentation_offers[RenderTargetT, ContextT](
-    scope: OfferScope[RenderTargetT, ContextT], value: TextPresentation
-) -> Offers[RenderTargetT, ContextT]:
+def _text_presentation_offers[RenderTargetT](
+    scope: OfferScope[RenderTargetT], value: TextPresentation
+) -> Offers[RenderTargetT]:
     occurrence = scope.occurrence
     context = scope.context
     if occurrence.origin is None:
@@ -433,15 +431,11 @@ def _text_presentation_offers[RenderTargetT, ContextT](
     if isinstance(resolved, UnsupportedText):
         return ()
     return (
-        RealizationOffer[RenderTargetT, ContextT, Realization](
-            occurrence, "text", TextRealization(resolved.nodes, resolved)
-        ),
+        RealizationOffer[RenderTargetT, Realization](occurrence, "text", TextRealization(resolved.nodes, resolved)),
     )
 
 
-def _metric_offers[RenderTargetT, ContextT](
-    scope: OfferScope[RenderTargetT, ContextT], value: sem.Metric
-) -> Offers[RenderTargetT, ContextT]:
+def _metric_offers[RenderTargetT](scope: OfferScope[RenderTargetT], value: sem.Metric) -> Offers[RenderTargetT]:
     occurrence = scope.occurrence
     context = scope.context
     label = resolve_text(value.label, context.localization).nodes
@@ -451,16 +445,16 @@ def _metric_offers[RenderTargetT, ContextT](
         tree.literal(" " + rendered),
     )
     return (
-        RealizationOffer[RenderTargetT, ContextT, Realization](
+        RealizationOffer[RenderTargetT, Realization](
             occurrence, "metric", MetricRealization(nodes, label=label, value=rendered)
         ),
     )
 
 
-def _timestamp_offers[RenderTargetT, ContextT](
-    scope: OfferScope[RenderTargetT, ContextT],
+def _timestamp_offers[RenderTargetT](
+    scope: OfferScope[RenderTargetT],
     value: sem.Timestamp | sem.ZonedTimestamp,
-) -> Offers[RenderTargetT, ContextT]:
+) -> Offers[RenderTargetT]:
     occurrence = scope.occurrence
     context = scope.context
     label = (
@@ -487,7 +481,7 @@ def _timestamp_offers[RenderTargetT, ContextT](
         else ()
     )
     return (
-        RealizationOffer[RenderTargetT, ContextT, Realization](
+        RealizationOffer[RenderTargetT, Realization](
             occurrence,
             "time",
             TimeRealization(
@@ -504,14 +498,12 @@ def _timestamp_offers[RenderTargetT, ContextT](
     )
 
 
-def _status_offers[RenderTargetT, ContextT](
-    scope: OfferScope[RenderTargetT, ContextT], value: sem.Status
-) -> Offers[RenderTargetT, ContextT]:
+def _status_offers[RenderTargetT](scope: OfferScope[RenderTargetT], value: sem.Status) -> Offers[RenderTargetT]:
     occurrence = scope.occurrence
     context = scope.context
     nodes = (tree.literal(value.tone.status_marker), *resolve_text(value.content, context.localization).nodes)
     return (
-        RealizationOffer[RenderTargetT, ContextT, Realization](
+        RealizationOffer[RenderTargetT, Realization](
             occurrence,
             "status",
             StatusRealization(
@@ -524,9 +516,9 @@ def _status_offers[RenderTargetT, ContextT](
     )
 
 
-def _progress_bar_offers[RenderTargetT, ContextT](
-    scope: OfferScope[RenderTargetT, ContextT], value: sem.ProgressBar
-) -> Offers[RenderTargetT, ContextT]:
+def _progress_bar_offers[RenderTargetT](
+    scope: OfferScope[RenderTargetT], value: sem.ProgressBar
+) -> Offers[RenderTargetT]:
     occurrence = scope.occurrence
     context = scope.context
     label = (
@@ -540,7 +532,7 @@ def _progress_bar_offers[RenderTargetT, ContextT](
     filled = round(ratio * 10)
     text += f"{value.value}/{value.maximum} {'█' * filled}{'░' * (10 - filled)} {ratio:.0%}"
     return (
-        RealizationOffer[RenderTargetT, ContextT, Realization](
+        RealizationOffer[RenderTargetT, Realization](
             occurrence,
             "progress",
             ProgressRealization((tree.literal(text),), value=value.value, maximum=value.maximum, label=label),
@@ -548,9 +540,9 @@ def _progress_bar_offers[RenderTargetT, ContextT](
     )
 
 
-def _text_block_offers[RenderTargetT, ContextT](
-    scope: OfferScope[RenderTargetT, ContextT], value: sem.Heading | sem.Note | sem.Code | sem.Quote
-) -> Offers[RenderTargetT, ContextT]:
+def _text_block_offers[RenderTargetT](
+    scope: OfferScope[RenderTargetT], value: sem.Heading | sem.Note | sem.Code | sem.Quote
+) -> Offers[RenderTargetT]:
     occurrence = scope.occurrence
     context = scope.context
     payload = TextRealization(resolve_text(value.content, context.localization).nodes)
@@ -561,9 +553,7 @@ def _text_block_offers[RenderTargetT, ContextT](
         # they must not become a standalone Discord subtext marker.
         if not any(tree.plain(node).strip() for node in payload.nodes):
             return (
-                RealizationOffer[RenderTargetT, ContextT, Realization](
-                    occurrence, "empty-note", FlowRealization(), flow=True
-                ),
+                RealizationOffer[RenderTargetT, Realization](occurrence, "empty-note", FlowRealization(), flow=True),
             )
         payload = replace(payload, role="note")
     elif isinstance(value, sem.Code):
@@ -581,22 +571,20 @@ def _text_block_offers[RenderTargetT, ContextT](
         payload = replace(payload, role="quote")
     fragments = scope.page_breaks(payload) if isinstance(value, sem.Code) else None
     return scope.text_offers(
-        RealizationOffer[RenderTargetT, ContextT, Realization](occurrence, "text", payload, fragments=fragments),
+        RealizationOffer[RenderTargetT, Realization](occurrence, "text", payload, fragments=fragments),
         payload,
         priority=value.importance if isinstance(value, sem.Heading | sem.Note) else adaptations.Importance.NORMAL,
     )
 
 
-def _field_offers[RenderTargetT, ContextT](
-    scope: OfferScope[RenderTargetT, ContextT], value: sem.Field
-) -> Offers[RenderTargetT, ContextT]:
+def _field_offers[RenderTargetT](scope: OfferScope[RenderTargetT], value: sem.Field) -> Offers[RenderTargetT]:
     occurrence = scope.occurrence
     context = scope.context
     label = resolve_text(value.label, context.localization).nodes
     effects = occurrence.scope_effects((Replacement(SemanticRef((*occurrence.reference.keys, "value"))),))
     context.work.consume(1 + len(value.fallbacks))
     return tuple(
-        RealizationOffer[RenderTargetT, ContextT, Realization](
+        RealizationOffer[RenderTargetT, Realization](
             occurrence,
             "field" if index == 0 else f"field-fallback-{index}",
             FieldRealization((*label, tree.literal(": "), *nodes), label=label, value=nodes),
@@ -609,47 +597,43 @@ def _field_offers[RenderTargetT, ContextT](
     )
 
 
-def _paragraph_offers[RenderTargetT, ContextT](
-    scope: OfferScope[RenderTargetT, ContextT], value: sem.Paragraph
-) -> Offers[RenderTargetT, ContextT]:
+def _paragraph_offers[RenderTargetT](scope: OfferScope[RenderTargetT], value: sem.Paragraph) -> Offers[RenderTargetT]:
     occurrence = scope.occurrence
     context = scope.context
     payload = TextRealization(resolve_text(value.content, context.localization).nodes)
     return scope.text_offers(
-        RealizationOffer[RenderTargetT, ContextT, Realization](
-            occurrence, "text", payload, fragments=scope.page_breaks(payload)
-        ),
+        RealizationOffer[RenderTargetT, Realization](occurrence, "text", payload, fragments=scope.page_breaks(payload)),
         payload,
         priority=value.importance,
     )
 
 
-def container_offers[RenderTargetT, ContextT](
-    scope: OfferScope[RenderTargetT, ContextT],
-    value: sem.Group[RenderTargetT, ContextT]
-    | sem.Stack[RenderTargetT, ContextT]
-    | sem.Section[RenderTargetT, ContextT]
-    | sem.Article[RenderTargetT, ContextT]
-    | sem.Aside[RenderTargetT, ContextT]
+def container_offers[RenderTargetT](
+    scope: OfferScope[RenderTargetT],
+    value: sem.Group[RenderTargetT, Any]
+    | sem.Stack[RenderTargetT, Any]
+    | sem.Section[RenderTargetT, Any]
+    | sem.Article[RenderTargetT, Any]
+    | sem.Aside[RenderTargetT, Any]
     | sem.Fields
     | sem.Media
     | sem.Figure
-    | sem.Cluster[RenderTargetT, ContextT]
-    | sem.Themed[RenderTargetT, ContextT]
-    | sem.Actions[ContextT]
-    | sem.ActionRow[ContextT]
-    | adaptations.Truncated[RenderTargetT, ContextT]
-    | adaptations.Spilled[RenderTargetT, ContextT]
-    | adaptations.BestEffort[RenderTargetT, ContextT]
-    | adaptations.Intact[RenderTargetT, ContextT]
-    | sem.Paginated[RenderTargetT, ContextT]
-    | adaptations.Paged[RenderTargetT, ContextT]
-    | adaptations.Budgeted[RenderTargetT, ContextT]
+    | sem.Cluster[RenderTargetT, Any]
+    | sem.Themed[RenderTargetT, Any]
+    | sem.Actions[Any]
+    | sem.ActionRow[Any]
+    | adaptations.Truncated[RenderTargetT, Any]
+    | adaptations.Spilled[RenderTargetT, Any]
+    | adaptations.BestEffort[RenderTargetT, Any]
+    | adaptations.Intact[RenderTargetT, Any]
+    | sem.Paginated[RenderTargetT, Any]
+    | adaptations.Paged[RenderTargetT, Any]
+    | adaptations.Budgeted[RenderTargetT, Any]
     | NativeValue
     | StructuralGroup
-    | adaptations.Unbreakable[RenderTargetT, ContextT]
-    | adaptations.KeepWithNext[RenderTargetT, ContextT],
-) -> Offers[RenderTargetT, ContextT]:
+    | adaptations.Unbreakable[RenderTargetT, Any]
+    | adaptations.KeepWithNext[RenderTargetT, Any],
+) -> Offers[RenderTargetT]:
     occurrence = scope.occurrence
     context = scope.context
     refs = list(occurrence.graph.children.get(occurrence.reference, ()))
@@ -726,7 +710,7 @@ def container_offers[RenderTargetT, ContextT](
             cursor_key(occurrence),
             per=value.page_size,
         )
-    container = RealizationOffer[RenderTargetT, ContextT, Realization](
+    container = RealizationOffer[RenderTargetT, Realization](
         occurrence,
         "container",
         payload,
@@ -793,7 +777,7 @@ def container_offers[RenderTargetT, ContextT](
                 )
                 for item in eligible
             )
-            grouped = RealizationOffer[RenderTargetT, ContextT, Realization](
+            grouped = RealizationOffer[RenderTargetT, Realization](
                 occurrence,
                 "actions.grouped",
                 SelectRealization(controls.Select(options, controls.Action(key))),
@@ -833,9 +817,7 @@ def container_offers[RenderTargetT, ContextT](
     return (container,)
 
 
-def _table_offers[RenderTargetT, ContextT](
-    scope: OfferScope[RenderTargetT, ContextT], value: sem.Table
-) -> Offers[RenderTargetT, ContextT]:
+def _table_offers[RenderTargetT](scope: OfferScope[RenderTargetT], value: sem.Table) -> Offers[RenderTargetT]:
     occurrence = scope.occurrence
     context = scope.context
     table_forms = scope.policy.table_forms
@@ -868,7 +850,7 @@ def _table_offers[RenderTargetT, ContextT](
     elif value.display == sem.TableDisplay.MATRIX:
         preferred = TableForm.MATRIX
         table_forms = (TableForm.MATRIX,) if TableForm.MATRIX in table_forms else ()
-    offers: list[RealizationOffer[RenderTargetT, ContextT, Realization]] = []
+    offers: list[RealizationOffer[RenderTargetT, Realization]] = []
     for index, form in enumerate(table_forms):
         payload = TableRealization(columns, tuple(rows), form)
         units = tuple(frozenset(cell.reference for cell in row.cells) for row in rows)
@@ -877,7 +859,7 @@ def _table_offers[RenderTargetT, ContextT](
             FragmentContract(units, tuple(range(1, len(rows) + 1)), payload.fragment, repeated) if rows else None
         )
         offers.append(
-            RealizationOffer[RenderTargetT, ContextT, Realization](
+            RealizationOffer[RenderTargetT, Realization](
                 occurrence,
                 form.value,
                 payload,
@@ -888,9 +870,7 @@ def _table_offers[RenderTargetT, ContextT](
     return tuple(offers)
 
 
-def _media_item_offers[RenderTargetT, ContextT](
-    scope: OfferScope[RenderTargetT, ContextT], value: sem.MediaItem
-) -> Offers[RenderTargetT, ContextT]:
+def _media_item_offers[RenderTargetT](scope: OfferScope[RenderTargetT], value: sem.MediaItem) -> Offers[RenderTargetT]:
     occurrence = scope.occurrence
     context = scope.context
     description = (
@@ -899,15 +879,13 @@ def _media_item_offers[RenderTargetT, ContextT](
         else ""
     )
     return (
-        RealizationOffer[RenderTargetT, ContextT, Realization](
+        RealizationOffer[RenderTargetT, Realization](
             occurrence, "image", ImageRealization(value.source, description, value.spoiler)
         ),
     )
 
 
-def _download_offers[RenderTargetT, ContextT](
-    scope: OfferScope[RenderTargetT, ContextT], value: sem.Download
-) -> Offers[RenderTargetT, ContextT]:
+def _download_offers[RenderTargetT](scope: OfferScope[RenderTargetT], value: sem.Download) -> Offers[RenderTargetT]:
     occurrence = scope.occurrence
     context = scope.context
     payload = DownloadRealization(
@@ -916,4 +894,4 @@ def _download_offers[RenderTargetT, ContextT](
         resolve_text(value.description, context.localization).nodes if value.description is not None else (),
         value.spoiler,
     )
-    return (RealizationOffer[RenderTargetT, ContextT, Realization](occurrence, "download", payload),)
+    return (RealizationOffer[RenderTargetT, Realization](occurrence, "download", payload),)

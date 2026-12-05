@@ -43,23 +43,23 @@ class OversizedPage:
 
 
 @dataclass(frozen=True, slots=True)
-class PartitionTask[RenderTargetT, ContextT, PayloadT]:
+class PartitionTask[RenderTargetT, PayloadT]:
     assignment: int
-    candidate: CandidateComposition[RenderTargetT, ContextT, PayloadT]
-    choices: tuple[tuple[RealizationOffer[RenderTargetT, ContextT, PayloadT], int], ...]
-    regions: tuple[FragmentTree[RenderTargetT, ContextT, PayloadT], ...]
+    candidate: CandidateComposition[RenderTargetT, PayloadT]
+    choices: tuple[tuple[RealizationOffer[RenderTargetT, PayloadT], int], ...]
+    regions: tuple[FragmentTree[RenderTargetT, PayloadT], ...]
     cuts: tuple[tuple[int, ...], ...]
     probe: bool = False
     expand_only: bool = False
     repair: bool = False
 
 
-class PartitionExplorer[RenderTargetT, ContextT, PayloadT]:
+class PartitionExplorer[RenderTargetT, PayloadT]:
     """Yield partition tasks without owning the queue or certifying pages."""
 
     def __init__(
         self,
-        root: SemanticOccurrence[RenderTargetT, ContextT],
+        root: SemanticOccurrence[RenderTargetT],
         context: PlanningContext,
         selections: Mapping[OccurrenceId, str],
         policies: Mapping[OccurrenceId, RegionPolicy],
@@ -78,7 +78,7 @@ class PartitionExplorer[RenderTargetT, ContextT, PayloadT]:
         self.seen_partitions: set[tuple[int, tuple[tuple[int, ...], ...], bool]] = set()
         self.assignment_ids = count()
 
-    def mark_seen(self, task: PartitionTask[RenderTargetT, ContextT, PayloadT]) -> bool:
+    def mark_seen(self, task: PartitionTask[RenderTargetT, PayloadT]) -> bool:
         """Reserve a partition state once, including deferred expansion tasks."""
         identity = (task.assignment, task.cuts, task.expand_only)
         if identity in self.seen_partitions:
@@ -88,18 +88,18 @@ class PartitionExplorer[RenderTargetT, ContextT, PayloadT]:
 
     def _candidate(
         self,
-        occurrence: SemanticOccurrence[RenderTargetT, ContextT],
-        choices: Mapping[OccurrenceId, RealizationOffer[RenderTargetT, ContextT, PayloadT]],
-    ) -> CandidateComposition[RenderTargetT, ContextT, PayloadT]:
+        occurrence: SemanticOccurrence[RenderTargetT],
+        choices: Mapping[OccurrenceId, RealizationOffer[RenderTargetT, PayloadT]],
+    ) -> CandidateComposition[RenderTargetT, PayloadT]:
         self.context.work.consume()
         offer = choices[occurrence.identity]
         return CandidateComposition(offer, tuple(self._candidate(child, choices) for child in offer.children))
 
     def _inspect_tree(
-        self, root: FragmentTree[RenderTargetT, ContextT, PayloadT]
-    ) -> tuple[tuple[FragmentTree[RenderTargetT, ContextT, PayloadT], ...], ResourceCost]:
+        self, root: FragmentTree[RenderTargetT, PayloadT]
+    ) -> tuple[tuple[FragmentTree[RenderTargetT, PayloadT], ...], ResourceCost]:
         """Find regions and count atomic costs that every partition must pay."""
-        found: list[FragmentTree[RenderTargetT, ContextT, PayloadT]] = []
+        found: list[FragmentTree[RenderTargetT, PayloadT]] = []
         costs: dict[Axis, int] = {}
         shared: dict[tuple[ResourceIdentity, Axis], int] = {}
         pending = [(root, True)]
@@ -134,9 +134,7 @@ class PartitionExplorer[RenderTargetT, ContextT, PayloadT]:
             costs[axis] = costs.get(axis, 0) + used
         return tuple(found), ResourceCost(costs) if costs else EMPTY_COST
 
-    def expand(
-        self, task: PartitionTask[RenderTargetT, ContextT, PayloadT]
-    ) -> Iterator[PartitionTask[RenderTargetT, ContextT, PayloadT]]:
+    def expand(self, task: PartitionTask[RenderTargetT, PayloadT]) -> Iterator[PartitionTask[RenderTargetT, PayloadT]]:
         """Queue every partition that adds one more legal cut to one region."""
         for index, node in enumerate(task.regions):
             if node.candidate.offer.occurrence.identity in self.fixed_cuts:
@@ -147,7 +145,7 @@ class PartitionExplorer[RenderTargetT, ContextT, PayloadT]:
                     changed = (*task.cuts[:index], tuple(sorted((*task.cuts[index], end))), *task.cuts[index + 1 :])
                     yield replace(task, cuts=changed, probe=False, expand_only=False)
 
-    def oversized_page(self, task: PartitionTask[RenderTargetT, ContextT, PayloadT]) -> OversizedPage | None:
+    def oversized_page(self, task: PartitionTask[RenderTargetT, PayloadT]) -> OversizedPage | None:
         """Find the first page whose next refinement must insert a cut."""
         # A local certificate can skip offscreen pages, including nested regions.
         if self.context.certificate_scope is CertificateScope.VIEW:
@@ -175,8 +173,8 @@ class PartitionExplorer[RenderTargetT, ContextT, PayloadT]:
         return None
 
     def refine_oversized(
-        self, task: PartitionTask[RenderTargetT, ContextT, PayloadT], oversized: OversizedPage
-    ) -> Iterator[PartitionTask[RenderTargetT, ContextT, PayloadT]]:
+        self, task: PartitionTask[RenderTargetT, PayloadT], oversized: OversizedPage
+    ) -> Iterator[PartitionTask[RenderTargetT, PayloadT]]:
         """Branch only on cuts that can help resolve the first hard page bound."""
         index, start, end = oversized.region, oversized.start, oversized.end
         node = task.regions[index]
@@ -207,11 +205,11 @@ class PartitionExplorer[RenderTargetT, ContextT, PayloadT]:
 
     def seed(
         self,
-        choices: tuple[tuple[RealizationOffer[RenderTargetT, ContextT, PayloadT], int], ...],
+        choices: tuple[tuple[RealizationOffer[RenderTargetT, PayloadT], int], ...],
         retained: tuple[AllocationQuality, ...],
         *,
         repair: bool,
-    ) -> Iterator[PartitionTask[RenderTargetT, ContextT, PayloadT]]:
+    ) -> Iterator[PartitionTask[RenderTargetT, PayloadT]]:
         """Turn a complete assignment into partition probes, starting from each region's required cuts."""
         self.context.work.consume(len(choices))
         selected = {offer.occurrence.identity: offer for offer, _ in choices}
@@ -302,8 +300,8 @@ class PartitionExplorer[RenderTargetT, ContextT, PayloadT]:
                     yield PartitionTask(assignment, candidate, choices, regions, unilateral, probe=True)
 
     def refine_probe(
-        self, task: PartitionTask[RenderTargetT, ContextT, PayloadT]
-    ) -> Iterator[PartitionTask[RenderTargetT, ContextT, PayloadT]]:
+        self, task: PartitionTask[RenderTargetT, PayloadT]
+    ) -> Iterator[PartitionTask[RenderTargetT, PayloadT]]:
         # Balanced refinement is only a work-order heuristic. Every legal
         # cut is still enqueued below; no fit assumption prunes that domain.
         refined: list[tuple[int, ...]] = []

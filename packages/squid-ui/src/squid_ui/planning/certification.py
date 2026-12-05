@@ -56,17 +56,17 @@ class FamilyRejection:
 
 
 @dataclass(frozen=True, slots=True)
-class _MeasuredPage[ResourceT, BodyT, PreparationT, ContextT]:
-    built: BuiltComposition[ResourceT, BodyT, PreparationT, ContextT]
+class _MeasuredPage[ResourceT, BodyT, PreparationT]:
+    built: BuiltComposition[ResourceT, BodyT, PreparationT]
     costs: Mapping[OccurrenceId, ResourceCost]
     break_shortfalls: Mapping[tuple[OccurrenceId, int], int]
 
 
-def _allocation_checks[RenderTargetT, ContextT, PayloadT, ResourceT, PreparationT](
-    visible: CandidateComposition[RenderTargetT, ContextT, PayloadT],
+def _allocation_checks[RenderTargetT, PayloadT, ResourceT, PreparationT](
+    visible: CandidateComposition[RenderTargetT, PayloadT],
     evaluation: Evaluation[ResourceT, PreparationT],
-    family: PageFamily[RenderTargetT, ContextT, PayloadT],
-    regions: Mapping[OccurrenceId, FragmentTree[RenderTargetT, ContextT, PayloadT]],
+    family: PageFamily[RenderTargetT, PayloadT],
+    regions: Mapping[OccurrenceId, FragmentTree[RenderTargetT, PayloadT]],
     policies: Mapping[OccurrenceId, RegionPolicy],
     context: PlanningContext,
 ) -> tuple[tuple[CandidateViolation, ...], dict[OccurrenceId, ResourceCost], dict[tuple[OccurrenceId, int], int]]:
@@ -75,7 +75,7 @@ def _allocation_checks[RenderTargetT, ContextT, PayloadT, ResourceT, Preparation
     break_shortfalls: dict[tuple[OccurrenceId, int], int] = {}
     navigation_chars: dict[OccurrenceId, int] = {}
 
-    def visit(part: CandidateComposition[RenderTargetT, ContextT, PayloadT]) -> ResourceCost:
+    def visit(part: CandidateComposition[RenderTargetT, PayloadT]) -> ResourceCost:
         context.work.consume()
         extra = EMPTY_COST
         for child in part.children:
@@ -174,7 +174,7 @@ def _allocation_checks[RenderTargetT, ContextT, PayloadT, ResourceT, Preparation
     return tuple(violations), costs, break_shortfalls
 
 
-def _portable_navigation[R, C, P](page: CandidateComposition[R, C, P]) -> bool:
+def _portable_navigation[R, P](page: CandidateComposition[R, P]) -> bool:
     """Whether every navigation offer on ``page`` is a portable paragraph, button group, or select.
 
     Those realize to independent top-level components, so certifying them with one part
@@ -193,15 +193,15 @@ def _portable_navigation[R, C, P](page: CandidateComposition[R, C, P]) -> bool:
 _PORTABLE_NAVIGATION = (TextRealization, ActionsRealization, ControlRealization, SelectRealization)
 
 
-class FamilyCertifier[RenderTargetT, ContextT, PayloadT, ResourceT, BodyT, PreparationT, OutputT]:
+class FamilyCertifier[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT, OutputT]:
     """Certify families within one search, retaining progress if its allowance expires."""
 
     def __init__(
         self,
-        rules: TargetRules[RenderTargetT, ContextT, PayloadT, ResourceT, BodyT, PreparationT],
+        rules: TargetRules[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT],
         context: PlanningContext,
         policies: Mapping[OccurrenceId, RegionPolicy],
-        finalize: Callable[[BuiltComposition[ResourceT, BodyT, PreparationT, ContextT], PlanningContext], OutputT],
+        finalize: Callable[[BuiltComposition[ResourceT, BodyT, PreparationT], PlanningContext], OutputT],
     ) -> None:
         self.rules = rules
         self.context = context
@@ -211,8 +211,8 @@ class FamilyCertifier[RenderTargetT, ContextT, PayloadT, ResourceT, BodyT, Prepa
 
     def certify(
         self,
-        family: PageFamily[RenderTargetT, ContextT, PayloadT],
-        regions: Mapping[OccurrenceId, FragmentTree[RenderTargetT, ContextT, PayloadT]],
+        family: PageFamily[RenderTargetT, PayloadT],
+        regions: Mapping[OccurrenceId, FragmentTree[RenderTargetT, PayloadT]],
     ) -> FamilyCertificate[OutputT] | FamilyRejection:
         """Return a fit certificate or violations that rule out this allocation."""
         if (
@@ -285,10 +285,10 @@ class FamilyCertifier[RenderTargetT, ContextT, PayloadT, ResourceT, BodyT, Prepa
 
     def _measure_page(
         self,
-        visible: CandidateComposition[RenderTargetT, ContextT, PayloadT],
-        family: PageFamily[RenderTargetT, ContextT, PayloadT],
-        regions: Mapping[OccurrenceId, FragmentTree[RenderTargetT, ContextT, PayloadT]],
-    ) -> _MeasuredPage[ResourceT, BodyT, PreparationT, ContextT] | FamilyRejection:
+        visible: CandidateComposition[RenderTargetT, PayloadT],
+        family: PageFamily[RenderTargetT, PayloadT],
+        regions: Mapping[OccurrenceId, FragmentTree[RenderTargetT, PayloadT]],
+    ) -> _MeasuredPage[ResourceT, BodyT, PreparationT] | FamilyRejection:
         try:
             admitted = evaluate_composition(visible, self.rules, self.context)
         except SharedResourceConflictError as error:
@@ -314,17 +314,15 @@ class FamilyCertifier[RenderTargetT, ContextT, PayloadT, ResourceT, BodyT, Prepa
 
     def _certify_independent(
         self,
-        family: PageFamily[RenderTargetT, ContextT, PayloadT],
-        regions: Mapping[OccurrenceId, FragmentTree[RenderTargetT, ContextT, PayloadT]],
-        independent_parts: tuple[CandidateComposition[RenderTargetT, ContextT, PayloadT], ...],
+        family: PageFamily[RenderTargetT, PayloadT],
+        regions: Mapping[OccurrenceId, FragmentTree[RenderTargetT, PayloadT]],
+        independent_parts: tuple[CandidateComposition[RenderTargetT, PayloadT], ...],
         join: Callable[[tuple[BodyT, ...]], BodyT],
     ) -> FamilyCertificate[OutputT] | FamilyRejection | None:
         """Check each top-level part once and bound every combination by summing peaks."""
         peaks: dict[OccurrenceId, ResourceCost] = {}
         shortfalls: dict[tuple[OccurrenceId, int], int] = {}
-        parts: list[
-            tuple[OccurrenceId | None, tuple[BuiltComposition[ResourceT, BodyT, PreparationT, ContextT], ...]]
-        ] = []
+        parts: list[tuple[OccurrenceId | None, tuple[BuiltComposition[ResourceT, BodyT, PreparationT], ...]]] = []
         seen_bindings: set[str] = set()
         maximum = EMPTY_COST
         for child in independent_parts:
@@ -333,7 +331,7 @@ class FamilyCertifier[RenderTargetT, ContextT, PayloadT, ResourceT, BodyT, Prepa
             layout = (
                 FamilyLayout(PageFamily(family.root, {identity: region}), self.context) if region is not None else None
             )
-            variants: list[BuiltComposition[ResourceT, BodyT, PreparationT, ContextT]] = []
+            variants: list[BuiltComposition[ResourceT, BodyT, PreparationT]] = []
             axes: dict[Axis, int] = {}
             region_axes: dict[Axis, int] = {}
             keys: set[str] = set()
@@ -385,7 +383,7 @@ class FamilyCertifier[RenderTargetT, ContextT, PayloadT, ResourceT, BodyT, Prepa
             for part in selected:
                 cost += part.evaluation.cost
                 bindings.update(part.bindings)
-            built = BuiltComposition[ResourceT, BodyT, PreparationT, ContextT](
+            built = BuiltComposition[ResourceT, BodyT, PreparationT](
                 join(tuple(part.body for part in selected)),
                 Evaluation(
                     additive_cost=cost,
