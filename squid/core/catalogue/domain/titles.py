@@ -365,6 +365,8 @@ class ExtenderCategory:
 
 _ORIENTATIONS = {"skydoor", "door", "trapdoor", "upward", "downward", "horizontal"}
 _ALIASES: Final = {"vault": "dual funnel"}
+# The community names floor hipster doors by the hipster alone: "3x3 Hipster", not "Full Floor Hipster 3x3 Door".
+_FLOOR_HIPSTERS: Final = {"full floor hipster": "Hipster", "semi floor hipster": "Semi Hipster"}
 
 
 class RulesTitleFormatter:
@@ -384,7 +386,8 @@ class RulesTitleFormatter:
 
         An explicit trapdoor placement replaces the orientation and removes
         trapdoor wiring terms. Without a placement, those terms remain and add
-        an ambiguity diagnostic. The type `regular` is omitted.
+        an ambiguity diagnostic. A full or semi floor hipster replaces a `Door`
+        orientation with `Hipster` or `Semi Hipster`. The type `regular` is omitted.
         """
         diagnostics: list[TitleDiagnostic] = []
         wiring = self._terms(category.wiring_restrictions, TitleSection.WIRING, category.tags, diagnostics)
@@ -407,6 +410,10 @@ class RulesTitleFormatter:
         orientation = self._orientation(category, wiring, diagnostics)
         if category.trapdoor_placement is not None:
             wiring = tuple(token for token in wiring if "trapdoor" not in _key(token.source_value))
+        hipster = next((token for token in wiring if _key(token.value) in _FLOOR_HIPSTERS), None)
+        if hipster is not None and _key(orientation.value) in {"door", "door*"}:
+            wiring = tuple(token for token in wiring if token is not hipster)
+            orientation = replace(hipster, value=_FLOOR_HIPSTERS[_key(hipster.value)], section=TitleSection.ORIENTATION)
         size = (_fixed_token(category.size, TitleSection.SIZE),) if category.size else ()
         title_tokens = (
             *wiring,

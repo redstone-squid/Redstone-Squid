@@ -210,3 +210,27 @@ def test_recognizes_rules_animated_and_dynamic_wiring_terms() -> None:
         category.catalogue_name.formal.first_line
         == "Full Tileable Weatherproof 3 Wide Super Sync Clean Scissor 3 Wide Trapdoor"
     )
+
+
+@pytest.mark.parametrize(
+    ("restriction", "orientation", "expected"),
+    [
+        ("Full Floor Hipster", "Door", "Flush 3x3 Hipster"),
+        ("Semi Floor Hipster", "Door*", "Flush 3x3 Semi Hipster"),
+        ("Full Ceiling Hipster", "Door", "Full Ceiling Hipster Flush 3x3 Door"),
+        ("Full Floor Hipster", "Skydoor", "Full Floor Hipster Flush 3x3 Skydoor"),
+    ],
+)
+def test_floor_hipster_replaces_door_orientation(restriction: str, orientation: str, expected: str) -> None:
+    category = RulesTitleFormatter().format_door(
+        DoorCategory(
+            tags=(TitleTag("wiring-placement", restriction, 1, 1), TitleTag("wiring-placement", "Flush", 2, 2)),
+            wiring_restrictions=(restriction, "Flush"),
+            animated_restrictions=(),
+            size="3x3",
+            types=(),
+            orientation=orientation,
+        )
+    )
+
+    assert category.catalogue_name.formal.first_line == expected
