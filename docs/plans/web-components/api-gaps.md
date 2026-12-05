@@ -122,8 +122,8 @@ Records, search and ranges share one **record holder summary**, `{build_id, titl
 84. **Collaborators (P13).** `CreatorStats.collaborators` lists up to six other people credited, in any role, on the creator's approved builds, by shared builds then name. A person is their public account, else their alias, else their folded name, and shows the name printed on their newest shared build. `account_id` is null for unlinked names and hidden profiles.
 85. **New credits under your names (A3).** Credits are owned one by one, so a build credited to a name after its claim is unowned. List the caller's unowned credits under names they already own credits under, so Credits can offer to claim them in one step.
 86. **Claim notes (P17, X4).** A claim takes an optional note for the moderator, such as a link proving the builds are the claimant's, and the review queue shows it. Needs a column on `alias_claims`.
-87. **One credit for a person and a name (P17).** `builds?account_id=&creator_name_id=` matches each filter on any credit, so P17's owner filter would show a build crediting the owner under another name and someone else under this one. Match both on the same credit when both are given.
-101. **Unlinked credits under a name (P17).** `builds?creator_name_id=&unlinked=true` lists builds whose credit under the name has no visible owner, counting credits owned by hidden profiles as unlinked, for P17's "Not linked" filter.
+87. **One credit for a person and a name (P17).** `builds?account_id=&creator_name_id=` matches both on the same credit, so P17's owner filter leaves out builds crediting the owner under another name and someone else under this one.
+101. **Unattributed credits under a name (P17).** `builds?creator_name_id=&unattributed=true` lists builds whose credit under the name no public profile owns, counting hidden profiles' credits as unattributed. The name summary counts those builds in `unattributed_builds`.
 
 ### Notifications
 

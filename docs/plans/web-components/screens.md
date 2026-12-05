@@ -175,7 +175,7 @@ Creator pages are about people: `/creators/[id]` takes a public account ID. A na
   No activity, collaborators, counts strip or per-year chart: those describe a person, and the owner's P13 is one step away.
 - *Hidden profiles:* their credits count under "Not linked", labelled "Not linked to a public profile" when any exist. They never get a chip, since that would show which builds one hidden person owns. They are not offered for claiming.
 - *Actions:* "Ask to be credited" (primary while credits remain that nobody owns or the viewer has asked for; anonymous visitors go to sign-in and come back to the confirmation). It opens `claim=1`, which explains that a moderator decides which of the unlinked builds are the viewer's, and later builds under the name aren't included, with "Send request" and "Cancel". Afterwards the header says the request awaits review and links to Credits.
-- *Data:* `creator-aliases/summary` (`owners`, `unlinked_credits`, `viewer.pending_credit_ids`), `builds?creator_name_id=` with `account_id=` or `unlinked=` (items 87, 101), claims (items 24–26).
+- *Data:* `creator-aliases/summary` (`owners`, `unlinked_credits`, `viewer.pending_credit_ids`), `builds?creator_name_id=` with `account_id=` or `unattributed=true` (items 87, 101), claims (items 24–26).
 
 **P14. Content pages: `/about`, `/rules`, `/privacy`, `/terms`**
 - `/about`: what Squid is, how records work, the four ways to submit (web, Discord bot, CLI, Minecraft plugin) and the community. The plugin part lists servers with a public profile (name, copyable address, description, website), only when any exist; S1's plugin hint links there (item 49). This replaces a sponsors page, which an unlaunched site would leave empty.

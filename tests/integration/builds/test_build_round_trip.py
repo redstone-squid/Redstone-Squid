@@ -570,6 +570,7 @@ async def test_credit_ownership_moves_unlinked_credits_to_the_owner_once_claimed
         ownership = await uow.accounts.credit_ownership(alias.id, viewer_account_id=creator_id)
         assert [(owner.account_id, owner.build_count) for owner in ownership.owners] == [(public_id, 1)]
         assert [credit.credit_id for credit in ownership.unlinked] == [credit_id]
+        assert ownership.unattributed_build_count == 1
         assert ownership.pending_credit_ids == frozenset()
     claim = await transact(
         factory,
@@ -591,8 +592,60 @@ async def test_credit_ownership_moves_unlinked_credits_to_the_owner_once_claimed
         claimed = await uow.accounts.credit_ownership(alias.id, viewer_account_id=None)
     assert [(owner.account_id, owner.name, owner.build_count) for owner in claimed.owners] == [(public_id, "Solo", 2)]
     assert claimed.unlinked == ()
+    assert claimed.unattributed_build_count == 0
     with pytest.raises(ValidationError):
         await transact(factory, lambda uow: uow.accounts.request_claim(name="Solo", account_id=creator_id))
+
+
+async def test_name_listing_filters_by_the_owner_of_that_credit(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    """An owner filter on a name matches the name's own credit; hidden owners count as unattributed."""
+    account_id = await _seed_catalogue(migrated_session_factory)
+    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, verification_code_pepper="test")
+    async with migrated_session_factory.begin() as session:
+        owner, hidden = Account(), Account()
+        session.add_all((owner, hidden))
+        await session.flush()
+        owner_id, hidden_id = owner.public_account_id, hidden.public_account_id
+    ids: dict[str, int] = {}
+    # "elsewhere" credits the owner under another name and leaves this one unowned.
+    for label, names, owners in (
+        ("owned", ["Shared"], [owner_id]),
+        ("elsewhere", ["Other", "Shared"], [owner_id, None]),
+        ("hidden", ["Shared"], [hidden_id]),
+    ):
+        build = _make_build(BuildCategory.UTILITY, account_id)
+        build.credits = [
+            replace(credit, proposed_account_id=public_id)
+            for credit, public_id in zip(name_credits(names), owners, strict=True)
+        ]
+        await _resolve_and_save(migrated_session_factory, factory, build)
+        await transact(factory, lambda uow, build=build: uow.builds.approve(build), commit=True)
+        ids[label] = build.id
+    async with factory() as uow:
+        hidden_account = await uow.accounts.account_id_for_public_id(hidden_id)
+        assert hidden_account is not None
+        await uow.accounts.upsert_profile(hidden_account, ProfileUpdate(hidden=True).validated())
+        await uow.commit()
+
+    async with factory() as uow:
+        alias = await uow.accounts.get_alias_by_name("Shared")
+        assert alias is not None
+
+        async def listed(**filters: Any) -> set[str]:
+            page = await uow.builds.list_page(
+                statuses=frozenset({BuildStatus.APPROVED}),
+                filters=BuildListFilters(creator_name_ids=(alias.id,), **filters),
+                page_size=10,
+            )
+            return {label for label, build_id in ids.items() if build_id in {build.id for build in page.items}}
+
+        assert await listed(public_account_ids=(owner_id,)) == {"owned"}
+        assert await listed(unattributed=True) == {"elsewhere", "hidden"}
+        ownership = await uow.accounts.credit_ownership(alias.id, viewer_account_id=None)
+    assert [owner.account_id for owner in ownership.owners] == [owner_id]
+    assert ownership.unattributed_build_count == 2
 
 
 async def test_alias_resolves_to_canonical_display_name(

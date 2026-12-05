@@ -568,9 +568,12 @@ class AccountRepository:
         )
         builds_by_owner: dict[uuid.UUID, set[int]] = {}
         unlinked: list[UnlinkedCredit] = []
+        unattributed: set[int] = set()
         for credit_id, build_id, role, owner, public_id in rows:
             if public_id is not None:
                 builds_by_owner.setdefault(public_id, set()).add(build_id)
+            else:
+                unattributed.add(build_id)
             if owner is None:
                 unlinked.append(UnlinkedCredit(credit_id, build_id, role))
         named: list[CreditedNameOwner] = []
@@ -590,7 +593,7 @@ class AccountRepository:
                 )
             )
             pending = frozenset(uuid.UUID(key) for selected in claims for key in selected)
-        return CreditedNameOwnership(tuple(named), tuple(unlinked), pending)
+        return CreditedNameOwnership(tuple(named), tuple(unlinked), len(unattributed), pending)
 
     async def account_id_for_public_id(self, public_id: uuid.UUID) -> int | None:
         """Return the account a public ID names, following merge redirects."""

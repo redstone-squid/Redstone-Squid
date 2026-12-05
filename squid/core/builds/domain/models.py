@@ -161,8 +161,10 @@ class BuildListFilters:
     tag_slugs: tuple[str, ...] = ()
     """Current or former slugs."""
     public_account_ids: tuple[uuid.UUID, ...] = ()
-    """A publicly attributed account in any credit role."""
+    """A publicly attributed account in any credit role, on the same credit as `creator_name_ids` when both are set."""
     creator_name_ids: tuple[int, ...] = ()
+    unattributed: bool = False
+    """Match only credits under `creator_name_ids` that no public account owns."""
     door_opening: DoorOpeningFilter = ANY_DOOR_OPENING
 
 

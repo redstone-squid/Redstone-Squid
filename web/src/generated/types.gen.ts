@@ -912,6 +912,7 @@ export type CreditedNameSummary = {
     stats: CreatorStats;
     owners: Array<CreditedNameOwnerDetail>;
     unlinked_credits: Array<UnlinkedCreditDetail>;
+    unattributed_builds: number;
     viewer: CreditedNameViewer | null;
 };
 
@@ -7400,6 +7401,7 @@ export type BuildsExportData = {
         tag_slug?: Array<string> | null;
         account_id?: Array<string> | null;
         creator_name_id?: Array<number> | null;
+        unattributed?: boolean;
         submitted_by?: Array<'me'> | null;
         /**
          * A named display order for build listings.
@@ -7891,6 +7893,7 @@ export type BuildsListData = {
         tag_slug?: Array<string> | null;
         account_id?: Array<string> | null;
         creator_name_id?: Array<number> | null;
+        unattributed?: boolean;
         submitted_by?: Array<'me'> | null;
         /**
          * A named display order for build listings.

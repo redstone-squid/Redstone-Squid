@@ -8,6 +8,7 @@ from uuid import UUID
 from litestar import Request, Response, Router, get, patch, post
 from litestar.datastructures import ResponseHeader
 from litestar.di import NamedDependency, Provide
+from litestar.exceptions import ValidationException
 from litestar.openapi.datastructures import ResponseSpec
 from litestar.params import FromPath, FromQuery, HeaderParameter, JSONBody
 from litestar.response import File
@@ -143,7 +144,12 @@ async def build_listing(
     account_id: FromQuery[list[UUID] | None] = None,
     creator_name_id: FromQuery[list[Annotated[int, Meta(ge=1)]] | None] = None,
     submitted_by: FromQuery[list[Literal["me"]] | None] = None,
+    *,
+    unattributed: bool = False,
 ) -> tuple[frozenset[BuildStatus], int | None, BuildListFilters]:
+    if unattributed and not creator_name_id:
+        detail = "unattributed needs creator_name_id."
+        raise ValidationException(detail)
     submitter_id = caller.require_account_id() if submitted_by is not None else None
     if status:
         requested = frozenset(item.to_domain() for item in status)
@@ -162,6 +168,7 @@ async def build_listing(
             tag_slugs=tuple(dict.fromkeys(tag_slug or ())),
             public_account_ids=tuple(dict.fromkeys(account_id or ())),
             creator_name_ids=tuple(dict.fromkeys(creator_name_id or ())),
+            unattributed=unattributed,
             door_opening=door_opening,
         ),
     )
@@ -187,6 +194,7 @@ async def export_builds(
     tag_slug: FromQuery[list[str] | None] = None,
     account_id: FromQuery[list[UUID] | None] = None,
     creator_name_id: FromQuery[list[Annotated[int, Meta(ge=1)]] | None] = None,
+    unattributed: FromQuery[bool] = False,
     submitted_by: FromQuery[list[Literal["me"]] | None] = None,
     sort: FromQuery[BuildListSort] = BuildListSort.ID,
     file_format: FormatParam = ExportFormat.JSON,
@@ -204,6 +212,7 @@ async def export_builds(
         account_id,
         creator_name_id,
         submitted_by,
+        unattributed=unattributed,
     )
     download = await services.catalogue_exports.builds(
         file_format,
@@ -474,6 +483,7 @@ async def list_builds(
     tag_slug: FromQuery[list[str] | None] = None,
     account_id: FromQuery[list[UUID] | None] = None,
     creator_name_id: FromQuery[list[Annotated[int, Meta(ge=1)]] | None] = None,
+    unattributed: FromQuery[bool] = False,
     submitted_by: FromQuery[list[Literal["me"]] | None] = None,
     sort: FromQuery[BuildListSort] = BuildListSort.ID,
     page_size: PageSizeParam = 20,
@@ -483,7 +493,8 @@ async def list_builds(
     """List builds in a named order, approved ones unless another status is selected.
 
     Every tag_id and tag_slug must match. An opening keeps only doors. account_id and creator_name_id select builds with a
-    matching credit in any role. With submitted_by=me the caller sees their own builds in every status;
+    matching credit in any role; together, both must match the same credit. unattributed keeps only
+    credits under creator_name_id that no public profile owns. With submitted_by=me the caller sees their own builds in every status;
     other unpublished listings require build.submission.view_pending permission. Text search
     lives at /v1/search.
     """
@@ -499,6 +510,7 @@ async def list_builds(
         account_id,
         creator_name_id,
         submitted_by,
+        unattributed=unattributed,
     )
     page = await build_queries.list_page(
         statuses=statuses,

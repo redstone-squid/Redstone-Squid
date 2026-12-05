@@ -202,6 +202,8 @@ class CreditedNameOwnership:
     """Visible owners, most builds first. Hidden profiles are left out."""
     unlinked: tuple[UnlinkedCredit, ...]
     """Credits without any owner, newest build first."""
+    unattributed_build_count: int
+    """Builds with a credit under the name that no visible owner holds, including hidden profiles' credits."""
     pending_credit_ids: frozenset[UUID]
     """Credits the viewer's own pending claims cover; empty for anonymous viewers."""
 

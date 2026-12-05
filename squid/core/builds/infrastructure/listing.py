@@ -1,6 +1,7 @@
 """Predicates shared by authoritative catalogue listings and indexed build search."""
 
 import operator
+import uuid
 from collections.abc import Iterator
 from functools import reduce
 from typing import Any
@@ -41,27 +42,15 @@ def filter_build_listing[S: Select[*tuple[Any, ...]]](
             .exists()
         )
     for creator_name_id in filters.creator_name_ids:
-        statement = statement.where(
-            select(BuildCredit.id)
-            .where(
-                BuildCredit.build_id == Build.id,
-                BuildCredit.alias_id == creator_name_id,
-            )
-            .exists()
-        )
-    for public_account_id in filters.public_account_ids:
-        linked = attributed_credits()
-        identifiers = public_account_ids()
-        statement = statement.where(
-            select(linked.c.build_id)
-            .select_from(linked)
-            .join(identifiers, identifiers.c.account_id == linked.c.account_id)
-            .where(
-                linked.c.build_id == Build.id,
-                identifiers.c.public_id == public_account_id,
-            )
-            .exists()
-        )
+        credit = select(BuildCredit.id).where(BuildCredit.build_id == Build.id, BuildCredit.alias_id == creator_name_id)
+        for public_account_id in filters.public_account_ids:
+            credit = credit.where(_owned_by(public_account_id, BuildCredit.build_id, BuildCredit.position))
+        if filters.unattributed:
+            credit = credit.where(~_owned_by(None, BuildCredit.build_id, BuildCredit.position))
+        statement = statement.where(credit.exists())
+    if not filters.creator_name_ids:
+        for public_account_id in filters.public_account_ids:
+            statement = statement.where(_owned_by(public_account_id, Build.id))
     entrance, door = Entrance.__table__, Door.__table__
     if conditions := door_opening_conditions(
         filters.door_opening,
@@ -89,6 +78,27 @@ def filter_build_listing[S: Select[*tuple[Any, ...]]](
             .exists()
         )
     return statement
+
+
+def _owned_by(
+    public_account_id: uuid.UUID | None,
+    build_id: SQLColumnExpression[int],
+    position: SQLColumnExpression[int] | None = None,
+) -> ColumnElement[bool]:
+    """Whether a credit on `build_id`, at `position` when given, publicly belongs to the account.
+
+    With no account, whether any public account owns the credit.
+    """
+    linked = attributed_credits()
+    owned = select(linked.c.build_id).where(linked.c.build_id == build_id)
+    if position is not None:
+        owned = owned.where(linked.c.position == position)
+    if public_account_id is not None:
+        identifiers = public_account_ids()
+        owned = owned.join(identifiers, identifiers.c.account_id == linked.c.account_id).where(
+            identifiers.c.public_id == public_account_id
+        )
+    return owned.exists()
 
 
 async def count_opening_choices(session: AsyncSession, rows: Subquery) -> tuple[OpeningChoice, ...]:

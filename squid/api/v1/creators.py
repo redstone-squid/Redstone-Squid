@@ -106,6 +106,8 @@ class CreditedNameSummary:
     """Visible creators owning some credits under the name, most builds first."""
     unlinked_credits: tuple[UnlinkedCreditDetail, ...]
     """Credits without an owner, newest build first."""
+    unattributed_builds: int
+    """Builds whose credit under the name has no public owner: unowned or owned by a hidden profile."""
     viewer: CreditedNameViewer | None
 
 
@@ -148,6 +150,7 @@ async def creator_name_summary(
             for credit in ownership.unlinked
             if credit.build_id in builds
         ),
+        ownership.unattributed_build_count,
         None if caller.account_id is None else CreditedNameViewer(tuple(sorted(ownership.pending_credit_ids, key=str))),
     )
 

@@ -856,7 +856,8 @@ export const buildsOpenings = <ThrowOnError extends boolean = false>(options?: O
  * List builds in a named order, approved ones unless another status is selected.
  *
  * Every tag_id and tag_slug must match. An opening keeps only doors. account_id and creator_name_id select builds with a
- * matching credit in any role. With submitted_by=me the caller sees their own builds in every status;
+ * matching credit in any role; together, both must match the same credit. unattributed keeps only
+ * credits under creator_name_id that no public profile owns. With submitted_by=me the caller sees their own builds in every status;
  * other unpublished listings require build.submission.view_pending permission. Text search
  * lives at /v1/search.
  */

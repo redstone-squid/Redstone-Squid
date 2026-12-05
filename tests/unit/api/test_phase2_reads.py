@@ -138,6 +138,7 @@ class CreditedNameAccountsFake(AccountFake):
                 UnlinkedCredit(VISIBLE_CREDIT, 5, CreditRole.CREATOR),
                 UnlinkedCredit(UUID("44444444-4444-4444-4444-444444444444"), 6, CreditRole.DESIGNER),
             ),
+            2,
             frozenset(),
         )
 
@@ -485,6 +486,7 @@ def test_credited_name_offers_only_public_unlinked_credits(
         {"account_id": str(CREATOR_PUBLIC_ID), "name": "Builder", "avatar_url": None, "build_count": 2}
     ]
     assert body["viewer"] is None
+    assert body["unattributed_builds"] == 2
     assert body["unlinked_credits"] == [
         {
             "credit_id": str(VISIBLE_CREDIT),
