@@ -6,7 +6,7 @@ from typing import Any, cast, override
 from squid_ui.content.text import resolve_text
 from squid_ui.ext.discord.planning.native_extensions import ComposableExtension
 from squid_ui.ext.discord.primitives import nodes as primitive
-from squid_ui.overflow import Alt, Alts, Condense, Paginate
+from squid_ui.overflow import Paginate
 from squid_ui.planning.composition_input import InputPreparation
 from squid_ui.planning.dialect import NativeInput
 from squid_ui.planning.semantic_index import UnsupportedSemanticError
@@ -138,33 +138,21 @@ class DiscordInput(NativeInput):
                     msg = "Discord text primitives on a non-Discord target"
                     raise UnsupportedSemanticError(msg)
                 overflow = node.overflow
-                if self.card_depth and isinstance(overflow, Paginate):
-                    msg = "embed text cannot contain pager controls; paginate the enclosing cards"
-                    raise UnsupportedSemanticError(msg)
                 if isinstance(node, primitive.Lines):
-                    if not isinstance(overflow, Paginate):
-                        steps = sum(len(item.fallbacks) if isinstance(item, Alt) else 0 for item in node.lines)
-                        context.combinations = max(context.combinations, len(node.lines) + steps)
-                        if isinstance(overflow, Alts):
-                            context.text_choices += min(context.policy.text_ladder, len(overflow.ladder[-1]))
-                            context.combinations = max(
-                                context.combinations, context.text_choices + len(overflow.ladder)
-                            )
-                        return node
-                elif not isinstance(overflow, Paginate):
-                    if isinstance(overflow, Alts | Condense) or context.shortening_depth:
+                    context.combinations = max(context.combinations, len(node.lines))
+                if overflow is None:
+                    if not isinstance(node, primitive.Lines) and context.shortening_depth:
                         length = len(resolve_text(node.content, context.localization).plain())
-                        if isinstance(overflow, Alts):
-                            length = max(length, len(overflow.ladder[-1]))
                         context.text_choices += min(context.policy.text_ladder, length)
                         context.combinations = max(context.combinations, context.text_choices)
                     return node
+                if self.card_depth:
+                    msg = "embed text cannot contain pager controls; paginate the enclosing cards"
+                    raise UnsupportedSemanticError(msg)
                 if overflow.min_fill and primitive.Panel not in self.native_types:
                     msg = "primitive min_fill requires one shared character axis"
                     raise UnsupportedSemanticError(msg)
                 if isinstance(node, primitive.Lines):
-                    steps = sum(len(item.fallbacks) if isinstance(item, Alt) else 0 for item in node.lines)
-                    context.combinations = max(context.combinations, len(node.lines) + steps)
                     if overflow.per is not None:
                         context.combinations *= max(1, (len(node.lines) + overflow.per - 1) // overflow.per)
                     return node

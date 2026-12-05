@@ -7,14 +7,15 @@ import pytest
 
 import squid_ui as sl
 from squid_ui import scene
+from squid_ui.authoring.adaptations import Importance
 from squid_ui.chrome import Chrome
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.ext.discord.limits import ClassicLimits, V2Limits
 from squid_ui.ext.discord.planning.discord import classic_target, components_v2_target
 from squid_ui.ext.discord.primitives import nodes as native
-from squid_ui.ext.discord.target_types import DiscordAdapter, DiscordTarget
-from squid_ui.overflow import Alt, Condense, Paginate, alts
+from squid_ui.ext.discord.target_types import DiscordAdapter
+from squid_ui.overflow import Paginate
 from squid_ui.planning import CompositionOptions, OccurrenceId, plan
 from squid_ui.planning.adapter import AdapterProfile
 from squid_ui.planning.composition import CertificateScope
@@ -111,27 +112,26 @@ def test_flowing_list_splits_its_section_and_repeats_heading_and_footer() -> Non
 @pytest.mark.parametrize(
     "target", [components_v2_target(ADAPTER), classic_target(ADAPTER)], ids=lambda target: target.id
 )
-def test_paginated_line_alternates_keep_primary_content_when_pages_fit(target: Target[Any, Any, Any, Any]) -> None:
-    node = native.Lines(
-        (Alt("Long entry", ("Short",)), "Second entry"), overflow=Paginate(key="lines", per=1), keys=("one", "two")
+def test_paged_list_fallbacks_keep_primary_content_when_pages_fit(target: Target[Any, Any, Any, Any]) -> None:
+    node = sl.bullets(
+        sl.bullet("Long entry", key="one", fallbacks=("Short",)),
+        sl.bullet("Second entry", key="two"),
+        key="lines",
+        page_size=1,
     )
     result = plan(node, target=target, strict=True)
     assert result.certificate is CertificateScope.FAMILY
     identity = next(iter(retained_allocation(result).regions))
-    assert identity == OccurrenceId(("root", "lines"))
     for index, content in enumerate(("Long entry", "Second entry")):
         page = result.for_page({identity: index})
         assert content in scene.Codec.dumps(page.scene)
         assert not page.report.events
 
 
-def test_paginated_line_ladder_reports_original_identity() -> None:
+def test_list_fallback_reports_original_identity() -> None:
     # One component leaves no room for pager controls, so only the short rung fits.
-    node = native.Lines((Alt("abcdef", ("short",)),), overflow=Paginate(key="lines"), keys=("entry",))
-    result = plan(
-        node,
-        target=components_v2_target(ADAPTER, limits=V2Limits(total_text=5, total_components=1)),
-    )
+    node = sl.bullets(sl.bullet("abcdefgh", key="entry", fallbacks=("short",)), key="lines")
+    result = plan(node, target=components_v2_target(ADAPTER, limits=V2Limits(total_text=7, total_components=1)))
     assert result.certificate is CertificateScope.FAMILY
     assert "short" in scene.Codec.dumps(result.scene)
     assert [(event.message, event.path.split("/")[-1]) for event in result.report.events] == [("Replacement", "entry")]
@@ -164,55 +164,33 @@ def test_shortened_lines_in_checked_presentations_report_original_sources() -> N
 
 
 @pytest.mark.parametrize("target", TARGETS, ids=lambda target: target.id)
-def test_line_ladders_step_the_largest_eligible_entry_first(target: Target[Any, Any, Any, Any]) -> None:
-    node = native.Lines((Alt("abcdefgh", ("a",)), Alt("0123456789", ("0",))), keys=("first", "second")).spill()
+def test_list_fallbacks_step_the_largest_entry_first(target: Target[Any, Any, Any, Any]) -> None:
+    node = sl.bullets(
+        sl.bullet("abc", key="first", fallbacks=("a",)),
+        sl.bullet("0123", key="second", fallbacks=("0",)),
+        key="entries",
+        flows=True,
+    )
     result = plan(node, target=target, composition=AUTOMATIC)
-    assert "abcdefgh\\n0" in scene.Codec.dumps(result.scene)
+    wire = scene.Codec.dumps(result.scene)
+    assert "abc" in wire and "0123" not in wire
     assert [(event.message, event.path.split("/")[-1]) for event in result.report.events] == [("Replacement", "second")]
 
 
 @pytest.mark.parametrize("target", TARGETS, ids=lambda target: target.id)
-def test_spill_preserves_priority_and_does_not_report_hidden_replacements(target: Target[Any, Any, Any, Any]) -> None:
-    node = native.Lines(
-        (Alt("low long", ("low",), priority=-5), Alt("HIGH", priority=10), "TAIL"), keys=("low", "high", "tail")
+def test_spill_follows_importance_and_does_not_report_hidden_replacements(target: Target[Any, Any, Any, Any]) -> None:
+    node = sl.bullets(
+        sl.bullet("low long", key="low", importance=Importance.LOW, fallbacks=("low",)),
+        sl.bullet("HIGH", key="high", importance=Importance.HIGH),
+        sl.bullet("TAIL", key="tail"),
+        key="entries",
+        flows=True,
     ).spill()
     result = plan(node, target=target, composition=AUTOMATIC, chrome=Chrome(and_n_more=lambda count: f"+{count}"))
-    assert "HIGH\\n+2" in scene.Codec.dumps(result.scene)
+    wire = scene.Codec.dumps(result.scene)
+    assert "HIGH" in wire and "+2" in wire
     assert {event.message for event in result.report.events} == {"Omission"}
     assert {event.path.split("/")[-1] for event in result.report.events} == {"low", "tail"}
-
-
-@pytest.mark.parametrize("target", TARGETS, ids=lambda target: target.id)
-def test_condense_exhausts_ladders_before_shortening_the_joined_text(target: Target[Any, Any, Any, Any]) -> None:
-    node = native.Lines((Alt("Long primary", ("123456",)), "abcdef"), overflow=Condense(), keys=("first", "second"))
-    result = plan(node, target=target, composition=AUTOMATIC)
-    assert "123456\\nab…" in scene.Codec.dumps(result.scene)
-    assert {(event.message, event.path.split("/")[-1]) for event in result.report.events} == {
-        ("Replacement", "first"),
-        ("Shortening", "second"),
-    }
-    with pytest.raises(CompositionInfeasibleError):
-        plan(node, target=target, composition=AUTOMATIC, strict=True)
-
-
-def test_never_does_not_activate_line_replacement_ladders() -> None:
-    node = native.Lines((Alt("Long primary", ("Short",)),))
-    with pytest.raises(CompositionInfeasibleError):
-        plan(node, target=TARGETS[0], composition=AUTOMATIC)
-
-
-def test_line_replacement_does_not_outrank_lossless_region_pages() -> None:
-    node = native.Lines((Alt("a" * 25, ("A",)), Alt("b" * 25, ("B",))))
-    result = plan(
-        sl.paginated(node, key="r", title="R"), target=components_v2_target(ADAPTER, limits=V2Limits(total_text=40))
-    )
-    assert result.certificate is CertificateScope.FAMILY
-    identity = next(iter(retained_allocation(result).regions))
-    assert len(retained_allocation(result).regions[identity].cuts) == 2
-    for index, expected in enumerate(("a" * 25, "b" * 25)):
-        page = result.for_page({identity: index})
-        assert expected in scene.Codec.dumps(page.scene)
-        assert not page.report.events
 
 
 @pytest.mark.parametrize(
@@ -235,34 +213,3 @@ def test_unkeyed_native_pagers_have_independent_positional_cursors(target: Targe
     wire = scene.Codec.dumps(page.scene)
     assert "two" in wire and "alpha" in wire
     assert '"one' not in wire and "beta" not in wire
-
-
-@pytest.mark.parametrize("target", TARGETS, ids=lambda target: target.id)
-def test_collection_replacement_has_one_source_without_inventing_line_correspondence(
-    target: Target[Any, Any, Any, Any],
-) -> None:
-    node = native.Lines(("long first entry", "long second entry"), overflow=alts("replacement"))
-    result = plan(node, target=target)
-    assert result.certificate is CertificateScope.FAMILY
-    assert "replaceme…" in scene.Codec.dumps(result.scene)
-    assert {event.message for event in result.report.events} == {"Replacement", "Shortening"}
-    assert len({event.path for event in result.report.events}) == 1
-    with pytest.raises(CompositionInfeasibleError):
-        plan(node, target=target, strict=True)
-
-
-def test_collection_replacement_source_can_be_referenced_as_one_text_unit() -> None:
-    source = native.Lines(("one", "two"), overflow=alts("short"))
-    choice = sl.presentations.Alternative[DiscordTarget](
-        sl.presentations.present_text(sl.presentations.ref("@0"), key="copy"),
-        key="copy",
-        fidelity=sl.presentations.equivalent(),
-    )
-    node = sl.presentations.alternatives(
-        choice,
-        content=source,
-        key="collection",
-    )
-    result = plan(node, target=TARGETS[0], strict=True)
-    assert "one\\ntwo" in scene.Codec.dumps(result.scene)
-    assert not result.report.events

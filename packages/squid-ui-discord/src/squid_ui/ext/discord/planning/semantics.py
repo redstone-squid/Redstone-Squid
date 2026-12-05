@@ -4,14 +4,13 @@ from dataclasses import replace
 from typing import Any, cast
 
 from squid_ui.authoring.presentations import Alternatives
-from squid_ui.content.text import Text
 from squid_ui.ext.discord.planning.native import index_native, variant_alternatives
 from squid_ui.ext.discord.planning.native_offers import native_offers
 from squid_ui.ext.discord.planning.navigation import navigation_candidate
 from squid_ui.ext.discord.planning.policy import DiscordOfferScope
 from squid_ui.ext.discord.primitives import nodes as p
 from squid_ui.native import AllocationComparison, NativeTraits, NativeValue
-from squid_ui.overflow import Alt, Alts, Paginate
+from squid_ui.overflow import Paginate
 from squid_ui.planning.offers.policy import Offers, OfferScope
 from squid_ui.planning.semantic_index import SemanticIndexer
 
@@ -25,15 +24,7 @@ class DiscordSemantics:
             and isinstance(value.overflow, Paginate)
             else None
         )
-        text = (
-            value.content
-            if isinstance(value, p.Text | p.Heading | p.Footer | p.Code)
-            else (
-                Text.join(value.join, (line.primary if isinstance(line, Alt) else line for line in value.lines))
-                if isinstance(value, p.Lines) and isinstance(value.overflow, Alts)
-                else None
-            )
-        )
+        text = value.content if isinstance(value, p.Text | p.Heading | p.Footer | p.Code) else None
         interaction: dict[str, object] | None = None
         match value:
             case p.Button():

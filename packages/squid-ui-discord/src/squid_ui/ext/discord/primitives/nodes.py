@@ -32,7 +32,7 @@ from squid_ui.interactions import (
 from squid_ui.interactions.forms import FormBinding
 from squid_ui.interactions.guards import Guard
 from squid_ui.native import NativeNode, NativeValue
-from squid_ui.overflow import Alt, Overflow
+from squid_ui.overflow import Overflow
 from squid_ui.styles import ActionStyle, Color
 from squid_ui.target_types import Renderable, Structure
 
@@ -93,14 +93,12 @@ class Code(DiscordNode[DiscordTarget]):
 class Lines(DiscordNode[DiscordTarget]):
     """A list of entries joined by ``join``; ``.spill()`` lets it end with "…and N more".
 
-    Entries may span multiple lines themselves; spilling keeps or drops whole entries. An entry
-    may also be an :class:`~squid_ui.overflow.Alt` carrying a degradation ladder:
-    under pressure the solver steps the largest entries down their fallbacks before it spills
-    any entry. Each :class:`~squid_ui.overflow.Alt` may carry a drop priority; lower
-    priorities disappear first, while surviving entries keep document order.
+    Entries may span multiple lines themselves; spilling drops whole entries from the end.
+    For shorter forms of an entry or a drop order, use ``sl.bullets`` with ``sl.bullet(...,
+    fallbacks=..., importance=...)``.
     """
 
-    lines: tuple[TextLike | Alt, ...]
+    lines: tuple[TextLike, ...]
     join: str = "\n"
     overflow: Overflow | None = None
     priority: int = 0

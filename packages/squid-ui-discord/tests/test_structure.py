@@ -1,4 +1,4 @@
-"""Structural degradation: entry drop priorities and Variants, the component-budget policy."""
+"""Structural degradation: entry importance and Variants, the component-budget policy."""
 
 from collections.abc import Sequence
 from dataclasses import replace
@@ -10,7 +10,9 @@ from hypothesis import strategies as st
 
 import squid_ui as sl
 from squid_ui import Renderable, paragraph
+from squid_ui.authoring.adaptations import Importance
 from squid_ui.authoring.presentations import Replacement, corresponds, losses, ref
+from squid_ui.authoring.semantic import ListItem
 from squid_ui.ext.discord import DISCORD_V2_DPY27, render_message
 from squid_ui.ext.discord import (
     V2_LIMITS as LIMITS,
@@ -18,7 +20,6 @@ from squid_ui.ext.discord import (
 from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.ext.discord.navigation_controls import default_nav
 from squid_ui.ext.discord.primitives import (
-    Alt,
     ControlGroup,
     Fidelity,
     Lines,
@@ -146,20 +147,20 @@ def _selected_rungs(result: PlanResult[discord_scene.ComponentsV2]) -> list[int]
     return [int(key.removeprefix("rung-")) for _, key in result.report.selected_offers if key.startswith("rung-")]
 
 
-def _under_pressure(entries: tuple[Alt | str, ...], *, spare: int) -> str:
-    """Solve a Lines node with only ``spare`` characters left for it."""
+def _under_pressure(entries: tuple[ListItem | str, ...], *, spare: int) -> str:
+    """Solve a spilling list with only ``spare`` characters left for it."""
     filler = Text("x" * (LIMITS.total_text - spare), priority=10)
-    return _text(_planned([filler, Lines(entries).spill()]))
+    return _text(_planned([filler, sl.bullets(*entries, key="entries", flows=True).spill()]))
 
 
-class TestEntryPriorities:
-    def test_the_lowest_priority_entry_spills_first(self):
+class TestEntryImportance:
+    def test_the_least_important_entry_spills_first(self):
         entries = (
-            Alt(primary="keep me", priority=10),
-            Alt(primary="middling"),
-            Alt(primary="expendable", priority=-10),
+            sl.bullet("keep me", importance=Importance.HIGH),
+            "middling",
+            sl.bullet("expendable", importance=Importance.LOW),
         )
-        rendered = _under_pressure(entries, spare=20)
+        rendered = _under_pressure(entries, spare=24)
         assert "keep me" in rendered
         assert "expendable" not in rendered
 
@@ -170,15 +171,19 @@ class TestEntryPriorities:
         assert first in rendered
         assert third not in rendered
 
-    def test_a_plain_string_entry_is_priority_zero(self):
-        rendered = _under_pressure((Alt(primary="urgent", priority=5), "ordinary" * 4), spare=25)
+    def test_a_plain_string_entry_has_normal_importance(self):
+        rendered = _under_pressure((sl.bullet("urgent", importance=Importance.HIGH), "ordinary" * 4), spare=25)
         assert "urgent" in rendered
         assert "ordinary" not in rendered
 
-    def test_priority_does_not_reorder_what_survives(self):
-        entries = (Alt(primary="tail", priority=10), Alt(primary="head", priority=-10), "middle")
+    def test_importance_does_not_reorder_what_survives(self):
+        entries = (
+            sl.bullet("tail", importance=Importance.HIGH),
+            sl.bullet("head", importance=Importance.LOW),
+            "middle",
+        )
         rendered = _under_pressure(entries, spare=4000)
-        assert rendered.splitlines()[-3:] == ["tail", "head", "middle"]
+        assert rendered.splitlines()[-3:] == ["• tail", "• head", "• middle"]
 
 
 def _text_ladder(*nodes: Node, priority: int = 0) -> Variants[Any]:

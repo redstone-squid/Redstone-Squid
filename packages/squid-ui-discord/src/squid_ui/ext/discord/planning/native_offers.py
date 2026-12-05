@@ -9,10 +9,9 @@ from squid_ui.authoring import semantic as sem
 from squid_ui.authoring.presentations import (
     FidelityEffect,
     Omission,
-    Replacement,
     Shortening,
 )
-from squid_ui.content.text import Text, resolve_text
+from squid_ui.content.text import resolve_text
 from squid_ui.ext.discord import scene
 from squid_ui.ext.discord.limits import DiscordAxis
 from squid_ui.ext.discord.planning.native import CardSlot, _timestamp_offers
@@ -30,12 +29,7 @@ from squid_ui.ext.discord.planning.realizations import (
 )
 from squid_ui.ext.discord.primitives import nodes as primitive
 from squid_ui.native import NativeValue
-from squid_ui.overflow import (
-    Alt,
-    Alts,
-    Condense,
-    Paginate,
-)
+from squid_ui.overflow import Paginate
 from squid_ui.planning.composition import (
     DiscoveryCompletion,
     FragmentContract,
@@ -83,11 +77,9 @@ def _lines_offers[RenderTargetT, ContextT](
     context = scope.context
     if not scope.policy.native_controls:
         return ()
-    # A shortening ancestor outranks the node's own policy, and spilling outranks cutting.
+    # A shortening ancestor outranks the node's own pager, and spilling outranks cutting.
     spill = scope.spill
     keep = None if spill else scope.keep
-    own = value.overflow if not spill and keep is None else None
-    condense = isinstance(own, Condense)
     items = tuple(
         ReferencedText(ref, resolve_text(item.content, context.localization).nodes)
         for ref in occurrence.graph.children.get(occurrence.reference, ())
@@ -110,7 +102,7 @@ def _lines_offers[RenderTargetT, ContextT](
 
     payload = line_payload(items)
     line_priority = value.priority
-    pagination = own if isinstance(own, Paginate) else None
+    pagination = value.overflow if not spill and keep is None else None
 
     def line_offer(
         lines: tuple[ReferencedText, ...],
@@ -165,40 +157,13 @@ def _lines_offers[RenderTargetT, ContextT](
         )
 
     full = line_offer(items, "lines")
-    line_offers = [full]
-    levels = [0] * len(items)
-    if spill or condense or pagination is not None:
-        while eligible := [
-            index
-            for index, line in enumerate(value.lines)
-            if isinstance(line, Alt) and levels[index] < len(line.fallbacks)
-        ]:
-            context.work.consume(len(items))
-            largest = max(
-                eligible, key=lambda index: (sum(len(tree.plain(node)) for node in items[index].nodes), -index)
-            )
-            line = value.lines[largest]
-            assert isinstance(line, Alt)
-            nodes = resolve_text(line.fallbacks[levels[largest]], context.localization).nodes
-            levels[largest] += 1
-            items = (*items[:largest], replace(items[largest], nodes=nodes), *items[largest + 1 :])
-            replacement_effects = occurrence.scope_effects(
-                tuple(Replacement(item.reference) for index, item in enumerate(items) if levels[index])
-            )
-            line_offers.append(
-                line_offer(items, f"lines-alternate-{len(line_offers)}", len(line_offers), replacement_effects)
-            )
-        full = line_offers[-1]
-        payload = line_payload(items)
-    if pagination is not None:
-        return tuple(line_offers)
-    if keep is not None or condense:
-        discovered = scope.text_offers(full, payload, keep or "head", value.priority)
+    if keep is not None:
+        discovered = scope.text_offers(full, payload, keep, value.priority)
         if isinstance(discovered, OfferDiscovery):
-            return replace(discovered, offers=(*line_offers[:-1], *discovered.offers))
+            return discovered
         lengths = tuple(sum(len(tree.plain(node)) for node in item.nodes) for item in items)
         total = sum(lengths) + max(0, len(items) - 1) * len(value.join)
-        shortened_lines: list[RealizationOffer[RenderTargetT, ContextT, Realization]] = list(line_offers[:-1])
+        shortened_lines: list[RealizationOffer[RenderTargetT, ContextT, Realization]] = []
         for offer in discovered:
             operation = offer.payload.shortening if isinstance(offer.payload, TextRealization) else None
             if operation is None:
@@ -213,36 +178,14 @@ def _lines_offers[RenderTargetT, ContextT](
                 if retained < length:
                     line_effects.append(Shortening(item.reference, retained, operation.keep))
                 offset += length + len(value.join)
-            shortened_lines.append(
-                replace(
-                    offer,
-                    preference=full.preference + offer.preference,
-                    effects=(*full.effects, *occurrence.scope_effects(tuple(line_effects))),
-                )
-            )
+            shortened_lines.append(replace(offer, effects=occurrence.scope_effects(tuple(line_effects))))
         return tuple(shortened_lines)
     if not spill or not items:
         return (full,)
-    offers = list(line_offers)
-    line_priorities = tuple(line.priority if isinstance(line, Alt) else 0 for line in value.lines)
-    drop_order = sorted(
-        range(len(items)),
-        key=lambda index: (
-            line_priorities[index],
-            -index,
-        ),
-    )
+    offers = [full]
     for removed in range(1, len(items) + 1):
-        dropped = set(drop_order[:removed])
-        retained = tuple(item for index, item in enumerate(items) if index not in dropped)
+        retained = items[: len(items) - removed]
         context.work.consume(len(items))
-        effects = occurrence.scope_effects(
-            tuple(
-                Omission(item.reference) if index in dropped else Replacement(item.reference)
-                for index, item in enumerate(items)
-                if index in dropped or levels[index]
-            )
-        )
         content = line_payload(retained).nodes
         content = (
             *content,
@@ -254,19 +197,12 @@ def _lines_offers[RenderTargetT, ContextT](
                 full,
                 key=f"spill-{removed}",
                 payload=TextRealization(content),
-                effects=effects,
-                preference=full.preference + removed,
+                effects=occurrence.scope_effects(tuple(Omission(item.reference) for item in items[len(retained) :])),
+                preference=removed,
                 fragments=None,
             )
         )
-    offers.append(
-        replace(
-            offers[-1],
-            key="spill-empty",
-            payload=TextRealization(()),
-            preference=full.preference + len(items) + 1,
-        )
-    )
+    offers.append(replace(offers[-1], key="spill-empty", payload=TextRealization(()), preference=len(items) + 1))
     return tuple(offers)
 
 
@@ -278,12 +214,9 @@ def _primitive_text_offers[RenderTargetT, ContextT](
     context = scope.context
     if not scope.policy.native_controls:
         return ()
-    # A shortening ancestor outranks the node's own policy.
+    # A shortening ancestor outranks the node's own pager.
     keep = scope.keep
     overflow = value.overflow if keep is None else None
-    if isinstance(overflow, Condense):
-        # Without entry ladders, condensation shortens prose.
-        keep, overflow = "head", None
     payload = TextRealization(resolve_text(value.content, context.localization).nodes)
     if isinstance(occurrence.graph.units[occurrence.reference].value, CardSlot):
         slot_plain = "".join(tree.plain(node) for node in payload.nodes)
@@ -396,28 +329,6 @@ def _primitive_text_offers[RenderTargetT, ContextT](
     full = RealizationOffer[RenderTargetT, ContextT, Realization](
         occurrence, "native-text", payload, preference_priority=value.priority
     )
-    if isinstance(overflow, Alts):
-        effects = occurrence.scope_effects((Replacement(occurrence.reference),))
-        replacements = tuple(
-            replace(
-                full,
-                key=f"alternate-{index}",
-                preference=index,
-                payload=replace(payload, nodes=resolve_text(content, context.localization).nodes),
-                effects=effects,
-            )
-            for index, content in enumerate(overflow.ladder, 1)
-        )
-        context.work.consume(len(replacements))
-        last = replacements[-1]
-        shortened = scope.text_offers(last, cast(TextRealization, last.payload), "head", value.priority)
-        if isinstance(shortened, OfferDiscovery):
-            return replace(shortened, offers=(full, *replacements[:-1], *shortened.offers))
-        return (
-            full,
-            *replacements,
-            *(replace(offer, preference=last.preference + offer.preference) for offer in shortened[1:]),
-        )
     return scope.text_offers(full, payload, keep, value.priority)
 
 
@@ -648,12 +559,6 @@ def native_offers[RenderTargetT, ContextT](
     if any(isinstance(ancestor, primitive.Content) for ancestor in occurrence.ancestors()):
         text_capacity = context.capacities.get(DiscordAxis.CONTENT_TEXT, text_capacity)
 
-    if isinstance(value, primitive.Lines) and isinstance(value.overflow, Alts):
-        value = primitive.Text(
-            Text.join(value.join, (line.primary if isinstance(line, Alt) else line for line in value.lines)),
-            overflow=value.overflow,
-            priority=value.priority,
-        )
     scope = replace(scope, text_capacity=text_capacity)
     match value:
         case primitive.Lines():

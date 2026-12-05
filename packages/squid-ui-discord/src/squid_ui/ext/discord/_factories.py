@@ -40,7 +40,7 @@ from squid_ui.interactions import (
     SelectionHandler,
 )
 from squid_ui.interactions.guards import Guard
-from squid_ui.overflow import Alt, Overflow
+from squid_ui.overflow import Overflow
 from squid_ui.styles import ActionStyle
 
 if TYPE_CHECKING:
@@ -87,14 +87,13 @@ def code(
 
 
 def lines(
-    *entries: TextLike | Alt,
+    *entries: TextLike,
     join: str = "\n",
     overflow: Overflow | None = None,
     priority: int = 0,
 ) -> Lines:
     """Build exact line-oriented text from positional entries."""
-    entries = tuple(item if isinstance(item, Alt) else TextExpression(item) for item in entries)
-    return Lines(tuple(entries), join=join, overflow=overflow, priority=priority)
+    return Lines(tuple(TextExpression(item) for item in entries), join=join, overflow=overflow, priority=priority)
 
 
 def button[ContextT = object](

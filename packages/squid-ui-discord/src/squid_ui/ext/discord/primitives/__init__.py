@@ -50,19 +50,13 @@ from squid_ui.ext.discord.primitives.nodes import (
     card_text,
 )
 from squid_ui.overflow import (
-    Alt,
-    Alts,
-    Condense,
     Overflow,
     Paginate,
-    alts,
 )
 from squid_ui.styles import ActionStyle, Color
 
 __all__ = [
     "ActionStyle",
-    "Alt",
-    "Alts",
     "Boundary",
     "Button",
     "Card",
@@ -73,7 +67,6 @@ __all__ = [
     "CardText",
     "Code",
     "Color",
-    "Condense",
     "Content",
     "ControlGroup",
     "Emoji",
@@ -108,7 +101,6 @@ __all__ = [
     "Variant",
     "Variants",
     "ZonedTime",
-    "alts",
     "as_nodes",
     "card_text",
     "normalize_emoji",

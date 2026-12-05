@@ -11,7 +11,6 @@ from squid_ui.content.text import resolve_text, timestamp_text
 from squid_ui.ext.discord.planning.policy import DiscordOfferScope
 from squid_ui.ext.discord.primitives import nodes as primitive
 from squid_ui.native import NativeValue
-from squid_ui.overflow import Alt, Alts
 from squid_ui.planning.composition import RealizationOffer
 from squid_ui.planning.offers.policy import Offers
 from squid_ui.planning.realizations import Realization, TimeRealization
@@ -178,20 +177,10 @@ def index_native(
             for i, item in enumerate(value.items):
                 visit(primitive.normalize_gallery_item(item), root, i)
 
-        case primitive.Lines(overflow=Alts()):
-            # A whole-collection replacement supplies no per-line correspondence.
-            root = add(value, path, parent, atomic=True)
-
         case primitive.Lines():
             root = add(value, path, parent, atomic=False)
             for i, line in enumerate(value.lines):
-                visit(
-                    sem.ListItem(
-                        value.keys[i] if value.keys else f"@{i}", line.primary if isinstance(line, Alt) else line
-                    ),
-                    root,
-                    i,
-                )
+                visit(sem.ListItem(value.keys[i] if value.keys else f"@{i}", line), root, i)
 
         case primitive.Section():
             root = add(value, path, parent, atomic=False)

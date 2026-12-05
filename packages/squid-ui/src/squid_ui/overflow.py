@@ -1,7 +1,7 @@
-"""Native text policies and ownership of materialized page positions.
+"""Native text pagination and ownership of materialized page positions.
 
-Native text may carry a policy that pages it or swaps in shorter text. Permission to cut
-or spill text comes from the `truncate`, `spill`, and `best_effort` wrappers instead.
+Native text may carry a `Paginate` policy. Permission to cut, spill, or replace text
+comes from the `truncate`, `spill`, and `best_effort` wrappers and `sl.fallback` instead.
 Pagination and semantic lists share PageOwnership, PageEvent, and RoutedPage.
 """
 
@@ -84,7 +84,7 @@ def resolve_page(page: int, extent: int) -> int:
     return max(0, min(page, extent - 1))
 
 
-# --- Native text policies -----------------------------------------------------------------
+# --- Native text pagination -----------------------------------------------------------------
 
 
 @dataclass(frozen=True, slots=True)
@@ -139,80 +139,4 @@ class Paginate:
         return page_owner(self.page, self.on_change)
 
 
-def _validate_ladder(steps: tuple[str, ...], *, of: str = "ladder") -> None:
-    if not steps:
-        message = f"{of} needs at least one step"
-        raise ValueError(message)
-    if any(not step for step in steps):
-        message = f"{of} steps must be non-empty strings"
-        raise ValueError(message)
-    lengths = [len(step) for step in steps]
-    if lengths != sorted(lengths, reverse=True):
-        message = f"{of} steps must not grow: each fallback should be no longer than the one before it"
-        raise ValueError(message)
-
-
-@dataclass(frozen=True, slots=True)
-class Alts:
-    """Fallback text tried in order when the node's preferred content does not fit.
-
-    For example, a link list can fall back to a count and one link, then just a
-    count. If no fallback fits, the final one is ellipsis-trimmed. Construction
-    requires one or more nonempty steps with non-increasing character lengths.
-    """
-
-    ladder: tuple[str, ...]
-
-    def __post_init__(self) -> None:
-        _validate_ladder(self.ladder, of="Alts ladder")
-
-
-def alts(*ladder: str) -> Alts:
-    """Build a validated text degradation ladder from preferred to shortest."""
-    return Alts(ladder=ladder)
-
-
-@dataclass(frozen=True, slots=True)
-class Alt:
-    """One list entry with its degradation ladder: a primary form plus validated fallbacks.
-
-    Used as a `Lines` entry. Under budget pressure the solver steps the largest entries down
-    their fallbacks before it spills any entry whole. ``priority`` decides what disappears
-    when stepping is not enough: the lowest-priority entries spill first, ties from the tail.
-    Plain string entries are priority 0.
-    """
-
-    primary: str
-    fallbacks: tuple[str, ...] = ()
-    priority: int = 0
-
-    def __post_init__(self) -> None:
-        if not self.primary:
-            message = "Alt primary must be a non-empty string"
-            raise ValueError(message)
-        if self.fallbacks:
-            _validate_ladder(self.fallbacks, of="Alt fallbacks")
-            if len(self.fallbacks[0]) > len(self.primary):
-                message = "Alt fallbacks must be no longer than the primary form"
-                raise ValueError(message)
-
-    @property
-    def steps(self) -> tuple[str, ...]:
-        return (self.primary, *self.fallbacks)
-
-
-@dataclass(frozen=True, slots=True)
-class Condense:
-    """Shorten `Lines` entries through their `Alt` fallbacks before trimming the block.
-
-    Entries are retained while their ladders can make the block fit. Once every
-    useful fallback is exhausted, the joined text is ellipsis-trimmed, which may
-    hide trailing entries. Plain strings have no fallbacks and go straight to that
-    final trim when space is insufficient.
-
-    The shared planner considers these losses alongside neighboring content.
-    This policy does not reserve a fixed share of the message budget.
-    """
-
-
-type Overflow = Paginate | Alts | Condense
+type Overflow = Paginate
