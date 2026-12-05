@@ -55,6 +55,52 @@ _QUEUED_NOTICE = tr(t"records-recompute-queued = Queued the record for recomputa
 type BuildOpener = Callable[[int, sl.ActionEvent], Awaitable[None]]
 
 
+class _Diagnostics[ItemT](sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]):
+    """A staff diagnostics list, loaded when placed."""
+
+    _browser: sp.Browser[ItemT, ComponentsV2Target, sd.Request[Any, RedstoneSquid]] | None = sl.state(None, opaque=True)
+
+    def __init__(
+        self,
+        load: Callable[[], Awaitable[Sequence[ItemT]]],
+        browse: Callable[[Sequence[ItemT]], sp.Browser[ItemT, ComponentsV2Target, sd.Request[Any, RedstoneSquid]]],
+    ) -> None:
+        self._load = load
+        self._browse = browse
+
+    @override
+    async def on_load(self) -> None:
+        self._browser = self._browse(tuple(await self._load()))
+
+    @override
+    def render(self) -> sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]:
+        assert self._browser is not None
+        return self._browser
+
+    @classmethod
+    def tab(
+        cls,
+        load: Callable[[], Awaitable[Sequence[ItemT]]],
+        browse: Callable[[Sequence[ItemT]], sp.Browser[ItemT, ComponentsV2Target, sd.Request[Any, RedstoneSquid]]],
+    ) -> sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]:
+        """A list that loads after the rest of the screen is shown and offers Retry if loading fails."""
+        loading = sl.status(tr(t"records-diagnostics-loading = Loading record diagnostics."))
+        return sl.ErrorBoundary(sl.Suspense(cls(load, browse), loading), cls._failed)
+
+    @staticmethod
+    def _failed(
+        boundary: sl.ErrorBoundary[ComponentsV2Target, sd.Request[Any, RedstoneSquid]],
+    ) -> sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]:
+        return sl.stack(
+            sl.status(tr(t"records-diagnostics-failed = Could not load these diagnostics."), tone=sl.Tone.DANGER),
+            sl.actions(
+                sl.action(tr(t"records-diagnostics-retry = Retry"), boundary.retry, key="diagnostics-retry"),
+                key="diagnostics-retry-actions",
+                overflow="menu",
+            ),
+        )
+
+
 class RecordsScreen(sd.Screen[None, Any, RedstoneSquid]):
     """Show record diagnostics and maintenance controls for one guild session.
 
@@ -74,12 +120,8 @@ class RecordsScreen(sd.Screen[None, Any, RedstoneSquid]):
     )
 
     _restrictions: tuple[Suggestion, ...] = sl.state(())
-    _gaps: sp.Browser[RecordGap, ComponentsV2Target, sd.Request[Any, RedstoneSquid]] | None = sl.state(
-        None, opaque=True
-    )
-    _titles: sp.Browser[RecordNameDiagnostic, ComponentsV2Target, sd.Request[Any, RedstoneSquid]] | None = sl.state(
-        None, opaque=True
-    )
+    _gaps: sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]] | None = sl.state(None, opaque=True)
+    _titles: sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]] | None = sl.state(None, opaque=True)
     _tabs: sp.ComponentDriver[sp.TabsState, ComponentsV2Target, sd.Request[Any, RedstoneSquid]] | None = sl.state(
         None, opaque=True
     )
@@ -96,17 +138,23 @@ class RecordsScreen(sd.Screen[None, Any, RedstoneSquid]):
         self.grants = grants
         self.open_build: BuildOpener | None = None
         """Opens a build from a gap's details; set by a host that can show builds."""
+        self._reload_diagnostics()
 
-    @override
-    async def on_load(self) -> None:
+    def _reload_diagnostics(self) -> None:
+        """Place fresh diagnostics lists, which load after the rest of the screen is shown."""
         if RECORD_ENTRY_INSPECT in self.grants:
-            await self._refresh_diagnostics()
+            self._gaps = _Diagnostics.tab(
+                lambda: self._records.gaps(context=ActingContext.current()), self._gap_browser
+            )
+            self._titles = _Diagnostics.tab(
+                lambda: self._records.title_gaps(context=ActingContext.current()), self._title_browser
+            )
         self._build_tabs()
 
-    async def _refresh_diagnostics(self) -> None:
-        gaps = tuple(await self._records.gaps(context=ActingContext.current()))
-        titles = tuple(await self._records.title_gaps(context=ActingContext.current()))
-        self._gaps = sp.Browser(
+    def _gap_browser(
+        self, gaps: Sequence[RecordGap]
+    ) -> sp.Browser[RecordGap, ComponentsV2Target, sd.Request[Any, RedstoneSquid]]:
+        return sp.Browser(
             sl.sources.list_source(gaps),
             key="evidence-gaps",
             identity=lambda gap: str(gap.record_id),
@@ -117,7 +165,11 @@ class RecordsScreen(sd.Screen[None, Any, RedstoneSquid]):
             title=tr(t"bot-submission-records-record-evidence-gaps = Records missing evidence"),
             empty=tr(t"records-no-evidence-gaps = Every active record has the evidence it needs."),
         )
-        self._titles = sp.Browser(
+
+    def _title_browser(
+        self, titles: Sequence[RecordNameDiagnostic]
+    ) -> sp.Browser[RecordNameDiagnostic, ComponentsV2Target, sd.Request[Any, RedstoneSquid]]:
+        return sp.Browser(
             sl.sources.list_source(titles),
             key="title-issues",
             identity=lambda gap: str(gap.record_id),
@@ -227,8 +279,7 @@ class RecordsScreen(sd.Screen[None, Any, RedstoneSquid]):
 
     @override
     def render(self) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]], ...]:
-        if self._tabs is None:
-            return (sl.status(tr(t"records-diagnostics-loading = Loading record diagnostics.")),)
+        assert self._tabs is not None
         return (self._tabs,)
 
     def _maintenance_nodes(self) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]], ...]:
@@ -391,9 +442,7 @@ class RecordsScreen(sd.Screen[None, Any, RedstoneSquid]):
         kind = form.kind
         kinds = (kind,) if kind is not None else (BuildKind.DOOR, BuildKind.EXTENDER)
         summary = await self._administration.rebuild(context=ActingContext.current(), kinds=kinds)
-        if RECORD_ENTRY_INSPECT in self.grants:
-            await self._refresh_diagnostics()
-            self._build_tabs()
+        self._reload_diagnostics()
         records, changed, retired, with_gaps = summary.records, summary.changed, summary.retired, summary.with_gaps
         await event.notice(
             md_tr(

@@ -22,8 +22,7 @@ from squid.core.records.application import (
 from squid.core.records.domain import BuildKind, RecordCriterion, RecordFact
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.suggestions.domain import Suggestion
-from squid_reactivity import transaction
-from squid_ui.ext.discord.testing import assert_within_limits, commit_render, delivered_to, message_harness
+from squid_ui.ext.discord.testing import assert_within_limits, commit_render, delivered_to, message_harness, stage
 from squid_ui.testing import RecordingResponder, labels, press, press_event, submit, submit_event
 from tests.support.catalogue import catalogue_name
 from tests.support.discord import make_layout_bot
@@ -126,7 +125,6 @@ def make_screen(*, inspect: bool = True, rebuild: bool = True) -> ScreenHarness:
 
 async def test_records_use_tabs_and_browsers_for_diagnostics() -> None:
     screen = make_screen().screen
-    await screen.on_load()
 
     assert screen._gaps is not None
     assert screen._titles is not None
@@ -138,7 +136,7 @@ async def test_lookup_requests_a_structured_opening() -> None:
     harness = make_screen()
     screen = harness.screen
     screen._restrictions = (Suggestion("7", "Flush"),)
-    await screen.on_load()
+    screen._build_tabs()
     responder = RecordingResponder()
     assert screen._tabs is not None
     await press(screen._tabs, "records-tabs.maintenance")
@@ -163,7 +161,6 @@ async def test_lookup_requests_a_structured_opening() -> None:
 async def test_rebuild_uses_the_existing_default_kinds() -> None:
     harness = make_screen()
     screen = harness.screen
-    await screen.on_load()
     assert screen._tabs is not None
     await press(screen._tabs, "records-tabs.maintenance")
 
@@ -178,7 +175,6 @@ async def test_rebuild_uses_the_existing_default_kinds() -> None:
 async def test_revoked_rebuild_permission_prevents_the_write() -> None:
     harness = make_screen(rebuild=False)
     screen = harness.screen
-    await screen.on_load()
     responder = RecordingResponder()
 
     await screen._rebuild(submit_event({"kind": None}, responder=responder))
@@ -187,25 +183,29 @@ async def test_revoked_rebuild_permission_prevents_the_write() -> None:
     assert len(responder.notices) == 1
 
 
-async def test_failed_diagnostic_refresh_rolls_back_the_visible_browsers() -> None:
-    screen = make_screen().screen
-    await screen.on_load()
-    original = screen._gaps, screen._titles, screen._tabs
+async def test_failed_diagnostics_offer_a_retry_and_leave_the_other_tabs_working() -> None:
+    harness = make_screen()
+    failures = [ConnectionError("database unavailable")]
+    original_gaps = harness.records.gaps
 
-    async def refresh_then_fail() -> None:
-        await screen.on_load()
-        raise RuntimeError("later failure")
+    async def gaps(*, kind: BuildKind | None = None, context: ActingContext) -> Sequence[RecordGap]:
+        if failures:
+            raise failures.pop()
+        return await original_gaps(kind=kind, context=context)
 
-    with pytest.raises(RuntimeError, match="later failure"), transaction():
-        await refresh_then_fail()
-
-    assert (screen._gaps, screen._titles, screen._tabs) == original
+    harness.records.gaps = gaps
+    async with stage(harness.screen, owner=object()) as ui:
+        assert any("Could not load these diagnostics." in text for text in ui.texts())
+        await ui.press("records-tabs.maintenance")
+        ui.control("rebuild")
+        await ui.press("records-tabs.gaps")
+        await ui.press("diagnostics-retry")
+        assert "## Records missing evidence" in ui.texts()
 
 
 async def test_diagnostic_recompute_rechecks_permission() -> None:
     harness = make_screen()
     screen = harness.screen
-    await screen.on_load()
 
     await screen._queue_category(42, press_event())
     assert harness.records.recompute_calls == [42]
@@ -231,7 +231,6 @@ async def test_large_diagnostics_render_within_discord_limits() -> None:
         )
 
     harness.records.gaps = gaps
-    await harness.screen.on_load()
     root = make_layout_bot().ui.mount(harness.screen, access=sd.Owner(7), timeout=300)
     await root.send(delivered_to(message_harness()))
     view = commit_render(root)
