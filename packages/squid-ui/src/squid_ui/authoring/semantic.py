@@ -11,12 +11,13 @@ squid_ui.authoring.adaptations. These declarations are frozen, but referenced
 application objects need not be.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import Field as DataclassField
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import IntEnum, StrEnum
-from typing import TYPE_CHECKING, Any, ClassVar, overload
+from types import UnionType
+from typing import TYPE_CHECKING, Any, ClassVar, TypeAliasType, TypeIs, get_args, get_origin, overload
 
 from squid_ui.authoring.adaptations import (
     Adaptable,
@@ -866,6 +867,55 @@ portable vocabulary or BuiltinLayoutNode for all framework-defined nodes.
 """
 
 
+def _node_types(annotation: object) -> Iterator[type]:
+    """Flatten aliases and unions into concrete classes for runtime membership tests.
+
+    Parameterized containers have a runtime origin rather than being classes themselves;
+    follow that origin so generic layout nodes remain in the accepted vocabulary.
+    """
+    if isinstance(annotation, TypeAliasType):
+        yield from _node_types(annotation.__value__)
+    elif isinstance(annotation, UnionType):
+        for member in get_args(annotation):
+            yield from _node_types(member)
+    elif isinstance(annotation, type):
+        yield annotation
+    elif isinstance(origin := get_origin(annotation), type):
+        yield origin
+    elif isinstance(origin, TypeAliasType):
+        # A subscripted alias like `SemanticNode[RenderTargetT]`: its origin is the alias
+        # itself, so recurse into it the same way an unsubscripted alias is flattened.
+        yield from _node_types(origin)
+
+
+# Derived from the union rather than hand-listed, so a new node type is accepted the moment
+# it joins `BuiltinLayoutNode`.
+_BUILTIN_TYPES: tuple[type, ...] = tuple(_node_types(BuiltinLayoutNode))
+_PORTABLE_TYPES: tuple[type, ...] = tuple(_node_types(PortableNode))
+
+
+def is_layout_node(value: object) -> TypeIs[Renderable[Any, Any]]:
+    """Whether value inherits Renderable, including application-defined layout nodes.
+
+    Use is_builtin_layout_node when a traversal requires the framework's closed union.
+    """
+    return isinstance(value, Renderable)
+
+
+def is_builtin_layout_node(value: object) -> TypeIs[BuiltinLayoutNode]:
+    """Whether value belongs to the framework-defined layout vocabulary."""
+    return isinstance(value, _BUILTIN_TYPES)
+
+
+def is_portable_node(value: object) -> TypeIs[PortableNode[Any]]:
+    """True when `value` belongs to the closed portable vocabulary every planner answers for.
+
+    Distinguishes the portable union from the `Renderable` escape hatch: a Discord primitive
+    is a layout node but not a portable one.
+    """
+    return isinstance(value, _PORTABLE_TYPES)
+
+
 # Positional-only throughout. The arity ladder exists to union each rung's render target into the
 # result, which a `*args` signature cannot express; but the implementation *is* variadic, so
 # an overload naming its parameters would promise a keyword call the implementation cannot
@@ -1001,4 +1051,7 @@ __all__ = [
     "Uncontrolled",
     "ZonedTimestamp",
     "fallback",
+    "is_builtin_layout_node",
+    "is_layout_node",
+    "is_portable_node",
 ]

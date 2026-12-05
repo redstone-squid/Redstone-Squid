@@ -3,7 +3,7 @@
 from collections.abc import Awaitable, Callable, Sequence
 from typing import TYPE_CHECKING
 
-from squid_i18n import Text
+from squid_i18n import Text, TextLike
 from squid_ui.authoring.document import Document, DocumentLike
 from squid_ui.authoring.semantic import (
     Article,
@@ -21,7 +21,7 @@ from squid_ui.authoring.semantic import (
     Tone,
 )
 from squid_ui.boundary import Boundary
-from squid_ui.factories._inputs import ChildLike, TextValue, _children
+from squid_ui.factories._inputs import ChildLike, _children
 from squid_ui.interactions import OpenEvent
 from squid_ui.interactions.ownership import layout_owner
 from squid_ui.overflow import PageEvent, RoutedPage, page_owner
@@ -57,7 +57,7 @@ def themed[RenderTargetT = RenderTarget, ContextT = object](
 
 def section[RenderTargetT = RenderTarget, ContextT = object](
     *children: ChildLike[RenderTargetT, ContextT],
-    title: TextValue | Heading | None = None,
+    title: TextLike | Heading | None = None,
     accent: Accent = INHERIT,
     thumbnail: str | None = None,
     key: str | None = None,
@@ -101,7 +101,7 @@ def aside[RenderTargetT = RenderTarget, ContextT = object](
 
 
 def details[RenderTargetT = RenderTarget, ContextT = object](
-    label: TextValue,
+    label: TextLike,
     *children: ChildLike[RenderTargetT, ContextT],
     key: str,
     open: bool = False,
@@ -117,7 +117,7 @@ def details[RenderTargetT = RenderTarget, ContextT = object](
 def paginated[RenderTargetT = RenderTarget, ContextT = object](
     *children: ChildLike[RenderTargetT, ContextT],
     key: str,
-    title: TextValue | None = None,
+    title: TextLike | None = None,
     header: Sequence[LayoutNode[RenderTargetT, ContextT]] = (),
     footer: Sequence[LayoutNode[RenderTargetT, ContextT]] = (),
     page: int | InitialPage | RoutedPage = 0,

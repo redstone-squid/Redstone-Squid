@@ -4,9 +4,9 @@ import re
 from collections.abc import Iterable, Mapping
 from string.templatelib import Template
 
-from squid_ui.authoring.semantic import LayoutNode
+from squid_ui.authoring.semantic import LayoutNode, is_layout_node
 from squid_ui.content.text import Text, TextLike, source_text
-from squid_ui.factories import is_layout_node, paragraph
+from squid_ui.factories import paragraph
 from squid_ui.target_types import RenderTarget
 
 type ContentLike[RenderTargetT: RenderTarget = RenderTarget, ContextT = object] = (

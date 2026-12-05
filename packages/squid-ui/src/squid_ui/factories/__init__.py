@@ -17,20 +17,7 @@ Factories do not flatten a list argument: explicit unpacking keeps a stray dicti
 or generator from being silently treated as content.
 """
 
-from squid_ui.factories._inputs import (
-    ChildLike,
-    Conditional,
-    TextValue,
-)
-from squid_ui.factories._inputs import (
-    is_builtin_layout_node as is_builtin_layout_node,
-)
-from squid_ui.factories._inputs import (
-    is_layout_node as is_layout_node,
-)
-from squid_ui.factories._inputs import (
-    is_portable_node as is_portable_node,
-)
+from squid_ui.factories._inputs import ChildLike, Conditional
 from squid_ui.factories.collections import (
     bullet,
     bullets,
@@ -92,7 +79,6 @@ from squid_ui.factories.controls import (
 __all__ = [
     "ChildLike",
     "Conditional",
-    "TextValue",
     "action",
     "action_row",
     "actions",

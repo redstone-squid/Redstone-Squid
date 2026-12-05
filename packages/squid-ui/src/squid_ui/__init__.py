@@ -78,7 +78,6 @@ from squid_ui.errors import (
 from squid_ui.factories import (
     ChildLike,
     Conditional,
-    TextValue,
     action,
     action_row,
     actions,
@@ -232,7 +231,6 @@ __all__ = [
     "SubmitEvent",
     "Suspense",
     "TextLike",
-    "TextValue",
     "ToggleEvent",
     "Tone",
     "Unknown",

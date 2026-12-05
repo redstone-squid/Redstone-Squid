@@ -1,22 +1,13 @@
 """Validate shorthand children and collection entries for semantic factories."""
 
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Iterable, Mapping
 from string.templatelib import Template
-from types import UnionType
-from typing import Any, Literal, NoReturn, TypeAliasType, TypeIs, cast, get_args, get_origin
+from typing import Literal, NoReturn, cast
 
 from squid_i18n import Text
-from squid_ui.authoring.semantic import (
-    BuiltinLayoutNode,
-    LayoutNode,
-    Paragraph,
-    PortableNode,
-)
+from squid_ui.authoring.semantic import LayoutNode, Paragraph, is_layout_node
 from squid_ui.content.text import TextLike
-from squid_ui.target_types import Renderable, RenderTarget
-
-type TextValue = TextLike
-"""Author text: literal strings and t-strings, or explicitly formatted text."""
+from squid_ui.target_types import RenderTarget
 
 type Conditional[ItemT] = ItemT | Literal[False] | None
 """One value, or an omitted one.
@@ -40,55 +31,6 @@ the whole document `ComponentsV2Target`, and handing that to a classic target do
 type-check. See `docs/plans/squid-ui-redesign/spikes/73/` for the measurement that chose
 plain inference over an overload ladder, and for the one case it does not catch.
 """
-
-
-def _node_types(annotation: object) -> Iterator[type]:
-    """Flatten aliases and unions into concrete classes for runtime membership tests.
-
-    Parameterized containers have a runtime origin rather than being classes themselves;
-    follow that origin so generic layout nodes remain in the accepted vocabulary.
-    """
-    if isinstance(annotation, TypeAliasType):
-        yield from _node_types(annotation.__value__)
-    elif isinstance(annotation, UnionType):
-        for member in get_args(annotation):
-            yield from _node_types(member)
-    elif isinstance(annotation, type):
-        yield annotation
-    elif isinstance(origin := get_origin(annotation), type):
-        yield origin
-    elif isinstance(origin, TypeAliasType):
-        # A subscripted alias like `SemanticNode[RenderTargetT]`: its origin is the alias
-        # itself, so recurse into it the same way an unsubscripted alias is flattened.
-        yield from _node_types(origin)
-
-
-# Derived from the union rather than hand-listed, so a new node type is accepted the moment
-# it joins `BuiltinLayoutNode`.
-_BUILTIN_TYPES: tuple[type, ...] = tuple(_node_types(BuiltinLayoutNode))
-_PORTABLE_TYPES: tuple[type, ...] = tuple(_node_types(PortableNode))
-
-
-def is_layout_node(value: object) -> TypeIs[Renderable[Any, Any]]:
-    """Whether value inherits Renderable, including application-defined layout nodes.
-
-    Use is_builtin_layout_node when a traversal requires the framework's closed union.
-    """
-    return isinstance(value, Renderable)
-
-
-def is_builtin_layout_node(value: object) -> TypeIs[BuiltinLayoutNode]:
-    """Whether value belongs to the framework-defined layout vocabulary."""
-    return isinstance(value, _BUILTIN_TYPES)
-
-
-def is_portable_node(value: object) -> TypeIs[PortableNode[Any]]:
-    """True when `value` belongs to the closed portable vocabulary every planner answers for.
-
-    Distinguishes the portable union from the `Renderable` escape hatch: a Discord primitive
-    is a layout node but not a portable one.
-    """
-    return isinstance(value, _PORTABLE_TYPES)
 
 
 def _reject(value: object, origin: str, index: int) -> NoReturn:

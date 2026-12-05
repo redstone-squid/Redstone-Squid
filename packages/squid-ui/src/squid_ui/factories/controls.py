@@ -3,7 +3,7 @@
 from collections.abc import Awaitable, Callable, Mapping
 from typing import TYPE_CHECKING, Literal, cast
 
-from squid_i18n import Text
+from squid_i18n import Text, TextLike
 from squid_ui.authoring.semantic import (
     Action,
     ActionRow,
@@ -30,6 +30,7 @@ from squid_ui.authoring.semantic import (
 )
 from squid_ui.content.assets import FileInput, file
 from squid_ui.content.entity import ConversationType, EntityRef, EntityType
+from squid_ui.factories._inputs import Conditional, _collect
 from squid_ui.interactions import (
     ActionMode,
     BusySpec,
@@ -49,11 +50,9 @@ from squid_ui.planning.interaction_handlers import PickScalePoint
 if TYPE_CHECKING:
     from squid_ui.runtime.histories import History
 
-from squid_ui.factories._inputs import Conditional, TextValue, _collect
-
 
 def form_trigger[ContextT](
-    label: TextValue,
+    label: TextLike,
     spec: FormLike[ContextT],
     *,
     key: str,
@@ -79,7 +78,7 @@ def form_trigger[ContextT](
 
 
 def action[ContextT = object](
-    label: TextValue,
+    label: TextLike,
     on_trigger: PressHandler[ContextT],
     *,
     key: str,
@@ -111,13 +110,13 @@ def action[ContextT = object](
 
 
 def toggle[ContextT = object](
-    label: TextValue,
+    label: TextLike,
     *,
     key: str,
     on: bool = False,
     on_change: Callable[[ToggleEvent[ContextT]], Awaitable[None]],
-    on_label: TextValue | None = None,
-    off_label: TextValue | None = None,
+    on_label: TextLike | None = None,
+    off_label: TextLike | None = None,
     tone: Tone | Role = Tone.NEUTRAL,
     available: bool = True,
 ) -> Toggle[ContextT]:
@@ -132,10 +131,10 @@ def download(
     source: FileInput,
     *,
     key: str,
-    label: TextValue | None = None,
+    label: TextLike | None = None,
     filename: str | None = None,
     media_type: str | None = None,
-    description: TextValue | None = None,
+    description: TextLike | None = None,
     emphasis: Emphasis = Emphasis.NORMAL,
     spoiler: bool = False,
 ) -> Download:
@@ -156,14 +155,14 @@ def download(
     )
 
 
-def link(label: TextValue, url: str, *, key: str, emphasis: Emphasis = Emphasis.NORMAL) -> Link:
+def link(label: TextLike, url: str, *, key: str, emphasis: Emphasis = Emphasis.NORMAL) -> Link:
     """Show a link control such as “View documentation” that opens the URL."""
     label = Text(label)
     return Link(key, label, url, emphasis)
 
 
 def routed_action(
-    label: TextValue,
+    label: TextLike,
     route_id: str,
     *,
     key: str,
@@ -213,10 +212,10 @@ def actions[ContextT](
 
 
 def choice(
-    label: TextValue,
+    label: TextLike,
     *,
     key: str,
-    description: TextValue | None = None,
+    description: TextLike | None = None,
     available: bool = True,
     tone: Tone | Role = Tone.NEUTRAL,
 ) -> Choice:
@@ -226,7 +225,7 @@ def choice(
     return Choice(key, label, description, available, tone)
 
 
-def choice_row(*entries: Conditional[Choice], label: TextValue | None = None) -> ChoiceRow:
+def choice_row(*entries: Conditional[Choice], label: TextLike | None = None) -> ChoiceRow:
     """Choices that sit side by side in `choices`, like one row of seats named ``label``."""
     return ChoiceRow(_collect(entries, (Choice,), "sl.choice_row()"), None if label is None else Text(label))
 
@@ -265,9 +264,9 @@ def choices[ContextT = object](
 
 def entity_choice(
     ref: EntityRef,
-    label: TextValue,
+    label: TextLike,
     *,
-    description: TextValue | None = None,
+    description: TextLike | None = None,
     available: bool = True,
 ) -> EntityChoice:
     """One enumerated fallback for an entity picker."""
@@ -285,7 +284,7 @@ def entity_picker[ContextT = object](
     minimum: int = 1,
     maximum: int = 1,
     conversation_types: tuple[ConversationType, ...] = (),
-    placeholder: TextValue | None = None,
+    placeholder: TextLike | None = None,
     flexibility: Flexibility = Flexibility.NORMAL,
 ) -> EntityPicker[ContextT]:
     """Let readers choose an entity, such as a Discord channel, using the target's picker."""
@@ -309,7 +308,7 @@ def rating[ContextT = object](
     maximum: int = 5,
     value: int | None = None,
     on_change: Callable[[ScaleEvent[ContextT]], Awaitable[None]],
-    labels: Mapping[int, TextValue] | None = None,
+    labels: Mapping[int, TextLike] | None = None,
 ) -> Choices[ContextT]:
     """Build a single-select ordinal scale from 1 through maximum.
 
@@ -342,7 +341,7 @@ def routed_choices(
     *entries: Conditional[Choice],
     route_id: str,
     key: str,
-    placeholder: TextValue | None = None,
+    placeholder: TextLike | None = None,
     minimum: int = 1,
     maximum: int = 1,
     available: bool = True,
@@ -362,7 +361,7 @@ def routed_choices(
     )
 
 
-def nav_option(label: TextValue, *, key: str, available: bool = True) -> NavOption:
+def nav_option(label: TextLike, *, key: str, available: bool = True) -> NavOption:
     """One place `navigation` can go."""
     label = Text(label)
     return NavOption(key, label, available)

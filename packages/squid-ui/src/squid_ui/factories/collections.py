@@ -3,7 +3,7 @@
 from collections.abc import Awaitable, Callable, Iterable
 from string.templatelib import Template
 
-from squid_i18n import Text
+from squid_i18n import Text, TextLike
 from squid_ui.authoring.adaptations import Importance
 from squid_ui.authoring.semantic import (
     Column,
@@ -25,8 +25,7 @@ from squid_ui.authoring.semantic import (
     TableRow,
 )
 from squid_ui.content.assets import FileInput
-from squid_ui.content.text import TextLike
-from squid_ui.factories._inputs import ChildLike, Conditional, TextValue, _children, _collect
+from squid_ui.factories._inputs import ChildLike, Conditional, _children, _collect
 from squid_ui.factories.content import media_item
 from squid_ui.interactions import OpenEvent
 from squid_ui.interactions.ownership import layout_owner
@@ -36,7 +35,7 @@ from squid_ui.target_types import RenderTarget
 
 
 def item[RenderTargetT = RenderTarget, ContextT = object](
-    label: TextValue, *children: ChildLike[RenderTargetT, ContextT], key: str, summary: TextValue | None = None
+    label: TextLike, *children: ChildLike[RenderTargetT, ContextT], key: str, summary: TextLike | None = None
 ) -> Item[RenderTargetT, ContextT]:
     """Give a browseable entry a label and a body, such as a build name and its details."""
     summary = None if summary is None else Text(summary)
@@ -65,12 +64,12 @@ def items[RenderTargetT = RenderTarget, ContextT = object](
 
 
 def field(
-    label: TextValue,
-    value: TextValue,
+    label: TextLike,
+    value: TextLike,
     *,
     key: str = "",
     importance: Importance = Importance.NORMAL,
-    fallbacks: Iterable[TextValue] = (),
+    fallbacks: Iterable[TextLike] = (),
 ) -> Field:
     """Show a labelled fact such as “Width: 4 blocks”. Fallbacks give shorter values."""
     label = Text(label)
@@ -84,7 +83,7 @@ def fields(*entries: Conditional[Field]) -> Fields:
     return Fields(_collect(entries, (Field,), "sl.fields()"))
 
 
-def bullet(content: TextValue, *, key: str = "", importance: Importance = Importance.NORMAL) -> ListItem:
+def bullet(content: TextLike, *, key: str = "", importance: Importance = Importance.NORMAL) -> ListItem:
     """One entry of a `bullets` list."""
     content = Text(content)
     return ListItem(key, content, importance)
@@ -119,7 +118,7 @@ def bullets(
     )
 
 
-def column(heading: TextValue, *, key: str = "") -> Column:
+def column(heading: TextLike, *, key: str = "") -> Column:
     """One column of a `table`."""
     heading = Text(heading)
     return Column(key, heading)
@@ -134,7 +133,7 @@ def columns(*entries: Conditional[Column]) -> Columns:
     return Columns(collected)
 
 
-def table_row(*cells: TextValue, key: str = "") -> TableRow:
+def table_row(*cells: TextLike, key: str = "") -> TableRow:
     """One row of a `table`; cells are positional, in column order."""
     cells = tuple(Text(value) for value in cells)
     return TableRow(key, tuple(cells))
@@ -162,7 +161,7 @@ def media(
     key: str,
     filename: str | None = None,
     media_type: str | None = None,
-    description: TextValue | None = None,
+    description: TextLike | None = None,
     spoiler: bool = False,
     display: MediaDisplay = MediaDisplay.AUTO,
     flexibility: Flexibility = Flexibility.NORMAL,
