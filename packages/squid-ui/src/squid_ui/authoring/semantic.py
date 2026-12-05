@@ -264,9 +264,17 @@ class Paragraph(Adaptable[RenderTarget]):
 
 @dataclass(frozen=True, slots=True)
 class ListItem:
+    """One list entry.
+
+    ``fallbacks`` are shorter forms of ``content``, tried in order under budget pressure.
+    The largest entry steps down first. A spilling list hides whole entries only after
+    every ladder is exhausted, lowest ``importance`` first.
+    """
+
     key: str
     content: TextLike
     importance: Importance = Importance.NORMAL
+    fallbacks: tuple[TextLike, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

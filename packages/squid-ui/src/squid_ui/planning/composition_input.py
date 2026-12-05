@@ -62,6 +62,8 @@ class InputPreparation:
                     return replace(node, node=self.visit(node.node))
                 if isinstance(node, sem.List) and node.page_size is not None:
                     self.combinations *= max(1, (len(node.items) + node.page_size - 1) // node.page_size)
+                if isinstance(node, sem.List) and (steps := sum(len(item.fallbacks) for item in node.items)):
+                    self.combinations = max(self.combinations, len(node.items) + steps)
                 return node
             case sem.Choices(rows=rows) if rows:
                 self.combinations = max(self.combinations, len(node.choices))

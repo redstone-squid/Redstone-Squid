@@ -67,10 +67,7 @@ def field(
     fallbacks: Iterable[TextLike] = (),
 ) -> Field:
     """Show a labelled fact such as “Width: 4 blocks”. Fallbacks give shorter values."""
-    label = Text(label)
-    value = Text(value)
-    fallbacks = tuple(Text(value) for value in fallbacks)
-    return Field(key, label, value, importance, tuple(fallbacks))
+    return Field(key, Text(label), Text(value), importance, tuple(Text(fallback) for fallback in fallbacks))
 
 
 def fields(*entries: Conditional[Field]) -> Fields:
@@ -78,10 +75,15 @@ def fields(*entries: Conditional[Field]) -> Fields:
     return Fields(_collect(entries, (Field,), "sl.fields()"))
 
 
-def bullet(content: TextLike, *, key: str = "", importance: Importance = Importance.NORMAL) -> ListItem:
-    """One entry of a `bullets` list."""
-    content = Text(content)
-    return ListItem(key, content, importance)
+def bullet(
+    content: TextLike,
+    *,
+    key: str = "",
+    importance: Importance = Importance.NORMAL,
+    fallbacks: Iterable[TextLike] = (),
+) -> ListItem:
+    """One entry of a `bullets` list. Fallbacks give shorter forms of the entry."""
+    return ListItem(key, Text(content), importance, tuple(Text(fallback) for fallback in fallbacks))
 
 
 def bullets(

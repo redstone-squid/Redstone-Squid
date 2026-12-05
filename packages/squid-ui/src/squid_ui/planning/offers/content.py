@@ -258,7 +258,7 @@ def _fixed_group_offers[RenderTargetT, ContextT](
     value: sem.List,
     items: tuple[ReferencedText, ...],
     complete: RealizationOffer[RenderTargetT, ContextT, Realization],
-) -> Offers[RenderTargetT, ContextT]:
+) -> tuple[RealizationOffer[RenderTargetT, ContextT, Realization], ...]:
     """Offer a fixed group whole, then with shorter items, then split when the list allows it.
 
     Shorter items need a `Truncated` ancestor. Each step cuts every long item to three
@@ -283,7 +283,7 @@ def _fixed_group_offers[RenderTargetT, ContextT](
                     key=f"shorten-{budget}",
                     payload=payload,
                     fragments=fragments,
-                    preference=total - sum(_length(item) for item in shortened),
+                    preference=complete.preference + total - sum(_length(item) for item in shortened),
                     effects=(*complete.effects, *occurrence.scope_effects(effects)),
                 )
             )
@@ -296,7 +296,7 @@ def _fixed_group_offers[RenderTargetT, ContextT](
                 key="split",
                 payload=payload,
                 fragments=fragments,
-                preference=total + 1,
+                preference=complete.preference + total + 1,
                 region=replace(
                     complete.region,
                     chrome=pagination_chrome(
@@ -314,6 +314,7 @@ def _list_offers[RenderTargetT, ContextT](
 ) -> Offers[RenderTargetT, ContextT]:
     occurrence = scope.occurrence
     context = scope.context
+    fixed = value.group_size is not None
     items = tuple(
         ReferencedText(
             ref,
@@ -325,7 +326,7 @@ def _list_offers[RenderTargetT, ContextT](
             zip(occurrence.graph.children.get(occurrence.reference, ()), value.items, strict=True)
         )
     )
-    payload, fragments, required = _list_sequence(scope, value, items, fixed=value.group_size is not None)
+    payload, fragments, required = _list_sequence(scope, value, items, fixed=fixed)
     contract = RegionContract(
         value.key,
         pagination_chrome(occurrence, scope.context, scope.policy.disabled_controls),
@@ -340,28 +341,41 @@ def _list_offers[RenderTargetT, ContextT](
         fragments=fragments,
         region=None if value.flows else contract,
     )
-    if value.group_size is not None and items:
-        return _fixed_group_offers(scope, value, items, complete)
-    per = value.group_size or value.page_size
-    if value.group_size is not None or not scope.spill or not value.items:
-        return (complete,)
-    originals = tuple(
-        ReferencedText(
-            ref,
-            resolve_text(item.content, context.localization).nodes,
-            (f"{index + 1}. " if value.ordered else "• ") if value.markers else "",
-            ordinal=index + 1,
+    # Like field fallbacks, item fallbacks need no permission: the author wrote them.
+    stepped = [complete]
+    levels = [0] * len(items)
+    while eligible := [index for index, item in enumerate(value.items) if levels[index] < len(item.fallbacks)]:
+        context.work.consume(len(items))
+        largest = max(eligible, key=lambda index: (_length(items[index]), -index))
+        nodes = resolve_text(value.items[largest].fallbacks[levels[largest]], context.localization).nodes
+        levels[largest] += 1
+        items = (*items[:largest], replace(items[largest], nodes=nodes), *items[largest + 1 :])
+        payload, fragments, required = _list_sequence(scope, value, items, fixed=fixed)
+        stepped.append(
+            replace(
+                complete,
+                key=f"fallback-{len(stepped)}",
+                payload=payload,
+                fragments=fragments,
+                region=None if value.flows else replace(contract, required_ends=required),
+                preference=len(stepped),
+                effects=occurrence.scope_effects(
+                    tuple(Replacement(item.reference) for index, item in enumerate(items) if levels[index])
+                ),
+            )
         )
-        for index, (ref, item) in enumerate(
-            zip(occurrence.graph.children[occurrence.reference], value.items, strict=True)
-        )
-    )
-    order = sorted(range(len(originals)), key=lambda index: (value.items[index].importance, -index))
-    spilled_lists = [complete]
-    for count in range(1, len(originals) + 1):
-        context.work.consume(len(originals))
+    full = stepped[-1]
+    if fixed and items:
+        return (*stepped[:-1], *_fixed_group_offers(scope, value, items, full))
+    if fixed or not scope.spill or not items:
+        return tuple(stepped)
+    per = value.page_size
+    order = sorted(range(len(items)), key=lambda index: (value.items[index].importance, -index))
+    spilled_lists = stepped
+    for count in range(1, len(items) + 1):
+        context.work.consume(len(items))
         omitted = set(order[:count])
-        retained = tuple(item for index, item in enumerate(originals) if index not in omitted)
+        retained = tuple(item for index, item in enumerate(items) if index not in omitted)
         shortened_sequence = replace(
             payload,
             items=retained,
@@ -369,12 +383,16 @@ def _list_offers[RenderTargetT, ContextT](
         )
         spilled_lists.append(
             replace(
-                complete,
+                full,
                 key=f"spill-{count}",
                 payload=shortened_sequence,
-                preference=count,
+                preference=full.preference + count,
                 effects=occurrence.scope_effects(
-                    tuple(Omission(item.reference) for index, item in enumerate(originals) if index in omitted)
+                    tuple(
+                        Omission(item.reference) if index in omitted else Replacement(item.reference)
+                        for index, item in enumerate(items)
+                        if index in omitted or levels[index]
+                    )
                 ),
                 fragments=FragmentContract(
                     tuple(frozenset({item.reference}) for item in retained),
@@ -395,7 +413,7 @@ def _list_offers[RenderTargetT, ContextT](
             spilled_lists[-1],
             key="spill-empty",
             payload=replace(payload, items=(), notice=()),
-            preference=len(originals) + 1,
+            preference=full.preference + len(items) + 1,
         )
     )
     return tuple(spilled_lists)
