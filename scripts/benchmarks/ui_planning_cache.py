@@ -22,7 +22,7 @@ class Receiver:
 
 def run(scenario: str, enabled: bool, count: int = 60) -> tuple[float, int, int, int]:
     session = PresentationState()
-    snapshot = ExactPlanCache[discord_scene.ComponentsV2](enabled=enabled)
+    snapshot = ExactPlanCache[discord_scene.ComponentsV2](reuse=enabled)
     paragraphs = tuple(sl.paragraph(f"Item {index}", key=str(index)) for index in range(12))
     handler = Receiver(0).handle
     samples: list[float] = []
@@ -37,7 +37,7 @@ def run(scenario: str, enabled: bool, count: int = 60) -> tuple[float, int, int,
     for index in range(count + 1):
         if scenario == "cold-start":
             session = PresentationState()
-            snapshot = ExactPlanCache[discord_scene.ComponentsV2](enabled=enabled)
+            snapshot = ExactPlanCache[discord_scene.ComponentsV2](reuse=enabled)
         if scenario in ("callbacks", "leaf-edit"):
             children = paragraphs
             if scenario == "leaf-edit":

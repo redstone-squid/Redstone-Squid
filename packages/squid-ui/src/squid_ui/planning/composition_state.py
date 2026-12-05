@@ -352,5 +352,5 @@ class RetainedComposition[BodyT: scene.Body = Any, RenderTargetT = Any, AdapterT
                 scene_fingerprint=sha256(scene.Codec.dumps(output).encode()).hexdigest(),
             ),
             metrics=metrics,
-            session_updates=tuple(updates) if request.session is not None or request.composition is None else (),
+            session_updates=tuple(updates) if request.session is not None or request.mounted else (),
         )

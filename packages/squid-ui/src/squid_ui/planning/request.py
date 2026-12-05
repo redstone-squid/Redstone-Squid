@@ -3,7 +3,7 @@
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from types import MappingProxyType
-from typing import TYPE_CHECKING, Any, Protocol, TypedDict, override
+from typing import Any, TypedDict, override
 
 from squid_ui import scene
 from squid_ui.chrome import DEFAULT_CHROME, Chrome
@@ -11,17 +11,12 @@ from squid_ui.content.text import NEUTRAL, Localization
 from squid_ui.pages import PagePosition
 from squid_ui.palette import DEFAULT_PALETTE, Palette
 from squid_ui.planning.allocation_policy import RegionPolicy
-from squid_ui.planning.composition import CertificateScope, OccurrenceId
+from squid_ui.planning.composition import CertificateScope, OccurrenceId, TargetRules
 from squid_ui.planning.identity import FingerprintCache
 from squid_ui.planning.pagination.navigation import PlannedNav
 from squid_ui.planning.resources import EMPTY_COST, ResourceCost
 from squid_ui.planning.target import PlanningTarget
 from squid_ui.presentation_state import PresentationState
-
-if TYPE_CHECKING:
-    from squid_ui.authoring.semantic import DocumentLike
-    from squid_ui.planning.result import PlanResult
-
 
 DEFAULT_SEARCH_BUDGET = 512
 
@@ -55,12 +50,40 @@ class CompositionOptions:
             raise ValueError(message)
 
 
-class CompositionPlanner[RenderTargetT, BodyT: scene.Body](Protocol):
-    """A custom planner that prepares frontend bindings for every page it returns."""
+@dataclass(frozen=True, slots=True)
+class FixedComposition[RenderTargetT, BodyT: scene.Body]:
+    """Build explicit choices with custom rules, under the same checks as built-in composition.
 
-    def plan[AdapterT](
-        self, rendered: DocumentLike[RenderTargetT], request: PlanRequest[BodyT, RenderTargetT, AdapterT]
-    ) -> PlanResult[BodyT]: ...
+    Rules must measure the selected tree, prepare immutable output, and validate
+    construction independently. Reservations and platform capacities remain mandatory.
+    The authored input reaches the rules as written: target input preparation belongs
+    to a dialect's own rules.
+    """
+
+    rules: TargetRules[RenderTargetT, object, Any, Any, BodyT, Any]
+    selections: Mapping[OccurrenceId, str] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "selections", MappingProxyType(dict(self.selections)))
+
+
+@dataclass(frozen=True, slots=True)
+class AutomaticComposition[RenderTargetT, BodyT: scene.Body]:
+    """Search custom rules with the built-in allocation search and page selection."""
+
+    rules: TargetRules[RenderTargetT, object, Any, Any, BodyT, Any]
+    options: CompositionOptions = CompositionOptions(automatic=True)
+
+    def __post_init__(self) -> None:
+        if not self.options.automatic:
+            message = "AutomaticComposition requires automatic options"
+            raise ValueError(message)
+
+
+type Composition[RenderTargetT, BodyT: scene.Body] = (
+    CompositionOptions | FixedComposition[RenderTargetT, BodyT] | AutomaticComposition[RenderTargetT, BodyT]
+)
+"""Explicit composition: options for the target's own rules, or custom rules with their options."""
 
 
 class Identity:
@@ -129,7 +152,9 @@ class PlanRequest[BodyT: scene.Body, RenderTargetT, AdapterT]:
     positions: Mapping[str, PagePosition] | None = None
     nav: PlannedNav | None = None
     session: PresentationState | None = None
-    composition: CompositionOptions | CompositionPlanner[RenderTargetT, BodyT] | None = None
+    composition: Composition[RenderTargetT, BodyT] | None = None
+    mount: bool | None = None
+    """Whether to plan a mounted view; None means mounted exactly when `composition` is None."""
     search_budget: int = DEFAULT_SEARCH_BUDGET
     inspect_layout: bool = False
     certificate_scope: CertificateScope = CertificateScope.FAMILY
@@ -137,12 +162,30 @@ class PlanRequest[BodyT: scene.Body, RenderTargetT, AdapterT]:
     presentation: PresentationState = field(init=False, compare=False, repr=False)
     """`session`, or the empty state standing in for it -- resolved once, so that a request
     without a session still has one stable presentation identity for exact replay."""
+    mounted: bool = field(init=False, compare=False, repr=False)
+    """`mount` resolved. A mounted view gets the dialect's default navigation, always publishes
+    session updates, and adapts its forms to fit; a one-off composition does none of these."""
 
     def __post_init__(self) -> None:
         if self.search_budget < 1:
             message = "planner search budget must be positive"
             raise ValueError(message)
         object.__setattr__(self, "presentation", self.session if self.session is not None else PresentationState())
+        object.__setattr__(self, "mounted", self.composition is None if self.mount is None else self.mount)
+
+    @property
+    def navigation(self) -> PlannedNav | None:
+        """The requested navigation, or a mounted view's dialect default."""
+        if self.nav is None and self.mounted:
+            return self.target.dialect.navigation
+        return self.nav
+
+    @property
+    def custom_rules(self) -> TargetRules[RenderTargetT, object, Any, Any, BodyT, Any] | None:
+        """Rules supplied in place of the target's own, if any."""
+        if isinstance(self.composition, FixedComposition | AutomaticComposition):
+            return self.composition.rules
+        return None
 
     def allocation_key(self) -> tuple[object, ...]:
         """Capture the environment shared by exact replay and allocation reuse."""
@@ -156,7 +199,8 @@ class PlanRequest[BodyT: scene.Body, RenderTargetT, AdapterT]:
             self.preserve_content,
             Identity(self.nav),
             getattr(self.nav, "version", 0),
-            self.composition is None,
+            self.mounted,
+            Identity(self.custom_rules),
             self.search_budget,
             self.inspect_layout,
             self.certificate_scope,
@@ -175,4 +219,12 @@ class PlanRequest[BodyT: scene.Body, RenderTargetT, AdapterT]:
         )
 
 
-__all__ = ["Identity", "PlanOptions", "PlanRequest", "StaticPlanOptions"]
+__all__ = [
+    "AutomaticComposition",
+    "Composition",
+    "FixedComposition",
+    "Identity",
+    "PlanOptions",
+    "PlanRequest",
+    "StaticPlanOptions",
+]

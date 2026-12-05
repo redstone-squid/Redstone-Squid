@@ -9,8 +9,7 @@ from squid_ui.ext.discord.planning.composition_v2 import V2CompositionRules
 from squid_ui.ext.discord.planning.input import ClassicInput, V2Input
 from squid_ui.ext.discord.target_types import ClassicTarget, ComponentsV2Target, DiscordAdapter
 from squid_ui.planning.pagination.navigation import PlannedNav
-from squid_ui.planning.planner import RuleComposition
-from squid_ui.planning.target import AdapterProfile, InputPolicy, Target, TargetComposition
+from squid_ui.planning.target import AdapterProfile, InputPolicy, Target
 from squid_ui.target_types import Capability
 
 
@@ -45,10 +44,8 @@ class ClassicDialect:
     def input_policy(self, limits: ClassicLimits) -> InputPolicy:
         return InputPolicy(max(limits.content, limits.embeds.description), native=ClassicInput)
 
-    def composer[R](
-        self, document: DocumentLike[R], limits: ClassicLimits
-    ) -> TargetComposition[R, scene.ClassicMessage]:
-        return RuleComposition(ClassicCompositionRules[R, object](limits))
+    def rules[R](self, document: DocumentLike[R], limits: ClassicLimits) -> ClassicCompositionRules[R, object]:
+        return ClassicCompositionRules[R, object](limits)
 
 
 CLASSIC_DIALECT = ClassicDialect()
@@ -86,8 +83,8 @@ class V2Dialect:
     def input_policy(self, limits: V2Limits) -> InputPolicy:
         return InputPolicy(limits.total_text, character_axis=True, native=V2Input)
 
-    def composer[R](self, document: DocumentLike[R], limits: V2Limits) -> TargetComposition[R, scene.ComponentsV2]:
-        return RuleComposition(V2CompositionRules[R, object](limits))
+    def rules[R](self, document: DocumentLike[R], limits: V2Limits) -> V2CompositionRules[R, object]:
+        return V2CompositionRules[R, object](limits)
 
 
 V2_DIALECT = V2Dialect()

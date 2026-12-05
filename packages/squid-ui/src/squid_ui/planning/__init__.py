@@ -24,8 +24,13 @@ from squid_ui.planning.composition_search import (
     CompositionSearchExhaustedError,
     CompositionUnsupportedError,
 )
-from squid_ui.planning.planner import AutomaticComposition, CompositionRejectedError, FixedComposition, plan
-from squid_ui.planning.request import DEFAULT_SEARCH_BUDGET, CompositionOptions
+from squid_ui.planning.planner import CompositionRejectedError, plan
+from squid_ui.planning.request import (
+    DEFAULT_SEARCH_BUDGET,
+    AutomaticComposition,
+    CompositionOptions,
+    FixedComposition,
+)
 from squid_ui.planning.resources import ResourceCost
 from squid_ui.planning.result import (
     PlanEvent,

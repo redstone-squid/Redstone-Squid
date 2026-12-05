@@ -33,12 +33,15 @@ class ExactPlanCache[BodyT: scene.Body = Any]:
     """Coordinate exact reuse without confusing computed output with delivered output.
 
     A failed delivery may reuse the candidate computation, but only commit advances
-    the displayed generation. Disabling reuse supplies a cold reference path while
-    retaining the same presentation history and lifecycle behavior.
+    the displayed generation.
+
+    `reuse=False` plans every render cold, as a reference path with the same staging
+    and commit lifecycle: no exact replay, no retained-allocation reuse, no partition
+    hints, and no fingerprint memo.
     """
 
-    def __init__(self, *, enabled: bool = True) -> None:
-        self.enabled = enabled
+    def __init__(self, *, reuse: bool = True) -> None:
+        self.reuse = reuse
         self._hits = self._misses = 0
         self._last_miss: str | None = None
         self.fingerprints = FingerprintCache()
@@ -51,8 +54,8 @@ class ExactPlanCache[BodyT: scene.Body = Any]:
 
     def replay(self, source: object, environment: object, session: PresentationState) -> PlanResult[BodyT] | None:
         self._misses += 1
-        self._last_miss = "disabled" if not self.enabled else "source"
-        if not self.enabled:
+        self._last_miss = "disabled" if not self.reuse else "source"
+        if not self.reuse:
             return None
         for generation in (self._pending, self._committed):
             if generation is None or generation.source is not source:

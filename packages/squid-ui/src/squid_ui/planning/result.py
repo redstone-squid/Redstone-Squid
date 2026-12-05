@@ -168,7 +168,7 @@ def prepare_bindings[BodyT: Body, RenderTargetT, AdapterT](
                     binding.spec,
                     target=request.target,
                     localization=request.localization,
-                    strict=request.strict or request.composition is not None,
+                    strict=request.strict or not request.mounted,
                 )
                 for key, binding in forms.items()
             },

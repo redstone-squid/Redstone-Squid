@@ -2,10 +2,10 @@
 
 import logging
 from collections.abc import Mapping
-from dataclasses import dataclass, field, replace
+from dataclasses import replace
 from hashlib import sha256
 from types import MappingProxyType
-from typing import Any, override
+from typing import Any
 
 from squid_ui import scene
 from squid_ui.authoring.semantic import Document, DocumentLike, Group
@@ -41,7 +41,14 @@ from squid_ui.planning.composition_state import RetainedComposition
 from squid_ui.planning.contextual import ContextualResolution
 from squid_ui.planning.identity import has_contextual, requires_live_preparation, stable_fingerprint
 from squid_ui.planning.pagination.navigation import PlannedNav
-from squid_ui.planning.request import DEFAULT_SEARCH_BUDGET, CompositionOptions, CompositionPlanner, PlanRequest
+from squid_ui.planning.request import (
+    DEFAULT_SEARCH_BUDGET,
+    AutomaticComposition,
+    Composition,
+    CompositionOptions,
+    FixedComposition,
+    PlanRequest,
+)
 from squid_ui.planning.resources import EMPTY_COST, ResourceCost
 from squid_ui.planning.result import (
     PlanEvent,
@@ -52,7 +59,7 @@ from squid_ui.planning.result import (
     prepare_bindings,
 )
 from squid_ui.planning.semantic_index import UnsupportedSemanticError, semantic_graph
-from squid_ui.planning.target import PlanningTarget, TargetComposition
+from squid_ui.planning.target import PlanningTarget
 from squid_ui.presentation_state import PresentationState
 
 
@@ -70,7 +77,7 @@ def plan[RenderTargetT, AdapterT, BodyT: scene.Body](
     session: PresentationState | None = None,
     cache: PartitionHintCache | None = None,
     snapshot: ExactPlanCache[BodyT] | None = None,
-    composition: CompositionOptions | CompositionPlanner[RenderTargetT, BodyT] | None = None,
+    composition: Composition[RenderTargetT, BodyT] | None = None,
     search_budget: int = DEFAULT_SEARCH_BUDGET,
     inspect_layout: bool = False,
 ) -> PlanResult[BodyT]:
@@ -120,10 +127,32 @@ def plan_request[RenderTargetT, AdapterT, BodyT: scene.Body](
     cache: PartitionHintCache | None = None,
     snapshot: ExactPlanCache[BodyT] | None = None,
 ) -> PlanResult[BodyT]:
-    """Compile an existing request and select callbacks for the adapter's frontend."""
-    if request.composition is None or isinstance(request.composition, CompositionOptions):
-        return plan_composition(rendered, request, request.composition, cache=cache, snapshot=snapshot)
-    return request.composition.plan(rendered, request)
+    """Plan one request: exact replay, retained-allocation reuse, or composition.
+
+    `snapshot` replays and stages one owner's exact result. A cold snapshot replays
+    nothing and also disables allocation reuse and partition hints, giving a reference
+    path with the same staging lifecycle.
+    """
+    reuse = snapshot is None or snapshot.reuse
+    if snapshot is not None:
+        request = replace(request, fingerprints=snapshot.fingerprints if reuse else None)
+        # Dynamic inputs are never staged, so exact replay needs no tree traversal.
+        exact = snapshot.replay(rendered, request.exact_key(), request.presentation)
+        if exact is not None:
+            return exact
+    # Route and extension factories can change output behind stable identity.
+    if requires_live_preparation(rendered):
+        cache = None
+        snapshot = None
+    document, rules, options = _prepare(rendered, request)
+    retained = request.presentation.retained_composition
+    if reuse and options.automatic and retained is not None and retained.matches(document, request, options):
+        result = retained.reuse(document, request, options)
+    else:
+        result = _plan(document, request, rules, options, cache if reuse and options.automatic else None)
+    if snapshot is not None:
+        snapshot.stage(rendered, request.exact_key(), request.presentation, result)
+    return result
 
 
 _logger = logging.getLogger(__name__)
@@ -137,41 +166,58 @@ class CompositionRejectedError(LayoutError):
         super().__init__(f"explicit composition rejected: {violations!r}")
 
 
-@dataclass(frozen=True, slots=True)
-class ResolvedComposition:
-    """The automatic or fixed execution inputs after defaults are resolved."""
+def _prepare[RenderTargetT, AdapterT, BodyT: scene.Body](
+    rendered: DocumentLike[RenderTargetT], request: PlanRequest[BodyT, RenderTargetT, AdapterT]
+) -> tuple[Document[RenderTargetT], TargetRules[RenderTargetT, object, Any, Any, BodyT, Any], CompositionOptions]:
+    """Resolve the rules and options for a request.
 
-    automatic: bool
-    work_limit: int
-    navigation: PlannedNav | None
-    mounted: bool
-
-    @classmethod
-    def for_options[BodyT: scene.Body, RenderTargetT, AdapterT](
-        cls,
-        request: PlanRequest[BodyT, RenderTargetT, AdapterT],
-        options: CompositionOptions | None,
-    ) -> ResolvedComposition:
-        automatic = options is not None and options.automatic
-        navigation = request.nav
-        if navigation is None and request.composition is None:
-            navigation = request.target.dialect.navigation
-        mounted = (
-            request.composition is None
-            or request.session is not None
-            or navigation is not None
-            or request.positions is not None
+    Only the target's own rules under automatic composition prepare the authored input
+    first: that preparation is the dialect's vocabulary policy, so custom rules and
+    fixed choices see the document as written. A default request derives its search
+    allowance from the prepared input.
+    """
+    document = Document.of(rendered)
+    composition = request.composition
+    if isinstance(composition, FixedComposition):
+        return document, composition.rules, CompositionOptions(composition.selections, work_limit=request.search_budget)
+    if isinstance(composition, AutomaticComposition):
+        return document, composition.rules, composition.options
+    effective = request.target.reserve(request.reservation)
+    if composition is not None and not composition.automatic:
+        return document, effective.dialect.rules(document, effective.limits), composition
+    prepared = prepare_composition(document, request)
+    if prepared.limitation is not None:
+        identity = OccurrenceId(("root",))
+        raise CompositionUnsupportedError(
+            SearchDiagnostics(
+                SearchCompletion.UNSUPPORTED,
+                optimal=False,
+                work_used=0,
+                work_limit=composition.work_limit if composition is not None else request.search_budget,
+                violations=(UnsupportedCapability(identity, prepared.limitation),),
+                unsupported=(identity,),
+            )
         )
-        work_limit = options.work_limit if options is not None else request.search_budget
-        return cls(automatic, work_limit, navigation, mounted)
+    document = prepared.document
+    options = composition or CompositionOptions(
+        automatic=True,
+        work_limit=(
+            max(CompositionOptions().work_limit, min(2_000_000, prepared.combinations * 200))
+            if request.search_budget == DEFAULT_SEARCH_BUDGET
+            else request.search_budget
+        ),
+    )
+    return document, effective.dialect.rules(document, effective.limits), options
 
 
 def _context[BodyT: scene.Body, RenderTargetT, AdapterT](
     request: PlanRequest[BodyT, RenderTargetT, AdapterT],
-    resolved: ResolvedComposition,
+    options: CompositionOptions,
     work: WorkBudget,
+    assets: tuple[Asset, ...],
 ) -> PlanningContext:
     effective = request.target.reserve(request.reservation)
+    navigation = request.navigation
     return PlanningContext(
         work,
         request.localization,
@@ -180,92 +226,81 @@ def _context[BodyT: scene.Body, RenderTargetT, AdapterT](
         request.target.capabilities,
         effective.capacities,
         request.chrome,
-        resolved.navigation,
-        resolved.mounted,
+        navigation,
+        # Presentation inputs make even a one-off composition behave like a mounted view.
+        request.mounted or request.session is not None or navigation is not None or request.positions is not None,
+        assets,
         escape_text=request.target.adapter.escape_text,
         presentation=request.presentation,
         extensions=request.target.extensions,
         limits=effective.limits,
         inspect_layout=request.inspect_layout,
         certificate_scope=request.certificate_scope,
+        page_overrides=options.pages,
         positions=request.positions or {},
         preserve_content=request.preserve_content,
     )
 
 
 def _plan[RenderTargetT, AdapterT, BodyT: scene.Body, PayloadT, ResourceT, PreparationT](
-    rendered: DocumentLike[RenderTargetT],
+    document: Document[RenderTargetT],
     request: PlanRequest[BodyT, RenderTargetT, AdapterT],
     rules: TargetRules[RenderTargetT, object, PayloadT, ResourceT, BodyT, PreparationT],
-    selections: Mapping[OccurrenceId, str],
-    options: CompositionOptions | None = None,
+    options: CompositionOptions,
     cache: PartitionHintCache | None = None,
 ) -> PlanResult[BodyT]:
-    resolved = ResolvedComposition.for_options(request, options)
-    if has_contextual(rendered):
-        source = Document.of(rendered)
+    if has_contextual(document):
         resolver = ContextualResolution[RenderTargetT, BodyT](
-            source, work_limit=resolved.work_limit, localization=request.localization
+            document, work_limit=options.work_limit, localization=request.localization
         )
-        current_options = options or CompositionOptions(automatic=True, work_limit=resolved.work_limit)
-        resolved = ResolvedComposition.for_options(request, current_options)
 
         def attempt(
-            document: Document[RenderTargetT],
+            rewritten: Document[RenderTargetT],
             pages: Mapping[OccurrenceId, int],
             budget: WorkBudget,
             scope: CertificateScope,
         ) -> PlanResult[BodyT]:
             return _plan_once(
-                document,
+                rewritten,
                 replace(request, inspect_layout=True, certificate_scope=scope),
                 rules,
-                selections,
-                replace(current_options, pages=pages, excluded=(*current_options.excluded, *resolver.excluded)),
+                replace(options, pages=pages, excluded=(*options.excluded, *resolver.excluded)),
                 None,
-                resolved=resolved,
                 work=budget,
             )
 
         def replan(pages: Mapping[OccurrenceId, int]) -> PlanResult[BodyT]:
-            return _plan(source, request, rules, selections, replace(current_options, pages=pages), None)
+            return _plan(document, request, rules, replace(options, pages=pages))
 
-        return resolver.solve(attempt, pages=current_options.pages, replan=replan, scope=request.certificate_scope)
-    work = WorkBudget(resolved.work_limit)
+        return resolver.solve(attempt, pages=options.pages, replan=replan, scope=request.certificate_scope)
+    work = WorkBudget(options.work_limit)
     try:
-        return _plan_once(rendered, request, rules, selections, options, cache, resolved=resolved, work=work)
+        return _plan_once(document, request, rules, options, cache, work=work)
     except CompositionInfeasibleError as error:
         if request.certificate_scope is CertificateScope.VIEW or error.diagnostics.unavoidable_overflow:
             raise
         return _plan_once(
-            rendered,
+            document,
             replace(request, certificate_scope=CertificateScope.VIEW, inspect_layout=True),
             rules,
-            selections,
             options,
             None,
-            resolved=resolved,
             work=work,
         )
 
 
 def _plan_once[RenderTargetT, AdapterT, BodyT: scene.Body, PayloadT, ResourceT, PreparationT](
-    rendered: DocumentLike[RenderTargetT],
+    document: Document[RenderTargetT],
     request: PlanRequest[BodyT, RenderTargetT, AdapterT],
     rules: TargetRules[RenderTargetT, object, PayloadT, ResourceT, BodyT, PreparationT],
-    selections: Mapping[OccurrenceId, str],
-    options: CompositionOptions | None,
+    options: CompositionOptions,
     cache: PartitionHintCache | None,
     *,
-    resolved: ResolvedComposition,
     work: WorkBudget,
 ) -> PlanResult[BodyT]:
-    automatic = resolved.automatic
-    context = _context(request, resolved, work)
-    if options is not None:
-        context = replace(context, page_overrides=options.pages)
-    document = Document.of(rendered)
-    context = replace(context, assets=document.assets)
+    automatic = options.automatic
+    selections = options.selections
+    context = _context(request, options, work, document.assets)
     if not automatic and (document.assets or request.positions or request.nav is not None):
         violation = UnsupportedCapability(
             OccurrenceId(("root",)),
@@ -305,7 +340,6 @@ def _plan_once[RenderTargetT, AdapterT, BodyT: scene.Body, PayloadT, ResourceT, 
         raise CompositionRejectedError((UnsupportedCapability(OccurrenceId(("root",)), error.kind),)) from error
     root = next(ref for ref, unit in graph.units.items() if unit.parent is None)
     if automatic:
-        assert options is not None
 
         def finalize(
             built: BuiltComposition[ResourceT, BodyT, PreparationT, object], work_context: PlanningContext
@@ -366,12 +400,10 @@ def _plan_once[RenderTargetT, AdapterT, BodyT: scene.Body, PayloadT, ResourceT, 
 
             def replan_view(pages: Mapping[OccurrenceId, int]) -> PlanResult[BodyT]:
                 return _plan(
-                    rendered,
+                    document,
                     replace(request, certificate_scope=CertificateScope.FAMILY),
                     rules,
-                    selections,
                     replace(options, pages=pages),
-                    None,
                 )
 
             return replace(presented, _select_page=replan_view)
@@ -445,161 +477,4 @@ def _output[RenderTargetT, AdapterT, BodyT: scene.Body, ResourceT, PreparationT]
         layout=built.layout,
         _choices=built.choices,
         visible_components=built.visible_components,
-    )
-
-
-@dataclass(frozen=True, slots=True)
-class FixedComposition[RenderTargetT, BodyT: scene.Body, PayloadT, ResourceT, PreparationT]:
-    """Use custom typed rules with the same checks and public result as built-in composition.
-
-    Rules must measure the selected tree, prepare immutable output, and validate
-    construction independently. Reservations and platform capacities remain mandatory.
-    """
-
-    rules: TargetRules[RenderTargetT, object, PayloadT, ResourceT, BodyT, PreparationT]
-    selections: Mapping[OccurrenceId, str] = field(default_factory=dict)
-
-    def __post_init__(self) -> None:
-        object.__setattr__(self, "selections", MappingProxyType(dict(self.selections)))
-
-    def plan[AdapterT](
-        self, rendered: DocumentLike[RenderTargetT], request: PlanRequest[BodyT, RenderTargetT, AdapterT]
-    ) -> PlanResult[BodyT]:
-        return _plan(rendered, request, self.rules, self.selections)
-
-
-@dataclass(frozen=True, slots=True)
-class AutomaticComposition[RenderTargetT, BodyT: scene.Body, PayloadT, ResourceT, PreparationT]:
-    """Use custom rules with bounded composition search and immutable page selection."""
-
-    rules: TargetRules[RenderTargetT, object, PayloadT, ResourceT, BodyT, PreparationT]
-    options: CompositionOptions = CompositionOptions(automatic=True)
-
-    def __post_init__(self) -> None:
-        if not self.options.automatic:
-            message = "AutomaticComposition requires automatic options"
-            raise ValueError(message)
-
-    def plan[AdapterT](
-        self, rendered: DocumentLike[RenderTargetT], request: PlanRequest[BodyT, RenderTargetT, AdapterT]
-    ) -> PlanResult[BodyT]:
-        return _plan(rendered, request, self.rules, self.options.selections, self.options)
-
-
-@dataclass(frozen=True, slots=True)
-class RuleComposition[RenderTargetT, BodyT: scene.Body, PayloadT, ResourceT, PreparationT](
-    TargetComposition[RenderTargetT, BodyT]
-):
-    """Keep a dialect's payload, resource, and preparation types bound through planning."""
-
-    rules: TargetRules[RenderTargetT, object, PayloadT, ResourceT, BodyT, PreparationT]
-
-    @override
-    def plan[AdapterT](
-        self,
-        rendered: DocumentLike[RenderTargetT],
-        request: PlanRequest[BodyT, RenderTargetT, AdapterT],
-        options: CompositionOptions,
-        cache: PartitionHintCache | None = None,
-    ) -> PlanResult[BodyT]:
-        return _plan(rendered, request, self.rules, options.selections, options, cache)
-
-
-@dataclass(frozen=True, slots=True)
-class PreparedCompositionRequest[RenderTargetT, AdapterT, BodyT: scene.Body]:
-    """Prepared input and options for built-in fixed or automatic composition.
-
-    Automatic composition prepares authoring input before search. A default call
-    derives its search allowance from the input; explicit options supply one.
-    """
-
-    document: Document[RenderTargetT]
-    request: PlanRequest[BodyT, RenderTargetT, AdapterT]
-    options: CompositionOptions
-
-    @classmethod
-    def prepare(
-        cls,
-        rendered: DocumentLike[RenderTargetT],
-        request: PlanRequest[BodyT, RenderTargetT, AdapterT],
-        options: CompositionOptions | None,
-    ) -> PreparedCompositionRequest[RenderTargetT, AdapterT, BodyT]:
-        document = Document.of(rendered)
-        if options is None or options.automatic:
-            prepared = prepare_composition(document, request)
-            if prepared.limitation is not None:
-                identity = OccurrenceId(("root",))
-                raise CompositionUnsupportedError(
-                    SearchDiagnostics(
-                        SearchCompletion.UNSUPPORTED,
-                        optimal=False,
-                        work_used=0,
-                        work_limit=options.work_limit if options is not None else request.search_budget,
-                        violations=(UnsupportedCapability(identity, prepared.limitation),),
-                        unsupported=(identity,),
-                    )
-                )
-            document = prepared.document
-            if options is None:
-                options = CompositionOptions(
-                    automatic=True,
-                    work_limit=(
-                        max(CompositionOptions().work_limit, min(2_000_000, prepared.combinations * 200))
-                        if request.search_budget == DEFAULT_SEARCH_BUDGET
-                        else request.search_budget
-                    ),
-                )
-        return cls(document, request, options)
-
-    def execute(
-        self,
-        rendered: DocumentLike[RenderTargetT],
-        *,
-        cache: PartitionHintCache | None = None,
-        snapshot: ExactPlanCache[BodyT] | None = None,
-    ) -> PlanResult[BodyT]:
-        request, options, document = self.request, self.options, self.document
-        # Route and extension factories can change output behind stable identity.
-        if requires_live_preparation(rendered):
-            cache = None
-            snapshot = None
-        key = request.exact_key()
-        retained = request.presentation.retained_composition
-        if (
-            (snapshot is None or snapshot.enabled)
-            and options.automatic
-            and retained is not None
-            and retained.matches(document, request, options)
-        ):
-            result = retained.reuse(document, request, options)
-        else:
-            effective = request.target.reserve(request.reservation)
-            result = effective.dialect.composer(document, effective.limits).plan(
-                document,
-                request,
-                options,
-                cache if options.automatic and (snapshot is None or snapshot.enabled) else None,
-            )
-        if snapshot is not None:
-            snapshot.stage(rendered, key, request.presentation, result)
-        return result
-
-
-def plan_composition[RenderTargetT, AdapterT, BodyT: scene.Body](
-    rendered: DocumentLike[RenderTargetT],
-    request: PlanRequest[BodyT, RenderTargetT, AdapterT],
-    options: CompositionOptions | None,
-    *,
-    cache: PartitionHintCache | None = None,
-    snapshot: ExactPlanCache[BodyT] | None = None,
-) -> PlanResult[BodyT]:
-    """Resolve planning policy, then reuse or execute the target's bound rules."""
-    if snapshot is not None:
-        request = replace(request, fingerprints=snapshot.fingerprints if snapshot.enabled else None)
-        # Dynamic inputs are never staged, so exact replay needs no tree traversal.
-        exact = snapshot.replay(rendered, request.exact_key(), request.presentation)
-        if exact is not None:
-            return exact
-    return PreparedCompositionRequest.prepare(rendered, request, options).execute(
-        rendered, cache=cache, snapshot=snapshot
     )

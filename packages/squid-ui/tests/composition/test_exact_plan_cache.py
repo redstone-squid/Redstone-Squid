@@ -64,7 +64,7 @@ def test_mutated_position_mapping_invalidates_exact_replay() -> None:
 def test_cold_reference_preserves_presentation_history(enabled: bool) -> None:
     document = sl.Document((sl.paragraph("Hello"),))
     session = PresentationState()
-    snapshot = ExactPlanCache[discord_scene.ComponentsV2](enabled=enabled)
+    snapshot = ExactPlanCache[discord_scene.ComponentsV2](reuse=enabled)
     first = plan(document, target=DISCORD_V2_DPY27, session=session, snapshot=snapshot)
     session.apply_updates(first.session_updates)
     snapshot.commit(first, session)
@@ -82,7 +82,7 @@ def test_generated_edits_match_cold_planning(edits: list[tuple[int, bool, int, b
     sessions = (PresentationState(), PresentationState())
     snapshots = (
         ExactPlanCache[discord_scene.ComponentsV2](),
-        ExactPlanCache[discord_scene.ComponentsV2](enabled=False),
+        ExactPlanCache[discord_scene.ComponentsV2](reuse=False),
     )
     for version, reverse, page, delivered in edits:
         children = tuple(sl.paragraph(f"Item {key}: {version}", key=str(key)) for key in range(2))

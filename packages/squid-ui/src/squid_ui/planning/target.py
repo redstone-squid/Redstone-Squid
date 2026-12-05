@@ -19,10 +19,9 @@ if TYPE_CHECKING:
     from squid_ui.authoring.semantic import DocumentLike
     from squid_ui.content.text import Localization
     from squid_ui.interactions.forms import FormSpec
-    from squid_ui.planning.caches import PartitionHintCache
+    from squid_ui.planning.composition import TargetRules
     from squid_ui.planning.composition_input import InputPreparation
     from squid_ui.planning.pagination.navigation import PlannedNav
-    from squid_ui.planning.request import CompositionOptions, PlanRequest
     from squid_ui.planning.result import PlanResult
     from squid_ui.target_types import Renderable
 
@@ -131,18 +130,6 @@ class InputPolicy:
     inspect: bool = True
 
 
-class TargetComposition[RenderTargetT, BodyT: scene.Body](Protocol):
-    """Bound target rules that return pages with frontend bindings prepared."""
-
-    def plan[AdapterT](
-        self,
-        rendered: DocumentLike[RenderTargetT],
-        request: PlanRequest[BodyT, RenderTargetT, AdapterT],
-        options: CompositionOptions,
-        cache: PartitionHintCache | None = None,
-    ) -> PlanResult[BodyT]: ...
-
-
 class TargetDialect[LimitsT: TargetLimits, BodyT: scene.Body, RenderTargetT](Protocol):
     """A target's identity, capabilities, limits, and scene contract."""
 
@@ -164,7 +151,13 @@ class TargetDialect[LimitsT: TargetLimits, BodyT: scene.Body, RenderTargetT](Pro
 
     def input_policy(self, limits: LimitsT) -> InputPolicy: ...
 
-    def composer[R](self, document: DocumentLike[R], limits: LimitsT) -> TargetComposition[R, BodyT]: ...
+    def rules[R](self, document: DocumentLike[R], limits: LimitsT) -> TargetRules[R, object, Any, Any, BodyT, Any]:
+        """Return the composition rules for one document within these limits.
+
+        Payload, resource, and preparation types are private to the rules: the planner
+        is generic over them, so only this boundary erases them.
+        """
+        ...
 
 
 class TargetIdentity(Protocol):

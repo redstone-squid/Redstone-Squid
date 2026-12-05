@@ -9,8 +9,7 @@ from squid_ui.ext.html import scene
 from squid_ui.ext.html.composition import HtmlCompositionRules
 from squid_ui.ext.html.target_types import HtmlAdapter, HtmlAdapterCapability, HtmlTarget
 from squid_ui.planning.pagination.navigation import PlannedNav, page_select_nav
-from squid_ui.planning.planner import RuleComposition
-from squid_ui.planning.target import AdapterProfile, InputPolicy, Target, TargetComposition
+from squid_ui.planning.target import AdapterProfile, InputPolicy, Target
 from squid_ui.target_types import Axis, Capability
 
 
@@ -63,8 +62,8 @@ class HtmlDialect:
     def input_policy(self, limits: HtmlLimits) -> InputPolicy:
         return InputPolicy(character_axis=True, budget_ladder=True)
 
-    def composer[R](self, document: DocumentLike[R], limits: HtmlLimits) -> TargetComposition[R, scene.HtmlBody]:
-        return RuleComposition(HtmlCompositionRules[R, object]())
+    def rules[R](self, document: DocumentLike[R], limits: HtmlLimits) -> HtmlCompositionRules[R, object]:
+        return HtmlCompositionRules[R, object]()
 
 
 HTML_DIALECT = HtmlDialect()
