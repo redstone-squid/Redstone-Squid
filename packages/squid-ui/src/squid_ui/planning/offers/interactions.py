@@ -2,6 +2,7 @@
 
 from dataclasses import replace
 from itertools import pairwise
+from typing import cast
 
 from squid_i18n import tree
 from squid_ui.authoring import semantic as sem
@@ -343,42 +344,37 @@ def _navigation_offers[RenderTargetT, ContextT](
     )
 
 
-def _coordinate(index: int, columns: int) -> str:
-    """Name a zero-based cell like a spreadsheet: A1, B1, ..., Z1, AA1."""
-    column, cursor = "", index % columns + 1
-    while cursor:
-        cursor, remainder = divmod(cursor - 1, 26)
-        column = chr(ord("A") + remainder) + column
-    return f"{column}{index // columns + 1}"
-
-
-def _grid_offers[RenderTargetT, ContextT](
-    scope: OfferScope[RenderTargetT, ContextT], value: sem.Grid[ContextT]
+def _choice_rows_offers[RenderTargetT, ContextT](
+    scope: OfferScope[RenderTargetT, ContextT], value: sem.Choices[ContextT]
 ) -> Offers[RenderTargetT, ContextT]:
+    """Offer rowed choices as buttons in their rows, else a menu or, with nothing to pick, a list."""
     occurrence = scope.occurrence
     context = scope.context
-    refs = occurrence.graph.children[occurrence.reference]
+    graph = occurrence.graph
+    rows = graph.children[occurrence.reference]
     children = tuple(
         SemanticOccurrence(
             OccurrenceId((*occurrence.identity.path, ref.keys[-1])),
-            occurrence.graph,
+            graph,
             ref,
             occurrence.placement,
             occurrence.origin,
             palette=context.palette,
             enclosing=occurrence.enclosing,
         )
-        for ref in refs
+        for ref in rows
     )
+    refs = tuple(ref for row in rows for ref in graph.children[row])
+    presses = tuple(cast(sem.Action[ContextT], graph.units[ref].value) for ref in refs)
     contract = RegionContract(
-        value.key + ".cells",
+        value.key + ".choices",
         pagination_chrome(occurrence, scope.context, scope.policy.disabled_controls),
-        cursor_key=value.key + ".cells",
+        cursor_key=value.key + ".choices",
     )
     buttons = RealizationOffer[RenderTargetT, ContextT, Realization](
         occurrence,
-        "grid.buttons",
-        ActionsRealization(columns=value.columns, grid_key=value.key),
+        "choices.buttons",
+        ActionsRealization(),
         children,
         flow=True,
         region=contract,
@@ -386,25 +382,33 @@ def _grid_offers[RenderTargetT, ContextT](
     )
     button_offers = (
         (buttons,)
-        if (scope.policy.grid_columns is None or value.columns <= scope.policy.grid_columns)
-        and (scope.policy.disabled_controls or all(cell.available for cell in value.cells))
+        if (
+            scope.policy.row_controls is None
+            or all(len(row.choices) <= scope.policy.row_controls for row in value.rows)
+        )
+        and (scope.policy.disabled_controls or all(press.available for press in presses))
         else ()
     )
-    available = tuple(index for index, cell in enumerate(value.cells) if cell.available)
-    labels = tuple(resolve_text(cell.label, context.localization).plain() for cell in value.cells)
-    grid_summaries = tuple(
-        ReferencedText(
-            ref, (tree.literal(f"{_coordinate(index, value.columns)} [{' ' if cell.available else 'x'}] {label}"),)
-        )
-        for index, (ref, cell, label) in enumerate(zip(refs, value.cells, labels, strict=True))
+    previous = value.selection.value
+    labels = tuple(
+        resolve_text(
+            t"{row.label} · {choice.label}" if row.label is not None else choice.label, context.localization
+        ).plain()
+        for row in value.rows
+        for choice in row.choices
     )
+    summaries = tuple(
+        ReferencedText(ref, (tree.literal(f"[{' ' if choice.available else 'x'}] {label}"),))
+        for ref, choice, label in zip(refs, value.choices, labels, strict=True)
+    )
+    available = tuple(index for index, choice in enumerate(value.choices) if choice.available)
     if not available:
-        payload = TextSequenceRealization(grid_summaries)
+        payload = TextSequenceRealization(summaries)
         return (
             *button_offers,
             RealizationOffer[RenderTargetT, ContextT, Realization](
                 occurrence,
-                "grid.readonly",
+                "choices.readonly",
                 payload,
                 preference=1,
                 fragments=FragmentContract(
@@ -415,33 +419,52 @@ def _grid_offers[RenderTargetT, ContextT](
             ),
         )
     options = tuple(
-        controls.Option(f"{_coordinate(index, value.columns)} — {labels[index]}", value.cells[index].key)
+        controls.Option(labels[index], value.choices[index].key, default=value.choices[index].key in previous)
         for index in available
     )
     action = control_key(occurrence, consume=context.work.consume)
-    # Attach unavailable cells to a neighbouring available cell. Every selector
-    # fragment then retains its contextual labels and at least one valid option.
+    commit = SelectChoices(ChoiceCommit(value.selection, previous))
+    if value.maximum != 1:
+        # Splitting a multiple choice across pages would drop the choices made elsewhere.
+        return (
+            *button_offers,
+            RealizationOffer[RenderTargetT, ContextT, Realization](
+                occurrence,
+                "choices.select",
+                SelectRealization(
+                    controls.Select(options, action, min_values=value.minimum, max_values=value.maximum),
+                    summaries=summaries,
+                ),
+                preference=1,
+                preference_priority=int(value.flexibility),
+                interaction=True,
+                binding=ActionBinding(action, commit, ActionMode.EXCLUSIVE),
+            ),
+        )
+    # Attach unavailable choices to a neighbouring available one. Every menu
+    # fragment then keeps its summaries and at least one valid option.
     boundaries = (0, *available[1:], len(refs))
 
-    def grid_fragment(start: int, end: int) -> Realization:
+    def fragment(start: int, end: int) -> Realization:
         return SelectRealization(
-            controls.Select(options[start:end], action), summaries=grid_summaries[boundaries[start] : boundaries[end]]
+            controls.Select(options[start:end], action, min_values=value.minimum),
+            summaries=summaries[boundaries[start] : boundaries[end]],
         )
 
     select = RealizationOffer[RenderTargetT, ContextT, Realization](
         occurrence,
-        "grid.coordinates",
-        grid_fragment(0, len(available)),
+        "choices.select",
+        fragment(0, len(available)),
         preference=1,
         fragments=FragmentContract(
             tuple(frozenset(refs[start:end]) for start, end in pairwise(boundaries)),
             tuple(range(1, len(available) + 1)),
-            grid_fragment,
+            fragment,
         ),
         region=replace(contract, max_units=scope.policy.select_options_per_page),
         preference_priority=int(value.flexibility),
         interaction=True,
-        binding=ActionBinding(action, value.on_pick),
+        binding=ActionBinding(action, commit, ActionMode.EXCLUSIVE),
     )
     return (*button_offers, select)
 
@@ -635,13 +658,8 @@ def _action_control_offers[RenderTargetT, ContextT](
             )
         case sem.Link():
             payload = ControlRealization(label, url=value.url)
-    parent = occurrence.graph.units[occurrence.reference].parent
-    keep_next = False
-    if parent is not None and isinstance(grid := occurrence.graph.units[parent].value, sem.Grid):
-        index = occurrence.graph.children[parent].index(occurrence.reference)
-        keep_next = (index + 1) % grid.columns != 0 and index + 1 < len(grid.cells)
     return (
         RealizationOffer[RenderTargetT, ContextT, Realization](
-            occurrence, "button", payload, interaction=True, binding=binding, form=form, keep_with_next=keep_next
+            occurrence, "button", payload, interaction=True, binding=binding, form=form
         ),
     )

@@ -6,7 +6,7 @@ invalidate the mounted view. Dataclass fields let cached plans reconstruct these
 adapters with the current render's callbacks and state.
 """
 
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, Self, cast, override
 
@@ -104,8 +104,11 @@ class ChoiceCommit[ContextT = object](_HandlerComposition):
 
 @dataclass(frozen=True, slots=True)
 class ChooseChoice[ContextT = object](_HandlerComposition):
+    """Toggle one choice from a button. A single-choice press replaces the selection."""
+
     commit: ChoiceCommit[ContextT]
     key: str
+    maximum: int
 
     @override
     def _bind_handlers(self, binder: _HandlerBinder) -> Self:
@@ -113,7 +116,12 @@ class ChooseChoice[ContextT = object](_HandlerComposition):
         return replace(self, commit=commit) if commit is not self.commit else self
 
     async def __call__(self, event: PressEvent[ContextT]) -> None:
-        await self.commit.commit(event, (self.key,))
+        previous = self.commit.previous
+        if self.key in previous:
+            selected = tuple(key for key in previous if key != self.key)
+        else:
+            selected = (self.key,) if self.maximum == 1 else (*previous, self.key)
+        await self.commit.commit(event, selected)
 
 
 @dataclass(frozen=True, slots=True)
@@ -355,30 +363,6 @@ class FlipToggle[ContextT = object](_HandlerComposition):
                 event.locale,
                 event.metadata,
                 not self.on,
-                context=event.context,
-                _transaction=event._transaction,
-            )
-        )
-
-
-@dataclass(frozen=True, slots=True)
-class ForwardSelection[ContextT = object](_HandlerComposition):
-    handler: Callable[[SelectionEvent[ContextT]], Awaitable[None]]
-    key: str
-
-    @override
-    def _bind_handlers(self, binder: _HandlerBinder) -> Self:
-        handler = binder.callback(self.handler)
-        return replace(self, handler=handler) if handler is not self.handler else self
-
-    async def __call__(self, event: PressEvent[ContextT]) -> None:
-        await self.handler(
-            SelectionEvent(
-                event.actor,
-                event.responder,
-                event.locale,
-                event.metadata,
-                (self.key,),
                 context=event.context,
                 _transaction=event._transaction,
             )

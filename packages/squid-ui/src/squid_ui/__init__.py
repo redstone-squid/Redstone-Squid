@@ -36,7 +36,6 @@ from squid_ui import (
     sources,
 )
 from squid_ui.authoring import adaptations, document, semantic
-from squid_ui.authoring import grids as grids
 from squid_ui.authoring import presentations as presentations
 from squid_ui.authoring.document import (
     Document,
@@ -88,6 +87,7 @@ from squid_ui.factories import (
     bullet,
     bullets,
     choice,
+    choice_row,
     choices,
     cluster,
     code,
@@ -102,7 +102,6 @@ from squid_ui.factories import (
     fields,
     figure,
     form_trigger,
-    grid,
     heading,
     item,
     items,
@@ -249,6 +248,7 @@ __all__ = [
     "bullet",
     "bullets",
     "choice",
+    "choice_row",
     "choices",
     "chrome",
     "cluster",
@@ -275,7 +275,6 @@ __all__ = [
     "file",
     "form_trigger",
     "forms",
-    "grid",
     "guards",
     "handlers",
     "heading",

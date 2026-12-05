@@ -111,6 +111,7 @@ def interaction_changes[ContextT](
             other = target if isinstance(target, sem.Choices) else None
             changes = (
                 ("choices", other is None or source.choices != other.choices),
+                ("rows", other is None or source.rows != other.rows),
                 ("selection", other is None or source.selection != other.selection),
                 ("minimum", other is None or source.minimum != other.minimum),
                 ("maximum", other is None or source.maximum != other.maximum),

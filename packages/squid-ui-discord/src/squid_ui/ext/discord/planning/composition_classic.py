@@ -94,7 +94,7 @@ class ClassicCompositionRules[RenderTargetT, ContextT]:
                 text_limit=min(self.limits.content, self.limits.embeds.description),
                 native_controls=True,
                 panel_text_limit=self.limits.embeds.description,
-                grid_columns=self.limits.components.row_buttons,
+                row_controls=self.limits.components.row_buttons,
                 select_options_per_page=self.limits.components.select_options or None,
                 embed_limits=asdict(self.limits.embeds),
             ),
@@ -403,11 +403,9 @@ class ClassicCompositionRules[RenderTargetT, ContextT]:
                     rows.append(scene.ClassicRow((resolved,)))
                     for child in part.children:
                         visit(child, output, embedded=embedded)
-                case ActionsRealization(columns=columns):
+                case ActionsRealization():
                     controls: list[scene.Control] = []
-                    size = max(1, columns if columns is not None else self.limits.components.row_buttons)
-                    if columns is not None:
-                        limit("grid.columns", columns, self.limits.components.row_buttons)
+                    size = self.limits.components.row_buttons
 
                     def flush() -> None:
                         if controls:

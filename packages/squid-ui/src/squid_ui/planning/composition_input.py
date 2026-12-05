@@ -54,16 +54,17 @@ class InputPreparation:
 
     def visit(self, node: Renderable[Any]) -> Renderable[Any]:
         match node:
-            case adaptations.Paged() | sem.List() | sem.Navigation() | sem.Grid():
+            case adaptations.Paged() | sem.List() | sem.Navigation():
                 if isinstance(node, adaptations.Paged):
                     if not self.policy.character_axis:
                         msg = "Paged requires one shared character axis; use regions with this target's resource limits"
                         raise UnsupportedSemanticError(msg)
                     return replace(node, node=self.visit(node.node))
-                if isinstance(node, sem.Grid):
-                    self.combinations = max(self.combinations, len(node.cells))
                 if isinstance(node, sem.List) and node.page_size is not None:
                     self.combinations *= max(1, (len(node.items) + node.page_size - 1) // node.page_size)
+                return node
+            case sem.Choices(rows=rows) if rows:
+                self.combinations = max(self.combinations, len(node.choices))
                 return node
             case sem.Items():
                 return replace(

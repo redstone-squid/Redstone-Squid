@@ -38,7 +38,6 @@ from squid_ui.ext.discord import (
     devtools,
     facade,
     fragments,
-    grids,
     guards,
     inspection,
     live,
@@ -135,7 +134,6 @@ from squid_ui.ext.discord.events import (
 )
 from squid_ui.ext.discord.facade import Scope
 from squid_ui.ext.discord.fragments import contribute
-from squid_ui.ext.discord.grids import button_grid
 from squid_ui.ext.discord.lifetime import CloseReason
 from squid_ui.ext.discord.limits import LIMITS as V2_LIMITS
 from squid_ui.ext.discord.live import message_roots
@@ -371,7 +369,6 @@ __all__ = [
     "adopt",
     "audience",
     "autocomplete",
-    "button_grid",
     "challenges",
     "classic",
     "cog",
@@ -390,7 +387,6 @@ __all__ = [
     "edit_to",
     "facade",
     "fragments",
-    "grids",
     "guards",
     "hybrid_command",
     "hybrid_group",

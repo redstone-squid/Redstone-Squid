@@ -16,7 +16,6 @@ import squid_ui as sl
 import squid_ui.ext.html
 import squid_ui.ext.slack
 from squid_ui.authoring import adaptations, semantic
-from squid_ui.authoring.grids import GridCell
 from squid_ui.authoring.semantic import PortableNode
 from squid_ui.content.entity import EntityKind, EntityRef, EntityType
 from squid_ui.content.temporal import ZonedDateTime
@@ -26,7 +25,7 @@ from squid_ui.ext.discord.target_types import DiscordAdapter
 from squid_ui.ext.html import scene as html_scene
 from squid_ui.ext.slack import scene as slack_scene
 from squid_ui.ext.slack.target_types import SlackAdapter
-from squid_ui.interactions import ActionEvent, SelectionEvent, SubmitEvent
+from squid_ui.interactions import ActionEvent, SubmitEvent
 from squid_ui.interactions.forms import FormSpec, TextField
 from squid_ui.palette import Palette
 from squid_ui.planning.adapter import AdapterProfile
@@ -36,10 +35,6 @@ async def _ignore(_event: object) -> None: ...
 
 
 async def _pressed(_event: ActionEvent) -> None:
-    pass
-
-
-async def _selected(_event: SelectionEvent) -> None:
     pass
 
 
@@ -86,13 +81,6 @@ _MINIMAL: dict[type, Callable[[], semantic.AnyLayoutNode]] = {
     semantic.Download: lambda: sl.download(_ASSET, label="Report", key="download"),
     semantic.Status: lambda: sl.status("operational"),
     semantic.ProgressBar: lambda: sl.progress(0.5, label="Progress"),
-    semantic.Grid: lambda: sl.grid(
-        GridCell("a", "A"),
-        GridCell("b", "B"),
-        key="grid",
-        columns=2,
-        on_pick=_selected,
-    ),
     semantic.Metric: lambda: sl.metric(10, "Score"),
     semantic.Timestamp: lambda: sl.timestamp(_INSTANT),
     semantic.ZonedTimestamp: lambda: sl.zoned_timestamp(ZonedDateTime(_INSTANT, "Europe/Berlin")),

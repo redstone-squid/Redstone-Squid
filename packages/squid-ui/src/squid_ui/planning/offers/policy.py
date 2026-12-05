@@ -51,7 +51,7 @@ class OfferPolicy:
         native_controls: Whether controls may use the target's native selects and entity pickers.
         panel_text_limit: Replaces `text_limit` for text inside a panel.
         heading_limit: Further caps the text of a shortened heading.
-        grid_columns: Controls one row may hold.
+        row_controls: Buttons one row may hold.
         select_options_per_page: Options one fragment of a paged select can contain.
     """
 
@@ -64,7 +64,7 @@ class OfferPolicy:
     native_controls: bool = False
     panel_text_limit: int | None = None
     heading_limit: int | None = None
-    grid_columns: int | None = None
+    row_controls: int | None = None
     select_options_per_page: int | None = None
 
 

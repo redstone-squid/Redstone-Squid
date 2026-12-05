@@ -227,7 +227,7 @@ class SourceScope[RenderTargetT, ContextT]:
         """Locate a preserved pager in the authored graph, across nested alternatives."""
         value = self.checked.presentation.units[presentation].value
         if not isinstance(
-            value, sem.Paginated | adaptations.Paged | sem.List | sem.Navigation | sem.Items | sem.Grid
+            value, sem.Paginated | adaptations.Paged | sem.List | sem.Navigation | sem.Items | sem.Choices
         ) and not (NativeTraits.of(value).pagination is not None):
             message = "page boundary resolution needs a pagination scope"
             raise LayoutInvariantError(message)
@@ -290,9 +290,9 @@ def _check_boundaries[RenderTargetT, ContextT](checked: CheckedAlternative[Rende
                 | sem.Paginated
                 | sem.List
                 | sem.Navigation
-                | sem.Items
-                | sem.Grid,
+                | sem.Items,
             )
+            and not (isinstance(constraint, sem.Choices) and constraint.rows)
             and NativeTraits.of(constraint).boundary is None
         ):
             continue
@@ -347,12 +347,10 @@ def _check_boundaries[RenderTargetT, ContextT](checked: CheckedAlternative[Rende
                     preserved = (constraint.key, constraint.opened) == (other.key, other.opened)
                 case sem.Navigation() as constraint, sem.Navigation() as other:
                     preserved = (constraint.key, constraint.current) == (other.key, other.current)
-                case sem.Grid() as constraint, sem.Grid() as other:
-                    preserved = (constraint.key, constraint.columns, tuple(cell.key for cell in constraint.cells)) == (
-                        other.key,
-                        other.columns,
-                        tuple(cell.key for cell in other.cells),
-                    )
+                case sem.Choices() as constraint, sem.Choices() as other:
+                    preserved = constraint.key == other.key and [
+                        [choice.key for choice in row.choices] for row in constraint.rows
+                    ] == [[choice.key for choice in row.choices] for row in other.rows]
                 case sem.List() as constraint, sem.List() as other:
                     preserved = (constraint.key, constraint.page, constraint.page_size) == (
                         other.key,

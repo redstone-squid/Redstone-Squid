@@ -17,7 +17,6 @@ from squid_ui.planning.interaction_handlers import (
     EntityCommit,
     FlipToggle,
     FocusItem,
-    ForwardSelection,
     GoToDestination,
     ItemCommit,
     NavigationCommit,
@@ -95,8 +94,8 @@ def test_shared_commit_and_ownership_are_selected_once() -> None:
     second = ChoiceCommit(ownership, ())
     actions, _ = bind_handlers(
         {
-            "one": ActionBinding("one", ChooseChoice(first, "a")),
-            "two": ActionBinding("two", ChooseChoice(first, "b")),
+            "one": ActionBinding("one", ChooseChoice(first, "a", 1)),
+            "two": ActionBinding("two", ChooseChoice(first, "b", 1)),
             "three": ActionBinding("three", SelectChoices(second)),
         },
         {},
@@ -136,7 +135,7 @@ def generated_adapters(callback: HandlerSet) -> tuple[Callable[[Any], Awaitable[
     items = ItemCommit(Controlled(None, callback), "items", session)
     navigation = NavigationCommit(Controlled("a", callback), "nav", session)
     return (
-        ChooseChoice(choices, "a"),
+        ChooseChoice(choices, "a", 1),
         SelectChoices(choices),
         SelectEntities(entities),
         SelectEntityFallback(entities, {}),
@@ -150,11 +149,10 @@ def generated_adapters(callback: HandlerSet) -> tuple[Callable[[Any], Awaitable[
             session=session,
         ),
         FlipToggle(Toggle("toggle", "Toggle", Controlled(value=False, on_change=callback)), on=False),
-        ForwardSelection(callback, "a"),
     )
 
 
-@pytest.mark.parametrize("index", range(11))
+@pytest.mark.parametrize("index", range(10))
 def test_generated_adapters_validate_nested_frontend_coverage(index: int) -> None:
     adapter = generated_adapters(registration("elsewhere"))[index]
     with pytest.raises(TypeError, match="no handler implementation"):

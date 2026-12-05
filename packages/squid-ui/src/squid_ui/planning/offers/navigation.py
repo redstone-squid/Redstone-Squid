@@ -230,9 +230,11 @@ def control_key[RenderTargetT, ContextT](
         key = source.keys[-1]
         source_key = key
         value = occurrence.graph.units[source].value
-        parent = occurrence.graph.units[source].parent
-        if parent is not None and isinstance(grid := occurrence.graph.units[parent].value, sem.Grid):
-            key = f"{grid.key}.{key}"
+        # A rowed choice's button sits in a row under its Choices and is named after both.
+        row = occurrence.graph.units[source].parent
+        owner = occurrence.graph.units[row].parent if row is not None else None
+        if owner is not None and isinstance(choices := occurrence.graph.units[owner].value, sem.Choices):
+            key = f"{choices.key}.{key}"
         if isinstance(value, DisclosureToggle):
             source_key = value.details.key
             key = f"{source_key}.toggle"

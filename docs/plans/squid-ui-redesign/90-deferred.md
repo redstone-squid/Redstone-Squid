@@ -364,6 +364,7 @@ today aren't buried under ones already settled elsewhere. Each bullet carries a
   a real consumer.
   **Revisited 2026-08-22**: promoted by 32; the recorded three-tier
   shape was adopted and shipped on 2026-08-24 with a variadic cell API; this entry is closed.
+  **Superseded 2026-12-05**: `Grid` and `button_grid` became `sl.choices` with `sl.choice_row` rows.
 - **`sl.resource` descriptor** *(resolved — shipped as plan 33)* — resolved 2026-08-22 by 33. Explicit
   `depends=(kind,)` state descriptors provide the missing dependency model; render-observed
   resources stay lazy; monotonic tokens reject stale completions; and `replace()` supplies

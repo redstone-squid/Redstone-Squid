@@ -161,7 +161,7 @@ class V2CompositionRules[RenderTargetT, ContextT]:
                 character_budgets=True,
                 native_controls=True,
                 native_v2=True,
-                grid_columns=self.limits.components.row_buttons,
+                row_controls=self.limits.components.row_buttons,
                 select_options_per_page=self.limits.components.select_options or None,
             ),
         )
@@ -369,21 +369,12 @@ class V2CompositionRules[RenderTargetT, ContextT]:
                             control.label or None, control.url or "", emoji=control.emoji, disabled=control.disabled
                         )
                     return (button,) if in_row else (scene.Row((button,)),)
-                case ActionsRealization(columns=columns):
+                case ActionsRealization():
                     output: list[scene.Node] = []
                     pending: list[
                         scene.Button | scene.RoutedButton | scene.Link | scene.PremiumButton | scene.Extension
                     ] = []
-                    size = max(1, columns if columns is not None else self.limits.components.row_buttons)
-                    if columns is not None and columns > self.limits.components.row_buttons:
-                        violations.append(
-                            LocalCapacityExceeded(
-                                part.offer.occurrence.identity,
-                                "grid.columns",
-                                columns,
-                                self.limits.components.row_buttons,
-                            )
-                        )
+                    size = self.limits.components.row_buttons
 
                     def flush() -> None:
                         nonlocal components

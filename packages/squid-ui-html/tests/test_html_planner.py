@@ -8,14 +8,13 @@ import pytest
 import squid_ui as sl
 import squid_ui.ext.html
 from squid_ui import scene, testing
-from squid_ui.authoring import grids
 from squid_ui.content.temporal import ZonedDateTime
 from squid_ui.errors import LayoutInvariantError, UnsolvableLayoutError
 from squid_ui.ext.discord import primitives
 from squid_ui.ext.discord.limits import Axis
 from squid_ui.ext.html import scene as html_scene
 from squid_ui.ext.html.target_types import HtmlTarget
-from squid_ui.interactions import ActionEvent, SelectionEvent, SubmitEvent
+from squid_ui.interactions import ActionEvent, SubmitEvent
 from squid_ui.interactions.forms import (
     BoolField,
     ChoiceField,
@@ -48,10 +47,6 @@ async def _ignore(_event: object) -> None: ...
 
 
 async def _pressed(_event: ActionEvent) -> None:
-    return None
-
-
-async def _selected(_event: SelectionEvent) -> None:
     return None
 
 
@@ -125,12 +120,10 @@ def test_html_planner_preserves_semantic_structures_and_metadata() -> None:
                     thumbnail="https://example.invalid/thumb.png",
                 ),
                 sl.aside(sl.note("Caveat"), tone=sl.Tone.WARNING),
-                sl.grid(
-                    grids.GridCell("a", "A"),
-                    grids.GridCell("b", "B", available=False),
-                    columns=2,
+                sl.choices(
+                    sl.choice_row(sl.choice("A", key="a"), sl.choice("B", key="b", available=False)),
                     key="grid",
-                    on_pick=_selected,
+                    on_change=_ignore,
                 ),
                 sl.items(
                     sl.item("First", sl.paragraph("First body"), key="first"),

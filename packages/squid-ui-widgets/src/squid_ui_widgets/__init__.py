@@ -11,7 +11,6 @@ Widget commits accept values within the widget's state. Application callbacks de
 to persist those values or perform business actions.
 """
 
-from squid_ui.authoring.grids import GridCell
 from squid_ui.factories.collections import TallyOption
 from squid_ui_widgets import guards, machines
 from squid_ui_widgets._actions import MachineKeySegment, PageDirection
@@ -107,7 +106,6 @@ __all__ = [
     "EditorState",
     "EditorValues",
     "FormValues",
-    "GridCell",
     "LoadingCopy",
     "MachineControls",
     "MachineKeySegment",

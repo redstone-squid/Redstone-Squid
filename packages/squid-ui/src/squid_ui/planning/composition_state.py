@@ -11,7 +11,7 @@ from squid_ui import scene
 from squid_ui.authoring.adaptations import Paged
 from squid_ui.authoring.document import Document
 from squid_ui.authoring.presentations import SemanticRef
-from squid_ui.authoring.semantic import Details, Grid, Group, Items, List, Navigation, Paginated
+from squid_ui.authoring.semantic import Choices, Details, Group, Items, List, Navigation, Paginated
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.interactions.ownership import Controlled
 from squid_ui.layout import ElementRef, Known, RegionRef
@@ -200,8 +200,9 @@ class RetainedComposition[BodyT: scene.Body = Any, RenderTargetT = Any, AdapterT
                 content = authored.value.semantics.with_pagination(
                     authored.value, replace(pagination, page=0, on_change=None)
                 )
-            if authored is not None and isinstance(authored.value, Grid):
-                content = authored.value
+            if authored is not None and isinstance(authored.value, Choices):
+                # A press changes the selection, which must not move the reader to another page.
+                content = (authored.value.key, authored.value.choices, authored.value.rows)
             cursor_fingerprint = self._cursor_fingerprints.get(identity)
             if cursor_fingerprint is None:
                 # Content and cuts belong to this retained snapshot; page coordinates
@@ -310,7 +311,7 @@ class RetainedComposition[BodyT: scene.Body = Any, RenderTargetT = Any, AdapterT
                     *(f"{unit.value.key}.{item.key}.detail" for item in unit.value.items),
                 )
                 retained.update(key for key in keys if key in request.presentation.cursors)
-            if not isinstance(unit.value, Paginated | Paged | List | Navigation | Grid) and not (
+            if not isinstance(unit.value, Paginated | Paged | List | Navigation | Choices) and not (
                 NativeTraits.of(unit.value).pagination is not None
             ):
                 continue
@@ -336,8 +337,8 @@ class RetainedComposition[BodyT: scene.Body = Any, RenderTargetT = Any, AdapterT
                         if isinstance(unit.value, Paginated) or (isinstance(unit.value, Paged) and nested_region)
                         else f"{unit.value.key}.destinations"
                         if isinstance(unit.value, Navigation)
-                        else f"{unit.value.key}.cells"
-                        if isinstance(unit.value, Grid)
+                        else f"{unit.value.key}.choices"
+                        if isinstance(unit.value, Choices)
                         else unit.value.key
                         if isinstance(unit.value, Paged | List)
                         else ""

@@ -16,7 +16,7 @@ from squid_ui.authoring.presentations import (
 from squid_ui.content.text import TextLike
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.native import NativeValue
-from squid_ui.planning.interaction_handlers import ForwardSelection
+from squid_ui.planning.interaction_handlers import ChoiceCommit, ChooseChoice
 from squid_ui.planning.interaction_semantics import (
     DisclosureToggle,
     Interaction,
@@ -127,7 +127,6 @@ def _key(value: object) -> str | None:
             | sem.Section()
             | sem.Paragraph()
             | sem.Table()
-            | sem.Grid()
             | sem.List()
             | sem.ListItem()
             | sem.Column()
@@ -244,20 +243,29 @@ def semantic_graph[RenderTargetT, ContextT](
                 # Every Wrapper and Container subclass is a member of the closed SemanticValue.
                 root = add(cast(SemanticValue[RenderTargetT, ContextT], value), path, parent, atomic=False)
                 visit(value.node, root, 0)
-            case sem.Grid():
+            case sem.Choices(rows=rows) if rows:
                 root = add(value, path, parent, atomic=False)
-                for i, cell in enumerate(value.cells):
-                    visit(
+                previous = value.selection.value
+                commit = ChoiceCommit(value.selection, previous)
+                for i, row in enumerate(rows):
+                    # A press may only lead to a selection within the declared bounds.
+                    controls = tuple(
                         sem.Action(
-                            cell.key,
-                            cell.label,
-                            ForwardSelection(value.on_pick, cell.key),
-                            available=cell.available,
-                            tone=cell.tone,
-                        ),
-                        root,
-                        i,
+                            choice.key,
+                            choice.label,
+                            ChooseChoice(commit, choice.key, value.maximum),
+                            tone=choice.tone,
+                            emphasis=sem.Emphasis.STRONG if choice.key in previous else sem.Emphasis.NORMAL,
+                            available=choice.available
+                            and (
+                                len(previous) > value.minimum
+                                if choice.key in previous
+                                else value.maximum == 1 or len(previous) < value.maximum
+                            ),
+                        )
+                        for choice in row.choices
                     )
+                    visit(sem.ActionRow(None, controls), root, i)
             case sem.Table():
                 root = add(value, path, parent, atomic=False)
                 columns = add(StructuralGroup("columns"), (*path, "columns"), root, atomic=False)

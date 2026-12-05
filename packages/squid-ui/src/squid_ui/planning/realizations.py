@@ -213,8 +213,6 @@ class ActionsRealization:
     """Ordered buttons that may occupy multiple target action rows."""
 
     navigation: bool = False
-    columns: int | None = None
-    grid_key: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

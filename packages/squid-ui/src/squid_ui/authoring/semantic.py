@@ -11,7 +11,7 @@ squid_ui.authoring.adaptations. These declarations are frozen, but referenced
 application objects need not be.
 """
 
-from collections.abc import Awaitable, Callable
+from collections.abc import Callable
 from dataclasses import Field as DataclassField
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -30,7 +30,6 @@ from squid_ui.authoring.adaptations import (
     Truncated,
     Unbreakable,
 )
-from squid_ui.authoring.grids import GridCell, validate_grid
 from squid_ui.boundary import Boundary
 from squid_ui.content.assets import Asset
 from squid_ui.content.entity import ConversationType, EntityRef, EntityType
@@ -44,7 +43,6 @@ from squid_ui.interactions import (
     NavigateEvent,
     OpenEvent,
     PressHandler,
-    SelectionEvent,
     ToggleEvent,
 )
 from squid_ui.interactions.forms import FormSpec, SubmitHandler
@@ -479,25 +477,6 @@ class ProgressBar(Adaptable[RenderTarget]):
 
 
 @dataclass(frozen=True, slots=True)
-class Grid[ContextT = object](Adaptable[RenderTarget, ContextT]):
-    """A selectable spatial collection with target-shaped fallback strategies."""
-
-    STRUCTURE: ClassVar[Structure] = Structure(query=("cells",))
-
-    key: str
-    cells: tuple[GridCell, ...]
-    columns: int
-    on_pick: Callable[[SelectionEvent[ContextT]], Awaitable[None]]
-    flexibility: Flexibility = Flexibility.NORMAL
-
-    def __post_init__(self) -> None:
-        if not self.key:
-            message = "Grid key must not be empty"
-            raise ValueError(message)
-        validate_grid(self.cells, self.columns)
-
-
-@dataclass(frozen=True, slots=True)
 class Metric(Adaptable[RenderTarget]):
     value: int | float | str
     label: TextLike
@@ -621,6 +600,15 @@ class Choice:
     label: TextLike
     description: TextLike | None = None
     available: bool = True
+    tone: Tone | Role = Tone.NEUTRAL
+
+
+@dataclass(frozen=True, slots=True)
+class ChoiceRow:
+    """Choices that sit side by side, like one row of seats. ``label`` names the row."""
+
+    choices: tuple[Choice, ...]
+    label: TextLike | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -637,8 +625,11 @@ class Choices[ContextT = object](Adaptable[RenderTarget, ContextT]):
 
     The selection uses Controlled or Uncontrolled to decide who stores the selected
     option keys. Minimum zero permits an empty selection where the target supports
-    clearing. Discord may render a small single-select picker as buttons, whose presses
-    always select one option. Other targets choose their own representation.
+    clearing. Targets usually show a select menu.
+
+    ``rows`` arranges the same choices where position means something, such as a seat
+    map. Targets then prefer buttons in those rows, where each press adds or removes one
+    choice, and fall back to a menu whose options carry their row label.
     """
 
     STRUCTURE: ClassVar[Structure] = Structure(query=("choices",))
@@ -649,6 +640,15 @@ class Choices[ContextT = object](Adaptable[RenderTarget, ContextT]):
     minimum: int = 1
     maximum: int = 1
     flexibility: Flexibility = Flexibility.NORMAL
+    rows: tuple[ChoiceRow, ...] = field(default=(), kw_only=True)
+
+    def __post_init__(self) -> None:
+        if self.rows and tuple(choice for row in self.rows for choice in row.choices) != self.choices:
+            message = "Choices.rows must hold exactly the choices, in order"
+            raise ValueError(message)
+        if len({choice.key for choice in self.choices}) != len(self.choices):
+            message = "choice keys must be unique"
+            raise ValueError(message)
 
 
 @dataclass(frozen=True, slots=True)
@@ -803,7 +803,6 @@ type SemanticNode[RenderTargetT = RenderTarget, ContextT = object] = (
     | Download
     | Status
     | ProgressBar
-    | Grid[ContextT]
     | Metric
     | Timestamp
     | ZonedTimestamp
@@ -935,6 +934,7 @@ __all__ = [
     "Aside",
     "Choice",
     "ChoiceOwnership",
+    "ChoiceRow",
     "Choices",
     "Cluster",
     "Code",

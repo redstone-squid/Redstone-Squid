@@ -6,14 +6,12 @@ from string.templatelib import Template
 
 from squid_i18n import Text, emoji_text, strong
 from squid_ui.authoring.adaptations import Importance
-from squid_ui.authoring.grids import GridCell
 from squid_ui.authoring.semantic import (
     Column,
     Columns,
     Field,
     Fields,
     Flexibility,
-    Grid,
     Item,
     ItemDisplay,
     ItemLabel,
@@ -163,17 +161,6 @@ def table(
         display,
         flexibility,
     )
-
-
-def grid[ContextT = object](
-    *cells: Conditional[GridCell],
-    key: str,
-    columns: int,
-    on_pick: Callable[[SelectionEvent[ContextT]], Awaitable[None]],
-    flexibility: Flexibility = Flexibility.NORMAL,
-) -> Grid[ContextT]:
-    """Present named cells for selection, like coordinates on a board."""
-    return Grid(key, _collect(cells, (GridCell,), "sl.grid()"), columns, on_pick, flexibility)
 
 
 def _tally_label(option: TallyOption, chrome: Chrome) -> Text:

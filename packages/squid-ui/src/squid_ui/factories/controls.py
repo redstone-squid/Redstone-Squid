@@ -2,7 +2,7 @@
 
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Literal, cast
 
 from squid_i18n import Text
 from squid_ui.authoring.semantic import (
@@ -10,6 +10,7 @@ from squid_ui.authoring.semantic import (
     ActionRow,
     Actions,
     Choice,
+    ChoiceRow,
     Choices,
     Controlled,
     ControlOverflow,
@@ -211,15 +212,27 @@ def actions[ContextT](
     )
 
 
-def choice(label: TextValue, *, key: str, description: TextValue | None = None, available: bool = True) -> Choice:
+def choice(
+    label: TextValue,
+    *,
+    key: str,
+    description: TextValue | None = None,
+    available: bool = True,
+    tone: Tone | Role = Tone.NEUTRAL,
+) -> Choice:
     """One option of a `choices` control; ``key`` is the value it submits."""
     label = Text(label)
     description = None if description is None else Text(description)
-    return Choice(key, label, description, available)
+    return Choice(key, label, description, available, tone)
+
+
+def choice_row(*entries: Conditional[Choice], label: TextValue | None = None) -> ChoiceRow:
+    """Choices that sit side by side in `choices`, like one row of seats named ``label``."""
+    return ChoiceRow(_collect(entries, (Choice,), "sl.choice_row()"), None if label is None else Text(label))
 
 
 def choices[ContextT = object](
-    *entries: Conditional[Choice],
+    *entries: Conditional[Choice] | Conditional[ChoiceRow],
     key: str,
     selection: tuple[str, ...] = (),
     on_change: Callable[[ChoiceEvent[ContextT]], Awaitable[None]],
@@ -227,17 +240,26 @@ def choices[ContextT = object](
     maximum: int = 1,
     flexibility: Flexibility = Flexibility.NORMAL,
 ) -> Choices[ContextT]:
-    """Offer named options, such as sort order. Discord typically shows a select menu.
+    """Offer named options, such as sort order. Targets usually show a select menu.
 
-    With ``on_change`` alone the selection stays empty, so each pick acts as a command.
+    Pass `choice_row` entries instead when position matters, such as a seat map: targets
+    then prefer buttons laid out in those rows. With ``on_change`` alone the selection
+    stays empty, so each pick acts as a command.
     """
+    collected = _collect(entries, (Choice, ChoiceRow), "sl.choices()")
+    rows = tuple(entry for entry in collected if isinstance(entry, ChoiceRow))
+    if rows and len(rows) != len(collected):
+        message = "sl.choices() takes either choices or choice rows, not both"
+        raise TypeError(message)
+    flat = tuple(choice for row in rows for choice in row.choices) if rows else cast(tuple[Choice, ...], collected)
     return Choices(
         key,
-        _collect(entries, (Choice,), "sl.choices()"),
+        flat,
         Controlled(selection, on_change),
         minimum,
         maximum,
         flexibility,
+        rows=rows,
     )
 
 

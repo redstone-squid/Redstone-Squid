@@ -20,10 +20,10 @@ DEFAULT_CSS = """
 :root{color-scheme:light dark;font:16px/1.5 system-ui,sans-serif}
 body{margin:0;background:Canvas;color:CanvasText}.squid-document{box-sizing:border-box;max-width:72rem;margin:auto;padding:1rem}
 .squid-document *{box-sizing:border-box}.squid-stack,.squid-group,.squid-form,.squid-fields{display:grid;gap:.75rem}
-.squid-action-row{display:flex;gap:.5rem;overflow:auto}.squid-action-row>*{flex:none}
+.squid-action-row{display:flex;gap:.5rem;overflow:auto}.squid-action-row>*{flex:none}.squid-actions>.squid-action-row{flex-basis:100%}
 .squid-cluster,.squid-actions{display:flex;flex-wrap:wrap;gap:.5rem}.squid-section,.squid-article,.squid-block,.squid-aside{
 padding:1rem;border-inline-start:.25rem solid var(--squid-accent,GrayText);border-radius:.25rem;background:color-mix(in srgb,Canvas 92%,CanvasText)}
-.squid-gallery,.squid-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(10rem,1fr));gap:.75rem}
+.squid-gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(10rem,1fr));gap:.75rem}
 .squid-gallery img,figure img{display:block;max-width:100%;height:auto}table{width:100%;border-collapse:collapse}th,td{padding:.5rem;
 border:1px solid color-mix(in srgb,CanvasText 25%,transparent);text-align:start}input,textarea,select,button{font:inherit}
 textarea,select,input:not([type=checkbox]){width:100%;max-width:36rem;padding:.5rem}.squid-field{display:grid;gap:.25rem}

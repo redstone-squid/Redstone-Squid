@@ -40,7 +40,7 @@ ROOT_NAMESPACES = (
 @pytest.mark.parametrize(
     ("package", "names"),
     (
-        ("authoring", ("document", "semantic", "presentations", "grids")),
+        ("authoring", ("document", "semantic", "presentations")),
         ("content", ("assets", "emoji", "entity", "temporal", "text")),
         ("interactions", ("forms", "guards", "ownership")),
     ),
@@ -55,14 +55,6 @@ def test_namespaces_are_modules_not_shadowed_callables() -> None:
     """`import squid_ui.content.entity as e` must not hand back a factory."""
     for name in ROOT_NAMESPACES:
         assert isinstance(getattr(sl, name), ModuleType), f"sl.{name} is shadowed"
-
-
-def test_promoted_value_modules_do_not_shadow_their_factories() -> None:
-    """Importing authored collections preserves the matching factories."""
-    import_module("squid_ui.authoring.grids")
-    import_module("squid_ui.factories.collections")
-
-    assert callable(sl.grid) and callable(sl.tally)
 
 
 def test_reactivity_shortcuts_are_for_component_authoring() -> None:

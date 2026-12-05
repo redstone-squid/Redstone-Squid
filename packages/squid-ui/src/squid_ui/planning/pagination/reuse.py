@@ -145,7 +145,6 @@ class _AllocationComparison:
                 | sem.Figure()
                 | sem.Paragraph()
                 | sem.Table()
-                | sem.Grid()
                 | sem.Download()
                 | sem.Action()
                 | sem.RoutedAction()
