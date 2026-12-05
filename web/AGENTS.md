@@ -86,7 +86,7 @@ Code comments follow [TSDoc and comments](code-documentation-style.md); tests fo
 
 ## Checks
 
-Install with `bun install --frozen-lockfile`. Pre-commit runs Prettier and pre-push runs
+Install with `bun install --frozen-lockfile`. Pre-commit runs Prettier and CI runs
 `bun run lint`. Run `bun run lint`, `bun run check` and the relevant `bun run test` files;
 run `bun run build` before the relevant Playwright specs
 (`bunx playwright test tests/e2e/<spec> --project=chromium-desktop`), and
