@@ -375,6 +375,7 @@ class ApiConfig(_FrozenModel):
     idempotency_max_response_bytes: int = Field(default=1024 * 1024, ge=1, le=16 * 1024 * 1024)
     bot_token: SecretStr | None = None
     port: int = Field(default=8000, ge=1, le=65535)
+    workers: int = Field(default=2, ge=1)
     log_file: str | None = None
     access_log_file: str | None = None
     cors_origins: tuple[str, ...] = ()

@@ -1,5 +1,6 @@
 """HTTP API for the build catalogue, submissions, accounts, and moderation."""
 
+import atexit
 from collections.abc import Callable
 from contextlib import asynccontextmanager
 from uuid import UUID
@@ -261,24 +262,29 @@ def create_api_app(
 def _run_api(config: ApiProcessConfig) -> None:
     """Serve the configured API process until uvicorn stops."""
     uvicorn.run(
-        create_api_app(config=config),
+        "squid.api.app:create_worker_app",
+        factory=True,
         host="0.0.0.0",
         port=config.api.port,
+        workers=config.api.workers,
         log_config=None,
         proxy_headers=bool(config.api.trusted_proxy_ips),
         forwarded_allow_ips=list(config.api.trusted_proxy_ips),
     )
 
 
-def main(process_config: ApiProcessConfig | None = None) -> None:
-    """Run the Litestar server with process-owned logging and telemetry."""
-    resolved_config = process_config or load_or_exit(load_api_process_config)
-    configure_api_logging(resolved_config.logging, dev_mode=resolved_config.development_mode)
-    observability = configure_observability(resolved_config.observability, service_name="api")
-    try:
-        _run_api(resolved_config)
-    finally:
-        observability.shutdown()
+def create_worker_app() -> Litestar:
+    """Initialize process-owned logging and telemetry in a Uvicorn worker."""
+    config = load_or_exit(load_api_process_config)
+    configure_api_logging(config.logging, dev_mode=config.development_mode)
+    observability = configure_observability(config.observability, service_name="api")
+    atexit.register(observability.shutdown)
+    return create_api_app(config=config)
+
+
+def main() -> None:
+    """Start the Uvicorn server and supervise its workers."""
+    _run_api(load_or_exit(load_api_process_config))
 
 
 if __name__ == "__main__":

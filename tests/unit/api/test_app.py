@@ -35,8 +35,26 @@ def test_run_api_configures_proxy_headers(mocker: MockerFixture) -> None:
     api_app._run_api(config)
 
     run.assert_called_once()
+    assert run.call_args.args == ("squid.api.app:create_worker_app",)
+    assert run.call_args.kwargs["factory"] is True
+    assert run.call_args.kwargs["workers"] == 2
     assert run.call_args.kwargs["proxy_headers"] is True
     assert run.call_args.kwargs["forwarded_allow_ips"] == ["127.0.0.1", "10.0.0.0/8"]
+
+
+def test_worker_factory_owns_logging_and_telemetry(mocker: MockerFixture) -> None:
+    mocker.patch.object(api_app, "load_or_exit", return_value=TEST_CONFIG)
+    logging = mocker.patch.object(api_app, "configure_api_logging")
+    telemetry = mocker.patch.object(api_app, "configure_observability")
+    register = mocker.patch.object(api_app.atexit, "register")
+    create_app = mocker.patch.object(api_app, "create_api_app")
+
+    assert api_app.create_worker_app() is create_app.return_value
+
+    logging.assert_called_once_with(TEST_CONFIG.logging, dev_mode=TEST_CONFIG.development_mode)
+    telemetry.assert_called_once_with(TEST_CONFIG.observability, service_name="api")
+    register.assert_called_once_with(telemetry.return_value.shutdown)
+    create_app.assert_called_once_with(config=TEST_CONFIG)
 
 
 def test_liveness_and_readiness_have_distinct_endpoints(client: httpx.Client) -> None:

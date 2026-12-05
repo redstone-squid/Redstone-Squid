@@ -9,9 +9,8 @@ import pytest
 from pydantic import SecretStr
 from pytest_mock import MockerFixture
 
-from squid.api import app as api_app
 from squid.bot import app as bot_app
-from squid.config import ApiProcessConfig, BotProcessConfig, DiscordConfig, WorkerProcessConfig
+from squid.config import BotProcessConfig, DiscordConfig, WorkerProcessConfig
 from squid.worker import app as worker_app
 from tests.unit.api.fakes import TEST_CONFIG
 
@@ -23,13 +22,12 @@ class ProcessCase:
     body_name: str
     logging_name: str
     service_name: str
-    config: ApiProcessConfig | BotProcessConfig | WorkerProcessConfig
+    config: BotProcessConfig | WorkerProcessConfig
     asynchronous: bool
     has_log_listener: bool = False
 
 
 PROCESS_CASES = (
-    ProcessCase("api", api_app, "_run_api", "configure_api_logging", "api", TEST_CONFIG, asynchronous=False),
     ProcessCase(
         "bot",
         bot_app,
