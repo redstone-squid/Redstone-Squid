@@ -123,8 +123,8 @@ def test_importance_preserves_the_higher_priority_prose(reverse: bool) -> None:
     assert "AAAAAA" in wire and "BBBBBB" not in wire
 
 
-def test_native_truncate_policy_is_available_in_shared_regions() -> None:
-    result = plan(sl.paginated(native.Text("abcdefghijklmnopqrst"), key="r", title="R"), target=TARGETS[0])
+def test_truncated_native_text_shortens_in_shared_regions() -> None:
+    result = plan(sl.paginated(native.Text("abcdefghijklmnopqrst").truncate(), key="r", title="R"), target=TARGETS[0])
     assert result.certificate is CertificateScope.FAMILY
     assert "abcdefghi…" in scene.Codec.dumps(result.scene)
 

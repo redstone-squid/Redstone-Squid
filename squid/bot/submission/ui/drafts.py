@@ -739,8 +739,8 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
     def _summary(self, phase: Phase) -> list[Any]:
         """Read-only answers for phases where the draft can no longer be edited."""
         ws = self.workspace
-        children: list[Any] = [sd.v2.text(section_text(ws, section)) for section in ws.sections]
-        children.append(sd.v2.text(_files_text(ws)))
+        children: list[Any] = [sd.v2.text(section_text(ws, section)).truncate() for section in ws.sections]
+        children.append(sd.v2.text(_files_text(ws)).truncate())
         if phase is Phase.CREATING:
             children.extend(
                 (
@@ -1149,7 +1149,7 @@ def _header(ws: DraftWorkspace, phase: Phase) -> Any:
         lines.extend(Text(t"- {_issue_text(issue, labels)}") for issue in issues)
     if ws.notice:
         lines.append(Text(t"⚠️ {ws.notice}"))
-    return sd.v2.text(Text.join("\n", lines))
+    return sd.v2.text(Text.join("\n", lines)).truncate()
 
 
 def _files_text(ws: DraftWorkspace, *, heading: bool = True) -> Text:

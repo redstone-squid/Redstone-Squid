@@ -11,7 +11,7 @@ from squid_ui.ext.discord import (
 )
 from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.ext.discord import testing as sd
-from squid_ui.ext.discord.primitives import Alt, Condense, Lines, Never, Text, alts
+from squid_ui.ext.discord.primitives import Alt, Condense, Lines, Text, alts
 from squid_ui.ext.discord.testing import assert_within_limits
 from squid_ui.planning import plan
 from squid_ui.planning.result import PlanResult
@@ -52,7 +52,7 @@ class TestLinesLadders:
             "another short entry",
         )
         filler = Text("f" * 3000, priority=10)
-        solved = plan([filler, Lines(entries)], target=sd.target_profile("test"))
+        solved = plan([filler, Lines(entries).spill()], target=sd.target_profile("test"))
         text = "\n".join(_planned_texts(solved))
         assert "long entry degraded" in text
         assert "short entry" in text and "another short entry" in text
@@ -60,7 +60,7 @@ class TestLinesLadders:
 
     def test_spill_still_happens_after_ladders_exhaust(self):
         entries = tuple(Alt(f"entry {index} " + "x" * 500, (f"entry {index} " + "y" * 200,)) for index in range(60))
-        solved = plan([Lines(entries)], target=sd.target_profile("test"))
+        solved = plan([Lines(entries).spill()], target=sd.target_profile("test"))
         texts = _planned_texts(solved)
         assert any("more" in text for text in texts)
         assert sum(map(len, texts)) <= 4000
@@ -100,7 +100,7 @@ class TestCondensePolicy:
 
     def test_never_still_outranks_a_condensing_block(self):
         # A heading may not shrink at all, so it is charged ahead of a block that can.
-        heading = Text("H" * 200, overflow=Never())
+        heading = Text("H" * 200)
         block = Lines(tuple(Alt("e" * 900, ("e" * 100,)) for _ in range(6)), overflow=Condense())
         solved = plan([heading, block], target=sd.target_profile("test"))
         assert "H" * 200 in _planned_texts(solved)

@@ -10,7 +10,7 @@ from squid_ui.ext.discord import V2_LIMITS as LIMITS
 from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.ext.discord import testing as sd
 from squid_ui.ext.discord.limits import Axis, DiscordAxis
-from squid_ui.ext.discord.primitives import Never, Panel, Text, Variant, Variants
+from squid_ui.ext.discord.primitives import Panel, Text, Variant, Variants
 from squid_ui.planning import plan
 from squid_ui.planning.resources import ResourceCost
 
@@ -90,7 +90,7 @@ class TestPlannedCost:
         assert measured.cost.get(Axis.DISPLAY_TEXT) == len("hello") + len("world")
 
     def test_an_overspent_document_names_the_axis_in_its_failure(self) -> None:
-        oversized = [Text(f"line {index}", overflow=Never()) for index in range(LIMITS.total_components + 1)]
+        oversized = [Text(f"line {index}") for index in range(LIMITS.total_components + 1)]
 
         with pytest.raises(UnsolvableLayoutError, match="no declared composition"):
             plan(oversized, target=DISCORD_V2_DPY27)
@@ -118,7 +118,7 @@ class TestParetoSearch:
             ),
             content=paragraph("Wide fixture", key="source"),
         )
-        long = Variants.of(Text("x" * 3990, overflow=Never()), Text("x"))
+        long = Variants.of(Text("x" * 3990), Text("x"))
         filler = [Text(f"f{index}") for index in range(19)]
 
         result = plan([wide, long, *filler], target=sd.target_profile("test"))

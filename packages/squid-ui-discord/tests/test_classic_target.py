@@ -17,13 +17,11 @@ from squid_ui.ext.discord.primitives import (
     Content,
     Gallery,
     LinkButton,
-    Never,
     Panel,
     Row,
     Section,
     Text,
     Thumbnail,
-    Truncate,
 )
 from squid_ui.ext.discord.target import classic
 from squid_ui.planning import plan
@@ -122,7 +120,7 @@ class TestLocalCaps:
         assert "embed.title" in str(error.value.diagnostics)
 
     def test_an_explicit_policy_makes_the_same_value_legal(self) -> None:
-        title = body(Card(title=Text("x" * 300, overflow=Truncate()))).embeds[0].title
+        title = body(Card(title="x" * 300).truncate()).embeds[0].title
 
         assert title is not None
         assert len(title) == CLASSIC_LIMITS.embeds.title
@@ -151,7 +149,7 @@ class TestIndependentTextPools:
         assert sum(len(embed.description or "") for embed in message.embeds) <= CLASSIC_LIMITS.embed_text
 
     def test_filling_the_content_pool_leaves_embed_text_untouched(self) -> None:
-        message = body([Content("y" * 4000, overflow=Truncate()), Card(children=(Text("z" * 500),))])
+        message = body([Content("y" * 4000).truncate(), Card(children=(Text("z" * 500),))])
 
         assert message.content is not None
         assert len(message.content) == CLASSIC_LIMITS.content
@@ -163,7 +161,7 @@ class TestIndependentTextPools:
 
     def test_the_pools_do_not_lend_to_each_other(self) -> None:
         """An empty content field does not buy an embed a single extra character."""
-        overlong = Card(children=(Text("x" * 6100, overflow=Never()),))
+        overlong = Card(children=(Text("x" * 6100),))
 
         with pytest.raises(UnsolvableLayoutError):
             plan(overlong, target=DISCORD_V1_DPY27)

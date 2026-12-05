@@ -13,7 +13,7 @@ from squid_ui.ext.discord.limits import V2Limits
 from squid_ui.ext.discord.planning.discord import classic_target, components_v2_target
 from squid_ui.ext.discord.primitives import nodes as native
 from squid_ui.ext.discord.target_types import DiscordAdapter
-from squid_ui.overflow import Never, Paginate
+from squid_ui.overflow import Paginate
 from squid_ui.planning import plan
 from squid_ui.planning.adapter import AdapterProfile
 from squid_ui.planning.composition import CertificateScope
@@ -32,12 +32,12 @@ def test_native_variants_filter_target_requirements_and_preserve_explicit_source
     node = native.Variants(
         (
             native.Variant(
-                (native.Panel((native.Text("Shared", overflow=Never()),)),),
+                (native.Panel((native.Text("Shared"),)),),
                 requires=frozenset({"test.v2"}),
                 correspondence=(sl.presentations.corresponds("@content", "source"),),
             ),
             native.Variant(
-                (native.Text("Shared", overflow=Never()),),
+                (native.Text("Shared"),),
                 correspondence=(sl.presentations.corresponds("@content", "source"),),
             ),
         ),
@@ -53,9 +53,9 @@ def test_native_variants_filter_target_requirements_and_preserve_explicit_source
 def test_native_variants_preserve_order_and_report_declared_replacement() -> None:
     node = native.Variants(
         (
-            native.Variant((native.Text("long primary", overflow=Never()),)),
+            native.Variant((native.Text("long primary"),)),
             native.Variant(
-                (native.Text("short", overflow=Never()),),
+                (native.Text("short"),),
                 fidelity=native.Fidelity.LOSSY,
                 contract=sl.presentations.losses(Replacement(sl.presentations.ref("@content"))),
             ),
@@ -75,7 +75,7 @@ def test_native_variant_cannot_remove_a_pagination_owner() -> None:
     node = native.Variants(
         (
             native.Variant(
-                (native.Text("one\ntwo", overflow=Never()),),
+                (native.Text("one\ntwo"),),
                 correspondence=(sl.presentations.corresponds("@content", "pages"),),
             ),
         ),

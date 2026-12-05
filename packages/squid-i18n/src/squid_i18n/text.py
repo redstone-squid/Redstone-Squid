@@ -48,11 +48,13 @@ _CURRENT_LOCALIZATION: ContextVar[Localization] = ContextVar("squid_i18n_localiz
 
 
 def current_localization() -> Localization:
+    """Return the localization active in the current context."""
     return _CURRENT_LOCALIZATION.get()
 
 
 @contextmanager
 def localization_scope(localization: Localization) -> Iterator[None]:
+    """Make ``localization`` current until the ``with`` block exits."""
     token = _CURRENT_LOCALIZATION.set(localization)
     try:
         yield
@@ -371,6 +373,7 @@ def md(value: str | Template, /, **values: object) -> Text:
 
 
 def resolve_text(value: TextLike, localization: Localization) -> _Document:
+    """Translate and parse ``value`` into a document for ``localization``."""
     value = Text(value)
     nodes: list[tree.Node] = []
     for part in value._parts:
@@ -513,6 +516,11 @@ def discord_markup(value: str) -> Text:
 
 
 def timestamp_text(instant: datetime, *, style: Literal["t", "T", "d", "D", "f", "F", "R"] = "f") -> Text:
+    """Return text that shows ``instant`` in each reader's timezone.
+
+    ``style`` follows Discord's timestamp styles. Raises ``ValueError`` for a naive
+    datetime or an unknown style.
+    """
     if instant.tzinfo is None or instant.utcoffset() is None:
         msg = "timestamp interpolation requires an aware datetime"
         raise ValueError(msg)

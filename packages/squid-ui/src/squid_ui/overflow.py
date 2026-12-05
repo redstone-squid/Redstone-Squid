@@ -1,12 +1,13 @@
-"""Overflow policies and ownership of materialized page positions.
+"""Native text policies and ownership of materialized page positions.
 
-Nodes declare how text may shorten or continue when a target's limits bind.
+Native text may carry a policy that pages it or swaps in shorter text. Permission to cut
+or spill text comes from the `truncate`, `spill`, and `best_effort` wrappers instead.
 Pagination and semantic lists share PageOwnership, PageEvent, and RoutedPage.
 """
 
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING
 
 from squid_ui.content.text import TextLike
 from squid_ui.interactions import ActionEvent
@@ -83,19 +84,7 @@ def resolve_page(page: int, extent: int) -> int:
     return max(0, min(page, extent - 1))
 
 
-# --- Overflow policies -----------------------------------------------------------------
-
-
-@dataclass(frozen=True, slots=True)
-class Truncate:
-    """Cut content to its grant, marking the cut with an ellipsis."""
-
-    keep: Literal["head", "tail"] = "head"
-
-
-@dataclass(frozen=True, slots=True)
-class Spill:
-    """Keep the lines that fit, then one "…and N more" chrome line. Lines nodes only."""
+# --- Native text policies -----------------------------------------------------------------
 
 
 @dataclass(frozen=True, slots=True)
@@ -226,14 +215,4 @@ class Condense:
     """
 
 
-@dataclass(frozen=True, slots=True)
-class Drop:
-    """Omit the node entirely rather than show it shortened."""
-
-
-@dataclass(frozen=True, slots=True)
-class Never:
-    """Require the full text to fit without shortening or omission."""
-
-
-type Overflow = Truncate | Spill | Paginate | Alts | Condense | Drop | Never
+type Overflow = Paginate | Alts | Condense

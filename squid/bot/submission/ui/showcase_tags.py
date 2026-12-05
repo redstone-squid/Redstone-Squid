@@ -73,7 +73,7 @@ class ShowcaseTagEditor(sl.Component[ComponentsV2Target, sd.Request]):
         valued = [tag for tag in tags if (option := options.get(tag.key)) is not None and option.value_type]
         plain = [tag for tag in tags if tag not in valued]
         lines = [*((tags_text(plain, options),) if plain else ()), *(tags_text((tag,), options) for tag in valued)]
-        nodes: list[sl.LayoutNode[ComponentsV2Target, sd.Request]] = [sd.v2.text(Text.join("\n", lines))]
+        nodes: list[sl.LayoutNode[ComponentsV2Target, sd.Request]] = [sd.v2.text(Text.join("\n", lines)).truncate()]
         if valued:
             # One menu, rather than a paged list of buttons, keeps the message a fixed size beside the
             # paged picker. It holds 25 options, so tags that still need a value come first.

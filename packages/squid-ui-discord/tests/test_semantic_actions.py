@@ -27,7 +27,6 @@ from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.ext.discord.primitives import Lines, Paginate, Panel, Sep, Text, Variant, Variants, alts
 from squid_ui.ext.discord.primitives.nodes import Node
 from squid_ui.interactions import ActionEvent, ActionMode
-from squid_ui.overflow import Never
 from squid_ui.pages import PagePosition
 from squid_ui.planning import plan
 from squid_ui.planning.action_projection import ActionAllocation
@@ -393,8 +392,8 @@ def test_a_strategy_and_a_ladder_rung_are_weighed_against_each_other(ladder_prio
     document = (
         *(Paragraph(f"component {index}") for index in range(33)),
         _text_variants(
-            Panel((Text("rich", overflow=Never()), Text("detail", overflow=Never()))),
-            Text("compact", overflow=Never()),
+            Panel((Text("rich"), Text("detail"))),
+            Text("compact"),
             priority=ladder_priority,
         ),
         Actions(_actions(5), key="demo"),

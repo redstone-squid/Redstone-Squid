@@ -12,7 +12,7 @@ from squid_ui.ext.discord.limits import V2Limits
 from squid_ui.ext.discord.planning.discord import classic_target, components_v2_target
 from squid_ui.ext.discord.primitives import nodes as native
 from squid_ui.ext.discord.target_types import DiscordAdapter
-from squid_ui.overflow import Never, Paginate
+from squid_ui.overflow import Paginate
 from squid_ui.planning import CompositionOptions, OccurrenceId, plan
 from squid_ui.planning.adapter import AdapterProfile
 from squid_ui.planning.composition import CertificateScope
@@ -44,7 +44,7 @@ async def untouched(event: sl.PressEvent) -> None:
 def test_native_section_preserves_accessory_and_measures_its_cost(
     accessory: native.Thumbnail | native.Button | native.LinkButton | native.RoutedButton | native.PremiumButton,
 ) -> None:
-    node = native.Section((native.Text("Body", overflow=Never()),), accessory)
+    node = native.Section((native.Text("Body"),), accessory)
     result = plan(sl.paginated(node, key="r", title="R"), target=TARGET, strict=True)
     assert result.certificate is CertificateScope.FAMILY
     (section,) = result.scene.body.children
@@ -108,7 +108,7 @@ def test_invalid_native_placement_or_accessible_text_is_not_certified(
 
 
 def test_section_cannot_be_split_to_evade_component_limits() -> None:
-    node = native.Section((native.Text("Body", overflow=Never()),), native.Button("Open", untouched, "open"))
+    node = native.Section((native.Text("Body"),), native.Button("Open", untouched, "open"))
     with pytest.raises(CompositionInfeasibleError):
         plan(
             sl.paginated(node, key="r", title="R"),
@@ -126,7 +126,7 @@ def test_section_slots_cannot_contain_their_own_pager_chrome() -> None:
 
 
 def test_checked_alternative_must_preserve_exact_section_boundary() -> None:
-    source = native.Section((native.Text("Body", overflow=Never()),), native.Button("Open", untouched, "open"))
+    source = native.Section((native.Text("Body"),), native.Button("Open", untouched, "open"))
     choice = sl.presentations.alternative(
         sl.stack(*source.texts, source.accessory),
         key="split",

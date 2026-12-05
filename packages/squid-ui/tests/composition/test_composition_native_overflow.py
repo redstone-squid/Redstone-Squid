@@ -10,7 +10,7 @@ from squid_ui.ext.discord.limits import ClassicLimits, V2Limits
 from squid_ui.ext.discord.planning.discord import classic_target, components_v2_target
 from squid_ui.ext.discord.primitives import nodes as native
 from squid_ui.ext.discord.target_types import DiscordAdapter
-from squid_ui.overflow import Condense, Drop, Never, Spill, alts
+from squid_ui.overflow import Condense, alts
 from squid_ui.planning import plan
 from squid_ui.planning.adapter import AdapterProfile
 from squid_ui.planning.composition import CertificateScope
@@ -25,19 +25,12 @@ TARGETS: list[Target[Any, Any, Any, Any]] = [
 
 
 @pytest.mark.parametrize("target", TARGETS, ids=lambda target: target.id)
-@pytest.mark.parametrize("overflow", [Condense(), Spill()])
-def test_single_text_condensation_and_spill_keep_their_existing_loss_permission(
-    target: Target[Any, Any, Any, Any], overflow: Condense | Spill
-) -> None:
-    node = sl.paginated(native.Text("abcdefghijk", overflow=overflow), key="r", title="R")
+def test_single_text_condensation_shortens_prose(target: Target[Any, Any, Any, Any]) -> None:
+    node = sl.paginated(native.Text("abcdefghijk", overflow=Condense()), key="r", title="R")
     result = plan(node, target=target)
     assert result.certificate is CertificateScope.FAMILY
-    if isinstance(overflow, Condense):
-        assert "abcdefghi…" in scene.Codec.dumps(result.scene)
-        assert [event.message for event in result.report.events] == ["Shortening"]
-    else:
-        assert "abcdef" not in scene.Codec.dumps(result.scene)
-        assert [event.message for event in result.report.events] == ["Omission"]
+    assert "abcdefghi…" in scene.Codec.dumps(result.scene)
+    assert [event.message for event in result.report.events] == ["Shortening"]
     with pytest.raises(CompositionInfeasibleError):
         plan(node, target=target, strict=True)
 
@@ -71,9 +64,7 @@ def test_fitting_primary_is_lossless_even_with_native_alternates(target: Target[
 
 @pytest.mark.parametrize("target", TARGETS, ids=lambda target: target.id)
 def test_native_drop_removes_whole_text_and_preserves_other_content(target: Target[Any, Any, Any, Any]) -> None:
-    node = sl.paginated(
-        native.Heading("Too long to fit", overflow=Drop()), native.Text("Kept", overflow=Never()), key="r", title="R"
-    )
+    node = sl.paginated(native.Heading("Too long to fit").optional(), native.Text("Kept"), key="r", title="R")
     result = plan(node, target=target)
     wire = scene.Codec.dumps(result.scene)
     assert "Kept" in wire and "Too long" not in wire and "## " not in wire

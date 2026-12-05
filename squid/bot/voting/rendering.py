@@ -79,7 +79,7 @@ def render_build_review(
     # review whose build description was.
     if submission_url:
         vote_text = Text.join("\n", [vote_text, sl.md(t"[View submission]({submission_url})")])
-    state = (sd.v2.separator(), sd.v2.text(vote_text, overflow=primitives.Never()))
+    state = (sd.v2.separator(), sd.v2.text(vote_text))
     # Add vote state to the card's children to keep one container and one shared
     # display budget for build fields and voting instructions.
     if isinstance(card, sl.semantic.Section):

@@ -254,7 +254,10 @@ class SectionEditorScreen(sd.Screen[None]):
             lines.append(md_tr(t"draft-editor-nothing-chosen = *Nothing chosen yet.*"))
         elif chosen is None:
             lines.append(_value_text(self.workspace, field, value))
-        header = [sd.v2.text(Text.join("\n", lines)), *((chosen,) if chosen is not None and selected else ())]
+        header = [
+            sd.v2.text(Text.join("\n", lines)).truncate(),
+            *((chosen,) if chosen is not None and selected else ()),
+        ]
         search = sl.form_trigger(
             tr(t"draft-options-search = Search choices"),
             sl.forms.FormSpec[sd.Request](

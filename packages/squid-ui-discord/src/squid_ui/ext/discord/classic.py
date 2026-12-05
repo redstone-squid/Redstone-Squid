@@ -67,7 +67,7 @@ from squid_ui.ext.discord.rendering.classic import ClassicRenderer, Wire
 from squid_ui.ext.discord.rendering.pipeline import RenderedMessage, plan_and_draw
 from squid_ui.ext.discord.target import DISCORD_V1_DPY27
 from squid_ui.ext.discord.target_types import ClassicTarget, DiscordPy27Adapter, DiscordPyAdapter
-from squid_ui.overflow import Never, Overflow
+from squid_ui.overflow import Overflow
 from squid_ui.pages import PagePosition
 from squid_ui.palette import DEFAULT_PALETTE, Palette
 from squid_ui.planning.exact_plan_cache import ExactPlanCache
@@ -92,7 +92,7 @@ type Child = Renderable[ClassicTarget] | TextLike | Literal[False] | None
 def content(value: TextLike, *, overflow: Overflow | None = None, priority: int = 0) -> Content:
     """Build the exact classic message content field."""
     value = TextExpression(value)
-    return Content(value, overflow=Never() if overflow is None else overflow, priority=priority)
+    return Content(value, overflow=overflow, priority=priority)
 
 
 def card_field(name: CardText, value: CardText, *, inline: bool = False) -> CardField:

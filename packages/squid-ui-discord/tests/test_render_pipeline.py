@@ -19,20 +19,24 @@ from squid_ui.ext.discord.limits import Axis
 from squid_ui.ext.discord.primitives import (
     Button,
     Code,
-    Drop,
     Footer,
     Heading,
     Lines,
-    Never,
     Panel,
     Row,
     Sep,
-    Spill,
     Text,
-    Truncate,
 )
 
-_policies = st.sampled_from([Truncate(), Truncate(keep="tail"), Spill(), Drop(), Never()])
+# Each node may lose text the way the old native defaults allowed; text nodes may narrow that.
+_policies = st.sampled_from(
+    [
+        lambda node: node.truncate(),
+        lambda node: node.truncate(keep="tail"),
+        lambda node: node.optional(),
+        lambda node: node,
+    ]
+)
 _content = st.text(max_size=1500)
 
 
@@ -40,7 +44,12 @@ _content = st.text(max_size=1500)
 def documents(draw) -> list:
     """Generate mixed text and container shapes with different allocation policies."""
     node = st.one_of(
-        st.builds(Text, _content, overflow=_policies, priority=st.integers(-10, 10)),
+        st.builds(
+            lambda content, priority, permit: permit(Text(content, priority=priority)),
+            _content,
+            st.integers(-10, 10),
+            _policies,
+        ),
         st.builds(Heading, _content),
         st.builds(Footer, _content),
         st.builds(Code, _content, lang=st.sampled_from(["", "py"])),
@@ -48,7 +57,7 @@ def documents(draw) -> list:
         st.builds(Sep),
         st.builds(lambda content: Panel(children=(Text(content), Sep())), _content),
     )
-    return draw(st.lists(node, max_size=6))
+    return [entry.best_effort() for entry in draw(st.lists(node, max_size=6))]
 
 
 class TestRenderMessage:
@@ -78,7 +87,7 @@ def test_render_static_matches_render_message(nodes):
 
 def test_a_reserved_budget_survives_nesting():
     # The host case: one card composed into a message whose other half the solver never sees.
-    body = Panel(children=(Text("x" * 5000),))
+    body = Panel(children=(Text("x" * 5000),)).truncate()
     assert (
         sum(
             len(text)

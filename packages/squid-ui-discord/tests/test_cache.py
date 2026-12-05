@@ -347,11 +347,11 @@ def test_text_growth_is_recertified_against_the_current_capacity(monkeypatch) ->
 
 
 def test_classic_text_growth_is_recertified_against_the_current_capacity(monkeypatch) -> None:
-    expected = plan(Text("x" * 2500), target=DISCORD_V1_DPY27)
+    expected = plan(Text("x" * 2500).truncate(), target=DISCORD_V1_DPY27)
     cache = PartitionHintCache()
-    plan(Text("x" * 2000), target=DISCORD_V1_DPY27, cache=cache)
+    plan(Text("x" * 2000).truncate(), target=DISCORD_V1_DPY27, cache=cache)
 
-    incremental = plan(Text("x" * 2500), target=DISCORD_V1_DPY27, cache=cache)
+    incremental = plan(Text("x" * 2500).truncate(), target=DISCORD_V1_DPY27, cache=cache)
 
     assert incremental.scene == expected.scene
     assert incremental.report.events == expected.report.events
@@ -360,8 +360,8 @@ def test_classic_text_growth_is_recertified_against_the_current_capacity(monkeyp
 
 def test_text_growth_searches_when_it_crosses_headroom(monkeypatch) -> None:
     cache = PartitionHintCache()
-    plan(Text("x" * 2000), target=DISCORD_V2_DPY27, cache=cache)
-    result = plan(Text("x" * 4500), target=DISCORD_V2_DPY27, cache=cache)
+    plan(Text("x" * 2000).truncate(), target=DISCORD_V2_DPY27, cache=cache)
+    result = plan(Text("x" * 4500).truncate(), target=DISCORD_V2_DPY27, cache=cache)
 
     assert result.metrics.target_evaluations > 0
     assert result.metrics.reuse is PlanReuse.MISS

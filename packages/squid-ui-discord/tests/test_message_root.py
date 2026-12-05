@@ -4711,7 +4711,7 @@ class _ActionsOnly(Component[ComponentsV2Target]):
 class _OverlongText(Component[ComponentsV2Target]):
     @override
     def render(self):
-        return Text("x" * 5000)
+        return Text("x" * 5000).truncate()
 
 
 async def test_an_ordinary_layout_choice_is_not_logged_as_degraded(caplog: pytest.LogCaptureFixture) -> None:

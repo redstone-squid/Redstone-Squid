@@ -20,7 +20,7 @@ from squid_ui.ext.discord.rendering.controls import RoutedItem
 
 
 def _text(content: str) -> list:
-    return [primitives.Text(content)]
+    return [primitives.Text(content).truncate()]
 
 
 class TestContribute:
@@ -209,10 +209,10 @@ class TestRelease:
 def test_a_fragment_never_exceeds_whole_document_planning():
     """The combined result must obey the same limits as composing everything at once."""
     body = "x" * 6000
-    whole = squid_ui.ext.discord.render_message([primitives.Text("header"), primitives.Text(body)]).view
+    whole = squid_ui.ext.discord.render_message([primitives.Text("header"), primitives.Text(body).truncate()]).view
 
     host = sd.layout_view(discord.ui.TextDisplay("header"))
-    contribute([primitives.Text(body)], to=host)
+    contribute([primitives.Text(body).truncate()], to=host)
 
     assert host.content_length() <= whole.content_length()
     assert len(list(host.walk_children())) <= LIMITS.total_components

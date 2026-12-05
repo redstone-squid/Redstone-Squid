@@ -590,5 +590,5 @@ class NotificationInbox(sl.Component[ComponentsV2Target, sd.Request[Any, Redston
                 BuildBrowseScreen.open_detail.custom_id(build_id=build.id),
             )
         else:
-            return (details,)
-        return (primitives.Section((details,), button),)
+            return (details.truncate(),)
+        return (primitives.Section((details,), button).truncate(),)

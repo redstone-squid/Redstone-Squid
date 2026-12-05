@@ -18,7 +18,7 @@ from squid_ui.ext.discord.navigation_controls import default_nav
 from squid_ui.ext.discord.planning.discord import classic_target, components_v2_target
 from squid_ui.ext.discord.primitives import nodes as native
 from squid_ui.ext.discord.target_types import DiscordAdapter
-from squid_ui.overflow import Paginate, Truncate
+from squid_ui.overflow import Paginate
 from squid_ui.planning import CompositionOptions, OccurrenceId, plan
 from squid_ui.planning.adapter import AdapterProfile
 from squid_ui.planning.composition import CertificateScope
@@ -80,14 +80,11 @@ def test_embed_aggregate_counts_titles_authors_and_footers() -> None:
     assert plan(card, target=TARGET).cost.get(DiscordAxis.EMBED_TEXT) == 17
 
 
-def test_each_card_slot_obeys_its_own_shortening_policy_and_limit() -> None:
-    card = native.Card(
-        title=native.Text("abcdefghij", overflow=Truncate(keep="tail")),
-        fields=(native.CardField("Name", native.Text("abcdefghij", overflow=Truncate())),),
-    )
+def test_a_truncated_card_shortens_each_slot_to_its_own_limit() -> None:
+    card = native.Card(title="abcdefghij", fields=(native.CardField("Name", "abcdefghij"),)).truncate()
     target = classic_target(ADAPTER, limits=ClassicLimits(embeds=EmbedLimits(title=5, field_value=6)))
     result = plan(card, target=target)
-    assert result.scene.body.embeds[0].title == "…ghij"
+    assert result.scene.body.embeds[0].title == "abcd…"
     assert result.scene.body.embeds[0].fields[0].value == "abcde…"
     assert len(result.report.events) == 2
     with pytest.raises(CompositionInfeasibleError):

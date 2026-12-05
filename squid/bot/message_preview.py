@@ -23,9 +23,12 @@ def message_preview(
     if author is not None or content is not None:
         body = Text.join("\n", (part for part in (author, content) if part is not None))
         body_node = sd.v2.text(body)
-        children.append(sd.v2.section(body_node, accessory=sd.v2.thumbnail(avatar_url)) if avatar_url else body_node)
+        # A quoted message may be as long as the destination allows, so the copy may be cut.
+        children.append(
+            (sd.v2.section(body_node, accessory=sd.v2.thumbnail(avatar_url)) if avatar_url else body_node).truncate()
+        )
     if reply is not None:
-        children.append(sd.v2.text(reply))
+        children.append(sd.v2.text(reply).truncate())
     if media:
         children.append(sd.v2.gallery(*media[:10]))
     if jump_url is not None:

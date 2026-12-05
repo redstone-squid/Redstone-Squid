@@ -23,7 +23,6 @@ from squid_ui.ext.discord.primitives import (
     Fidelity,
     Lines,
     LinkButton,
-    Never,
     Paginate,
     Panel,
     Row,
@@ -150,7 +149,7 @@ def _selected_rungs(result: PlanResult[discord_scene.ComponentsV2]) -> list[int]
 def _under_pressure(entries: tuple[Alt | str, ...], *, spare: int) -> str:
     """Solve a Lines node with only ``spare`` characters left for it."""
     filler = Text("x" * (LIMITS.total_text - spare), priority=10)
-    return _text(_planned([filler, Lines(entries)]))
+    return _text(_planned([filler, Lines(entries).spill()]))
 
 
 class TestEntryPriorities:
@@ -235,12 +234,12 @@ class TestVariants:
 
     def test_a_later_rung_can_resolve_a_hard_failure_without_component_pressure(self):
         # plan() raises on an unresolved failure, so reaching a scene at all is the assertion.
-        result = _planned([Variants.of(Text("x" * 5000, overflow=Never()), Text("plain"))])
+        result = _planned([Variants.of(Text("x" * 5000), Text("plain"))])
 
         assert _text(result) == "plain"
 
     def test_the_bounded_fallback_can_resolve_a_hard_failure(self):
-        hard = Variants.of(Text("x" * 5000, overflow=Never()), Text("plain"))
+        hard = Variants.of(Text("x" * 5000), Text("plain"))
         unrelated = Variants.of(Text("preferred"), Text("alternate"))
 
         with pytest.raises(CompositionSearchExhaustedError):
@@ -307,11 +306,11 @@ class TestVariantLadders:
 
     @staticmethod
     def _rungs(index: int) -> Variants:
-        """A three-rung ladder costing 5, 3 and 1 components."""
+        """A three-rung ladder costing 5, 3 and 1 components, all of whose text may be cut."""
         return _text_ladder(
-            Panel(children=tuple(Text(f"p{index}.{step}") for step in range(4))),
-            Panel(children=tuple(Text(f"h{index}.{step}") for step in range(2))),
-            Text(f"line {index}"),
+            Panel(children=tuple(Text(f"p{index}.{step}") for step in range(4))).truncate(),
+            Panel(children=tuple(Text(f"h{index}.{step}") for step in range(2))).truncate(),
+            Text(f"line {index}").truncate(),
         )
 
     def test_equal_priority_ladders_step_breadth_first(self) -> None:

@@ -162,10 +162,9 @@ document = [
 ]
 ```
 
-A card slot takes either a bare string, which means `Never`, or a `Text` carrying an overflow
-policy. A title written to be read whole should be refused rather than silently clipped, so
-`Card(title="x" * 300)` is a planning error and `Card(title=Text("x" * 300, overflow=Truncate()))`
-is not.
+Card text is kept whole, so a title written to be read whole is refused rather than silently
+clipped: `Card(title="x" * 300)` is a planning error. Wrap the card to let its text shorten, as in
+`Card(title="x" * 300).truncate()`.
 
 `Content` is legal only under a classic target, and at most one may appear in a document,
 because a message has exactly one content field.

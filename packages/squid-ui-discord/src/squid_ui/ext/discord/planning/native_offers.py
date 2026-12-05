@@ -34,11 +34,7 @@ from squid_ui.overflow import (
     Alt,
     Alts,
     Condense,
-    Drop,
-    Never,
     Paginate,
-    Spill,
-    Truncate,
 )
 from squid_ui.planning.composition import (
     DiscoveryCompletion,
@@ -85,11 +81,13 @@ def _lines_offers[RenderTargetT, ContextT](
 ) -> Offers[RenderTargetT, ContextT]:
     occurrence = scope.occurrence
     context = scope.context
-    overflow = Spill() if scope.spill else Truncate(scope.keep) if scope.keep is not None else value.overflow
-    if not scope.policy.native_controls or not isinstance(
-        overflow, Never | Truncate | Spill | Drop | Condense | Paginate
-    ):
+    if not scope.policy.native_controls:
         return ()
+    # A shortening ancestor outranks the node's own policy, and spilling outranks cutting.
+    spill = scope.spill
+    keep = None if spill else scope.keep
+    own = value.overflow if not spill and keep is None else None
+    condense = isinstance(own, Condense)
     items = tuple(
         ReferencedText(ref, resolve_text(item.content, context.localization).nodes)
         for ref in occurrence.graph.children.get(occurrence.reference, ())
@@ -112,7 +110,7 @@ def _lines_offers[RenderTargetT, ContextT](
 
     payload = line_payload(items)
     line_priority = value.priority
-    pagination = overflow if isinstance(overflow, Paginate) else None
+    pagination = own if isinstance(own, Paginate) else None
 
     def line_offer(
         lines: tuple[ReferencedText, ...],
@@ -169,7 +167,7 @@ def _lines_offers[RenderTargetT, ContextT](
     full = line_offer(items, "lines")
     line_offers = [full]
     levels = [0] * len(items)
-    if isinstance(overflow, Spill | Condense | Paginate):
+    if spill or condense or pagination is not None:
         while eligible := [
             index
             for index, line in enumerate(value.lines)
@@ -192,12 +190,10 @@ def _lines_offers[RenderTargetT, ContextT](
             )
         full = line_offers[-1]
         payload = line_payload(items)
-    if isinstance(overflow, Paginate):
+    if pagination is not None:
         return tuple(line_offers)
-    if isinstance(overflow, Truncate | Condense):
-        discovered = scope.text_offers(
-            full, payload, overflow.keep if isinstance(overflow, Truncate) else "head", value.priority
-        )
+    if keep is not None or condense:
+        discovered = scope.text_offers(full, payload, keep or "head", value.priority)
         if isinstance(discovered, OfferDiscovery):
             return replace(discovered, offers=(*line_offers[:-1], *discovered.offers))
         lengths = tuple(sum(len(tree.plain(node)) for node in item.nodes) for item in items)
@@ -225,7 +221,7 @@ def _lines_offers[RenderTargetT, ContextT](
                 )
             )
         return tuple(shortened_lines)
-    if isinstance(overflow, Never) or not items:
+    if not spill or not items:
         return (full,)
     offers = list(line_offers)
     line_priorities = tuple(line.priority if isinstance(line, Alt) else 0 for line in value.lines)
@@ -236,7 +232,7 @@ def _lines_offers[RenderTargetT, ContextT](
             -index,
         ),
     )
-    for removed in range(1, len(items) + 1) if isinstance(overflow, Spill) else (len(items),):
+    for removed in range(1, len(items) + 1):
         dropped = set(drop_order[:removed])
         retained = tuple(item for index, item in enumerate(items) if index not in dropped)
         context.work.consume(len(items))
@@ -244,16 +240,15 @@ def _lines_offers[RenderTargetT, ContextT](
             tuple(
                 Omission(item.reference) if index in dropped else Replacement(item.reference)
                 for index, item in enumerate(items)
-                if index in dropped or (isinstance(overflow, Spill) and levels[index])
+                if index in dropped or levels[index]
             )
         )
         content = line_payload(retained).nodes
-        if isinstance(overflow, Spill):
-            content = (
-                *content,
-                *((tree.literal(value.join),) if content else ()),
-                *resolve_text(context.chrome.and_n_more(removed), context.localization).nodes,
-            )
+        content = (
+            *content,
+            *((tree.literal(value.join),) if content else ()),
+            *resolve_text(context.chrome.and_n_more(removed), context.localization).nodes,
+        )
         offers.append(
             replace(
                 full,
@@ -264,15 +259,14 @@ def _lines_offers[RenderTargetT, ContextT](
                 fragments=None,
             )
         )
-    if isinstance(overflow, Spill):
-        offers.append(
-            replace(
-                offers[-1],
-                key="spill-empty",
-                payload=TextRealization(()),
-                preference=full.preference + len(items) + 1,
-            )
+    offers.append(
+        replace(
+            offers[-1],
+            key="spill-empty",
+            payload=TextRealization(()),
+            preference=full.preference + len(items) + 1,
         )
+    )
     return tuple(offers)
 
 
@@ -282,14 +276,14 @@ def _primitive_text_offers[RenderTargetT, ContextT](
 ) -> Offers[RenderTargetT, ContextT]:
     occurrence = scope.occurrence
     context = scope.context
-    overflow = Truncate(scope.keep) if scope.keep is not None else value.overflow
-    # Without entry ladders, condensation shortens prose and spilling drops it whole.
-    if isinstance(overflow, Condense):
-        overflow = Truncate()
-    elif isinstance(overflow, Spill):
-        overflow = Drop()
-    if not scope.policy.native_controls or not isinstance(overflow, Never | Truncate | Alts | Drop | Paginate):
+    if not scope.policy.native_controls:
         return ()
+    # A shortening ancestor outranks the node's own policy.
+    keep = scope.keep
+    overflow = value.overflow if keep is None else None
+    if isinstance(overflow, Condense):
+        # Without entry ladders, condensation shortens prose.
+        keep, overflow = "head", None
     payload = TextRealization(resolve_text(value.content, context.localization).nodes)
     if isinstance(occurrence.graph.units[occurrence.reference].value, CardSlot):
         slot_plain = "".join(tree.plain(node) for node in payload.nodes)
@@ -402,17 +396,6 @@ def _primitive_text_offers[RenderTargetT, ContextT](
     full = RealizationOffer[RenderTargetT, ContextT, Realization](
         occurrence, "native-text", payload, preference_priority=value.priority
     )
-    if isinstance(overflow, Drop):
-        return (
-            full,
-            replace(
-                full,
-                key="drop",
-                payload=replace(payload, nodes=(), role="paragraph"),
-                preference=1,
-                effects=tuple(Omission(source) for source in sorted(occurrence.sources, key=lambda ref: ref.keys)),
-            ),
-        )
     if isinstance(overflow, Alts):
         effects = occurrence.scope_effects((Replacement(occurrence.reference),))
         replacements = tuple(
@@ -435,12 +418,7 @@ def _primitive_text_offers[RenderTargetT, ContextT](
             *replacements,
             *(replace(offer, preference=last.preference + offer.preference) for offer in shortened[1:]),
         )
-    return scope.text_offers(
-        full,
-        payload,
-        overflow.keep if isinstance(overflow, Truncate) else None,
-        value.priority,
-    )
+    return scope.text_offers(full, payload, keep, value.priority)
 
 
 def _gallery_offers[RenderTargetT, ContextT](

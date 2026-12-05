@@ -13,21 +13,17 @@ from squid_ui.ext.discord import testing as sd
 from squid_ui.ext.discord.conformance import ELLIPSIS
 from squid_ui.ext.discord.primitives import (
     Code,
-    Drop,
     Footer,
     Heading,
     Lines,
     LinkButton,
     MediaCollection,
-    Never,
     Panel,
     Row,
     Section,
     Sep,
-    Spill,
     Text,
     Thumbnail,
-    Truncate,
 )
 from squid_ui.ext.discord.testing import assert_within_limits
 from squid_ui.planning.composition_search import CompositionInfeasibleError
@@ -66,19 +62,19 @@ class TestFitting:
         lang = "py"
         fence_cost = len(f"```{lang}\n") + len("\n```")
         content = "x" * (LIMITS.total_text - fence_cost + 1)
-        view = sd.static_view([Code(content, lang=lang)])
+        view = sd.static_view([Code(content, lang=lang).truncate()])
         assert ELLIPSIS in _text_of(view)
         assert conform(view) == []
 
     def test_truncate_tail_keeps_the_end(self):
-        view = sd.static_view([Text("start " + "x" * 4000 + " end", overflow=Truncate(keep="tail"))])
+        view = sd.static_view([Text("start " + "x" * 4000 + " end").truncate(keep="tail")])
         text = _text_of(view)
         assert text.startswith(ELLIPSIS)
         assert text.endswith(" end")
 
     def test_spill_line_appears_with_count(self):
         lines = tuple(f"entry {index:03d} " + "x" * 90 for index in range(60))
-        view = sd.static_view([Lines(lines)])
+        view = sd.static_view([Lines(lines).spill()])
         text = _text_of(view)
         assert "entry 000" in text
         assert "more" in text
@@ -133,7 +129,15 @@ class TestStructure:
 
 # --- Property tests ------------------------------------------------------------------------
 
-_policies = st.sampled_from([Truncate(), Truncate(keep="tail"), Spill(), Drop(), Never()])
+# Each node may lose text the way the old native defaults allowed; text nodes may narrow that.
+_policies = st.sampled_from(
+    [
+        lambda node: node.truncate(),
+        lambda node: node.truncate(keep="tail"),
+        lambda node: node.optional(),
+        lambda node: node,
+    ]
+)
 _content = st.text(max_size=1500)
 _priority = st.integers(min_value=-10, max_value=10)
 
@@ -145,13 +149,13 @@ def documents(draw) -> list:
         kind = draw(st.sampled_from(["text", "heading", "footer", "code", "lines", "sep", "panel", "section"]))
         node = _draw_node(draw, kind)
         if node is not None:
-            nodes.append(node)
+            nodes.append(node.best_effort())
     return nodes
 
 
 def _draw_node(draw, kind: str):
     if kind == "text":
-        return Text(draw(_content), overflow=draw(_policies), priority=draw(_priority))
+        return draw(_policies)(Text(draw(_content), priority=draw(_priority)))
     if kind == "heading":
         return Heading(draw(_content), priority=draw(_priority))
     if kind == "footer":

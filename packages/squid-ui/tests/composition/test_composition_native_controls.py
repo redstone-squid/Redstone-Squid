@@ -17,7 +17,6 @@ from squid_ui.ext.discord.planning.discord import classic_target, components_v2_
 from squid_ui.ext.discord.primitives import nodes as native
 from squid_ui.ext.discord.target_types import DiscordAdapter
 from squid_ui.interactions.forms import FormBinding, FormSpec, SubmitEvent, TextField
-from squid_ui.overflow import Never
 from squid_ui.planning import CompositionOptions, OccurrenceId, plan
 from squid_ui.planning.adapter import AdapterProfile
 from squid_ui.planning.composition import CertificateScope
@@ -223,10 +222,10 @@ def test_native_discord_rows_have_a_concrete_non_discord_capability_error() -> N
 @pytest.mark.parametrize("target", TARGETS, ids=lambda target: target.id)
 def test_lossless_native_text_preserves_roles_and_structured_content(target: Target[Any, Any, Any, Any]) -> None:
     node = sl.paginated(
-        native.Heading("Heading", overflow=Never()),
-        native.Text(sl.text_link("Docs", "https://example.com"), overflow=Never()),
-        native.Code("a = ```", lang="py", overflow=Never()),
-        native.Footer("Footer", overflow=Never()),
+        native.Heading("Heading"),
+        native.Text(sl.text_link("Docs", "https://example.com")),
+        native.Code("a = ```", lang="py"),
+        native.Footer("Footer"),
         key="r",
         title="R",
     )

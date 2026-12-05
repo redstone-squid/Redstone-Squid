@@ -14,7 +14,7 @@ from squid_ui.ext.discord.limits import ClassicLimits, V2Limits
 from squid_ui.ext.discord.planning.discord import classic_target, components_v2_target
 from squid_ui.ext.discord.primitives import nodes as native
 from squid_ui.ext.discord.target_types import DiscordAdapter, DiscordTarget
-from squid_ui.overflow import Alt, Condense, Drop, Never, Paginate, Truncate, alts
+from squid_ui.overflow import Alt, Condense, Paginate, alts
 from squid_ui.planning import CompositionOptions, OccurrenceId, plan
 from squid_ui.planning.adapter import AdapterProfile
 from squid_ui.planning.composition import CertificateScope
@@ -33,7 +33,7 @@ AUTOMATIC = CompositionOptions(automatic=True)
 
 @pytest.mark.parametrize("target", TARGETS, ids=lambda target: target.id)
 def test_spill_reports_whole_omitted_entries_and_reserves_its_notice(target: Target[Any, Any, Any, Any]) -> None:
-    node = native.Lines(("first", "second", "third"), keys=("one", "two", "three"))
+    node = native.Lines(("first", "second", "third"), keys=("one", "two", "three")).spill()
     result = plan(node, target=target, composition=AUTOMATIC, chrome=Chrome(and_n_more=lambda count: f"+{count}"))
     assert "first\\n+2" in scene.Codec.dumps(result.scene)
     assert [event.message for event in result.report.events] == ["Omission", "Omission"]
@@ -45,12 +45,12 @@ def test_spill_reports_whole_omitted_entries_and_reserves_its_notice(target: Tar
 @pytest.mark.parametrize("target", TARGETS, ids=lambda target: target.id)
 def test_lines_never_cannot_silently_shorten_entries(target: Target[Any, Any, Any, Any]) -> None:
     with pytest.raises(CompositionInfeasibleError):
-        plan(native.Lines(("first", "second"), overflow=Never()), target=target, composition=AUTOMATIC)
+        plan(native.Lines(("first", "second")), target=target, composition=AUTOMATIC)
 
 
 @pytest.mark.parametrize("target", TARGETS, ids=lambda target: target.id)
 def test_line_truncation_keeps_joiner_and_requested_tail(target: Target[Any, Any, Any, Any]) -> None:
-    node = native.Lines(("abcdefgh", "ijklmnop"), join="/", overflow=Truncate("tail"), keys=("first", "last"))
+    node = native.Lines(("abcdefgh", "ijklmnop"), join="/", keys=("first", "last")).truncate(keep="tail")
     result = plan(node, target=target, composition=AUTOMATIC)
     assert "…/ijklmnop" in scene.Codec.dumps(result.scene)
     assert [event.message for event in result.report.events] == ["Shortening"]
@@ -58,8 +58,8 @@ def test_line_truncation_keeps_joiner_and_requested_tail(target: Target[Any, Any
 
 
 @pytest.mark.parametrize("target", TARGETS, ids=lambda target: target.id)
-def test_line_drop_is_whole_collection_omission(target: Target[Any, Any, Any, Any]) -> None:
-    result = plan(native.Lines(("first", "second"), overflow=Drop()), target=target, composition=AUTOMATIC)
+def test_optional_lines_are_omitted_whole(target: Target[Any, Any, Any, Any]) -> None:
+    result = plan(native.Lines(("first", "second")).optional(), target=target, composition=AUTOMATIC)
     wire = scene.Codec.dumps(result.scene)
     assert "first" not in wire and "second" not in wire
     assert [event.message for event in result.report.events] == ["Omission", "Omission"]
@@ -140,7 +140,7 @@ def test_paginated_line_ladder_reports_original_identity() -> None:
 def test_equivalent_alternative_cannot_remove_a_native_line_pager() -> None:
     source = native.Lines(("one", "two"), overflow=Paginate(key="lines", per=1), keys=("one", "two"))
     choice = sl.presentations.alternative(
-        replace(source, overflow=Never()),
+        replace(source, overflow=None),
         key="changed",
         fidelity=sl.presentations.equivalent(),
         correspondence=(sl.presentations.corresponds("one", "one"), sl.presentations.corresponds("two", "two")),
@@ -150,10 +150,10 @@ def test_equivalent_alternative_cannot_remove_a_native_line_pager() -> None:
 
 
 def test_shortened_lines_in_checked_presentations_report_original_sources() -> None:
-    source = native.Lines(("abcdefgh", "ijklmnop"), join="/", overflow=Never(), keys=("first", "last"))
+    source = native.Lines(("abcdefgh", "ijklmnop"), join="/", keys=("first", "last"))
     document = sl.presentations.alternatives(
         sl.presentations.alternative(
-            replace(source, overflow=Truncate("tail")), key="shortenable", fidelity=sl.presentations.equivalent()
+            source.truncate(keep="tail"), key="shortenable", fidelity=sl.presentations.equivalent()
         ),
         content=source,
         key="choice",
@@ -165,7 +165,7 @@ def test_shortened_lines_in_checked_presentations_report_original_sources() -> N
 
 @pytest.mark.parametrize("target", TARGETS, ids=lambda target: target.id)
 def test_line_ladders_step_the_largest_eligible_entry_first(target: Target[Any, Any, Any, Any]) -> None:
-    node = native.Lines((Alt("abcdefgh", ("a",)), Alt("0123456789", ("0",))), keys=("first", "second"))
+    node = native.Lines((Alt("abcdefgh", ("a",)), Alt("0123456789", ("0",))), keys=("first", "second")).spill()
     result = plan(node, target=target, composition=AUTOMATIC)
     assert "abcdefgh\\n0" in scene.Codec.dumps(result.scene)
     assert [(event.message, event.path.split("/")[-1]) for event in result.report.events] == [("Replacement", "second")]
@@ -175,7 +175,7 @@ def test_line_ladders_step_the_largest_eligible_entry_first(target: Target[Any, 
 def test_spill_preserves_priority_and_does_not_report_hidden_replacements(target: Target[Any, Any, Any, Any]) -> None:
     node = native.Lines(
         (Alt("low long", ("low",), priority=-5), Alt("HIGH", priority=10), "TAIL"), keys=("low", "high", "tail")
-    )
+    ).spill()
     result = plan(node, target=target, composition=AUTOMATIC, chrome=Chrome(and_n_more=lambda count: f"+{count}"))
     assert "HIGH\\n+2" in scene.Codec.dumps(result.scene)
     assert {event.message for event in result.report.events} == {"Omission"}
@@ -196,7 +196,7 @@ def test_condense_exhausts_ladders_before_shortening_the_joined_text(target: Tar
 
 
 def test_never_does_not_activate_line_replacement_ladders() -> None:
-    node = native.Lines((Alt("Long primary", ("Short",)),), overflow=Never())
+    node = native.Lines((Alt("Long primary", ("Short",)),))
     with pytest.raises(CompositionInfeasibleError):
         plan(node, target=TARGETS[0], composition=AUTOMATIC)
 

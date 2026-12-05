@@ -20,7 +20,6 @@ from squid_ui.ext.discord.primitives import (
     Code,
     ControlGroup,
     Lines,
-    Never,
     Paginate,
     Panel,
     Row,
@@ -159,13 +158,13 @@ def test_a_cosmetic_note_does_not_fragment_root_pages() -> None:
     """A one-segment local pager must not add a visible page turn to the toolbar."""
     buttons = tuple(Button(str(index), _click, f"b{index}") for index in range(41))
 
-    def pages_for(overflow) -> int:
+    def pages_for(overflow: Paginate | None) -> int:
         document = Document((Text("hi", overflow=overflow), ControlGroup(buttons)), key="toolbar")
         count = plan(document, target=DISCORD_V2_DPY27, nav=_nav).scene.pagers[0].pages
         assert count is not None
         return count
 
-    assert pages_for(Paginate(key="noted", per=5)) == pages_for(Never())
+    assert pages_for(Paginate(key="noted", per=5)) == pages_for(None)
 
 
 def test_root_paging_requires_an_explicit_document_key() -> None:
@@ -327,7 +326,7 @@ def test_native_nested_component_cost_can_make_a_document_unsolvable() -> None:
     )
 
     with pytest.raises(UnsolvableLayoutError, match="no declared composition"):
-        plan((native, Text("outside", overflow=Never())), target=DISCORD_V2_DPY27)
+        plan((native, Text("outside")), target=DISCORD_V2_DPY27)
 
 
 def test_unsupported_native_extension_uses_its_portable_fallback_without_building() -> None:

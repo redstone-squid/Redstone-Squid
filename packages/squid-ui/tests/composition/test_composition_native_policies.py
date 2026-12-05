@@ -8,7 +8,7 @@ from squid_ui.ext.discord.limits import V2Limits
 from squid_ui.ext.discord.planning.discord import classic_target, components_v2_target
 from squid_ui.ext.discord.primitives import nodes as native
 from squid_ui.ext.discord.target_types import DiscordAdapter, DiscordTarget
-from squid_ui.overflow import Never, Paginate, Truncate
+from squid_ui.overflow import Paginate
 from squid_ui.planning import CompositionOptions, OccurrenceId, plan
 from squid_ui.planning.adapter import AdapterProfile
 from squid_ui.planning.composition import CertificateScope
@@ -23,8 +23,8 @@ TARGET = components_v2_target(ADAPTER)
 
 def test_budget_on_a_native_node_keeps_finite_stretch_and_authored_shortening() -> None:
     with pytest.raises(CompositionInfeasibleError):
-        plan(native.Text("1234567", overflow=Never()).budget(min=2, prefer=4, stretch=2), target=TARGET)
-    result = plan(native.Text("1234567", overflow=Truncate()).budget(min=2, prefer=4, stretch=2), target=TARGET)
+        plan(native.Text("1234567").budget(min=2, prefer=4, stretch=2), target=TARGET)
+    result = plan(native.Text("1234567").truncate().budget(min=2, prefer=4, stretch=2), target=TARGET)
     assert result.certificate is CertificateScope.FAMILY
     assert result.cost.get(Axis.DISPLAY_TEXT) == 6
     assert [event.message for event in result.report.events] == ["Shortening"]
@@ -32,7 +32,7 @@ def test_budget_on_a_native_node_keeps_finite_stretch_and_authored_shortening() 
 
 def test_best_effort_budget_on_a_native_node_relaxes_only_the_reservation() -> None:
     target = components_v2_target(ADAPTER, limits=V2Limits(total_text=4))
-    fits = native.Text("Fits", overflow=Never())
+    fits = native.Text("Fits")
     with pytest.raises(CompositionInfeasibleError):
         plan(fits.budget(min=8, prefer=8), target=target)
     result = plan(fits.best_effort().budget(min=8, prefer=8), target=target, strict=True)
@@ -43,8 +43,8 @@ def test_best_effort_budget_on_a_native_node_relaxes_only_the_reservation() -> N
 
 @pytest.mark.parametrize("unbreakable", [False, True])
 def test_break_annotations_on_native_nodes_forbid_partial_groups(unbreakable: bool) -> None:
-    first = native.Text("First", overflow=Never())
-    second = native.Text("Second", overflow=Never())
+    first = native.Text("First")
+    second = native.Text("Second")
     children = (sl.stack(first, second).unbreakable(),) if unbreakable else (first.keep_with_next(), second)
     node = sl.paginated(*children, key="r", title="R")
     result = plan(node, target=TARGET)

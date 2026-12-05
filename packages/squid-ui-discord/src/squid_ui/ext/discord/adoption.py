@@ -46,7 +46,6 @@ from squid_ui.ext.discord.primitives.nodes import (
 )
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.interactions import EntitySelectionEvent, PressEvent, SelectionEvent, Visibility
-from squid_ui.overflow import Never
 from squid_ui.runtime.definition import Component
 from squid_ui.styles import ActionStyle
 
@@ -266,7 +265,7 @@ class _AdoptedView(Component[Any, Any]):
             accessory_path = (*path, len(item.children))
             return Section(texts=texts, accessory=self._layout_accessory(item.accessory, accessory_path))
         if isinstance(item, discord.ui.TextDisplay):
-            return Text(item.content, overflow=Never())
+            return Text(item.content)
         if isinstance(item, discord.ui.Separator):
             return Sep(large=item.spacing is discord.SeparatorSpacing.large, visible=item.visible)
         if isinstance(item, discord.ui.MediaGallery):
@@ -297,7 +296,7 @@ class _AdoptedView(Component[Any, Any]):
     def _layout_text(self, item: Item, path: tuple[int, ...]) -> Text:
         if not isinstance(item, discord.ui.TextDisplay):
             return self._unsupported(item, _layout_path(path), expected="TextDisplay")
-        return Text(item.content, overflow=Never())
+        return Text(item.content)
 
     def _layout_accessory(self, item: Item, path: tuple[int, ...]) -> Thumbnail | LinkButton | PremiumButton | Button:
         self._reject_dynamic(item, path)

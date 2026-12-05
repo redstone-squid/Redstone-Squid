@@ -319,9 +319,7 @@ class ErrorReportScreen(sd.Screen[int]):
             # The run-up to the failure: its last lines matter most, so it trims from the
             # front; the attachment carries all of it.
             children.append(sd.v2.heading(tr(t"diagnostics-view-log-tail = Log tail"), level=3, priority=2))
-            children.append(
-                sd.v2.code("\n".join(report.log_tail), overflow=primitives.Truncate(keep="tail"), priority=-8)
-            )
+            children.append(sd.v2.code("\n".join(report.log_tail), priority=-8).truncate(keep="tail"))
         children.append(sl.fields(*_summary_fields(report, matches)))
         children.append(sl.download(report_asset(report), label="", key="full-report"))
         return sl.stack(*children)

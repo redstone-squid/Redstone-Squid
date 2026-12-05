@@ -15,7 +15,6 @@ from squid_ui.ext.discord.planning.native_extensions import NativeComposition, N
 from squid_ui.ext.discord.primitives import nodes as native
 from squid_ui.ext.discord.target_types import DiscordAdapter
 from squid_ui.extensions import ExtensionKind
-from squid_ui.overflow import Never
 from squid_ui.planning import AtomicContract, ExactPlanCache, plan
 from squid_ui.planning.adapter import AdapterProfile, PreparedExtension
 from squid_ui.planning.composition import CertificateScope, Placement, PlanningContext, ResourceIdentity, SharedUse
@@ -73,7 +72,7 @@ class BadgeAdapter:
 
 def test_registered_extension_participates_in_regions_and_delivers_its_resource() -> None:
     target = components_v2_target(replace(ADAPTER, extensions={KIND.name: BadgeAdapter()}))
-    node = native.Extension(KIND, 1, "Ready", native.Text("Ready", overflow=Never()))
+    node = native.Extension(KIND, 1, "Ready", native.Text("Ready"))
     result = plan(sl.paginated(node, key="r", title="R"), target=target)
     assert result.certificate is CertificateScope.FAMILY
     extension = result.scene.body.children[0]
@@ -86,7 +85,7 @@ def test_registered_extension_participates_in_regions_and_delivers_its_resource(
 
 
 def test_extension_uses_its_authored_fallback_without_a_native_adapter() -> None:
-    node = native.Extension(KIND, 1, "Ready", native.Text("Portable", overflow=Never()))
+    node = native.Extension(KIND, 1, "Ready", native.Text("Portable"))
     result = plan(sl.paginated(node, key="r", title="R"), target=classic_target(ADAPTER))
     assert result.certificate is CertificateScope.FAMILY
     assert "Portable" in scene.Codec.dumps(result.scene)

@@ -1,8 +1,9 @@
 """Describe exact Discord widgets and the ways their content may shrink to fit.
 
 The Discord planner converts semantic layout nodes into these primitives; applications
-can also author them directly when they need a particular widget arrangement. Overflow
-policies govern text shortening, while Variants offers alternative widget arrangements.
+can also author them directly when they need a particular widget arrangement. Text is
+kept whole unless a wrapper such as ``.truncate()`` allows otherwise, while Variants
+offers alternative widget arrangements.
 The planner fits the chosen primitives to target limits and produces a Scene for rendering.
 """
 
@@ -12,7 +13,7 @@ from datetime import datetime
 from enum import StrEnum
 from typing import TYPE_CHECKING, Any, ClassVar, cast, overload
 
-from squid_ui.authoring.adaptations import Adaptable
+from squid_ui.authoring.adaptations import Adaptable, Wrapper
 from squid_ui.boundary import Boundary
 from squid_ui.content.emoji import EmojiLike, normalize_emoji
 from squid_ui.content.entity import ConversationType, EntityRef, EntityType
@@ -31,7 +32,7 @@ from squid_ui.interactions import (
 from squid_ui.interactions.forms import FormBinding
 from squid_ui.interactions.guards import Guard
 from squid_ui.native import NativeNode, NativeValue
-from squid_ui.overflow import Alt, Never, Overflow, Spill, Truncate
+from squid_ui.overflow import Alt, Overflow
 from squid_ui.styles import ActionStyle, Color
 from squid_ui.target_types import Renderable, Structure
 
@@ -57,7 +58,7 @@ class DiscordNode[RenderTargetT = DiscordTarget, ContextT = object](
 @dataclass(frozen=True, slots=True)
 class Text(DiscordNode[DiscordTarget]):
     content: TextLike
-    overflow: Overflow = field(default_factory=Truncate)
+    overflow: Overflow | None = None
     priority: int = 0
 
 
@@ -65,16 +66,16 @@ class Text(DiscordNode[DiscordTarget]):
 class Heading(DiscordNode[DiscordTarget]):
     content: TextLike
     level: int = 2
-    overflow: Overflow = field(default_factory=Truncate)
+    overflow: Overflow | None = None
     priority: int = 10
 
 
 @dataclass(frozen=True, slots=True)
 class Footer(DiscordNode[DiscordTarget]):
-    """Small (`-#`) text at the card's foot; first to shrink by default."""
+    """Small (`-#`) text at the card's foot; the first text to shrink when shrinking is allowed."""
 
     content: TextLike
-    overflow: Overflow = field(default_factory=Truncate)
+    overflow: Overflow | None = None
     priority: int = -10
 
 
@@ -84,15 +85,15 @@ class Code(DiscordNode[DiscordTarget]):
 
     content: TextLike
     lang: str = ""
-    overflow: Overflow = field(default_factory=Truncate)
+    overflow: Overflow | None = None
     priority: int = 0
 
 
 @dataclass(frozen=True, slots=True)
 class Lines(DiscordNode[DiscordTarget]):
-    """A list of entries joined by ``join``; spills to "…and N more" by default.
+    """A list of entries joined by ``join``; ``.spill()`` lets it end with "…and N more".
 
-    Entries may span multiple lines themselves — Spill keeps or drops whole entries. An entry
+    Entries may span multiple lines themselves; spilling keeps or drops whole entries. An entry
     may also be an :class:`~squid_ui.overflow.Alt` carrying a degradation ladder:
     under pressure the solver steps the largest entries down their fallbacks before it spills
     any entry. Each :class:`~squid_ui.overflow.Alt` may carry a drop priority; lower
@@ -101,7 +102,7 @@ class Lines(DiscordNode[DiscordTarget]):
 
     lines: tuple[TextLike | Alt, ...]
     join: str = "\n"
-    overflow: Overflow = field(default_factory=Spill)
+    overflow: Overflow | None = None
     priority: int = 0
     keys: tuple[str, ...] = ()
     """Stable entry identities, when a layout pager needs to reveal one."""
@@ -312,26 +313,20 @@ class Content(DiscordNode[ClassicTarget]):
     """The classic message's content field, also used in reply previews and notifications.
 
     At most one may appear in a document, and Components V2 targets reject it.
-    The default `Never` policy reserves its full text and makes shortening visible
-    in planning diagnostics.
     """
 
     content: TextLike
-    overflow: Overflow = field(default_factory=Never)
+    overflow: Overflow | None = None
     priority: int = 0
 
 
 type CardText = TextLike | Text
-"""Text for an embed slot, optionally wrapped in `Text` to choose an overflow policy.
-
-Bare text uses `Never`. Use `Text(value, overflow=Truncate())` when shortening is
-acceptable.
-"""
+"""Text for an embed slot. Slots inherit permission to shorten from the card, as in `Card(...).truncate()`."""
 
 
 def card_text(value: CardText) -> Text:
-    """Normalize a card slot to a `Text` node, defaulting a bare string to `Never`."""
-    return value if isinstance(value, Text) else Text(value, overflow=Never())
+    """Normalize a card slot to a `Text` node."""
+    return value if isinstance(value, Text) else Text(value)
 
 
 @dataclass(frozen=True, slots=True)
@@ -373,7 +368,7 @@ class Card(DiscordNode[ClassicTarget]):
     deterministic joining rule, so the same card always produces the same description and the
     same fingerprint.
 
-    Every text-bearing slot takes the ordinary overflow policies through :data:`CardText`.
+    Text-bearing slots are kept whole unless the card is wrapped, as in ``Card(...).truncate()``.
     Server-generated embed properties — provider, video, and anything Discord fills in from a
     URL it unfurls — are not offered, because Squid cannot own what it did not write.
     """
@@ -545,7 +540,7 @@ class Variant[RenderTargetT = DiscordTarget](DiscordValue):
 class Variants[RenderTargetT = DiscordTarget](DiscordNode[RenderTargetT]):
     """Ordered representations the planner can choose to fit one region.
 
-    Text overflow policies shorten text; variants can also change component
+    Wrappers such as ``.truncate()`` shorten text; variants can also change component
     structure, such as replacing a button panel with a select. Unsupported
     variants are removed before budget search. ``content`` supplies canonical
     semantics when the first rung is not an appropriate source. ``key`` gives
@@ -668,7 +663,9 @@ type Node[ContextT = object] = (
     | Content
     | _ExtensionNode[DiscordTarget]
     | Variants
+    | Wrapper[Any, ContextT]
 )
+"""A native node, possibly wrapped in an adaptation such as ``Text(...).truncate()``."""
 
 
 def as_nodes(rendered: Node | Sequence[Node]) -> list[Node]:
