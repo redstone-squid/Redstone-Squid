@@ -9,11 +9,12 @@ import time
 from collections.abc import Awaitable, Callable, Sequence
 from contextvars import ContextVar
 from dataclasses import dataclass, replace
+from datetime import datetime
 from enum import StrEnum
-from typing import TYPE_CHECKING, Any, Protocol, Self, TypedDict, Unpack, cast, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, Self, TypedDict, Unpack, cast
 
 import discord
-from squid_reactivity.topics import DependencyAddress, TopicBus
+from squid_reactivity.topics import DependencyAddress
 from squid_ui.chrome import DEFAULT_CHROME, Chrome
 from squid_ui.content.text import NEUTRAL, Localization, TextLike
 from squid_ui.ext.discord import scene
@@ -70,24 +71,31 @@ class CommittedHook(Protocol):
 
 
 class Scheduler(Protocol):
-    """Anything that can absorb out-of-band refresh requests (see `MessageRootScheduler`)."""
+    """Delivers a mount's out-of-band refreshes; `MessageRootScheduler` is the standard one.
 
-    def schedule(self, message_root: AnyMessageRoot) -> None: ...
+    A mount calls `schedule` for an explicit request and `schedule_invalidated` when a
+    reactive read changed, then expects the scheduler to call `MessageRoot.refresh` with
+    `reuse_committed=True` later. `watch` starts expiry supervision once the mount is
+    delivered: the scheduler compares `clock()` with the mount's edit-handle deadline.
+    """
 
+    profiler: Profiler
+    """The profiler a mount inherits when its configuration names none."""
 
-@runtime_checkable
-class ProfiledScheduler(Protocol):
-    """A scheduler that carries the profiler its mounts should inherit."""
+    clock: Callable[[], datetime]
+    """The UTC wall clock used for edit-handle deadlines."""
 
-    @property
-    def profiler(self) -> Profiler: ...
+    def schedule(self, message_root: AnyMessageRoot) -> None:
+        """Invalidate the mount and queue a refresh."""
+        ...
 
+    def schedule_invalidated(self, message_root: AnyMessageRoot, address: DependencyAddress) -> None:
+        """Queue a refresh for a mount whose runtime already invalidated `address`."""
+        ...
 
-@runtime_checkable
-class ReactiveScheduler(Protocol):
-    """A scheduler that can preserve the component attribution of a bus change."""
-
-    def schedule_invalidated(self, message_root: AnyMessageRoot, address: DependencyAddress) -> None: ...
+    def watch(self, message_root: AnyMessageRoot) -> Callable[[], None]:
+        """Supervise the mount's edit-handle deadline, returning a callback that stops it."""
+        ...
 
 
 type ResumedPress = Callable[[], Awaitable[None]]
@@ -136,26 +144,6 @@ class ChallengePresenter(Protocol):
     """
 
     async def present(self, request: ChallengeRequest) -> None: ...
-
-
-@runtime_checkable
-class ExpirySupervisor(Protocol):
-    """A scheduler that observes mount edit-authority deadlines."""
-
-    def watch(self, message_root: AnyMessageRoot) -> Callable[[], None]: ...
-
-
-@runtime_checkable
-class TopicScheduler(Protocol):
-    """A scheduler exposing the bus used for shared-state and topic subscriptions.
-
-    Schedulers without a bus can still refresh roots explicitly, but cannot subscribe
-    them to changes published elsewhere.
-    """
-
-    bus: TopicBus
-
-    def schedule(self, message_root: AnyMessageRoot) -> None: ...
 
 
 def _validate_warning(warning: float) -> None:

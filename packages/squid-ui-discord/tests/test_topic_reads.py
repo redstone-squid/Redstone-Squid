@@ -140,7 +140,7 @@ async def test_one_publish_refreshes_a_watching_message_root_exactly_once() -> N
     message_root, message = await mounted(Watcher(bus, load), bus, scheduler)
     refreshes = 0
 
-    async def refresh(*, links=()) -> None:
+    async def refresh(*, links=(), reuse_committed=False) -> None:
         nonlocal refreshes
         refreshes += 1
 

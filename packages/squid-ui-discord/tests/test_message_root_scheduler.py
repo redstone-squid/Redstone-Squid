@@ -35,7 +35,7 @@ async def test_reactor_refreshes_different_mounts_concurrently() -> None:
     ]
 
     def refresh_for(message_root: MessageRoot):
-        async def refresh(*, links: tuple[TraceLink, ...] = ()) -> None:
+        async def refresh(*, links: tuple[TraceLink, ...] = (), reuse_committed: bool = False) -> None:
             started.add(message_root.id)
             if len(started) == 2:
                 both_started.set()
@@ -64,7 +64,7 @@ async def test_publish_during_refresh_redelivers_without_overlap() -> None:
     calls = 0
     running = False
 
-    async def refresh(*, links: tuple[TraceLink, ...] = ()) -> None:
+    async def refresh(*, links: tuple[TraceLink, ...] = (), reuse_committed: bool = False) -> None:
         nonlocal calls, running
         assert not running
         running = True
@@ -103,7 +103,7 @@ async def test_reactor_profile_includes_coalesced_wait_and_links_refresh() -> No
     assert message_root.profiler is profiler
     received_links: tuple[TraceLink, ...] = ()
 
-    async def refresh(*, links: tuple[TraceLink, ...] = ()) -> None:
+    async def refresh(*, links: tuple[TraceLink, ...] = (), reuse_committed: bool = False) -> None:
         nonlocal monotonic, received_links
         received_links = links
         monotonic += 0.5

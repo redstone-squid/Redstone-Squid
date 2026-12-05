@@ -77,7 +77,6 @@ from squid_ui.ext.discord.messages.contracts import (
     DEFAULT_MESSAGE_ROOT_CONFIG,
     ChallengeRequest,
     CommittedHook,
-    ExpirySupervisor,
     FinishHook,
     MessageAddress,
     MessageRootBehaviorOptions,
@@ -85,8 +84,6 @@ from squid_ui.ext.discord.messages.contracts import (
     MessageRootSnapshot,
     MessageRootStatus,
     PresentedHook,
-    ProfiledScheduler,
-    ReactiveScheduler,
     RenewEphemeral,
 )
 from squid_ui.ext.discord.messages.payload import MessageMode, MessagePayload
@@ -261,25 +258,6 @@ def _unique_by_identity(middleware: Sequence[ActionMiddleware]) -> tuple[ActionM
             unique.append(candidate)
     return tuple(unique)
 
-
-def _wall_clock_now(scheduler: object) -> datetime:
-    """The scheduler's own clock if it carries one, otherwise the real one.
-
-    A test scheduler exposes `clock` so expiry can be driven deterministically; the production
-    one does not. The result is checked rather than trusted, because `getattr` on an arbitrary
-    scheduler says nothing about what it returns.
-    """
-    clock = getattr(scheduler, "clock", None)
-    if not callable(clock):
-        return datetime.now(UTC)
-    value = clock()
-    if not isinstance(value, datetime):
-        message = "scheduler clock did not return a datetime"
-        raise TypeError(message)
-    return value
-
-
-_SCHEDULED_REFRESH: ContextVar[object | None] = ContextVar("squid_ui.ext.discord_scheduled_refresh", default=None)
 
 _SETTLING_ROOT: ContextVar[object | None] = ContextVar("squid_ui.ext.discord_settling_root", default=None)
 """The root whose own resource settlement is running; it redraws what it loads."""
@@ -474,7 +452,7 @@ class MessageRoot[
         self._middleware = _unique_by_identity(config.middleware)
         if (profiler := config.profiler) is not None:
             self.profiler = profiler
-        elif isinstance(scheduler, ProfiledScheduler):
+        elif scheduler is not None:
             self.profiler = scheduler.profiler
         else:
             self.profiler = _NOOP_PROFILER
@@ -496,18 +474,15 @@ class MessageRoot[
                     subscription_set.close()
                 return
             if current.scheduler is not None:
-                if isinstance(current.scheduler, ReactiveScheduler):
-                    current.scheduler.schedule_invalidated(current, address)
-                else:
-                    current.scheduler.schedule(current)
+                current.scheduler.schedule_invalidated(current, address)
             else:
                 current._note_unscheduled_change(address)
 
         self.runtime.on_reactive_invalidate = refresh
         self._subscriptions = self.runtime.subscriptions
         subscriptions_ref = weakref.ref(self._subscriptions)
-        if isinstance(expiry, RenewEphemeral) and not isinstance(scheduler, ExpirySupervisor):
-            message = "RenewEphemeral requires a scheduler that supervises mount expiry"
+        if isinstance(expiry, RenewEphemeral) and scheduler is None:
+            message = "RenewEphemeral requires a scheduler to supervise mount expiry"
             raise TypeError(message)
         self.expiry = expiry
         self.status: TextLike | None = None
@@ -695,7 +670,7 @@ class MessageRoot[
             and not self._primary.handle.permanent
             and self._primary.handle.expires_at is not None
         ):
-            current = _wall_clock_now(self.scheduler)
+            current = self._wall_clock()
             handle_expires_in = max(0.0, (self._primary.handle.expires_at - current).total_seconds())
         return MessageRootSnapshot(
             id=self.id,
@@ -722,6 +697,10 @@ class MessageRoot[
         if self.timeout is None:
             return None
         return max(0.0, self.timeout - (self.clock() - self._active))
+
+    def _wall_clock(self) -> datetime:
+        """The scheduler's clock, which tests drive to reach expiry deterministically."""
+        return datetime.now(UTC) if self.scheduler is None else self.scheduler.clock()
 
     def _queue_expiry_arm(self, handle: deliver.EditHandle) -> None:
         """Retain the handle identity a scheduler wants rechecked under the render lock."""
@@ -752,7 +731,7 @@ class MessageRoot[
         if requested is None:
             return None
         policy = self.expiry
-        now = _wall_clock_now(self.scheduler)
+        now = self._wall_clock()
         if not self._should_arm_expiry(requested, now) or requested.expired():
             return None
         assert policy is not None
@@ -1486,7 +1465,7 @@ class MessageRoot[
                     with profile.span("commit"):
                         outcome = _DeliveryReport.sent(sent, total=1 + len(candidate.continuations))
                         self._publication.commit_presented(candidate, outcome)
-                    if self._unwatch_expiry is None and isinstance(self.scheduler, ExpirySupervisor):
+                    if self._unwatch_expiry is None and self.scheduler is not None:
                         self._unwatch_expiry = self.scheduler.watch(self)
                     await self._settle_visible(candidate, profile=profile)
                     profile.set_result(TraceResult(TraceStatus.COMPLETED, presentation=PresentationStatus.WRITTEN))
@@ -2767,24 +2746,20 @@ class MessageRoot[
         *,
         links: Sequence[TraceLink] = (),
         profile: _DispatchProfile | None = None,
+        reuse_committed: bool = False,
     ) -> PresentationStatus:
         """Present pending state through an interaction, or render using the standing handle.
 
         With an interaction, unchanged state is only acknowledged and delivery can fall back
         to the standing handle. Without one, refresh renders immediately when edit authority
         is usable. Missing authority leaves the root pending and returns ABANDONED.
+
+        A scheduler passes `reuse_committed=True`: its refresh answers an invalidation, so
+        components that the invalidation left valid keep their committed render.
         """
         if interaction is not None:
             return await self._refresh_through(interaction, profile=profile)
-        return await self._refresh_now(links=links, reuse_committed=_SCHEDULED_REFRESH.get() is self)
-
-    @contextmanager
-    def _scheduled_delivery(self) -> Iterator[None]:
-        token = _SCHEDULED_REFRESH.set(self)
-        try:
-            yield
-        finally:
-            _SCHEDULED_REFRESH.reset(token)
+        return await self._refresh_now(links=links, reuse_committed=reuse_committed)
 
     async def _refresh_now(
         self,

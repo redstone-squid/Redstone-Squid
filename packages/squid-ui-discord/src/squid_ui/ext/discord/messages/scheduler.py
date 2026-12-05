@@ -12,10 +12,11 @@ from typing import TYPE_CHECKING, overload
 import anyio
 
 from squid_reactivity.topics import BusAddress, CellAddress, DependencyAddress, TopicBus, TopicName
+from squid_ui.ext.discord.messages.contracts import Scheduler
 from squid_ui.profiling import NoOpProfiler, OperationKind, PresentationStatus, Profiler, TraceLink
 
 if TYPE_CHECKING:
-    from squid_ui.ext.discord.messages.root import MessageRoot
+    from squid_ui.ext.discord.messages.root import AnyMessageRoot
 
 logger = logging.getLogger(__name__)
 _NOOP_PROFILER = NoOpProfiler()
@@ -62,7 +63,7 @@ class _Causes:
             self.omitted_links += 1
 
 
-class MessageRootScheduler:
+class MessageRootScheduler(Scheduler):
     """Refresh message roots after state changes and before their edit tokens expire.
 
     The host runs ``run`` in its task group. ``schedule`` requests a refresh directly;
@@ -108,15 +109,15 @@ class MessageRootScheduler:
         self.clock = clock
         self.max_causal_links = max_causal_links
         self._monotonic = monotonic
-        self._queue: asyncio.Queue[MessageRoot] = asyncio.Queue()
-        self._queued: set[MessageRoot] = set()
-        self._in_flight: set[MessageRoot] = set()
-        self._redeliver: set[MessageRoot] = set()
-        self._queued_causes: weakref.WeakKeyDictionary[MessageRoot, _Causes] = weakref.WeakKeyDictionary()
-        self._redelivery_causes: weakref.WeakKeyDictionary[MessageRoot, _Causes] = weakref.WeakKeyDictionary()
-        self._followed: weakref.WeakKeyDictionary[MessageRoot, int] = weakref.WeakKeyDictionary()
-        self._watched: weakref.WeakSet[MessageRoot] = weakref.WeakSet()
-        self._warned_handles: weakref.WeakKeyDictionary[MessageRoot, object] = weakref.WeakKeyDictionary()
+        self._queue: asyncio.Queue[AnyMessageRoot] = asyncio.Queue()
+        self._queued: set[AnyMessageRoot] = set()
+        self._in_flight: set[AnyMessageRoot] = set()
+        self._redeliver: set[AnyMessageRoot] = set()
+        self._queued_causes: weakref.WeakKeyDictionary[AnyMessageRoot, _Causes] = weakref.WeakKeyDictionary()
+        self._redelivery_causes: weakref.WeakKeyDictionary[AnyMessageRoot, _Causes] = weakref.WeakKeyDictionary()
+        self._followed: weakref.WeakKeyDictionary[AnyMessageRoot, int] = weakref.WeakKeyDictionary()
+        self._watched: weakref.WeakSet[AnyMessageRoot] = weakref.WeakSet()
+        self._warned_handles: weakref.WeakKeyDictionary[AnyMessageRoot, object] = weakref.WeakKeyDictionary()
         self._running = False
         self._scheduled = 0
         self._coalesced = 0
@@ -124,7 +125,7 @@ class MessageRootScheduler:
         self._failed = 0
         self._unchanged = 0
 
-    def watch(self, message_root: MessageRoot) -> Callable[[], None]:
+    def watch(self, message_root: AnyMessageRoot) -> Callable[[], None]:
         """Observe a delivered mount's edit-authority deadline until it finishes."""
         if message_root.finished:
             message = "cannot watch a finished mount"
@@ -147,25 +148,25 @@ class MessageRootScheduler:
 
         return unwatch
 
-    def schedule(self, message_root: MessageRoot) -> None:
+    def schedule(self, message_root: AnyMessageRoot) -> None:
         """Enqueue a refresh while coalescing requests for the same mount."""
         if message_root.finished:
             return
         message_root.invalidate()
         self._enqueue(message_root)
 
-    def schedule_reactive(self, message_root: MessageRoot, address: BusAddress) -> None:
+    def schedule_reactive(self, message_root: AnyMessageRoot, address: BusAddress) -> None:
         """Enqueue a refresh attributed to one bus address."""
         if message_root.finished:
             return
         message_root.runtime.invalidate_address(address)
         self._enqueue(message_root)
 
-    def schedule_invalidated(self, message_root: MessageRoot, address: DependencyAddress) -> None:
+    def schedule_invalidated(self, message_root: AnyMessageRoot, address: DependencyAddress) -> None:
         """Enqueue a root whose runtime already invalidated the observed address."""
         self._enqueue(message_root)
 
-    def _enqueue(self, message_root: MessageRoot) -> None:
+    def _enqueue(self, message_root: AnyMessageRoot) -> None:
         """Enqueue an already invalidated mount while coalescing requests."""
         if message_root.finished:
             return
@@ -217,12 +218,12 @@ class MessageRootScheduler:
         await self._queue.join()
 
     @overload
-    def follow(self, message_root: MessageRoot, *topics: TopicName) -> Callable[[], None]: ...
+    def follow(self, message_root: AnyMessageRoot, *topics: TopicName) -> Callable[[], None]: ...
 
     @overload
-    def follow(self, message_root: MessageRoot, *topics: CellAddress) -> Callable[[], None]: ...
+    def follow(self, message_root: AnyMessageRoot, *topics: CellAddress) -> Callable[[], None]: ...
 
-    def follow(self, message_root: MessageRoot, *topics: BusAddress) -> Callable[[], None]:
+    def follow(self, message_root: AnyMessageRoot, *topics: BusAddress) -> Callable[[], None]:
         """Refresh ``message_root`` when an exact topic changes; return an unfollow callback.
 
         Call this before the mount's initial send so a write cannot land between its first
@@ -271,7 +272,7 @@ class MessageRootScheduler:
         unsubscribers.extend(self.bus.subscribe(topic, refresh) for topic in topics)
         self._followed[message_root] = self._followed.get(message_root, 0) + 1
 
-        async def finish(finished: MessageRoot) -> None:
+        async def finish(finished: AnyMessageRoot) -> None:
             unfollow()
 
         message_root.on_finish(finish)
@@ -317,8 +318,7 @@ class MessageRootScheduler:
                     operation.increment("scheduler.cause_links_omitted", causes.omitted_links)
                     link = self.profiler.capture_link()
                     try:
-                        with message_root._scheduled_delivery():
-                            status = await message_root.refresh(links=() if link is None else (link,))
+                        status = await message_root.refresh(links=() if link is None else (link,), reuse_committed=True)
                         if status is PresentationStatus.UNCHANGED:
                             self._unchanged += 1
                     finally:

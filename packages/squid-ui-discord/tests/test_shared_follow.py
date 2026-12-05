@@ -139,7 +139,7 @@ async def test_two_mounts_react_once_each_to_one_commit(bus: LocalTopicBus | Non
         assert address(workspace, "selected") in message_root.followed
 
         def counted(message_root: MessageRoot = message_root):
-            async def refresh(*, links=()) -> None:
+            async def refresh(*, links=(), reuse_committed=False) -> None:
                 refreshes[message_root.id] = refreshes.get(message_root.id, 0) + 1
 
             return refresh
@@ -337,7 +337,7 @@ async def test_a_discarded_staged_render_keeps_the_visible_generations_follow() 
 
     refreshes = 0
 
-    async def refresh(*, links=()) -> None:
+    async def refresh(*, links=(), reuse_committed=False) -> None:
         nonlocal refreshes
         refreshes += 1
 
