@@ -28,7 +28,9 @@ import type {
   ProblemDetail,
   RecordView,
   PublicRecordSummary,
+  RecordCategoryChoices,
   RecordCategoryPage,
+  RecordFilterOptions,
   RecordSeriesPage,
   RecordHolderChange,
   RecordEditionReleases,
@@ -432,7 +434,7 @@ function showcasePage(url: URL): RecordCategoryPage {
     (tags.size === 3 || (tags.size === 4 && tags.has("no-observers")));
   const items =
     url.searchParams.get("door_orientation") === "Door" && matchesTags ? [category] : [];
-  return { items, total: items.length, next: null, prev: null, choices: noChoices };
+  return { items, total: items.length, next: null, prev: null, choices: null };
 }
 
 /** Doors list the 5×5 category; any size that excludes it lists nothing, to show the empty state. */
@@ -501,64 +503,54 @@ function recordCategoryPage(url: URL): RecordCategoryPage {
     next: null,
     prev: null,
     choices: {
-      matching: { records: items.length, builds: items.length },
-      kinds: { door: { records: 1, builds: 1 }, extender: { records: 1, builds: 1 } },
-      criteria: Object.fromEntries(
-        items.flatMap((item) =>
-          item.records.map((record) => [record.criterion, { records: 1, builds: 1 }]),
-        ),
+      criteria: [
+        ...new Set(matching.flatMap((item) => item.records.map((record) => record.criterion))),
+      ],
+      openings: kind === "door" ? ["5x5", "9x9", "nxn"] : [],
+      door_orientations: kind === "door" ? ["Door", "Trapdoor"] : [],
+      selected_tags: filterOptions.pattern.filter((option) =>
+        [
+          ...url.searchParams.getAll("tag_slug"),
+          ...url.searchParams.getAll("any_pattern_slug"),
+        ].includes(option.value),
       ),
-      openings:
-        kind === "door"
-          ? [
-              { expression: "5x5", builds: 1 },
-              { expression: "9x9", builds: 1 },
-              { expression: "nxn", builds: 2 },
-            ]
-          : [],
-      door_orientations:
-        kind === "door"
-          ? { Door: { records: 1, builds: 1 }, Trapdoor: { records: 1, builds: 1 } }
-          : {},
-      tags:
-        items.length > 0
-          ? [
-              { slug: "regular", name: "Regular", records: 1, builds: 1, role: "pattern" as const },
-              { slug: "funnel", name: "Funnel", records: 1, builds: 1, role: "pattern" as const },
-              { slug: "flush", name: "Flush", records: 1, builds: 1, role: "restriction" as const },
-              {
-                slug: "zero-tick",
-                name: "Zero tick",
-                records: 1,
-                builds: 1,
-                role: "showcase" as const,
-              },
-            ].map((tag) => ({
-              ...tag,
-              restriction_type: tag.role === "restriction" ? ("wiring-placement" as const) : null,
-            }))
-          : [],
-      creators:
-        items.length > 0
-          ? [
-              { id: 1, name: "Alice", records: 1, builds: 1 },
-              { id: 2, name: "Bob", records: 1, builds: 1 },
-            ]
-          : [],
+      selected_creators: filterOptions.creator.filter((option) =>
+        url.searchParams.getAll("creator_name_id").includes(option.value),
+      ),
     },
   };
 }
 
 /** What an empty listing could be narrowed to. */
-const noChoices = {
-  matching: { records: 0, builds: 0 },
-  kinds: {},
-  criteria: {},
+const noChoices: RecordCategoryChoices = {
+  criteria: [],
   openings: [],
-  door_orientations: {},
-  tags: [],
-  creators: [],
+  door_orientations: [],
+  selected_tags: [],
+  selected_creators: [],
 };
+
+const filterOptions = {
+  pattern: [
+    { value: "regular", name: "Regular", restriction_type: null },
+    { value: "funnel", name: "Funnel", restriction_type: null },
+  ],
+  creator: [
+    { value: "1", name: "Alice", restriction_type: null },
+    { value: "2", name: "Bob", restriction_type: null },
+  ],
+} satisfies Record<string, RecordFilterOptions["items"]>;
+
+function recordFilterOptions(url: URL): RecordFilterOptions {
+  const menu = url.searchParams.get("menu");
+  const q = url.searchParams.get("q")?.toLowerCase() ?? "";
+  const options = menu === "pattern" || menu === "creator" ? filterOptions[menu] : [];
+  return {
+    items: options.filter((option) => option.name.toLowerCase().includes(q)),
+    next_offset: null,
+    prev_offset: null,
+  };
+}
 
 /**
  * Series hold the category listing's records of the requested criterion. Doors have no smallest
@@ -593,7 +585,7 @@ function recordSeriesPage(url: URL): RecordSeriesPage {
     ];
   });
   const items = matching.slice(Number(url.searchParams.get("offset") ?? 0));
-  return { ...categories, items, total: matching.length };
+  return { ...categories, items, total: matching.length, choices: categories.choices ?? noChoices };
 }
 
 /** Doors list one change: Copper Bolt took the 5×5 record from the extender fixture's build. */
@@ -1187,6 +1179,7 @@ async function routeRequest(request: Request): Promise<Response> {
 
   if (url.pathname === "/v1/records") return json(recordPage(url) satisfies RecordsListResponse);
   if (url.pathname === "/v1/records/categories") return json(recordCategoryPage(url));
+  if (url.pathname === "/v1/records/filter-options") return json(recordFilterOptions(url));
   if (url.pathname === "/v1/records/series") return json(recordSeriesPage(url));
   if (url.pathname === "/v1/records/versions") {
     const java1216 = { version_id: 6, major: 1, minor: 21, patch: 6 };

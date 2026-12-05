@@ -24,7 +24,7 @@ from squid.api.v1.records import (
 from squid.api.v1.schemas.builds import door_opening_filter
 from squid.core.builds.application import PublicBuildDimensions, PublicBuildPreview, PublicBuildSummary, PublicBuildTag
 from squid.core.builds.application.queries import PublicBuildCreator, PublicBuildStatus
-from squid.core.builds.domain import BuildCategory, DoorOpeningFilter, OpeningChoice
+from squid.core.builds.domain import BuildCategory, DoorOpeningFilter
 from squid.core.pagination import Page, PageAnchor, PageCursor, PageSelector
 from squid.core.records.application import PublicRecordQueryService
 from squid.core.records.application.doors.range_analysis import (
@@ -39,21 +39,19 @@ from squid.core.records.application.doors.range_publication import RangePublicat
 from squid.core.records.application.doors.range_snapshots import RangeAttempt, RangePublication, RangeRegistration
 from squid.core.records.application.metrics import MetricUnit, RecordMetric
 from squid.core.records.application.models import (
-    ChoiceCount,
-    CreatorCount,
     GroupedStanding,
     PublicRecordDetail,
     PublicRecordSummary,
     RecordCategoryChoices,
     RecordCategorySort,
     RecordCategorySummary,
+    RecordFilterOption,
     RecordHolderChange,
     RecordListFilters,
     RecordListSort,
     RecordStatus,
     StandingHolder,
     StandingOutcome,
-    TagCount,
     TitleStanding,
 )
 from squid.core.records.domain import (
@@ -64,7 +62,6 @@ from squid.core.records.domain import (
     RecordVersionShortcut,
 )
 from squid.core.records.domain.regions.widths import RegionAnalysisStatus, SmallestRegionAnalysis
-from squid.core.tags.domain import TagSemanticKind
 from tests.support.catalogue import catalogue_name
 from tests.unit.api.fakes import build_services
 
@@ -89,13 +86,11 @@ async def test_record_categories_serialize_names_records_and_choices() -> None:
     name = catalogue_name("2x3 door")
     category = RecordCategorySummary.of((GroupedStanding(_STANDING, name, name),), {})
     choices = RecordCategoryChoices(
-        matching=ChoiceCount(3, 2),
-        kinds={BuildKind.DOOR: ChoiceCount(3, 2)},
-        criteria={RecordCriterion.FASTEST: ChoiceCount(3, 2)},
-        openings=(OpeningChoice("2x3", 2),),
-        door_orientations={"Door": ChoiceCount(3, 2)},
-        tags=(TagCount("glass", "Glass", 2, 1, TagSemanticKind.RESTRICTION, "component"),),
-        creators=(CreatorCount(7, "Alice", 3, 2),),
+        criteria=(RecordCriterion.FASTEST,),
+        openings=("2x3",),
+        door_orientations=("Door",),
+        selected_tags=(RecordFilterOption("glass", "Glass"),),
+        selected_creators=(RecordFilterOption("7", "Alice"),),
     )
     records = create_autospec(PublicRecordQueryService, instance=True)
     records.list_categories.return_value = (
@@ -130,22 +125,11 @@ async def test_record_categories_serialize_names_records_and_choices() -> None:
     assert [record["record_id"] for record in item["records"]] == [2222]
     assert body["next"] == {"offset": 1, "cursor": None}
     assert body["choices"] == {
-        "matching": {"records": 3, "builds": 2},
-        "kinds": {"door": {"records": 3, "builds": 2}},
-        "criteria": {"fastest": {"records": 3, "builds": 2}},
-        "openings": [{"expression": "2x3", "builds": 2}],
-        "door_orientations": {"Door": {"records": 3, "builds": 2}},
-        "tags": [
-            {
-                "slug": "glass",
-                "name": "Glass",
-                "records": 2,
-                "builds": 1,
-                "role": "restriction",
-                "restriction_type": "component",
-            }
-        ],
-        "creators": [{"id": 7, "name": "Alice", "records": 3, "builds": 2}],
+        "criteria": ["fastest"],
+        "openings": ["2x3"],
+        "door_orientations": ["Door"],
+        "selected_tags": [{"value": "glass", "name": "Glass", "restriction_type": None}],
+        "selected_creators": [{"value": "7", "name": "Alice", "restriction_type": None}],
     }
     kwargs = records.list_categories.call_args.kwargs
     assert kwargs["version_scope"] is RecordVersionShortcut.ALL_TIME

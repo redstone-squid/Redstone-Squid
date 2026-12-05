@@ -1,0 +1,131 @@
+---
+import { ApiError } from "@/api-client/api-error";
+import {
+  RECORD_FILTER_MENUS,
+  editionPath,
+  readEdition,
+  readRecordsState,
+  recordFilterRoute,
+  recordsFilterQuery,
+  recordsRoute,
+} from "@/features/catalogue/records-route";
+import { recordsFilterOptions } from "@/generated/sdk.gen";
+import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
+import * as m from "@/locales/messages.gen";
+import { restrictionTypeLabel } from "@/locales/vocabulary.gen";
+import { load } from "@/server/api";
+import Button from "@/ui/actions/Button.svelte";
+import Link from "@/ui/content/Link.svelte";
+import Text from "@/ui/content/Text.svelte";
+import Layout from "@/ui/layout/Layout.svelte";
+import PageHeader from "@/ui/patterns/PageHeader.svelte";
+import SearchBox from "@/ui/patterns/SearchBox.svelte";
+
+const edition = readEdition(Astro.params.edition);
+const menu = RECORD_FILTER_MENUS.find((value) => value === Astro.url.searchParams.get("menu"));
+if (edition === undefined || menu === undefined) throw new ApiError(404);
+const route = recordFilterRoute(edition);
+const nav = route.at(Astro.url);
+const listing = new URL(Astro.url);
+listing.pathname = editionPath(edition);
+for (const key of ["menu", "q", "offset", "page"]) listing.searchParams.delete(key);
+const back = recordsRoute(edition).at(listing);
+const state = readRecordsState(edition, listing.searchParams);
+const q = (Astro.url.searchParams.get("q") ?? "").trim().slice(0, 100);
+const rawOffset = Number(Astro.url.searchParams.get("offset"));
+const offset = Number.isSafeInteger(rawOffset) && rawOffset > 0 ? rawOffset : 0;
+const {
+  items,
+  next_offset: next,
+  prev_offset: prev,
+} = await load(
+  recordsFilterOptions({
+    client: Astro.locals.api,
+    query: { ...recordsFilterQuery(state), criterion: state.criteria, menu, q, offset },
+  }),
+);
+const titles = {
+  creator: m.recordsFilterCreator,
+  pattern: m.recordsFilterPattern,
+  restriction: m.recordsFilterRestrictions,
+  showcase: m.recordsTagsTitle,
+};
+const title = titles[menu]();
+const form = nav.form(["q"], { offset: null });
+const selected = {
+  creator: state.creator === null ? [] : [String(state.creator)],
+  pattern: state.patterns,
+  restriction: state.restrictions,
+  showcase: state.tags,
+}[menu];
+function choose(filter: NonNullable<typeof menu>, value: string): string {
+  const values = selected.includes(value)
+    ? selected.filter((item) => item !== value)
+    : [...selected, value];
+  switch (filter) {
+    case "creator":
+      return back.update({ creator: selected.includes(value) ? null : Number(value) });
+    case "pattern":
+      return back.update({ pattern: values });
+    case "restriction":
+      return back.update({ restrictions: null, restriction: values });
+    case "showcase":
+      return back.update({ tag: values });
+  }
+}
+---
+
+<CatalogueLayout {title} canonicalPath={route.path} noindex>
+  <Layout pattern="stack" gap="md">
+    <PageHeader {title}>
+      <Fragment slot="actions">
+        <Button href={back.update({})} variant="secondary">
+          {m.recordsFilterBack()}
+        </Button>
+      </Fragment>
+    </PageHeader>
+    {menu === "creator" && <Text tone="muted">{m.recordsFilterCreatorHint()}</Text>}
+    <SearchBox
+      action={form.action}
+      hidden={form.hidden}
+      value={q}
+      label={m.recordsFilterSearch()}
+      submitLabel={m.recordsFilterSearch()}
+      clearLabel={m.recordsFilterClearSearch()}
+    />
+    {items.length === 0 ? (
+      <Text tone="muted">{m.recordsFilterNoChoices()}</Text>
+    ) : (
+      <Layout as="ul" pattern="stack" gap="sm">
+        {items.map((item) => (
+          <Layout as="li" pattern="stack" gap="xs">
+            <Link variant="standalone" href={choose(menu, item.value)}>
+              {selected.includes(item.value)
+                ? m.recordsFilterRemoveOption({ name: item.name })
+                : item.name}
+            </Link>
+            {item.restriction_type && (
+              <Text size="sm" tone="muted">
+                {restrictionTypeLabel(item.restriction_type)}
+              </Text>
+            )}
+          </Layout>
+        ))}
+      </Layout>
+    )}
+    {(prev !== null || next !== null) && (
+      <Layout pattern="cluster" gap="sm">
+        {prev !== null && (
+          <Button href={nav.update({ offset: prev === 0 ? null : prev })} variant="secondary">
+            {m.recordsFilterPrevious()}
+          </Button>
+        )}
+        {next !== null && (
+          <Button href={nav.update({ offset: next })} variant="secondary">
+            {m.recordsFilterNext()}
+          </Button>
+        )}
+      </Layout>
+    )}
+  </Layout>
+</CatalogueLayout>

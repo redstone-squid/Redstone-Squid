@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import selectinload
 from whenever import Instant
 
-from squid.core.builds.domain import BuildCategory, OpeningChoice
+from squid.core.builds.domain import BuildCategory
 from squid.core.events.models import DomainEvent
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.records.application.models import (
@@ -243,9 +243,9 @@ async def test_retirement_and_revival_keep_the_title(
     await transact(records, lambda uow: uow.records.publish(replace(batch, input_generation=3)), commit=True)
     async with records() as uow:
         assert (await uow.records.record_category_choices()).openings == (
-            OpeningChoice("2x3", 1),
-            OpeningChoice("nx(n+1)", 1),
-            OpeningChoice("tall", 1),
+            "2x3",
+            "nx(n+1)",
+            "tall",
         )
         revived = await uow.records.get_title_standing(title_id, "all_time")
         prior = await uow.records.prior_publication(BuildKind.DOOR, frozenset(build_ids))

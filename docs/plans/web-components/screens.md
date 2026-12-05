@@ -90,10 +90,10 @@ Each screen lists only the fields that say something: *Goal*, *Layout* (reading 
 **P7. Records `/records?kind=&scope=&criterion=&opening=&tag=&sort=&page=`**
 - *Goal:* see who holds what in a family of builds, such as 3x3 doors. Precise questions belong to P2.
 - *Layout:*
-  1. Build-kind tabs with record counts.
-  2. The version scope (all-time default, since too few builds list supported versions), then, for doors, the opening on a row of its own: an expression field (`3x3`, `4+x4+`, `nx(n+1), n>=3`, `wide`) above the suggested sizes and patterns with their build counts. Then a row of filter pills, one per question, each showing its value and opening a panel whose changes apply at once ([web/AGENTS.md](../../../web/AGENTS.md#javascript)): door type, pattern (any or all), restrictions (any, unrestricted only, or required ones by group), the current holder's creator, then tags (showcase labels). Build size and speed join the row once the API filters them (item 94). P4 reuses the row.
+  1. Build-kind tabs.
+  2. The version scope, then the opening expression and size suggestions for doors. The filter pills show selected door types, patterns, restrictions, creators and showcase tags. Tag and creator menus search the catalogue in pages as needed.
   3. A grid with one row per category and one column per criterion present (`choices.criteria`), so columns don't shift between pages. On phones each category becomes a card with its criteria stacked.
-  4. Pagination.
+  4. The number of matching categories or series and pagination.
 - *Needs:*
   - A cell shows the deciding number, linking to P8, and the holder's creators beside a thumbnail linking to the build. Build titles don't fit and mostly repeat the category. Co-holders stack under the holder, one per line. Unresolved records get a quiet marker with an explanation; status filtering belongs to X7.
   - Door rows link to P9 ("All widths") when a range query exists.

@@ -9,7 +9,7 @@
 
   /**
    * The door opening filter of a listing, on a row of its own above the other filters: an
-   * expression field and the listing's suggested openings, each with its build count. Picking
+   * expression field and the listing's suggested openings, with build counts when supplied. Picking
    * a suggestion replaces the expression. The field is a GET form and the suggestions are
    * links, so it works without JavaScript; inside a hydrated `FilterBar`, typed text applies on
    * Enter or blur.
@@ -17,7 +17,7 @@
   type Props = {
     /** The expression in the URL; empty for any opening. */
     opening: string;
-    choices: OpeningChoice[];
+    choices: (OpeningChoice | string)[];
     /** Why the API rejected `opening`, shown under the field. */
     error?: string;
     form: { action: string; hidden: [string, string][] };
@@ -28,14 +28,18 @@
 
   const picks = $derived([
     { label: m.doorOpeningAny(), href: href(null), current: opening === "" },
-    ...choices.map((choice) => ({
-      label: m.doorOpeningChoice({
-        opening: openingLabel(choice.expression),
-        builds: choice.builds,
-      }),
-      href: href(choice.expression),
-      current: choice.expression === opening,
-    })),
+    ...choices.map((choice) => {
+      const expression = typeof choice === "string" ? choice : choice.expression;
+      const label = openingLabel(expression);
+      return {
+        label:
+          typeof choice === "string"
+            ? label
+            : m.doorOpeningChoice({ opening: label, builds: choice.builds }),
+        href: href(expression),
+        current: expression === opening,
+      };
+    }),
   ]);
 </script>
 

@@ -68,11 +68,13 @@ const [loaded, editions] = await Promise.all([
 ]);
 let listing = loaded;
 // Series default to smallest; a kind without smallest records opens on its first criterion.
-const fallback = CRITERION_COLUMNS.find((criterion) => criterion in listing.choices.criteria);
+const fallback = CRITERION_COLUMNS.find((criterion) =>
+  listing.choices.criteria.includes(criterion),
+);
 if (
   listing.view === "series" &&
   !Astro.url.searchParams.has("criterion") &&
-  listing.choices.criteria.smallest === undefined &&
+  !listing.choices.criteria.includes("smallest") &&
   fallback !== undefined
 ) {
   listing = { ...(await series(fallback)), view: "series" };

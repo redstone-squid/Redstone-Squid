@@ -19,6 +19,8 @@ from squid.core.records.application.models import (
     RecordCategorySort,
     RecordCategorySummary,
     RecordEditionReleases,
+    RecordFilterMenu,
+    RecordFilterOption,
     RecordHolderChange,
     RecordListFilters,
     RecordListSort,
@@ -127,16 +129,14 @@ class PublicRecordQueryService:
     ) -> tuple[Page[RecordSeries], RecordCategoryChoices]:
         """Return one page of series for one criterion, and what the listing could be narrowed to.
 
-        `version_scope` and `criterion` replace those filters. Choices count categories, as
-        `list_categories` does.
+        `version_scope` and `criterion` replace those filters. Choices describe the listing as in `list_categories`.
         """
         filters = replace(filters, version_scopes=(version_scope,), criteria=(criterion,))
         async with self._uow_factory() as uow:
             page = await uow.records.list_record_series(
                 selector=selector, sort=sort, filters=filters, page_size=page_size
             )
-            choices = await uow.records.record_category_choices(filters=filters, use_cache=True)
-            await uow.commit()
+            choices = await uow.records.record_category_choices(filters=filters)
         holder_ids = tuple(
             dict.fromkeys(
                 build_id
@@ -150,6 +150,15 @@ class PublicRecordQueryService:
         }
         items = tuple(RecordSeries.of(key, records, mentions) for key, records in page.items)
         return Page(items, page.total, page.next, page.prev), choices
+
+    async def filter_options(
+        self, *, menu: RecordFilterMenu, query: str, offset: int, limit: int, filters: RecordListFilters
+    ) -> tuple[RecordFilterOption, ...]:
+        """Find available values for an open filter menu."""
+        async with self._uow_factory() as uow:
+            return await uow.records.record_filter_options(
+                menu=menu, query=query.strip(), offset=offset, limit=limit, filters=filters
+            )
 
     async def holder_changes(
         self,

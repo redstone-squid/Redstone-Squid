@@ -13,7 +13,7 @@ from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.records.application import RecordComputationService
 from squid.core.records.application.doors.live import DoorRecordQuery
 from squid.core.records.application.doors.queries import DoorPointQuery, DoorRecordQueryService
-from squid.core.records.application.models import RecordListFilters
+from squid.core.records.application.models import RecordFilterMenu, RecordListFilters
 from squid.core.tags.models import TagAuthority, TagDefinition, TagModerationStatus, TagSemanticKind, TagValueType
 from tests.support.build_edits import build_edit_session
 
@@ -181,11 +181,10 @@ async def test_expandable_catalogue_lists_open_and_inherited_categories(
         assert "Smallest 4x4 Door (Expandable)" in titles
         assert "Smallest 4x4 Door (Infinitely Expandable)" in titles
         assert "Smallest 4x4 Door" not in titles
-        choices = await uow.records.record_category_choices(filters=filters)
-        assert {tag.name: (tag.records, tag.builds) for tag in choices.tags} == {
-            "Expandable": (4, 1),
-            "Infinitely Expandable": (2, 1),
-        }
+        choices = await uow.records.record_filter_options(
+            menu=RecordFilterMenu.RESTRICTION, query="expand", offset=0, limit=25, filters=filters
+        )
+        assert {tag.name for tag in choices} == {"Expandable", "Infinitely Expandable"}
 
         infinite_region = await uow.record_regions.current(DoorRecordQuery(restriction_ids=frozenset({infinite})))
         assert infinite_region is not None

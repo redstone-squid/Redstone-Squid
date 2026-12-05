@@ -41,7 +41,7 @@ from squid.api.v1.schemas.builds import DoorOpening, door_opening_filter
 from squid.core.builds.domain import DoorOpeningFilter, DoorOrientationLiteral
 from squid.core.errors import ValidationError
 from squid.core.exports import ExportFormat
-from squid.core.pagination import ChronologicalSort, PageSelector
+from squid.core.pagination import MAX_PAGE_OFFSET, ChronologicalSort, PageSelector
 from squid.core.permissions.domain.catalogue import RECORD_ENTRY_INSPECT, RECORD_ENTRY_REBUILD
 from squid.core.records.application.doors.live import DoorRecordQuery
 from squid.core.records.application.doors.queries import DoorPointQuery, DoorPointResult
@@ -61,6 +61,8 @@ from squid.core.records.application.models import (
     RecordCategorySummary,
     RecordDrift,
     RecordEditionReleases,
+    RecordFilterMenu,
+    RecordFilterOption,
     RecordHolderChange,
     RecordInspection,
     RecordListFilters,
@@ -94,6 +96,15 @@ class RecordSeriesPage:
     next: PageAnchor | None
     prev: PageAnchor | None
     choices: RecordCategoryChoices
+
+
+@dataclass
+class RecordFilterOptions:
+    """One bounded page of available values for a filter menu."""
+
+    items: tuple[RecordFilterOption, ...]
+    next_offset: int | None
+    prev_offset: int | None
 
 
 def record_filters(
@@ -315,9 +326,8 @@ async def list_record_categories(
 
     Set `include_choices` to false when only the page is needed.
 
-    Filters work as on the record list. `choices.kinds` ignores the build kind and door opening
-    filters, and every other count ignores its own filter, so a client can offer the alternatives.
-    Tag counts keep the tag filters, which stack, but pattern counts ignore any_pattern_slug.
+    Choices offer available criteria, door types and opening suggestions, each ignoring
+    its own filter. Use `/filter-options` to browse tags and creator names.
     """
     filters = RecordListFilters(
         edition=edition,
@@ -401,6 +411,52 @@ async def list_record_series(
     )
     listing = Page[RecordSeries].from_domain(page)
     return RecordSeriesPage(listing.items, listing.total, listing.next, listing.prev, choices)
+
+
+@get(
+    "/filter-options",
+    responses=responses(400, 422, 503),
+    operation_id="records_filter_options",
+    dependencies={"records": Provide(get_public_records, sync_to_thread=False)},
+    security=[ANONYMOUS],
+    opt=contract(cli=transport_only()),
+)
+async def list_record_filter_options(
+    records: PublicRecords,
+    door_opening: DoorOpening,
+    menu: FromQuery[RecordFilterMenu],
+    q: Annotated[str, QueryParameter(max_length=100)] = "",
+    criterion: FromQuery[list[RecordCriterion] | None] = None,
+    edition: FromQuery[Edition | None] = None,
+    build_kind: FromQuery[list[BuildKind] | None] = None,
+    tag_slug: FromQuery[list[str] | None] = None,
+    door_orientation: FromQuery[list[DoorOrientationLiteral] | None] = None,
+    exact_tags: FromQuery[bool] = False,
+    any_pattern_slug: FromQuery[list[str] | None] = None,
+    unrestricted: FromQuery[bool] = False,
+    creator_name_id: FromQuery[list[Annotated[int, Meta(ge=1)]] | None] = None,
+    version: FromQuery[str | None] = None,
+    offset: OffsetParam = None,
+) -> RecordFilterOptions:
+    """Search one tag or creator menu in the current record listing."""
+    filters = record_filters(
+        door_opening,
+        build_kind=build_kind,
+        criterion=criterion,
+        edition=edition,
+        tag_slug=tag_slug,
+        door_orientation=door_orientation,
+        exact_tags=exact_tags,
+        version=version,
+        any_pattern_slug=any_pattern_slug,
+        unrestricted=unrestricted,
+        creator_name_id=creator_name_id,
+    )
+    start = offset or 0
+    size = 25
+    options = await records.filter_options(menu=menu, query=q, offset=start, limit=size + 1, filters=filters)
+    next_offset = start + size if len(options) > size and start + size <= MAX_PAGE_OFFSET else None
+    return RecordFilterOptions(options[:size], next_offset, max(0, start - size) if start else None)
 
 
 @get(
@@ -790,6 +846,7 @@ router = Router(
         list_records,
         list_record_categories,
         list_record_series,
+        list_record_filter_options,
         list_holder_changes,
         list_record_versions,
         set_record_version_alias,

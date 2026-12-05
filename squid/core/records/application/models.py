@@ -12,7 +12,6 @@ from squid.core.builds.domain import (
     ANY_DOOR_OPENING,
     DoorOpeningFilter,
     DoorOrientationLiteral,
-    OpeningChoice,
     RestrictionTypeLiteral,
 )
 from squid.core.builds.domain.expansion import EXPANDABLE, EXPANSION_TAGS, DoorParameterization
@@ -37,7 +36,6 @@ from squid.core.records.domain.door_evidence import DoorRecordEvidence, LiveDoor
 from squid.core.records.domain.frontier import FrontierPeriod, FrontierPoint, FrontierResolution
 from squid.core.records.domain.models import MaterializationSource, RecomputeTarget, RecordRelease, RecordTagRole
 from squid.core.records.domain.regions.openings import DoorWinningRegion
-from squid.core.tags.domain import TagSemanticKind
 from squid.core.versions.domain import Edition
 
 if TYPE_CHECKING:
@@ -521,63 +519,31 @@ class TitleStanding:
         return self.catalogue_name
 
 
+class RecordFilterMenu(StrEnum):
+    CREATOR = "creator"
+    PATTERN = "pattern"
+    RESTRICTION = "restriction"
+    SHOWCASE = "showcase"
+
+
 @dataclass(frozen=True, slots=True)
-class ChoiceCount:
-    """What one filter choice would list: its current records and the builds holding them.
+class RecordFilterOption:
+    """A selectable tag slug or creator alias ID, with its display name."""
 
-    The record count depends on which categories the catalogue happens to hold, so pages lead
-    with builds and show records only as a headline.
-    """
-
-    records: int
-    builds: int
+    value: str
+    name: str
+    restriction_type: RestrictionTypeLiteral | None = None
 
 
 @dataclass(frozen=True, slots=True)
 class RecordCategoryChoices:
-    """What a category listing could be narrowed to, and what each choice would list.
+    """Available criteria, door types and openings, plus names for active filters."""
 
-    `matching` counts the listing itself. `kinds`, `criteria` (in `RecordCriterion` order) and `door_orientations` map each choice
-    to its count; `openings` lists suggested door openings, and `creators` the creator
-    names credited on a current holder. Each ignores its own filter so a listing can offer the
-    alternatives.
-
-    `tags` lists the published tags on matching records. Tag filters stack, so these counts
-    keep them: each is what adding that tag would leave. Pattern counts ignore
-    `any_pattern_slugs`, so each is what adding that pattern to the choice would include.
-    Tags and creators come most builds first.
-    """
-
-    matching: ChoiceCount
-    kinds: Mapping[BuildKind, ChoiceCount]
-    criteria: Mapping[RecordCriterion, ChoiceCount]
-    openings: tuple[OpeningChoice, ...]
-    door_orientations: Mapping[DoorOrientationLiteral, ChoiceCount]
-    tags: tuple[TagCount, ...]
-    creators: tuple[CreatorCount, ...]
-
-
-@dataclass(frozen=True, slots=True)
-class TagCount:
-    """The matching records with one tag; a showcase tag counts through current holders' builds."""
-
-    slug: str
-    name: str
-    records: int
-    builds: int
-    role: TagSemanticKind
-    restriction_type: RestrictionTypeLiteral | None
-    """The group of a restriction; None for other roles."""
-
-
-@dataclass(frozen=True, slots=True)
-class CreatorCount:
-    """The matching records whose current holders credit one creator name, and those builds."""
-
-    id: int
-    name: str
-    records: int
-    builds: int
+    criteria: tuple[RecordCriterion, ...]
+    openings: tuple[str, ...]
+    door_orientations: tuple[DoorOrientationLiteral, ...]
+    selected_tags: tuple[RecordFilterOption, ...]
+    selected_creators: tuple[RecordFilterOption, ...]
 
 
 @dataclass(frozen=True, slots=True)

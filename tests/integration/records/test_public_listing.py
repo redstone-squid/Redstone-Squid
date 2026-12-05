@@ -4,13 +4,12 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from functools import partial
 
-from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from whenever import Instant
 
 from squid.core.accounts.models import Account, CreatorAlias
 from squid.core.actors import ActingContext, AnonymousActor
-from squid.core.builds.domain import BuildStatus, DoorOpeningFilter, DoorOrientationLiteral, OpeningChoice
+from squid.core.builds.domain import BuildStatus, DoorOpeningFilter, DoorOrientationLiteral
 from squid.core.builds.models import BuildCredit, Door
 from squid.core.i18n import localization_for
 from squid.core.pagination import PageSelector
@@ -18,17 +17,15 @@ from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.records.application import RecordComputationService
 from squid.core.records.application.metrics import MetricUnit, RecordMetric
 from squid.core.records.application.models import (
-    ChoiceCount,
-    CreatorCount,
     DoorOpeningSize,
+    RecordFilterMenu,
+    RecordFilterOption,
     RecordHolderChangeKind,
     RecordListFilters,
     RecordListSort,
     RecordStatus,
-    TagCount,
 )
 from squid.core.records.domain import BuildKind, RecordCriterion, RecordVersionShortcut
-from squid.core.records.models import RecordChoiceCache
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
 from squid.core.tags.models import TagAssignment, TagDefinition, TagTranslation
 from squid_i18n import localization_scope
@@ -150,11 +147,14 @@ async def test_listing_filters_sorts_and_reports_holder_facts(
         assert sized[0].standing.category_key.startswith("door:door|3x3|")
         assert sized[0].door_opening == DoorOpeningSize(3, 3, 1)
         choices = await records.record_category_choices(filters=three)
-        # Each opening's category has six records, held by one build.
-        assert choices.kinds == {BuildKind.DOOR: ChoiceCount(12, 2)}
-        assert choices.matching == ChoiceCount(6, 1)
-        assert choices.openings == (OpeningChoice("2x2", 1), OpeningChoice("3x3", 1), OpeningChoice("nxn", 2))
-        assert choices.criteria[RecordCriterion.SMALLEST] == ChoiceCount(1, 1)
+        assert choices.openings == ("2x2", "3x3", "nxn")
+        assert RecordCriterion.SMALLEST in choices.criteria
+        combined = replace(three, criteria=(RecordCriterion.SMALLEST, RecordCriterion.FIRST))
+        ((first, smallest_record),) = (await records.list_record_categories(filters=combined, page_size=5)).items
+        assert {first.standing.criterion, smallest_record.standing.criterion} == {
+            RecordCriterion.FIRST,
+            RecordCriterion.SMALLEST,
+        }
         # The criterion filter narrows what is listed but not the criteria on offer.
         only_first = await records.record_category_choices(filters=replace(three, criteria=(RecordCriterion.FIRST,)))
         assert only_first.criteria == choices.criteria
@@ -168,11 +168,8 @@ async def test_listing_filters_sorts_and_reports_holder_facts(
         (tagged_category,) = (await records.list_record_categories(filters=tagged, page_size=1)).items
         assert [record.standing.title_id for record in tagged_category] == [two.title_id]
         tagged_choices = await records.record_category_choices(filters=tagged)
-        assert tagged_choices.openings == (OpeningChoice("2x2", 1), OpeningChoice("nxn", 1))
-        # Tag counts keep the tag filter, since adding a tag narrows what is already listed.
-        assert tagged_choices.tags == (TagCount(pattern.slug, "Woven", 1, 1, TagSemanticKind.PATTERN, None),)
-        everywhere = (await records.record_category_choices(filters=all_time)).tags
-        assert TagCount(pattern.slug, "Woven", 6, 1, TagSemanticKind.PATTERN, None) in everywhere
+        assert tagged_choices.openings == ("2x2", "nxn")
+        assert tagged_choices.selected_tags == (RecordFilterOption(pattern.slug, "Woven"),)
 
         # A title shares its all-time record's ID.
         standing = await records.get_title_standing(two.title_id, RecordVersionShortcut.ALL_TIME)
@@ -387,24 +384,37 @@ async def test_pattern_restriction_showcase_and_creator_filters(
     assert await holders(replace(smallest, creator_name_ids=(alice.id, bob.id))) == []
 
     async with factory() as uow:
-        choices = await uow.records.record_category_choices(filters=replace(smallest, door_orientations=("Trapdoor",)))
-        # The funnel door holds two of the three door records.
-        assert choices.door_orientations == {"Door": ChoiceCount(3, 2), "Trapdoor": ChoiceCount(1, 1)}
-        assert choices.creators == (CreatorCount(bob.id, "Bob", 1, 1),)
-        bobs = await uow.records.record_category_choices(filters=replace(smallest, creator_name_ids=(bob.id,)))
-        assert bobs.creators == (CreatorCount(bob.id, "Bob", 3, 2), CreatorCount(alice.id, "Alice", 1, 1))
-        assert silent.slug not in {tag.slug for tag in choices.tags}
-        everything = {tag.slug: tag for tag in (await uow.records.record_category_choices(filters=smallest)).tags}
-        assert everything[silent.slug] == TagCount(silent.slug, "Silent", 1, 1, TagSemanticKind.SHOWCASE, None)
-        assert everything[no_slime.slug] == TagCount(
-            no_slime.slug, "Slimeless", 1, 1, TagSemanticKind.RESTRICTION, "component"
+        trapdoors = replace(smallest, door_orientations=("Trapdoor",))
+        choices = await uow.records.record_category_choices(filters=trapdoors)
+        assert choices.door_orientations == ("Door", "Trapdoor")
+        assert await uow.records.record_filter_options(
+            menu=RecordFilterMenu.CREATOR, query="", offset=0, limit=1, filters=trapdoors
+        ) == (RecordFilterOption(str(bob.id), "Bob"),)
+        bobs = replace(smallest, creator_name_ids=(bob.id,))
+        assert (await uow.records.record_category_choices(filters=bobs)).selected_creators == (
+            RecordFilterOption(str(bob.id), "Bob"),
         )
-        # Pattern counts ignore the any-pattern filter, so the other patterns stay on offer.
-        one = await uow.records.record_category_choices(filters=replace(smallest, any_pattern_slugs=(full.slug,)))
-        counts = {tag.slug: (tag.records, tag.builds) for tag in one.tags}
-        assert (counts[full.slug], counts[funnel.slug]) == ((2, 2), (2, 1))
-        assert silent.slug in counts
-        assert no_slime.slug not in counts
+        assert await uow.records.record_filter_options(
+            menu=RecordFilterMenu.CREATOR, query="lic", offset=0, limit=1, filters=bobs
+        ) == (RecordFilterOption(str(alice.id), "Alice"),)
+        assert (
+            await uow.records.record_filter_options(
+                menu=RecordFilterMenu.SHOWCASE, query="", offset=0, limit=25, filters=trapdoors
+            )
+            == ()
+        )
+        assert await uow.records.record_filter_options(
+            menu=RecordFilterMenu.SHOWCASE, query="SILENT", offset=0, limit=25, filters=smallest
+        ) == (RecordFilterOption(silent.slug, "Silent"),)
+        options = await uow.records.record_filter_options(
+            menu=RecordFilterMenu.RESTRICTION, query="", offset=0, limit=25, filters=smallest
+        )
+        assert RecordFilterOption(no_slime.slug, "Slimeless", "component") in options
+        one = replace(smallest, any_pattern_slugs=(full.slug,))
+        options = await uow.records.record_filter_options(
+            menu=RecordFilterMenu.PATTERN, query="", offset=0, limit=25, filters=one
+        )
+        assert {option.value for option in options} == {full.slug, funnel.slug}
 
 
 async def test_reclassifying_a_holder_keeps_the_java_record_id(
@@ -527,29 +537,3 @@ async def test_series_group_sizes_under_one_heading(migrated_session_factory: as
         # Listings skip the rest of the evidence, but series show each size's frontier.
         frontiers = (two.standing.outcome.frontier, three.standing.outcome.frontier)
         assert [[p.volume for p in f.points] if f else None for f in frontiers] == [[32], [48]]
-
-    default = replace(smallest, edition="Java", build_kinds=(BuildKind.DOOR,))
-    async with factory() as uow:
-        choices = await uow.records.record_category_choices(filters=default, use_cache=True)
-        await uow.commit()
-    async with sessions() as session:
-        cached = (await session.scalars(select(RecordChoiceCache))).one()
-        assert cached.java is not None
-        assert cached.bedrock is None
-        generation = cached.generation
-
-    async with factory() as uow:
-        assert await uow.records.record_category_choices(filters=default, use_cache=True) == choices
-
-    async with sessions.begin() as session:
-        await session.execute(
-            update(TagDefinition).where(TagDefinition.stable_key == "woven").values(display_name="Mesh")
-        )
-    async with sessions() as session:
-        cached = (await session.scalars(select(RecordChoiceCache))).one()
-        assert cached.java is None
-        assert cached.generation == generation + 1
-    async with factory() as uow:
-        refreshed = await uow.records.record_category_choices(filters=default, use_cache=True)
-        assert any(tag.name == "Mesh" for tag in refreshed.tags)
-        await uow.commit()

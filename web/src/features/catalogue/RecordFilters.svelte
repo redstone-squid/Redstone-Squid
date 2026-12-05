@@ -1,32 +1,29 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
-  import type { RecordCategoryChoices, TagCount } from "@/generated/types.gen";
+  import type { RecordCategoryChoices, RecordFilterMenu } from "@/generated/types.gen";
   import { formatList } from "@/locales/format";
   import * as m from "@/locales/messages.gen";
-  import { doorOrientationLabel, restrictionTypeLabel } from "@/locales/vocabulary.gen";
+  import { doorOrientationLabel } from "@/locales/vocabulary.gen";
   import Link from "@/ui/content/Link.svelte";
   import ChoiceGroup from "@/ui/forms/ChoiceGroup.svelte";
-  import type { ChoiceOption } from "@/ui/forms/field";
   import SegmentedControl from "@/ui/navigation/SegmentedControl.svelte";
   import FilterBar from "@/ui/patterns/FilterBar.svelte";
   import FilterButton from "@/ui/patterns/FilterButton.svelte";
   import FilterPanel from "@/ui/patterns/FilterPanel.svelte";
+  import SearchBox from "@/ui/patterns/SearchBox.svelte";
   import OpeningFilter from "./OpeningFilter.svelte";
   import {
+    CRITERION_COLUMNS,
     DOOR_TYPES,
     hasFilters,
     NO_FILTERS,
     readRecordsState,
+    recordFilterRoute,
     recordsRoute,
     type RecordsState,
   } from "./records-route";
 
-  /**
-   * The records listing's filters: for doors, the opening on a row of its own, then one pill
-   * per question: door type for doors, pattern, restrictions, creator and tags. Each choice says how many builds it would
-   * list, and a choice that lists nothing is left out. Hydrated, the `FilterBar` applies each
-   * change in place and hands back the new choices.
-   */
+  /** Apply structural filters in place and link to searchable tag and creator choices. */
   type Props = {
     url: URL;
     state: RecordsState;
@@ -50,44 +47,42 @@
   const go = (changes: Parameters<typeof nav.update>[0]) => nav.update({ ...changes, page: null });
   const form = (fields: Parameters<typeof nav.form>[0]) => nav.form(fields, { page: null });
 
-  const byRole = (role: TagCount["role"]) => choices.tags.filter((tag) => tag.role === role);
-  const patterns = $derived(byRole("pattern"));
-  const restrictions = $derived(byRole("restriction"));
-  const otherTags = $derived(byRole("showcase"));
-  // Chosen tags by name; a tag no listed record carries keeps its slug.
-  const names = $derived(new Map(choices.tags.map((tag) => [tag.slug, tag.name])));
+  const names = $derived(new Map(choices.selected_tags.map(({ value, name }) => [value, name])));
   const named = (slugs: string[], many: (count: number) => string) =>
     slugs.length > 2
       ? many(slugs.length)
       : formatList(slugs.map((slug) => names.get(slug) ?? slug));
-  const builds = (count: number) => m.recordsBuildCount({ count });
-  const tagOptions = (tags: TagCount[]): ChoiceOption[] =>
-    tags.map((tag) => ({
-      value: tag.slug,
-      label: tag.name,
-      description: [
-        tag.restriction_type === null ? undefined : restrictionTypeLabel(tag.restriction_type),
-        builds(tag.builds),
-      ]
-        .filter((part) => part !== undefined)
-        .join(" · "),
-    }));
-  const search = $derived({ label: m.recordsFilterSearch(), empty: m.recordsFilterNoChoices() });
 
-  const door = $derived(filters.kind === "door");
-  const creator = $derived(choices.creators.find(({ id }) => id === filters.creator));
-  const doorTypes = $derived(
-    DOOR_TYPES.filter((type) => type in choices.door_orientations || type === filters.doorType),
+  const selectedTags = (slugs: string[]) =>
+    slugs.map((value) => ({ value, label: names.get(value) ?? value }));
+  const creator = $derived(
+    choices.selected_creators.find(({ value }) => Number(value) === filters.creator),
   );
-  const shown = $derived({
-    opening: door,
-    doorType: door && (doorTypes.length > 1 || filters.doorType !== null),
-    pattern: patterns.length > 1 || filters.patterns.length > 0,
-    restrictions:
-      restrictions.length > 0 || filters.unrestricted || filters.restrictions.length > 0,
-    creator: choices.creators.length > 1 || filters.creator !== null,
-    tags: otherTags.length > 0 || filters.tags.length > 0,
-  });
+  const doorTypes = $derived(
+    DOOR_TYPES.filter(
+      (type) => choices.door_orientations.includes(type) || type === filters.doorType,
+    ),
+  );
+
+  function find(menu: RecordFilterMenu) {
+    const target = new URL(url);
+    const route = recordFilterRoute(filters.edition);
+    target.pathname = route.path;
+    const fallback = CRITERION_COLUMNS.find((criterion) => choices.criteria.includes(criterion));
+    const criterion =
+      filters.view === "series" &&
+      !target.searchParams.has("criterion") &&
+      !choices.criteria.includes("smallest") &&
+      fallback !== undefined
+        ? [fallback]
+        : undefined;
+    return route.at(target).form(["q"], {
+      menu,
+      criterion,
+      page: null,
+      opening: openingError === undefined ? undefined : null,
+    });
+  }
   const any = { value: "", label: m.recordsFilterAny() };
 </script>
 
@@ -102,6 +97,17 @@
   />
 {/snippet}
 
+{#snippet browse(menu: RecordFilterMenu)}
+  {@const destination = find(menu)}
+  <SearchBox
+    action={destination.action}
+    hidden={destination.hidden}
+    label={m.recordsFilterSearch()}
+    submitLabel={m.recordsFilterSearch()}
+    clearLabel={m.recordsFilterClearSearch()}
+  />
+{/snippet}
+
 {#snippet doorTypeFields()}
   <ChoiceGroup
     name="door_type"
@@ -113,7 +119,6 @@
       ...doorTypes.map((type) => ({
         value: type,
         label: doorOrientationLabel(type) ?? type,
-        description: builds(choices.door_orientations[type]?.builds ?? 0),
       })),
     ]}
   />
@@ -130,15 +135,16 @@
       { value: "all", label: m.recordsFilterMatchAll() },
     ]}
   />
-  <ChoiceGroup
-    type="checkbox"
-    name="pattern"
-    label={m.recordsFilterPattern()}
-    labelVisibility="hidden"
-    options={tagOptions(patterns)}
-    value={filters.patterns}
-    {search}
-  />
+  {#if filters.patterns.length > 0}
+    <ChoiceGroup
+      type="checkbox"
+      name="pattern"
+      label={m.recordsFilterPattern()}
+      labelVisibility="hidden"
+      options={selectedTags(filters.patterns)}
+      value={filters.patterns}
+    />
+  {/if}
 {/snippet}
 
 {#snippet restrictionFields()}
@@ -149,7 +155,7 @@
     value={filters.unrestricted ? "none" : ""}
     items={[any, { value: "none", label: m.recordsFilterUnrestricted() }]}
   />
-  {#if restrictions.length > 0}
+  {#if filters.restrictions.length > 0}
     <ChoiceGroup
       type="checkbox"
       name="restriction"
@@ -158,44 +164,23 @@
         text: m.recordsFilterRequiredRestrictionsHint(),
         label: m.recordsFilterRequiredRestrictionsHelp(),
       }}
-      options={tagOptions(restrictions)}
+      options={selectedTags(filters.restrictions)}
       value={filters.restrictions}
-      {search}
     />
   {/if}
 {/snippet}
 
-{#snippet creatorFields()}
-  <ChoiceGroup
-    name="creator"
-    label={m.recordsFilterCreator()}
-    help={{
-      text: m.recordsFilterCreatorHint(),
-      label: m.recordsFilterCreatorHelp(),
-    }}
-    options={[
-      any,
-      ...choices.creators.map((choice) => ({
-        value: String(choice.id),
-        label: choice.name,
-        description: builds(choice.builds),
-      })),
-    ]}
-    value={filters.creator === null ? "" : String(filters.creator)}
-    {search}
-  />
-{/snippet}
-
 {#snippet tagFields()}
-  <ChoiceGroup
-    type="checkbox"
-    name="tag"
-    label={m.recordsTags()}
-    labelVisibility="hidden"
-    options={tagOptions(otherTags)}
-    value={filters.tags}
-    {search}
-  />
+  {#if filters.tags.length > 0}
+    <ChoiceGroup
+      type="checkbox"
+      name="tag"
+      label={m.recordsTags()}
+      labelVisibility="hidden"
+      options={selectedTags(filters.tags)}
+      value={filters.tags}
+    />
+  {/if}
 {/snippet}
 
 <FilterBar
@@ -207,7 +192,7 @@
     openingError = data.openingError;
   }}
 >
-  {#if shown.opening}
+  {#if filters.kind === "door"}
     <OpeningFilter
       opening={filters.opening}
       choices={choices.openings}
@@ -216,7 +201,7 @@
       href={(opening) => go({ opening })}
     />
   {/if}
-  {#if shown.doorType}
+  {#if filters.kind === "door" && (doorTypes.length > 1 || filters.doorType !== null)}
     <FilterButton
       label={m.recordsFilterDoorType()}
       value={filters.doorType === null
@@ -229,64 +214,61 @@
       {@render panel(["door_type"], m.recordsFilterDoorType(), doorTypeFields)}
     </FilterButton>
   {/if}
-  {#if shown.pattern}
-    <FilterButton
-      label={m.recordsFilterPattern()}
-      value={filters.patterns.length === 0
+  <FilterButton
+    label={m.recordsFilterPattern()}
+    value={filters.patterns.length === 0
+      ? m.recordsFilterAny()
+      : named(filters.patterns, (count) => m.recordsFilterPatternCount({ count }))}
+    active={filters.patterns.length > 0}
+    clearHref={go({ pattern: null, pattern_match: null })}
+    labels={{ clear: m.recordsFilterClear({ filter: m.recordsFilterPattern() }) }}
+  >
+    {@render browse("pattern")}
+    {@render panel(["pattern", "pattern_match"], m.recordsFilterPattern(), patternFields)}
+  </FilterButton>
+  <FilterButton
+    label={m.recordsFilterRestrictions()}
+    value={filters.unrestricted
+      ? m.recordsFilterUnrestricted()
+      : filters.restrictions.length === 0
         ? m.recordsFilterAny()
-        : named(filters.patterns, (count) => m.recordsFilterPatternCount({ count }))}
-      active={filters.patterns.length > 0}
-      clearHref={go({ pattern: null, pattern_match: null })}
-      labels={{ clear: m.recordsFilterClear({ filter: m.recordsFilterPattern() }) }}
-    >
-      {@render panel(["pattern", "pattern_match"], m.recordsFilterPattern(), patternFields)}
-    </FilterButton>
-  {/if}
-  {#if shown.restrictions}
-    <FilterButton
-      label={m.recordsFilterRestrictions()}
-      value={filters.unrestricted
-        ? m.recordsFilterUnrestricted()
-        : filters.restrictions.length === 0
-          ? m.recordsFilterAny()
-          : named(filters.restrictions, (count) => m.recordsFilterRestrictionCount({ count }))}
-      active={filters.unrestricted || filters.restrictions.length > 0}
-      clearHref={go({ restrictions: null, restriction: null })}
-      labels={{ clear: m.recordsFilterClear({ filter: m.recordsFilterRestrictions() }) }}
-    >
-      {@render panel(
-        ["restrictions", "restriction"],
-        m.recordsFilterRestrictions(),
-        restrictionFields,
-      )}
-    </FilterButton>
-  {/if}
-  {#if shown.creator}
-    <FilterButton
-      label={m.recordsFilterCreator()}
-      value={filters.creator === null
-        ? m.recordsFilterAny()
-        : (creator?.name ?? m.recordsFilterUnknownCreator())}
-      active={filters.creator !== null}
-      clearHref={go({ creator: null })}
-      labels={{ clear: m.recordsFilterClear({ filter: m.recordsFilterCreator() }) }}
-    >
-      {@render panel(["creator"], m.recordsFilterCreator(), creatorFields)}
-    </FilterButton>
-  {/if}
-  {#if shown.tags}
-    <FilterButton
-      label={m.recordsTags()}
-      value={filters.tags.length === 0
-        ? m.recordsFilterAny()
-        : named(filters.tags, (count) => m.recordsFilterTagCount({ count }))}
-      active={filters.tags.length > 0}
-      clearHref={go({ tag: null })}
-      labels={{ clear: m.recordsFilterClear({ filter: m.recordsTags() }) }}
-    >
+        : named(filters.restrictions, (count) => m.recordsFilterRestrictionCount({ count }))}
+    active={filters.unrestricted || filters.restrictions.length > 0}
+    clearHref={go({ restrictions: null, restriction: null })}
+    labels={{ clear: m.recordsFilterClear({ filter: m.recordsFilterRestrictions() }) }}
+  >
+    {@render browse("restriction")}
+    {@render panel(
+      ["restrictions", "restriction"],
+      m.recordsFilterRestrictions(),
+      restrictionFields,
+    )}
+  </FilterButton>
+  <FilterButton
+    label={m.recordsFilterCreator()}
+    value={filters.creator === null
+      ? m.recordsFilterAny()
+      : (creator?.name ?? m.recordsFilterUnknownCreator())}
+    active={filters.creator !== null}
+    clearHref={go({ creator: null })}
+    labels={{ clear: m.recordsFilterClear({ filter: m.recordsFilterCreator() }) }}
+  >
+    {@render browse("creator")}
+  </FilterButton>
+  <FilterButton
+    label={m.recordsTags()}
+    value={filters.tags.length === 0
+      ? m.recordsFilterAny()
+      : named(filters.tags, (count) => m.recordsFilterTagCount({ count }))}
+    active={filters.tags.length > 0}
+    clearHref={go({ tag: null })}
+    labels={{ clear: m.recordsFilterClear({ filter: m.recordsTags() }) }}
+  >
+    {@render browse("showcase")}
+    {#if filters.tags.length > 0}
       {@render panel(["tag"], m.recordsTagsTitle(), tagFields)}
-    </FilterButton>
-  {/if}
+    {/if}
+  </FilterButton>
   {#if hasFilters(filters)}
     <Link href={go(NO_FILTERS)} variant="standalone">{m.recordsClearFilters()}</Link>
   {/if}

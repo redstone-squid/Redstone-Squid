@@ -199,12 +199,7 @@ offline-title = You are offline
 offline-body = This page needs a connection. Reconnect and try again.
 
 records-empty = No records have been published yet.
-records-count = { NUMBER($count) }
 records-category = Category
-records-build-count = { $count ->
-    [one] { NUMBER($count) } build
-   *[other] { NUMBER($count) } builds
-    }
 door-opening-label = Opening
 door-opening-landmark = Filter by opening
 door-opening-placeholder = 3x3, 4+x4+, nx(n+1)…
@@ -225,13 +220,16 @@ records-view-series = Across sizes
 records-view-grid = By category
 records-criterion = Criterion
 records-criterion-current = Criterion: { $criterion }
-records-matching = { $records ->
-    [one] { NUMBER($records) } record
-   *[other] { NUMBER($records) } records
-    } held by { $builds ->
-    [one] { NUMBER($builds) } build
-   *[other] { NUMBER($builds) } builds
+records-categories-total = { $count ->
+    [one] { NUMBER($count) } category
+   *[other] { NUMBER($count) } categories
     }
+records-series-total = { NUMBER($count) } series
+records-filter-back = Back to records
+records-filter-clear-search = Clear search
+records-filter-remove-option = Remove { $name }
+records-filter-previous = Previous options
+records-filter-next = More options
 records-series-length = Length { NUMBER($length) }
 records-series-shared = Shared
 records-criteria = Criteria
@@ -257,7 +255,6 @@ records-filter-required-restrictions-hint = Records need every restriction chose
 records-filter-required-restrictions-help = About required restrictions
 records-filter-creator = Creator
 records-filter-creator-hint = Records whose current holder credits this creator.
-records-filter-creator-help = About the creator filter
 records-filter-unknown-creator = Unknown creator
 records-filter-tag-count = { NUMBER($count) } tags
 records-filter-search = Search choices

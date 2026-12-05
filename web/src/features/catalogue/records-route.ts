@@ -3,6 +3,7 @@ import type {
   RecordCategorySort,
   RecordCriterion,
   RecordEditionReleases,
+  RecordFilterMenu,
   RecordView,
 } from "@/generated/types.gen";
 import { Route } from "@/navigation/route";
@@ -151,27 +152,41 @@ export function hasFilters(state: RecordsState): boolean {
   );
 }
 
+type RecordsQuery = {
+  kind: BuildKind;
+  scope: string;
+  view: RecordsView;
+  criterion: readonly RecordCriterion[];
+  opening: string;
+  door_type: DoorType;
+  sort: RecordCategorySort;
+  pattern: readonly string[];
+  pattern_match: "all";
+  restrictions: "none";
+  restriction: readonly string[];
+  tag: readonly string[];
+  creator: number;
+  page: number;
+};
+
 /** The records listing of one edition. */
 export const recordsRoute = (edition: Edition) =>
-  new Route<{
-    kind: BuildKind;
-    scope: string;
-    view: RecordsView;
-    criterion: readonly RecordCriterion[];
-    opening: string;
-    door_type: DoorType;
-    sort: RecordCategorySort;
-    pattern: readonly string[];
-    pattern_match: "all";
-    restrictions: "none";
-    restriction: readonly string[];
-    tag: readonly string[];
-    creator: number;
-    page: number;
-  }>(editionPath(edition), ({ recordScope }) =>
+  new Route<RecordsQuery>(editionPath(edition), ({ recordScope }) =>
     recordScope?.edition === edition
       ? { scope: recordScope.scope === "all_time" ? null : recordScope.scope }
       : {},
+  );
+
+export const RECORD_FILTER_MENUS = [
+  "creator",
+  "pattern",
+  "restriction",
+  "showcase",
+] as const satisfies readonly RecordFilterMenu[];
+
+export const recordFilterRoute = (edition: Edition) =>
+  new Route<RecordsQuery & { menu: RecordFilterMenu; q: string; offset: number }>(
+    `${editionPath(edition)}/filters`,
   );
 
 const pick = <T extends string>(values: readonly T[], value: string | null, fallback: T): T =>

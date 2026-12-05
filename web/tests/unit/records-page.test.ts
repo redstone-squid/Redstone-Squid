@@ -15,6 +15,7 @@ import {
   recordsRoute,
 } from "@/features/catalogue/records-route";
 import type {
+  RecordCategoryChoices,
   RecordCategoryPage,
   RecordCategorySummary,
   RecordSeries,
@@ -165,33 +166,20 @@ describe("records page", () => {
     expect(within(cell).getByText(m.recordMoreHolders({ count: 2 }))).toBeVisible();
   });
 
-  const listing = (items: RecordCategorySummary[]): RecordCategoryPage & { view: "grid" } => ({
+  const listing = (
+    items: RecordCategorySummary[],
+  ): RecordCategoryPage & { view: "grid"; choices: RecordCategoryChoices } => ({
     view: "grid",
     items,
     total: items.length,
     next: null,
     prev: null,
     choices: {
-      matching: { records: 3, builds: 2 },
-      kinds: { door: { records: 3, builds: 2 } },
-      criteria: {},
-      openings: [
-        { expression: "3x3", builds: 1 },
-        { expression: "nx(n+1)", builds: 1 },
-        { expression: "wide", builds: 1 },
-      ],
-      door_orientations: { Door: { records: 3, builds: 2 } },
-      tags: [
-        {
-          slug: "flush",
-          name: "Flush",
-          records: 2,
-          builds: 1,
-          role: "restriction",
-          restriction_type: "wiring-placement",
-        },
-      ],
-      creators: [],
+      criteria: [],
+      openings: ["3x3", "nx(n+1)", "wide"],
+      door_orientations: ["Door"],
+      selected_tags: [{ value: "flush", name: "Flush", restriction_type: "wiring-placement" }],
+      selected_creators: [],
     },
   });
 
@@ -342,7 +330,7 @@ describe("records page", () => {
     const picks = screen.getByRole("navigation", { name: m.doorOpeningSuggestions() });
     expect(
       within(picks).getByRole("link", {
-        name: m.doorOpeningChoice({ opening: "n×(n+1)", builds: 1 }),
+        name: "n×(n+1)",
       }),
     ).toHaveAttribute("href", "/records/java?opening=nx%28n%2B1%29&tag=flush");
     expect(within(picks).getByRole("link", { name: m.doorOpeningAny() })).toHaveAttribute(
@@ -377,7 +365,7 @@ describe("records page", () => {
         ...page,
         choices: {
           ...page.choices,
-          criteria: { smallest: { records: 3, builds: 3 }, fastest: { records: 2, builds: 2 } },
+          criteria: ["smallest", "fastest"],
         },
       },
       pagination: {},
@@ -397,15 +385,11 @@ describe("records page", () => {
     ).toEqual([
       [m.recordsCriteriaAll(), "/records/java?view=grid", null],
       [
-        `${recordCriterionLabel("smallest")} ${m.recordsBuildCount({ count: 3 })}`,
+        recordCriterionLabel("smallest"),
         "/records/java?view=grid&criterion=smallest&criterion=fastest",
         null,
       ],
-      [
-        `${recordCriterionLabel("fastest")} ${m.recordsBuildCount({ count: 2 })}`,
-        "/records/java?view=grid",
-        "true",
-      ],
+      [recordCriterionLabel("fastest"), "/records/java?view=grid", "true"],
     ]);
     const headers = screen.getAllByRole("columnheader").map((header) => header.textContent.trim());
     expect(headers.slice(1)).toEqual([recordCriterionLabel("fastest")]);
@@ -419,13 +403,11 @@ describe("records page", () => {
       listing: {
         ...listing([]),
         choices: {
-          matching: { records: 0, builds: 0 },
-          kinds: {},
-          criteria: {},
+          criteria: [],
           openings: [],
-          door_orientations: {},
-          tags: [],
-          creators: [],
+          door_orientations: [],
+          selected_tags: [],
+          selected_creators: [],
         },
       },
       pagination: {},
@@ -523,9 +505,9 @@ describe("records page", () => {
 
   it("offers one criterion at a time in series and switches view keeping it", () => {
     const url = new URL("https://catalogue.invalid/records/java?criterion=fastest&page=2");
-    const choices = {
+    const choices: RecordCategoryChoices = {
       ...listing([]).choices,
-      criteria: { smallest: { records: 3, builds: 3 }, fastest: { records: 2, builds: 2 } },
+      criteria: ["smallest", "fastest"],
     };
     render(RecordsPage, {
       url,
@@ -534,7 +516,7 @@ describe("records page", () => {
       pagination: {},
     });
 
-    expect(screen.getByText(m.recordsMatching(choices.matching))).toBeVisible();
+    expect(screen.getByText(m.recordsSeriesTotal({ count: 1 }))).toBeVisible();
     const toggle = screen.getByRole("button", {
       name: m.recordsCriterionCurrent({ criterion: recordCriterionLabel("fastest") }),
     });

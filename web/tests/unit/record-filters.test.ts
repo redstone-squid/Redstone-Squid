@@ -6,43 +6,17 @@ import type { RecordCategoryChoices } from "@/generated/types.gen";
 import * as m from "@/locales/messages.gen";
 
 const choices: RecordCategoryChoices = {
-  matching: { records: 4, builds: 3 },
-  kinds: { door: { records: 4, builds: 3 } },
-  criteria: {},
-  openings: [
-    { expression: "1x1", builds: 2 },
-    { expression: "nxn", builds: 2 },
+  criteria: [],
+  openings: ["1x1", "nxn"],
+  door_orientations: ["Door"],
+  selected_tags: [
+    { value: "regular", name: "Regular", restriction_type: null },
+    { value: "funnel", name: "Funnel", restriction_type: null },
+    { value: "flush", name: "Flush", restriction_type: "wiring-placement" },
   ],
-  door_orientations: { Door: { records: 4, builds: 3 } },
-  tags: [
-    {
-      slug: "regular",
-      name: "Regular",
-      records: 3,
-      builds: 2,
-      role: "pattern",
-      restriction_type: null,
-    },
-    {
-      slug: "funnel",
-      name: "Funnel",
-      records: 1,
-      builds: 1,
-      role: "pattern",
-      restriction_type: null,
-    },
-    {
-      slug: "flush",
-      name: "Flush",
-      records: 2,
-      builds: 1,
-      role: "restriction",
-      restriction_type: "wiring-placement",
-    },
-  ],
-  creators: [
-    { id: 1, name: "Alice", records: 2, builds: 2 },
-    { id: 2, name: "Bob", records: 1, builds: 1 },
+  selected_creators: [
+    { value: "1", name: "Alice", restriction_type: null },
+    { value: "2", name: "Bob", restriction_type: null },
   ],
 };
 
@@ -123,7 +97,7 @@ it("offers no door filters on the extender tab", () => {
   render(RecordFilters, {
     url,
     state: readRecordsState("Java", url.searchParams),
-    choices: { ...choices, openings: [], door_orientations: {} },
+    choices: { ...choices, openings: [], door_orientations: [] },
   });
   expect(screen.queryByRole("searchbox", { name: m.doorOpeningLabel() })).toBeNull();
   expect(screen.queryByRole("link", { name: m.recordsClearFilters() })).toBeNull();

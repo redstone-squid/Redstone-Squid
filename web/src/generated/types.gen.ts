@@ -576,14 +576,6 @@ export type ChallengePreviewResponse = {
 export type ChannelType = 'text' | 'announcement' | 'forum' | 'media' | 'voice' | 'stage' | 'thread' | 'category' | 'other';
 
 /**
- * ChoiceCount
- */
-export type ChoiceCount = {
-    records: number;
-    builds: number;
-};
-
-/**
  * ChoiceOptionResponse
  */
 export type ChoiceOptionResponse = {
@@ -778,16 +770,6 @@ export type CreatorCollaborator = {
     name: string;
     account_id: string | null;
     shared_builds: number;
-};
-
-/**
- * CreatorCount
- */
-export type CreatorCount = {
-    id: number;
-    name: string;
-    records: number;
-    builds: number;
 };
 
 /**
@@ -3394,19 +3376,11 @@ export type RecomputeTarget = 'kind' | 'backstop' | 'build' | 'record';
  * RecordCategoryChoices
  */
 export type RecordCategoryChoices = {
-    matching: ChoiceCount;
-    kinds: {
-        [key: string]: ChoiceCount;
-    };
-    criteria: {
-        [key: string]: ChoiceCount;
-    };
-    openings: Array<OpeningChoice>;
-    door_orientations: {
-        [key: string]: ChoiceCount;
-    };
-    tags: Array<TagCount>;
-    creators: Array<CreatorCount>;
+    criteria: Array<RecordCriterion>;
+    openings: Array<string>;
+    door_orientations: Array<'Door' | 'Skydoor' | 'Trapdoor'>;
+    selected_tags: Array<RecordFilterOption>;
+    selected_creators: Array<RecordFilterOption>;
 };
 
 /**
@@ -3508,6 +3482,29 @@ export type RecordFilterInput = {
      */
     door_sizes?: Array<string>;
     tags?: Array<TagPredicateInput>;
+};
+
+/**
+ * RecordFilterMenu
+ */
+export type RecordFilterMenu = 'creator' | 'pattern' | 'restriction' | 'showcase';
+
+/**
+ * RecordFilterOption
+ */
+export type RecordFilterOption = {
+    value: string;
+    name: string;
+    restriction_type?: 'wiring-placement' | 'animated' | 'component' | 'miscellaneous' | null;
+};
+
+/**
+ * RecordFilterOptions
+ */
+export type RecordFilterOptions = {
+    items: Array<RecordFilterOption>;
+    next_offset: number | null;
+    prev_offset: number | null;
 };
 
 /**
@@ -4803,18 +4800,6 @@ export type TagAliasRequest = {
  * Who controls a tag definition.
  */
 export type TagAuthority = 'official' | 'user';
-
-/**
- * TagCount
- */
-export type TagCount = {
-    slug: string;
-    name: string;
-    records: number;
-    builds: number;
-    role: TagSemanticKind;
-    restriction_type: 'wiring-placement' | 'animated' | 'component' | 'miscellaneous' | null;
-};
 
 /**
  * TagDetail
@@ -11482,6 +11467,64 @@ export type RecordsSeriesResponses = {
 };
 
 export type RecordsSeriesResponse = RecordsSeriesResponses[keyof RecordsSeriesResponses];
+
+export type RecordsFilterOptionsData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Door openings as an expression, such as 3x3, 3+x3+, nx(n+1) or wide, with any limits after commas, as in nxn, n>=3. Skydoors and trapdoors also match the opening flipped.
+         */
+        opening?: string | null;
+        menu: RecordFilterMenu;
+        q?: string;
+        criterion?: Array<RecordCriterion> | null;
+        edition?: 'Java' | 'Bedrock' | null;
+        build_kind?: Array<BuildKind> | null;
+        tag_slug?: Array<string> | null;
+        door_orientation?: Array<'Door' | 'Skydoor' | 'Trapdoor'> | null;
+        exact_tags?: boolean;
+        any_pattern_slug?: Array<string> | null;
+        unrestricted?: boolean;
+        creator_name_id?: Array<number> | null;
+        version?: string | null;
+        /**
+         * Number of items to skip. Excludes cursor.
+         */
+        offset?: number | null;
+    };
+    url: '/v1/records/filter-options';
+};
+
+export type RecordsFilterOptionsErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type RecordsFilterOptionsError = RecordsFilterOptionsErrors[keyof RecordsFilterOptionsErrors];
+
+export type RecordsFilterOptionsResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: RecordFilterOptions;
+};
+
+export type RecordsFilterOptionsResponse = RecordsFilterOptionsResponses[keyof RecordsFilterOptionsResponses];
 
 export type RecordsChangesData = {
     body?: never;

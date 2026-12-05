@@ -72,7 +72,6 @@
       label: buildKindLabel(kind),
       href: go({ kind: kind === "door" ? null : kind, opening: null, door_type: null }),
       current: kind === state.kind,
-      count: m.recordsCount({ count: listing.choices.kinds[kind]?.records ?? 0 }),
     })),
   );
   const sortLabels = {
@@ -107,7 +106,8 @@
       : CRITERION_COLUMNS.filter((other) => other === criterion || state.criteria.includes(other));
   const offered = $derived(
     CRITERION_COLUMNS.filter(
-      (criterion) => criterion in listing.choices.criteria || state.criteria.includes(criterion),
+      (criterion) =>
+        listing.choices.criteria.includes(criterion) || state.criteria.includes(criterion),
     ),
   );
   // A series compares one criterion, so picking one replaces the other.
@@ -118,7 +118,6 @@
     }),
     items: offered.map((criterion) => ({
       label: recordCriterionLabel(criterion),
-      description: m.recordsBuildCount({ count: listing.choices.criteria[criterion]?.builds ?? 0 }),
       href: go({ criterion: criterion === "smallest" ? null : [criterion] }),
       current: state.criteria.includes(criterion),
     })),
@@ -142,9 +141,6 @@
       { kind: "separator" as const },
       ...offered.map((criterion) => ({
         label: recordCriterionLabel(criterion),
-        description: m.recordsBuildCount({
-          count: listing.choices.criteria[criterion]?.builds ?? 0,
-        }),
         href: go({ criterion: toggled(criterion) }),
         current: state.criteria.includes(criterion),
       })),
@@ -177,7 +173,12 @@
     {@render filters?.()}
     <div data-swap="records-results">
       {#if listing.items.length > 0}
-        <ResultsToolbar count={m.recordsMatching(listing.choices.matching)} {sort}>
+        <ResultsToolbar
+          count={listing.view === "series"
+            ? m.recordsSeriesTotal({ count: listing.total })
+            : m.recordsCategoriesTotal({ count: listing.total })}
+          {sort}
+        >
           {#snippet extra()}
             <SegmentedControl label={m.recordsView()} size="sm" items={views} />
             {#if offered.length > 1}
