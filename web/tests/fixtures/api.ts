@@ -611,7 +611,7 @@ const sessionUsers = {
   stale: "Slow Reader",
   moderator: "Lamp Keeper",
 };
-/** Sessions that have decided the fixture's report group. */
+/** `session:subject` for each of the fixture's report groups a session has decided. */
 const reportsDecided = new Set<string>();
 
 function cookie(request: Request, name: string): string | undefined {
@@ -1099,31 +1099,60 @@ async function routeRequest(request: Request): Promise<Response> {
     const user = cookie(request, "__Host-squid_session") ?? "";
     if (url.pathname === "/v1/review-queues/reports" && request.method === "GET")
       return json(
-        (reportsDecided.has(user)
-          ? []
-          : [
-              {
-                build: detail,
-                kind: "invalid",
-                reports: [
-                  {
-                    id: 1,
-                    kind: "invalid",
-                    category: null,
-                    note: "Just a meme",
-                    created_at: "2026-12-01T00:00:00Z",
-                    reporter: "squidder",
-                  },
-                ],
+        (
+          [
+            {
+              build: detail,
+              record: null,
+              kind: "invalid",
+              reports: [
+                {
+                  id: 1,
+                  kind: "invalid",
+                  category: null,
+                  note: "Just a meme",
+                  created_at: "2026-12-01T00:00:00Z",
+                  reporter: "squidder",
+                },
+              ],
+            },
+            {
+              build: null,
+              record: {
+                record_id: 11,
+                catalogue_name: records[0].catalogue_name,
+                edition: "Java",
+                holder_builds: [detail],
               },
-            ]) satisfies ReportGroupView[],
+              kind: "better_build",
+              reports: [
+                {
+                  id: 2,
+                  kind: "better_build",
+                  category: null,
+                  note: "A 4-tick version on my server",
+                  created_at: "2026-12-02T00:00:00Z",
+                  reporter: "squidder",
+                },
+              ],
+            },
+          ] satisfies ReportGroupView[]
+        ).filter(({ build }) => !reportsDecided.has(`${user}:${build ? "build" : "record"}`)),
       );
     if (
       request.method === "POST" &&
       url.pathname === "/v1/review-queues/reports/builds/1/take-down"
     ) {
       if (!csrfMatches(request)) return problem(request, 403, "FORBIDDEN");
-      reportsDecided.add(user);
+      reportsDecided.add(`${user}:build`);
+      return new Response(null, { status: 204 });
+    }
+    if (
+      request.method === "POST" &&
+      url.pathname === "/v1/review-queues/reports/records/11/resolve"
+    ) {
+      if (!csrfMatches(request)) return problem(request, 403, "FORBIDDEN");
+      reportsDecided.add(`${user}:record`);
       return new Response(null, { status: 204 });
     }
   }
@@ -1137,7 +1166,11 @@ async function routeRequest(request: Request): Promise<Response> {
     } satisfies VersionResults);
   if (
     request.method === "POST" &&
-    ["/v1/builds/1/compatibility-reports", "/v1/review-queues/reports"].includes(url.pathname)
+    [
+      "/v1/builds/1/compatibility-reports",
+      "/v1/review-queues/reports",
+      "/v1/review-queues/reports/records/11",
+    ].includes(url.pathname)
   ) {
     if (session(request).user === null) return problem(request, 401, "AUTHENTICATION_REQUIRED");
     if (!csrfMatches(request)) return problem(request, 403, "FORBIDDEN");

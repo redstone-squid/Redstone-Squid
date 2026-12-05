@@ -6404,18 +6404,18 @@ export function reportsTitle(locale: Locale = getLocale()): string {
   }
 }
 
-/** Members' reports about published builds, oldest first. A decision closes every report in its group. */
+/** Members' reports about published builds and records, oldest first. A decision closes every report in its group. */
 export function reportsDescription(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Members' reports about published builds, oldest first. A decision closes every report in its group.";
+      return "Members' reports about published builds and records, oldest first. A decision closes every report in its group.";
     case "zh-CN":
-      return "成员对已发布作品的举报，最早的排在前面。处理一组会关闭其中的所有举报。";
+      return "成员对已发布作品和纪录的举报，最早的排在前面。处理一组会关闭其中的所有举报。";
     case "en-XA":
       return (
         "[" +
-        "Ṁéɱƀéŕš' ŕéþöŕţš åƀöûţ þûƀļîšĥéđ ƀûîļđš, öļđéšţ ƒîŕšţ. Å đéçîšîöñ çļöšéš éṽéŕý ŕéþöŕţ îñ îţš ĝŕöûþ." +
-        "········································]"
+        "Ṁéɱƀéŕš' ŕéþöŕţš åƀöûţ þûƀļîšĥéđ ƀûîļđš åñđ ŕéçöŕđš, öļđéšţ ƒîŕšţ. Å đéçîšîöñ çļöšéš éṽéŕý ŕéþöŕţ îñ îţš ĝŕöûþ." +
+        "·············································]"
       );
   }
 }
@@ -6543,6 +6543,67 @@ export function reportsInvalid(args: { count: number }, locale: Locale = getLoca
         ) +
         "··············]"
       );
+  }
+}
+
+/** { $count -> [one] Another build should hold this, reported once *[other] Another build should hold this, reported { $count } times } */
+export function reportsBetterBuild(args: { count: number }, locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return select(
+        locale,
+        args.count,
+        {
+          one: "Another build should hold this, reported once",
+          other:
+            "Another build should hold this, reported " +
+            formatNumber(locale, args.count) +
+            " times",
+        },
+        "other",
+      );
+    case "zh-CN":
+      return select(
+        locale,
+        args.count,
+        {
+          one: "应由另一个作品保持，被举报 1 次",
+          other: "应由另一个作品保持，被举报 " + formatNumber(locale, args.count) + " 次",
+        },
+        "other",
+      );
+    case "en-XA":
+      return (
+        "[" +
+        select(
+          locale,
+          args.count,
+          {
+            one: "Åñöţĥéŕ ƀûîļđ šĥöûļđ ĥöļđ ţĥîš, ŕéþöŕţéđ öñçé",
+            other:
+              "Åñöţĥéŕ ƀûîļđ šĥöûļđ ĥöļđ ţĥîš, ŕéþöŕţéđ " +
+              formatNumber(locale, args.count) +
+              " ţîɱéš",
+          },
+          "other",
+        ) +
+        "···················]"
+      );
+  }
+}
+
+/** Held by { $build } */
+export function reportsHeldBy(
+  args: { build: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Held by " + formatValue(locale, args.build);
+    case "zh-CN":
+      return "当前保持者：" + formatValue(locale, args.build);
+    case "en-XA":
+      return "[" + "Ĥéļđ ƀý " + formatValue(locale, args.build) + "····]";
   }
 }
 
@@ -8544,6 +8605,118 @@ export function buildReportSent(locale: Locale = getLocale()): string {
       return "谢谢。管理员会查看你的举报。";
     case "en-XA":
       return "[" + "Ţĥåñķš. Ṁöđéŕåţöŕš ŵîļļ ļööķ åţ ýöûŕ ŕéþöŕţ." + "··················]";
+  }
+}
+
+/** Report */
+export function recordReport(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Report";
+    case "zh-CN":
+      return "举报";
+    case "en-XA":
+      return "[" + "Ŕéþöŕţ" + "···]";
+  }
+}
+
+/** Report { $record } */
+export function recordReportTitle(
+  args: { record: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Report " + formatValue(locale, args.record);
+    case "zh-CN":
+      return "举报 " + formatValue(locale, args.record);
+    case "en-XA":
+      return "[" + "Ŕéþöŕţ " + formatValue(locale, args.record) + "···]";
+  }
+}
+
+/** Tell moderators which build should hold this record. */
+export function recordReportDescription(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Tell moderators which build should hold this record.";
+    case "zh-CN":
+      return "告诉管理员应由哪个作品保持这项纪录。";
+    case "en-XA":
+      return (
+        "[" + "Ţéļļ ɱöđéŕåţöŕš ŵĥîçĥ ƀûîļđ šĥöûļđ ĥöļđ ţĥîš ŕéçöŕđ." + "·····················]"
+      );
+  }
+}
+
+/** Which build should hold it? */
+export function recordReportNote(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Which build should hold it?";
+    case "zh-CN":
+      return "应由哪个作品保持？";
+    case "en-XA":
+      return "[" + "Ŵĥîçĥ ƀûîļđ šĥöûļđ ĥöļđ îţ?" + "···········]";
+  }
+}
+
+/** Link its page, or describe it if nobody has submitted it yet. */
+export function recordReportNoteHint(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Link its page, or describe it if nobody has submitted it yet.";
+    case "zh-CN":
+      return "附上它的页面链接；如果还没有人提交，请描述它。";
+    case "en-XA":
+      return (
+        "[" +
+        "Ļîñķ îţš þåĝé, öŕ đéšçŕîƀé îţ îƒ ñöƀöđý ĥåš šûƀɱîţţéđ îţ ýéţ." +
+        "·························]"
+      );
+  }
+}
+
+/** If a holder's own details are wrong, report the build instead. */
+export function recordReportHolderHint(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "If a holder's own details are wrong, report the build instead.";
+    case "zh-CN":
+      return "如果是保持者本身的信息有误，请改为举报该作品。";
+    case "en-XA":
+      return (
+        "[" +
+        "Îƒ å ĥöļđéŕ'š öŵñ đéţåîļš åŕé ŵŕöñĝ, ŕéþöŕţ ţĥé ƀûîļđ îñšţéåđ." +
+        "·························]"
+      );
+  }
+}
+
+/** Report { $build } */
+export function recordReportHolder(
+  args: { build: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Report " + formatValue(locale, args.build);
+    case "zh-CN":
+      return "举报 " + formatValue(locale, args.build);
+    case "en-XA":
+      return "[" + "Ŕéþöŕţ " + formatValue(locale, args.build) + "···]";
+  }
+}
+
+/** Back to the record */
+export function recordReportBack(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Back to the record";
+    case "zh-CN":
+      return "返回纪录";
+    case "en-XA":
+      return "[" + "Ɓåçķ ţö ţĥé ŕéçöŕđ" + "········]";
   }
 }
 

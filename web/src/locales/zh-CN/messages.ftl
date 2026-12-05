@@ -1164,7 +1164,7 @@ submission-edit-build = 编辑作品
 common-yes = 是
 common-no = 否
 reports-title = 举报
-reports-description = 成员对已发布作品的举报，最早的排在前面。处理一组会关闭其中的所有举报。
+reports-description = 成员对已发布作品和纪录的举报，最早的排在前面。处理一组会关闭其中的所有举报。
 reports-incorrect-data = { $count ->
     [one] 数据有误，被举报 1 次
    *[other] 数据有误，被举报 { $count } 次
@@ -1177,6 +1177,11 @@ reports-invalid = { $count ->
     [one] 不是真正的作品，被举报 1 次
    *[other] 不是真正的作品，被举报 { $count } 次
 }
+reports-better-build = { $count ->
+    [one] 应由另一个作品保持，被举报 1 次
+   *[other] 应由另一个作品保持，被举报 { $count } 次
+}
+reports-held-by = 当前保持者：{ $build }
 reports-no-details = 没有详情
 reports-belongs-in = 应属于{ $category }
 reports-filed-by = { $reporter }，{ DATETIME($date, dateStyle: "medium") }
@@ -1366,6 +1371,14 @@ build-report-note-hint = 数据有误时必填，例如“这扇门是 3x3，不
 build-report-versions-hint = 若要说明它能否在某个 Minecraft 版本中运行，请改用“版本”。
 build-report-send = 发送举报
 build-report-sent = 谢谢。管理员会查看你的举报。
+record-report = 举报
+record-report-title = 举报 { $record }
+record-report-description = 告诉管理员应由哪个作品保持这项纪录。
+record-report-note = 应由哪个作品保持？
+record-report-note-hint = 附上它的页面链接；如果还没有人提交，请描述它。
+record-report-holder-hint = 如果是保持者本身的信息有误，请改为举报该作品。
+record-report-holder = 举报 { $build }
+record-report-back = 返回纪录
 build-versions-none = 尚无已确认的版本
 build-versions-waiting-description = 成员提交的结果需经维护者或管理员确认后才会生效。
 build-versions-tally-works = { $count } 名成员说可以运行

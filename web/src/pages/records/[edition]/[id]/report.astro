@@ -1,0 +1,107 @@
+---
+import { ApiError } from "@/api-client/api-error";
+import { errorMessage } from "@/api-client/mutation";
+import { buildName, recordPath } from "@/features/catalogue/presentation";
+import { catalogueReportSubmitRecord, recordsGet } from "@/generated/sdk.gen";
+import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
+import { localizePath } from "@/locales/locale";
+import * as m from "@/locales/messages.gen";
+import { load } from "@/server/api";
+import { requireSession, writeHeaders } from "@/server/session";
+import Button from "@/ui/actions/Button.svelte";
+import Link from "@/ui/content/Link.svelte";
+import Text from "@/ui/content/Text.svelte";
+import Notice from "@/ui/feedback/Notice.svelte";
+import FormActions from "@/ui/forms/FormActions.svelte";
+import TextareaField from "@/ui/forms/TextareaField.svelte";
+import Layout from "@/ui/layout/Layout.svelte";
+import PageHeader from "@/ui/patterns/PageHeader.svelte";
+
+// The record page's Report link opens this form. Anything wrong with a holder is the holder's
+// to fix, so the page sends those reports to the build's own form.
+const id = Number(/^(\d+)(?:-|$)/.exec(Astro.params.id ?? "")?.[1]);
+if (!Number.isSafeInteger(id) || id < 1) throw new ApiError(404);
+const client = Astro.locals.api;
+const headers = { Cookie: requireSession(Astro) };
+const record = await load(recordsGet({ client, headers, path: { record_id: id } }));
+let failure: string | null = null;
+let sent = false;
+let note = "";
+if (Astro.request.method === "POST") {
+  const writes = writeHeaders(Astro);
+  if (!writes) throw new ApiError(403);
+  const value = (await Astro.request.formData()).get("note");
+  note = typeof value === "string" ? value : "";
+  if (note.trim() === "") return new Response(null, { status: 400 });
+  try {
+    await load(
+      catalogueReportSubmitRecord({
+        client,
+        headers: writes,
+        path: { record_id: id },
+        body: { note: note.trim() },
+      }),
+    );
+    sent = true;
+  } catch (caught) {
+    const error = ApiError.from(caught);
+    if (error.status === 401) throw error;
+    failure = errorMessage(error);
+    Astro.response.status = error.status;
+  }
+}
+const title = m.recordReportTitle({ record: record.catalogue_name.inline });
+const back = localizePath(recordPath(record));
+---
+
+<CatalogueLayout {title} noindex>
+  <Layout pattern="stack" gap="xl">
+    <PageHeader {title} description={m.recordReportDescription()} />
+    {sent ? (
+      <Layout pattern="stack" gap="md">
+        <Notice tone="success" role="status">
+          {m.buildReportSent()}
+        </Notice>
+        <Link href={back} variant="standalone">
+          {m.recordReportBack()}
+        </Link>
+      </Layout>
+    ) : (
+      <form method="post">
+        <Layout pattern="stack" gap="lg">
+          {failure && (
+            <Notice tone="danger" role="alert">
+              {failure}
+            </Notice>
+          )}
+          <TextareaField
+            name="note"
+            label={m.recordReportNote()}
+            hint={m.recordReportNoteHint()}
+            required
+            maxlength={2000}
+            value={note}
+          />
+          {record.holder_builds.length > 0 && (
+            <Layout pattern="stack" gap="xs">
+              <Text>{m.recordReportHolderHint()}</Text>
+              {record.holder_builds.map((build) => (
+                <Link href={localizePath(`/builds/${build.id}/report`)}>
+                  {m.recordReportHolder({ build: buildName(build) })}
+                </Link>
+              ))}
+            </Layout>
+          )}
+          <FormActions>
+            <Button slot="primary" type="submit" variant="primary">
+              {m.buildReportSend()}
+            </Button>
+            <Button slot="secondary" href={back}>
+              {m.draftCancel()}
+            </Button>
+          </FormActions>
+        </Layout>
+      </form>
+    )}
+  </Layout>
+</CatalogueLayout>

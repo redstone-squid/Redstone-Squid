@@ -1,6 +1,7 @@
 import * as m from "@/locales/messages.gen";
 import { buildKindLabel, recordCriterionLabel, versionScopeLabel } from "@/locales/vocabulary.gen";
 import { expect, test } from "@tests/support/test";
+import { signInAs } from "@tests/support/session";
 
 // Fixture records from tests/fixtures/api.ts.
 const fastestDoor = "Fastest Smallest 5×5 seamless door";
@@ -403,4 +404,25 @@ test("shows who holds a smallest door record at other opening sizes", async ({ p
     regions.getByRole("link", { name: "Copper Bolt 5×5 · Copper Bolt" }),
   ).toHaveAttribute("href", "/builds/1");
   await expect(page).toPassAxe();
+});
+
+test("reports that a build nobody has submitted should hold a record", async ({
+  context,
+  page,
+}) => {
+  await signInAs(context, "member");
+  await page.goto("/records/java/11-fastest-smallest-observerless-5-5-seamless-door-directional");
+  await page.getByRole("link", { name: m.recordReport("en") }).click();
+  // A problem with the holder itself goes to the holder's own form.
+  await expect(
+    page.getByRole("link", {
+      name: m.recordReportHolder({ build: "Copper Bolt 5×5 · Copper Bolt" }, "en"),
+    }),
+  ).toHaveAttribute("href", "/builds/1/report");
+  await page
+    .getByRole("textbox", { name: m.recordReportNote("en") })
+    .fill("A 4-tick version on my server, not submitted yet");
+  await expect(page).toPassAxe();
+  await page.getByRole("button", { name: m.buildReportSend("en") }).click();
+  await expect(page.getByRole("status").filter({ hasText: m.buildReportSent("en") })).toBeVisible();
 });

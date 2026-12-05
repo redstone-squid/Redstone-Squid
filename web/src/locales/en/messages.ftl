@@ -1190,7 +1190,7 @@ submission-edit-build = Edit build
 common-yes = Yes
 common-no = No
 reports-title = Reports
-reports-description = Members' reports about published builds, oldest first. A decision closes every report in its group.
+reports-description = Members' reports about published builds and records, oldest first. A decision closes every report in its group.
 reports-incorrect-data = { $count ->
     [one] Incorrect data, reported once
    *[other] Incorrect data, reported { $count } times
@@ -1203,6 +1203,11 @@ reports-invalid = { $count ->
     [one] Not a real build, reported once
    *[other] Not a real build, reported { $count } times
 }
+reports-better-build = { $count ->
+    [one] Another build should hold this, reported once
+   *[other] Another build should hold this, reported { $count } times
+}
+reports-held-by = Held by { $build }
 reports-no-details = No details
 reports-belongs-in = Belongs in { $category }
 reports-filed-by = { $reporter }, { DATETIME($date, dateStyle: "medium") }
@@ -1405,6 +1410,14 @@ build-report-note-hint = Needed for incorrect data, such as “The door is 3x3, 
 build-report-versions-hint = To say whether it works in a Minecraft release, use Versions instead.
 build-report-send = Send report
 build-report-sent = Thanks. Moderators will look at your report.
+record-report = Report
+record-report-title = Report { $record }
+record-report-description = Tell moderators which build should hold this record.
+record-report-note = Which build should hold it?
+record-report-note-hint = Link its page, or describe it if nobody has submitted it yet.
+record-report-holder-hint = If a holder's own details are wrong, report the build instead.
+record-report-holder = Report { $build }
+record-report-back = Back to the record
 build-versions-none = None confirmed yet
 build-versions-waiting-description = Members’ results count once a maintainer or moderator confirms them.
 build-versions-tally-works =

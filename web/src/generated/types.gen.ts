@@ -3716,6 +3716,13 @@ export type RecordReleaseAlias = {
 };
 
 /**
+ * RecordReportInput
+ */
+export type RecordReportInput = {
+    note: string;
+};
+
+/**
  * RecordResolution
  */
 export type RecordResolution = {
@@ -3889,7 +3896,8 @@ export type Report = {
  * ReportGroupView
  */
 export type ReportGroupView = {
-    build: PublicBuildSummary;
+    build: PublicBuildSummary | null;
+    record: ReportedRecord | null;
     kind: ReportKind;
     reports: Array<GroupedReport>;
 };
@@ -3907,7 +3915,17 @@ export type ReportInput = {
 /**
  * ReportKind
  */
-export type ReportKind = 'incorrect_data' | 'invalid' | 'wrong_category';
+export type ReportKind = 'incorrect_data' | 'invalid' | 'wrong_category' | 'better_build';
+
+/**
+ * ReportedRecord
+ */
+export type ReportedRecord = {
+    record_id: number;
+    catalogue_name: CatalogueName;
+    edition: 'Java' | 'Bedrock';
+    holder_builds: Array<PublicBuildSummary>;
+};
 
 /**
  * RequiredValue
@@ -13019,6 +13037,43 @@ export type CatalogueReportSubmitResponses = {
 
 export type CatalogueReportSubmitResponse = CatalogueReportSubmitResponses[keyof CatalogueReportSubmitResponses];
 
+export type CatalogueReportSubmitRecordData = {
+    body: RecordReportInput;
+    headers?: {
+        /**
+         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path: {
+        record_id: number;
+    };
+    query?: never;
+    url: '/v1/review-queues/reports/records/{record_id}';
+};
+
+export type CatalogueReportSubmitRecordErrors = {
+    /**
+     * Unprocessable Entity
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+};
+
+export type CatalogueReportSubmitRecordError = CatalogueReportSubmitRecordErrors[keyof CatalogueReportSubmitRecordErrors];
+
+export type CatalogueReportSubmitRecordResponses = {
+    /**
+     * Document created, URL follows
+     */
+    201: number;
+};
+
+export type CatalogueReportSubmitRecordResponse = CatalogueReportSubmitRecordResponses[keyof CatalogueReportSubmitRecordResponses];
+
 export type CatalogueReportListBuildData = {
     body?: never;
     path: {
@@ -13087,6 +13142,43 @@ export type CatalogueReportResolveResponses = {
 };
 
 export type CatalogueReportResolveResponse = CatalogueReportResolveResponses[keyof CatalogueReportResolveResponses];
+
+export type CatalogueReportResolveRecordData = {
+    body: Resolution;
+    headers?: {
+        /**
+         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path: {
+        record_id: number;
+    };
+    query?: never;
+    url: '/v1/review-queues/reports/records/{record_id}/resolve';
+};
+
+export type CatalogueReportResolveRecordErrors = {
+    /**
+     * Unprocessable Entity
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+};
+
+export type CatalogueReportResolveRecordError = CatalogueReportResolveRecordErrors[keyof CatalogueReportResolveRecordErrors];
+
+export type CatalogueReportResolveRecordResponses = {
+    /**
+     * Request fulfilled, nothing follows
+     */
+    204: void;
+};
+
+export type CatalogueReportResolveRecordResponse = CatalogueReportResolveRecordResponses[keyof CatalogueReportResolveRecordResponses];
 
 export type CatalogueReportTakeDownData = {
     body: TakeDown;

@@ -5,6 +5,7 @@ import { readReviewState, reviewRoute, type ReviewTab } from "@/navigation/revie
 import {
   catalogueReportList,
   catalogueReportResolve,
+  catalogueReportResolveRecord,
   catalogueReportTakeDown,
   creditClaimApprove,
   creditClaimQueue,
@@ -62,7 +63,8 @@ type Page<T> = {
 };
 export type ReviewListing = { [K in ReviewTab]: { tab: K } & Page<Items[K]> }[ReviewTab];
 
-const REPORT_KINDS: readonly ReportKind[] = ["incorrect_data", "wrong_category", "invalid"];
+// Kinds whose reports name a build; better-build reports name a record and post `record_id`.
+const BUILD_REPORT_KINDS: readonly ReportKind[] = ["incorrect_data", "wrong_category", "invalid"];
 
 /** Confirmations for the `done` query a decision redirects with. */
 const DONE = {
@@ -283,14 +285,26 @@ export async function loadReviewQueue(context: Context) {
       }
       case "report-fixed":
       case "report-dismissed": {
-        const kind = REPORT_KINDS.find((value) => value === text("kind"));
+        const body = { outcome: action === "report-fixed" ? "actioned" : "dismissed" } as const;
+        if (form.has("record_id")) {
+          await load(
+            catalogueReportResolveRecord({
+              client,
+              headers: writes,
+              path: { record_id: id("record_id") },
+              body,
+            }),
+          );
+          return;
+        }
+        const kind = BUILD_REPORT_KINDS.find((value) => value === text("kind"));
         if (kind === undefined) throw new ApiError(400);
         await load(
           catalogueReportResolve({
             client,
             headers: writes,
             path: { build_id: id("build_id"), kind },
-            body: { outcome: action === "report-fixed" ? "actioned" : "dismissed" },
+            body,
           }),
         );
         return;

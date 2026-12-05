@@ -31,7 +31,36 @@ test("a moderator opens the review queue on the oldest queue with work and takes
   await expect(
     page.getByRole("status").filter({ hasText: m.reportsTakenDown("en") }),
   ).toBeVisible();
-  await expect(page.getByText(m.reviewEmpty("en"))).toBeVisible();
+  await expect(group).toHaveCount(0);
+});
+
+test("a moderator compares a record report with the record's holder and marks it fixed", async ({
+  context,
+  page,
+}) => {
+  await signInAs(context, "moderator");
+  await page.goto("/review?tab=reports");
+  const group = page
+    .getByRole("article")
+    .filter({ hasText: m.reportsBetterBuild({ count: 1 }, "en") });
+  await expect(
+    group.getByRole("link", {
+      name: "Fastest Smallest Observerless 5×5 seamless door (Directional)",
+    }),
+  ).toHaveAttribute(
+    "href",
+    "/records/java/11-fastest-smallest-observerless-5-5-seamless-door-directional",
+  );
+  await expect(
+    group.getByText(m.reportsHeldBy({ build: "Copper Bolt 5×5 · Copper Bolt" }, "en")),
+  ).toBeVisible();
+  await expect(group.getByText("A 4-tick version on my server")).toBeVisible();
+  await group.getByRole("button", { name: m.reportsFixed("en") }).click();
+
+  await expect(
+    page.getByRole("status").filter({ hasText: m.reportsFixedDone("en") }),
+  ).toBeVisible();
+  await expect(group).toHaveCount(0);
 });
 
 test("approving a tag returns to the tags queue with a confirmation", async ({ context, page }) => {

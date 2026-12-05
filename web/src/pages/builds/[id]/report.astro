@@ -25,7 +25,8 @@ if (!Number.isSafeInteger(id) || id < 1) throw new ApiError(404);
 const client = Astro.locals.api;
 const headers = { Cookie: requireSession(Astro) };
 const build = await load(buildsGet({ client, headers, path: { build_id: id } }));
-const kinds: Record<ReportKind, { label: string; description: string }> = {
+// Better-build reports are about records and have their own form.
+const kinds: Record<Exclude<ReportKind, "better_build">, { label: string; description: string }> = {
   incorrect_data: {
     label: m.buildReportIncorrectData(),
     description: m.buildReportIncorrectDataHint(),

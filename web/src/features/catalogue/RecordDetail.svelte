@@ -1,8 +1,10 @@
 <script lang="ts">
+  import Flag from "@lucide/svelte/icons/flag";
   import { groupBy } from "es-toolkit";
   import type { Snippet } from "svelte";
   import type { CatalogueName, FrontierPoint, RecordView, ReleaseRun } from "@/generated/types.gen";
   import { formatList } from "@/locales/format";
+  import { localizePath } from "@/locales/locale";
   import * as m from "@/locales/messages.gen";
   import {
     buildKindLabel,
@@ -10,6 +12,7 @@
     recordFactLabel,
     versionScopeLabel,
   } from "@/locales/vocabulary.gen";
+  import Button from "@/ui/actions/Button.svelte";
   import DataTable from "@/ui/table/DataTable.svelte";
   import type { DataTableColumn } from "@/ui/table/types";
   import Link from "@/ui/content/Link.svelte";
@@ -36,6 +39,7 @@
     metricValue,
     recordHref,
     recordMeasurements,
+    recordPath,
     releaseNumber,
     tableLabels,
     timingMethods,
@@ -51,7 +55,7 @@
    * tabs under the title, beside a menu of the releases this criterion is ranked at, and a table
    * shows who holds it across each run of releases. `media` replaces a sole holder's preview, such as
    * with its hydrated gallery, and `frontierChart` replaces the static frontier chart, such as
-   * with its hydrated one.
+   * with its hydrated one. Report links to a form for saying another build should hold it.
    */
   type Props = {
     record: RecordView;
@@ -220,6 +224,11 @@
       {#if record.refresh_pending === true}
         <Text as="span" size="sm" tone="muted">{m.recordRefreshPending()}</Text>
       {/if}
+    {/snippet}
+    {#snippet actions()}
+      <Button href={localizePath(`${recordPath(record)}/report`)} icon={Flag}>
+        {m.recordReport()}
+      </Button>
     {/snippet}
   </PageHeader>
   {#if criterionTabs.length > 1 || versions.length > 1}
