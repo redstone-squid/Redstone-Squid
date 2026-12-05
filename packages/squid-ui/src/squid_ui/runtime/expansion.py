@@ -15,7 +15,6 @@ from squid_reactivity.internals import AtomicResourcePending
 from squid_reactivity.resources import (
     AsyncBinding,
     Failed,
-    PendingMode,
     Ready,
     observe_async_bindings,
     unique_async_bindings,
@@ -35,9 +34,9 @@ from squid_ui.authoring.traversal import map_layout_children, namespace_keys
 from squid_ui.content.assets import Asset
 from squid_ui.context_keys import ContextKey
 from squid_ui.errors import LayoutInvariantError
-from squid_ui.runtime.async_bindings import async_render_policy
 from squid_ui.runtime.definition import _CURRENT_CONTEXT, AnyComponent, Component, RuntimeOwner
 from squid_ui.runtime.error_boundary import ErrorBoundary
+from squid_ui.runtime.loading import load_until_renderable
 from squid_ui.runtime.preparation import ComponentPreparation, needs_load
 from squid_ui.runtime.suspense import Suspense
 from squid_ui.runtime.tree import (
@@ -485,32 +484,10 @@ def render_component_tree[RenderTargetT: RenderTarget, ContextT = object](
 
 
 async def _settle_loads(root: AnyComponent, context: dict[ContextKey[Any], object]) -> None:
-    """Run a subtree's ``on_load`` hooks and atomic resources until it can render."""
-    preparation = ComponentPreparation()
-    for _ in range(_MAX_SETTLE_PASSES):
-        # Deferral only applies below the root, so the root's own load runs here.
-        if needs_load(root):
-            await preparation.prepare({"$": root})
-            continue
-        tree = render_component_tree(root, context=context, defer=needs_load)
-        if tree.deferred:
-            await preparation.prepare(tree.deferred_paths)
-            continue
-        atomic = [
-            binding
-            for binding in tree.async_bindings
-            if async_render_policy(binding).pending_mode is PendingMode.ATOMIC and binding.pending
-        ]
-        if not atomic:
-            return
-        for binding in atomic:
-            await binding.resolve()
-    message = f"{type(root).__name__}: loading did not settle in {_MAX_SETTLE_PASSES} passes"
-    raise LayoutInvariantError(message)
-
-
-_MAX_SETTLE_PASSES = 16
-"""Each pass loads one tier; the bound stops recursive loading, as in the Discord root."""
+    """Load a Suspense child detached from any runtime: its components stay unclaimed."""
+    await load_until_renderable(
+        root, partial(render_component_tree, root, context=context, defer=needs_load), ComponentPreparation()
+    )
 
 
 def _splice_dirty_subtrees[RenderTargetT: RenderTarget, ContextT = object](

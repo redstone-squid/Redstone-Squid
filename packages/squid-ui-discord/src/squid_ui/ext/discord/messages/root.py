@@ -138,6 +138,7 @@ from squid_ui.planning.spread import plan_spread
 from squid_ui.planning.target import AnyTarget, Target
 from squid_ui.presentation_state import PresentationState
 from squid_ui.profiling import (
+    NOOP_OPERATION,
     ActionStatus,
     DispatchDisposition,
     DispatchResult,
@@ -153,8 +154,8 @@ from squid_ui.profiling import (
 from squid_ui.runtime.async_bindings import async_render_policy
 from squid_ui.runtime.definition import Component
 from squid_ui.runtime.histories import History
+from squid_ui.runtime.loading import MAX_LOAD_PASSES, settle_bindings
 from squid_ui.runtime.owner import ComponentRuntime, RenderCandidate
-from squid_ui.runtime.preparation import needs_load
 from squid_ui.runtime.tree import ComponentTree
 
 if TYPE_CHECKING:
@@ -208,13 +209,6 @@ def _binding_for(target: AnyTarget) -> _DiscordBinding:
 
 
 _NOOP_PROFILER = NoOpProfiler()
-
-_MAX_LOAD_PASSES = 16
-"""Maximum discovery passes for component loads and atomic resources per delivery.
-
-Each loaded tier can reveal another, so very deep finite trees and recursive loading
-can both exceed this bound. Failed loads are not retried within the same delivery.
-"""
 
 
 def _sole_error(group: BaseExceptionGroup[Any]) -> Exception | None:
@@ -1277,119 +1271,32 @@ class MessageRoot[
         preflight: bool = False,
         reuse_committed: bool = False,
     ) -> _ApplicationCandidate[TargetT]:
-        """Load component and atomic-resource tiers before planning a candidate.
+        """Load the component tree, then plan and draw a candidate.
 
-        Siblings in a tier load concurrently. Each render discovers the next tier; the pass
-        limit bounds deeply nested loads as well as cycles. Atomic resources must settle
-        before drawing, so their pending state never becomes a visible candidate. Explicit
-        resources can instead show a pending state and settle after delivery.
-
-        Failed on_load hooks remain eligible to retry; successfully completed hooks
-        are not run again. No candidate is committed here, and hook side effects are not
-        rolled back.
+        Atomic resources settle before drawing, so their pending state never becomes a
+        visible candidate. Explicit resources instead show a pending state and settle after
+        delivery. No candidate is committed here.
         """
-        render: RenderCandidate[TargetT] | None = None
+        # Error routing downstream of a mount is isinstance-based, so a lone load failure
+        # must escape the preparation task group as itself.
+        with _unwrapped():
+            render = await self.runtime.load(
+                reuse_committed=reuse_committed, profile=NOOP_OPERATION if profile is None else profile
+            )
         try:
-            for pass_index in range(_MAX_LOAD_PASSES):
-                cached_atomic = self.runtime.pending_cached_atomic_resources()
-                if cached_atomic:
-                    if profile is None:
-                        await self._settle_resources(cached_atomic)
-                    else:
-                        with profile.span(
-                            "resource_settle.atomic",
-                            attributes={
-                                "count": len(cached_atomic),
-                                "pass": pass_index,
-                                "source": "cached",
-                                "strategy": "direct" if len(cached_atomic) == 1 else "task_group",
-                            },
-                        ):
-                            await self._settle_resources(cached_atomic)
-                    continue
-                if needs_load(root := self.runtime.root):
-                    if profile is None:
-                        await self._load_all({"$": root})
-                    else:
-                        with profile.span("component_load", attributes={"count": 1, "pass": pass_index}):
-                            await self._load_all({"$": root})
-                    continue
+            if preflight and not disabled:
                 if profile is None:
-                    render = self.runtime.prepare(defer=needs_load, reuse_committed=reuse_committed)
-                else:
-                    with profile.span("runtime_render", attributes={"pass": pass_index}):
-                        render = self.runtime.prepare(defer=needs_load, reuse_committed=reuse_committed)
-                tree = render.tree
-                if tree.deferred:
-                    if profile is None:
-                        await self._load_all(tree.deferred_paths)
-                    else:
-                        with profile.span(
-                            "component_load",
-                            attributes={"count": len(tree.deferred), "pass": pass_index},
-                        ):
-                            await self._load_all(tree.deferred_paths)
-                    continue
-                atomic = self._pending_resources(tree, PendingMode.ATOMIC)
-                if atomic:
-                    if profile is None:
-                        await self._settle_resources(atomic)
-                    else:
-                        with profile.span(
-                            "resource_settle.atomic",
-                            attributes={
-                                "count": len(atomic),
-                                "pass": pass_index,
-                                "source": "discovered",
-                                "strategy": "direct" if len(atomic) == 1 else "task_group",
-                            },
-                        ):
-                            await self._settle_resources(atomic)
-                    continue
-                if preflight and not disabled:
-                    if profile is None:
-                        return self._preflight(render)
-                    with profile.span("preflight"):
-                        return self._preflight(render, profile=profile)
-                if profile is None:
-                    return self._draw(self._plan_tree(render, None), disabled=disabled)
-                with profile.span("draw"):
-                    return self._draw(self._plan_tree(render, profile), disabled=disabled, profile=profile)
+                    return self._preflight(render)
+                with profile.span("preflight"):
+                    return self._preflight(render, profile=profile)
+            if profile is None:
+                return self._draw(self._plan_tree(render, None), disabled=disabled)
+            with profile.span("draw"):
+                return self._draw(self._plan_tree(render, profile), disabled=disabled, profile=profile)
         except BaseException:
-            if render is not None and not render.settled:
+            if not render.settled:
                 render.discard()
             raise
-        if render is not None:
-            render.discard()
-        message = f"mount {self.id}: component and resource loading did not settle in {_MAX_LOAD_PASSES} passes"
-        raise LayoutInvariantError(message)
-
-    @staticmethod
-    def _pending_resources(
-        tree: ComponentTree[RenderTargetT, Any], pending: PendingMode
-    ) -> tuple[AsyncBinding[object], ...]:
-        return tuple(
-            binding
-            for binding in tree.async_bindings
-            if async_render_policy(binding).pending_mode is pending and binding.pending
-        )
-
-    async def _settle_resources(self, resources: Sequence[AsyncBinding[object]]) -> None:
-        """Settle one observed resource tier concurrently under this render operation.
-
-        Both discovery paths funnel through here -- `_stage_loaded`'s atomic tier and
-        `_settle_visible`'s progress passes -- so one installation covers both policies.
-        `squid_reactivity` owns the supersession, this owns the cancellation, and only
-        resources take it: an operation execution shares `AsyncBinding` but is never
-        implicitly restarted, and the scope lives inside `Resource._loaded`.
-        """
-        with abandon_superseded_loads(anyio.CancelScope):
-            if len(resources) == 1:
-                await resources[0].resolve()
-                return
-            async with anyio.create_task_group() as tasks:
-                for resource in resources:
-                    tasks.start_soon(resource.resolve)
 
     async def _settle_visible(
         self,
@@ -1402,8 +1309,8 @@ class MessageRoot[
         if self._publication.status is MessageRootStatus.RENEWAL_ARMED:
             return
         candidate = committed
-        for pass_index in range(_MAX_LOAD_PASSES):
-            bindings = self._pending_resources(candidate.tree, PendingMode.EXPLICIT)
+        for pass_index in range(MAX_LOAD_PASSES):
+            bindings = candidate.tree.pending_bindings(PendingMode.EXPLICIT)
             if not bindings or self.runtime.dirty:
                 return
             wake = asyncio.Event()
@@ -1424,7 +1331,7 @@ class MessageRoot[
             ) -> None:
                 token = _SETTLING_ROOT.set(self)
                 try:
-                    await self._settle_resources(current_bindings)
+                    await settle_bindings(current_bindings)
                 finally:
                     _SETTLING_ROOT.reset(token)
                     current_done.set()
@@ -1474,7 +1381,7 @@ class MessageRoot[
         logger.error(
             "mount %s: explicit async bindings did not settle in %s passes",
             self.id,
-            _MAX_LOAD_PASSES,
+            MAX_LOAD_PASSES,
         )
 
     async def _present_async_update(
@@ -1527,11 +1434,6 @@ class MessageRoot[
             with profile.span("commit") if profile is not None else nullcontext():
                 self._publication.commit_presented(drawn, outcome)
             return _MessageUpdate(PresentationStatus.WRITTEN, drawn, outcome.interaction_written)
-
-    async def _load_all(self, placements: Mapping[str, Component[Any, Any]]) -> None:
-        """Prepare one tier; preserve the frontend's single-error unwrapping."""
-        with _unwrapped():
-            await self.runtime.preparation.prepare(placements)
 
     # --- Lifecycle ---------------------------------------------------------------------
 

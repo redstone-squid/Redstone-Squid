@@ -10,11 +10,12 @@ from types import MappingProxyType
 from typing import Any, Generic
 
 from squid_reactivity import Dependencies
-from squid_reactivity.resources import AsyncBinding
+from squid_reactivity.resources import AsyncBinding, PendingMode
 from squid_reactivity.topics import DependencyAddress
 from squid_ui.authoring.semantic import LayoutNode
 from squid_ui.content.assets import Asset
 from squid_ui.context_keys import ContextKey
+from squid_ui.runtime.async_bindings import async_render_policy
 from squid_ui.runtime.definition import AnyComponent, ContextT, RenderTargetT
 from squid_ui.scene.model import QueryIndexOwner
 from squid_ui.target_types import RenderTarget
@@ -70,6 +71,14 @@ class ComponentTree(QueryIndexOwner, Generic[RenderTargetT, ContextT]):  # noqa:
         object.__setattr__(self, "deferred_paths", MappingProxyType(dict(self.deferred_paths)))
         object.__setattr__(self, "components", MappingProxyType(dict(self.components)))
         object.__setattr__(self, "authored_nodes", MappingProxyType(dict(self.authored_nodes)))
+
+    def pending_bindings(self, mode: PendingMode) -> tuple[AsyncBinding[object], ...]:
+        """Return the observed async bindings still pending that present ``mode`` while pending."""
+        return tuple(
+            binding
+            for binding in self.async_bindings
+            if async_render_policy(binding).pending_mode is mode and binding.pending
+        )
 
 
 @dataclass(slots=True)

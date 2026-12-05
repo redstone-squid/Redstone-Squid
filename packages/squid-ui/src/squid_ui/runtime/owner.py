@@ -15,9 +15,11 @@ from squid_ui.context_keys import ContextKey
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.planning.caches import ExactPlanCache, PartitionHintCache
 from squid_ui.presentation_state import PresentationState, RevealsConsumed
+from squid_ui.profiling import NOOP_OPERATION, OperationRecorder
 from squid_ui.runtime.definition import AnyComponent, Component
 from squid_ui.runtime.expansion import render_component_tree
-from squid_ui.runtime.preparation import ComponentPreparation
+from squid_ui.runtime.loading import load_until_renderable
+from squid_ui.runtime.preparation import ComponentPreparation, needs_load
 from squid_ui.runtime.render_cache import RenderCache
 from squid_ui.runtime.services import ServiceFailure, UIExecutionHost, _ServiceLifecycle
 from squid_ui.runtime.tree import ComponentTree
@@ -91,7 +93,8 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
 
     The frontend drives the lifetime:
 
-    - prepare returns a candidate, reusing unchanged component results.
+    - load returns a candidate once on_load hooks and atomic resources have settled;
+      prepare returns one immediately. Both reuse unchanged component results.
     - After delivery, commit the candidate to adopt its tree and run lifecycle hooks,
       or discard it if delivery failed.
     - finish unmounts the tree and requests service cancellation; wait_services waits
@@ -101,7 +104,7 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
     Invalidation after closure is ignored so late notifications and cleanup cannot schedule
     another render. Capture any terminal render before calling finish.
 
-    Asynchronous component loading and delivery belong to the frontend. Presentation
+    Delivery and when to load belong to the frontend. Presentation
     state, such as selected pages, is retained here for subsequent planning calls.
     """
 
@@ -301,6 +304,36 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
                 retained.update(self._staged.tree.deferred)
             self._release_unused_claims(retained)
             raise
+
+    async def load(
+        self, *, reuse_committed: bool = False, profile: OperationRecorder = NOOP_OPERATION
+    ) -> RenderCandidate[RenderTargetT]:
+        """Load components and atomic resources, then return a candidate ready to plan.
+
+        Each discovery render supersedes the previous candidate; the candidate is discarded
+        if loading fails. Hook side effects are not rolled back. See ``load_until_renderable``.
+        """
+        candidate: RenderCandidate[RenderTargetT] | None = None
+
+        def render() -> ComponentTree[RenderTargetT]:
+            nonlocal candidate
+            candidate = self.prepare(defer=needs_load, reuse_committed=reuse_committed)
+            return candidate.tree
+
+        try:
+            await load_until_renderable(
+                self.root,
+                render,
+                self.preparation,
+                cached_atomic=self.pending_cached_atomic_resources,
+                profile=profile,
+            )
+        except BaseException:
+            if candidate is not None and not candidate.settled:
+                candidate.discard()
+            raise
+        assert candidate is not None, "a renderable tree comes from a render"
+        return candidate
 
     def _render(
         self, *, defer: Callable[[AnyComponent], bool] | None, reuse_committed: bool

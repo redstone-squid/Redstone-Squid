@@ -321,6 +321,8 @@ class _NoOpDetachedSpan(_NoOpSpan, DetachedSpanRecorder):
 _NOOP_SPAN = _NoOpSpan()
 _NOOP_DETACHED = _NoOpDetachedSpan()
 _NOOP = _NoOpOperation()
+NOOP_OPERATION: OperationRecorder = _NOOP
+"""An inert recorder for code that runs outside any profiled operation."""
 
 
 class NoOpProfiler:

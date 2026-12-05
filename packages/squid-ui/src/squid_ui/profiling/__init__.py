@@ -37,6 +37,7 @@ from squid_ui.profiling.model import (
     snapshot_json,
 )
 from squid_ui.profiling.profiler import (
+    NOOP_OPERATION,
     DetachedSpanRecorder,
     MemoryProfiler,
     NoOpProfiler,
@@ -46,6 +47,7 @@ from squid_ui.profiling.profiler import (
 )
 
 __all__ = [
+    "NOOP_OPERATION",
     "ActionStatus",
     "ActiveSpanSnapshot",
     "ActiveTraceSnapshot",
