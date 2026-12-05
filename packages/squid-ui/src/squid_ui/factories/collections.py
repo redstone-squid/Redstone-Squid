@@ -1,13 +1,12 @@
 """Build structured collections, media, and host-owned counts and placements."""
 
-from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Iterable, Sequence
 from dataclasses import dataclass
 from string.templatelib import Template
 
 from squid_i18n import Text, emoji_text, strong
 from squid_ui.authoring.adaptations import Importance
 from squid_ui.authoring.grids import GridCell
-from squid_ui.authoring.rosters import RosterPlacement
 from squid_ui.authoring.semantic import (
     Column,
     Columns,
@@ -25,7 +24,6 @@ from squid_ui.authoring.semantic import (
     Media,
     MediaDisplay,
     MediaItem,
-    Roster,
     Stack,
     Table,
     TableDisplay,
@@ -109,10 +107,12 @@ def bullets(
     page: int | InitialPage | RoutedPage = 0,
     on_change: Callable[[PageEvent], Awaitable[None]] | None = None,
     split_footer: Callable[[int, int], TextLike] | None = None,
+    flows: bool = False,
 ) -> List:
     """Show a bullet list, or set ``ordered=True`` for numbered steps.
 
     ``page`` is where it opens; with ``on_change`` the application keeps the page.
+    With ``flows=True`` the list has no pager and continues in the enclosing region instead.
     """
     collected = _collect(entries, (ListItem, str, Text, Template), "sl.bullets()")
     return List(
@@ -123,6 +123,7 @@ def bullets(
         page_owner(page, on_change),
         group_size=group_size,
         split_footer=split_footer,
+        flows=flows,
     )
 
 
@@ -162,19 +163,6 @@ def table(
         display,
         flexibility,
     )
-
-
-def roster[ContextT = object](
-    placement: RosterPlacement,
-    *,
-    key: str,
-    on_join: Callable[[SelectionEvent[ContextT]], Awaitable[None]] | None = None,
-    routes: Mapping[str, str] | None = None,
-    locked: bool = False,
-    show_waitlist: bool = True,
-) -> Roster[ContextT]:
-    """Show who occupies each roster slot and who is on the waitlist."""
-    return Roster(key, placement, on_join, routes, locked, show_waitlist)
 
 
 def grid[ContextT = object](

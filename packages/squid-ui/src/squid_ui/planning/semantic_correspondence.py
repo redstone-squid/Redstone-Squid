@@ -30,7 +30,6 @@ from squid_ui.planning.interaction_semantics import (
 )
 from squid_ui.planning.semantic_index import (
     FieldPart,
-    RosterSection,
     SemanticGraph,
     SemanticValue,
     TableCell,
@@ -292,8 +291,7 @@ def _check_boundaries[RenderTargetT, ContextT](checked: CheckedAlternative[Rende
                 | sem.List
                 | sem.Navigation
                 | sem.Items
-                | sem.Grid
-                | RosterSection,
+                | sem.Grid,
             )
             and NativeTraits.of(constraint).boundary is None
         ):
@@ -366,8 +364,6 @@ def _check_boundaries[RenderTargetT, ContextT](checked: CheckedAlternative[Rende
                     adaptations.KeepWithNext() as other,
                 ):
                     preserved = True
-                case RosterSection() as constraint, RosterSection() as other:
-                    preserved = constraint == other
             if isinstance(constraint, NativeValue) and isinstance(other, NativeValue):
                 before, after = NativeTraits.of(constraint), NativeTraits.of(other)
                 preserved = before.boundary == after.boundary

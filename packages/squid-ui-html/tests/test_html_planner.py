@@ -9,7 +9,6 @@ import squid_ui as sl
 import squid_ui.ext.html
 from squid_ui import scene, testing
 from squid_ui.authoring import grids
-from squid_ui.authoring.rosters import RosterEntry, RosterSlot, place_roster
 from squid_ui.content.temporal import ZonedDateTime
 from squid_ui.errors import LayoutInvariantError, UnsolvableLayoutError
 from squid_ui.ext.discord import primitives
@@ -92,10 +91,6 @@ def test_unknown_renderables_are_rejected_by_html_planning() -> None:
 
 
 def test_html_planner_preserves_semantic_structures_and_metadata() -> None:
-    placement = place_roster(
-        (RosterEntry("1", "Ada", "builders"),),
-        (RosterSlot("builders", "Builders", 2),),
-    )
     instant = datetime(2026, 8, 27, 12, 0, tzinfo=UTC)
     document = sl.Document(
         (
@@ -130,7 +125,6 @@ def test_html_planner_preserves_semantic_structures_and_metadata() -> None:
                     thumbnail="https://example.invalid/thumb.png",
                 ),
                 sl.aside(sl.note("Caveat"), tone=sl.Tone.WARNING),
-                sl.roster(placement, key="roster", on_join=_selected),
                 sl.grid(
                     grids.GridCell("a", "A"),
                     grids.GridCell("b", "B", available=False),

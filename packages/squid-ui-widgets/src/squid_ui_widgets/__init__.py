@@ -12,15 +12,6 @@ to persist those values or perform business actions.
 """
 
 from squid_ui.authoring.grids import GridCell
-from squid_ui.authoring.rosters import (
-    RosterEntry,
-    RosterGroup,
-    RosterOverflow,
-    RosterPlacement,
-    RosterSlot,
-    RosterStatus,
-    place_roster,
-)
 from squid_ui.factories.collections import TallyOption
 from squid_ui_widgets import guards, machines
 from squid_ui_widgets._actions import MachineKeySegment, PageDirection
@@ -63,6 +54,16 @@ from squid_ui_widgets.multi_choice import (
     MultiChoiceState,
 )
 from squid_ui_widgets.ranked import RankedEntry, RankedList, RankedListState
+from squid_ui_widgets.roster import (
+    RosterEntry,
+    RosterGroup,
+    RosterOverflow,
+    RosterPlacement,
+    RosterSlot,
+    RosterStatus,
+    place_roster,
+    roster,
+)
 from squid_ui_widgets.search_picker import SearchPicker, SearchPickHandler, SearchProvider
 from squid_ui_widgets.source_ranked import SourceRankedList
 from squid_ui_widgets.tabs import Tab, Tabs, TabsState
@@ -154,4 +155,5 @@ __all__ = [
     "guards",
     "machines",
     "place_roster",
+    "roster",
 ]

@@ -27,7 +27,6 @@ from squid_ui.planning.offers.content import (
     _optional_content_offers,
     _paragraph_offers,
     _progress_bar_offers,
-    _roster_label_offers,
     _status_offers,
     _table_offers,
     _text_block_offers,
@@ -53,8 +52,6 @@ from squid_ui.planning.offers.policy import OfferPolicy, Offers, OfferScope
 from squid_ui.planning.semantic_index import (
     FieldPart,
     ItemBranch,
-    RosterLabel,
-    RosterSection,
     StructuralGroup,
     TableCell,
 )
@@ -90,8 +87,6 @@ def semantic_offers[RenderTargetT, ContextT](
             return _optional_content_offers(scope, value)
         case Alternatives():
             return _alternatives_offers(scope, value)
-        case RosterLabel():
-            return _roster_label_offers(scope, value)
         case sem.List():
             return _list_offers(scope, value)
         case TextPresentation():
@@ -136,8 +131,6 @@ def semantic_offers[RenderTargetT, ContextT](
             return _paragraph_offers(scope, value)
         case (
             sem.Group()
-            | sem.Roster()
-            | RosterSection()
             | sem.Stack()
             | sem.Section()
             | sem.Article()

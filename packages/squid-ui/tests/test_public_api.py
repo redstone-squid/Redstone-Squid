@@ -40,7 +40,7 @@ ROOT_NAMESPACES = (
 @pytest.mark.parametrize(
     ("package", "names"),
     (
-        ("authoring", ("document", "semantic", "presentations", "grids", "rosters")),
+        ("authoring", ("document", "semantic", "presentations", "grids")),
         ("content", ("assets", "emoji", "entity", "temporal", "text")),
         ("interactions", ("forms", "guards", "ownership")),
     ),
@@ -60,10 +60,9 @@ def test_namespaces_are_modules_not_shadowed_callables() -> None:
 def test_promoted_value_modules_do_not_shadow_their_factories() -> None:
     """Importing authored collections preserves the matching factories."""
     import_module("squid_ui.authoring.grids")
-    import_module("squid_ui.authoring.rosters")
     import_module("squid_ui.factories.collections")
 
-    assert callable(sl.grid) and callable(sl.roster) and callable(sl.tally)
+    assert callable(sl.grid) and callable(sl.tally)
 
 
 def test_reactivity_shortcuts_are_for_component_authoring() -> None:

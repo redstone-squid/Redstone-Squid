@@ -65,12 +65,6 @@ class InputPreparation:
                 if isinstance(node, sem.List) and node.page_size is not None:
                     self.combinations *= max(1, (len(node.items) + node.page_size - 1) // node.page_size)
                 return node
-            case sem.Roster():
-                self.combinations = max(
-                    self.combinations,
-                    sum(len(group.members) for group in node.placement.groups) + len(node.placement.waitlist),
-                )
-                return node
             case sem.Items():
                 return replace(
                     node,

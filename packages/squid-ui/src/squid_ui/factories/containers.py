@@ -61,17 +61,26 @@ def section[RenderTargetT = RenderTarget, ContextT = object](
     accent: Accent = INHERIT,
     thumbnail: str | None = None,
     key: str | None = None,
+    footer: Sequence[ChildLike[RenderTargetT, ContextT]] = (),
 ) -> Section[RenderTargetT, ContextT]:
     """Group related content, such as a build's measurements and description.
 
     Discord V2 puts a top-level section in a frame. Nested sections share that
-    frame and keep their titles. A thumbnail goes beside the title.
+    frame and keep their titles. A thumbnail goes beside the title. ``footer`` closes
+    the section, and repeats on every page when the section is split.
     """
     if thumbnail is not None and title is None:
         message = "a section thumbnail needs a title"
         raise ValueError(message)
     heading = title if isinstance(title, Heading) else Heading(Text(title)) if title is not None else None
-    return Section(heading, _children(children, "sl.section()"), accent, thumbnail, key)
+    return Section(
+        heading,
+        _children(children, "sl.section()"),
+        accent,
+        thumbnail,
+        key,
+        footer=_children(tuple(footer), "sl.section(footer=...)"),
+    )
 
 
 def article[RenderTargetT = RenderTarget, ContextT = object](

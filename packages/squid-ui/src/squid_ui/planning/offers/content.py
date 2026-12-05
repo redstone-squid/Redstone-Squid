@@ -58,7 +58,7 @@ from squid_ui.planning.realizations import (
     TimeRealization,
 )
 from squid_ui.planning.semantic_correspondence import SourceScope, check_alternative
-from squid_ui.planning.semantic_index import RosterLabel, RosterMembers, RosterSection, StructuralGroup
+from squid_ui.planning.semantic_index import StructuralGroup
 from squid_ui.planning.structure import resolve_accent
 from squid_ui.planning.text_presentations import (
     UnsupportedText,
@@ -181,32 +181,6 @@ def _alternatives_offers[RenderTargetT, ContextT](
             )
         )
     return tuple(choices)
-
-
-def _roster_label_offers[RenderTargetT, ContextT](
-    scope: OfferScope[RenderTargetT, ContextT], value: RosterLabel
-) -> Offers[RenderTargetT, ContextT]:
-    occurrence = scope.occurrence
-    context = scope.context
-    if value.full:
-        label_nodes = resolve_text(context.chrome.full, context.localization).nodes
-    elif value.section.slot is None:
-        label_nodes = resolve_text(context.chrome.waitlist, context.localization).nodes
-    else:
-        label_nodes = (
-            *resolve_text(value.section.slot.label, context.localization).nodes,
-            tree.literal(" — "),
-            *resolve_text(
-                context.chrome.slot_count(value.section.count, value.section.slot.capacity), context.localization
-            ).nodes,
-        )
-    return (
-        RealizationOffer[RenderTargetT, ContextT, Realization](
-            occurrence,
-            "roster-label",
-            TextRealization(label_nodes, role="paragraph" if value.full else "heading", level=3),
-        ),
-    )
 
 
 def _list_sequence(
@@ -361,15 +335,15 @@ def _list_offers[RenderTargetT, ContextT](
     )
     complete = RealizationOffer[RenderTargetT, ContextT, Realization](
         occurrence,
-        "member-lines" if isinstance(value, RosterMembers) else "text-pages",
+        "lines" if value.flows else "text-pages",
         payload,
         fragments=fragments,
-        region=None if isinstance(value, RosterMembers) else contract,
+        region=None if value.flows else contract,
     )
-    if value.group_size is not None and not isinstance(value, RosterMembers) and items:
+    if value.group_size is not None and items:
         return _fixed_group_offers(scope, value, items, complete)
     per = value.group_size or value.page_size
-    if value.group_size is not None or (not scope.spill and not isinstance(value, RosterMembers)) or not value.items:
+    if value.group_size is not None or not scope.spill or not value.items:
         return (complete,)
     originals = tuple(
         ReferencedText(
@@ -412,7 +386,7 @@ def _list_offers[RenderTargetT, ContextT](
                 region=replace(
                     contract, required_ends=tuple(range(per, len(retained) + 1, per)) if per is not None else ()
                 )
-                if not isinstance(value, RosterMembers)
+                if not value.flows
                 else None,
             )
         )
@@ -644,8 +618,6 @@ def _paragraph_offers[RenderTargetT, ContextT](
 def container_offers[RenderTargetT, ContextT](
     scope: OfferScope[RenderTargetT, ContextT],
     value: sem.Group[RenderTargetT, ContextT]
-    | sem.Roster[ContextT]
-    | RosterSection
     | sem.Stack[RenderTargetT, ContextT]
     | sem.Section[RenderTargetT, ContextT]
     | sem.Article[RenderTargetT, ContextT]
@@ -688,10 +660,9 @@ def container_offers[RenderTargetT, ContextT](
             Placement.HEADER
             if (isinstance(value, RootRegion) and NativeTraits.of(occurrence.graph.units[ref].value).content_axis)
             or (isinstance(value, sem.Paginated) and ref.keys[-1] == "@header")
-            or (isinstance(value, sem.Section | sem.Article | RosterSection) and ref.keys[-1] == "@heading")
+            or (isinstance(value, sem.Section | sem.Article) and ref.keys[-1] == "@heading")
             else Placement.FOOTER
-            if (isinstance(value, sem.Paginated) and ref.keys[-1] == "@footer")
-            or (isinstance(value, RosterSection) and ref.keys[-1] != "@members")
+            if isinstance(value, sem.Paginated | sem.Section) and ref.keys[-1] == "@footer"
             else placement,
             occurrence.origin,
             palette=context.palette,
@@ -759,10 +730,7 @@ def container_offers[RenderTargetT, ContextT](
         "container",
         payload,
         children,
-        flow=not (
-            isinstance(value, adaptations.Unbreakable | sem.Figure | sem.ActionRow)
-            or (isinstance(value, RosterSection) and value.count == 0)
-        ),
+        flow=not (isinstance(value, adaptations.Unbreakable | sem.Figure | sem.ActionRow)),
         keep_with_next=isinstance(value, adaptations.KeepWithNext),
         region=region,
         preference_priority=int(value.flexibility) if isinstance(value, sem.Actions) else None,

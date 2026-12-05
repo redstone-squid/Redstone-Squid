@@ -11,7 +11,7 @@ squid_ui.authoring.adaptations. These declarations are frozen, but referenced
 application objects need not be.
 """
 
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable
 from dataclasses import Field as DataclassField
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -31,7 +31,6 @@ from squid_ui.authoring.adaptations import (
     Unbreakable,
 )
 from squid_ui.authoring.grids import GridCell, validate_grid
-from squid_ui.authoring.rosters import RosterPlacement
 from squid_ui.boundary import Boundary
 from squid_ui.content.assets import Asset
 from squid_ui.content.entity import ConversationType, EntityRef, EntityType
@@ -214,9 +213,12 @@ class Section[RenderTargetT = RenderTarget, ContextT = object](Container[RenderT
     when the value is data, such as a guild's configured colour.
 
     ``thumbnail`` is a lead image shown beside the required heading.
+
+    When the section continues onto another page, the heading opens and ``footer`` closes
+    every part, so controls such as a join button stay beside the content they act on.
     """
 
-    STRUCTURE: ClassVar[Structure] = Structure(layout=("children",), query=("heading", "children"))
+    STRUCTURE: ClassVar[Structure] = Structure(layout=("children", "footer"), query=("heading", "children", "footer"))
 
     heading: Heading | None
     children: tuple[LayoutNode[RenderTargetT, ContextT], ...]
@@ -224,6 +226,7 @@ class Section[RenderTargetT = RenderTarget, ContextT = object](Container[RenderT
     thumbnail: str | None = None
 
     key: str | None = None
+    footer: tuple[LayoutNode[RenderTargetT, ContextT], ...] = field(default=(), kw_only=True)
 
 
 @dataclass(frozen=True, slots=True)
@@ -275,6 +278,7 @@ class List(Adaptable[RenderTarget]):
     or planning fails. Inside `Truncated`, a fixed group may shorten its items.
     With split_footer, a group too big for one page is split instead, with
     split_footer(page, pages) under each part. Ordered numbering spans the full list.
+    With flows, the list has no pager: its lines continue in the enclosing region.
     """
 
     STRUCTURE: ClassVar[Structure] = Structure(query=("items",))
@@ -287,6 +291,7 @@ class List(Adaptable[RenderTarget]):
     markers: bool = field(default=True, kw_only=True)
     group_size: int | None = field(default=None, kw_only=True)
     split_footer: Callable[[int, int], TextLike] | None = field(default=None, kw_only=True, compare=False)
+    flows: bool = field(default=False, kw_only=True)
 
     @property
     def group_count(self) -> int | None:
@@ -305,6 +310,9 @@ class List(Adaptable[RenderTarget]):
             raise ValueError(message)
         if self.page_size is not None and self.page_size < 1:
             message = "List.page_size must be positive"
+            raise ValueError(message)
+        if self.flows and (self.page_size is not None or self.group_size is not None):
+            message = "a flowing list has no pages of its own; drop page_size and group_size"
             raise ValueError(message)
 
 
@@ -468,30 +476,6 @@ class ProgressBar(Adaptable[RenderTarget]):
     value: float
     label: TextLike | None = None
     maximum: float = 1.0
-
-
-@dataclass(frozen=True, slots=True)
-class Roster[ContextT = object](Adaptable[RenderTarget, ContextT]):
-    """A host-owned roster allocation rendered with active localized chrome."""
-
-    key: str
-    placement: RosterPlacement
-    on_join: Callable[[SelectionEvent[ContextT]], Awaitable[None]] | None = None
-    routes: Mapping[str, str] | None = None
-    locked: bool = False
-    show_waitlist: bool = True
-
-    def __post_init__(self) -> None:
-        if not self.key:
-            message = "Roster key must not be empty"
-            raise ValueError(message)
-        if self.on_join is not None and self.routes is not None:
-            message = "Roster takes on_join or routes, not both"
-            raise ValueError(message)
-        slot_keys = {group.slot.key for group in self.placement.groups}
-        if self.routes is not None and set(self.routes) != slot_keys:
-            message = "Roster routes must contain exactly one route for every slot"
-            raise ValueError(message)
 
 
 @dataclass(frozen=True, slots=True)
@@ -819,7 +803,6 @@ type SemanticNode[RenderTargetT = RenderTarget, ContextT = object] = (
     | Download
     | Status
     | ProgressBar
-    | Roster[ContextT]
     | Grid[ContextT]
     | Metric
     | Timestamp
@@ -999,7 +982,6 @@ __all__ = [
     "PortableNode",
     "ProgressBar",
     "Quote",
-    "Roster",
     "RoutedAction",
     "RoutedChoices",
     "Section",

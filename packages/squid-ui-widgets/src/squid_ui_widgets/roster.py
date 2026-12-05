@@ -1,19 +1,22 @@
-"""Allocate signup entries to named slots and describe the result for display.
+"""Allocate signup entries to named slots and show who holds each one.
 
 Each RosterEntry requests one RosterSlot. place_roster fills slots in signup order,
-then waitlists or rejects entries whose requested slot is full. RosterPlacement is
-the resulting display value; the application still owns storing and changing signups.
-
-Named in the plural for the same reason as `grids`: `sl.roster` is the factory.
+then waitlists or rejects entries whose requested slot is full. roster lays the
+resulting RosterPlacement out as one section per slot; the application still owns
+storing and changing signups.
 """
 
-from collections.abc import Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
+from functools import partial
 
+import squid_ui as sl
+from squid_ui.chrome import DEFAULT_CHROME, Chrome
 from squid_ui.content.text import TextLike
 from squid_ui.palette import Role, Tone
+from squid_ui.target_types import RenderTarget
 
 
 @dataclass(frozen=True, slots=True)
@@ -160,6 +163,82 @@ def place_roster(
     )
 
 
+def roster[ContextT = object](
+    placement: RosterPlacement,
+    *,
+    key: str,
+    on_join: Callable[[str, sl.PressEvent[ContextT]], Awaitable[None]] | None = None,
+    routes: Mapping[str, str] | None = None,
+    locked: bool = False,
+    show_waitlist: bool = True,
+    chrome: Chrome = DEFAULT_CHROME,
+) -> sl.LayoutNode[RenderTarget, ContextT]:
+    """Show one section per slot with its members and a join control, then the waitlist.
+
+    ``on_join`` receives the slot key. For a card that must keep working after a restart,
+    pass ``routes`` instead: one route id per slot key. Members of a long slot continue
+    onto later pages under the repeated slot heading, with the join control repeated too.
+    Pass the active chrome, ``self.inject(CHROME_CONTEXT, DEFAULT_CHROME)`` in a component,
+    to localize the counts and labels.
+    """
+    if on_join is not None and routes is not None:
+        message = "roster takes on_join or routes, not both"
+        raise ValueError(message)
+    if routes is not None and set(routes) != {group.slot.key for group in placement.groups}:
+        message = "roster routes must contain exactly one route for every slot"
+        raise ValueError(message)
+
+    def join(slot: RosterSlot, *, full: bool) -> sl.semantic.ActionRow[ContextT] | None:
+        available = not locked and not full
+        control_key = f"{key}.{slot.key}"
+        if on_join is not None:
+            control = sl.action(
+                slot.label, partial(on_join, slot.key), key=control_key, available=available, tone=slot.tone
+            )
+        elif routes is not None:
+            control = sl.routed_action(
+                slot.label, routes[slot.key], key=control_key, available=available, tone=slot.tone
+            )
+        else:
+            return None
+        return sl.action_row(control)
+
+    def section(
+        heading: TextLike,
+        members: tuple[RosterEntry, ...],
+        footer: tuple[sl.LayoutNode[RenderTarget, ContextT], ...],
+        members_key: str,
+    ) -> sl.LayoutNode[RenderTarget, ContextT]:
+        lines = (
+            sl.bullets(
+                *(sl.bullet(member.display, key=member.actor_id) for member in members), key=members_key, flows=True
+            ).spill()
+            if members
+            else None
+        )
+        node = sl.section(lines, title=heading, footer=footer)
+        return node if members else node.unbreakable()
+
+    sections = []
+    for group in placement.groups:
+        slot = group.slot
+        count = len(group.members)
+        full = slot.capacity is not None and count >= slot.capacity
+        rejecting = full and placement.rejects_overflow
+        footer = (sl.paragraph(chrome.full) if rejecting else None, join(slot, full=rejecting))
+        sections.append(
+            section(
+                t"{slot.label} — {chrome.slot_count(count, slot.capacity)}",
+                group.members,
+                tuple(node for node in footer if node is not None),
+                f"{key}.{slot.key}.members",
+            )
+        )
+    if show_waitlist and placement.waitlist:
+        sections.append(section(chrome.waitlist, placement.waitlist, (), f"{key}.waitlist"))
+    return sl.stack(*sections, key=key)
+
+
 __all__ = [
     "RosterEntry",
     "RosterGroup",
@@ -168,4 +247,5 @@ __all__ = [
     "RosterSlot",
     "RosterStatus",
     "place_roster",
+    "roster",
 ]

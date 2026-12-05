@@ -13,7 +13,6 @@ from squid_ui.authoring.presentations import (
     SemanticRef,
     TextPresentation,
 )
-from squid_ui.authoring.rosters import RosterEntry, RosterSlot
 from squid_ui.content.text import TextLike
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.native import NativeValue
@@ -50,26 +49,6 @@ class FieldPart:
 
 
 @dataclass(frozen=True, slots=True)
-class RosterSection:
-    """One roster slot's group of members, kept so continued member lines still know their slot."""
-
-    slot: RosterSlot | None
-    count: int
-    full: bool = False
-
-
-@dataclass(frozen=True, slots=True)
-class RosterLabel:
-    section: RosterSection
-    full: bool = False
-
-
-@dataclass(frozen=True, slots=True)
-class RosterMembers(sem.List):
-    """Member lines use their enclosing region instead of introducing a local pager."""
-
-
-@dataclass(frozen=True, slots=True)
 class StructuralGroup:
     part: Literal["columns", "rows", "header", "footer"]
 
@@ -87,7 +66,6 @@ type EmbeddedValue[ContextT] = (
     | sem.Field
     | sem.ListItem
     | sem.MediaItem
-    | RosterMembers
     | sem.ActionRow[ContextT]
     | Interaction[ContextT]
 )
@@ -98,8 +76,6 @@ type SemanticValue[RenderTargetT, ContextT] = (
     | EmbeddedValue[ContextT]
     | Alternatives[RenderTargetT, ContextT]
     | AtomicNode[RenderTargetT, ContextT]
-    | RosterSection
-    | RosterLabel
     | TableCell
     | FieldPart
     | TextPresentation
@@ -152,7 +128,6 @@ def _key(value: object) -> str | None:
             | sem.Paragraph()
             | sem.Table()
             | sem.Grid()
-            | sem.Roster()
             | sem.List()
             | sem.ListItem()
             | sem.Column()
@@ -269,56 +244,6 @@ def semantic_graph[RenderTargetT, ContextT](
                 # Every Wrapper and Container subclass is a member of the closed SemanticValue.
                 root = add(cast(SemanticValue[RenderTargetT, ContextT], value), path, parent, atomic=False)
                 visit(value.node, root, 0)
-            case sem.Roster():
-                root = add(value, path, parent, atomic=False)
-                roster_groups: list[tuple[RosterSlot | None, tuple[RosterEntry, ...]]] = [
-                    (group.slot, group.members) for group in value.placement.groups
-                ]
-                if value.show_waitlist and value.placement.waitlist:
-                    roster_groups.append((None, value.placement.waitlist))
-                for slot, members in roster_groups:
-                    full = slot is not None and slot.capacity is not None and len(members) >= slot.capacity
-                    section = RosterSection(slot, len(members), full and value.placement.rejects_overflow)
-                    section_key = slot.key if slot is not None else "@waitlist"
-                    group = add(section, (*path, section_key), root, atomic=False)
-                    add(RosterLabel(section), (*group.keys, "@heading"), group, atomic=True)
-                    if members:
-                        visit(
-                            RosterMembers(
-                                tuple(sem.ListItem(member.actor_id, member.display) for member in members),
-                                key="@members",
-                            ),
-                            group,
-                            0,
-                        )
-                    if section.full:
-                        add(RosterLabel(section, full=True), (*group.keys, "@full"), group, atomic=True)
-                    if slot is not None:
-                        available = not value.locked and not section.full
-                        if value.on_join is not None:
-                            visit(
-                                sem.Action(
-                                    f"{value.key}.{slot.key}",
-                                    slot.label,
-                                    ForwardSelection(value.on_join, slot.key),
-                                    available=available,
-                                    tone=slot.tone,
-                                ),
-                                group,
-                                1,
-                            )
-                        elif value.routes is not None:
-                            visit(
-                                sem.RoutedAction(
-                                    f"{value.key}.{slot.key}",
-                                    slot.label,
-                                    value.routes[slot.key],
-                                    available=available,
-                                    tone=slot.tone,
-                                ),
-                                group,
-                                1,
-                            )
             case sem.Grid():
                 root = add(value, path, parent, atomic=False)
                 for i, cell in enumerate(value.cells):
@@ -397,14 +322,15 @@ def semantic_graph[RenderTargetT, ContextT](
                     visit(value.heading, root, 0, name="@heading")
                 for i, child in enumerate(value.children):
                     visit(child, root, i)
+                parts: tuple[tuple[StructuralGroup, tuple[Renderable[Any, Any], ...]], ...] = ()
                 if isinstance(value, sem.Paginated):
-                    for part, children in (
-                        (StructuralGroup("header"), value.header),
-                        (StructuralGroup("footer"), value.footer),
-                    ):
-                        slot = add(part, (*path, f"@{part.part}"), root, atomic=False)
-                        for i, child in enumerate(children):
-                            visit(child, slot, i)
+                    parts = ((StructuralGroup("header"), value.header), (StructuralGroup("footer"), value.footer))
+                elif isinstance(value, sem.Section) and value.footer:
+                    parts = ((StructuralGroup("footer"), value.footer),)
+                for part, children in parts:
+                    slot = add(part, (*path, f"@{part.part}"), root, atomic=False)
+                    for i, child in enumerate(children):
+                        visit(child, slot, i)
             case (
                 sem.MediaItem()
                 | sem.Paragraph()

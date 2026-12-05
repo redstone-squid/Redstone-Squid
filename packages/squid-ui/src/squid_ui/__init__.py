@@ -38,7 +38,6 @@ from squid_ui import (
 from squid_ui.authoring import adaptations, document, semantic
 from squid_ui.authoring import grids as grids
 from squid_ui.authoring import presentations as presentations
-from squid_ui.authoring import rosters as rosters
 from squid_ui.authoring.document import (
     Document,
     DocumentLike,
@@ -119,7 +118,6 @@ from squid_ui.factories import (
     progress,
     quote,
     rating,
-    roster,
     routed_action,
     routed_choices,
     section,
@@ -310,7 +308,6 @@ __all__ = [
     "region_ref",
     "resource",
     "resources",
-    "roster",
     "routed_action",
     "routed_choices",
     "routing",

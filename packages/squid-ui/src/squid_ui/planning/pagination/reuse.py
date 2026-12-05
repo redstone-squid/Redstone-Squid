@@ -74,6 +74,12 @@ class _AllocationComparison:
                 return replace(left, page=self._page_configuration(left.page)) == replace(
                     right, page=self._page_configuration(right.page)
                 )
+            case sem.Section(), sem.Section():
+                return (
+                    replace(left, children=(), footer=()) == replace(right, children=(), footer=())
+                    and self.same_children(left.children, right.children)
+                    and self.same_children(left.footer, right.footer)
+                )
             case sem.Container(), sem.Container():
                 return replace(left, children=()) == replace(right, children=()) and self.same_children(
                     left.children, right.children
@@ -140,7 +146,6 @@ class _AllocationComparison:
                 | sem.Paragraph()
                 | sem.Table()
                 | sem.Grid()
-                | sem.Roster()
                 | sem.Download()
                 | sem.Action()
                 | sem.RoutedAction()

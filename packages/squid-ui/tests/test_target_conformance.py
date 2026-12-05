@@ -17,7 +17,6 @@ import squid_ui.ext.html
 import squid_ui.ext.slack
 from squid_ui.authoring import adaptations, semantic
 from squid_ui.authoring.grids import GridCell
-from squid_ui.authoring.rosters import RosterEntry, RosterSlot, place_roster
 from squid_ui.authoring.semantic import PortableNode
 from squid_ui.content.entity import EntityKind, EntityRef, EntityType
 from squid_ui.content.temporal import ZonedDateTime
@@ -51,14 +50,6 @@ async def _submitted(_event: SubmitEvent) -> None:
 _ASSET = sl.assets.Asset("report", "report.txt", "text/plain", sl.assets.InlineAsset(b"report"))
 _FORM = FormSpec("Edit", (TextField("Name", "name"),))
 _INSTANT = datetime(2026, 8, 27, 12, 0, tzinfo=UTC)
-
-
-def _roster() -> semantic.Roster:
-    placement = place_roster(
-        (RosterEntry("1", "Ada", "builders"),),
-        (RosterSlot("builders", "Builders", 2),),
-    )
-    return sl.roster(placement, key="roster", on_join=_selected)
 
 
 # One minimal instance per portable member, built through the public factories. Known
@@ -95,7 +86,6 @@ _MINIMAL: dict[type, Callable[[], semantic.AnyLayoutNode]] = {
     semantic.Download: lambda: sl.download(_ASSET, label="Report", key="download"),
     semantic.Status: lambda: sl.status("operational"),
     semantic.ProgressBar: lambda: sl.progress(0.5, label="Progress"),
-    semantic.Roster: _roster,
     semantic.Grid: lambda: sl.grid(
         GridCell("a", "A"),
         GridCell("b", "B"),
