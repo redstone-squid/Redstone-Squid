@@ -44,7 +44,7 @@ from squid.core.permissions.domain.catalogue import (
 from squid.core.voting.domain import PollScope, VoteMenu, Voter, VoteStatus, VoteVisibility
 from squid.core.voting.errors import InvalidVoteConfigurationError
 from squid_i18n import md_tr
-from squid_ui.ext.discord.i18n import to_locale_str
+from squid_ui.ext.discord.commands import to_locale_str
 
 if TYPE_CHECKING:
     import squid.bot.app

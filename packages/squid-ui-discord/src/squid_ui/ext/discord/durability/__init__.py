@@ -40,8 +40,7 @@ from squid_ui.ext.discord.durability._wire import (
 )
 from squid_ui.ext.discord.messages.root import AnyMessageRoot, MessageRoot
 from squid_ui.ext.discord.sessions import SessionKey
-from squid_ui.ext.discord.target import DISCORD_V2_DPY27
-from squid_ui.ext.discord.targets import DEFAULT_TARGETS, TargetRegistry
+from squid_ui.ext.discord.target import DEFAULT_TARGETS, DISCORD_V2_DPY27, TargetRegistry
 from squid_ui.pages import PagePosition
 from squid_ui.presentation_state import CursorState, NodeValue, PresentationState
 from squid_ui.runtime.definition import AnyComponent

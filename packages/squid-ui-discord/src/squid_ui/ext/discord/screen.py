@@ -11,7 +11,7 @@ from squid_reactivity.completion import Completion
 from squid_reactivity.transactions import current_transaction
 from squid_ui.ext.discord._shutdown import cleanup_outside_action
 from squid_ui.ext.discord.actions import ActionResponder
-from squid_ui.ext.discord.audience import Private
+from squid_ui.ext.discord.contracts import Private
 from squid_ui.ext.discord.events import ActionEvent
 from squid_ui.ext.discord.lifetime import CloseReason
 from squid_ui.ext.discord.request import Request

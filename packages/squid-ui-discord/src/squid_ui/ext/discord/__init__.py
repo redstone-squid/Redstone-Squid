@@ -26,7 +26,6 @@ from squid_ui.ext.discord import (
     access,
     actions,
     adapter,
-    audience,
     challenges,
     classic,
     cog,
@@ -54,7 +53,6 @@ from squid_ui.ext.discord import (
     session_specs,
     sessions,
     target,
-    targets,
     testing,
     v2,
 )
@@ -73,7 +71,6 @@ from squid_ui.ext.discord.adoption import (
     AdoptionError,
     adopt,
 )
-from squid_ui.ext.discord.audience import Audience, Private, Visibility
 from squid_ui.ext.discord.challenges import ChallengeRunner, DialogPresenter
 from squid_ui.ext.discord.cog import Cog
 from squid_ui.ext.discord.commands import (
@@ -97,7 +94,7 @@ from squid_ui.ext.discord.commands import (
 )
 from squid_ui.ext.discord.config import Config, ErrorObserver, ErrorPolicy, ErrorRenderer
 from squid_ui.ext.discord.conformance import conform
-from squid_ui.ext.discord.contracts import LocalizationResolver, RequestSource
+from squid_ui.ext.discord.contracts import Audience, LocalizationResolver, Private, RequestSource, Visibility
 from squid_ui.ext.discord.delivery import (
     MessageDestination,
     deliver_to,
@@ -367,7 +364,6 @@ __all__ = [
     "actions",
     "adapter",
     "adopt",
-    "audience",
     "autocomplete",
     "challenges",
     "classic",
@@ -432,7 +428,6 @@ __all__ = [
     "session_specs",
     "sessions",
     "target",
-    "targets",
     "testing",
     "v2",
 ]

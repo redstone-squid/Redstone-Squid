@@ -29,7 +29,7 @@ from squid.core.permissions.domain.catalogue import (
 )
 from squid.core.posts.domain import StarboardEntryKey
 from squid.core.starboard.models import OriginMessage
-from squid_ui.ext.discord.i18n import to_locale_str
+from squid_ui.ext.discord.commands import to_locale_str
 
 if TYPE_CHECKING:
     import squid.bot.app

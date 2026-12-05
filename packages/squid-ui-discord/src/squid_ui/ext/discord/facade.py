@@ -16,8 +16,7 @@ from squid_reactivity.transactions import Transaction
 from squid_ui import paragraph
 from squid_ui.content.text import Localization
 from squid_ui.ext.discord._shutdown import cleanup_outside_action
-from squid_ui.ext.discord.audience import Audience
-from squid_ui.ext.discord.contracts import FacadeContent, RequestSource, SendDestination
+from squid_ui.ext.discord.contracts import Audience, FacadeContent, RequestSource, SendDestination
 from squid_ui.ext.discord.delivery import Abandoned as DeliveryAbandoned
 from squid_ui.ext.discord.delivery import DeliveryResult, MessageDestination, edit_to, no_mentions, send_to
 from squid_ui.ext.discord.lifetime import CloseReason, Lifetime

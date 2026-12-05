@@ -3,8 +3,7 @@
 `sd.command` is `app_commands.command` plus request injection: it returns the native
 `Command`, so cog scanning, checks, groups and every other discord.py decorator keep working.
 Unknown keyword arguments pass straight through, which is what keeps the kwargs TypedDicts
-open.
-"""
+open."""
 
 import annotationlib
 import asyncio
@@ -20,19 +19,29 @@ from typing_extensions import TypedDict
 import discord
 from discord import app_commands
 from discord.ext import commands
-from squid_i18n import Text
-from squid_reactivity.operations import Cancelled, Failed, Pending, Succeeded
+from squid_i18n import Text, source_text
+from squid_reactivity.operations import (
+    Cancelled,
+    Failed,
+    OperationExecution,
+    Pending,
+    ProgressReporter,
+    Succeeded,
+    operation,
+)
 from squid_ui import paragraph
-from squid_ui.ext.discord._pending import _PendingCommand
 from squid_ui.ext.discord.access import Everyone
 from squid_ui.ext.discord.contracts import DocumentContent, FacadeContent, RequestSource
-from squid_ui.ext.discord.i18n import to_locale_str
 from squid_ui.ext.discord.modal import ModalSpec
 from squid_ui.ext.discord.request import Deferral, Request, _request_for_binding
 from squid_ui.ext.discord.response import Abandoned, Presented, Rejected, Response, ResponseResult, Sent
+from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.interactions.forms import FormSpec
+from squid_ui.runtime.definition import Component
 
 type CommandText = str | app_commands.locale_str | Text
+
+
 type AutocompleteCallback = Callable[..., Coroutine[Any, Any, list[app_commands.Choice[Any]]]]
 
 
@@ -88,13 +97,24 @@ def apply_options(callback: Callable[..., object], options: Mapping[str, Option]
 type CommandResult = (
     FacadeContent[Any] | Response[Any] | FormSpec | ModalSpec | discord.ui.Modal | ResponseResult | None
 )
+
+
 type ChoiceValue = str | int | float
+
+
 type AutocompleteItem = app_commands.Choice[ChoiceValue] | tuple[str, ChoiceValue]
+
+
 type AsyncHandler = Callable[..., Awaitable[object]]
+
+
 type PendingCard = DocumentContent | str
 """What a command shows while it runs; a string becomes one paragraph."""
 
+
 _SETTLED_RESULTS = (Sent, Presented, Rejected, Abandoned)
+
+
 _MENU_TYPES = (discord.AppCommandType.message, discord.AppCommandType.user)
 
 
@@ -668,6 +688,52 @@ def autocomplete[OwnerT, ClientT: discord.Client, **P]() -> Callable[
         )
 
     return decorate
+
+
+class _PendingCommand(Component[ComponentsV2Target, Request]):
+    """Show a command result, retaining the pending card when the handler returns None."""
+
+    execution: OperationExecution[DocumentContent | None, None]
+
+    def __init__(
+        self,
+        work: Callable[[], Awaitable[DocumentContent | None]],
+        *,
+        initial: DocumentContent,
+        render_error: Callable[[Exception], DocumentContent] | None,
+    ) -> None:
+        self._work = work
+        self._initial = initial
+        self._render_error = render_error
+        self.execution = self._run.start()
+
+    @override
+    def render(self) -> DocumentContent:
+        """Render the pending or terminal result."""
+        match self.execution.status:
+            case Pending():
+                return self._initial
+            case Succeeded(value=value):
+                return self._initial if value is None else value
+            case Failed(error=error):
+                if self._render_error is None:
+                    return self._initial
+                return self._render_error(error)
+            case Cancelled():
+                return self._initial
+
+    @operation(initial=None)
+    async def _run(self, _progress: ProgressReporter[None]) -> DocumentContent | None:
+        """Run the callback once the pending card has been delivered."""
+        return await self._work()
+
+
+def to_locale_str(message: Text) -> app_commands.locale_str:
+    """Attach a parameter-free Fluent declaration to Discord command metadata."""
+    if message.declaration is None or message.bindings:
+        detail = "Discord command metadata requires a parameter-free Fluent declaration"
+        raise ValueError(detail)
+    return app_commands.locale_str(source_text(message, format="plain"), fluent_message=message)
 
 
 __all__ = [

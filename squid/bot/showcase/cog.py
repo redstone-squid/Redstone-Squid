@@ -12,7 +12,7 @@ from squid.bot.showcase.catalogue import CataloguePreview
 from squid.bot.showcase.review import Reviewer, ReviewerPanel, ReviewRoom, ReviewSummary
 from squid.bot.showcase.workbench import BuildInput, BuildPreview, Workbench
 from squid_i18n import tr
-from squid_ui.ext.discord.i18n import to_locale_str
+from squid_ui.ext.discord.commands import to_locale_str
 
 if TYPE_CHECKING:
     import squid.bot.app

@@ -22,7 +22,7 @@ from squid.core.permissions.domain.catalogue import REDSTONER_PANEL_MANAGE, REDS
 from squid_i18n import md_tr
 from squid_ui.content.text import localization_scope
 from squid_ui.ext.discord import send_to
-from squid_ui.ext.discord.i18n import to_locale_str
+from squid_ui.ext.discord.commands import to_locale_str
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.routing import Proceed, RouteMatch
 

@@ -195,7 +195,7 @@ registration:
 
 ```python
 from squid_ui.ext.discord import target
-from squid_ui.ext.discord.targets import TargetRegistry
+from squid_ui.ext.discord.target import TargetRegistry
 from squid_ui.ext.discord.limits import ClassicLimits
 
 compact = target.classic(limits=ClassicLimits(embeds=2))

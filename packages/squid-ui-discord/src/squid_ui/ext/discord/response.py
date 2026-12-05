@@ -16,8 +16,7 @@ from typing import TYPE_CHECKING, Any, TypedDict, Unpack, override
 import discord
 from squid_ui.chrome import Chrome
 from squid_ui.ext.discord.access import AccessPolicy, Owner
-from squid_ui.ext.discord.audience import Audience, Private
-from squid_ui.ext.discord.contracts import FacadeContent
+from squid_ui.ext.discord.contracts import Audience, FacadeContent, Private
 from squid_ui.ext.discord.delivery import DeliveryResult
 from squid_ui.ext.discord.messages.contracts import ExpiryPolicy
 from squid_ui.ext.discord.messages.payload import MessagePayload

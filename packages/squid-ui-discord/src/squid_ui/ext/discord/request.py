@@ -22,8 +22,7 @@ from squid_reactivity.transactions import Transaction
 from squid_ui import paragraph
 from squid_ui.content.text import Localization
 from squid_ui.ext.discord.actions import ActionResponder
-from squid_ui.ext.discord.audience import Private, Visibility
-from squid_ui.ext.discord.contracts import FacadeContent, RequestSource
+from squid_ui.ext.discord.contracts import FacadeContent, Private, RequestSource, Visibility
 from squid_ui.ext.discord.delivery import (
     DeliveryAbandoned,
     DeliveryResult,

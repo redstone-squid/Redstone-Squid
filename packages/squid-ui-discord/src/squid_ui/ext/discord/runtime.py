@@ -6,21 +6,21 @@ close them before the client disconnects.
 
 Commands and component callbacks recover those same services through DiscordUIRuntime.of,
 using their interaction or other client-bearing source. A Scope groups the message roots
-opened by one application owner, so unloading a cog can finish its live panels together.
-"""
+opened by one application owner, so unloading a cog can finish its live panels together."""
 
 import logging
+import re
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from typing import Any, Never, Unpack, cast, overload
+from typing import Any, Never, Self, Unpack, cast, overload, override
 
 import anyio
 from anyio.abc import TaskStatus
 
 import discord
 from discord.ext import commands
+from squid_ui.content.text import plain
 from squid_ui.ext.discord.access import AccessPolicy
-from squid_ui.ext.discord.address_control import AddressControl
 from squid_ui.ext.discord.challenges import ChallengeRunner, DialogPresenter
 from squid_ui.ext.discord.config import Config
 from squid_ui.ext.discord.contracts import LocalizationResolver
@@ -35,8 +35,10 @@ from squid_ui.ext.discord.request import Request, request
 from squid_ui.ext.discord.response import Presented, ResponseSpec, Sent
 from squid_ui.ext.discord.sessions import SessionManager
 from squid_ui.ext.discord.target_types import ComponentsV2Target
+from squid_ui.factories import paragraph
 from squid_ui.interactions import ActionEvent
-from squid_ui.routing import MountedRouter
+from squid_ui.profiling import NoOpProfiler, OperationKind, TraceResult, TraceStatus
+from squid_ui.routing import InvalidAddress, MountedRouter
 from squid_ui.runtime.definition import Component
 from squid_ui.runtime.services import UIExecutionHost
 
@@ -321,10 +323,40 @@ def install[ClientT: discord.Client](
     return runtime
 
 
-__all__ = [
-    "DiscordUIRuntime",
-    "DiscordUIRuntimeMissing",
-    "LocalizationResolver",
-    "RuntimeSource",
-    "install",
-]
+_NOOP_PROFILER = NoOpProfiler()
+
+
+class AddressControl(discord.ui.DynamicItem[discord.ui.Item[Any]], template=r"ui:.*"):
+    @classmethod
+    @override
+    async def from_custom_id(
+        cls, interaction: discord.Interaction[Any], item: discord.ui.Item[Any], match: re.Match[str], /
+    ) -> Self:
+        return cls(item)
+
+    @override
+    async def callback(self, interaction: discord.Interaction[Any]) -> None:
+        context = await request(interaction)
+        runtime = context.runtime
+        router = runtime.routes
+        assert router is not None
+        try:
+            match = router.resolve(self.custom_id.removeprefix("ui:"))
+        except InvalidAddress:
+            await context.respond(paragraph(plain("This control is no longer available.")), audience="personal")
+            return
+        with (runtime.config.profiler or _NOOP_PROFILER).operation(
+            OperationKind.ROUTE_DISPATCH, name=match.endpoint.path
+        ) as profile:
+            try:
+                await router.dispatch(context, match)
+                if not interaction.response.is_done():
+                    await context.defer()
+            except Exception as error:
+                profile.set_result(TraceResult(TraceStatus.FAILED, type(error).__qualname__))
+                await runtime.handle_request_error(context, error, f"ui:{match.endpoint.path}")
+            else:
+                profile.set_result(TraceResult(TraceStatus.COMPLETED))
+
+
+__all__ = ["DiscordUIRuntime", "DiscordUIRuntimeMissing", "LocalizationResolver", "RuntimeSource", "install"]

@@ -15,8 +15,7 @@ from squid_ui.ext.discord.adapter import discord_py_adapter_profile
 from squid_ui.ext.discord.capabilities import DiscordAdapterCapability
 from squid_ui.ext.discord.durability import DEFAULT_TARGETS, ComponentRegistry, MessageRootStateCodec
 from squid_ui.ext.discord.limits import ClassicLimits
-from squid_ui.ext.discord.target import classic
-from squid_ui.ext.discord.targets import TargetRegistry
+from squid_ui.ext.discord.target import TargetRegistry, classic
 from squid_ui.ext.discord.testing import commit_classic_render, commit_render
 from squid_ui.planning import Target
 
