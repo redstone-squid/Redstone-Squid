@@ -39,12 +39,15 @@
     className,
   )}
 >
-  <div class="grid min-w-0 gap-1">
+  <!-- One shrinkable column, so a long title or description wraps instead of widening the section. -->
+  <div class="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1">
     <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-      <Heading {level} id={headingId}>{title}</Heading>
+      <Heading {level} id={headingId} class="min-w-0">{title}</Heading>
       {#if actions}<div class="flex flex-wrap items-center gap-3">{@render actions()}</div>{/if}
     </div>
-    {#if description}<p class="max-w-prose text-sm text-fg-muted">{description}</p>{/if}
+    {#if description}<p class="max-w-prose text-sm wrap-break-word text-fg-muted">
+        {description}
+      </p>{/if}
   </div>
   {@render children()}
 </section>
