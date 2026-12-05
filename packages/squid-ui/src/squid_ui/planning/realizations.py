@@ -14,6 +14,7 @@ from squid_ui.authoring.presentations import (
     SemanticRef,
     Shortening,
 )
+from squid_ui.authoring.semantic import TimeStyle
 from squid_ui.content.assets import Asset
 from squid_ui.content.emoji import Emoji
 from squid_ui.native import NativeRealization
@@ -74,7 +75,8 @@ class MetricRealization(TextRealization):
 class TimeRealization(TextRealization):
     instant: str = ""
     display: str = ""
-    style: str | None = None
+    style: TimeStyle | None = None
+    """Display style for an instant; None for a zoned time, which shows its own text."""
     timezone: str | None = None
     prefix: tuple[tree.Node, ...] = ()
     native_prefix: str | None = None

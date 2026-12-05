@@ -72,8 +72,8 @@ def _timestamp_offers[RenderTargetT, ContextT](
     )
     if isinstance(value, sem.Timestamp | primitive.Time):
         instant = value.instant
-        style = sem.TimeStyle(value.style).value
-        timestamp = timestamp_text(instant, style=style)
+        style = sem.TimeStyle(value.style)
+        timestamp = timestamp_text(instant, style=style.value)
         time_nodes = resolve_text(timestamp, context.localization).nodes
         display = instant.isoformat()
         timezone = None

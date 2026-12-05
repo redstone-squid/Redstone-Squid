@@ -5,6 +5,7 @@ from datetime import datetime
 
 from squid_i18n import tree
 from squid_ui.authoring.presentations import FidelityEffect, SemanticRef
+from squid_ui.authoring.semantic import TimeStyle
 from squid_ui.content.assets import Asset
 from squid_ui.content.entity import ConversationType, EntityType
 from squid_ui.content.text import resolve_text
@@ -53,6 +54,17 @@ from squid_ui.planning.realizations import (
 )
 from squid_ui.planning.resources import EMPTY_COST, ResourceCost, ResourceIdentity
 from squid_ui.target_types import Capability
+
+# Slack's <!date> tokens nearest to each portable style.
+_DATE_TOKENS = {
+    TimeStyle.SHORT_TIME: "{time}",
+    TimeStyle.LONG_TIME: "{time_secs}",
+    TimeStyle.SHORT_DATE: "{date_num}",
+    TimeStyle.LONG_DATE: "{date_long}",
+    TimeStyle.SHORT_DATETIME: "{date_short_pretty} at {time}",
+    TimeStyle.FULL: "{date_long_pretty} at {time}",
+    TimeStyle.RELATIVE: "{ago}",
+}
 
 
 def _plain(nodes: tuple[tree.Node, ...]) -> str | None:
@@ -323,15 +335,7 @@ class SlackCompositionRules[RenderTargetT, ContextT, BodyT: scene.SlackBody]:
                     else:
                         display = time.display.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
                         if time.timezone is None:
-                            token = {
-                                "t": "{time}",
-                                "T": "{time_secs}",
-                                "d": "{date_num}",
-                                "D": "{date_long}",
-                                "f": "{date_short_pretty} at {time}",
-                                "F": "{date_long_pretty} at {time}",
-                                "R": "{ago}",
-                            }[time.style or "f"]
+                            token = _DATE_TOKENS[time.style or TimeStyle.SHORT_DATETIME]
                             epoch = int(datetime.fromisoformat(time.instant).timestamp())
                             display = f"<!date^{epoch}^{token}|{display}>"
                         else:
