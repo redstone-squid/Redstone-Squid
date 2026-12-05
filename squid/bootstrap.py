@@ -41,6 +41,7 @@ from squid.core.auth.application.providers import PROVIDER_FACTORIES, OAuthProvi
 from squid.core.auth.application.viewer import ViewerQueries
 from squid.core.auth.application.web import WebSessionService
 from squid.core.auth.impersonation import ImpersonationService
+from squid.core.auth.infrastructure.turnstile import Turnstile
 from squid.core.builds.application import (
     BuildEmbeddingService,
     BuildInferenceService,
@@ -286,7 +287,14 @@ class _ServiceGraph:
 
     @cached_property
     def catalogue_reports(self) -> CatalogueReports:
-        return CatalogueReports(self.uow_factory, self.permissions, self.build_queries, self.public_records, self.edits)
+        human_check = None
+        if self.config.turnstile_secret is not None:
+            http = httpx.AsyncClient(timeout=10)
+            self.resources.push_async_callback(http.aclose)
+            human_check = Turnstile(self.config.turnstile_secret.get_secret_value(), http)
+        return CatalogueReports(
+            self.uow_factory, self.permissions, self.build_queries, self.public_records, self.edits, human_check
+        )
 
     @cached_property
     def text_generator(self) -> OpenAITextGenerator:

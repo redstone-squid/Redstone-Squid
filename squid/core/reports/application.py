@@ -6,14 +6,14 @@ from typing import Protocol
 
 from squid.core.accounts.application.ports import AccountRepository
 from squid.core.accounts.models import Account
-from squid.core.actors import ActingContext
+from squid.core.actors import ActingContext, AnonymousActor
 from squid.core.builds.application import BuildQueryService
 from squid.core.builds.application.edits import BUILD_STATUS_EDIT, build_target
 from squid.core.builds.domain import BuildCategory, BuildStatus
 from squid.core.builds.models import Build
 from squid.core.edits.application import EditRunner
 from squid.core.edits.domain import EditCommand, EditValues, LatestRevision
-from squid.core.errors import NotFoundError, ValidationError
+from squid.core.errors import AuthenticationError, NotFoundError, ValidationError
 from squid.core.i18n import tr
 from squid.core.permissions.application import PermissionService
 from squid.core.permissions.domain.catalogue import REPORT_LIST, REPORT_RESOLVE, REPORT_SUBMIT
@@ -35,6 +35,12 @@ class CatalogueReportRepository(Protocol):
     async def resolve_record(
         self, record_id: int, status: ReportStatus, reviewer_id: int
     ) -> Sequence[CatalogueReport]: ...
+
+
+class HumanCheck(Protocol):
+    """Tells a person from a script, for visitors who report without signing in."""
+
+    async def passes(self, token: str) -> bool: ...
 
 
 class CatalogueReportUnitOfWork(UnitOfWork, Protocol):
@@ -59,9 +65,10 @@ class ReportCase:
 
 
 class CatalogueReports:
-    """Members report published builds and records; moderators decide each subject's reports of one kind together.
+    """Visitors report published builds and records; moderators decide each subject's reports of one kind together.
 
-    Maintainers may read reports on their builds and settle incorrect-data reports themselves,
+    Signed-out visitors may report too when `human_check` is set: each report needs a token showing
+    a person sent it, and is filed without a reporter, so it never replaces an earlier one. Maintainers may read reports on their builds and settle incorrect-data reports themselves,
     since fixing the data is theirs to do. Other reports need moderators.
     """
 
@@ -72,12 +79,14 @@ class CatalogueReports:
         builds: BuildQueryService,
         records: PublicRecordQueryService,
         edits: EditRunner,
+        human_check: HumanCheck | None = None,
     ) -> None:
         self._uow_factory = uow_factory
         self.permissions = permissions
         self.builds = builds
         self.records = records
         self._edits = edits
+        self._human_check = human_check
 
     async def submit(
         self,
@@ -86,15 +95,17 @@ class CatalogueReports:
         *,
         note: str | None = None,
         category: BuildCategory | None = None,
+        human_proof: str | None = None,
         context: ActingContext,
     ) -> int:
         """File a report, or update the caller's open report of the same kind on that build.
 
         Incorrect-data reports need a note saying what is wrong. Wrong-category reports need a
         category other than the build's own, and take no category otherwise. Better-build
-        reports are about records and go through `submit_for_record`.
+        reports are about records and go through `submit_for_record`. `human_proof` is the
+        signed-out visitor's human-check token.
         """
-        reporter_id = await self._require_reporter(context)
+        reporter_id = await self._require_reporter(context, human_proof)
         note = _clean(note)
         if kind is ReportKind.BETTER_BUILD:
             raise ValidationError
@@ -107,12 +118,14 @@ class CatalogueReports:
             CatalogueReport(build_id=build_id, kind=kind, category=category, note=note, reporter_id=reporter_id)
         )
 
-    async def submit_for_record(self, record_id: int, note: str | None, *, context: ActingContext) -> int:
+    async def submit_for_record(
+        self, record_id: int, note: str | None, *, human_proof: str | None = None, context: ActingContext
+    ) -> int:
         """Report that another build should hold a record, or update the caller's open report on it.
 
         The note names the build: a link to it, or a description when nobody has submitted it.
         """
-        reporter_id = await self._require_reporter(context)
+        reporter_id = await self._require_reporter(context, human_proof)
         note = _clean(note)
         if note is None:
             raise ValidationError(tr(t"reports-better-build-required = Say which build should hold this record."))
@@ -216,10 +229,19 @@ class CatalogueReports:
             await uow.commit()
             return closed
 
-    async def _require_reporter(self, context: ActingContext) -> int:
-        reporter_id = context.effective.require_account_id()
-        await self.permissions.require(context.effective, REPORT_SUBMIT)
-        return reporter_id
+    async def _require_reporter(self, context: ActingContext, human_proof: str | None) -> int | None:
+        """Return the reporter's account, or None for a signed-out visitor who passed the human check."""
+        actor = context.effective
+        if not isinstance(actor, AnonymousActor):
+            reporter_id = actor.require_account_id()
+            await self.permissions.require(actor, REPORT_SUBMIT)
+            return reporter_id
+        if self._human_check is None:
+            raise AuthenticationError
+        await self.permissions.require(actor, REPORT_SUBMIT)
+        if human_proof is None or not await self._human_check.passes(human_proof):
+            raise ValidationError(tr(t"reports-human-check-failed = Show that you're a person, or sign in to report."))
+        return None
 
     async def _file(self, report: CatalogueReport) -> int:
         async with self._uow_factory() as uow:

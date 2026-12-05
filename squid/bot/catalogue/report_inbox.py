@@ -183,11 +183,13 @@ class ReportInboxScreen(sd.Screen[None, Any, RedstoneSquid]):
         assert self.case is not None
         account = self.case.reporter(report)
         identity = account.most_recent_identity_for(IdentityProvider.DISCORD) if account is not None else None
-        reporter = (
-            mention(identity.discord_id)
-            if identity is not None and identity.discord_id is not None
-            else tr(t"report-inbox-unknown-reporter = a former member")
-        )
+        if account is None:
+            # Signed-out reports and reports by deleted accounts both have no reporter.
+            reporter = tr(t"report-inbox-anonymous-reporter = someone anonymous")
+        elif identity is not None and identity.discord_id is not None:
+            reporter = mention(identity.discord_id)
+        else:
+            reporter = tr(t"report-inbox-unknown-reporter = a member without Discord")
         when = sl.md(discord.utils.format_dt(report.created_at.to_stdlib(), style="R"))
         note = report.note or ""
         if len(note) > _NOTE_LENGTH:

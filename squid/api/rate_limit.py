@@ -42,6 +42,7 @@ _WRITE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 _VOTE_WRITE_PATH = "/v1/vote-sessions/{vote_session_id}/votes"
 _SUGGEST_PATH = "/v1/suggest/{source}"
 _RENDER_PATH = "/v1/builds/{build_id}/schematics/render"
+_REPORT_PATHS = frozenset({"/v1/review-queues/reports", "/v1/review-queues/reports/records/{record_id}"})
 _MINECRAFT_CHALLENGE_START_PATHS = frozenset(
     {
         "/v1/minecraft/auth/paper/challenges",
@@ -173,6 +174,7 @@ class ApiRateLimitPolicies:
     minecraft_challenge_start: RateLimitPolicy
     minecraft_challenge_exchange: RateLimitPolicy
     minecraft_challenge_approval: RateLimitPolicy
+    anonymous_report: RateLimitPolicy
 
     @classmethod
     def from_config(cls, config: RateLimitConfig) -> ApiRateLimitPolicies:
@@ -201,6 +203,7 @@ class ApiRateLimitPolicies:
                 config.minecraft_challenge_approval_requests,
                 window,
             ),
+            anonymous_report=RateLimitPolicy("anonymous-report", config.anonymous_report_requests, 3600),
         )
 
 
@@ -470,7 +473,7 @@ async def enforce_route_rate_limits(
     request: Request,
     caller: NamedDependency[SkipValidation[Caller]],
 ) -> None:
-    """Apply caller quotas and any write, suggestion, render, or authorization quota for this route."""
+    """Apply caller quotas and any write, suggestion, render, report, or authorization quota for this route."""
     if request.state.get("route_rate_limits_checked", False):
         return
     request.state.route_rate_limits_checked = True
@@ -491,6 +494,9 @@ async def enforce_route_rate_limits(
         checks.append(RateLimitRequest(policies.minecraft_challenge_approval, identity))
     elif request.method in _WRITE_METHODS:
         checks.append(RateLimitRequest(policies.write, identity))
+    if caller.kind == "anonymous" and request.method == "POST" and route_path in _REPORT_PATHS:
+        # Each lands in the moderators' inbox, and nothing ties one to the next.
+        checks.append(RateLimitRequest(policies.anonymous_report, identity))
     if caller.kind != "anonymous" and route_path == _VOTE_WRITE_PATH:
         checks.append(RateLimitRequest(policies.vote, identity))
     if route_path == _SUGGEST_PATH:

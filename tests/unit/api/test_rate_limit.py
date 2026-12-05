@@ -302,6 +302,21 @@ def test_minecraft_device_flows_use_polling_aware_dedicated_quotas() -> None:
     assert '"write"' not in approved.headers["RateLimit-Policy"]
 
 
+def test_signed_out_reports_have_their_own_hourly_quota() -> None:
+    config = TEST_CONFIG.model_copy(update={"rate_limit": RateLimitConfig(anonymous_report_requests=1)})
+    app, _database = build_app(config=config)
+    report = {"build_id": 1, "kind": "invalid", "human_proof": "token"}
+
+    with TestClient(app) as client:
+        first = client.post("/v1/review-queues/reports", json=report)
+        limited = client.post("/v1/review-queues/reports", json=report)
+        record = client.post("/v1/review-queues/reports/records/1", json={"note": "Mine", "human_proof": "token"})
+
+    assert first.status_code != 429
+    assert '"anonymous-report";q=1;w=3600' in first.headers["RateLimit-Policy"]
+    assert limited.status_code == record.status_code == 429
+
+
 def test_health_and_preflight_requests_bypass_rate_limiting() -> None:
     config = TEST_CONFIG.model_copy(update={"rate_limit": RateLimitConfig(ip_requests=1)})
     app, _database = build_app(config=config)

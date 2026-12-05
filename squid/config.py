@@ -380,6 +380,8 @@ class ApiConfig(_FrozenModel):
     idempotency_keys: dict[str, SecretStr] = Field(min_length=1, max_length=8)
     idempotency_max_response_bytes: int = Field(default=1024 * 1024, ge=1, le=16 * 1024 * 1024)
     bot_token: SecretStr | None = None
+    turnstile_secret: SecretStr | None = None
+    """Cloudflare Turnstile's secret key. With it, signed-out visitors may report builds and records."""
     port: int = Field(default=8000, ge=1, le=65535)
     workers: int = Field(default=2, ge=1)
     log_file: str | None = None
@@ -394,7 +396,7 @@ class ApiConfig(_FrozenModel):
     """
 
     _empty_log_file = field_validator("log_file", "access_log_file", mode="before")(_empty_to_none)
-    _empty_bot_token = field_validator("bot_token", mode="before")(_empty_to_none)
+    _empty_bot_token = field_validator("bot_token", "turnstile_secret", mode="before")(_empty_to_none)
     _validate_log_files = field_validator("log_file", "access_log_file")(_validate_relative_log_file)
 
     # Validating the keyring on this model's own fields, rather than only through the
@@ -480,6 +482,8 @@ class RateLimitConfig(_FrozenModel):
     minecraft_challenge_start_requests: int = Field(default=10, ge=1)
     minecraft_challenge_exchange_requests: int = Field(default=120, ge=1)
     minecraft_challenge_approval_requests: int = Field(default=20, ge=1)
+    anonymous_report_requests: int = Field(default=10, ge=1)
+    """Reports one address may file without signing in per hour, rather than per window."""
     redis_timeout_seconds: float = Field(default=0.2, gt=0, le=10)
     redis_retry_seconds: float = Field(default=5.0, gt=0, le=300)
     local_max_keys: int = Field(default=2_048, ge=16, le=100_000)
@@ -980,6 +984,7 @@ class RuntimeConfig(_FrozenModel):
     session_pepper: SecretStr | None = None
     idempotency_encryption: IdempotencyEncryptionConfig | None = None
     oauth: OAuthConfig | None = None
+    turnstile_secret: SecretStr | None = None
     upstream_http: UpstreamHttpConfig = UpstreamHttpConfig()
     diagnostics: DiagnosticsConfig = DiagnosticsConfig()
 
@@ -1169,6 +1174,7 @@ class ApiProcessConfig(_ProcessSettings):
                 "session_pepper": self.api.session_pepper,
                 "idempotency_encryption": self.api.idempotency_encryption,
                 "oauth": self.oauth,
+                "turnstile_secret": self.api.turnstile_secret,
             }
         )
 

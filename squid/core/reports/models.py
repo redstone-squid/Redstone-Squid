@@ -13,7 +13,7 @@ from squid.core.reports.domain import ReportKind, ReportStatus
 
 
 class CatalogueReport(Base, kw_only=True):
-    """A member's report that a published build is wrong or that another build should hold a record, retained after review."""
+    """A visitor's report that a published build is wrong or that another build should hold a record, retained after review."""
 
     __tablename__ = "catalogue_reports"
     __table_args__ = (
@@ -57,6 +57,7 @@ class CatalogueReport(Base, kw_only=True):
     category: Mapped[BuildCategory | None] = mapped_column(StrEnumText(BuildCategory), default=None)
     """The category the reporter thinks the build belongs in."""
     note: Mapped[str | None] = mapped_column(String(2000), default=None)
+    # None for a signed-out visitor or a deleted account.
     reporter_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("accounts.id", ondelete="SET NULL"))
     created_at: Mapped[Instant] = mapped_column(InstantUTC(), server_default=func.now(), init=False)
     status: Mapped[ReportStatus] = mapped_column(

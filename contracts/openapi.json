@@ -25775,7 +25775,7 @@
           "catalogue"
         ],
         "summary": "SubmitReport",
-        "description": "Report a published build and return the report ID.\n\nReporting the same build for the same reason again updates your open report.",
+        "description": "Report a published build and return the report ID.\n\nReporting the same build for the same reason again updates your open report. Without a\nsign-in, send `human_proof`; each such report is filed anew.",
         "operationId": "catalogue_report_submit",
         "requestBody": {
           "content": {
@@ -25836,6 +25836,7 @@
         },
         "deprecated": false,
         "security": [
+          {},
           {
             "WebSession": [],
             "CsrfToken": []
@@ -25876,7 +25877,7 @@
           "catalogue"
         ],
         "summary": "SubmitRecordReport",
-        "description": "Report that another build should hold a record and return the report ID.\n\nReporting the same record again updates your open report.",
+        "description": "Report that another build should hold a record and return the report ID.\n\nReporting the same record again updates your open report. Without a sign-in, send\n`human_proof`; each such report is filed anew.",
         "operationId": "catalogue_report_submit_record",
         "parameters": [
           {
@@ -25963,6 +25964,7 @@
         },
         "deprecated": false,
         "security": [
+          {},
           {
             "WebSession": [],
             "CsrfToken": []
@@ -54169,6 +54171,17 @@
             "type": "string",
             "maxLength": 2000,
             "minLength": 1
+          },
+          "human_proof": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "maxLength": 2048
           }
         },
         "type": "object",
@@ -54890,6 +54903,17 @@
                 "type": "null"
               }
             ]
+          },
+          "human_proof": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "maxLength": 2048
           }
         },
         "type": "object",

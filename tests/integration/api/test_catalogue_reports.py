@@ -4,13 +4,13 @@ from unittest.mock import create_autospec
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from squid.core.actors import ActingContext, UserActor
+from squid.core.actors import ActingContext, AnonymousActor, UserActor
 from squid.core.builds.application import BuildQueryService
 from squid.core.builds.application.edits import BUILD_STATUS_EDIT, BuildStatusEdit
 from squid.core.builds.domain import BuildCategory, BuildStatus
 from squid.core.builds.models import OtherBuild
 from squid.core.edits.application import EditExecutor, EditRunner
-from squid.core.errors import AuthorizationError, NotFoundError, ValidationError
+from squid.core.errors import AuthenticationError, AuthorizationError, NotFoundError, ValidationError
 from squid.core.permissions.application import PermissionService
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.records.application.queries import PublicRecordQueryService
@@ -18,7 +18,7 @@ from squid.core.records.domain import BuildKind, RecordCriterion
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.records.errors import RecordNotFoundError
 from squid.core.records.timeline_models import TimelineTitle
-from squid.core.reports.application import CatalogueReports
+from squid.core.reports.application import CatalogueReports, HumanCheck
 from squid.core.reports.domain import ReportKind, ReportStatus
 from tests.support.build_edits import transact_build_edit as transact
 from tests.support.record_categories import stored_category
@@ -108,6 +108,47 @@ async def test_reports_need_the_details_their_kind_asks_for(
         await reports.submit(
             1, kind, note=note, category=category, context=ActingContext.direct(UserActor(account_id=1))
         )
+
+
+async def test_signed_out_visitors_report_after_the_human_check(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, verification_code_pepper="test-pepper")
+    async with factory() as uow:
+        submitter = await uow.accounts.create()
+        await uow.commit()
+    build = OtherBuild(submission_status=BuildStatus.APPROVED, submitter_account_id=submitter.id, ai_generated=False)
+    await transact(factory, lambda uow: uow.builds.save(build), commit=True)
+    builds = create_autospec(BuildQueryService, instance=True)
+    builds.get_public.return_value = build
+    human_check = create_autospec(HumanCheck, instance=True)
+    human_check.passes.side_effect = lambda token: token == "person"
+    signed_out = ActingContext.direct(AnonymousActor())
+
+    def reports(check: HumanCheck | None) -> CatalogueReports:
+        return CatalogueReports(
+            factory,
+            PermissionService(uow_factory=factory),
+            builds,
+            create_autospec(PublicRecordQueryService),
+            create_autospec(EditRunner),
+            check,
+        )
+
+    with pytest.raises(AuthenticationError):
+        await reports(None).submit(build.id, ReportKind.INVALID, human_proof="person", context=signed_out)
+    with pytest.raises(ValidationError):
+        await reports(human_check).submit(build.id, ReportKind.INVALID, human_proof="script", context=signed_out)
+    # Nothing ties one visitor's reports together, so each is filed anew.
+    first = await reports(human_check).submit(build.id, ReportKind.INVALID, human_proof="person", context=signed_out)
+    second = await reports(human_check).submit(build.id, ReportKind.INVALID, human_proof="person", context=signed_out)
+    assert first != second
+
+    builds.get_many.return_value = [build]
+    cases = await reports(human_check).open_cases(
+        0, 10, context=ActingContext.direct(UserActor(account_id=submitter.id, is_bot_owner=True))
+    )
+    assert [[case.reporter(r) for r in case.group.reports] for case in cases] == [[None, None]]
 
 
 async def test_taking_a_build_down_rejects_it_and_closes_its_reports(

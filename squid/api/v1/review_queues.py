@@ -7,7 +7,7 @@ from litestar.params import FromPath, JSONBody, QueryParameter
 from pydantic import BaseModel, ConfigDict, Field
 from whenever import Instant
 
-from squid.api.contract import DEVICE, WEB, WEB_WRITE, contract, transport_only
+from squid.api.contract import ANONYMOUS, DEVICE, WEB, WEB_WRITE, contract, transport_only
 from squid.api.dependencies import CurrentCaller, Services
 from squid.api.idempotency import reserve_idempotent_before_request
 from squid.api.private_responses import PRIVATE_RESPONSE
@@ -37,11 +37,15 @@ class ReportInput(BaseModel):
     note: str | None = Field(default=None, max_length=2000)
     category: BuildCategory | None = None
     """Required for wrong_category: where the build belongs instead."""
+    human_proof: str | None = Field(default=None, max_length=2048)
+    """A Cloudflare Turnstile token. Required without a sign-in."""
 
 
 class RecordReportInput(BaseModel):
     note: str = Field(min_length=1, max_length=2000)
     """The build that should hold the record: a link, or a description when nobody has submitted it."""
+    human_proof: str | None = Field(default=None, max_length=2048)
+    """A Cloudflare Turnstile token. Required without a sign-in."""
 
 
 class Report(BaseModel):
@@ -56,7 +60,7 @@ class Report(BaseModel):
 
 class GroupedReport(Report):
     reporter: str | None
-    """The reporter's Discord name, or null when the account is gone or has none."""
+    """The reporter's Discord name, or null for a signed-out visitor or an account that is gone or has none."""
 
 
 class ReportedRecord(BaseModel):
@@ -127,7 +131,7 @@ async def list_queues(caller: CurrentCaller, services: Services) -> list[QueueLi
 @post(
     "/reports",
     operation_id="catalogue_report_submit",
-    security=[WEB_WRITE, DEVICE],
+    security=[ANONYMOUS, WEB_WRITE, DEVICE],
     guards=[requires(REPORT_SUBMIT)],
     opt=contract(cli=transport_only(), scopes=(REPORT_SUBMIT.name,)),
     before_request=reserve_idempotent_before_request,
@@ -135,18 +139,23 @@ async def list_queues(caller: CurrentCaller, services: Services) -> list[QueueLi
 async def submit_report(caller: CurrentCaller, services: Services, data: JSONBody[ReportInput]) -> int:
     """Report a published build and return the report ID.
 
-    Reporting the same build for the same reason again updates your open report.
+    Reporting the same build for the same reason again updates your open report. Without a
+    sign-in, send `human_proof`; each such report is filed anew.
     """
-    caller.require_account_id()
     return await services.catalogue_reports.submit(
-        data.build_id, data.kind, note=data.note, category=data.category, context=caller.context()
+        data.build_id,
+        data.kind,
+        note=data.note,
+        category=data.category,
+        human_proof=data.human_proof,
+        context=caller.context(),
     )
 
 
 @post(
     "/reports/records/{record_id:int}",
     operation_id="catalogue_report_submit_record",
-    security=[WEB_WRITE, DEVICE],
+    security=[ANONYMOUS, WEB_WRITE, DEVICE],
     guards=[requires(REPORT_SUBMIT)],
     opt=contract(cli=transport_only(), scopes=(REPORT_SUBMIT.name,)),
     before_request=reserve_idempotent_before_request,
@@ -156,10 +165,12 @@ async def submit_record_report(
 ) -> int:
     """Report that another build should hold a record and return the report ID.
 
-    Reporting the same record again updates your open report.
+    Reporting the same record again updates your open report. Without a sign-in, send
+    `human_proof`; each such report is filed anew.
     """
-    caller.require_account_id()
-    return await services.catalogue_reports.submit_for_record(record_id, data.note, context=caller.context())
+    return await services.catalogue_reports.submit_for_record(
+        record_id, data.note, human_proof=data.human_proof, context=caller.context()
+    )
 
 
 @post(
