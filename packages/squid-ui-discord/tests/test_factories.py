@@ -228,7 +228,9 @@ def test_timestamp_factory_rejects_naive_datetimes() -> None:
 
 class TestParityWithCards:
     def test_field_fallbacks_are_resolved_like_any_other_text(self) -> None:
-        node = sl.field("Videos", "a, b, c", fallbacks=(t"{3} videos", "3"))
+        fallbacks = (t"{3} videos", "3")
+        node = sl.field("Videos", "a, b, c", fallbacks=iter(fallbacks))
+        assert node == sl.semantic.Field("", "Videos", "a, b, c", fallbacks=iter(fallbacks))
 
         assert node.fallbacks == (sl.plain(t"{3} videos"), sl.plain("3"))
 

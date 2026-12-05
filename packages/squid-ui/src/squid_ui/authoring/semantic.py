@@ -11,7 +11,7 @@ squid_ui.authoring.adaptations. These declarations are frozen, but referenced
 application objects need not be.
 """
 
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import Field as DataclassField
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -272,9 +272,21 @@ class ListItem:
     """
 
     key: str
-    content: TextLike
+    content: Text
     importance: Importance = Importance.NORMAL
-    fallbacks: tuple[TextLike, ...] = ()
+    fallbacks: tuple[Text, ...] = ()
+
+    def __init__(
+        self,
+        key: str,
+        content: TextLike,
+        importance: Importance = Importance.NORMAL,
+        fallbacks: Iterable[TextLike] = (),
+    ) -> None:
+        object.__setattr__(self, "key", key)
+        object.__setattr__(self, "content", Text(content))
+        object.__setattr__(self, "importance", importance)
+        object.__setattr__(self, "fallbacks", tuple(Text(value) for value in fallbacks))
 
 
 @dataclass(frozen=True, slots=True)
@@ -334,10 +346,24 @@ class Field:
     """
 
     key: str
-    label: TextLike
-    value: TextLike
+    label: Text
+    value: Text
     importance: Importance = Importance.NORMAL
-    fallbacks: tuple[TextLike, ...] = ()
+    fallbacks: tuple[Text, ...] = ()
+
+    def __init__(
+        self,
+        key: str,
+        label: TextLike,
+        value: TextLike,
+        importance: Importance = Importance.NORMAL,
+        fallbacks: Iterable[TextLike] = (),
+    ) -> None:
+        object.__setattr__(self, "key", key)
+        object.__setattr__(self, "label", Text(label))
+        object.__setattr__(self, "value", Text(value))
+        object.__setattr__(self, "importance", importance)
+        object.__setattr__(self, "fallbacks", tuple(Text(fallback) for fallback in fallbacks))
 
 
 @dataclass(frozen=True, slots=True)
@@ -350,7 +376,11 @@ class Fields(Adaptable[RenderTarget]):
 @dataclass(frozen=True, slots=True)
 class Column:
     key: str
-    heading: TextLike
+    heading: Text
+
+    def __init__(self, key: str, heading: TextLike) -> None:
+        object.__setattr__(self, "key", key)
+        object.__setattr__(self, "heading", Text(heading))
 
 
 @dataclass(frozen=True, slots=True)
@@ -363,7 +393,11 @@ class Columns:
 @dataclass(frozen=True, slots=True)
 class TableRow:
     key: str
-    cells: tuple[TextLike, ...]
+    cells: tuple[Text, ...]
+
+    def __init__(self, key: str, cells: tuple[TextLike, ...]) -> None:
+        object.__setattr__(self, "key", key)
+        object.__setattr__(self, "cells", tuple(Text(cell) for cell in cells))
 
 
 @dataclass(frozen=True, slots=True)
