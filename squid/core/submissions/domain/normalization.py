@@ -39,6 +39,7 @@ def normalize_submission(
     sponsor: PublicSponsor | None,
     *,
     origin: SubmissionOrigin,
+    ai_generated: bool = False,
     source_installation_id: UUID | None = None,
     door_expansion: DoorParameterization | None = None,
 ) -> NormalizedSubmission:
@@ -126,7 +127,7 @@ def normalize_submission(
         ),
         schematic_policy=policy,
         completion=_optional_str(answers, "completion"),
-        ai_generated=_required_bool(answers, "ai_generated"),
+        ai_generated=ai_generated,
         sponsor_attribution=(
             _required_bool(answers, "sponsor_attribution") if origin is SubmissionOrigin.PAPER else False
         ),

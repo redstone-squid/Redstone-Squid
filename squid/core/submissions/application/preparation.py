@@ -136,6 +136,7 @@ class SubmissionPreparation:
                 assessment,
                 sponsor,
                 origin=draft.origin,
+                ai_generated=draft.ingested,
                 source_installation_id=draft.source_installation_id,
                 door_expansion=draft.door_expansion,
             )

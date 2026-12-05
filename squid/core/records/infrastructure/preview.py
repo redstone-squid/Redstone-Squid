@@ -71,7 +71,9 @@ class PostgresPreviewReader:
         patch = None
         timing: tuple[TimingVariant, ...] = ()
         if isinstance(subject, StoredDraft) and subject.edit_source is None:
-            build = preview_build(subject.snapshot.category, subject.snapshot.answers, approved)
+            build = preview_build(
+                subject.snapshot.category, subject.snapshot.answers, approved, ai_generated=subject.ingested
+            )
             if build is not None:
                 for field in ("patterns", "restrictions"):
                     keys = subject.snapshot.answers.get(field)

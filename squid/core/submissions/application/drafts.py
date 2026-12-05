@@ -19,7 +19,7 @@ from squid.core.permissions.application.ports import PermissionUnitOfWork
 from squid.core.permissions.domain import PermissionNode
 from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_EDIT
 from squid.core.permissions.errors import PermissionDeniedError
-from squid.core.submissions.application.forms import FormManifestRegistry
+from squid.core.submissions.application.forms import IMPORT_PROVENANCE_REVISION, FormManifestRegistry
 from squid.core.submissions.domain import (
     DraftChange,
     DraftSnapshot,
@@ -292,6 +292,8 @@ class CheckedInFormRevisionMigration:
                 ]
         if source.revision == 8 and target.revision == 9 and isinstance(keys := answers.get("showcase_tags"), list):
             answers["showcase_tags"] = [{"key": key} if isinstance(key, str) else key for key in keys]
+        if source.revision < IMPORT_PROVENANCE_REVISION <= target.revision:
+            answers.pop("ai_generated", None)
         removed_answers = answers.keys() & (source_fields - target_fields)
         if removed_answers:
             errors = tuple(
@@ -710,8 +712,6 @@ class SubmissionDraftService:
     ) -> ValidatedDraft:
         """Validate answers against the manifest pinned by an accessible draft."""
         manifest = await self._pinned_manifest(current, locale)
-        # Ingestion origin is set by the server, not by the form's origin or
-        # AI checkbox. Normal Discord submissions retain the pinned requirements.
         ingested = current.ingested
         answers = dict(current.snapshot.answers)
         if ingested:

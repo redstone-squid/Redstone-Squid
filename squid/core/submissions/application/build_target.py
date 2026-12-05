@@ -396,6 +396,8 @@ def preview_build(
     category: str,
     answers: Mapping[str, JSONValue],
     definitions: Mapping[str, TagDefinition],
+    *,
+    ai_generated: bool = False,
 ) -> Build | None:
     """Build an unsaved, pending build from a draft's answers, for showing its card before submission.
 
@@ -482,6 +484,6 @@ def preview_build(
     else:
         build = BUILD_CLASS_BY_CATEGORY[_CATEGORY_MAP[SubmissionCategory(category)]](**common, patterns=pattern_names)
     build.display_name = text("display_name")
-    build.ai_generated = answers.get("ai_generated") is True
+    build.ai_generated = ai_generated
     build.submission_status = BuildStatus.PENDING
     return build

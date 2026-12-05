@@ -41,7 +41,7 @@ async def materialize_candidate(
         raise ValidationError(message)
     context = ActingContext.for_actor(actor)
     with context.scope():
-        source = replace(candidate.facts, category=selected, ai_generated=True)
+        source = replace(candidate.facts, category=selected)
         prefill = await prefill_submission(source, forms, origin=SubmissionOrigin.DISCORD)
         assert prefill.category is not None
         manifest = await forms.manifest(locale=None, context=context)

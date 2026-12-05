@@ -66,7 +66,6 @@ def project_submission(
         return SubmissionPrefill(None, {}, ("category",))
     answers: dict[str, JSONValue] = {
         "schematic_visibility": "reviewer_only",
-        "ai_generated": bool(source.ai_generated),
     }
     values: dict[str, JSONValue] = {
         "display_name": source.display_name,

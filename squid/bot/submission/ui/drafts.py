@@ -1054,7 +1054,7 @@ class BuildPreviewScreen(sd.Screen[None]):
                 context=ActingContext.for_actor(await ws.resolve_actor())
             )
         }
-        build = preview_build(ws.category, answers, definitions)
+        build = preview_build(ws.category, answers, definitions, ai_generated=ws.draft.ingested)
         if build is None or ws.render_card is None:
             return None
         return ws.render_card(build.copy_for_edit(source_messages=ws.draft.source_messages))

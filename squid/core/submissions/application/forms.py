@@ -48,8 +48,9 @@ CURRENT_SUBMISSION_SCHEMA = "build_submission.v1"
 # Older revisions remain immutable for pinned drafts and queued submissions.
 COMPATIBILITY_ATTESTATION_REVISION = 11
 SECTION_ORDER_REVISION = 12
-CURRENT_SUBMISSION_SCHEMA_REVISION = SECTION_ORDER_REVISION
-_CHECKED_IN_REVISIONS = frozenset(range(2, SECTION_ORDER_REVISION + 1))
+IMPORT_PROVENANCE_REVISION = 13
+CURRENT_SUBMISSION_SCHEMA_REVISION = IMPORT_PROVENANCE_REVISION
+_CHECKED_IN_REVISIONS = frozenset(range(2, CURRENT_SUBMISSION_SCHEMA_REVISION + 1))
 
 
 class FormManifestRegistry(Protocol):
@@ -415,7 +416,7 @@ def _build_form_manifest(revision: int, *, purpose: FormPurpose) -> FormManifest
         constraints=FieldConstraints(max_length=200),
         edit_rules=EditRules(constraints=FieldConstraints(max_length=100)),
     )
-    disclosures = (
+    legacy_disclosure = (
         FormField(
             id="ai_generated",
             label=localize(tr(t"submissions-ai-generated-ai = AI-generated or AI-assisted")),
@@ -423,9 +424,11 @@ def _build_form_manifest(revision: int, *, purpose: FormPurpose) -> FormManifest
             value_kind=ValueKind.BOOLEAN,
             required=True,
             default=False,
-            # Stored on the build, but the shared build patch does not allow changing it.
             purposes=_SUBMIT_ONLY,
         ),
+    )
+    disclosures = (
+        *(legacy_disclosure if revision < IMPORT_PROVENANCE_REVISION else ()),
         FormField(
             id="sponsor_attribution",
             label=localize(sponsor_label),

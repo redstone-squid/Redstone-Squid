@@ -108,6 +108,7 @@ class BuildSubmissionExecutor:
                 message = "Submission claim no longer matches its source draft."
                 raise InvalidStateError(message)
             candidate = candidate.copy_for_edit(source_messages=draft.source_messages)
+            candidate.ai_generated = draft.ingested
             await uow.finalization_jobs.require_current_media(
                 job.draft_id, job.payload.artifacts.normalized_media_upload_ids
             )
