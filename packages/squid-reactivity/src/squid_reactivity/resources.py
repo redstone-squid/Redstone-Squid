@@ -40,7 +40,7 @@ from squid_reactivity._core import (
 )
 from squid_reactivity._errors import ReactiveCycleError, _AtomicResourcePending
 from squid_reactivity._errors import ResourceNotReadyError as ResourceNotReadyError
-from squid_reactivity._evaluation import _SettlingNode, cycle_path, settling
+from squid_reactivity._evaluation import cycle_path, settling
 from squid_reactivity._read_capture import unsupported_read
 from squid_reactivity._runtime import _bump_epoch
 from squid_reactivity._tracking import _DEPENDENCY_COLLECTOR, _DependencyCollector, _ReactiveSource
@@ -174,7 +174,7 @@ def _load_scope() -> LoadScope:
     return _NO_LOAD_SCOPE_FACTORY if factory is None else factory()
 
 
-class Resource[ValueT](AsyncBinding[ResourceStatus[ValueT]], _ReactiveSource, _SettlingNode, SubscriptionSource):
+class Resource[ValueT](AsyncBinding[ResourceStatus[ValueT]], _ReactiveSource, SubscriptionSource):
     """A cached asynchronous value with tracked inputs and synchronous status access.
 
     Reading status never starts a load. Await the resource to obtain its value, or call
@@ -285,7 +285,7 @@ class Resource[ValueT](AsyncBinding[ResourceStatus[ValueT]], _ReactiveSource, _S
         if not isinstance(self._status, Pending):
             return self._status
         # Check for a cycle before joining a load, or the loader could wait on itself.
-        with settling(self):
+        with settling(self, self._label):
             return await self._loaded()
 
     async def reload(self) -> ResourceStatus[ValueT]:

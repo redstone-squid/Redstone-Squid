@@ -16,7 +16,7 @@ from typing import Any, ClassVar, Self, cast, overload, override
 from squid_reactivity._addresses import CellAddress, SubscriberRegistry, publish
 from squid_reactivity._cells import _MISSING, Signal, _Cell, _Missing
 from squid_reactivity._errors import _AtomicResourcePending
-from squid_reactivity._evaluation import _SettlingNode, settling
+from squid_reactivity._evaluation import settling
 from squid_reactivity._read_capture import ReadFootprint, ReadRule, capture_active, merge_computed, unsupported_read
 from squid_reactivity._read_capture import capture_reads as capture_reusable_reads
 from squid_reactivity._runtime import _runtime
@@ -390,7 +390,7 @@ class _ComputedCache(_DependencyCollector):
     reusable: _ReusableResult | None = None
 
 
-class _Derived(_ReactiveSource, _SettlingNode):
+class _Derived(_ReactiveSource):
     """Expose one model's computed value as a dependency-tracked reactive source.
 
     The node has a stable identity across read views. Its memo owns cached values,
@@ -482,7 +482,7 @@ class _ComputedMemo:
             with (
                 capture_reusable_reads(enabled=capture_enabled) as capture,
                 _DEPENDENCY_COLLECTOR.set(cache),
-                settling(node),
+                settling(node, node._label),
                 read_only(),
             ):
                 value = node._function(node.owner)
