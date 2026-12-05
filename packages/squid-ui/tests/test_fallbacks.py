@@ -66,6 +66,19 @@ def test_a_child_failing_after_it_rendered_is_caught_on_the_incremental_path() -
     assert texts(runtime) == ["fallback: child failed", "sibling"]
 
 
+def test_suspense_shows_its_fallback_for_an_unloaded_child_without_a_loading_frontend() -> None:
+    class Unloaded(ui.Component):
+        @override
+        async def on_load(self) -> None:
+            pass
+
+        @override
+        def render(self) -> ui.LayoutNode:
+            raise AssertionError("rendered before its load")
+
+    assert testing.texts(testing.render_tree(ui.Suspense(Unloaded(), ui.paragraph("loading")))) == ["loading"]
+
+
 async def test_retry_places_the_child_again() -> None:
     child = Flaky(broken=True)
     boundary = ui.ErrorBoundary(child, shown_error)

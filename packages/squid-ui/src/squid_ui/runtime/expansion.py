@@ -129,6 +129,9 @@ class _TreeRender[RenderTargetT: RenderTarget, ContextT = object]:
         self.context = context
         self.defer = defer
         self.incremental = incremental
+        # How many unsettled Suspense components enclose the current expansion. Below one, a
+        # child that still needs on_load is deferred whatever `defer` says.
+        self.suspending = 0
         self.components: dict[str, AnyComponent] = {}
         self.assets: list[Asset] = []
         self.document_key: str | None = None
@@ -353,7 +356,9 @@ class _TreeRender[RenderTargetT: RenderTarget, ContextT = object]:
                 if self.runtime is not None:
                     self.runtime.claim(child_component)
                 child_path = item.key if path == "$" else f"{path}.{item.key}"
-                if self.defer is not None and self.defer(child_component):
+                if (self.defer is not None and self.defer(child_component)) or (
+                    self.suspending and needs_load(child_component)
+                ):
                     self.deferred.append(child_component)
                     self.deferred_paths[child_path] = child_component
                     return []
@@ -386,12 +391,15 @@ class _TreeRender[RenderTargetT: RenderTarget, ContextT = object]:
 
         try:
             try:
+                self.suspending += suspense is not None
                 nodes = expand_nodes(snapshot.nodes)
                 waiting = len(self.deferred) > marks.deferred
             except AtomicResourcePending:
                 if suspense is None:
                     raise
                 nodes, waiting = [], True
+            finally:
+                self.suspending -= suspense is not None
             if suspense is not None and waiting:
                 nodes = suspend(suspense)
             if snapshot.document_key is not None:
