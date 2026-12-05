@@ -30,7 +30,6 @@ import type {
   PublicRecordSummary,
   RecordCategoryChoices,
   RecordCategoryPage,
-  RecordFilterOptions,
   RecordSeriesPage,
   RecordHolderChange,
   RecordEditionReleases,
@@ -508,49 +507,33 @@ function recordCategoryPage(url: URL): RecordCategoryPage {
       ],
       openings: kind === "door" ? ["5x5", "9x9", "nxn"] : [],
       door_orientations: kind === "door" ? ["Door", "Trapdoor"] : [],
-      selected_tags: filterOptions.pattern.filter((option) =>
-        [
-          ...url.searchParams.getAll("tag_slug"),
-          ...url.searchParams.getAll("any_pattern_slug"),
-        ].includes(option.value),
-      ),
-      selected_creators: filterOptions.creator.filter((option) =>
-        url.searchParams.getAll("creator_name_id").includes(option.value),
-      ),
+      ...(items.length > 0 ? filterOptions : noFilterOptions),
     },
   };
 }
+
+const noFilterOptions = { patterns: [], restrictions: [], tags: [], creators: [] };
 
 /** What an empty listing could be narrowed to. */
 const noChoices: RecordCategoryChoices = {
   criteria: [],
   openings: [],
   door_orientations: [],
-  selected_tags: [],
-  selected_creators: [],
+  ...noFilterOptions,
 };
 
 const filterOptions = {
-  pattern: [
+  patterns: [
     { value: "regular", name: "Regular", restriction_type: null },
     { value: "funnel", name: "Funnel", restriction_type: null },
   ],
-  creator: [
+  restrictions: [{ value: "flush", name: "Flush", restriction_type: "wiring-placement" }],
+  tags: [{ value: "zero-tick", name: "Zero tick", restriction_type: null }],
+  creators: [
     { value: "1", name: "Alice", restriction_type: null },
     { value: "2", name: "Bob", restriction_type: null },
   ],
-} satisfies Record<string, RecordFilterOptions["items"]>;
-
-function recordFilterOptions(url: URL): RecordFilterOptions {
-  const menu = url.searchParams.get("menu");
-  const q = url.searchParams.get("q")?.toLowerCase() ?? "";
-  const options = menu === "pattern" || menu === "creator" ? filterOptions[menu] : [];
-  return {
-    items: options.filter((option) => option.name.toLowerCase().includes(q)),
-    next_offset: null,
-    prev_offset: null,
-  };
-}
+} satisfies Pick<RecordCategoryChoices, keyof typeof noFilterOptions>;
 
 /**
  * Series hold the category listing's records of the requested criterion. Doors have no smallest
@@ -1179,7 +1162,6 @@ async function routeRequest(request: Request): Promise<Response> {
 
   if (url.pathname === "/v1/records") return json(recordPage(url) satisfies RecordsListResponse);
   if (url.pathname === "/v1/records/categories") return json(recordCategoryPage(url));
-  if (url.pathname === "/v1/records/filter-options") return json(recordFilterOptions(url));
   if (url.pathname === "/v1/records/series") return json(recordSeriesPage(url));
   if (url.pathname === "/v1/records/versions") {
     const java1216 = { version_id: 6, major: 1, minor: 21, patch: 6 };

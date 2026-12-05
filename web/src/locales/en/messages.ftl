@@ -225,11 +225,6 @@ records-categories-total = { $count ->
    *[other] { NUMBER($count) } categories
     }
 records-series-total = { NUMBER($count) } series
-records-filter-back = Back to records
-records-filter-clear-search = Clear search
-records-filter-remove-option = Remove { $name }
-records-filter-previous = Previous options
-records-filter-next = More options
 records-series-length = Length { NUMBER($length) }
 records-series-shared = Shared
 records-criteria = Criteria
@@ -255,6 +250,7 @@ records-filter-required-restrictions-hint = Records need every restriction chose
 records-filter-required-restrictions-help = About required restrictions
 records-filter-creator = Creator
 records-filter-creator-hint = Records whose current holder credits this creator.
+records-filter-creator-help = About the creator filter
 records-filter-unknown-creator = Unknown creator
 records-filter-tag-count = { NUMBER($count) } tags
 records-filter-search = Search choices

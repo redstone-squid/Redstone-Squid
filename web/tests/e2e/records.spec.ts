@@ -272,24 +272,30 @@ test("applies a typed opening on Enter and shows why the API rejects one", async
   await expect(page).toPassAxe();
 });
 
-test("searches a pattern menu on demand and keeps the catalogue scope when applying it", async ({
-  page,
-}) => {
-  await page.goto("/records/java?view=grid&scope=6");
+test("narrows records to any of the patterns picked in the pattern filter", async ({ page }) => {
+  await page.goto("/records/java");
   const patterns = page.getByRole("button", {
     name: new RegExp(`^${m.recordsFilterPattern("en")}`),
   });
   await expect(page.locator("astro-island[ssr]").filter({ has: patterns })).toHaveCount(0);
   await patterns.click();
-  const panel = page.getByRole("dialog", { name: m.recordsFilterPattern("en") });
-  const search = panel.getByRole("searchbox", { name: m.recordsFilterSearch("en") });
-  await search.fill("Funn");
-  await search.press("Enter");
-  await expect(page).toHaveURL("/records/java/filters?view=grid&scope=6&menu=pattern&q=Funn");
-  await expect(page.getByRole("link", { name: "Regular" })).toHaveCount(0);
-  await page.getByRole("link", { name: "Funnel", exact: true }).click();
+  const panel = page.getByRole("form", { name: m.recordsFilterPattern("en") });
+  await panel.getByRole("checkbox", { name: /^Funnel/ }).check();
 
-  await expect(page).toHaveURL("/records/java?view=grid&scope=6&pattern=funnel");
+  // Picking one of several applies at once and leaves the panel open for more picks.
+  await expect(panel).toBeVisible();
+  await expect(page).toHaveURL("/records/java?pattern=funnel");
+  await page.keyboard.press("Escape");
+  // The swap replaces the header, whose picker hydrates again with links that keep the pattern.
+  const picker = page.getByRole("button", { name: scope("en", "Java") });
+  await expect(page.locator("astro-island[ssr]").filter({ has: picker })).toHaveCount(0);
+  await picker.click();
+  await expect(page.getByRole("link", { name: "1.21.6", exact: true })).toHaveAttribute(
+    "href",
+    "/records/java?pattern=funnel&scope=6",
+  );
+  await page.keyboard.press("Escape");
+  // The pill names the pattern, and its clear link lists every category again.
   await expect(
     page.getByRole("button", { name: `${m.recordsFilterPattern("en")} Funnel` }),
   ).toBeVisible();
@@ -298,7 +304,7 @@ test("searches a pattern menu on demand and keeps the catalogue scope when apply
       name: m.recordsFilterClear({ filter: m.recordsFilterPattern("en") }, "en"),
     })
     .click();
-  await expect(page).toHaveURL("/records/java?view=grid&scope=6");
+  await expect(page).toHaveURL("/records/java");
 });
 
 test("loads the holder preview on hover or focus and keeps the thumbnail link", async ({

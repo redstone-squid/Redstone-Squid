@@ -2726,69 +2726,6 @@ export function recordsSeriesTotal(args: { count: number }, locale: Locale = get
   }
 }
 
-/** Back to records */
-export function recordsFilterBack(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Back to records";
-    case "zh-CN":
-      return "返回纪录列表";
-    case "en-XA":
-      return "[" + "Ɓåçķ ţö ŕéçöŕđš" + "······]";
-  }
-}
-
-/** Clear search */
-export function recordsFilterClearSearch(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Clear search";
-    case "zh-CN":
-      return "清除搜索";
-    case "en-XA":
-      return "[" + "Çļéåŕ šéåŕçĥ" + "·····]";
-  }
-}
-
-/** Remove { $name } */
-export function recordsFilterRemoveOption(
-  args: { name: string | number },
-  locale: Locale = getLocale(),
-): string {
-  switch (locale) {
-    case "en":
-      return "Remove " + formatValue(locale, args.name);
-    case "zh-CN":
-      return "移除 " + formatValue(locale, args.name);
-    case "en-XA":
-      return "[" + "Ŕéɱöṽé " + formatValue(locale, args.name) + "···]";
-  }
-}
-
-/** Previous options */
-export function recordsFilterPrevious(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Previous options";
-    case "zh-CN":
-      return "上一组选项";
-    case "en-XA":
-      return "[" + "Þŕéṽîöûš öþţîöñš" + "·······]";
-  }
-}
-
-/** More options */
-export function recordsFilterNext(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "More options";
-    case "zh-CN":
-      return "更多选项";
-    case "en-XA":
-      return "[" + "Ṁöŕé öþţîöñš" + "·····]";
-  }
-}
-
 /** Length { NUMBER($length) } */
 export function recordsSeriesLength(
   args: { length: number },
@@ -3101,6 +3038,18 @@ export function recordsFilterCreatorHint(locale: Locale = getLocale()): string {
       return "当前持有作品署名了此作者的纪录。";
     case "en-XA":
       return "[" + "Ŕéçöŕđš ŵĥöšé çûŕŕéñţ ĥöļđéŕ çŕéđîţš ţĥîš çŕéåţöŕ." + "····················]";
+  }
+}
+
+/** About the creator filter */
+export function recordsFilterCreatorHelp(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "About the creator filter";
+    case "zh-CN":
+      return "关于作者筛选";
+    case "en-XA":
+      return "[" + "Åƀöûţ ţĥé çŕéåţöŕ ƒîļţéŕ" + "··········]";
   }
 }
 

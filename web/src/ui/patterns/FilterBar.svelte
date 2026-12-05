@@ -79,7 +79,6 @@
     if (!(field instanceof HTMLInputElement || field instanceof HTMLSelectElement)) return;
     const form = field.form;
     if (field.name === "" || form === null) return;
-    if (new URL(form.action).pathname !== location.pathname) return;
     // A panel asking one question closes once it is answered.
     const single =
       (field.type === "radio" || field instanceof HTMLSelectElement) &&
@@ -94,9 +93,8 @@
   }
 
   function onsubmit(event: SubmitEvent): void {
-    const form = event.target as HTMLFormElement;
-    if (new URL(form.action).pathname !== location.pathname) return;
     event.preventDefault();
+    const form = event.target as HTMLFormElement;
     apply(destination(form), form, true);
   }
 

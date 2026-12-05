@@ -9,12 +9,13 @@ const choices: RecordCategoryChoices = {
   criteria: [],
   openings: ["1x1", "nxn"],
   door_orientations: ["Door"],
-  selected_tags: [
+  patterns: [
     { value: "regular", name: "Regular", restriction_type: null },
     { value: "funnel", name: "Funnel", restriction_type: null },
-    { value: "flush", name: "Flush", restriction_type: "wiring-placement" },
   ],
-  selected_creators: [
+  restrictions: [{ value: "flush", name: "Flush", restriction_type: "wiring-placement" }],
+  tags: [{ value: "silent", name: "Silent", restriction_type: null }],
+  creators: [
     { value: "1", name: "Alice", restriction_type: null },
     { value: "2", name: "Bob", restriction_type: null },
   ],
@@ -101,4 +102,19 @@ it("offers no door filters on the extender tab", () => {
   });
   expect(screen.queryByRole("searchbox", { name: m.doorOpeningLabel() })).toBeNull();
   expect(screen.queryByRole("link", { name: m.recordsClearFilters() })).toBeNull();
+});
+
+it("hides a pill with nothing to choose and no chosen value", () => {
+  const url = new URL("https://catalogue.test/records/java?tag=silent");
+  render(RecordFilters, {
+    url,
+    state: readRecordsState("Java", url.searchParams),
+    choices: { ...choices, patterns: choices.patterns.slice(0, 1), restrictions: [], tags: [] },
+  });
+  const pill = (label: string) => screen.queryByRole("button", { name: new RegExp(`^${label}`) });
+  expect(pill(m.recordsFilterPattern())).toBeNull();
+  expect(pill(m.recordsFilterRestrictions())).toBeNull();
+  expect(pill(m.recordsFilterCreator())).toBeVisible();
+  // A chosen tag keeps its pill, named by its slug once no record carries it.
+  expect(screen.getByRole("button", { name: `${m.recordsTags()} silent` })).toBeVisible();
 });
