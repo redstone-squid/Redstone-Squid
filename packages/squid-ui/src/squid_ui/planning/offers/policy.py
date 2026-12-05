@@ -13,6 +13,7 @@ from squid_ui.authoring.presentations import (
 from squid_ui.native import NativeTraits
 from squid_ui.planning.composition import (
     DiscoveryCompletion,
+    FragmentContract,
     OfferDiscovery,
     PlanningContext,
     RealizationOffer,
@@ -125,6 +126,32 @@ class OfferScope[RenderTargetT, ContextT]:
             if cap is not None:
                 text_capacity = min(text_capacity, cap) if text_capacity is not None else cap
         return cls(occurrence, context, policy, text_capacity, keep, spill, inside_panel)
+
+    def page_breaks(self, payload: TextRealization) -> FragmentContract[Realization] | None:
+        """Where long text may continue on the next page, or None when it is short.
+
+        Code breaks only between lines, except inside a line longer than half a page.
+        """
+        capacity = self.text_capacity
+        length = sum(len(tree.plain(node)) for node in payload.nodes)
+        if capacity is None or length <= min(capacity, max(128, capacity // 2)):
+            return None
+        self.context.work.consume(length)
+        ends = text_ends(payload.nodes)
+        if payload.role == "code":
+            plain = "".join(tree.plain(node) for node in payload.nodes)
+            breaks: list[int] = []
+            start = 0
+            for line in plain.splitlines(keepends=True):
+                end = start + len(line)
+                if len(line) > capacity // 2:
+                    breaks.extend(cut for cut in ends if start < cut < end)
+                breaks.append(end)
+                start = end
+            ends = tuple(cut for cut in dict.fromkeys(breaks) if cut in set(ends))
+        return FragmentContract(
+            (frozenset({self.occurrence.reference}),) * length, ends, payload.fragment, continuations=True
+        )
 
     def text_offers(
         self,

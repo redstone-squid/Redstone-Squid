@@ -120,3 +120,19 @@ def test_controlled_rich_pages_reuse_allocation_with_the_current_owner_value() -
     assert retained_allocation(second) is retained_allocation(first)
     assert content_text(second.scene.body) == "**Second**"
     assert "rich" not in session.cursors
+
+
+def test_paged_code_breaks_between_lines_and_can_open_on_its_last_page() -> None:
+    lines = [f"frame {index:02}" for index in range(40)]
+    node = native.Code("\n".join(lines)).paged(key="trace", page=-1)
+    result = plan(node, target=components_v2_target(ADAPTER, limits=V2Limits(total_text=200)), strict=True)
+    assert result.certificate is CertificateScope.FAMILY
+    identity = next(iter(retained_allocation(result).regions))
+    pages = [
+        content_text(retained_allocation(result).select({identity: index}).scene.body)
+        for index in range(len(retained_allocation(result).regions[identity].cuts))
+    ]
+    assert len(pages) > 1
+    assert content_text(result.scene.body) == pages[-1]
+    bodies = [page.removeprefix("```\n").removesuffix("\n```").strip("\n").split("\n") for page in pages]
+    assert [line for body in bodies for line in body] == lines

@@ -24,31 +24,20 @@ TARGETS: list[Target[Any, Any, Any, Any]] = [
 
 
 @pytest.mark.parametrize("target", TARGETS, ids=lambda target: target.id)
-def test_truncated_text_in_a_region_shortens_prose(target: Target[Any, Any, Any, Any]) -> None:
-    node = sl.paginated(native.Text("abcdefghijk").truncate(), key="r", title="R")
+def test_native_text_fallbacks_retain_the_preferred_fitting_rung(target: Target[Any, Any, Any, Any]) -> None:
+    node = sl.fallback(native.Text("Too long to fit here"), native.Text("First rung"), native.Text("Second"))
     result = plan(node, target=target)
     assert result.certificate is CertificateScope.FAMILY
-    assert "abcdefghi…" in scene.Codec.dumps(result.scene)
-    assert [event.message for event in result.report.events] == ["Shortening"]
+    assert "First rung" in scene.Codec.dumps(result.scene)
+    assert [event.message for event in result.report.events] == ["Replacement"]
     with pytest.raises(CompositionInfeasibleError):
         plan(node, target=target, strict=True)
 
 
 @pytest.mark.parametrize("target", TARGETS, ids=lambda target: target.id)
-def test_native_text_fallbacks_retain_the_preferred_fitting_rung(target: Target[Any, Any, Any, Any]) -> None:
-    node = sl.fallback(native.Text("Too long to fit here"), native.Text("First rung"), native.Text("Second"))
-    result = plan(sl.paginated(node, key="r", title="R"), target=target)
-    assert result.certificate is CertificateScope.FAMILY
-    assert "First rung" in scene.Codec.dumps(result.scene)
-    assert [event.message for event in result.report.events] == ["Replacement"]
-    with pytest.raises(CompositionInfeasibleError):
-        plan(sl.paginated(node, key="r", title="R"), target=target, strict=True)
-
-
-@pytest.mark.parametrize("target", TARGETS, ids=lambda target: target.id)
 def test_a_truncated_last_fallback_shortens(target: Target[Any, Any, Any, Any]) -> None:
     node = sl.fallback(native.Text("The preferred content is long"), native.Text("Another long replacement").truncate())
-    result = plan(sl.paginated(node, key="r", title="R"), target=target)
+    result = plan(node, target=target)
     assert "Another l…" in scene.Codec.dumps(result.scene)
     assert {event.message for event in result.report.events} == {"Replacement", "Shortening"}
 

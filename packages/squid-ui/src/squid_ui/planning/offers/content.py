@@ -579,8 +579,9 @@ def _text_block_offers[RenderTargetT, ContextT](
                 ),
             )
         payload = replace(payload, role="quote")
+    fragments = scope.page_breaks(payload) if isinstance(value, sem.Code) else None
     return scope.text_offers(
-        RealizationOffer[RenderTargetT, ContextT, Realization](occurrence, "text", payload),
+        RealizationOffer[RenderTargetT, ContextT, Realization](occurrence, "text", payload, fragments=fragments),
         payload,
         priority=value.importance if isinstance(value, sem.Heading | sem.Note) else adaptations.Importance.NORMAL,
     )
@@ -614,20 +615,10 @@ def _paragraph_offers[RenderTargetT, ContextT](
     occurrence = scope.occurrence
     context = scope.context
     payload = TextRealization(resolve_text(value.content, context.localization).nodes)
-    length = sum(len(tree.plain(node)) for node in payload.nodes)
-    fragments = None
-    if scope.text_capacity is not None and (
-        length > scope.text_capacity or length > max(128, scope.text_capacity // 2)
-    ):
-        context.work.consume(length)
-        fragments = FragmentContract(
-            (frozenset({occurrence.reference}),) * length,
-            text_ends(payload.nodes),
-            payload.fragment,
-            continuations=True,
-        )
     return scope.text_offers(
-        RealizationOffer[RenderTargetT, ContextT, Realization](occurrence, "text", payload, fragments=fragments),
+        RealizationOffer[RenderTargetT, ContextT, Realization](
+            occurrence, "text", payload, fragments=scope.page_breaks(payload)
+        ),
         payload,
         priority=value.importance,
     )

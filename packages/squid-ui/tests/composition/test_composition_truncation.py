@@ -123,10 +123,18 @@ def test_importance_preserves_the_higher_priority_prose(reverse: bool) -> None:
     assert "AAAAAA" in wire and "BBBBBB" not in wire
 
 
-def test_truncated_native_text_shortens_in_shared_regions() -> None:
-    result = plan(sl.paginated(native.Text("abcdefghijklmnopqrst").truncate(), key="r", title="R"), target=TARGETS[0])
+def test_truncated_native_text_pages_before_it_shortens_in_regions() -> None:
+    target = components_v2_target(DISCORD, limits=V2Limits(total_text=30))
+    result = plan(sl.paginated(native.Text("x" * 40).truncate(), key="r", title="R"), target=target)
     assert result.certificate is CertificateScope.FAMILY
-    assert "abcdefghi…" in scene.Codec.dumps(result.scene)
+    region = OccurrenceId(("root", "r"))
+    text = [
+        node.content
+        for page_index in range(len(retained_allocation(result).regions[region].cuts))
+        for node in retained_allocation(result).select({region: page_index}).scene.body.children
+        if isinstance(node, discord_scene.Text) and set(node.content) == {"x"}
+    ]
+    assert "".join(text) == "x" * 40
 
 
 def test_heading_importance_precedes_body_and_note() -> None:

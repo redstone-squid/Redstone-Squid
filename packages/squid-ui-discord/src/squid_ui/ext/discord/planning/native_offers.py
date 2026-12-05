@@ -327,7 +327,11 @@ def _primitive_text_offers[RenderTargetT, ContextT](
             ),
         )
     full = RealizationOffer[RenderTargetT, ContextT, Realization](
-        occurrence, "native-text", payload, preference_priority=value.priority
+        occurrence,
+        "native-text",
+        payload,
+        fragments=scope.page_breaks(payload) if isinstance(value, primitive.Text | primitive.Code) else None,
+        preference_priority=value.priority,
     )
     return scope.text_offers(full, payload, keep, value.priority)
 
