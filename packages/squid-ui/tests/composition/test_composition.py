@@ -5,10 +5,11 @@ from typing import override
 import pytest
 
 import squid_ui as ui
+from squid_ui.content.entity import EntityType
 from squid_ui.runtime import ComponentRuntime
 from squid_ui.runtime.expansion import render_component_tree
 from squid_ui.selectors import query, select
-from squid_ui.testing import keys, render_index, texts
+from squid_ui.testing import find_all, keys, render_index, texts
 
 
 class Counter(ui.Component):
@@ -84,6 +85,20 @@ def test_reordering_retains_namespaces_state_and_mounts(explicit: bool) -> None:
     _commit(runtime)
     assert first.events == ["mount"]
     assert second.events == ["mount", "unmount"]
+
+
+def test_embedded_pickers_get_distinct_keys() -> None:
+    class Picker(ui.Component):
+        @override
+        def render(self) -> ui.LayoutNode:
+            return ui.entity_picker(key="who", entity_type=EntityType.USER, on_change=self.pick)
+
+        async def pick(self, _event: ui.EntityEvent) -> None:
+            pass
+
+    tree = render_component_tree(Parent(Picker().keyed("a"), Picker().keyed("b")))
+
+    assert [picker.key for picker in find_all(tree.nodes, ui.semantic.EntityPicker)] == ["a.who", "b.who"]
 
 
 def test_keyed_reference_does_not_change_direct_placement() -> None:
