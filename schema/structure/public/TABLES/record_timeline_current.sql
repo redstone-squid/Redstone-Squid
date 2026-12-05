@@ -18,15 +18,11 @@ CREATE UNIQUE INDEX record_timeline_current_all_time_key ON public.record_timeli
 
 CREATE INDEX record_timeline_current_outcome_idx ON public.record_timeline_current USING btree (outcome_id);
 
-CREATE CONSTRAINT TRIGGER invalidate_record_choice_cache AFTER INSERT OR DELETE OR UPDATE ON public.record_timeline_current DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.invalidate_record_choice_cache();
-
 CREATE TRIGGER record_timeline_current_enqueue_search_delete AFTER DELETE ON public.record_timeline_current REFERENCING OLD TABLE AS old_rows FOR EACH STATEMENT EXECUTE FUNCTION public.enqueue_timeline_search();
 
 CREATE TRIGGER record_timeline_current_enqueue_search_insert AFTER INSERT ON public.record_timeline_current REFERENCING NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION public.enqueue_timeline_search();
 
 CREATE TRIGGER record_timeline_current_enqueue_search_update AFTER UPDATE ON public.record_timeline_current REFERENCING OLD TABLE AS old_rows NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION public.enqueue_timeline_search();
-
-CREATE TRIGGER truncate_record_choice_cache AFTER TRUNCATE ON public.record_timeline_current FOR EACH STATEMENT EXECUTE FUNCTION public.invalidate_record_choice_cache();
 
 ALTER TABLE ONLY public.record_timeline_current
     ADD CONSTRAINT record_timeline_current_outcome_id_fkey FOREIGN KEY (outcome_id) REFERENCES public.record_timeline_outcomes(id);

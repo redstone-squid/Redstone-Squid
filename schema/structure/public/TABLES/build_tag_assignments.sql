@@ -39,10 +39,6 @@ CREATE TRIGGER build_tag_assignments_enqueue_build_change AFTER INSERT OR DELETE
 
 CREATE TRIGGER build_tag_assignments_reject_truncate BEFORE TRUNCATE ON public.build_tag_assignments FOR EACH STATEMENT EXECUTE FUNCTION public.capture_build_edit_trigger();
 
-CREATE CONSTRAINT TRIGGER invalidate_record_choice_cache AFTER INSERT OR DELETE OR UPDATE ON public.build_tag_assignments DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.invalidate_record_choice_cache();
-
-CREATE TRIGGER truncate_record_choice_cache AFTER TRUNCATE ON public.build_tag_assignments FOR EACH STATEMENT EXECUTE FUNCTION public.invalidate_record_choice_cache();
-
 ALTER TABLE ONLY public.build_tag_assignments
     ADD CONSTRAINT build_tag_assignments_build_id_fkey FOREIGN KEY (build_id) REFERENCES public.builds(id) ON DELETE CASCADE;
 

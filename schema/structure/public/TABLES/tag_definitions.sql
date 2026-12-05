@@ -62,15 +62,11 @@ CREATE INDEX tag_definitions_created_by_idx ON public.tag_definitions USING btre
 
 CREATE INDEX tag_definitions_lookup_idx ON public.tag_definitions USING btree (normalized_name, semantic_kind);
 
-CREATE CONSTRAINT TRIGGER invalidate_record_choice_cache AFTER INSERT OR DELETE OR UPDATE ON public.tag_definitions DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.invalidate_record_choice_cache();
-
 CREATE TRIGGER tag_definitions_enqueue_records AFTER INSERT OR DELETE OR UPDATE ON public.tag_definitions FOR EACH STATEMENT EXECUTE FUNCTION public.enqueue_record_tag_change();
 
 CREATE TRIGGER tag_definitions_enqueue_search AFTER INSERT OR DELETE OR UPDATE ON public.tag_definitions FOR EACH ROW EXECUTE FUNCTION public.enqueue_metadata_search_projection();
 
 CREATE TRIGGER tag_definitions_reserve_slug BEFORE INSERT OR UPDATE OF slug ON public.tag_definitions FOR EACH ROW EXECUTE FUNCTION public.reserve_tag_slug();
-
-CREATE TRIGGER truncate_record_choice_cache AFTER TRUNCATE ON public.tag_definitions FOR EACH STATEMENT EXECUTE FUNCTION public.invalidate_record_choice_cache();
 
 ALTER TABLE ONLY public.tag_definitions
     ADD CONSTRAINT tag_definitions_canonical_unit_fkey FOREIGN KEY (canonical_unit_key) REFERENCES public.tag_units(key) ON DELETE RESTRICT;

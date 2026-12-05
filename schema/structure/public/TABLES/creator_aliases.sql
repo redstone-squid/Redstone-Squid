@@ -24,7 +24,3 @@ CREATE TRIGGER creator_aliases_enqueue_search AFTER INSERT OR DELETE OR UPDATE O
 
 CREATE TRIGGER creator_aliases_reject_truncate BEFORE TRUNCATE ON public.creator_aliases FOR EACH STATEMENT EXECUTE FUNCTION public.capture_build_edit_trigger();
 
-CREATE CONSTRAINT TRIGGER invalidate_record_choice_cache AFTER INSERT OR DELETE OR UPDATE ON public.creator_aliases DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.invalidate_record_choice_cache();
-
-CREATE TRIGGER truncate_record_choice_cache AFTER TRUNCATE ON public.creator_aliases FOR EACH STATEMENT EXECUTE FUNCTION public.invalidate_record_choice_cache();
-

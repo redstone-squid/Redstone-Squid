@@ -44,10 +44,6 @@ CREATE TRIGGER build_credits_enqueue_build_change AFTER INSERT OR DELETE OR UPDA
 
 CREATE TRIGGER build_credits_reject_truncate BEFORE TRUNCATE ON public.build_credits FOR EACH STATEMENT EXECUTE FUNCTION public.capture_build_edit_trigger();
 
-CREATE CONSTRAINT TRIGGER invalidate_record_choice_cache AFTER INSERT OR DELETE OR UPDATE ON public.build_credits DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.invalidate_record_choice_cache();
-
-CREATE TRIGGER truncate_record_choice_cache AFTER TRUNCATE ON public.build_credits FOR EACH STATEMENT EXECUTE FUNCTION public.invalidate_record_choice_cache();
-
 ALTER TABLE ONLY public.build_credits
     ADD CONSTRAINT build_credits_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE SET NULL;
 
