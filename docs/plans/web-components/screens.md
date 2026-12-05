@@ -165,12 +165,17 @@ Creator pages are about people: `/creators/[id]` takes a public account ID. A na
 - *Actions:* follow or unfollow (primary; anonymous visitors get a sign-in link), or "Edit profile" for the owner, linking to A2. Staff: "Clear profile" (X5). Each is a POST form to this page, so none needs JavaScript.
 - *Data:* `accounts/{id}`, `accounts/{id}/creator-stats`, `builds?account_id=` (items 24, 25, 59), items 83 (past records) and 84 (collaborators).
 
-**P17. Credited name `/credits/[name]?view=&page=&claim=`**
-- *Goal:* see the builds credited under a name, who owns them, and claim it if it is yours.
-- The page is the same whoever owns the credits. Another spelling redirects to the credited one. Names are not followed.
-- *Layout:* P13's body with no About. The header says "Unclaimed name" when nobody owns any credit, otherwise "Credited name". When some credits have owners, "Credited to" opens the content column: each owner with their build count, linking to their P13, then how many builds nobody has claimed.
-- *Actions:* "Is this you?" (primary while credits remain that nobody owns or the viewer has asked for; anonymous visitors go to sign-in and come back to the confirmation). It opens `claim=1`: "Claim *name*?", saying a moderator checks each claim and later builds under the name aren't included, with "Send claim" and "Cancel". The claim covers every credit under the name the viewer doesn't own; picking credits is the moderator's job (X4). Afterwards the header says the claim awaits review and links to Credits.
-- *Data:* `creator-aliases/summary` (`owners`, `unlinked_credits`, `viewer.pending_credit_ids`), `builds?creator_name_id=`, claims (items 24–26).
+**P17. Credited name `/credits/[name]?owner=&view=&page=&claim=`**
+- *Goal:* see which builds carry a name and whose they are, and ask for credit if some are yours.
+- A name is a label, not a person: each credit under it is owned on its own, so a name may belong to nobody, to one creator, or to several. The page looks the same whoever owns the credits. Another spelling redirects to the credited one. Names are not followed.
+- *Layout:*
+  1. Header: the name, "Credited name" as its kind, and "*N* builds credited as *name*". No avatar, pronouns or join date, which would make the name look like a profile.
+  2. Records held under the name, as on P13, only when there are any. An unclaimed name's records have no other page.
+  3. Builds, with a filter row above them: "All", one chip per visible owner with their avatar and build count, most builds first and none summarised, then "Not linked" for the rest. Each owner chip filters to that owner's credits under the name (`owner=` a public ID) and links to their P13 once selected. When one owner has every credit, the row becomes one line, "All builds credited as *name* are linked to *owner*", instead of chips. Cards with a table toggle and numbered pages follow.
+  No activity, collaborators, counts strip or per-year chart: those describe a person, and the owner's P13 is one step away.
+- *Hidden profiles:* their credits count under "Not linked", labelled "Not linked to a public profile" when any exist. They never get a chip, since that would show which builds one hidden person owns. They are not offered for claiming.
+- *Actions:* "Ask to be credited" (primary while credits remain that nobody owns or the viewer has asked for; anonymous visitors go to sign-in and come back to the confirmation). It opens `claim=1`, which explains that a moderator decides which of the unlinked builds are the viewer's, and later builds under the name aren't included, with "Send request" and "Cancel". Afterwards the header says the request awaits review and links to Credits.
+- *Data:* `creator-aliases/summary` (`owners`, `unlinked_credits`, `viewer.pending_credit_ids`), `builds?creator_name_id=` with `account_id=` or `unlinked=` (items 87, 101), claims (items 24–26).
 
 **P14. Content pages: `/about`, `/rules`, `/privacy`, `/terms`**
 - `/about`: what Squid is, how records work, the four ways to submit (web, Discord bot, CLI, Minecraft plugin) and the community. The plugin part lists servers with a public profile (name, copyable address, description, website), only when any exist; S1's plugin hint links there (item 49). This replaces a sponsors page, which an unlaunched site would leave empty.
