@@ -1,5 +1,8 @@
 <script lang="ts">
   import Bell from "@lucide/svelte/icons/bell";
+  import Blocks from "@lucide/svelte/icons/blocks";
+  import History from "@lucide/svelte/icons/history";
+  import Trophy from "@lucide/svelte/icons/trophy";
   import BellOff from "@lucide/svelte/icons/bell-off";
   import EyeOff from "@lucide/svelte/icons/eye-off";
   import Pencil from "@lucide/svelte/icons/pencil";
@@ -13,23 +16,29 @@
   import { localizePath } from "@/locales/locale";
   import * as m from "@/locales/messages.gen";
   import Button from "@/ui/actions/Button.svelte";
+  import SeriesChart from "@/ui/chart/SeriesChart.svelte";
   import Heading from "@/ui/content/Heading.svelte";
   import Link from "@/ui/content/Link.svelte";
   import MetaList from "@/ui/content/MetaList.svelte";
   import Text from "@/ui/content/Text.svelte";
   import Avatar from "@/ui/data/Avatar.svelte";
+  import DescriptionList from "@/ui/data/DescriptionList.svelte";
   import EmptyState from "@/ui/feedback/EmptyState.svelte";
   import Notice from "@/ui/feedback/Notice.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import type Pagination from "@/ui/navigation/Pagination.svelte";
   import PageHeader from "@/ui/patterns/PageHeader.svelte";
+  import RelatedLinks from "@/ui/patterns/RelatedLinks.svelte";
   import Section from "@/ui/patterns/Section.svelte";
-  import CreatorPage from "./CreatorPage.svelte";
+  import SplitLayout from "@/ui/patterns/SplitLayout.svelte";
+  import CreatorBuilds from "./CreatorBuilds.svelte";
+  import CreatorRecords from "./CreatorRecords.svelte";
   import { creatorRoute, type CreatorView } from "./creator-route";
-  import { creditedNameHref } from "./presentation";
+  import { creatorHref, creditedNameHref } from "./presentation";
 
   /**
-   * An account's profile: who they are, then the shared creator body. A hidden profile
+   * An account's profile: who they are, counts that jump to the sections, a sidebar of
+   * activity and collaborators, the records held, and one page of builds. A hidden profile
    * exposes nothing but its ID, so it renders only the notice saying so.
    *
    * Follow and moderation are POST forms answered by the page. `signInHref` is for anonymous
@@ -63,6 +72,41 @@
     ...(profile.pronouns == null ? [] : [profile.pronouns]),
     ...(profile.joined_at == null ? [] : [m.creatorJoined({ date: new Date(profile.joined_at) })]),
   ]);
+  const pastRecords = $derived(
+    Math.max((stats?.records_ever ?? 0) - (stats?.records_held.length ?? 0), 0),
+  );
+  // The chart summarizes every build, so later pages leave it out.
+  const firstPage = $derived(Number(url.searchParams.get("page") ?? "1") <= 1);
+  const years = $derived((stats?.builds_by_year ?? []).toSorted((a, b) => a.year - b.year));
+
+  // Every year from the first to the last, so a quiet year shows as a gap instead of vanishing.
+  const yearPoints = $derived.by(() => {
+    const counts = new Map(years.map(({ year, count }) => [year, count]));
+    const first = years.at(0)?.year ?? 0;
+    const span = (years.at(-1)?.year ?? first) - first + 1;
+    return Array.from({ length: years.length === 0 ? 0 : span }, (_, index) => ({
+      x: String(first + index),
+      y: counts.get(first + index) ?? 0,
+    }));
+  });
+
+  /** First and busiest years, and records ever held: what the counts above don't say. */
+  const activity = $derived.by(() => {
+    const records = { term: m.creatorRecordsEver(), value: String(stats?.records_ever ?? 0) };
+    const [first] = years;
+    if (first === undefined) return [records];
+    // The earliest year wins a tie, as the first to reach that count.
+    const busiest = years.reduce((best, year) => (year.count > best.count ? year : best));
+    return [
+      { term: m.creatorFirstYear(), value: String(first.year) },
+      {
+        term: m.creatorBusiestYear(),
+        value: m.creatorBusiestYearValue({ year: String(busiest.year), count: busiest.count }),
+      },
+      records,
+    ];
+  });
+  const collaborators = $derived(stats?.collaborators ?? []);
   const providerLabels = {
     discord: m.creatorIdentityDiscord,
     java: m.creatorIdentityJava,
@@ -183,23 +227,102 @@
   </Section>
 {/snippet}
 
+{#snippet sidebar()}
+  <Layout pattern="stack" gap="lg">
+    {#if hasAbout}{@render about()}{/if}
+    {#if years.length > 0 || (stats?.records_ever ?? 0) > 0}
+      <Section title={m.creatorActivity()} surface>
+        <DescriptionList size="sm" items={activity} />
+      </Section>
+    {/if}
+    {#if collaborators.length > 0}
+      <Section title={m.creatorCollaborators()} surface>
+        <Layout as="ul" pattern="stack" gap="sm">
+          {#each collaborators as person (person.account_id ?? person.name)}
+            <Layout as="li" pattern="cluster" gap="xs" wrap={false}>
+              <Avatar name={person.name} size="sm" />
+              <Layout pattern="stack" gap="none">
+                <Link href={creatorHref(person)} variant="standalone">{person.name}</Link>
+                <Text size="sm" tone="muted"
+                  >{m.creatorSharedBuilds({ count: person.shared_builds })}</Text
+                >
+              </Layout>
+            </Layout>
+          {/each}
+        </Layout>
+      </Section>
+    {/if}
+  </Layout>
+{/snippet}
+
+{#snippet chart()}
+  <SeriesChart
+    title={m.creatorBuildsPerYear()}
+    description={m.creatorBuildsPerYearDescription()}
+    kind="bar"
+    height="sm"
+    x={{ type: "band", label: m.creatorYear() }}
+    y={{
+      label: m.navBuilds(),
+      // Counts are whole; hide the axis's in-between ticks.
+      format: (count) => (Number.isInteger(count) ? String(count) : ""),
+    }}
+    series={[{ id: "builds", label: m.navBuilds(), tone: 1, points: yearPoints }]}
+    labels={{ showData: m.catalogueShowData() }}
+  />
+{/snippet}
+
 {#if profile.hidden || stats === null || builds === null || pagination === null}
   <Layout pattern="stack" gap="lg">
     <PageHeader title={m.creatorHidden()} {actions} />
     <EmptyState icon={EyeOff} size="page" title={m.creatorHiddenDetail()} />
   </Layout>
 {:else}
-  <CreatorPage
-    {url}
-    {name}
-    {stats}
-    {builds}
-    {view}
-    {pagination}
-    media={avatar}
-    meta={meta.length > 0 ? details : undefined}
-    {actions}
-    notice={moderation?.confirming === true ? confirmClear : undefined}
-    about={hasAbout ? about : undefined}
-  />
+  <Layout pattern="stack" gap="xl">
+    <Layout pattern="stack" gap="md">
+      <PageHeader
+        title={name}
+        media={avatar}
+        meta={meta.length > 0 ? details : undefined}
+        {actions}
+        notice={moderation?.confirming === true ? confirmClear : undefined}
+      />
+      <RelatedLinks
+        label={m.creatorRelated()}
+        items={[
+          {
+            label: m.creatorRelatedBuilds({ count: stats.build_count }),
+            count: String(stats.build_count),
+            href: "#builds",
+            icon: Blocks,
+          },
+          {
+            label: m.creatorRelatedRecords(),
+            count: String(stats.records_held.length),
+            href: "#records",
+            icon: Trophy,
+          },
+          {
+            label: m.creatorRelatedPast(),
+            count: String(pastRecords),
+            href: "#records-past",
+            icon: History,
+          },
+        ]}
+      />
+    </Layout>
+    <SplitLayout side="end" sidebarLabel={m.creatorDetails({ name })} {sidebar}>
+      <Layout pattern="stack" gap="xl">
+        <CreatorRecords {stats} />
+        <CreatorBuilds
+          {url}
+          {name}
+          {builds}
+          {view}
+          {pagination}
+          lead={firstPage && years.length > 1 ? chart : undefined}
+        />
+      </Layout>
+    </SplitLayout>
+  </Layout>
 {/if}

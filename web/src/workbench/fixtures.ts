@@ -522,6 +522,7 @@ export function creatorFixtures() {
       role: "creator",
       build: { id: build.id, catalogue_name: build.catalogue_name },
     })),
+    unattributed_builds: builds.length,
     viewer: null,
   };
   const newcomer: CreditedNameSummary = {
@@ -534,6 +535,7 @@ export function creatorFixtures() {
       collaborators: [],
     },
     unlinked_credits: [],
+    unattributed_builds: 0,
   };
   return {
     builds,
@@ -544,7 +546,7 @@ export function creatorFixtures() {
       ...name,
       viewer: { pending_credit_ids: name.unlinked_credits.map((c) => c.credit_id) },
     },
-    // Two people credited as CircuitSage, and one build nobody has claimed.
+    // Two people credited as CircuitSage, and one build no public profile owns.
     shared: {
       ...name,
       owners: [
@@ -562,6 +564,21 @@ export function creatorFixtures() {
         },
       ],
       unlinked_credits: name.unlinked_credits.slice(1, 2),
+      unattributed_builds: 1,
+    },
+    // One person owns every build credited as CircuitSage.
+    soleOwner: {
+      ...name,
+      owners: [
+        {
+          account_id: "00000000-0000-4000-8000-000000000001",
+          name: "Sage",
+          avatar_url: null,
+          build_count: builds.length,
+        },
+      ],
+      unlinked_credits: [],
+      unattributed_builds: 0,
     },
     newcomer,
   };

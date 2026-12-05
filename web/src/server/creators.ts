@@ -36,7 +36,7 @@ const creditPath = (name: string) => `/credits/${encodeURIComponent(name)}`;
 /** One page of builds, numbered, or a 404 for a page past the end. */
 async function buildPage(
   context: Context,
-  query: { account_id?: string[]; creator_name_id?: number[] },
+  query: { account_id?: string[]; creator_name_id?: number[]; unattributed?: boolean },
 ) {
   const address = readPageAddress(context.url.searchParams);
   const builds = await load(
@@ -148,7 +148,15 @@ export async function loadAccountPage(context: Context, id: string) {
   return { ...page, stats, ...listing, moderation };
 }
 
-export async function loadCreditPage(context: Context, name: string) {
+/**
+ * `owner` narrows the builds to one visible owner's public ID, or with `unattributed` to the
+ * credits no public profile owns. Any other owner is a 404.
+ */
+export async function loadCreditPage(
+  context: Context,
+  name: string,
+  filter: { owner: string | null; unattributed: boolean },
+) {
   const client = context.locals.api;
   const cookie = apiSessionCookie(context);
   const summary = await load(
@@ -172,7 +180,14 @@ export async function loadCreditPage(context: Context, name: string) {
     return context.redirect(localizePath(path), 303);
   }
 
-  const listing = await buildPage(context, { creator_name_id: [summary.id] });
+  const { owner, unattributed } = filter;
+  if (owner !== null && !summary.owners.some((candidate) => candidate.account_id === owner))
+    throw new ApiError(404);
+  const listing = await buildPage(context, {
+    creator_name_id: [summary.id],
+    ...(unattributed ? { unattributed } : {}),
+    ...(owner === null ? {} : { account_id: [owner] }),
+  });
   return {
     title: summary.name,
     canonicalPath: path,

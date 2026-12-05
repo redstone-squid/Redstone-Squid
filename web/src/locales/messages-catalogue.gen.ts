@@ -189,18 +189,18 @@ export function storyRecorddetailDescription(locale: Locale = getLocale()): stri
   }
 }
 
-/** A name nobody has claimed yet: its builds and records, then the checklist for claiming them. */
+/** The builds credited under a name, filtered by who owns them, and the request to be credited for them. */
 export function storyCreditednameDescription(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "A name nobody has claimed yet: its builds and records, then the checklist for claiming them.";
+      return "The builds credited under a name, filtered by who owns them, and the request to be credited for them.";
     case "zh-CN":
-      return "尚无人认领的署名：其作品与纪录，以及认领它们的清单。";
+      return "以某个署名发布的作品，可按归属者筛选，以及申请这些作品归属的流程。";
     case "en-XA":
       return (
         "[" +
-        "Å ñåɱé ñöƀöđý ĥåš çļåîɱéđ ýéţ: îţš ƀûîļđš åñđ ŕéçöŕđš, ţĥéñ ţĥé çĥéçķļîšţ ƒöŕ çļåîɱîñĝ ţĥéɱ." +
-        "·····································]"
+        "Ţĥé ƀûîļđš çŕéđîţéđ ûñđéŕ å ñåɱé, ƒîļţéŕéđ ƀý ŵĥö öŵñš ţĥéɱ, åñđ ţĥé ŕéǫûéšţ ţö ƀé çŕéđîţéđ ƒöŕ ţĥéɱ." +
+        "·········································]"
       );
   }
 }
@@ -457,15 +457,15 @@ export function storyBuildsAndRecords(locale: Locale = getLocale()): string {
   }
 }
 
-/** Claiming the name */
+/** Asking to be credited */
 export function storyClaimingName(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Claiming the name";
+      return "Asking to be credited";
     case "zh-CN":
-      return "认领署名";
+      return "申请署名归属";
     case "en-XA":
-      return "[" + "Çļåîɱîñĝ ţĥé ñåɱé" + "·······]";
+      return "[" + "Åšķîñĝ ţö ƀé çŕéđîţéđ" + "·········]";
   }
 }
 
@@ -481,15 +481,27 @@ export function storySharedName(locale: Locale = getLocale()): string {
   }
 }
 
-/** Claim awaiting review */
+/** One owner of every build */
+export function storySoleOwner(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "One owner of every build";
+    case "zh-CN":
+      return "一位归属者拥有全部作品";
+    case "en-XA":
+      return "[" + "Öñé öŵñéŕ öƒ éṽéŕý ƀûîļđ" + "··········]";
+  }
+}
+
+/** Request awaiting review */
 export function storyClaimPending(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Claim awaiting review";
+      return "Request awaiting review";
     case "zh-CN":
-      return "认领等待审核";
+      return "申请等待审核";
     case "en-XA":
-      return "[" + "Çļåîɱ åŵåîţîñĝ ŕéṽîéŵ" + "·········]";
+      return "[" + "Ŕéǫûéšţ åŵåîţîñĝ ŕéṽîéŵ" + "··········]";
   }
 }
 

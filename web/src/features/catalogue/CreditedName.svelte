@@ -13,51 +13,55 @@
   import FormActions from "@/ui/forms/FormActions.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import type Pagination from "@/ui/navigation/Pagination.svelte";
+  import SegmentedControl from "@/ui/navigation/SegmentedControl.svelte";
+  import PageHeader from "@/ui/patterns/PageHeader.svelte";
   import Section from "@/ui/patterns/Section.svelte";
-  import CreatorPage from "./CreatorPage.svelte";
-  import { creatorRoute, type CreatorView } from "./creator-route";
+  import CreatorBuilds from "./CreatorBuilds.svelte";
+  import CreatorRecords from "./CreatorRecords.svelte";
+  import { creatorRoute, UNATTRIBUTED, type CreatorView } from "./creator-route";
   import { creatorHref } from "./presentation";
 
   /**
-   * The builds credited under a name, and the creators who own those credits, if any. A name
-   * can belong to nobody yet, to one creator, or be shared. Names aren't followed, so there is
-   * no follow.
+   * The builds credited under a name and whose they are. A name is a label, not a person: it
+   * may belong to nobody, to one creator, or to several, so the page has no avatar or
+   * activity and its owners filter the builds instead (`owner`).
    *
-   * "Is this you?" stays while credits remain that nobody owns or the viewer has asked for.
-   * With `claiming`, a confirmation posts the claim for the whole name; anonymous visitors get
+   * Credits owned by hidden profiles count as having no public profile, so no filter groups
+   * the builds one hidden person owns. "Ask to be credited" stays while credits remain that
+   * nobody owns or the viewer has asked for; a moderator picks which of them are the
+   * viewer's. With `claiming`, a confirmation sends the request; anonymous visitors get
    * `signInHref` instead.
    */
   type Props = {
     url: URL;
     summary: CreditedNameSummary;
     builds: { items: PublicBuildSummary[] };
+    owner: string | null;
     view: CreatorView;
     pagination: Omit<ComponentProps<typeof Pagination>, "labels">;
     signInHref: string;
     claiming: boolean;
   };
-  let { url, summary, builds, view, pagination, signInHref, claiming }: Props = $props();
+  let { url, summary, builds, owner, view, pagination, signInHref, claiming }: Props = $props();
 
   const nav = $derived(creatorRoute.at(url));
   const pending = $derived(new Set(summary.viewer?.pending_credit_ids ?? []));
   const claimable = $derived(
     summary.unlinked_credits.filter((credit) => !pending.has(credit.credit_id)),
   );
-  const unownedBuilds = $derived(
-    new Set(summary.unlinked_credits.map((credit) => credit.build.id)).size,
+  const claimableBuilds = $derived(new Set(claimable.map((credit) => credit.build.id)).size);
+  const [soleOwner] = $derived(
+    summary.owners.length === 1 && summary.unattributed_builds === 0 ? summary.owners : [],
   );
+  const selected = $derived(summary.owners.find((candidate) => candidate.account_id === owner));
+  const ownerFilter = (value: string | null) => nav.update({ owner: value, page: null });
 </script>
-
-{#snippet avatar()}
-  <Avatar name={summary.name} size="lg" />
-{/snippet}
 
 {#snippet meta()}
   <MetaList
     items={[
-      summary.owners.length === 0 && unownedBuilds > 0
-        ? m.creditedNameUnclaimed()
-        : m.creditedNameKind(),
+      m.creditedNameKind(),
+      m.creditedNameBuilds({ count: summary.stats.build_count, name: summary.name }),
     ]}
   />
 {/snippet}
@@ -79,19 +83,83 @@
   </Notice>
 {/snippet}
 
-{#snippet intro()}
+{#snippet owners()}
+  {#if summary.owners.length === 0}
+    <Text tone="muted">{m.creditedNameNoOwner()}</Text>
+  {:else if soleOwner !== undefined}
+    <Layout pattern="cluster" gap="xs">
+      <Avatar src={soleOwner.avatar_url} name={soleOwner.name} size="sm" />
+      <Text
+        ><Link href={creatorHref(soleOwner)} variant="standalone">{soleOwner.name}</Link>
+        <span class="text-fg-muted">{m.creditedNameSoleOwner({ name: summary.name })}</span></Text
+      >
+    </Layout>
+  {:else}
+    <Layout pattern="stack" gap="sm">
+      <SegmentedControl
+        label={m.creditedNameFilter()}
+        items={[
+          {
+            label: m.creditedNameFilterOption({
+              label: m.creditedNameFilterAll(),
+              count: summary.stats.build_count,
+            }),
+            href: ownerFilter(null),
+            current: owner === null,
+          },
+          ...summary.owners.map((candidate) => ({
+            label: m.creditedNameFilterOption({
+              label: candidate.name,
+              count: candidate.build_count,
+            }),
+            href: ownerFilter(candidate.account_id),
+            current: owner === candidate.account_id,
+          })),
+          ...(summary.unattributed_builds > 0
+            ? [
+                {
+                  label: m.creditedNameFilterOption({
+                    label: m.creditedNameUnattributed(),
+                    count: summary.unattributed_builds,
+                  }),
+                  href: ownerFilter(UNATTRIBUTED),
+                  current: owner === UNATTRIBUTED,
+                },
+              ]
+            : []),
+        ]}
+      />
+      {#if selected !== undefined}
+        <Link href={creatorHref(selected)} variant="standalone"
+          >{m.creditedNameOwnerProfile({ name: selected.name })}</Link
+        >
+      {/if}
+    </Layout>
+  {/if}
+{/snippet}
+
+<Layout pattern="stack" gap="xl">
+  <PageHeader
+    title={summary.name}
+    {meta}
+    {actions}
+    notice={pending.size > 0 ? notice : undefined}
+  />
   {#if claiming && claimable.length > 0}
     <Section
       id="claim"
-      title={m.creatorClaimTitle({ name: summary.name })}
-      description={m.creatorClaimDescription({ name: summary.name })}
+      title={m.creditedNameRequestTitle({ name: summary.name })}
+      description={m.creditedNameRequestDescription({
+        name: summary.name,
+        count: claimableBuilds,
+      })}
       surface
     >
       <form method="post">
         <FormActions>
           {#snippet primary()}
             <Button type="submit" name="action" value="claim" variant="primary"
-              >{m.creatorClaimSubmit()}</Button
+              >{m.creditedNameRequestSubmit()}</Button
             >
           {/snippet}
           {#snippet secondary()}
@@ -103,40 +171,8 @@
       </form>
     </Section>
   {/if}
-  {#if summary.owners.length > 0}
-    <Section title={m.creditedNameOwners()} surface>
-      <Layout pattern="stack" gap="sm">
-        <Layout as="ul" pattern="stack" gap="sm">
-          {#each summary.owners as owner (owner.account_id)}
-            <Layout as="li" pattern="cluster" gap="xs" wrap={false}>
-              <Avatar src={owner.avatar_url} name={owner.name} size="sm" />
-              <Layout pattern="stack" gap="none">
-                <Link href={creatorHref(owner)} variant="standalone">{owner.name}</Link>
-                <Text size="sm" tone="muted"
-                  >{m.creditedNameOwnerBuilds({ count: owner.build_count })}</Text
-                >
-              </Layout>
-            </Layout>
-          {/each}
-        </Layout>
-        {#if unownedBuilds > 0}
-          <Text size="sm" tone="muted">{m.creditedNameUnowned({ count: unownedBuilds })}</Text>
-        {/if}
-      </Layout>
-    </Section>
+  {#if summary.stats.records_ever > 0}
+    <CreatorRecords stats={summary.stats} />
   {/if}
-{/snippet}
-
-<CreatorPage
-  {url}
-  name={summary.name}
-  stats={summary.stats}
-  {builds}
-  {view}
-  {pagination}
-  media={avatar}
-  {meta}
-  {actions}
-  notice={pending.size > 0 ? notice : undefined}
-  intro={(claiming && claimable.length > 0) || summary.owners.length > 0 ? intro : undefined}
-/>
+  <CreatorBuilds {url} name={summary.name} {builds} {view} {pagination} filters={owners} />
+</Layout>

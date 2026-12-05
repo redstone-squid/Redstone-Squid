@@ -66,7 +66,6 @@ build-holds-records = { $count ->
     [one] Holds a record
    *[other] Holds { NUMBER($count) } records
 }
-creator-claim-submit = Send claim
 creator-claims = Your credit claims
 creator-claims-empty = No credit claims yet.
 creator-claim-approved = Approved
@@ -1307,7 +1306,7 @@ story-featuredbuild-description = One build shown large with the numbers it is f
 story-recordcard-description = A record’s deciding numbers, with the build that set it underneath.
 story-recordlist-description = A page of record cards with its pagination, or the empty state.
 story-recorddetail-description = A whole record page in each layout it can take.
-story-creditedname-description = A name nobody has claimed yet: its builds and records, then the checklist for claiming them.
+story-creditedname-description = The builds credited under a name, filtered by who owns them, and the request to be credited for them.
 story-with-image = With image
 story-complete = Complete
 story-unknown-size-and-timing = Unknown size and timing
@@ -1329,9 +1328,10 @@ story-could-change = Could change
 story-retired = Retired
 story-no-holders = No holders
 story-builds-and-records = Builds and records
-story-claiming-name = Claiming the name
+story-claiming-name = Asking to be credited
 story-shared-name = Shared by two creators
-story-claim-pending = Claim awaiting review
+story-sole-owner = One owner of every build
+story-claim-pending = Request awaiting review
 story-new-creator = New creator
 story-submissionrecords-description = What a submission would do to the records, compared with the builds approved today.
 story-submission-overview = Overview
@@ -1511,9 +1511,26 @@ creator-shared-builds = { $count ->
    *[other] { $count } shared builds
 }
 credited-name-kind = Credited name
-credited-name-claim = Is this you?
+credited-name-claim = Ask to be credited
+credited-name-builds = { $count ->
+    [one] 1 build credited as { $name }
+   *[other] { NUMBER($count) } builds credited as { $name }
+}
+credited-name-no-owner = None of these builds are linked to a public profile.
+credited-name-sole-owner = is linked to every build credited as { $name }.
+credited-name-filter = Builds by owner
+credited-name-filter-all = All
+credited-name-filter-option = { $label } · { NUMBER($count) }
+credited-name-unattributed = No public profile
+credited-name-owner-profile = Open { $name }’s profile
+credited-name-request-title = Ask to be credited as { $name }?
+credited-name-request-description = { $count ->
+    [one] A moderator checks whether the unlinked build is yours. Once they approve, it shows on your profile. Builds credited as { $name } later aren’t included.
+   *[other] A moderator checks which of the { NUMBER($count) } unlinked builds are yours. Once they approve, those builds show on your profile. Builds credited as { $name } later aren’t included.
+}
+credited-name-request-submit = Send request
 credited-name-claim-cancel = Cancel
-credited-name-pending = Your claim to this name is awaiting review
+credited-name-pending = Your request to be credited is awaiting review
 credited-name-pending-detail = Once a moderator approves it, these builds show on your profile.
 creator-view = Builds view
 creator-view-cards = Cards
@@ -1521,8 +1538,6 @@ creator-view-table = Table
 creator-builds-per-year = Builds per year
 creator-builds-per-year-description = How many credited builds were submitted each year.
 creator-year = Year
-creator-claim-title = Claim { $name }?
-creator-claim-description = A moderator checks each claim. Once they approve it, builds credited to { $name } show on your profile. Builds credited to the name later aren’t included.
 record-since = Record since { DATETIME($date, dateStyle: "medium") }
 record-former = Former holder
 record-none-yet = None yet
@@ -1612,16 +1627,6 @@ story-inline-leading = Inline, first number leading
 story-icon-fallback = Thumbnail fallback
 submission-records-ties-description = It matches the record on every measure but was completed later, so the record stands.
 story-build-of-the-week = Build of the week
-credited-name-unclaimed = Unclaimed name
-credited-name-owners = Credited to
-credited-name-owner-builds = { $count ->
-    [one] 1 build
-   *[other] { $count } builds
-}
-credited-name-unowned = { $count ->
-    [one] 1 build isn’t claimed by anyone yet.
-   *[other] { $count } builds aren’t claimed by anyone yet.
-}
 
 records-across-openings = Across opening sizes
 records-region-count = { NUMBER($count) } opening regions

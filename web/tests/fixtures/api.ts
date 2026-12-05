@@ -724,6 +724,7 @@ async function routeRequest(request: Request): Promise<Response> {
           { account_id: profileId, name: "Space Builder", avatar_url: null, build_count: 1 },
         ],
         unlinked_credits: [],
+        unattributed_builds: 0,
         viewer,
       });
     // Shared: the fixture account owns one build under the name, and nobody owns the other.
@@ -742,6 +743,7 @@ async function routeRequest(request: Request): Promise<Response> {
             build: { id: builds[0].id, catalogue_name: builds[0].catalogue_name },
           },
         ],
+        unattributed_builds: 1,
         viewer,
       });
     if (name === "miki._,0826")
@@ -757,6 +759,7 @@ async function routeRequest(request: Request): Promise<Response> {
             build: { id: builds[0].id, catalogue_name: builds[0].catalogue_name },
           },
         ],
+        unattributed_builds: 1,
         viewer,
       });
     if (name === "circuitsage")
@@ -772,6 +775,7 @@ async function routeRequest(request: Request): Promise<Response> {
             build: { id: builds[1].id, catalogue_name: builds[1].catalogue_name },
           },
         ],
+        unattributed_builds: 1,
         viewer,
       });
   }
@@ -851,7 +855,13 @@ async function routeRequest(request: Request): Promise<Response> {
     url.searchParams.get("opening") === BAD_OPENING
   )
     return problem(request, 400, "INVALID_QUERY");
-  if (url.pathname === "/v1/builds" && url.searchParams.get("creator_name_id") === "13")
+  // Copper's build that no public profile owns.
+  if (
+    url.pathname === "/v1/builds" &&
+    (url.searchParams.get("creator_name_id") === "13" ||
+      (url.searchParams.get("creator_name_id") === "11" &&
+        url.searchParams.get("unattributed") === "true"))
+  )
     return json({ items: [builds[0]], total: 1, prev: null, next: null });
   if (
     url.pathname === "/v1/builds" &&

@@ -111,14 +111,18 @@ test.describe("credited names", () => {
     expect(literalEscape.status()).toBe(404);
   });
 
-  test("keeps a name's page when one creator owns all its credits", async ({ page }) => {
+  test("names the one creator who owns every credit", async ({ page }) => {
     await page.goto("/credits/Space%20Builder");
-    const owners = page.getByRole("region", { name: m.creditedNameOwners("en") });
-    await expect(owners.getByRole("link", { name: "Space Builder" })).toHaveAttribute(
+    const main = page.getByRole("main");
+    await expect(
+      main.getByText(m.creditedNameSoleOwner({ name: "Space Builder" }, "en")),
+    ).toBeVisible();
+    await expect(main.getByRole("link", { name: "Space Builder" }).first()).toHaveAttribute(
       "href",
       creator,
     );
-    await expect(page.getByRole("link", { name: m.creditedNameClaim("en") })).toHaveCount(0);
+    await expect(main.getByRole("navigation", { name: m.creditedNameFilter("en") })).toHaveCount(0);
+    await expect(main.getByRole("link", { name: m.creditedNameClaim("en") })).toHaveCount(0);
   });
 
   test("leaves creator pages to accounts", async ({ request }) => {
@@ -131,11 +135,11 @@ test.describe("credited names", () => {
     expect(response.headers().location).toBe("/credits/CircuitSage?view=table");
   });
 
-  test("marks an unclaimed name and asks anonymous visitors to sign in", async ({ page }) => {
+  test("says nobody owns a name and asks anonymous visitors to sign in", async ({ page }) => {
     await page.goto("/credits/CircuitSage");
     const main = page.getByRole("main");
     await expect(main.getByRole("heading", { level: 1, name: "CircuitSage" })).toBeVisible();
-    await expect(main.getByText(m.creditedNameUnclaimed("en"))).toBeVisible();
+    await expect(main.getByText(m.creditedNameNoOwner("en"))).toBeVisible();
     // Names are not followed; people are.
     await expect(main.getByRole("link", { name: m.creatorFollow("en") })).toHaveCount(0);
     await expect(main.getByRole("link", { name: m.creditedNameClaim("en") })).toHaveAttribute(
@@ -145,15 +149,45 @@ test.describe("credited names", () => {
     await expect(page).toPassAxe();
   });
 
-  test("lists the creators sharing a name", async ({ page }) => {
-    await page.goto("/credits/Copper");
-    const owners = page.getByRole("region", { name: m.creditedNameOwners("en") });
-    await expect(owners.getByRole("link", { name: "Space Builder" })).toHaveAttribute(
-      "href",
-      creator,
+  test("filters a shared name's builds by owner", async ({ page }) => {
+    await page.goto("/credits/Copper?page=1");
+    const owners = page.getByRole("navigation", { name: m.creditedNameFilter("en") });
+    const all = owners.getByRole("link", {
+      name: m.creditedNameFilterOption({ label: m.creditedNameFilterAll("en"), count: 2 }, "en"),
+    });
+    await expect(all).toHaveAttribute("aria-current", "true");
+
+    // Choosing an owner starts the list again and offers their profile.
+    await owners
+      .getByRole("link", {
+        name: m.creditedNameFilterOption({ label: "Space Builder", count: 1 }, "en"),
+      })
+      .click();
+    await expect(page).toHaveURL("/credits/Copper?owner=00000000-0000-4000-8000-000000000007");
+    await expect(
+      page.getByRole("link", { name: m.creditedNameOwnerProfile({ name: "Space Builder" }, "en") }),
+    ).toHaveAttribute("href", creator);
+
+    await owners
+      .getByRole("link", {
+        name: m.creditedNameFilterOption(
+          { label: m.creditedNameUnattributed("en"), count: 1 },
+          "en",
+        ),
+      })
+      .click();
+    await expect(page).toHaveURL("/credits/Copper?owner=none");
+    // Only the build nobody publicly owns is listed.
+    const builds = page.getByRole("region", { name: m.navBuilds("en") });
+    await expect(builds.locator('a[href="/builds/1"]').first()).toBeVisible();
+    await expect(builds.locator('a[href^="/builds/"]:not([href="/builds/1"])')).toHaveCount(0);
+  });
+
+  test("has no page for an owner the name doesn't have", async ({ request }) => {
+    const response = await request.get(
+      "/credits/Copper?owner=00000000-0000-4000-8000-000000000099",
     );
-    await expect(owners.getByText(m.creditedNameUnowned({ count: 1 }, "en"))).toBeVisible();
-    await expect(page.getByText(m.creditedNameUnclaimed("en"))).toHaveCount(0);
+    expect(response.status()).toBe(404);
   });
 });
 
@@ -161,21 +195,26 @@ test("asks a signed-in visitor to confirm the claim", async ({ context, page }) 
   await signInAs(context, "member");
   await page.goto("/credits/CircuitSage?claim=1");
   const claim = page.getByRole("region", {
-    name: m.creatorClaimTitle({ name: "CircuitSage" }, "en"),
+    name: m.creditedNameRequestTitle({ name: "CircuitSage" }, "en"),
   });
-  await expect(claim.getByRole("button", { name: m.creatorClaimSubmit("en") })).toBeVisible();
+  await expect(
+    claim.getByText(m.creditedNameRequestDescription({ name: "CircuitSage", count: 1 }, "en")),
+  ).toBeVisible();
+  await expect(
+    claim.getByRole("button", { name: m.creditedNameRequestSubmit("en") }),
+  ).toBeVisible();
 });
 
-test.describe("claiming a credited name with JavaScript disabled", () => {
+test.describe("asking to be credited with JavaScript disabled", () => {
   test.use({ javaScriptEnabled: false });
 
-  test("claims the whole name and shows the claim as pending", async ({ context, page }) => {
+  test("asks to be credited and shows the request as pending", async ({ context, page }) => {
     await signInAs(context, "member");
     await page.goto("/credits/CircuitSage");
     await page.getByRole("link", { name: m.creditedNameClaim("en") }).click();
     await expect(page).toHaveURL("/credits/CircuitSage?claim=1#claim");
 
-    await page.getByRole("button", { name: m.creatorClaimSubmit("en") }).click();
+    await page.getByRole("button", { name: m.creditedNameRequestSubmit("en") }).click();
     // The browser keeps the form's #claim through the redirect; the form itself is gone.
     await expect(page).toHaveURL(/\/credits\/CircuitSage(#claim)?$/);
     await expect(page.getByText(m.creditedNamePending("en"))).toBeVisible();

@@ -436,6 +436,7 @@
       url={new URL("https://squid.test/credits/CircuitSage")}
       {summary}
       builds={{ items: summary.stats.build_count === 0 ? [] : creator.builds }}
+      owner={null}
       view="cards"
       pagination={{}}
       signInHref="#creditedname"
@@ -453,6 +454,7 @@
   <Variant label={m.storyClaimingName()}>{@render creditedName(creator.signedIn, true)}</Variant>
   <Variant label={m.storyClaimPending()}>{@render creditedName(creator.pending)}</Variant>
   <Variant label={m.storySharedName()}>{@render creditedName(creator.shared)}</Variant>
+  <Variant label={m.storySoleOwner()}>{@render creditedName(creator.soleOwner)}</Variant>
   <Variant label={m.storyNewCreator()}>{@render creditedName(creator.newcomer)}</Variant>
 </Story>
 
