@@ -17,6 +17,8 @@ export const SPECULATION_RULES = JSON.stringify({
           ...Object.values(LOCALES).flatMap(({ prefix }) => [
             { not: { href_matches: `${prefix}/records` } },
             { not: { href_matches: `${prefix}/records/:edition(java|bedrock)` } },
+            // Opening a notification marks it read.
+            { not: { href_matches: `${prefix}/notifications/*` } },
           ]),
           { not: { selector_matches: "[rel~=nofollow], [download]" } },
         ],

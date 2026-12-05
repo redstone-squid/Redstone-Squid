@@ -350,18 +350,18 @@ export function storyNojsLinks(locale: Locale = getLocale()): string {
   }
 }
 
-/** A short explanation behind a button. Works without JavaScript. */
+/** A short explanation behind a button, or a panel such as recent notifications. Works without JavaScript. */
 export function storyPopoverDescription(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "A short explanation behind a button. Works without JavaScript.";
+      return "A short explanation behind a button, or a panel such as recent notifications. Works without JavaScript.";
     case "zh-CN":
-      return "藏在按钮后的简短说明，无需 JavaScript 即可使用。";
+      return "藏在按钮后的简短说明，或最近通知之类的面板，无需 JavaScript 即可使用。";
     case "en-XA":
       return (
         "[" +
-        "Å šĥöŕţ éẋþļåñåţîöñ ƀéĥîñđ å ƀûţţöñ. Ŵöŕķš ŵîţĥöûţ ĴåṽåŠçŕîþţ." +
-        "·························]"
+        "Å šĥöŕţ éẋþļåñåţîöñ ƀéĥîñđ å ƀûţţöñ, öŕ å þåñéļ šûçĥ åš ŕéçéñţ ñöţîƒîçåţîöñš. Ŵöŕķš ŵîţĥöûţ ĴåṽåŠçŕîþţ." +
+        "··········································]"
       );
   }
 }
@@ -539,6 +539,9 @@ export function storyShowOnlyBuildsThatMatch(locale: Locale = getLocale()): stri
 }
 
 export {
+  notificationsBadge,
+  notificationsBell,
+  story3DaysAgo,
   storyAModeratorChecksTheEvidenceBeforeTheRecord,
   storyActions,
   storyBedrock,
@@ -553,9 +556,11 @@ export {
   storyEdition,
   storyFastest,
   storyFilters,
+  storyIrisDoorWasApproved,
   storyJava,
   storyNewest,
   storyNoMatches,
+  storyNotifications,
   storyRevoke,
   storyRevokeDevice,
   storyRevokeLaptopCli,
@@ -566,5 +571,7 @@ export {
   storySortOrder,
   storyStaffWillReview,
   storyTitle,
+  storyUnread,
   storyVersion,
+  storyYourDoorCopperBoltNowHolds2Records,
 } from "./messages.gen";

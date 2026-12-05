@@ -4327,6 +4327,42 @@ export function storyNotifications(locale: Locale = getLocale()): string {
   }
 }
 
+/** Your door Copper Bolt now holds 2 records */
+export function storyYourDoorCopperBoltNowHolds2Records(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Your door Copper Bolt now holds 2 records";
+    case "zh-CN":
+      return "你的铜栓门现保持 2 项纪录";
+    case "en-XA":
+      return "[" + "Ýöûŕ đööŕ Çöþþéŕ Ɓöļţ ñöŵ ĥöļđš 2 ŕéçöŕđš" + "·················]";
+  }
+}
+
+/** Unread */
+export function storyUnread(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Unread";
+    case "zh-CN":
+      return "未读";
+    case "en-XA":
+      return "[" + "Ûñŕéåđ" + "···]";
+  }
+}
+
+/** Iris door was approved */
+export function storyIrisDoorWasApproved(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Iris door was approved";
+    case "zh-CN":
+      return "虹膜门已通过审核";
+    case "en-XA":
+      return "[" + "Îŕîš đööŕ ŵåš åþþŕöṽéđ" + "·········]";
+  }
+}
+
 /** Record holders */
 export function storyRecordHolders(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -13394,5 +13430,462 @@ export function storySharedReadOnly(locale: Locale = getLocale()): string {
       return "共享，只读";
     case "en-XA":
       return "[" + "Šĥåŕéđ, ŕéåđ-öñļý" + "·······]";
+  }
+}
+
+/** Notifications */
+export function notificationsTitle(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Notifications";
+    case "zh-CN":
+      return "通知";
+    case "en-XA":
+      return "[" + "Ñöţîƒîçåţîöñš" + "······]";
+  }
+}
+
+/** { $count -> [0] Notifications [one] Notifications, 1 unread *[other] Notifications, { NUMBER($count) } unread } */
+export function notificationsBell(args: { count: number }, locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return select(
+        locale,
+        args.count,
+        {
+          "0": "Notifications",
+          one: "Notifications, 1 unread",
+          other: "Notifications, " + formatNumber(locale, args.count) + " unread",
+        },
+        "other",
+      );
+    case "zh-CN":
+      return select(
+        locale,
+        args.count,
+        { "0": "通知", other: "通知，" + formatNumber(locale, args.count) + " 条未读" },
+        "other",
+      );
+    case "en-XA":
+      return (
+        "[" +
+        select(
+          locale,
+          args.count,
+          {
+            "0": "Ñöţîƒîçåţîöñš",
+            one: "Ñöţîƒîçåţîöñš, 1 ûñŕéåđ",
+            other: "Ñöţîƒîçåţîöñš, " + formatNumber(locale, args.count) + " ûñŕéåđ",
+          },
+          "other",
+        ) +
+        "·········]"
+      );
+  }
+}
+
+/** { NUMBER($count) } */
+export function notificationsBadge(args: { count: number }, locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return formatNumber(locale, args.count);
+    case "zh-CN":
+      return formatNumber(locale, args.count);
+    case "en-XA":
+      return "[" + formatNumber(locale, args.count) + "]";
+  }
+}
+
+/** { NUMBER($count) }+ */
+export function notificationsBadgeMore(
+  args: { count: number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return formatNumber(locale, args.count) + "+";
+    case "zh-CN":
+      return formatNumber(locale, args.count) + "+";
+    case "en-XA":
+      return "[" + formatNumber(locale, args.count) + "+" + "·]";
+  }
+}
+
+/** Recent notifications */
+export function notificationsRecent(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Recent notifications";
+    case "zh-CN":
+      return "最近的通知";
+    case "en-XA":
+      return "[" + "Ŕéçéñţ ñöţîƒîçåţîöñš" + "········]";
+  }
+}
+
+/** See all notifications */
+export function notificationsSeeAll(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "See all notifications";
+    case "zh-CN":
+      return "查看全部通知";
+    case "en-XA":
+      return "[" + "Šéé åļļ ñöţîƒîçåţîöñš" + "·········]";
+  }
+}
+
+/** You're all caught up. */
+export function notificationsEmpty(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "You're all caught up.";
+    case "zh-CN":
+      return "没有新通知。";
+    case "en-XA":
+      return "[" + "Ýöû'ŕé åļļ çåûĝĥţ ûþ." + "·········]";
+  }
+}
+
+/** No unread notifications. */
+export function notificationsEmptyUnread(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "No unread notifications.";
+    case "zh-CN":
+      return "没有未读通知。";
+    case "en-XA":
+      return "[" + "Ñö ûñŕéåđ ñöţîƒîçåţîöñš." + "··········]";
+  }
+}
+
+/** Show */
+export function notificationsFilter(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Show";
+    case "zh-CN":
+      return "显示";
+    case "en-XA":
+      return "[" + "Šĥöŵ" + "··]";
+  }
+}
+
+/** All */
+export function notificationsFilterAll(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "All";
+    case "zh-CN":
+      return "全部";
+    case "en-XA":
+      return "[" + "Åļļ" + "··]";
+  }
+}
+
+/** Unread */
+export function notificationsFilterUnread(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Unread";
+    case "zh-CN":
+      return "未读";
+    case "en-XA":
+      return "[" + "Ûñŕéåđ" + "···]";
+  }
+}
+
+/** Unread */
+export function notificationsUnread(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Unread";
+    case "zh-CN":
+      return "未读";
+    case "en-XA":
+      return "[" + "Ûñŕéåđ" + "···]";
+  }
+}
+
+/** Mark as read */
+export function notificationsMarkRead(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Mark as read";
+    case "zh-CN":
+      return "标为已读";
+    case "en-XA":
+      return "[" + "Ṁåŕķ åš ŕéåđ" + "·····]";
+  }
+}
+
+/** Mark as unread */
+export function notificationsMarkUnread(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Mark as unread";
+    case "zh-CN":
+      return "标为未读";
+    case "en-XA":
+      return "[" + "Ṁåŕķ åš ûñŕéåđ" + "······]";
+  }
+}
+
+/** Mark all as read */
+export function notificationsMarkAllRead(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Mark all as read";
+    case "zh-CN":
+      return "全部标为已读";
+    case "en-XA":
+      return "[" + "Ṁåŕķ åļļ åš ŕéåđ" + "·······]";
+  }
+}
+
+/** { DATETIME($date, dateStyle: "medium") } */
+export function notificationsReceived(
+  args: { date: Date | string },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return formatDateTime(locale, args.date, { dateStyle: "medium" });
+    case "zh-CN":
+      return formatDateTime(locale, args.date, { dateStyle: "medium" });
+    case "en-XA":
+      return "[" + formatDateTime(locale, args.date, { dateStyle: "medium" }) + "]";
+  }
+}
+
+/** { DATETIME($date, dateStyle: "long", timeStyle: "long") } */
+export function notificationsReceivedExact(
+  args: { date: Date | string },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return formatDateTime(locale, args.date, { dateStyle: "long", timeStyle: "long" });
+    case "zh-CN":
+      return formatDateTime(locale, args.date, { dateStyle: "long", timeStyle: "long" });
+    case "en-XA":
+      return (
+        "[" + formatDateTime(locale, args.date, { dateStyle: "long", timeStyle: "long" }) + "]"
+      );
+  }
+}
+
+/** Your inbox is off, so new notifications won't appear here. */
+export function notificationsInboxOff(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Your inbox is off, so new notifications won't appear here.";
+    case "zh-CN":
+      return "你的收件箱已关闭，新通知不会出现在这里。";
+    case "en-XA":
+      return (
+        "[" +
+        "Ýöûŕ îñƀöẋ îš öƒƒ, šö ñéŵ ñöţîƒîçåţîöñš ŵöñ'ţ åþþéåŕ ĥéŕé." +
+        "························]"
+      );
+  }
+}
+
+/** Turn on inbox */
+export function notificationsInboxTurnOn(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Turn on inbox";
+    case "zh-CN":
+      return "开启收件箱";
+    case "en-XA":
+      return "[" + "Ţûŕñ öñ îñƀöẋ" + "······]";
+  }
+}
+
+/** Your build was accepted */
+export function notificationsBuildConfirmed(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Your build was accepted";
+    case "zh-CN":
+      return "你的作品已通过";
+    case "en-XA":
+      return "[" + "Ýöûŕ ƀûîļđ ŵåš åççéþţéđ" + "··········]";
+  }
+}
+
+/** Your build was declined */
+export function notificationsBuildDenied(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Your build was declined";
+    case "zh-CN":
+      return "你的作品未通过";
+    case "en-XA":
+      return "[" + "Ýöûŕ ƀûîļđ ŵåš đéçļîñéđ" + "··········]";
+  }
+}
+
+/** { $author } posted a new build */
+export function notificationsCreatorBuild(
+  args: { author: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return formatValue(locale, args.author) + " posted a new build";
+    case "zh-CN":
+      return formatValue(locale, args.author) + " 发布了新作品";
+    case "en-XA":
+      return "[" + formatValue(locale, args.author) + " þöšţéđ å ñéŵ ƀûîļđ" + "········]";
+  }
+}
+
+/** A creator you follow posted a new build */
+export function notificationsCreatorBuildUnnamed(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "A creator you follow posted a new build";
+    case "zh-CN":
+      return "你关注的创作者发布了新作品";
+    case "en-XA":
+      return "[" + "Å çŕéåţöŕ ýöû ƒöļļöŵ þöšţéđ å ñéŵ ƀûîļđ" + "················]";
+  }
+}
+
+/** You were invited to edit { $draft } */
+export function notificationsDraftShared(
+  args: { draft: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "You were invited to edit " + formatValue(locale, args.draft);
+    case "zh-CN":
+      return "你受邀编辑 " + formatValue(locale, args.draft);
+    case "en-XA":
+      return "[" + "Ýöû ŵéŕé îñṽîţéđ ţö éđîţ " + formatValue(locale, args.draft) + "··········]";
+  }
+}
+
+/** You were invited to edit a draft */
+export function notificationsDraftSharedUntitled(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "You were invited to edit a draft";
+    case "zh-CN":
+      return "你受邀编辑一份草稿";
+    case "en-XA":
+      return "[" + "Ýöû ŵéŕé îñṽîţéđ ţö éđîţ å đŕåƒţ" + "·············]";
+  }
+}
+
+/** A build is waiting for review */
+export function notificationsStaffSubmission(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "A build is waiting for review";
+    case "zh-CN":
+      return "有作品等待审核";
+    case "en-XA":
+      return "[" + "Å ƀûîļđ îš ŵåîţîñĝ ƒöŕ ŕéṽîéŵ" + "············]";
+  }
+}
+
+/** { $count -> [one] New record *[other] { NUMBER($count) } new records } */
+export function notificationsRecordGained(
+  args: { count: number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return select(
+        locale,
+        args.count,
+        { one: "New record", other: formatNumber(locale, args.count) + " new records" },
+        "other",
+      );
+    case "zh-CN":
+      return select(
+        locale,
+        args.count,
+        { other: formatNumber(locale, args.count) + " 项新纪录" },
+        "other",
+      );
+    case "en-XA":
+      return (
+        "[" +
+        select(
+          locale,
+          args.count,
+          { one: "Ñéŵ ŕéçöŕđ", other: formatNumber(locale, args.count) + " ñéŵ ŕéçöŕđš" },
+          "other",
+        ) +
+        "·····]"
+      );
+  }
+}
+
+/** { $records }, held by { $build } */
+export function notificationsRecordGainedDetail(
+  args: { build: string | number; records: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return formatValue(locale, args.records) + ", held by " + formatValue(locale, args.build);
+    case "zh-CN":
+      return (
+        formatValue(locale, args.records) + "，由 " + formatValue(locale, args.build) + " 保持"
+      );
+    case "en-XA":
+      return (
+        "[" +
+        formatValue(locale, args.records) +
+        ", ĥéļđ ƀý " +
+        formatValue(locale, args.build) +
+        "····]"
+      );
+  }
+}
+
+/** { $count -> [one] A record you follow was retired *[other] { NUMBER($count) } records you follow were retired } */
+export function notificationsRecordRetired(
+  args: { count: number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return select(
+        locale,
+        args.count,
+        {
+          one: "A record you follow was retired",
+          other: formatNumber(locale, args.count) + " records you follow were retired",
+        },
+        "other",
+      );
+    case "zh-CN":
+      return select(
+        locale,
+        args.count,
+        { other: "你关注的 " + formatNumber(locale, args.count) + " 项纪录已退役" },
+        "other",
+      );
+    case "en-XA":
+      return (
+        "[" +
+        select(
+          locale,
+          args.count,
+          {
+            one: "Å ŕéçöŕđ ýöû ƒöļļöŵ ŵåš ŕéţîŕéđ",
+            other: formatNumber(locale, args.count) + " ŕéçöŕđš ýöû ƒöļļöŵ ŵéŕé ŕéţîŕéđ",
+          },
+          "other",
+        ) +
+        "·············]"
+      );
   }
 }

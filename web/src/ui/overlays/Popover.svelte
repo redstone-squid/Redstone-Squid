@@ -11,29 +11,35 @@
    * click closes it. Keep what it says nonessential; anything needed to act belongs inline.
    *
    * It renders only phrasing elements, so it can sit inside a `<legend>`, and `children` must
-   * be phrasing content too.
+   * be phrasing content too. `panel` renders block elements instead, in a wider panel, for
+   * content with headings and lists, such as recent notifications.
    */
   type Props = {
     trigger: OverlayTrigger;
     /** Which trigger edge the panel lines up with. */
     align?: "start" | "end";
+    panel?: boolean;
     children: Snippet;
   };
-  let { trigger, align = "start", children }: Props = $props();
+  let { trigger, align = "start", panel = false, children }: Props = $props();
   const id = $props.id();
 </script>
 
-<span class="inline-flex">
+<svelte:element this={panel ? "div" : "span"} class="inline-flex">
   <Button {...triggerButtonProps(trigger)} popovertarget={id}>{trigger.label}</Button>
   <!-- The panel follows its button, so reading order needs no aria-details. -->
-  <span
+  <svelte:element
+    this={panel ? "div" : "span"}
     {id}
     popover="auto"
     data-align={align}
     class={cn(
       floatingPanelClass,
-      "w-max max-w-[min(22rem,calc(100vw-2rem))] p-3 font-normal not-open:opacity-0",
+      "font-normal not-open:opacity-0",
+      panel
+        ? "max-h-[70dvh] w-[min(24rem,calc(100vw-2rem))] overflow-auto p-2"
+        : "w-max max-w-[min(22rem,calc(100vw-2rem))] p-3",
       align === "start" ? "dropdown-start" : "dropdown-end",
-    )}>{@render children()}</span
+    )}>{@render children()}</svelte:element
   >
-</span>
+</svelte:element>

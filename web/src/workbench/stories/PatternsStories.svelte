@@ -1,5 +1,6 @@
 <script lang="ts">
   import * as m from "@/locales/messages-patterns.gen";
+  import Bell from "@lucide/svelte/icons/bell";
   import Blocks from "@lucide/svelte/icons/blocks";
   import History from "@lucide/svelte/icons/history";
   import Pencil from "@lucide/svelte/icons/pencil";
@@ -210,6 +211,14 @@
 </Story>
 
 {#snippet navActions()}<Button size="sm" variant="primary">{m.navSubmit()}</Button>{/snippet}
+{#snippet navPinned()}<Button
+    variant="quiet"
+    size="compact"
+    iconOnly
+    icon={Bell}
+    label={m.notificationsBell({ count: 2 })}
+    badge={m.notificationsBadge({ count: 2 })}
+  />{/snippet}
 
 <Story name="NavBar" source="patterns/NavBar" description={m.storyNavbarDescription()}>
   {@const links = [
@@ -225,6 +234,7 @@
       home={{ label: m.siteName(), href: "#navbar", logo: "/favicon.svg" }}
       {links}
       actions={navActions}
+      pinned={navPinned}
     />
   </Variant>
   <Variant label={m.storyNarrow()}>
@@ -234,6 +244,8 @@
         menuLabel={m.navMenu()}
         home={{ label: m.siteName(), href: "#navbar", logo: "/favicon.svg" }}
         {links}
+        actions={navActions}
+        pinned={navPinned}
       />
     </div>
   </Variant>

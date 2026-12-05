@@ -14,6 +14,8 @@ export type OverlayTrigger = {
   icon?: LucideIcon;
   iconOnly?: boolean;
   disabled?: boolean;
+  /** A short count on the button's corner; `name` must say it too. */
+  badge?: string;
 };
 
 /** The `Button` props for a trigger. */

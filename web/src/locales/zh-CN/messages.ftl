@@ -813,7 +813,7 @@ story-checkbox-items = 复选项
 story-columns = 列
 story-nojs-links = nojs 链接
 story-sort-order = 排序方式
-story-popover-description = 藏在按钮后的简短说明，无需 JavaScript 即可使用。
+story-popover-description = 藏在按钮后的简短说明，或最近通知之类的面板，无需 JavaScript 即可使用。
 story-help = 帮助
 story-creator-help = 设计这个作品的人，即使提交者另有其人。
 story-about-creator = 关于作者
@@ -925,7 +925,7 @@ error-busy = 之前的请求仍在处理中。请稍后再试。
 error-rate-limited = 尝试次数过多。请稍候再试。
 error-consent = 请先接受最新条款再继续。
 error-unavailable = 此服务暂时不可用。请稍后再试。
-story-navbar-description = 站点页眉中的首页链接、栏目和操作。
+story-navbar-description = 站点页眉中的首页链接、栏目、操作，以及固定在末尾的状态。
 story-full-width = 全宽
 story-story-navigation = 示例导航
 story-narrow = 窄
@@ -1749,3 +1749,42 @@ story-shared-read-only = 共享，只读
 story-every-kind-of-draft = 需要处理、进行中，以及共享的编辑
 story-drafts = 草稿
 story-waiting-for-files = 等待文件
+
+## Notifications
+
+notifications-title = 通知
+notifications-bell = { $count ->
+    [0] 通知
+   *[other] 通知，{ NUMBER($count) } 条未读
+}
+notifications-badge = { NUMBER($count) }
+notifications-badge-more = { NUMBER($count) }+
+notifications-recent = 最近的通知
+notifications-see-all = 查看全部通知
+notifications-empty = 没有新通知。
+notifications-empty-unread = 没有未读通知。
+notifications-filter = 显示
+notifications-filter-all = 全部
+notifications-filter-unread = 未读
+notifications-unread = 未读
+notifications-mark-read = 标为已读
+notifications-mark-unread = 标为未读
+notifications-mark-all-read = 全部标为已读
+notifications-received = { DATETIME($date, dateStyle: "medium") }
+notifications-received-exact = { DATETIME($date, dateStyle: "long", timeStyle: "long") }
+notifications-inbox-off = 你的收件箱已关闭，新通知不会出现在这里。
+notifications-inbox-turn-on = 开启收件箱
+notifications-build-confirmed = 你的作品已通过
+notifications-build-denied = 你的作品未通过
+notifications-creator-build = { $author } 发布了新作品
+notifications-creator-build-unnamed = 你关注的创作者发布了新作品
+notifications-draft-shared = 你受邀编辑 { $draft }
+notifications-draft-shared-untitled = 你受邀编辑一份草稿
+notifications-staff-submission = 有作品等待审核
+notifications-record-gained = { $count ->
+   *[other] { NUMBER($count) } 项新纪录
+}
+notifications-record-gained-detail = { $records }，由 { $build } 保持
+notifications-record-retired = { $count ->
+   *[other] 你关注的 { NUMBER($count) } 项纪录已退役
+}

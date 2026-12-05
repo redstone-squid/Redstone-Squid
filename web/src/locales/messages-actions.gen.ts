@@ -139,6 +139,8 @@ export function storyButtonBrand(locale: Locale = getLocale()): string {
 
 export {
   buildOriginalMessage,
+  notificationsBadge,
+  notificationsBell,
   storyCancel,
   storyCopied,
   storyCopyFailed,

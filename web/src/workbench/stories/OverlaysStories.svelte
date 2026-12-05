@@ -1,6 +1,7 @@
 <script lang="ts">
   import * as m from "@/locales/messages-overlays.gen";
   import ArrowDownUp from "@lucide/svelte/icons/arrow-down-up";
+  import Bell from "@lucide/svelte/icons/bell";
   import Columns3 from "@lucide/svelte/icons/columns-3";
   import Copy from "@lucide/svelte/icons/copy";
   import Ellipsis from "@lucide/svelte/icons/ellipsis";
@@ -16,6 +17,8 @@
   import Menu from "@/ui/overlays/Menu.svelte";
   import Picker from "@/ui/overlays/Picker.svelte";
   import Popover from "@/ui/overlays/Popover.svelte";
+  import List from "@/ui/data/List.svelte";
+  import ListItem from "@/ui/data/ListItem.svelte";
   import Sheet from "@/ui/overlays/Sheet.svelte";
   import Tooltip from "@/ui/overlays/Tooltip.svelte";
   import DraftDialog from "@/workbench/DraftDialog.svelte";
@@ -272,6 +275,34 @@
         >
       </Variant>
     {/each}
+    <Variant label={m.storyNotifications()}>
+      <Popover
+        panel
+        align="end"
+        trigger={{
+          label: m.storyNotifications(),
+          name: m.notificationsBell({ count: 1 }),
+          icon: Bell,
+          iconOnly: true,
+          variant: "quiet",
+          size: "compact",
+          badge: m.notificationsBadge({ count: 1 }),
+        }}
+      >
+        <List label={m.storyNotifications()} surface={false}>
+          <ListItem
+            title={m.storyYourDoorCopperBoltNowHolds2Records()}
+            href="#popover"
+            unread
+            unreadLabel={m.storyUnread()}
+            density="compact"
+          >
+            {#snippet meta()}<time datetime="2026-01-12">{m.story3DaysAgo()}</time>{/snippet}
+          </ListItem>
+          <ListItem title={m.storyIrisDoorWasApproved()} href="#popover" density="compact" />
+        </List>
+      </Popover>
+    </Variant>
   </div>
 </Story>
 

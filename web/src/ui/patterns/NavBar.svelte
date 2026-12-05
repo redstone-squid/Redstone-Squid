@@ -7,24 +7,37 @@
 
   /**
    * The body of a site header: the `home` link with the site's logo, the primary `links`, and `actions` such as
-   * the language menu and the user menu. `current` marks the page's section.
+   * the language menu and the user menu. `current` marks the page's section. `pinned` sits at
+   * the end of the bar at every width, for status the visitor should see at a glance, such as
+   * a notification bell.
    *
    * When the bar is too narrow for the links (measured on the bar, not the window), they
    * collapse behind a button named `menuLabel`. The list is a native popover in that layout
    * and plain inline links otherwise, so it is one navigation landmark that works without
-   * JavaScript; links stay in the Tab order, with no menu roles or arrow keys.
+   * JavaScript; links stay in the Tab order, with no menu roles or arrow keys. On the
+   * narrowest bars the button shows only its icon.
    */
   type Props = {
     home: { label: string; href: string; logo?: string };
     links: { label: string; href: string; current?: boolean }[];
     children?: Snippet;
     actions?: Snippet;
+    pinned?: Snippet;
     /** Names the navigation landmark. */
     label: string;
     menuLabel: string;
     class?: string;
   };
-  let { home, links, children, actions, label, menuLabel, class: className }: Props = $props();
+  let {
+    home,
+    links,
+    children,
+    actions,
+    pinned,
+    label,
+    menuLabel,
+    class: className,
+  }: Props = $props();
   const id = $props.id();
 </script>
 
@@ -42,13 +55,13 @@
           alt=""
         />{/if}{home.label}
     </a>
-    <nav aria-label={label} class="min-w-0 @4xl:flex-1 print:hidden">
+    <nav aria-label={label} class="ms-auto min-w-0 @4xl:flex-1 print:hidden">
       <Button
         variant="quiet"
         class="@4xl:hidden"
         icon={MenuIcon}
         popovertarget={`${id}-links`}
-        aria-controls={`${id}-links`}>{menuLabel}</Button
+        aria-controls={`${id}-links`}><span class="@max-sm:sr-only">{menuLabel}</span></Button
       >
       <!-- Follows its button directly, so browsers add no implicit aria-details. -->
       <div
@@ -84,5 +97,8 @@
         {/if}
       </div>
     </nav>
+    {#if pinned}<div class="flex shrink-0 items-center gap-1.5 print:hidden">
+        {@render pinned()}
+      </div>{/if}
   </div>
 </div>

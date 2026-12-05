@@ -1,6 +1,7 @@
 <script lang="ts">
   import * as m from "@/locales/messages-actions.gen";
   import ArrowUpRight from "@lucide/svelte/icons/arrow-up-right";
+  import Bell from "@lucide/svelte/icons/bell";
   import Download from "@lucide/svelte/icons/download";
   import Plus from "@lucide/svelte/icons/plus";
   import Trash from "@lucide/svelte/icons/trash-2";
@@ -24,6 +25,14 @@
         <Button variant="quiet" {size}>{m.storyCancel()}</Button>
         <Button variant="danger" {size} icon={Trash}>{m.storyRevoke()}</Button>
         <Button {size} iconOnly icon={Plus} label={m.storyAdd()} />
+        <Button
+          {size}
+          variant="quiet"
+          iconOnly
+          icon={Bell}
+          label={m.notificationsBell({ count: 3 })}
+          badge={m.notificationsBadge({ count: 3 })}
+        />
       </div>
     </Variant>
   {/each}

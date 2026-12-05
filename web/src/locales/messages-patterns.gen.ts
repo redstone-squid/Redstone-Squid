@@ -66,15 +66,19 @@ export function storySeamlessDoor(locale: Locale = getLocale()): string {
   }
 }
 
-/** The site header's home link, sections, and actions. */
+/** The site header's home link, sections, actions, and the status pinned to its end. */
 export function storyNavbarDescription(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "The site header's home link, sections, and actions.";
+      return "The site header's home link, sections, actions, and the status pinned to its end.";
     case "zh-CN":
-      return "站点页眉中的首页链接、栏目和操作。";
+      return "站点页眉中的首页链接、栏目、操作，以及固定在末尾的状态。";
     case "en-XA":
-      return "[" + "Ţĥé šîţé ĥéåđéŕ'š ĥöɱé ļîñķ, šéçţîöñš, åñđ åçţîöñš." + "·····················]";
+      return (
+        "[" +
+        "Ţĥé šîţé ĥéåđéŕ'š ĥöɱé ļîñķ, šéçţîöñš, åçţîöñš, åñđ ţĥé šţåţûš þîññéđ ţö îţš éñđ." +
+        "·································]"
+      );
   }
 }
 
@@ -1792,6 +1796,8 @@ export {
   navRecords,
   navSearch,
   navSubmit,
+  notificationsBadge,
+  notificationsBell,
   siteName,
   story312Builds,
   storyAFastFlush55Door,

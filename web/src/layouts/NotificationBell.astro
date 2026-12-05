@@ -1,0 +1,38 @@
+---
+import Bell from "@lucide/svelte/icons/bell";
+import NotificationPanel from "@/features/notifications/NotificationPanel.svelte";
+import { unreadBadge } from "@/features/notifications/presentation";
+import { localizePath } from "@/locales/locale";
+import * as m from "@/locales/messages.gen";
+import Popover from "@/ui/overlays/Popover.svelte";
+
+/**
+ * The header's notification bell, for signed-in visitors. The unread count comes from the
+ * session, so pages make no extra API call. The panel is a native popover that leads to the
+ * inbox; `notification-bell.ts` loads the newest notifications into it each time it opens.
+ */
+const { session, requestedPath } = Astro.locals;
+const unread = session?.counts.unread_notifications ?? 0;
+---
+
+{session?.user && (
+  <Popover
+    panel
+    align="end"
+    trigger={{
+      label: m.notificationsTitle(),
+      name: m.notificationsBell({ count: unread }),
+      icon: Bell,
+      iconOnly: true,
+      variant: "quiet",
+      size: "compact",
+      badge: unreadBadge(unread),
+    }}
+  >
+    <div data-swap="notification-panel" data-src={localizePath("/notifications/recent")}>
+      <NotificationPanel items={null} {unread} returnTo={requestedPath} />
+    </div>
+  </Popover>
+)}
+
+<script src="./notification-bell.ts"></script>

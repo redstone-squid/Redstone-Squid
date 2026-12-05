@@ -4,6 +4,7 @@ import Logo from "@/ui/favicon.svg";
 import ArrowUpRight from "@lucide/svelte/icons/arrow-up-right";
 import type { ComponentProps } from "astro/types";
 import AccountMenu from "./AccountMenu.astro";
+import NotificationBell from "./NotificationBell.astro";
 import { SETTINGS_SECTIONS, settingsHref } from "@/features/settings/sections";
 import { recordsEntry } from "@/features/catalogue/records-route";
 import LanguageSelector from "./LanguageSelector.astro";
@@ -86,6 +87,9 @@ const palette = {
               {m.navSubmit()}
             </Button>
             <AccountMenu />
+          </Fragment>
+          <Fragment slot="pinned">
+            <NotificationBell />
           </Fragment>
         </NavBar>
       </Container>

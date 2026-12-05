@@ -835,7 +835,7 @@ story-checkbox-items = checkbox items
 story-columns = Columns
 story-nojs-links = nojs links
 story-sort-order = Sort order
-story-popover-description = A short explanation behind a button. Works without JavaScript.
+story-popover-description = A short explanation behind a button, or a panel such as recent notifications. Works without JavaScript.
 story-help = Help
 story-creator-help = Whoever designed the build, even if someone else submitted it.
 story-about-creator = About creator
@@ -947,7 +947,7 @@ error-busy = An earlier request for this is still running. Try again in a moment
 error-rate-limited = Too many attempts. Wait a moment and try again.
 error-consent = Accept the current terms to continue.
 error-unavailable = This service is temporarily unavailable. Try again shortly.
-story-navbar-description = The site header's home link, sections, and actions.
+story-navbar-description = The site header's home link, sections, actions, and the status pinned to its end.
 story-full-width = full width
 story-story-navigation = Story navigation
 story-narrow = narrow
@@ -1823,3 +1823,45 @@ story-shared-read-only = Shared, read-only
 story-every-kind-of-draft = Needs attention, in progress, and a shared edit
 story-drafts = Drafts
 story-waiting-for-files = Waiting for files
+
+## Notifications
+
+notifications-title = Notifications
+notifications-bell = { $count ->
+    [0] Notifications
+    [one] Notifications, 1 unread
+   *[other] Notifications, { NUMBER($count) } unread
+}
+notifications-badge = { NUMBER($count) }
+notifications-badge-more = { NUMBER($count) }+
+notifications-recent = Recent notifications
+notifications-see-all = See all notifications
+notifications-empty = You're all caught up.
+notifications-empty-unread = No unread notifications.
+notifications-filter = Show
+notifications-filter-all = All
+notifications-filter-unread = Unread
+notifications-unread = Unread
+notifications-mark-read = Mark as read
+notifications-mark-unread = Mark as unread
+notifications-mark-all-read = Mark all as read
+notifications-received = { DATETIME($date, dateStyle: "medium") }
+notifications-received-exact = { DATETIME($date, dateStyle: "long", timeStyle: "long") }
+notifications-inbox-off = Your inbox is off, so new notifications won't appear here.
+notifications-inbox-turn-on = Turn on inbox
+notifications-build-confirmed = Your build was accepted
+notifications-build-denied = Your build was declined
+notifications-creator-build = { $author } posted a new build
+notifications-creator-build-unnamed = A creator you follow posted a new build
+notifications-draft-shared = You were invited to edit { $draft }
+notifications-draft-shared-untitled = You were invited to edit a draft
+notifications-staff-submission = A build is waiting for review
+notifications-record-gained = { $count ->
+    [one] New record
+   *[other] { NUMBER($count) } new records
+}
+notifications-record-gained-detail = { $records }, held by { $build }
+notifications-record-retired = { $count ->
+    [one] A record you follow was retired
+   *[other] { NUMBER($count) } records you follow were retired
+}

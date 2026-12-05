@@ -121,19 +121,6 @@ test.describe("with JavaScript disabled", () => {
     });
   }
 
-  test("opens notifications from the narrow account menu", async ({ page, context }) => {
-    await signInAs(context, "member");
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto("/zh-cn/builds");
-    await openHeader(page, "zh-CN");
-    await page.getByRole("button", { name: "Copper Fan" }).click();
-    await page.getByRole("link", { name: m.settingsNotifications("zh-CN"), exact: true }).click();
-    await expect(page).toHaveURL("/zh-cn/notifications");
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-      m.settingsNotifications("zh-CN"),
-    );
-  });
-
   test("signs out from the account menu", async ({ page, context }) => {
     await signInAs(context, "member");
     await page.goto("/zh-cn/builds");

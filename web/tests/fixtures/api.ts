@@ -10,6 +10,7 @@ import type {
   CompatibilityReportResult,
   CreditClaimReview,
   DraftSummaryResponse,
+  InboxNotificationDetail,
   QueueLinks,
   RecalculationProposalResponse,
   ReviewItem,
@@ -631,6 +632,56 @@ const titleBaselines = new Map<string, number | null>();
 const claimed = new Set<string>();
 /** Each session's subscription to the fixture creator. */
 const creatorFollows = new Map<string, number>();
+/** Each session's read notifications, by ID, and whether it turned its inbox on. */
+const notificationsRead = new Map<string, Set<number>>();
+const inboxTurnedOn = new Set<string>();
+
+/**
+ * The member's inbox, newest first: Copper Bolt's new record, unread, and its acceptance,
+ * read. The stale session's inbox is off and empty.
+ */
+function inbox(request: Request): InboxNotificationDetail[] {
+  const user = cookie(request, "__Host-squid_session") ?? "";
+  if (!user.startsWith("member:")) return [];
+  const read = notificationsRead.get(user) ?? new Set([1]);
+  const build = {
+    id: 1,
+    catalogue_name: fixtureName("Copper Bolt 5×5"),
+    status: "approved" as const,
+    author_name: null,
+  };
+  const items: InboxNotificationDetail[] = [
+    {
+      id: 2,
+      revision: 1,
+      created_at: "2026-11-20T12:00:00Z",
+      read_at: null,
+      href: "/builds/1",
+      payload: {
+        kind: "record_gained",
+        build,
+        records: [
+          {
+            id: 7,
+            catalogue_name: fixtureName("Smallest 5×5 Piston Door"),
+            historical_label: null,
+          },
+        ],
+      },
+    },
+    {
+      id: 1,
+      revision: 1,
+      created_at: "2026-11-18T09:30:00Z",
+      read_at: null,
+      href: "/builds/1",
+      payload: { kind: "build_confirmed", build },
+    },
+  ];
+  return items.map((item) =>
+    read.has(item.id) ? { ...item, read_at: "2026-11-21T00:00:00Z" } : item,
+  );
+}
 
 function session(request: Request): SessionSnapshot {
   // Tests may use distinct sessions for the same role so their saved preferences stay isolated.
@@ -657,7 +708,12 @@ function session(request: Request): SessionSnapshot {
             "account.claim.reject",
           ]
         : [],
-    counts: { unread_notifications: 0, drafts: 0, drafts_needing_attention: 0, review_queue: null },
+    counts: {
+      unread_notifications: inbox(request).filter((item) => item.read_at === null).length,
+      drafts: 0,
+      drafts_needing_attention: 0,
+      review_queue: null,
+    },
     signed_in_at: display === null ? null : new Date().toISOString(),
   };
 }
@@ -831,6 +887,48 @@ async function routeRequest(request: Request): Promise<Response> {
         },
       ],
     });
+  if (url.pathname.startsWith("/v1/accounts/me/notifications/inbox")) {
+    const user = cookie(request, "__Host-squid_session");
+    if (user === undefined || session(request).user === null)
+      return problem(request, 401, "AUTHENTICATION_REQUIRED");
+    const items = inbox(request);
+    if (request.method === "GET") {
+      const unreadOnly = url.searchParams.get("unread_only") === "true";
+      const listed = items.filter((item) => !unreadOnly || item.read_at === null);
+      const size = Number(url.searchParams.get("page_size") ?? 20);
+      return json({
+        items: listed.slice(0, size),
+        total: listed.length,
+        next: null,
+        prev: null,
+        unread_count: items.filter((item) => item.read_at === null).length,
+      });
+    }
+    if (!csrfMatches(request)) return problem(request, 403, "FORBIDDEN");
+    const read = new Set(notificationsRead.get(user) ?? [1]);
+    const [, id, action] = /\/inbox\/(?:(\d+)\/)?(read|unread|read-all)$/.exec(url.pathname) ?? [];
+    if (action === "read-all") {
+      const through = Number(url.searchParams.get("through_id") ?? Infinity);
+      for (const item of items) if (item.id <= through) read.add(item.id);
+    } else if (action === "read") read.add(Number(id));
+    else if (action === "unread") read.delete(Number(id));
+    else return problem(request, 404, "NOT_FOUND");
+    notificationsRead.set(user, read);
+    return new Response(null, { status: 204 });
+  }
+  if (url.pathname === "/v1/accounts/me/notifications/preferences") {
+    const user = cookie(request, "__Host-squid_session") ?? "";
+    if (request.method === "PATCH") {
+      if (!csrfMatches(request)) return problem(request, 403, "FORBIDDEN");
+      inboxTurnedOn.add(user);
+    }
+    return json({
+      revision: 1,
+      web_enabled: !user.startsWith("stale:") || inboxTurnedOn.has(user),
+      dm_enabled: false,
+      dm_suspended: false,
+    });
+  }
   if (url.pathname === "/v1/accounts/me/notifications/subscriptions" && request.method === "POST") {
     const user = cookie(request, "__Host-squid_session");
     if (user === undefined || session(request).user === null)

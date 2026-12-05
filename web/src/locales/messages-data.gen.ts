@@ -204,30 +204,6 @@ export function storyExpansionParameters(locale: Locale = getLocale()): string {
   }
 }
 
-/** Your door Copper Bolt now holds 2 records */
-export function storyYourDoorCopperBoltNowHolds2Records(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Your door Copper Bolt now holds 2 records";
-    case "zh-CN":
-      return "你的铜栓门现保持 2 项纪录";
-    case "en-XA":
-      return "[" + "Ýöûŕ đööŕ Çöþþéŕ Ɓöļţ ñöŵ ĥöļđš 2 ŕéçöŕđš" + "·················]";
-  }
-}
-
-/** Unread */
-export function storyUnread(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Unread";
-    case "zh-CN":
-      return "未读";
-    case "en-XA":
-      return "[" + "Ûñŕéåđ" + "···]";
-  }
-}
-
 /** Laptop CLI */
 export function storyLaptopCli(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -249,18 +225,6 @@ export function storyLastUsedYesterday(locale: Locale = getLocale()): string {
       return "上次使用于昨天";
     case "en-XA":
       return "[" + "Ļåšţ ûšéđ ýéšţéŕđåý" + "········]";
-  }
-}
-
-/** Iris door was approved */
-export function storyIrisDoorWasApproved(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Iris door was approved";
-    case "zh-CN":
-      return "虹膜门已通过审核";
-    case "en-XA":
-      return "[" + "Îŕîš đööŕ ŵåš åþþŕöṽéđ" + "·········]";
   }
 }
 
@@ -785,6 +749,7 @@ export {
   storyFastest,
   storyFlushPistonDoor,
   storyIrisDoor,
+  storyIrisDoorWasApproved,
   storyMeasuredWithATickCounterOnJava1,
   storyNoPreview,
   storyNotifications,
@@ -794,8 +759,10 @@ export {
   storyRemoved,
   storyRevoke,
   storySeamless33FlushDoor,
+  storyUnread,
   storyVersion,
   storyVideo,
   storyVolume,
   storyWidth,
+  storyYourDoorCopperBoltNowHolds2Records,
 } from "./messages.gen";

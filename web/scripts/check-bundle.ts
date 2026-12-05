@@ -18,7 +18,7 @@ const catalogueWorkbenchBudget = { initialKiB: 256, completeKiB: 320 };
 const budgets: EntryBudget[] = [
   {
     // Loads on every page, so it must stay tiny: the document head, the command palette shortcut,
-    // thumbnail previews and the footer appearance switch.
+    // thumbnail previews, the notification bell's loader and the footer appearance switch.
     entries: [
       "src/layouts/DocumentHead.astro?astro&type=script&index=0&lang.ts",
       "src/layouts/DocumentHead.astro?astro&type=script&index=1&lang.ts",
@@ -27,11 +27,12 @@ const budgets: EntryBudget[] = [
       "src/layouts/AppearanceSwitch.astro?astro&type=script&index=0&lang.ts",
       "src/layouts/CatalogueLayout.astro?astro&type=script&index=0&lang.ts",
       "src/layouts/CatalogueLayout.astro?astro&type=script&index=1&lang.ts",
+      "src/layouts/NotificationBell.astro?astro&type=script&index=0&lang.ts",
     ],
     label: "Shared page scripts",
     // Most of this is the command palette shortcut and Vite's helper for loading the palette on demand.
-    initialKiB: 2.5,
-    completeKiB: 2.5,
+    initialKiB: 3,
+    completeKiB: 3,
     renderer: false,
   },
   // Each workbench page hydrates its group's stories as one island.
