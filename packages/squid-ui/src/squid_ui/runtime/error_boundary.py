@@ -5,9 +5,11 @@ from collections.abc import Callable
 from typing import Any, override
 
 from squid_reactivity import state
+from squid_reactivity.resources import Ready
 from squid_ui.authoring.document import DocumentLike
 from squid_ui.interactions import ActionEvent
 from squid_ui.runtime.definition import AnyComponent, Component
+from squid_ui.runtime.suspense import Suspense
 from squid_ui.target_types import RenderTarget
 
 _logger = logging.getLogger(__name__)
@@ -49,10 +51,16 @@ class ErrorBoundary[RenderTargetT: RenderTarget = RenderTarget, ContextT = objec
 
     @staticmethod
     def enclosing(component: AnyComponent) -> ErrorBoundary[Any, Any] | None:
-        """The nearest boundary above a placed component that is still showing its child."""
+        """The nearest boundary above a placed component that is still showing its child.
+
+        Returns None below a Suspense that is still loading: its failed load is raised where
+        the child would be, which reaches the boundaries above it.
+        """
         parent = component._parent
         while parent is not None:
             if isinstance(parent, ErrorBoundary) and parent.error is None:
                 return parent
+            if isinstance(parent, Suspense) and not isinstance(parent.loaded.status, Ready):
+                return None
             parent = parent._parent
         return None

@@ -495,6 +495,10 @@ async def _settle_loads(root: AnyComponent, context: dict[ContextKey[Any], objec
     """Run a subtree's ``on_load`` hooks and atomic resources until it can render."""
     preparation = ComponentPreparation()
     for _ in range(_MAX_SETTLE_PASSES):
+        # Deferral only applies below the root, so the root's own load runs here.
+        if needs_load(root):
+            await preparation.prepare({"$": root})
+            continue
         tree = render_component_tree(root, context=context, defer=needs_load)
         if tree.deferred:
             await preparation.prepare(tree.deferred_paths)

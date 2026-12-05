@@ -29,6 +29,9 @@ class Slow(sl.Component[ComponentsV2Target]):
 
     @override
     def render(self) -> sl.LayoutNode:
+        if self.text != "loaded":
+            message = "rendered before its load finished"
+            raise AssertionError(message)
         return sl.paragraph(self.text)
 
 
@@ -98,10 +101,12 @@ async def test_a_suspended_load_failure_reaches_the_enclosing_error_boundary() -
     def failed(boundary: sl.ErrorBoundary[Any, Any]) -> sl.LayoutNode:
         return sl.paragraph(f"failed: {boundary.error}")
 
-    _, sent, message = await send(Page(sl.ErrorBoundary(suspended(Slow(fail=True)), failed)))
+    child = Slow(fail=True)
+    _, sent, message = await send(Page(sl.ErrorBoundary(suspended(child), failed)))
 
     assert sent == [["header", "loading"]]
     assert edited(message)[-1] == ["header", "failed: load failed"]
+    assert child.loads == 1
 
 
 async def test_a_blocking_load_failure_below_a_boundary_still_delivers_the_message() -> None:
