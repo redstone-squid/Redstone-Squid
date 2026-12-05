@@ -896,7 +896,7 @@ artifacts-artifactstore-requires-object = S3ArtifactStore requires an S3 object-
 # squid/core/auth/application/services.py:66
 auth-key-pepper-required = API key pepper must not be empty.
 
-# squid/bot/accounts/claims.py:243
+# squid/bot/accounts/claims.py:238
 bot-claims-view-value =
     { "*" }*{ $heading }**
     { $detail }
@@ -2766,40 +2766,40 @@ catalogue-title-token-blank = A title token cannot be blank.
 # squid/core/catalogue/domain/titles.py:99
 catalogue-title-wide = { $number } wide
 
-# squid/bot/accounts/claims.py:219
+# squid/bot/accounts/claims.py:214
 claims-closed-uncredited = Closed { $claimant }'s claim on **{ $name }** without crediting it.
 
-# squid/bot/accounts/claims.py:260
+# squid/bot/accounts/claims.py:255
 claims-reapproval-warning = Approving again reassigns the selected credits from them.
 
-# squid/bot/accounts/claims.py:178
+# squid/bot/accounts/claims.py:173
 claims-resolve-forbidden = You are no longer allowed to resolve creator claims.
 
-# squid/bot/accounts/claims.py:87
+# squid/bot/accounts/claims.py:82
 claims-review-empty = No creator credit claims are awaiting review.
 
-# squid/bot/accounts/claims.py:145
+# squid/bot/accounts/claims.py:140
 claims-review-heading = Creator credit claims awaiting review
 
-# squid/bot/accounts/claims.py:128
+# squid/bot/accounts/claims.py:123
 claims-view-approve = Approve
 
-# squid/bot/accounts/claims.py:239, squid/bot/accounts/claims.py:255
+# squid/bot/accounts/claims.py:234, squid/bot/accounts/claims.py:250
 claims-view-claim = Claim #{ $claim_id } — { $name }
 
-# squid/bot/accounts/claims.py:217
+# squid/bot/accounts/claims.py:212
 claims-view-credited-to = Approved the selected **{ $name }** credits for { $claimant }.
 
-# squid/bot/accounts/claims.py:242
+# squid/bot/accounts/claims.py:237
 claims-view-opened = { $claimant } — opened { $age }
 
-# squid/bot/accounts/claims.py:77
+# squid/bot/accounts/claims.py:76
 claims-view-page-of-in-total = Page { $page } of { $pages } — { $total } in total
 
-# squid/bot/accounts/claims.py:138
+# squid/bot/accounts/claims.py:133
 claims-view-reject = Reject
 
-# squid/bot/accounts/claims.py:126
+# squid/bot/accounts/claims.py:121
 claims-view-take-the-name = Reassign credits
 
 # squid/core/cli_auth/errors.py:66
@@ -3625,19 +3625,19 @@ credits-select = Select a name or public profile
 # squid/bot/submission/ui/credits.py:50
 credits-title = Credits
 
-# squid/bot/diagnostics/screen.py:404
+# squid/bot/diagnostics/screen.py:398
 diagnostics-abandoned-job-note = This job was abandoned; nothing will retry it.
 
-# squid/bot/diagnostics/screen.py:52
+# squid/bot/diagnostics/screen.py:51
 diagnostics-attachment-page-hint = { $section } — page { $page } of { $pages }
 
-# squid/bot/diagnostics/screen.py:345
+# squid/bot/diagnostics/screen.py:339
 diagnostics-clear-forbidden = You are no longer allowed to clear error reports.
 
-# squid/bot/diagnostics/screen.py:60
+# squid/bot/diagnostics/screen.py:59
 diagnostics-controls-not-owner = These error controls belong to someone else.
 
-# squid/bot/diagnostics/screen.py:211
+# squid/bot/diagnostics/screen.py:210
 diagnostics-delete-warning = This permanently deletes reports that have not expired yet.
 
 # squid/core/diagnostics/domain.py:27
@@ -3646,82 +3646,82 @@ diagnostics-error-report-not-found = Error report not found
 # squid/core/diagnostics/application.py:80
 diagnostics-error-report-retention = Error report retention must be at least one hour.
 
-# squid/bot/diagnostics/screen.py:255
+# squid/bot/diagnostics/screen.py:254
 diagnostics-no-recent-errors = Nothing has failed within the retention window.
 
 # squid/core/diagnostics/domain.py:26
 diagnostics-no-stored-error = No stored error matches that reference.
 
-# squid/bot/diagnostics/screen.py:174
+# squid/bot/diagnostics/screen.py:173
 diagnostics-path-privacy-warning = An error report names internal paths, so it is never posted in a channel.
 
-# squid/bot/diagnostics/screen.py:128
+# squid/bot/diagnostics/screen.py:127
 diagnostics-report-list-stale = The report list has changed. Refresh when you are ready.
 
-# squid/bot/diagnostics/screen.py:412
+# squid/bot/diagnostics/screen.py:406
 diagnostics-shared-reference-note = { $count } reports match this reference; this is the newest.
 
-# squid/bot/diagnostics/screen.py:123
+# squid/bot/diagnostics/screen.py:122
 diagnostics-update-check-failed = Could not check for updates. You can still refresh reports.
 
-# squid/bot/diagnostics/screen.py:411
+# squid/bot/diagnostics/screen.py:405
 diagnostics-view-ambiguous = Ambiguous
 
-# squid/bot/diagnostics/screen.py:301
+# squid/bot/diagnostics/screen.py:300
 diagnostics-view-clear-all = Clear all
 
-# squid/bot/diagnostics/screen.py:213
+# squid/bot/diagnostics/screen.py:212
 diagnostics-view-clear-every-error-report = Clear every error report?
 
-# squid/bot/diagnostics/screen.py:218
+# squid/bot/diagnostics/screen.py:217
 diagnostics-view-delete-reports = Delete reports
 
-# squid/bot/diagnostics/screen.py:272
+# squid/bot/diagnostics/screen.py:271
 diagnostics-view-deleted-stored-error-reports = Deleted { $count } stored error reports.
 
-# squid/bot/diagnostics/screen.py:61
+# squid/bot/diagnostics/screen.py:60
 diagnostics-view-earlier = Earlier
 
-# squid/bot/diagnostics/screen.py:311
+# squid/bot/diagnostics/screen.py:310
 diagnostics-view-error = Error { $identifier }
 
-# squid/bot/diagnostics/screen.py:276
+# squid/bot/diagnostics/screen.py:275
 diagnostics-view-errors-cleared = Errors cleared
 
-# squid/bot/diagnostics/screen.py:398
+# squid/bot/diagnostics/screen.py:392
 diagnostics-view-exception = Exception
 
-# squid/bot/diagnostics/screen.py:62
+# squid/bot/diagnostics/screen.py:61
 diagnostics-view-later = Later
 
-# squid/bot/diagnostics/screen.py:285
+# squid/bot/diagnostics/screen.py:284
 diagnostics-view-loading-error-reports = Loading error reports.
 
-# squid/bot/diagnostics/screen.py:321
+# squid/bot/diagnostics/screen.py:317
 diagnostics-view-log-tail = Log tail
 
-# squid/bot/diagnostics/screen.py:307
+# squid/bot/diagnostics/screen.py:306
 diagnostics-view-no-traceback-was-recorded = No traceback was recorded.
 
-# squid/bot/diagnostics/screen.py:254
+# squid/bot/diagnostics/screen.py:253
 diagnostics-view-recent-errors = Recent errors
 
-# squid/bot/diagnostics/screen.py:156
+# squid/bot/diagnostics/screen.py:155
 diagnostics-view-refresh-reports = Refresh reports
 
-# squid/bot/diagnostics/screen.py:51
+# squid/bot/diagnostics/screen.py:50
 diagnostics-view-traceback = Traceback
 
-# squid/bot/diagnostics/screen.py:394
+# squid/bot/diagnostics/screen.py:388
 diagnostics-view-when = When
 
-# squid/bot/diagnostics/screen.py:397
+# squid/bot/diagnostics/screen.py:391
 diagnostics-view-where = Where
 
-# squid/bot/diagnostics/screen.py:403
+# squid/bot/diagnostics/screen.py:397
 diagnostics-view-work-lost = Work lost
 
-# squid/bot/diagnostics/screen.py:291
+# squid/bot/diagnostics/screen.py:290
 diagnostics-view-work-lost-only = Work lost only
 
 # squid/bot/submission/indexing.py:18
@@ -3751,13 +3751,13 @@ draft-editor-add-files = Add files
 # squid/bot/submission/ui/sections.py:87
 draft-editor-build-size = Build dimensions
 
-# squid/bot/submission/ui/sections.py:297
+# squid/bot/submission/ui/sections.py:300
 draft-editor-choose = Choose…
 
 # squid/bot/submission/ui/drafts.py:836
 draft-editor-choose-file = Choose a file to manage…
 
-# squid/bot/submission/ui/build_edit.py:698, squid/bot/submission/ui/expandable_size.py:243, squid/bot/submission/ui/sections.py:386
+# squid/bot/submission/ui/build_edit.py:698, squid/bot/submission/ui/expandable_size.py:243, squid/bot/submission/ui/sections.py:389
 draft-editor-done = Done
 
 # squid/bot/submission/ui/sections.py:92
@@ -3865,22 +3865,22 @@ draft-editor-main-schematic = Use as main schematic
 # squid/bot/submission/ui/drafts.py:825
 draft-editor-main-schematic-help = Choose which schematic to use for this build's preview and schematic tools. Select that file below, then choose Use as main schematic.
 
-# squid/bot/submission/ui/sections.py:471, squid/bot/submission/ui/sections.py:576, squid/bot/submission/ui/showcase_tags.py:130
+# squid/bot/submission/ui/sections.py:474, squid/bot/submission/ui/sections.py:579, squid/bot/submission/ui/showcase_tags.py:130
 draft-editor-no = No
 
-# squid/bot/submission/ui/sections.py:439, squid/bot/submission/ui/sections.py:462
+# squid/bot/submission/ui/sections.py:442, squid/bot/submission/ui/sections.py:465
 draft-editor-not-set = *Not set*
 
 # squid/bot/submission/ui/sections.py:254
 draft-editor-nothing-chosen = *Nothing chosen yet.*
 
-# squid/bot/submission/ui/sections.py:622
+# squid/bot/submission/ui/sections.py:625
 draft-editor-one-per-line = One per line
 
 # squid/bot/submission/ui/drafts.py:713
 draft-editor-owner-submits = Ready. Only the draft's owner can submit it.
 
-# squid/bot/submission/ui/sections.py:308
+# squid/bot/submission/ui/sections.py:311
 draft-editor-picker-other-pages = Choices on other pages are kept.
 
 # squid/bot/submission/ui/sections.py:248
@@ -3898,37 +3898,37 @@ draft-editor-preview-intro = **Preview** · This is the card others will see onc
 # squid/bot/submission/ui/drafts.py:1080
 draft-editor-preview-loading = Drawing the preview…
 
-# squid/bot/submission/ui/sections.py:719
+# squid/bot/submission/ui/sections.py:722
 draft-editor-problem-above-maximum = Too large
 
-# squid/bot/submission/ui/sections.py:717
+# squid/bot/submission/ui/sections.py:720
 draft-editor-problem-below-minimum = Too small
 
-# squid/bot/submission/ui/sections.py:713
+# squid/bot/submission/ui/sections.py:716
 draft-editor-problem-required = Required
 
-# squid/bot/submission/ui/sections.py:715
+# squid/bot/submission/ui/sections.py:718
 draft-editor-problem-required-value = Must be confirmed
 
-# squid/bot/submission/ui/sections.py:725
+# squid/bot/submission/ui/sections.py:728
 draft-editor-problem-too-few-items = Needs more entries
 
-# squid/bot/submission/ui/sections.py:723
+# squid/bot/submission/ui/sections.py:726
 draft-editor-problem-too-long = Too long
 
-# squid/bot/submission/ui/sections.py:727
+# squid/bot/submission/ui/sections.py:730
 draft-editor-problem-too-many-items = Too many entries
 
-# squid/bot/submission/ui/sections.py:721
+# squid/bot/submission/ui/sections.py:724
 draft-editor-problem-too-short = Too short
 
-# squid/bot/submission/ui/sections.py:735
+# squid/bot/submission/ui/sections.py:738
 draft-editor-problem-unknown-field = No longer part of the form
 
-# squid/bot/submission/ui/sections.py:733
+# squid/bot/submission/ui/sections.py:736
 draft-editor-problem-unknown-option = No longer available, choose again
 
-# squid/bot/submission/ui/sections.py:737
+# squid/bot/submission/ui/sections.py:740
 draft-editor-problem-wrong-type = Not a valid value, enter it again
 
 # squid/bot/submission/ui/drafts.py:715
@@ -3955,7 +3955,7 @@ draft-editor-replacement-failed = The replacement could not be added. Try again 
 # squid/bot/submission/ui/drafts.py:918
 draft-editor-replacement-label = New file
 
-# squid/bot/submission/ui/sections.py:437, squid/bot/submission/ui/sections.py:461
+# squid/bot/submission/ui/sections.py:440, squid/bot/submission/ui/sections.py:464
 draft-editor-required = ⚠️ *Required*
 
 # squid/bot/submission/ui/drafts.py:704
@@ -3965,16 +3965,16 @@ draft-editor-required-left =
        *[other] ⚠️ **{ NUMBER($missing) } required fields are empty.** Fill them in to submit.
     }
 
-# squid/bot/submission/ui/sections.py:409
+# squid/bot/submission/ui/sections.py:412
 draft-editor-section-empty = *Optional. Nothing added yet.*
 
 # squid/bot/submission/ui/sections.py:213
 draft-editor-section-gone = This section is no longer part of the form.
 
-# squid/bot/submission/ui/sections.py:661
+# squid/bot/submission/ui/sections.py:664
 draft-editor-size-format = Enter the size as width x height x depth, such as 5x7x4. Use ? for a value you don't know.
 
-# squid/bot/submission/ui/sections.py:683
+# squid/bot/submission/ui/sections.py:686
 draft-editor-size-help = Width x height x depth in blocks. Use ? for a value you don't know.
 
 # squid/bot/submission/ui/drafts.py:1124
@@ -4003,7 +4003,7 @@ draft-editor-status-waiting = ⏳ **Submitted. Waiting for your files to finish 
 # squid/bot/submission/ui/drafts.py:726
 draft-editor-submit = Submit draft
 
-# squid/bot/submission/ui/sections.py:729
+# squid/bot/submission/ui/sections.py:732
 draft-editor-tag-edition-conflict = Remove the incompatible tag or change the Minecraft edition.
 
 # squid/bot/submission/ui/drafts.py:1096
@@ -4027,7 +4027,7 @@ draft-editor-use-file = Use this file
 # squid/bot/submission/ui/drafts.py:691
 draft-editor-waiting-hint = This message updates when your files are ready.
 
-# squid/bot/submission/ui/sections.py:471, squid/bot/submission/ui/sections.py:575, squid/bot/submission/ui/showcase_tags.py:129
+# squid/bot/submission/ui/sections.py:474, squid/bot/submission/ui/sections.py:578, squid/bot/submission/ui/showcase_tags.py:129
 draft-editor-yes = Yes
 
 # squid/bot/submission/ui/drafts.py:960
@@ -4096,13 +4096,13 @@ draft-inference-not-ready = The schematic is not ready for inference. Check its 
 # squid/bot/submission/ui/drafts.py:458
 draft-inference-review = Schematic suggestions filled empty answers. Review the dimensions, orientation, name, credits, and restrictions below.
 
-# squid/bot/submission/ui/sections.py:277
+# squid/bot/submission/ui/sections.py:280
 draft-options-empty = No matching choices. Clear the search to see all choices.
 
-# squid/bot/submission/ui/sections.py:265
+# squid/bot/submission/ui/sections.py:268
 draft-options-name = Name contains
 
-# squid/bot/submission/ui/sections.py:259
+# squid/bot/submission/ui/sections.py:262
 draft-options-search = Search choices
 
 # squid/bot/edit_controller.py:266, squid/bot/edit_history.py:56
@@ -4120,10 +4120,10 @@ edit-history-uncertain = The saved result needs checking. Refresh before editing
 # squid/bot/edit_controller.py:230, squid/bot/edit_history.py:76
 edit-history-undo = Undo
 
-# squid/bot/submission/ui/sections.py:374
+# squid/bot/submission/ui/sections.py:377
 editor-detail-closed = Done. You can dismiss this message.
 
-# squid/bot/submission/ui/sections.py:376
+# squid/bot/submission/ui/sections.py:379
 editor-detail-locked = These answers can no longer be edited here.
 
 # squid/core/edits/domain.py:217
@@ -4663,154 +4663,154 @@ layout-inspector-inspect = Inspect
 # squid/bot/showcase/inspector.py:22
 layout-inspector-refresh-inspector = Refresh inspector
 
-# squid/bot/showcase/review.py:113, squid/bot/showcase/review.py:52
+# squid/bot/showcase/review.py:112, squid/bot/showcase/review.py:51
 layout-review-approve = Approve
 
-# squid/bot/showcase/review.py:159
+# squid/bot/showcase/review.py:158
 layout-review-approve-build = Approve build
 
-# squid/bot/showcase/review.py:261
+# squid/bot/showcase/review.py:259
 layout-review-close-forbidden = Only the host can close this room.
 
-# squid/bot/showcase/review.py:219
+# squid/bot/showcase/review.py:217
 layout-review-close-room-host-only = Close room · host only
 
-# squid/bot/showcase/review.py:58
+# squid/bot/showcase/review.py:57
 layout-review-comment = Comment
 
-# squid/bot/showcase/review.py:50
+# squid/bot/showcase/review.py:49
 layout-review-decision = Decision
 
-# squid/bot/showcase/review.py:189
+# squid/bot/showcase/review.py:188
 layout-review-demo-description = Disposable reviews of a 4x4x3 door opening in 16 ticks. This does not create a production vote.
 
-# squid/bot/showcase/review.py:73
+# squid/bot/showcase/review.py:72
 layout-review-describe-the-change-you-want = Describe the change you want.
 
-# squid/bot/showcase/review.py:85
+# squid/bot/showcase/review.py:84
 layout-review-edit-review = Edit review
 
-# squid/bot/showcase/review.py:197
+# squid/bot/showcase/review.py:196
 layout-review-join-hint = Join to open your own reviewer panel. Invite someone else to review too.
 
-# squid/bot/showcase/review.py:213
+# squid/bot/showcase/review.py:211
 layout-review-join-review = Join review
 
-# squid/bot/showcase/review.py:244
+# squid/bot/showcase/review.py:242
 layout-review-panel-exists = You already have a reviewer panel in this room.
 
-# squid/bot/showcase/review.py:209
+# squid/bot/showcase/review.py:207
 layout-review-recent-activity = Recent activity
 
-# squid/bot/showcase/review.py:125
+# squid/bot/showcase/review.py:124
 layout-review-redo-mine = Redo mine
 
-# squid/bot/showcase/review.py:54
+# squid/bot/showcase/review.py:53
 layout-review-request-changes = Request changes
 
-# squid/bot/showcase/review.py:186
+# squid/bot/showcase/review.py:185
 layout-review-review-room-flush-piston-door = Review room · Flush piston door
 
-# squid/bot/showcase/review.py:48
+# squid/bot/showcase/review.py:47
 layout-review-review-sample-build = Review sample build
 
-# squid/bot/showcase/review.py:82
+# squid/bot/showcase/review.py:81
 layout-review-this-review-room-has-closed = This review room has closed.
 
-# squid/bot/showcase/review.py:195
+# squid/bot/showcase/review.py:194
 layout-review-undo-example = Approve as Alice and Bob, then undo Alice. Bob's approval stays.
 
-# squid/bot/showcase/review.py:119
+# squid/bot/showcase/review.py:118
 layout-review-undo-mine = Undo mine
 
-# squid/bot/showcase/review.py:208
+# squid/bot/showcase/review.py:206
 layout-review-waiting-for-reviewers = Waiting for reviewers.
 
-# squid/bot/showcase/review.py:110
+# squid/bot/showcase/review.py:109
 layout-review-write-review = Write review
 
-# squid/bot/showcase/review.py:108
+# squid/bot/showcase/review.py:107
 layout-review-your-comment = Your comment
 
-# squid/bot/showcase/review.py:107
+# squid/bot/showcase/review.py:106
 layout-review-your-decision = Your decision
 
 # squid/bot/showcase/workbench.py:376
 layout-workbench-add-tag = Add { $tag }
 
-# squid/bot/showcase/workbench.py:135
+# squid/bot/showcase/workbench.py:134
 layout-workbench-build-title = Build title
 
-# squid/bot/showcase/workbench.py:196
+# squid/bot/showcase/workbench.py:195
 layout-workbench-build-workbench = Build workbench
 
-# squid/bot/showcase/workbench.py:199
+# squid/bot/showcase/workbench.py:198
 layout-workbench-demo-description = A form, an undo stack, and a live preview in another message. All data here is disposable.
 
-# squid/bot/showcase/workbench.py:144
+# squid/bot/showcase/workbench.py:143
 layout-workbench-description = Description
 
-# squid/bot/showcase/workbench.py:322
+# squid/bot/showcase/workbench.py:321
 layout-workbench-dimensions = Dimensions
 
-# squid/bot/showcase/workbench.py:137
+# squid/bot/showcase/workbench.py:136
 layout-workbench-dimensions-hint = Dimensions (width x height x depth)
 
-# squid/bot/showcase/workbench.py:161
+# squid/bot/showcase/workbench.py:160
 layout-workbench-dimensions-validation = Use three positive sizes, such as 4x4x3.
 
-# squid/bot/showcase/workbench.py:205
+# squid/bot/showcase/workbench.py:204
 layout-workbench-draft = Draft
 
-# squid/bot/showcase/workbench.py:175, squid/bot/showcase/workbench.py:209
+# squid/bot/showcase/workbench.py:174, squid/bot/showcase/workbench.py:208
 layout-workbench-edit-build = Edit build
 
-# squid/bot/showcase/workbench.py:134
+# squid/bot/showcase/workbench.py:133
 layout-workbench-edit-sample-build = Edit sample build
 
-# squid/bot/showcase/workbench.py:242
+# squid/bot/showcase/workbench.py:241
 layout-workbench-fail-next-publish = Fail next publish
 
-# squid/bot/showcase/workbench.py:240
+# squid/bot/showcase/workbench.py:239
 layout-workbench-failure-armed = Failure armed
 
-# squid/bot/showcase/workbench.py:323
+# squid/bot/showcase/workbench.py:322
 layout-workbench-opening-time = Opening time
 
-# squid/bot/showcase/workbench.py:141
+# squid/bot/showcase/workbench.py:140
 layout-workbench-opening-time-in-ticks = Opening time in ticks
 
-# squid/bot/showcase/workbench.py:222
+# squid/bot/showcase/workbench.py:221
 layout-workbench-oversized-sample = Oversized sample
 
 # squid/bot/showcase/workbench.py:352
 layout-workbench-pagination-hint = Try the oversized sample: records paginate, text shortens, and tag controls paginate.
 
-# squid/bot/showcase/workbench.py:206
+# squid/bot/showcase/workbench.py:205
 layout-workbench-publication = Publication
 
-# squid/bot/showcase/workbench.py:234
+# squid/bot/showcase/workbench.py:233
 layout-workbench-publish-sample = Publish sample
 
-# squid/bot/showcase/workbench.py:228
+# squid/bot/showcase/workbench.py:227
 layout-workbench-redo = Redo
 
-# squid/bot/showcase/workbench.py:328
+# squid/bot/showcase/workbench.py:327
 layout-workbench-related-sample-records = Related sample records
 
 # squid/bot/showcase/workbench.py:373
 layout-workbench-remove-tag = Remove { $tag }
 
-# squid/bot/showcase/workbench.py:216
+# squid/bot/showcase/workbench.py:215
 layout-workbench-small-sample = Small sample
 
-# squid/bot/showcase/workbench.py:324
+# squid/bot/showcase/workbench.py:323
 layout-workbench-tags = Tags
 
 # squid/bot/showcase/workbench.py:336
 layout-workbench-toggle-tags = Add or remove tags
 
-# squid/bot/showcase/workbench.py:227
+# squid/bot/showcase/workbench.py:226
 layout-workbench-undo = Undo
 
 # squid/bot/lookup.py:114
