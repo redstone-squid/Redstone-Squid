@@ -5,7 +5,6 @@ from itertools import pairwise
 
 from squid_i18n import tree
 from squid_ui.authoring import semantic as sem
-from squid_ui.authoring.grids import coordinate
 from squid_ui.authoring.presentations import (
     SemanticRef,
 )
@@ -344,6 +343,15 @@ def _navigation_offers[RenderTargetT, ContextT](
     )
 
 
+def _coordinate(index: int, columns: int) -> str:
+    """Name a zero-based cell like a spreadsheet: A1, B1, ..., Z1, AA1."""
+    column, cursor = "", index % columns + 1
+    while cursor:
+        cursor, remainder = divmod(cursor - 1, 26)
+        column = chr(ord("A") + remainder) + column
+    return f"{column}{index // columns + 1}"
+
+
 def _grid_offers[RenderTargetT, ContextT](
     scope: OfferScope[RenderTargetT, ContextT], value: sem.Grid[ContextT]
 ) -> Offers[RenderTargetT, ContextT]:
@@ -386,7 +394,7 @@ def _grid_offers[RenderTargetT, ContextT](
     labels = tuple(resolve_text(cell.label, context.localization).plain() for cell in value.cells)
     grid_summaries = tuple(
         ReferencedText(
-            ref, (tree.literal(f"{coordinate(index, value.columns)} [{' ' if cell.available else 'x'}] {label}"),)
+            ref, (tree.literal(f"{_coordinate(index, value.columns)} [{' ' if cell.available else 'x'}] {label}"),)
         )
         for index, (ref, cell, label) in enumerate(zip(refs, value.cells, labels, strict=True))
     )
@@ -407,7 +415,7 @@ def _grid_offers[RenderTargetT, ContextT](
             ),
         )
     options = tuple(
-        controls.Option(f"{coordinate(index, value.columns)} — {labels[index]}", value.cells[index].key)
+        controls.Option(f"{_coordinate(index, value.columns)} — {labels[index]}", value.cells[index].key)
         for index in available
     )
     action = control_key(occurrence, consume=context.work.consume)
