@@ -1,16 +1,107 @@
-"""Dependency-neutral Discord protocol target construction."""
+"""Discord's composition dialects and the protocol targets built from them."""
 
+from squid_ui.authoring.semantic import DocumentLike
 from squid_ui.ext.discord import scene
+from squid_ui.ext.discord.capabilities import DiscordCapability
 from squid_ui.ext.discord.limits import CLASSIC_LIMITS, LIMITS, ClassicLimits, V2Limits
-from squid_ui.ext.discord.planning.classic import CLASSIC_DIALECT
-from squid_ui.ext.discord.planning.v2 import V2_DIALECT
+from squid_ui.ext.discord.planning.composition_classic import ClassicCompositionRules
+from squid_ui.ext.discord.planning.composition_v2 import V2CompositionRules
+from squid_ui.ext.discord.planning.input import ClassicInput, V2Input
 from squid_ui.ext.discord.target_types import ClassicTarget, ComponentsV2Target, DiscordAdapter
-from squid_ui.planning.target import AdapterProfile, Target
+from squid_ui.planning.pagination.navigation import PlannedNav
+from squid_ui.planning.planner import RuleComposition
+from squid_ui.planning.target import AdapterProfile, InputPolicy, Target, TargetComposition
+from squid_ui.target_types import Capability
+
+
+class ClassicDialect:
+    """Pre-Components-V2 message shape. Everything else about planning is shared."""
+
+    id = "discord.components-v1"
+    version = 1
+    capabilities = frozenset(
+        {
+            Capability.ACTIONS_BUTTONS,
+            DiscordCapability.ACTIONS_PREMIUM,
+            Capability.ACTIONS_SELECT,
+            Capability.ACTIONS_ENTITY,
+            Capability.FORMS_MODAL,
+            DiscordCapability.FORMS_CHECKBOX_GROUP,
+            DiscordCapability.LAYOUT_EMBED,
+            DiscordCapability.LAYOUT_EMBED_FIELDS,
+            DiscordCapability.MESSAGE_CONTENT,
+        }
+    )
+    render_target = ClassicTarget
+    body_type = scene.ClassicMessage
+    default_limits = CLASSIC_LIMITS
+    # A classic message has no component that can hold a native discord.py item.
+    realizes_extensions = False
+
+    @property
+    def navigation(self) -> PlannedNav | None:
+        return None
+
+    def input_policy(self, limits: ClassicLimits) -> InputPolicy:
+        return InputPolicy(max(limits.content, limits.embeds.description), native=ClassicInput)
+
+    def composer[R](
+        self, document: DocumentLike[R], limits: ClassicLimits
+    ) -> TargetComposition[R, scene.ClassicMessage]:
+        return RuleComposition(ClassicCompositionRules[R, object](limits))
+
+
+CLASSIC_DIALECT = ClassicDialect()
+
+
+class V2Dialect:
+    """Discord Components V2 shape. Everything else about planning is shared."""
+
+    id = "discord.components-v2"
+    version = 1
+    capabilities = frozenset(
+        {
+            Capability.ACTIONS_BUTTONS,
+            DiscordCapability.ACTIONS_PREMIUM,
+            Capability.ACTIONS_SELECT,
+            Capability.ACTIONS_ENTITY,
+            DiscordCapability.FORMS_ENTITY,
+            DiscordCapability.FORMS_FILE,
+            DiscordCapability.FORMS_CHECKBOX_GROUP,
+            Capability.FORMS_MODAL,
+            Capability.LAYOUT_CONTAINER,
+            Capability.LAYOUT_GALLERY,
+            Capability.LAYOUT_SECTION,
+        }
+    )
+    render_target = ComponentsV2Target
+    body_type = scene.ComponentsV2
+    default_limits = LIMITS
+    realizes_extensions = True
+
+    @property
+    def navigation(self) -> PlannedNav | None:
+        return None
+
+    def input_policy(self, limits: V2Limits) -> InputPolicy:
+        return InputPolicy(limits.total_text, character_axis=True, native=V2Input)
+
+    def composer[R](self, document: DocumentLike[R], limits: V2Limits) -> TargetComposition[R, scene.ComponentsV2]:
+        return RuleComposition(V2CompositionRules[R, object](limits))
+
+
+V2_DIALECT = V2Dialect()
+
 
 V2_TARGET_ID = V2_DIALECT.id
+
+
 CLASSIC_TARGET_ID = CLASSIC_DIALECT.id
 
+
 V2_PROTOCOL_CAPABILITIES = V2_DIALECT.capabilities
+
+
 CLASSIC_PROTOCOL_CAPABILITIES = CLASSIC_DIALECT.capabilities
 
 

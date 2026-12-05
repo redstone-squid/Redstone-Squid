@@ -5,7 +5,10 @@ from typing import Any
 
 from pydantic import BaseModel, TypeAdapter, ValidationError
 
+from squid_ui.content.emoji import Emoji
+from squid_ui.content.entity import EntityRef
 from squid_ui.ext.discord.scene import model
+from squid_ui.ext.discord.scene import model as m
 from squid_ui.ext.discord.scene.model import (
     Button,
     ClassicMessage,
@@ -30,18 +33,93 @@ from squid_ui.ext.discord.scene.model import (
     Time,
     ZonedTime,
 )
-from squid_ui.ext.discord.scene.schema import SCHEMA
-from squid_ui.scene.codec import CodecError, JsonObject, JsonReader, SceneDialect
+from squid_ui.scene.codec import CodecError, JsonObject, JsonReader, SceneDialect, SceneSchema
+
+SCHEMA = SceneSchema(
+    tagged=(
+        (m.Text, m.Text.KIND, m.Text.KIND),
+        (m.Time, m.Time.KIND, m.Time.KIND),
+        (m.ZonedTime, m.ZonedTime.KIND, m.ZonedTime.KIND),
+        (m.File, m.File.KIND, m.File.KIND),
+        (m.Separator, m.Separator.KIND, m.Separator.KIND),
+        (m.Link, m.Link.KIND, m.Link.KIND),
+        (m.Button, m.Button.KIND, m.Button.KIND),
+        (m.Row, m.Row.KIND, m.Row.KIND),
+        (m.Select, m.Select.KIND, m.Select.KIND),
+        (m.RoutedSelect, m.RoutedSelect.KIND, m.RoutedSelect.KIND),
+        (m.EntitySelect, m.EntitySelect.KIND, m.EntitySelect.KIND),
+        (m.RoutedButton, m.RoutedButton.KIND, m.RoutedButton.KIND),
+        (m.PremiumButton, m.PremiumButton.KIND, m.PremiumButton.KIND),
+        (m.Thumbnail, m.Thumbnail.KIND, m.Thumbnail.KIND),
+        (m.Gallery, m.Gallery.KIND, m.Gallery.KIND),
+        (m.Section, m.Section.KIND, m.Section.KIND),
+        (m.Panel, m.Panel.KIND, m.Panel.KIND),
+        (m.Extension, m.Extension.KIND, m.Extension.KIND),
+        (m.ComponentsV2, m.ComponentsV2.KIND, m.ComponentsV2.KIND),
+        (m.ClassicMessage, m.ClassicMessage.KIND, m.ClassicMessage.KIND),
+    ),
+    bodies=(m.ComponentsV2, m.ClassicMessage),
+    plain=(("embed", m.Embed), ("classic_row", m.ClassicRow)),
+    required={
+        m.ClassicRow: ("controls",),
+        m.Option: ("label", "value", "description", "default"),
+        m.GalleryItem: ("url", "description"),
+        Emoji: ("name", "id", "animated"),
+        EntityRef: ("kind", "id"),
+    },
+    unions={
+        "node": (
+            m.Text,
+            m.Time,
+            m.ZonedTime,
+            m.File,
+            m.Separator,
+            m.Link,
+            m.Button,
+            m.Row,
+            m.Select,
+            m.RoutedSelect,
+            m.EntitySelect,
+            m.RoutedButton,
+            m.PremiumButton,
+            m.Thumbnail,
+            m.Gallery,
+            m.Section,
+            m.Panel,
+            m.Extension,
+        )
+    },
+    renames={m.Extension: {"kind": "extension"}},
+)
+
 
 _json = JsonReader(CodecError)
+
+
 _text_adapter = TypeAdapter(Text)
+
+
 _components_adapter = TypeAdapter(ComponentsV2)
+
+
 _classic_adapter = TypeAdapter(ClassicMessage)
+
+
 _classic_row_adapter = TypeAdapter(ClassicRow)
+
+
 _row_adapter = TypeAdapter(Row)
+
+
 _section_adapter = TypeAdapter(Section)
+
+
 _panel_adapter = TypeAdapter(Panel)
+
+
 _extension_adapter = TypeAdapter(Extension)
+
+
 _leaf_adapters = {
     model.KIND: TypeAdapter(model)
     for model in (Link, Button, RoutedButton, Select, RoutedSelect, EntitySelect, Thumbnail, Gallery)
