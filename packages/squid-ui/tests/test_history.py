@@ -20,6 +20,7 @@ from squid_ui.authoring.semantic import Action
 from squid_ui.ext.discord.primitives import Text
 from squid_ui.ext.discord.target_types import DiscordTarget
 from squid_ui.runtime import (
+    CompensatedReversal,
     CompensationClaim,
     CompensationIntent,
     CompensationRecordCodec,
@@ -32,6 +33,7 @@ from squid_ui.runtime import (
     HistoryError,
     HistoryResultStatus,
     MemoryCompensationOutbox,
+    StateReversal,
     history,
     history_actions,
 )
@@ -146,7 +148,8 @@ def test_one_entry_captures_the_whole_committed_action() -> None:
         workspace.selected = 7
 
     entry = subject.history.entries[0]
-    assert len(entry.undo_plan.cells) == 2
+    assert isinstance(entry.reversal, StateReversal)
+    assert len(entry.reversal.undo_plan.cells) == 2
     assert entry.state is HistoryEntryState.READY
 
 
@@ -455,13 +458,15 @@ async def test_failed_compensation_is_truthful_and_retry_gets_new_execution() ->
 
     failed = await subject.history.undo()
     assert failed.entry is not None
-    first_execution = failed.entry.compensation_execution
+    reversal = failed.entry.reversal
+    assert isinstance(reversal, CompensatedReversal)
+    first_execution = reversal.execution
     assert failed.status is HistoryResultStatus.FAILED
     assert first_execution is not None and first_execution.status is CompensationStatus.FAILED
     retried = await subject.history.undo()
-    assert retried.entry is not None and retried.entry.compensation_execution is not None
+    assert retried.entry is not None and reversal.execution is not None
     assert retried.applied
-    assert retried.entry.compensation_execution.execution_id != first_execution.execution_id
+    assert reversal.execution.execution_id != first_execution.execution_id
     assert calls == [calls[0], calls[0]]
 
 
@@ -563,7 +568,9 @@ async def test_compensation_cancellation_is_retained_and_propagated() -> None:
         await started.wait()
         tasks.cancel_scope.cancel()
 
-    execution = subject.history.entries[0].compensation_execution
+    reversal = subject.history.entries[0].reversal
+    assert isinstance(reversal, CompensatedReversal)
+    execution = reversal.execution
     assert execution is not None and execution.status is CompensationStatus.CANCELLED
     assert subject.page == 4
 
@@ -703,8 +710,11 @@ async def test_outbox_claim_failure_is_a_truthful_compensation_failure() -> None
     result = await stack.undo()
 
     assert result.status is HistoryResultStatus.FAILED
-    assert result.entry is not None and result.entry.compensation_execution is not None
-    assert result.entry.compensation_execution.status is CompensationStatus.FAILED
+    assert result.entry is not None
+    reversal = result.entry.reversal
+    assert isinstance(reversal, CompensatedReversal)
+    assert reversal.execution is not None
+    assert reversal.execution.status is CompensationStatus.FAILED
     assert isinstance(result.error, RuntimeError)
 
 

@@ -9,7 +9,7 @@ import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from enum import Enum
-from typing import TYPE_CHECKING, Any, Protocol
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 from squid_reactivity.transactions._context import ExceptionReport, TransactionContext
 
@@ -68,6 +68,27 @@ class ChangeToken[InverseT = Any](Protocol):
     def plan_inverse(self) -> InverseT | ConflictDetail: ...
 
     def stage_inverse(self, inverse: InverseT) -> None: ...
+
+
+class HistoryLease(Protocol):
+    """Keeps backend history alive until released; releasing twice does nothing."""
+
+    __slots__ = ()
+
+    def release(self) -> None: ...
+
+
+@runtime_checkable
+class RetainsHistory(Protocol):
+    """A change whose undo needs backend history kept while an undo history holds it.
+
+    Undo histories check change tokens and external operations for this protocol and
+    release the lease when the entry leaves the history.
+    """
+
+    __slots__ = ()
+
+    def retain(self) -> HistoryLease: ...
 
 
 @dataclass(frozen=True, slots=True)

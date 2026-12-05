@@ -19,6 +19,8 @@ from squid_reactivity.transactions import (
     ActorRef,
     CausalRef,
     ConflictDetail,
+    HistoryLease,
+    RetainsHistory,
     TransactionContext,
     TransactionContribution,
     TransactionPurpose,
@@ -91,7 +93,7 @@ class PreparedReplicationInverse:
 
 
 @dataclass(frozen=True, slots=True)
-class ReplicationChangeToken:
+class ReplicationChangeToken(RetainsHistory):
     """An action-addressable semantic token retained by opted-in history."""
 
     document: weakref.ReferenceType[ReplicatedDocument]
@@ -176,7 +178,7 @@ class ReplicationChangeToken:
 
 
 @dataclass(slots=True)
-class ReplicationHistoryLease:
+class ReplicationHistoryLease(HistoryLease):
     """Retain inverse metadata until :meth:`release` is called or this lease is collected."""
 
     document: weakref.ReferenceType[ReplicatedDocument]

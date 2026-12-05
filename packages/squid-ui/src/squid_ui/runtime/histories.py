@@ -43,6 +43,8 @@ from squid_reactivity.transactions import (
     ConditionalCellPatch,
     ConflictDetail,
     ExceptionReport,
+    HistoryLease,
+    RetainsHistory,
     Transaction,
     TransactionCommit,
     TransactionContext,
@@ -444,22 +446,49 @@ class UndoPlan:
 
 
 @dataclass(slots=True)
+class StateReversal:
+    """Undo by reversing the captured state changes; redo reverses what undo changed."""
+
+    undo_plan: UndoPlan
+    original_commit: TransactionCommit
+    redo_plan: UndoPlan | None = None
+    """Set by a successful undo, from the versions that undo wrote."""
+
+
+@dataclass(slots=True)
+class CompensatedReversal:
+    """Undo by running external compensation, then reversing the captured state. Never redoable."""
+
+    undo_plan: UndoPlan
+    original_commit: TransactionCommit
+    spec: CompensationSpec
+    execution: CompensationExecution | None = None
+    """The latest compensation attempt, if one has started."""
+
+
+@dataclass(slots=True)
+class OperationReversal:
+    """Undo and redo by asking an external operation to reverse itself."""
+
+    operation: ReversibleOperation
+    """The operation that reverses the current side: the original change, or after undo its inverse."""
+
+
+type Reversal = StateReversal | CompensatedReversal | OperationReversal
+
+
+@dataclass(slots=True)
 class HistoryEntry:
-    """One retained committed transaction and the fresh plan that can reverse it."""
+    """One retained committed change and how history reverses it."""
 
     label: TextLike
     original_transaction_id: TransactionId
-    undo_plan: UndoPlan
+    reversal: Reversal
     state: HistoryEntryState = HistoryEntryState.READY
     recorded_at: float = field(default_factory=time.monotonic)
     last_result: HistoryResult | None = None
     undo_transaction_id: TransactionId | None = None
-    redo_plan: UndoPlan | None = None
-    compensation: CompensationSpec | None = None
-    original_commit: TransactionCommit | None = None
-    compensation_execution: CompensationExecution | None = None
-    retentions: tuple[object, ...] = ()
-    operation: ReversibleOperation | None = None
+    retentions: tuple[HistoryLease, ...] = ()
     targets: frozenset[str] = frozenset()
 
 
@@ -595,15 +624,10 @@ class History:
             plan = UndoPlan.from_commit(commit)
             if not plan.cells and not plan.participants and compensate is None:
                 return
-            self._push(
-                HistoryEntry(
-                    label,
-                    commit.context.transaction_id,
-                    plan,
-                    compensation=compensate,
-                    original_commit=commit,
-                )
+            reversal = (
+                StateReversal(plan, commit) if compensate is None else CompensatedReversal(plan, commit, compensate)
             )
+            self._push(HistoryEntry(label, commit.context.transaction_id, reversal))
 
         self._reserve(transaction, committed)
 
@@ -615,9 +639,7 @@ class History:
         """
         self._reserve(
             transaction,
-            lambda commit: self._push(
-                HistoryEntry(label, commit.context.transaction_id, UndoPlan(()), operation=operation)
-            ),
+            lambda commit: self._push(HistoryEntry(label, commit.context.transaction_id, OperationReversal(operation))),
         )
 
     def accept_committed(
@@ -637,7 +659,7 @@ class History:
         for entry in (*self._undone, *self._redoable):
             if entry.original_transaction_id == operation_id:
                 return entry
-        entry = HistoryEntry(label, operation_id, UndoPlan(()), operation=operation, targets=targets)
+        entry = HistoryEntry(label, operation_id, OperationReversal(operation), targets=targets)
         self._push(entry)
         return entry
 
@@ -655,7 +677,8 @@ class History:
             message = "only an uncertain retained reversal can be reconciled"
             raise HistoryError(message)
         if inverse is not None:
-            entry.operation = inverse
+            assert isinstance(entry.reversal, OperationReversal), "only external operations need reconciling"
+            entry.reversal.operation = inverse
             source, destination = (self._undone, self._redoable) if undoing else (self._redoable, self._undone)
             self._remove_identity(source, entry)
             destination.append(entry)
@@ -679,8 +702,9 @@ class History:
         if selected:
             self._signal.notify()
 
-    async def _reverse_operation(self, entry: HistoryEntry, *, redo: bool) -> HistoryResult:
-        assert entry.operation is not None
+    async def _reverse_operation(
+        self, entry: HistoryEntry, reversal: OperationReversal, *, redo: bool
+    ) -> HistoryResult:
         if entry.state is HistoryEntryState.NEEDS_RECONCILIATION:
             assert entry.last_result is not None
             return entry.last_result
@@ -695,7 +719,7 @@ class History:
         )
         try:
             with fresh_transaction(transaction_context=context):
-                inverse = await entry.operation.reverse()
+                inverse = await reversal.operation.reverse()
         except FreshTransactionError:
             entry.state = HistoryEntryState.UNDONE if redo else HistoryEntryState.READY
             raise
@@ -714,7 +738,7 @@ class History:
                 raise
             return entry.last_result
         else:
-            entry.operation = inverse
+            reversal.operation = inverse
             source, destination = (self._redoable, self._undone) if redo else (self._undone, self._redoable)
             self._remove_identity(source, entry)
             destination.append(entry)
@@ -740,17 +764,19 @@ class History:
             return HistoryResult(HistoryResultStatus.EMPTY)
         if entry.state is HistoryEntryState.NEEDS_RECONCILIATION and entry.last_result is not None:
             return entry.last_result
-        if entry.operation is not None:
-            return await self._reverse_operation(entry, redo=False)
-        if entry.compensation is not None:
-            return await self._compensate(entry)
-        return self._undo_state(entry)
+        match entry.reversal:
+            case OperationReversal() as reversal:
+                return await self._reverse_operation(entry, reversal, redo=False)
+            case CompensatedReversal() as reversal:
+                return await self._compensate(entry, reversal)
+            case StateReversal() as reversal:
+                return self._undo_state(entry, reversal)
 
     def _undo_state(
         self,
         entry: HistoryEntry,
+        reversal: StateReversal | CompensatedReversal,
         *,
-        retain_redo: bool = True,
         transaction_context: TransactionContext | None = None,
     ) -> UndoResult:
         previous = entry.state
@@ -767,14 +793,14 @@ class History:
         try:
             with fresh_transaction(transaction_context=context) as tx:
                 planned: list[tuple[ChangeToken[Any], object]] = []
-                for change in entry.undo_plan.participants:
+                for change in reversal.undo_plan.participants:
                     inverse = change.token.plan_inverse()
                     if isinstance(inverse, ConflictDetail):
                         raise ReactiveConflictError(  # noqa: TRY301
                             inverse, f"{change.participant_id} cannot be inverted safely"
                         )
                     planned.append((change.token, inverse))
-                apply_conditional_patches(entry.undo_plan.cells)
+                apply_conditional_patches(reversal.undo_plan.cells)
                 for token, inverse in planned:
                     token.stage_inverse(inverse)
 
@@ -782,13 +808,14 @@ class History:
                     assert entry is not None
                     self._release_entry(entry)
                     entry.undo_transaction_id = commit.context.transaction_id
-                    entry.redo_plan = UndoPlan.from_commit(commit)
                     entry.state = HistoryEntryState.UNDONE
                     result = HistoryResult(HistoryResultStatus.APPLIED, entry, commit.context.transaction_id)
                     entry.last_result = result
                     self._remove_identity(self._undone, entry)
-                    if retain_redo:
-                        entry.retentions = self._retain_plan(entry.redo_plan)
+                    # Compensated changes are not redoable: their external effect is gone.
+                    if isinstance(reversal, StateReversal):
+                        reversal.redo_plan = UndoPlan.from_commit(commit)
+                        entry.retentions = self._retain_plan(reversal.redo_plan)
                         self._redoable.append(entry)
                     self._signal.notify()
 
@@ -812,10 +839,9 @@ class History:
         assert entry.last_result is not None
         return entry.last_result
 
-    async def _compensate(self, entry: HistoryEntry) -> UndoResult:
-        assert entry.compensation is not None and entry.original_commit is not None
-        key = entry.compensation.idempotency_key(entry.original_commit)
-        original = entry.original_commit.context
+    async def _compensate(self, entry: HistoryEntry, reversal: CompensatedReversal) -> UndoResult:
+        key = reversal.spec.idempotency_key(reversal.original_commit)
+        original = reversal.original_commit.context
         operation_context = OperationContext(
             uuid.uuid7(),
             original.causal_ref(),
@@ -826,7 +852,7 @@ class History:
         execution.transition(CompensationStatus.REVERTING)
         intent = CompensationIntent(operation_context, original.transaction_id, key, datetime.now(UTC))
         previous = entry.state
-        entry.compensation_execution = execution
+        reversal.execution = execution
         entry.state = HistoryEntryState.REVERSING
         self._signal.notify()
         intent_context = TransactionContext.create(
@@ -845,7 +871,7 @@ class History:
                         lambda: participant(intent),
                     )
                     assert joined is not None
-            claim = await self._compensation_outbox.claim(intent, entry.compensation.retry)
+            claim = await self._compensation_outbox.claim(intent, reversal.spec.retry)
         except asyncio.CancelledError:
             execution.transition(CompensationStatus.CANCELLED)
             entry.state = HistoryEntryState.FAILED
@@ -873,7 +899,7 @@ class History:
             return result
         if claim.dispatch:
             try:
-                await entry.compensation.operation(key)
+                await reversal.spec.operation(key)
             except asyncio.CancelledError as error:
                 execution.transition(CompensationStatus.CANCELLED)
                 entry.state = HistoryEntryState.FAILED
@@ -916,7 +942,7 @@ class History:
             root_transaction_id=original.root_transaction_id,
             relation=TransactionRelation("compensates", original.transaction_id),
         )
-        result = self._undo_state(entry, retain_redo=False, transaction_context=compensation_context)
+        result = self._undo_state(entry, reversal, transaction_context=compensation_context)
         if result.status in {HistoryResultStatus.CONFLICT, HistoryResultStatus.FAILED}:
             execution.transition(CompensationStatus.NEEDS_RECONCILIATION)
             entry.state = HistoryEntryState.NEEDS_RECONCILIATION
@@ -964,10 +990,11 @@ class History:
         since then rather than comparing against the original action's old versions.
         """
         entry = self._select(self._redoable, None)
-        if entry is not None and entry.operation is not None:
-            return await self._reverse_operation(entry, redo=True)
-        if entry is None or entry.redo_plan is None:
+        if entry is not None and isinstance(entry.reversal, OperationReversal):
+            return await self._reverse_operation(entry, entry.reversal, redo=True)
+        if entry is None or not isinstance(reversal := entry.reversal, StateReversal) or reversal.redo_plan is None:
             return HistoryResult(HistoryResultStatus.EMPTY)
+        redo_plan = reversal.redo_plan
         previous = entry.state
         entry.state = HistoryEntryState.REAPPLYING
         active = current_transaction()
@@ -982,22 +1009,22 @@ class History:
         try:
             with fresh_transaction(transaction_context=context) as tx:
                 planned: list[tuple[ChangeToken[Any], object]] = []
-                for change in entry.redo_plan.participants:
+                for change in redo_plan.participants:
                     inverse = change.token.plan_inverse()
                     if isinstance(inverse, ConflictDetail):
                         raise ReactiveConflictError(  # noqa: TRY301
                             inverse, f"{change.participant_id} cannot be reapplied safely"
                         )
                     planned.append((change.token, inverse))
-                apply_conditional_patches(entry.redo_plan.cells)
+                apply_conditional_patches(redo_plan.cells)
                 for token, inverse in planned:
                     token.stage_inverse(inverse)
 
                 def committed(commit: TransactionCommit) -> None:
                     assert entry is not None
                     self._release_entry(entry)
-                    entry.undo_plan = UndoPlan.from_commit(commit)
-                    entry.retentions = self._retain_plan(entry.undo_plan)
+                    reversal.undo_plan = UndoPlan.from_commit(commit)
+                    entry.retentions = self._retain_plan(reversal.undo_plan)
                     entry.state = HistoryEntryState.READY
                     result = HistoryResult(HistoryResultStatus.APPLIED, entry, commit.context.transaction_id)
                     entry.last_result = result
@@ -1060,11 +1087,13 @@ class History:
         transaction.after_commit(callback, key=self)
 
     def _push(self, entry: HistoryEntry) -> None:
-        entry.retentions = self._retain_plan(entry.undo_plan)
         try:
-            retain = getattr(entry.operation, "retain", None)
-            if retain is not None:
-                entry.retentions += (retain(),)
+            match entry.reversal:
+                case OperationReversal(operation=operation):
+                    if isinstance(operation, RetainsHistory):
+                        entry.retentions = (operation.retain(),)
+                case StateReversal(undo_plan=plan) | CompensatedReversal(undo_plan=plan):
+                    entry.retentions = self._retain_plan(plan)
         except BaseException:
             self._release_entry(entry)
             raise
@@ -1079,18 +1108,15 @@ class History:
         self._signal.notify()
 
     @staticmethod
-    def _retain_plan(plan: UndoPlan) -> tuple[object, ...]:
-        leases: list[object] = []
+    def _retain_plan(plan: UndoPlan) -> tuple[HistoryLease, ...]:
+        leases: list[HistoryLease] = []
         try:
             for change in plan.participants:
-                retain = getattr(change.token, "retain", None)
-                if retain is not None:
-                    leases.append(retain())
+                if isinstance(change.token, RetainsHistory):
+                    leases.append(change.token.retain())  # noqa: PERF401 - release what was retained before a failure
         except BaseException:
             for lease in leases:
-                release = getattr(lease, "release", None)
-                if release is not None:
-                    release()
+                lease.release()
             raise
         return tuple(leases)
 
@@ -1098,9 +1124,7 @@ class History:
     def _release_entry(entry: HistoryEntry) -> None:
         retentions, entry.retentions = entry.retentions, ()
         for lease in retentions:
-            release = getattr(lease, "release", None)
-            if release is not None:
-                release()
+            lease.release()
 
     @staticmethod
     def _select(stack: list[HistoryEntry], transaction_id: TransactionId | None) -> HistoryEntry | None:
@@ -1191,6 +1215,7 @@ def _entry_snapshot(entry: HistoryEntry) -> HistoryEntrySnapshot:
 
 
 __all__ = [
+    "CompensatedReversal",
     "CompensationClaim",
     "CompensationExecution",
     "CompensationIntent",
@@ -1209,8 +1234,11 @@ __all__ = [
     "HistoryResultStatus",
     "HistorySnapshot",
     "MemoryCompensationOutbox",
+    "OperationReversal",
     "RedoResult",
+    "Reversal",
     "ReversibleOperation",
+    "StateReversal",
     "TransactionalCompensationOutbox",
     "UndoPlan",
     "UndoResult",

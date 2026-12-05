@@ -24,7 +24,14 @@ from squid_ui.ext.discord.primitives import Button, Row, Text
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.ext.discord.testing import delivered_to, interaction_harness, message_harness
 from squid_ui.interactions import ActionMiddleware, ActionMode, ActionProceed, ActionRequest
-from squid_ui.runtime import ActionDiscardedError, Discarded, PostCommitOperation, UIExecutionHost, history
+from squid_ui.runtime import (
+    ActionDiscardedError,
+    Discarded,
+    PostCommitOperation,
+    StateReversal,
+    UIExecutionHost,
+    history,
+)
 
 
 class Panel(Component[ComponentsV2Target]):
@@ -164,8 +171,9 @@ async def test_operation_observes_commit_and_shares_history_causality_without_re
         assert isinstance(operation.status, Succeeded)
         assert observed == [2]
         assert operation.context is not None
-        commit = panel.history.entries[0].original_commit
-        assert commit is not None
+        reversal = panel.history.entries[0].reversal
+        assert isinstance(reversal, StateReversal)
+        commit = reversal.original_commit
         assert events[0].transaction.result is commit
         assert operation.context.cause == commit.context.causal_ref()
         emitted = [item for item in ledger.events if isinstance(item, OperationEventSnapshot)]

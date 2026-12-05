@@ -30,6 +30,8 @@ if TYPE_CHECKING:
     from squid_reactivity.transactions._results import ChangeToken as ChangeToken
     from squid_reactivity.transactions._results import CommitSequence as CommitSequence
     from squid_reactivity.transactions._results import ConflictDetail as ConflictDetail
+    from squid_reactivity.transactions._results import HistoryLease as HistoryLease
+    from squid_reactivity.transactions._results import RetainsHistory as RetainsHistory
     from squid_reactivity.transactions._results import RollbackReason as RollbackReason
     from squid_reactivity.transactions._results import TransactionCommit as TransactionCommit
     from squid_reactivity.transactions._results import TransactionContribution as TransactionContribution
@@ -78,6 +80,8 @@ _EXPORT_MODULES = {
     "ChangeToken": "_results",
     "CommitSequence": "_results",
     "ConflictDetail": "_results",
+    "HistoryLease": "_results",
+    "RetainsHistory": "_results",
     "RollbackReason": "_results",
     "TransactionCommit": "_results",
     "TransactionContribution": "_results",
@@ -117,6 +121,8 @@ __all__ = [
     "ConditionalCellPatch",
     "ConflictDetail",
     "ExceptionReport",
+    "HistoryLease",
+    "RetainsHistory",
     "RollbackReason",
     "SlotValue",
     "Transaction",
