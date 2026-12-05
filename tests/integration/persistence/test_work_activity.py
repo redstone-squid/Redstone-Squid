@@ -12,13 +12,9 @@ from squid.core.actors import ActingContext, UserActor
 from squid.core.events.application import DomainEventService
 from squid.core.events.dispatcher import DomainEventRunner
 from squid.core.events.models import DomainEvent
-from squid.core.persistence.provenance import (
-    WORK_ACTIVITY_RETENTION,
-    WorkActivity,
-    bind_work_attribution,
-    purge_work_activity,
-)
+from squid.core.persistence.provenance import WorkActivity, bind_work_attribution
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
+from squid.core.work_activity import WORK_ACTIVITY_RETENTION, purge_work_activity
 from squid.core.worker_context import worker_execution
 
 
@@ -159,7 +155,9 @@ async def test_purge_removes_only_activity_past_retention(
 
     # A batch smaller than the backlog makes the purge loop.
     deleted = await purge_work_activity(
-        migrated_session_factory, context=ActingContext.worker("test-worker"), batch_size=2
+        partial(SqlAlchemyUnitOfWork, migrated_session_factory),
+        context=ActingContext.worker("test-worker"),
+        batch_size=2,
     )
 
     async with migrated_session_factory() as session:

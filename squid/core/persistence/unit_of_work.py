@@ -43,7 +43,7 @@ from squid.core.permissions.infrastructure.repository import (
     PostgresPermissionAdminRepository,
     PostgresPermissionRepository,
 )
-from squid.core.persistence.provenance import bind_work_attribution
+from squid.core.persistence.provenance import PostgresWorkActivityRepository, bind_work_attribution
 from squid.core.posts.infrastructure.repository import PostRepository
 from squid.core.records.infrastructure.candidates import PostgresRecordCandidateRepository
 from squid.core.records.infrastructure.doors.range_publications import PostgresRangePublicationRepository
@@ -131,6 +131,7 @@ class SqlAlchemyUnitOfWork:
         self._search_fields = PostgresFieldRegistryProvider(self._active_session)
         self._search_embeddings = PostgresSearchEmbeddingQueue(self._active_session)
         self._search_projection = PostgresSearchProjection(self._active_session)
+        self._work_activity = PostgresWorkActivityRepository(self._active_session)
         self._suggestions = PostgresSuggestionRepository(self._active_session)
         self._schematic_jobs = PostgresSchematicJobRepository(self._active_session)
         self._schematic_renders = PostgresSchematicRenderJobRepository(self._active_session)
@@ -394,6 +395,11 @@ class SqlAlchemyUnitOfWork:
     def search_projection(self) -> PostgresSearchProjection:
         self._active_session()
         return self._search_projection
+
+    @property
+    def work_activity(self) -> PostgresWorkActivityRepository:
+        self._active_session()
+        return self._work_activity
 
     @property
     def suggestions(self) -> PostgresSuggestionRepository:
