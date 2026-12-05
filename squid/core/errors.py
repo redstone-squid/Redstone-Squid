@@ -374,3 +374,9 @@ class ServiceUnavailableError(InfrastructureError):
 
     default_message = tr(t"core-required-service-temporarily = A required service is temporarily unavailable.")
     default_title = tr(t"core-errors-service-unavailable = Service unavailable")
+
+
+class DatabaseUnavailableError(ServiceUnavailableError):
+    """No database connection could be obtained, because the pool was exhausted or PostgreSQL was unreachable."""
+
+    default_resource = "database"

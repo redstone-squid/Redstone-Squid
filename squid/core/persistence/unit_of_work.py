@@ -10,6 +10,8 @@ from typing import Literal, Self
 import anyio
 from anyio import CancelScope
 from sqlalchemy import text, update
+from sqlalchemy.exc import DBAPIError
+from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm.exc import StaleDataError
 
@@ -30,7 +32,7 @@ from squid.core.collections.infrastructure.repository import PostgresCollectionR
 from squid.core.diagnostics.infrastructure.repository import PostgresErrorReportRepository
 from squid.core.edits.domain import ConcurrentEditError
 from squid.core.edits.infrastructure import PostgresEditRepository
-from squid.core.errors import InvalidStateError, ServiceUnavailableError
+from squid.core.errors import DatabaseUnavailableError, InvalidStateError, ServiceUnavailableError
 from squid.core.events.infrastructure.repository import PostgresDomainEventRepository, publish_domain_event
 from squid.core.idempotency.infrastructure.crypto import IdempotencyResponseCipher
 from squid.core.idempotency.infrastructure.repository import PostgresIdempotencyRepository
@@ -439,6 +441,17 @@ class SqlAlchemyUnitOfWork:
         self._session = self._sessions(expire_on_commit=False)
         try:
             await self._session.begin()
+            # Check out the connection up front, so an exhausted pool or unreachable database is
+            # reported as such rather than as whichever query happened to run first. Checkout sends
+            # no statement, so callers can still choose the transaction's isolation level.
+            await self._session.connection()
+        except (PoolTimeoutError, DBAPIError, OSError) as error:
+            await self._close()
+            raise DatabaseUnavailableError from error
+        except BaseException:
+            await self._close()
+            raise
+        try:
             await bind_work_attribution(self._session)
         except BaseException:
             await self._close()

@@ -7,10 +7,12 @@ from functools import partial
 from typing import override
 from unittest.mock import Mock, create_autospec
 
+import anyio
 import pytest
 from whenever import Instant
 
 from squid.core.actors import ActingContext, UserActor
+from squid.core.diagnostics import application
 from squid.core.diagnostics.application import ErrorReportService
 from squid.core.diagnostics.domain import (
     EVERY_REPORT,
@@ -19,7 +21,7 @@ from squid.core.diagnostics.domain import (
     ErrorReportNotFoundError,
 )
 from squid.core.diagnostics.models import ErrorReport
-from squid.core.errors import AuthorizationError, ErrorCode, InvalidStateError
+from squid.core.errors import AuthorizationError, DatabaseUnavailableError, ErrorCode, InvalidStateError
 from squid.core.pagination import Page, PageSelector, offset_page
 from squid.core.permissions.application.services import PermissionService
 from squid.core.permissions.domain.catalogue import DIAGNOSTICS_ERROR_CLEAR
@@ -33,14 +35,16 @@ FROZEN = Instant.from_utc(2026, 8, 17, 12, 0, 0)
 class FakeRepository:
     """In-memory stand-in that can also be told to fail."""
 
-    def __init__(self, *, failing: bool = False) -> None:
+    def __init__(self, *, failing: bool = False, delay: float = 0) -> None:
         self.saved: list[ErrorReport] = []
         self._failing = failing
+        self._delay = delay
 
     async def save(self, report: ErrorReport) -> None:
         if self._failing:
             msg = "the database is down"
             raise RuntimeError(msg)
+        await anyio.sleep(self._delay)
         self.saved.append(report)
 
     async def find(self, reference: str, *, now: Instant, prefix: bool = False) -> ErrorReport | None:
@@ -95,15 +99,15 @@ class FakeErrorReportUnitOfWork(FakeUnitOfWork[FakeRepository]):
 
 
 def _copy_repository(repository: FakeRepository) -> FakeRepository:
-    copied = FakeRepository(failing=repository._failing)
+    copied = FakeRepository(failing=repository._failing, delay=repository._delay)
     copied.saved = [
         replace(report, context=deepcopy(report.context), log_tail=list(report.log_tail)) for report in repository.saved
     ]
     return copied
 
 
-def _state(*, failing: bool = False) -> CommittedState[FakeRepository]:
-    return CommittedState(FakeRepository(failing=failing), clone=_copy_repository)
+def _state(*, failing: bool = False, delay: float = 0) -> CommittedState[FakeRepository]:
+    return CommittedState(FakeRepository(failing=failing, delay=delay), clone=_copy_repository)
 
 
 def build_service(
@@ -172,6 +176,35 @@ async def test_record_swallows_a_storage_failure(caplog: pytest.LogCaptureFixtur
         )
 
     assert "Could not store an error report" in caplog.text
+
+
+async def test_record_skips_a_database_outage_it_could_not_store(caplog: pytest.LogCaptureFixture) -> None:
+    """Storing needs the database, so trying would only wait on the same exhausted pool."""
+    repository = _state()
+
+    await build_service(repository).record(
+        raised(DatabaseUnavailableError()), context=READER, correlation_id="d" * 32, reference="d" * 12, surface="http"
+    )
+
+    assert repository.value.saved == []
+    assert caplog.records == []
+
+
+async def test_record_gives_up_on_a_slow_store_in_one_line(
+    caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(application, "STORE_TIMEOUT_SECONDS", 0.01)
+    repository = _state(delay=1)
+
+    with anyio.fail_after(0.5):
+        await build_service(repository).record(
+            raised(RuntimeError("boom")), context=READER, correlation_id="e" * 32, reference="e" * 12, surface="http"
+        )
+
+    assert repository.value.saved == []
+    (logged,) = caplog.records
+    assert logged.getMessage() == f"Could not store an error report [correlation_id={'e' * 32}]: TimeoutError"
+    assert logged.exc_info is None
 
 
 async def test_record_truncates_a_runaway_traceback_from_the_front() -> None:

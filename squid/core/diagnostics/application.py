@@ -6,6 +6,7 @@ from collections.abc import Callable, Mapping, Sequence
 from typing import Protocol
 from uuid import uuid4
 
+import anyio
 from whenever import Instant
 
 from squid.core.actors import ActingContext
@@ -17,7 +18,7 @@ from squid.core.diagnostics.domain import (
     ErrorReportNotFoundError,
 )
 from squid.core.diagnostics.models import ErrorReport
-from squid.core.errors import InvalidStateError, JSONValue, SquidError
+from squid.core.errors import DatabaseUnavailableError, InvalidStateError, JSONValue, SquidError
 from squid.core.i18n import tr
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector
 from squid.core.permissions.application.services import PermissionService
@@ -48,6 +49,10 @@ class ErrorReportRepository(Protocol):
     async def purge_expired(self, *, now: Instant) -> int: ...
 
     async def clear_all(self) -> int: ...
+
+
+STORE_TIMEOUT_SECONDS = 2.0
+"""How long `ErrorReportService.record` may wait to store a report."""
 
 
 class ErrorReportUnitOfWork(UnitOfWork, Protocol):
@@ -98,7 +103,14 @@ class ErrorReportService:
         log_tail: Sequence[str] = (),
         work_lost: bool = False,
     ) -> None:
-        """Store a failure and log ordinary errors from report creation or persistence."""
+        """Store a failure and log ordinary errors from report creation or persistence.
+
+        A failure to reach the database is not stored, since storing needs the database too.
+        Storing waits at most `STORE_TIMEOUT_SECONDS`, so reporting never holds up a response
+        for long when the database is slow.
+        """
+        if isinstance(error, DatabaseUnavailableError):
+            return
         try:
             now = self._now()
             report = ErrorReport(
@@ -117,10 +129,15 @@ class ErrorReportService:
                 log_tail=list(log_tail),
                 work_lost=work_lost,
             )
-            with context.scope():
+            with context.scope(), anyio.fail_after(STORE_TIMEOUT_SECONDS):
                 async with self._uow_factory() as uow:
                     await uow.error_reports.save(report)
                     await uow.commit()
+        except (TimeoutError, DatabaseUnavailableError) as failure:
+            # The failure being reported already carries the traceback worth reading.
+            logger.warning(
+                "Could not store an error report [correlation_id=%s]: %s", correlation_id, type(failure).__name__
+            )
         except Exception:
             logger.exception("Could not store an error report [correlation_id=%s]", correlation_id)
 
