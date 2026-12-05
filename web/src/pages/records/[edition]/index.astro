@@ -49,7 +49,8 @@ async function listingFor() {
       },
     }),
   );
-  return { ...page, view: "grid" as const };
+  if (page.choices === null) throw new ApiError(503);
+  return { ...page, choices: page.choices, view: "grid" as const };
 }
 // An opening the API cannot parse is the visitor's to fix, so it goes on the field and the
 // listing ignores it. The page is still a whole listing, so it answers 200: the filters swap

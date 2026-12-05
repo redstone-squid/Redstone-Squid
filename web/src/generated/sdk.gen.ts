@@ -1999,6 +1999,8 @@ export const recordsList = <ThrowOnError extends boolean = false>(options?: Opti
  *
  * List record categories with their current records in one release or across all releases, one per criterion.
  *
+ * Set `include_choices` to false when only the page is needed.
+ *
  * Filters work as on the record list. `choices.kinds` ignores the build kind and door opening
  * filters, and every other count ignores its own filter, so a client can offer the alternatives.
  * Tag counts keep the tag filters, which stack, but pattern counts ignore any_pattern_slug.

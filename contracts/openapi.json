@@ -19766,7 +19766,7 @@
           "records"
         ],
         "summary": "ListRecordCategories",
-        "description": "List record categories with their current records in one release or across all releases, one per criterion.\n\nFilters work as on the record list. `choices.kinds` ignores the build kind and door opening\nfilters, and every other count ignores its own filter, so a client can offer the alternatives.\nTag counts keep the tag filters, which stack, but pattern counts ignore any_pattern_slug.",
+        "description": "List record categories with their current records in one release or across all releases, one per criterion.\n\nSet `include_choices` to false when only the page is needed.\n\nFilters work as on the record list. `choices.kinds` ignores the build kind and door opening\nfilters, and every other count ignores its own filter, so a client can offer the alternatives.\nTag counts keep the tag filters, which stack, but pattern counts ignore any_pattern_slug.",
         "operationId": "records_categories",
         "parameters": [
           {
@@ -20049,6 +20049,18 @@
               "description": "Number of items to skip. Excludes cursor."
             },
             "description": "Number of items to skip. Excludes cursor.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "include_choices",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": true
+            },
             "required": false,
             "deprecated": false,
             "allowEmptyValue": false,
@@ -50704,7 +50716,14 @@
             ]
           },
           "choices": {
-            "$ref": "#/components/schemas/RecordCategoryChoices"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RecordCategoryChoices"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",

@@ -17,7 +17,9 @@ const [rows, changes] = await Promise.all([
   Promise.all(
     SHOWCASE_ROWS.map(async ({ title, query }) => ({
       title: title(),
-      categories: (await load(recordsCategories({ client, query }))).items,
+      categories: (
+        await load(recordsCategories({ client, query: { ...query, include_choices: false } }))
+      ).items,
     })),
   ),
   load(recordsChanges({ client })),

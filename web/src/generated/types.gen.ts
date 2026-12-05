@@ -3417,7 +3417,7 @@ export type RecordCategoryPage = {
     total: number;
     next: PageAnchor | null;
     prev: PageAnchor | null;
-    choices: RecordCategoryChoices;
+    choices: RecordCategoryChoices | null;
 };
 
 /**
@@ -11370,6 +11370,7 @@ export type RecordsCategoriesData = {
          * Number of items to skip. Excludes cursor.
          */
         offset?: number | null;
+        include_choices?: boolean;
     };
     url: '/v1/records/categories';
 };

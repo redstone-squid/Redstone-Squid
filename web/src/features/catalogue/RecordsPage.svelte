@@ -46,7 +46,12 @@
   type Props = {
     url: URL;
     state: RecordsState;
-    listing: (RecordSeriesPage & { view: "series" }) | (RecordCategoryPage & { view: "grid" });
+    listing:
+      | (RecordSeriesPage & { view: "series" })
+      | (RecordCategoryPage & {
+          view: "grid";
+          choices: NonNullable<RecordCategoryPage["choices"]>;
+        });
     pagination: Omit<ComponentProps<typeof Pagination>, "labels">;
     /** The listing's last page, given when the requested page is past it. */
     lastPage?: { page: number; href: string } | null;

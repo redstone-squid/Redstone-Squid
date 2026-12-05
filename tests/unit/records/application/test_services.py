@@ -790,10 +790,13 @@ async def test_public_record_categories_name_each_category_in_one_scope() -> Non
         uow_factory=lambda: RecordQueryScope(runs, ((4, DoorRangeQuery(height=3)),)),
     )
 
-    page, _ = await service.list_categories(
-        version_scope=RecordVersionShortcut.ALL_TIME, context=ActingContext.direct(AnonymousActor())
+    page, choices = await service.list_categories(
+        version_scope=RecordVersionShortcut.ALL_TIME,
+        include_choices=False,
+        context=ActingContext.direct(AnonymousActor()),
     )
 
+    assert choices is None
     (category,) = page.items
     assert category.catalogue_name.inline == "2x3 door"
     assert category.range_query_id == 4

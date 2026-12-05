@@ -76,8 +76,9 @@ class PublicRecordQueryService:
         sort: RecordCategorySort = RecordCategorySort.CATALOGUE,
         filters: RecordListFilters = ALL_RECORDS,
         page_size: int = 20,
+        include_choices: bool = True,
         context: ActingContext,
-    ) -> tuple[Page[RecordCategorySummary], RecordCategoryChoices]:
+    ) -> tuple[Page[RecordCategorySummary], RecordCategoryChoices | None]:
         """Return one page of categories in a version scope, and what the listing could be narrowed to.
 
         `filters.version_scopes` is replaced by `version_scope`. Other filters apply to the
@@ -88,7 +89,7 @@ class PublicRecordQueryService:
             page = await uow.records.list_record_categories(
                 selector=selector, sort=sort, filters=filters, page_size=page_size
             )
-            choices = await uow.records.record_category_choices(filters=filters)
+            choices = await uow.records.record_category_choices(filters=filters) if include_choices else None
             door = any(records[0].standing.build_kind is BuildKind.DOOR for records in page.items)
             ranges = await _registered_ranges(uow) if door else ()
         holder_ids = tuple(

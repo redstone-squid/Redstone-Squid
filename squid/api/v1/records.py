@@ -82,7 +82,7 @@ class RecordCategoryPage:
     total: int
     next: PageAnchor | None
     prev: PageAnchor | None
-    choices: RecordCategoryChoices
+    choices: RecordCategoryChoices | None
 
 
 @dataclass
@@ -309,8 +309,11 @@ async def list_record_categories(
     sort: FromQuery[RecordCategorySort] = RecordCategorySort.CATALOGUE,
     page_size: PageSizeParam = 20,
     offset: OffsetParam = None,
+    include_choices: FromQuery[bool] = True,
 ) -> RecordCategoryPage:
     """List record categories with their current records in one release or across all releases, one per criterion.
+
+    Set `include_choices` to false when only the page is needed.
 
     Filters work as on the record list. `choices.kinds` ignores the build kind and door opening
     filters, and every other count ignores its own filter, so a client can offer the alternatives.
@@ -335,6 +338,7 @@ async def list_record_categories(
         sort=sort,
         filters=filters,
         page_size=page_size,
+        include_choices=include_choices,
         context=caller.context(),
     )
     listing = Page[RecordCategorySummary].from_domain(page)
