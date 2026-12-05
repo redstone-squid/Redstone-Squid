@@ -88,7 +88,7 @@ export const CRITERION_COLUMNS = [
 
 /** Door types in choice order. */
 export const DOOR_TYPES = ["Door", "Skydoor", "Trapdoor"] as const;
-export type DoorType = (typeof DOOR_TYPES)[number];
+type DoorType = (typeof DOOR_TYPES)[number];
 
 const SORTS = ["catalogue", "recently_changed"] as const satisfies readonly RecordCategorySort[];
 

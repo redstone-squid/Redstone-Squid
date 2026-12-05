@@ -63,14 +63,18 @@ function choose(filter: NonNullable<typeof menu>, value: string): string {
     ? selected.filter((item) => item !== value)
     : [...selected, value];
   switch (filter) {
-    case "creator":
+    case "creator": {
       return back.update({ creator: selected.includes(value) ? null : Number(value) });
-    case "pattern":
+    }
+    case "pattern": {
       return back.update({ pattern: values });
-    case "restriction":
+    }
+    case "restriction": {
       return back.update({ restrictions: null, restriction: values });
-    case "showcase":
+    }
+    case "showcase": {
       return back.update({ tag: values });
+    }
   }
 }
 ---

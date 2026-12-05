@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
+  import { SvelteURL } from "svelte/reactivity";
   import type { RecordCategoryChoices, RecordFilterMenu } from "@/generated/types.gen";
   import { formatList } from "@/locales/format";
   import * as m from "@/locales/messages.gen";
@@ -65,7 +66,7 @@
   );
 
   function find(menu: RecordFilterMenu) {
-    const target = new URL(url);
+    const target = new SvelteURL(url.href);
     const route = recordFilterRoute(filters.edition);
     target.pathname = route.path;
     const fallback = CRITERION_COLUMNS.find((criterion) => choices.criteria.includes(criterion));
