@@ -8,6 +8,15 @@ from squid_ui.planning.offers.policy import OfferPolicy, OfferScope
 
 @dataclass(frozen=True, slots=True)
 class DiscordOfferPolicy(OfferPolicy):
+    """Shared constraints plus what Discord's native vocabulary needs.
+
+    Attributes:
+        native_controls: Whether controls may use Discord's native selects and entity pickers.
+        native_v2: Whether Components V2 native nodes are available.
+        embed_limits: Classic embed limits by field, for native embeds.
+    """
+
+    native_controls: bool = False
     native_v2: bool = False
     embed_limits: Mapping[str, int] | None = None
 

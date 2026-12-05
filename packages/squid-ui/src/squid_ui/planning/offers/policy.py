@@ -49,7 +49,6 @@ class OfferPolicy:
             When False, those regions produce no offers.
         text_limit: Characters one text display may hold, unless the planning context sets a
             `DISPLAY_TEXT` capacity.
-        native_controls: Whether controls may use the target's native selects and entity pickers.
         panel_text_limit: Replaces `text_limit` for text inside a panel.
         heading_limit: Further caps the text of a shortened heading.
         row_controls: Buttons one row may hold.
@@ -62,7 +61,6 @@ class OfferPolicy:
     disabled_controls: bool = True
     character_budgets: bool = False
     text_limit: int | None = None
-    native_controls: bool = False
     panel_text_limit: int | None = None
     heading_limit: int | None = None
     row_controls: int | None = None
