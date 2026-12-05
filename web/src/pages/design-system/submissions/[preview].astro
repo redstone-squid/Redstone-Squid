@@ -5,7 +5,8 @@ import SegmentedControl from "@/ui/navigation/SegmentedControl.svelte";
 import PageHeader from "@/ui/patterns/PageHeader.svelte";
 import { workbench } from "@/workbench/appearance";
 import SubmissionPreviewNav from "@/workbench/SubmissionPreviewNav.astro";
-import SubmissionPreviewStory from "@/workbench/stories/SubmissionPreviewStory.svelte";
+import DraftEditorPreview from "@/workbench/stories/DraftEditorPreview.svelte";
+import SubmissionReviewPreview from "@/workbench/stories/SubmissionReviewPreview.svelte";
 import WorkbenchLayout from "@/workbench/WorkbenchLayout.astro";
 
 const preview = Astro.params.preview;
@@ -13,21 +14,23 @@ if (preview !== "draft-editor" && preview !== "review") return Astro.rewrite("/4
 
 const editor = preview === "draft-editor";
 const title = editor ? m.storyDraftEditorTitle() : m.storySubmissionReviewTitle();
-const scenarios = editor
-  ? ([
-      ["submission", m.storyNewSubmission()],
-      ["edit", m.storyEditOfPublishedBuild()],
-      ["shared", m.storySharedReadOnly()],
-    ] as const)
-  : ([
-      ["reviewer", m.storyReviewerVoteOpen()],
-      ["voted", m.storyVoterWhoHasVoted()],
-      ["submitter", m.storySubmittersView()],
-      ["published", m.storyApprovedAndPublished()],
-      ["rejected", m.storyRejectedWithFeedback()],
-    ] as const);
+const editorScenarios = [
+  ["submission", m.storyNewSubmission()],
+  ["edit", m.storyEditOfPublishedBuild()],
+  ["shared", m.storySharedReadOnly()],
+] as const;
+const reviewScenarios = [
+  ["reviewer", m.storyReviewerVoteOpen()],
+  ["voted", m.storyVoterWhoHasVoted()],
+  ["submitter", m.storySubmittersView()],
+  ["published", m.storyApprovedAndPublished()],
+  ["rejected", m.storyRejectedWithFeedback()],
+] as const;
 const requested = Astro.url.searchParams.get("scenario");
-const [scenario] = scenarios.find(([key]) => key === requested) ?? scenarios[0];
+const [editorScenario] = editorScenarios.find(([key]) => key === requested) ?? editorScenarios[0];
+const [reviewScenario] = reviewScenarios.find(([key]) => key === requested) ?? reviewScenarios[0];
+const scenarios = editor ? editorScenarios : reviewScenarios;
+const scenario = editor ? editorScenario : reviewScenario;
 const { nav } = workbench.at(Astro);
 const route = workbench.submissionPreview(preview);
 ---
@@ -46,5 +49,9 @@ const route = workbench.submissionPreview(preview);
   <noscript>
     <Notice>{m.workbenchNeedsJavascript()}</Notice>
   </noscript>
-  <SubmissionPreviewStory {scenario} client:load />
+  {editor ? (
+    <DraftEditorPreview scenario={editorScenario} client:load />
+  ) : (
+    <SubmissionReviewPreview scenario={reviewScenario} client:load />
+  )}
 </WorkbenchLayout>

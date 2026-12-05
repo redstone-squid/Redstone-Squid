@@ -43,6 +43,18 @@ const budgets: EntryBudget[] = [
     ...(slug === "catalogue" ? catalogueWorkbenchBudget : workbenchBudget),
   })),
   {
+    entries: ["src/workbench/stories/DraftEditorPreview.svelte"],
+    label: "Design workbench: draft editor preview",
+    // The full editor includes its attachment and schematic preview controls.
+    ...workbenchBudget,
+    initialKiB: 180,
+  },
+  {
+    entries: ["src/workbench/stories/SubmissionReviewPreview.svelte"],
+    label: "Design workbench: submission review preview",
+    ...workbenchBudget,
+  },
+  {
     // Loads only when a visitor opens a schematic in 3D. Most of it is entity models embedded
     // in the renderer; Nucleation's WebAssembly (about 10 MB) comes on top and is not counted.
     entries: ["node_modules/schematic-renderer/dist/schematic-renderer.es.js"],
