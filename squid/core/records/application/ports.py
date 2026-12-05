@@ -1,7 +1,7 @@
 """Ports used by record application services."""
 
 import uuid
-from collections.abc import Mapping, Sequence
+from collections.abc import Hashable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol
@@ -193,6 +193,10 @@ class RecordRunRepository(Protocol):
 
     async def record_criteria(self, *, filters: RecordListFilters) -> tuple[RecordCriterion, ...]:
         """Return the criteria a listing could show, ignoring its criterion filter, in criterion order."""
+        ...
+
+    async def publication_marker(self) -> Hashable:
+        """Return a value that changes whenever records are published or a release alias moves."""
         ...
 
     async def list_holder_changes(self, *, filters: RecordListFilters, limit: int) -> tuple[RecordHolderChange, ...]:

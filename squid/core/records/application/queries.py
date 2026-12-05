@@ -1,8 +1,10 @@
 """Public catalogue queries for published and retired records."""
 
-from collections.abc import Sequence
+from collections import OrderedDict
+from collections.abc import Hashable, Sequence
 from dataclasses import replace
 from datetime import datetime
+from time import monotonic
 
 from squid.core.actors import ActingContext
 from squid.core.builds.application.queries import PublicBuildMention
@@ -37,6 +39,10 @@ from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.regions.openings import DoorWinningRegion
 from squid.core.unit_of_work import UnitOfWorkFactory
 
+# Tag and credit edits change choices without a publication, so a cached answer still expires.
+CHOICES_TTL_SECONDS = 300.0
+_CHOICES_LIMIT = 512
+
 
 class PublicRecordQueryService:
     """Combine records with their holders' public build summaries."""
@@ -44,6 +50,9 @@ class PublicRecordQueryService:
     def __init__(self, builds: RecordBuildReader, *, uow_factory: UnitOfWorkFactory[PublicRecordUnitOfWork]) -> None:
         self._uow_factory = uow_factory
         self._builds = builds
+        self._choices: OrderedDict[tuple[RecordListFilters, Hashable], tuple[float, RecordCategoryChoices]] = (
+            OrderedDict()
+        )
 
     async def releases(self, *, context: ActingContext) -> tuple[RecordEditionReleases, ...]:
         async with self._uow_factory() as uow:
@@ -117,9 +126,21 @@ class PublicRecordQueryService:
         """Return what a category or series listing in `version_scope` could be narrowed to.
 
         Each choice list ignores its own filter, so picking one option keeps the others offered.
+        Answers are cached until records are published, an alias moves, or `CHOICES_TTL_SECONDS` pass.
         """
+        filters = replace(filters, version_scopes=(version_scope,))
         async with self._uow_factory() as uow:
-            return await uow.records.record_category_choices(filters=replace(filters, version_scopes=(version_scope,)))
+            key = (filters, await uow.records.publication_marker())
+            cached = self._choices.get(key)
+            if cached is not None and monotonic() - cached[0] < CHOICES_TTL_SECONDS:
+                self._choices.move_to_end(key)
+                return cached[1]
+            choices = await uow.records.record_category_choices(filters=filters)
+        self._choices[key] = (monotonic(), choices)
+        self._choices.move_to_end(key)
+        while len(self._choices) > _CHOICES_LIMIT:
+            self._choices.popitem(last=False)
+        return choices
 
     async def list_series(
         self,

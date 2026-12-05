@@ -844,6 +844,17 @@ class PostgresRecordRepository:
         found = set(await self._session().scalars(listing.distinct()))
         return tuple(criterion for criterion in RecordCriterion if criterion in found)
 
+    async def publication_marker(self) -> tuple[int | None, tuple[tuple[str, int | None], ...]]:
+        """The latest publication and every alias target; every change to current rows publishes."""
+        session = self._session()
+        latest = await session.scalar(select(func.max(TimelinePublication.id)))
+        aliases = await session.execute(
+            select(RecordVersionAlias.name, RecordVersionAlias.version_id).order_by(
+                RecordVersionAlias.name, RecordVersionAlias.version_id
+            )
+        )
+        return latest, tuple(aliases.tuples())
+
     async def record_category_choices(self, *, filters: RecordListFilters = ALL_RECORDS) -> RecordCategoryChoices:
         """Find structural choices without joining holders to count builds."""
         session = self._session()

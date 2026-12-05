@@ -29,7 +29,12 @@ from squid.core.errors import DataIntegrityError, ServiceUnavailableError
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector, offset_page
 from squid.core.permissions.application.services import PermissionService
 from squid.core.permissions.errors import PermissionDeniedError
-from squid.core.records.application import PublicRecordQueryService, RecordComputationService, RecordService
+from squid.core.records.application import (
+    PublicRecordQueryService,
+    RecordComputationService,
+    RecordService,
+    queries,
+)
 from squid.core.records.application.computation.snapshots import RecordSnapshot
 from squid.core.records.application.doors.live import DoorRecordLookup, DoorRecordQuery
 from squid.core.records.application.doors.range_analysis import (
@@ -157,6 +162,7 @@ class FakeRuns:
         self.current_version_id: int | None = None
         self.listed: list[TitleStanding] = []
         self.standings: dict[tuple[int, str], TitleStanding] = {}
+        self.publication = 1
 
     async def active_rules_revision_id(self) -> int:
         return 7
@@ -272,6 +278,9 @@ class FakeRuns:
 
     async def record_criteria(self, *, filters: RecordListFilters = ALL_RECORDS) -> tuple[RecordCriterion, ...]:
         return tuple(dict.fromkeys(standing.criterion for standing in self.listed))
+
+    async def publication_marker(self) -> int:
+        return self.publication
 
     async def list_holder_changes(
         self, *, filters: RecordListFilters = ALL_RECORDS, limit: int
@@ -798,6 +807,39 @@ async def test_public_record_categories_name_each_category_in_one_scope() -> Non
     assert category.changed_at == datetime(2026, 9, 1, tzinfo=UTC)
     assert [holder.build_id for holder in category.records[0].holders] == [41]
     assert set(criteria) == {standing.criterion for standing in runs.listed}
+
+
+@pytest.mark.asyncio
+async def test_choices_are_cached_until_a_publication_or_expiry(monkeypatch: pytest.MonkeyPatch) -> None:
+    runs = FakeRuns()
+    service = PublicRecordQueryService(FakePublicBuilds(()), uow_factory=lambda: RecordQueryScope(runs))
+    doors = RecordListFilters(build_kinds=(BuildKind.DOOR,))
+    now = 1000.0
+    monkeypatch.setattr(queries, "monotonic", lambda: now)
+    reads: list[RecordListFilters] = []
+    original = FakeRuns.record_category_choices
+
+    async def counted(self: FakeRuns, *, filters: RecordListFilters = ALL_RECORDS) -> RecordCategoryChoices:
+        reads.append(filters)
+        return await original(self, filters=filters)
+
+    # Each unit of work reads a copy of `runs`, so count reads outside it.
+    monkeypatch.setattr(FakeRuns, "record_category_choices", counted)
+
+    async def read(filters: RecordListFilters = doors) -> None:
+        await service.choices(version_scope=RecordVersionShortcut.ALL_TIME, filters=filters)
+
+    await read()
+    await read()
+    assert len(reads) == 1
+    await read(ALL_RECORDS)
+    assert len(reads) == 2
+    runs.publication = 2
+    await read()
+    assert len(reads) == 3
+    now += queries.CHOICES_TTL_SECONDS
+    await read()
+    assert len(reads) == 4
 
 
 @pytest.mark.asyncio
