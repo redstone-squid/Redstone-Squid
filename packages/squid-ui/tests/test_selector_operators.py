@@ -6,21 +6,21 @@ import pytest
 
 import squid_ui as ui
 from squid_ui.authoring import semantic as s
+from squid_ui.authoring.adaptations import Paged
 from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.ext.discord.primitives import Lines
-from squid_ui.overflow import Paginate
 from squid_ui.selectors import Match, Selector, SelectorSyntaxError, index_tree, parse, query, scope, select
 from squid_ui.testing import render_index
 
 
-def test_dotted_policy_attributes_select_the_ui_owner() -> None:
-    lines = Lines(("one", "two"), overflow=Paginate(key="results"))
-    tree = index_tree(lines)
-    assert query(tree, select(Lines).attr("overflow.key", "results")).one().node is lines
-    assert query(tree, 'Lines[overflow.key="results"]', types={"Lines": Lines}).one().node is lines
-    assert query(tree, select(Lines).has_attr("overflow.key")).exists()
-    assert not query(tree, select(Lines).attr("overflow.missing", None)).exists()
-    assert not query(tree, select(Paginate)).exists()
+def test_dotted_attributes_select_the_owning_node() -> None:
+    paged = Lines(("one", "two")).paged(key="results", page=1)
+    tree = index_tree(paged)
+    assert query(tree, select(Paged).attr("page.initial", 1)).one().node is paged
+    assert query(tree, 'Paged[key="results"]', types={"Paged": Paged}).one().node is paged
+    assert query(tree, select(Paged).has_attr("page.initial")).exists()
+    assert not query(tree, select(Paged).attr("page.missing", None)).exists()
+    assert not query(tree, select(Lines).has_attr("page.initial")).exists()
 
 
 @pytest.mark.parametrize(

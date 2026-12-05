@@ -31,11 +31,11 @@ from squid_ui.ext.discord import DISCORD_V1_DPY27, DISCORD_V2_DPY27, render_mess
 from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.ext.discord import testing as sd
 from squid_ui.ext.discord.navigation_controls import default_nav
-from squid_ui.ext.discord.primitives import Button, Code, Paginate, Panel, Row, Text, Variant, Variants
+from squid_ui.ext.discord.primitives import Button, Code, Panel, Row, Text, Variant, Variants
 from squid_ui.ext.html.target_types import HtmlAdapterCapability
 from squid_ui.interactions.forms import FormSpec, TextField
 from squid_ui.interactions.ownership import Controlled
-from squid_ui.overflow import PageEvent
+from squid_ui.pages import PageEvent
 from squid_ui.planning import CompositionOptions, ExactPlanCache, PartitionHintCache, plan
 from squid_ui.planning.composition import CertificateScope
 from squid_ui.planning.interaction_handlers import SelectDestination
@@ -264,7 +264,7 @@ def test_shared_pagination_sends_controlled_page_turns_to_the_current_render(mon
     async def second(event: PageEvent) -> None: ...
 
     def document(on_change):
-        return Code("x" * 9000, overflow=Paginate(key="traceback", page=1, on_change=on_change))
+        return Code("x" * 9000).paged(key="traceback", page=1, on_change=on_change)
 
     plan(document(first), target=DISCORD_V2_DPY27, nav=default_nav, cache=cache)
     cached = plan(document(second), target=DISCORD_V2_DPY27, nav=default_nav, cache=cache)
@@ -288,7 +288,7 @@ def test_shared_pagination_binds_custom_pager_controls(monkeypatch) -> None:
             ),
         )
 
-    document = Code("x" * 9000, overflow=Paginate(key="traceback"))
+    document = Code("x" * 9000).paged(key="traceback")
     plan(document, target=DISCORD_V2_DPY27, nav=nav, cache=cache)
     cached = plan(document, target=DISCORD_V2_DPY27, nav=nav, cache=cache)
 
@@ -298,7 +298,7 @@ def test_shared_pagination_binds_custom_pager_controls(monkeypatch) -> None:
 
 
 def test_shared_pagination_stages_equivalent_cursors_with_or_without_a_cache() -> None:
-    document = Code("x" * 9000, overflow=Paginate(key="traceback"))
+    document = Code("x" * 9000).paged(key="traceback")
     miss = plan(document, target=DISCORD_V2_DPY27, session=PresentationState())
 
     cache = PartitionHintCache()

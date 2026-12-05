@@ -6,7 +6,7 @@ import squid_ui as sl
 from squid_ui.ext.discord import DISCORD_V2_DPY27
 from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.ext.discord.limits import V2Limits
-from squid_ui.ext.discord.primitives import Paginate
+from squid_ui.ext.discord.primitives import Lines
 from squid_ui.ext.discord.target import v2
 from squid_ui.planning.composition import CertificateScope
 from squid_ui.planning.composition_search import CompositionInfeasibleError
@@ -51,12 +51,12 @@ class TestBudgetContract:
         assert 90 <= sum(map(len, text)) <= 100
 
 
-class TestPaginateBreakPreferences:
+class TestPagedBreakPreferences:
     def test_values_are_validated(self) -> None:
         with pytest.raises(ValueError, match="min_fill"):
-            Paginate(min_fill=-1)
+            Lines(("entry",)).paged(key="entries", min_fill=-1)
         with pytest.raises(ValueError, match="widows"):
-            Paginate(widows=0)
+            Lines(("entry",)).paged(key="entries", widows=0)
 
 
 class TestRegionPagination:

@@ -6,7 +6,6 @@ from typing import Any, cast, override
 from squid_ui.content.text import resolve_text
 from squid_ui.ext.discord.planning.native_extensions import ComposableExtension
 from squid_ui.ext.discord.primitives import nodes as primitive
-from squid_ui.overflow import Paginate
 from squid_ui.planning.composition_input import InputPreparation
 from squid_ui.planning.dialect import NativeInput
 from squid_ui.planning.semantic_index import UnsupportedSemanticError
@@ -14,13 +13,12 @@ from squid_ui.target_types import Renderable
 
 
 class DiscordInput(NativeInput):
-    """Validate native nesting and overflow rules for one planning call."""
+    """Validate native nesting rules for one planning call."""
 
     native_types: frozenset[type] = frozenset()
 
     def __init__(self, context: InputPreparation) -> None:
         self.context = context
-        self.card_depth = 0
 
     @override
     def visit(self, node: Renderable[Any]) -> Renderable[Any] | None:
@@ -43,9 +41,6 @@ class DiscordInput(NativeInput):
                         node, children=cast(tuple[primitive.Node, ...], tuple(map(context.visit, node.children)))
                     )
                 if isinstance(node, primitive.Section):
-                    if any(isinstance(text.overflow, Paginate) for text in node.texts):
-                        message = "pagination cannot be nested in a Section; paginate its enclosing region"
-                        raise UnsupportedSemanticError(message)
                     return replace(
                         node,
                         texts=cast(
@@ -67,27 +62,23 @@ class DiscordInput(NativeInput):
                 if primitive.Card not in self.native_types:
                     msg = "native classic message content on another target"
                     raise UnsupportedSemanticError(msg)
-                context.visit(primitive.Text(node.content, overflow=node.overflow, priority=node.priority))
+                context.visit(primitive.Text(node.content, priority=node.priority))
                 return node
             case primitive.Card():
                 if primitive.Card not in self.native_types:
                     msg = "native classic embed on another target"
                     raise UnsupportedSemanticError(msg)
-                self.card_depth += 1
-                try:
-                    for child in node.children:
-                        context.visit(child)
-                    slots = [entry for field in node.fields for entry in (field.name, field.value)]
-                    if node.title is not None:
-                        slots.append(node.title)
-                    if node.footer is not None:
-                        slots.append(node.footer.text)
-                    if node.author is not None:
-                        slots.append(node.author.name)
-                    for slot in slots:
-                        context.visit(primitive.card_text(slot))
-                finally:
-                    self.card_depth -= 1
+                for child in node.children:
+                    context.visit(child)
+                slots = [entry for field in node.fields for entry in (field.name, field.value)]
+                if node.title is not None:
+                    slots.append(node.title)
+                if node.footer is not None:
+                    slots.append(node.footer.text)
+                if node.author is not None:
+                    slots.append(node.author.name)
+                for slot in slots:
+                    context.visit(primitive.card_text(slot))
                 return node
             case primitive.Time() | primitive.ZonedTime():
                 if primitive.Text not in self.native_types:
@@ -137,30 +128,12 @@ class DiscordInput(NativeInput):
                 if primitive.Text not in self.native_types:
                     msg = "Discord text primitives on a non-Discord target"
                     raise UnsupportedSemanticError(msg)
-                overflow = node.overflow
                 if isinstance(node, primitive.Lines):
                     context.combinations = max(context.combinations, len(node.lines))
-                if overflow is None:
-                    if not isinstance(node, primitive.Lines) and context.shortening_depth:
-                        length = len(resolve_text(node.content, context.localization).plain())
-                        context.text_choices += min(context.policy.text_ladder, length)
-                        context.combinations = max(context.combinations, context.text_choices)
-                    return node
-                if self.card_depth:
-                    msg = "embed text cannot contain pager controls; paginate the enclosing cards"
-                    raise UnsupportedSemanticError(msg)
-                if overflow.min_fill and primitive.Panel not in self.native_types:
-                    msg = "primitive min_fill requires one shared character axis"
-                    raise UnsupportedSemanticError(msg)
-                if isinstance(node, primitive.Lines):
-                    if overflow.per is not None:
-                        context.combinations *= max(1, (len(node.lines) + overflow.per - 1) // overflow.per)
-                    return node
-                content = resolve_text(node.content, context.localization).plain()
-                count = len(content.split(overflow.boundary)) if overflow.boundary else 1
-                context.combinations = max(context.combinations, count * 16)
-                if overflow.per is not None:
-                    context.combinations *= max(1, (count + overflow.per - 1) // overflow.per)
+                elif context.shortening_depth:
+                    length = len(resolve_text(node.content, context.localization).plain())
+                    context.text_choices += min(context.policy.text_ladder, length)
+                    context.combinations = max(context.combinations, context.text_choices)
                 return node
             case _:
                 return None

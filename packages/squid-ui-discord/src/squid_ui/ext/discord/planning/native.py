@@ -126,7 +126,7 @@ def index_native(
         case primitive.Content():
             root = add(value, path, parent, atomic=False)
             add(
-                primitive.Text(value.content, overflow=value.overflow, priority=value.priority),
+                primitive.Text(value.content, priority=value.priority),
                 (*path, "@text"),
                 root,
                 atomic=True,

@@ -118,10 +118,7 @@ async def test_navigation_policy_reaches_the_presented_pager(screen_nav, call_na
 
         @override
         def render(self):
-            return primitives.Lines(
-                tuple(str(index) for index in range(40)),
-                overflow=primitives.Paginate(key="rows", per=1),
-            )
+            return primitives.Lines(tuple(str(index) for index in range(40))).paged(key="rows", page_size=1)
 
     config = sd.Config(responses=sd.ResponseSpec(nav=sd.navigation_controls.page_select_nav))
     overrides = {} if call_nav is UNSET else {"nav": call_nav}

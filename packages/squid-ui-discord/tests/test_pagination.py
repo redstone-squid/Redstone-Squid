@@ -19,7 +19,7 @@ from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.ext.discord.modal import LabelSpec, ModalSpec, TextInputSpec, build_modal
 from squid_ui.ext.discord.navigation_controls import default_nav, page_select_nav
 from squid_ui.ext.discord.planning import components_v2_target
-from squid_ui.ext.discord.primitives import Button, Code, Heading, Lines, Paginate, Row
+from squid_ui.ext.discord.primitives import Button, Code, Heading, Lines, Row
 from squid_ui.ext.discord.target_types import ComponentsV2Target, DiscordAdapter
 from squid_ui.ext.discord.testing import assert_within_limits, commit_render, interaction_harness, query
 from squid_ui.pages import PagePosition, resolve_page_position
@@ -77,7 +77,7 @@ class Browser(Component[ComponentsV2Target]):
     def render(self):
         # Navigation needs several budget-driven pages, not thousands of split points.
         body = "\n".join(f"entry {index:04d} " + "x" * 990 for index in range(20))
-        return [Heading("Entries"), Code(body, overflow=Paginate(key="entries"))]
+        return [Heading("Entries"), Code(body).paged(key="entries")]
 
 
 class TwoBrowsers(Component[ComponentsV2Target]):
@@ -89,8 +89,8 @@ class TwoBrowsers(Component[ComponentsV2Target]):
         left = tuple(f"{self.left_version} left {index}" for index in range(30))
         right = tuple(f"right {index}" for index in range(30))
         return [
-            Lines(left, overflow=Paginate(key="left", per=10)),
-            Lines(right, overflow=Paginate(key="right", per=10)),
+            Lines(left).paged(key="left", page_size=10),
+            Lines(right).paged(key="right", page_size=10),
         ]
 
 
@@ -129,7 +129,7 @@ class ControlledLog(Component[ComponentsV2Target]):
     @override
     def render(self):
         entries = tuple(f"entry {index}" for index in range(30))
-        return [Lines(entries, overflow=Paginate(key="log", per=10, page=self.page, on_change=self._turn))]
+        return [Lines(entries).paged(key="log", page_size=10, page=self.page, on_change=self._turn)]
 
 
 class TestControlledPagination:
@@ -170,14 +170,8 @@ class TestControlledPagination:
 
     def test_last_page_opens_an_uncontrolled_pager_at_the_end(self):
         entries = tuple(f"entry {index}" for index in range(30))
-        result = plan(Lines(entries, overflow=Paginate(key="log", per=10, page=-1)), target=DISCORD_V2_DPY27)
+        result = plan(Lines(entries).paged(key="log", page_size=10, page=-1), target=DISCORD_V2_DPY27)
         assert result.scene.pagers[0].page == 2
-
-    def test_a_controlled_pager_needs_a_key(self):
-        async def ignore(event: sl.PageEvent) -> None: ...
-
-        with pytest.raises(ValueError, match="needs a key"):
-            Paginate(page=0, on_change=ignore)
 
 
 class TestMountPagination:
@@ -374,17 +368,16 @@ class TestBuildModal:
         assert received == {"name": "steve"}
 
 
-def test_paginated_code_skips_cuts_that_cannot_fit() -> None:
+def test_paged_code_pages_each_fit() -> None:
     target = components_v2_target(
         AdapterProfile(DiscordAdapter, "pagination-tests", "1"), limits=replace(LIMITS, total_text=160)
     )
     body = "\n".join(("a" * 30, "b" * 65, "c" * 30, "d" * 65))
-    result = plan(Code(body, overflow=Paginate(boundary="\n")), target=target)
+    result = plan(Code(body).paged(key="code"), target=target)
 
     assert result.certificate is CertificateScope.FAMILY
     ((identity, region),) = retained_allocation(result).regions.items()
     assert len(region.cuts) == 2
-    assert result.metrics.target_evaluations == result.metrics.certified_combinations
     for index in range(len(region.cuts)):
         assert result.for_page({identity: index}).cost.get(Axis.DISPLAY_TEXT) <= 160
 
@@ -401,7 +394,7 @@ def test_paginated_code_skips_cuts_that_cannot_fit() -> None:
 def test_paginated_documents_fit_on_every_page(body):
     card_node = section(paragraph("intro").truncate(), fields(field("k", "v")), title=sl.heading("Title"))
     result = plan(
-        sl.stack(card_node, Code(body, overflow=Paginate())),
+        sl.stack(card_node, Code(body).paged(key="code")),
         target=components_v2_target(AdapterProfile(DiscordAdapter, "pagination-tests", "1")),
     )
     assert result.cost.get(Axis.DISPLAY_TEXT) <= LIMITS.total_text
@@ -416,7 +409,7 @@ def test_paginated_documents_fit_on_every_page(body):
 @given(st.integers(min_value=0, max_value=60), st.integers(min_value=1, max_value=12))
 def test_count_pages_hold_every_entry_exactly_once(count, per):
     entries = tuple(f"entry {index}" for index in range(count))
-    result = plan(Lines(entries, overflow=Paginate(key="entries", per=per)), target=DISCORD_V2_DPY27)
+    result = plan(Lines(entries).paged(key="entries", page_size=per), target=DISCORD_V2_DPY27)
     if not result.scene.pagers:
         assert count <= per
         return

@@ -49,10 +49,6 @@ from squid_ui.ext.discord.primitives.nodes import (
     as_nodes,
     card_text,
 )
-from squid_ui.overflow import (
-    Overflow,
-    Paginate,
-)
 from squid_ui.styles import ActionStyle, Color
 
 __all__ = [
@@ -84,8 +80,6 @@ __all__ = [
     "MediaCollection",
     "Node",
     "Option",
-    "Overflow",
-    "Paginate",
     "Panel",
     "PremiumButton",
     "RawItem",

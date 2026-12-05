@@ -12,11 +12,10 @@ from squid_ui.ext.discord import DISCORD_V1_DPY27, DISCORD_V2_DPY27, render_mess
 from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.ext.discord.modal import build_form_modal
 from squid_ui.ext.discord.navigation_controls import default_nav, page_jump_nav, page_select_nav
-from squid_ui.ext.discord.primitives import Lines, Paginate
+from squid_ui.ext.discord.primitives import Lines
 from squid_ui.ext.discord.routing import Router
 from squid_ui.ext.discord.testing import interaction_harness, query
-from squid_ui.overflow import RoutedPage
-from squid_ui.pages import PagePosition
+from squid_ui.pages import PagePosition, RoutedPage
 from squid_ui.planning import ExactPlanCache, PartitionHintCache, Target, plan
 from squid_ui.planning.pagination.navigation import page_jump_form
 from squid_ui.presentation_state import CursorUpdate, PresentationState
@@ -28,14 +27,11 @@ from squid_ui_widgets import testing as wt
 async def test_routed_jump_button_opens_form_after_router_recreation(target: Target) -> None:
     jump = sl.routing.Route("page:jump:{page:int}:{pages:int}")
     result = plan(
-        Lines(
-            tuple(f"Entry {index}" for index in range(100)),
-            overflow=Paginate(
-                key="rows",
-                per=1,
-                page=RoutedPage(
-                    2, lambda page: f"page:{page}", jump_route=lambda page, pages: jump.id(page=page, pages=pages)
-                ),
+        Lines(tuple(f"Entry {index}" for index in range(100))).paged(
+            key="rows",
+            page_size=1,
+            page=RoutedPage(
+                2, lambda page: f"page:{page}", jump_route=lambda page, pages: jump.id(page=page, pages=pages)
             ),
         ),
         target=target,
@@ -74,13 +70,8 @@ async def test_routed_jump_button_opens_form_after_router_recreation(target: Tar
 
 def test_dropdown_route_is_not_reused_for_a_form_button() -> None:
     result = plan(
-        Lines(
-            ("a", "b"),
-            overflow=Paginate(
-                key="rows",
-                per=1,
-                page=RoutedPage(0, lambda page: f"page:{page}", lambda: "page:select"),
-            ),
+        Lines(("a", "b")).paged(
+            key="rows", page_size=1, page=RoutedPage(0, lambda page: f"page:{page}", lambda: "page:select")
         ),
         target=DISCORD_V2_DPY27,
         nav=page_jump_nav,
@@ -155,10 +146,9 @@ def test_route_factories_are_re_evaluated_with_a_shared_cache() -> None:
     cache = PartitionHintCache()
     snapshot = ExactPlanCache()
 
-    def document(prefix: str) -> Lines:
-        return Lines(
-            ("one", "two", "three"),
-            overflow=Paginate(key="rows", per=1, page=RoutedPage(0, lambda value: f"{prefix}:{value}")),
+    def document(prefix: str):
+        return Lines(("one", "two", "three")).paged(
+            key="rows", page_size=1, page=RoutedPage(0, lambda value: f"{prefix}:{value}")
         )
 
     for prefix in ("old", "new", "new"):
@@ -196,11 +186,8 @@ async def test_routed_and_mounted_rankings_share_budget_splits_and_jump_dispatch
 
 def test_discord_draws_persistent_buttons_and_jump_options() -> None:
     rendered = render_message(
-        Lines(
-            ("one", "two", "three"),
-            overflow=Paginate(
-                key="rows", per=1, page=RoutedPage(1, lambda value: f"page:{value}", lambda: "page:seek")
-            ),
+        Lines(("one", "two", "three")).paged(
+            key="rows", page_size=1, page=RoutedPage(1, lambda value: f"page:{value}", lambda: "page:seek")
         ),
         nav=page_select_nav,
     )

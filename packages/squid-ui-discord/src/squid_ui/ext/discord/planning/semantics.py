@@ -10,7 +10,6 @@ from squid_ui.ext.discord.planning.navigation import navigation_candidate
 from squid_ui.ext.discord.planning.policy import DiscordOfferScope
 from squid_ui.ext.discord.primitives import nodes as p
 from squid_ui.native import AllocationComparison, NativeTraits, NativeValue
-from squid_ui.overflow import Paginate
 from squid_ui.planning.offers.policy import Offers, OfferScope
 from squid_ui.planning.semantic_index import SemanticIndexer
 
@@ -18,12 +17,6 @@ from squid_ui.planning.semantic_index import SemanticIndexer
 class DiscordSemantics:
     def traits(self, value: NativeValue) -> NativeTraits:
         key = getattr(value, "key", None)
-        pagination = (
-            value.overflow
-            if isinstance(value, p.Text | p.Heading | p.Footer | p.Code | p.Lines)
-            and isinstance(value.overflow, Paginate)
-            else None
-        )
         text = value.content if isinstance(value, p.Text | p.Heading | p.Footer | p.Code) else None
         interaction: dict[str, object] | None = None
         match value:
@@ -77,12 +70,9 @@ class DiscordSemantics:
                     value.footer.icon_url if value.footer else None,
                     (value.author.url, value.author.icon_url) if value.author else None,
                 )
-        if pagination is not None:
-            boundary = (pagination,)
         return NativeTraits(
-            key=key or (pagination.key if pagination is not None else None),
+            key=key,
             text=text,
-            pagination=pagination,
             interaction=interaction,
             boundary=boundary,
             panel=isinstance(value, p.Panel | p.Card),
@@ -110,12 +100,6 @@ class DiscordSemantics:
             return replace(node, key=f"{prefix}.{node.key}") if isinstance(node, p.Button) else node
 
         match value:
-            case p.Text() | p.Heading() | p.Footer() | p.Code() | p.Lines():
-                return (
-                    replace(value, overflow=replace(value.overflow, key=f"{prefix}.{value.overflow.key}"))
-                    if isinstance(value.overflow, Paginate) and value.overflow.key is not None
-                    else value
-                )
             case p.Row() | p.ControlGroup():
                 return replace(value, items=tuple(item(node) for node in value.items))
             case p.Section():
@@ -132,10 +116,6 @@ class DiscordSemantics:
             case _:
                 return value
 
-    def with_pagination(self, value: NativeValue, pagination: Paginate) -> NativeValue:
-        assert isinstance(value, p.Text | p.Heading | p.Footer | p.Code | p.Lines)
-        return replace(value, overflow=pagination)
-
     def same_allocation(self, left: NativeValue, right: NativeValue, comparison: AllocationComparison) -> bool:
         if type(left) is not type(right):
             return False
@@ -148,19 +128,6 @@ class DiscordSemantics:
                 return comparison.same_children(left.texts, right.texts) and comparison.same_node(
                     left.accessory, right.accessory
                 )
-            case (
-                (p.Lines() | p.Content() | p.Text() | p.Heading() | p.Footer() | p.Code()),
-                (p.Lines() | p.Content() | p.Text() | p.Heading() | p.Footer() | p.Code()),
-            ):
-                a, b = left.overflow, right.overflow
-                if isinstance(a, Paginate) and isinstance(b, Paginate):
-
-                    def page(pager: Paginate) -> Paginate:
-                        # An application-owned page is a render-time value, not structure.
-                        return replace(pager, page=0) if pager.on_change is not None else pager
-
-                    return replace(left, overflow=page(a)) == replace(right, overflow=page(b))
-                return left == right
             case p.RawItem() | p.Extension() | p.Variants(), _:
                 return False
             case _:

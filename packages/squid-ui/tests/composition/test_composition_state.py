@@ -239,7 +239,7 @@ def test_root_and_local_pages_use_shared_allocation() -> None:
     assert root.certificate is CertificateScope.FAMILY
     assert root.scene.pagers[0].key == "document"
     local = plan(
-        primitives.Lines(tuple("abcd"), overflow=primitives.Paginate(key="lines", per=2)),
+        primitives.Lines(tuple("abcd")).paged(key="lines", page_size=2),
         target=target,
         nav=default_nav,
     )

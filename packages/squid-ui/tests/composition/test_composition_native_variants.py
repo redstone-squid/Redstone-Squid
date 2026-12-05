@@ -13,7 +13,6 @@ from squid_ui.ext.discord.limits import V2Limits
 from squid_ui.ext.discord.planning.discord import classic_target, components_v2_target
 from squid_ui.ext.discord.primitives import nodes as native
 from squid_ui.ext.discord.target_types import DiscordAdapter
-from squid_ui.overflow import Paginate
 from squid_ui.planning import plan
 from squid_ui.planning.adapter import AdapterProfile
 from squid_ui.planning.composition import CertificateScope
@@ -71,7 +70,7 @@ def test_native_variants_preserve_order_and_report_declared_replacement() -> Non
 
 
 def test_native_variant_cannot_remove_a_pagination_owner() -> None:
-    source = native.Text("one\ntwo", overflow=Paginate(key="pages", per=1))
+    source = native.Lines(("one", "two")).paged(key="pages", page_size=1)
     node = native.Variants(
         (
             native.Variant(

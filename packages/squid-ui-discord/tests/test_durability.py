@@ -20,7 +20,7 @@ from squid_ui.ext.discord.durability import (
     migrate_component_state,
 )
 from squid_ui.ext.discord.durability.session_records import decode_session_key
-from squid_ui.ext.discord.primitives import Lines, Paginate, Text
+from squid_ui.ext.discord.primitives import Lines, Text
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.ext.discord.testing import commit_render
 from squid_ui.pages import PagePosition
@@ -31,7 +31,7 @@ class DurableChild(Component[ComponentsV2Target]):
 
     @override
     def render(self):
-        return Lines(self.entries, overflow=Paginate(key="items", per=2))
+        return Lines(self.entries).paged(key="items", page_size=2)
 
 
 class DurableRoot(Component[ComponentsV2Target]):

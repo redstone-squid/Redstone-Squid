@@ -17,8 +17,7 @@ from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, ClassVar, Literal
 
 from squid_ui.content.text import TextLike
-from squid_ui.overflow import FIRST_PAGE, PageEvent, PageOwnership, RoutedPage, page_owner
-from squid_ui.pages import InitialPage
+from squid_ui.pages import FIRST_PAGE, InitialPage, PageEvent, PageOwnership, RoutedPage, page_owner
 from squid_ui.target_types import Axis, Renderable, RenderTarget, Structure
 
 if TYPE_CHECKING:
@@ -93,6 +92,7 @@ class Adaptable[RenderTargetT = RenderTarget, ContextT = object](Renderable[Rend
         stretch: int = 0,
         min_fill: int = 0,
         widows: int = 1,
+        page_size: int | None = None,
         page: int | InitialPage | RoutedPage = 0,
         on_change: Callable[[PageEvent], Awaitable[None]] | None = None,
         footer: Callable[[LayoutContext], TextLike] | None = None,
@@ -100,11 +100,12 @@ class Adaptable[RenderTargetT = RenderTarget, ContextT = object](Renderable[Rend
         """Split this node into pages keyed by ``key``.
 
         Pages fill the space the message has left, or about ``chars`` characters each.
-        ``min`` and ``stretch`` budget a ``chars`` page against its neighbours. ``page``
-        is where it opens; ``-1`` opens on the last page. With ``on_change`` the
-        application keeps the page.
+        ``min`` and ``stretch`` budget a ``chars`` page against its neighbours.
+        ``page_size`` puts that many units, such as `Lines` entries, on each page even
+        when more would fit. ``page`` is where it opens; ``-1`` opens on the last page.
+        With ``on_change`` the application keeps the page.
         """
-        paged = Paged(self, key, chars, min_fill, widows, page_owner(page, on_change), footer)
+        paged = Paged(self, key, chars, min_fill, widows, page_owner(page, on_change), footer, page_size)
         if chars is None:
             if min or stretch:
                 message = "paged() needs chars to budget min or stretch"
@@ -260,10 +261,14 @@ class Paged[RenderTargetT = RenderTarget, ContextT = object](
     widows: int = 1
     page: PageOwnership = FIRST_PAGE
     footer: Callable[[LayoutContext], TextLike] | None = None
+    page_size: int | None = None
 
     def __post_init__(self) -> None:
         if not self.key:
             message = "paged region key must not be empty"
+            raise ValueError(message)
+        if self.page_size is not None and self.page_size < 1:
+            message = "paged region page_size must be positive"
             raise ValueError(message)
         if self.chars is not None and self.chars < 1:
             message = "paged region chars must be positive"

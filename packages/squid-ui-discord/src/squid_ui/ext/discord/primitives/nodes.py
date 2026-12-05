@@ -32,7 +32,6 @@ from squid_ui.interactions import (
 from squid_ui.interactions.forms import FormBinding
 from squid_ui.interactions.guards import Guard
 from squid_ui.native import NativeNode, NativeValue
-from squid_ui.overflow import Overflow
 from squid_ui.styles import ActionStyle, Color
 from squid_ui.target_types import Renderable, Structure
 
@@ -58,7 +57,6 @@ class DiscordNode[RenderTargetT = DiscordTarget, ContextT = object](
 @dataclass(frozen=True, slots=True)
 class Text(DiscordNode[DiscordTarget]):
     content: TextLike
-    overflow: Overflow | None = None
     priority: int = 0
 
 
@@ -66,7 +64,6 @@ class Text(DiscordNode[DiscordTarget]):
 class Heading(DiscordNode[DiscordTarget]):
     content: TextLike
     level: int = 2
-    overflow: Overflow | None = None
     priority: int = 10
 
 
@@ -75,7 +72,6 @@ class Footer(DiscordNode[DiscordTarget]):
     """Small (`-#`) text at the card's foot; the first text to shrink when shrinking is allowed."""
 
     content: TextLike
-    overflow: Overflow | None = None
     priority: int = -10
 
 
@@ -85,7 +81,6 @@ class Code(DiscordNode[DiscordTarget]):
 
     content: TextLike
     lang: str = ""
-    overflow: Overflow | None = None
     priority: int = 0
 
 
@@ -100,7 +95,6 @@ class Lines(DiscordNode[DiscordTarget]):
 
     lines: tuple[TextLike, ...]
     join: str = "\n"
-    overflow: Overflow | None = None
     priority: int = 0
     keys: tuple[str, ...] = ()
     """Stable entry identities, when a layout pager needs to reveal one."""
@@ -314,7 +308,6 @@ class Content(DiscordNode[ClassicTarget]):
     """
 
     content: TextLike
-    overflow: Overflow | None = None
     priority: int = 0
 
 

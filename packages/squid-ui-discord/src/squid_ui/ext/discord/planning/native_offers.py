@@ -1,13 +1,11 @@
 """Offer realizations for explicitly authored primitive nodes."""
 
 from dataclasses import replace
-from itertools import accumulate
 from typing import cast
 
 from squid_i18n import tree
 from squid_ui.authoring import semantic as sem
 from squid_ui.authoring.presentations import (
-    FidelityEffect,
     Omission,
     Shortening,
 )
@@ -29,15 +27,12 @@ from squid_ui.ext.discord.planning.realizations import (
 )
 from squid_ui.ext.discord.primitives import nodes as primitive
 from squid_ui.native import NativeValue
-from squid_ui.overflow import Paginate
 from squid_ui.planning.composition import (
     DiscoveryCompletion,
     FragmentContract,
     OccurrenceId,
     OfferDiscovery,
-    PageWeights,
     RealizationOffer,
-    RegionContract,
     ResourceIdentity,
     SemanticOccurrence,
     SharedUse,
@@ -45,8 +40,6 @@ from squid_ui.planning.composition import (
 from squid_ui.planning.offers.navigation import (
     control_key,
     navigation_candidate,
-    pagination_chrome,
-    region_cursor_key,
 )
 from squid_ui.planning.offers.policy import Offers
 from squid_ui.planning.realizations import (
@@ -64,7 +57,6 @@ from squid_ui.planning.semantic_correspondence import interaction
 from squid_ui.planning.semantic_index import UnsupportedSemanticError
 from squid_ui.planning.text_presentations import (
     slice_text,
-    text_ends,
     text_fragments,
 )
 from squid_ui.target_types import Axis
@@ -77,7 +69,7 @@ def _lines_offers[RenderTargetT, ContextT](
     context = scope.context
     if not scope.policy.native_controls:
         return ()
-    # A shortening ancestor outranks the node's own pager, and spilling outranks cutting.
+    # Spilling outranks cutting.
     spill = scope.spill
     keep = None if spill else scope.keep
     items = tuple(
@@ -101,62 +93,34 @@ def _lines_offers[RenderTargetT, ContextT](
         )
 
     payload = line_payload(items)
-    line_priority = value.priority
-    pagination = value.overflow if not spill and keep is None else None
-
-    def line_offer(
-        lines: tuple[ReferencedText, ...],
-        key: str,
-        preference: int = 0,
-        effects: tuple[FidelityEffect, ...] = (),
-    ) -> RealizationOffer[RenderTargetT, ContextT, Realization]:
-        fragments_items: list[ReferencedText] = []
-        required: list[int] = []
-        for index, item in enumerate(lines):
-            length = sum(len(tree.plain(node)) for node in item.nodes)
-            if pagination is not None and scope.text_capacity is not None and length > scope.text_capacity // 2:
-                size = max(1, min(256, scope.text_capacity // 8))
-                context.work.consume(1 + length // size)
-                fragments_items.extend(
-                    replace(item, nodes=nodes, continuation=index > 0)
-                    for index, nodes in enumerate(text_fragments(item.nodes, size))
-                )
-            else:
-                fragments_items.append(item)
-            if pagination is not None and pagination.per and (index + 1) % pagination.per == 0:
-                required.append(len(fragments_items))
-        sequence = TextSequenceRealization(tuple(fragments_items), separator=line_separator)
-        contract = None
-        if pagination is not None:
-            cursor_key = pagination.key or region_cursor_key(occurrence)
-            contract = RegionContract(
-                cursor_key,
-                pagination_chrome(occurrence, scope.context, scope.policy.disabled_controls, pagination.footer),
-                min_fill=pagination.min_fill,
-                widows=pagination.widows,
-                owner=pagination.owner,
-                cursor_key=cursor_key,
-                required_ends=tuple(required),
+    # Inside a pager each entry is a page unit, and a long entry continues on the next page.
+    units: list[ReferencedText] = []
+    for item in items:
+        length = sum(len(tree.plain(node)) for node in item.nodes)
+        if scope.text_capacity is not None and length > scope.text_capacity // 2:
+            size = max(1, min(256, scope.text_capacity // 8))
+            context.work.consume(1 + length // size)
+            units.extend(
+                replace(item, nodes=nodes, continuation=index > 0)
+                for index, nodes in enumerate(text_fragments(item.nodes, size))
             )
-        return RealizationOffer[RenderTargetT, ContextT, Realization](
-            occurrence,
-            key,
-            sequence if pagination is not None else line_payload(lines),
-            fragments=FragmentContract(
-                tuple(frozenset({item.reference}) for item in fragments_items),
-                tuple(range(1, len(fragments_items) + 1)),
-                sequence.fragment,
-                continuations=pagination is not None,
-            )
-            if fragments_items
-            else None,
-            region=contract,
-            preference_priority=line_priority,
-            preference=preference,
-            effects=effects,
+        else:
+            units.append(item)
+    sequence = TextSequenceRealization(tuple(units), separator=line_separator)
+    full = RealizationOffer[RenderTargetT, ContextT, Realization](
+        occurrence,
+        "lines",
+        payload,
+        fragments=FragmentContract(
+            tuple(frozenset({item.reference}) for item in units),
+            tuple(range(1, len(units) + 1)),
+            sequence.fragment,
+            continuations=True,
         )
-
-    full = line_offer(items, "lines")
+        if units
+        else None,
+        preference_priority=value.priority,
+    )
     if keep is not None:
         discovered = scope.text_offers(full, payload, keep, value.priority)
         if isinstance(discovered, OfferDiscovery):
@@ -214,9 +178,7 @@ def _primitive_text_offers[RenderTargetT, ContextT](
     context = scope.context
     if not scope.policy.native_controls:
         return ()
-    # A shortening ancestor outranks the node's own pager.
     keep = scope.keep
-    overflow = value.overflow if keep is None else None
     payload = TextRealization(resolve_text(value.content, context.localization).nodes)
     if isinstance(occurrence.graph.units[occurrence.reference].value, CardSlot):
         slot_plain = "".join(tree.plain(node) for node in payload.nodes)
@@ -236,96 +198,6 @@ def _primitive_text_offers[RenderTargetT, ContextT](
         payload = replace(payload, role="note")
     elif isinstance(value, primitive.Code):
         payload = replace(payload, role="code", language=value.lang)
-    if isinstance(overflow, Paginate):
-        cursor_key = overflow.key or region_cursor_key(occurrence)
-        nodes = payload.nodes
-        if isinstance(value, primitive.Code):
-            nodes = (tree.literal("".join(tree.plain(node) for node in nodes).replace("```", "``\u200b`")),)
-        plain = "".join(tree.plain(node) for node in nodes)
-        safe_ends = frozenset((0, *text_ends(nodes)))
-        context.work.consume(len(plain) + len(safe_ends))
-        spans: list[tuple[int, int]] = []
-        start = offset = 0
-        if overflow.boundary:
-            while (offset := plain.find(overflow.boundary, offset)) >= 0:
-                after = offset + len(overflow.boundary)
-                if offset in safe_ends and after in safe_ends:
-                    spans.append((start, offset))
-                    start = after
-                offset = after
-        spans.append((start, len(plain)))
-        parts: list[ReferencedText] = []
-        ends: list[int] = []
-        for index, (start, end) in enumerate(spans):
-            chunk = slice_text(nodes, start, end)
-            pieces = (
-                text_fragments(chunk, max(1, min(256, scope.text_capacity // 8)))
-                if scope.text_capacity is not None and end - start > scope.text_capacity // 2
-                else (chunk,)
-            )
-            parts.extend(
-                ReferencedText(occurrence.reference, piece, continuation=i > 0) for i, piece in enumerate(pieces)
-            )
-            if overflow.per is not None and (index + 1) % overflow.per == 0:
-                ends.append(len(parts))
-        prefix = (
-            f"```{value.lang}\n"
-            if isinstance(value, primitive.Code)
-            else "#" * value.level + " "
-            if isinstance(value, primitive.Heading)
-            else "-# "
-            if isinstance(value, primitive.Footer)
-            else ""
-        )
-        sequence = TextSequenceRealization(
-            tuple(parts),
-            overflow.boundary,
-            prefix,
-            "\n```" if isinstance(value, primitive.Code) else "",
-            literal=isinstance(value, primitive.Code),
-        )
-        weights = None
-        # Markdown continuations can merge adjacent styling tokens. Literal
-        # code preserves length when joined, and independent items serialize separately.
-        if scope.policy.native_v2 and (sequence.literal or not any(part.continuation for part in parts)):
-            context.work.consume(len(parts))
-            lengths = (
-                len(part.prefix)
-                + (
-                    sum(len(tree.plain(node)) for node in part.nodes)
-                    if sequence.literal
-                    else len(tree.markdown(part.nodes, discord=True, escape=context.escape_text))
-                )
-                for part in parts
-            )
-            weights = PageWeights(
-                Axis.DISPLAY_TEXT,
-                tuple(accumulate(lengths, initial=0)),
-                len(sequence.prefix) + len(sequence.suffix),
-            )
-        return (
-            RealizationOffer[RenderTargetT, ContextT, Realization](
-                occurrence,
-                "native-text-pages",
-                sequence,
-                fragments=FragmentContract(
-                    tuple(frozenset({occurrence.reference}) for _ in parts),
-                    tuple(range(1, len(parts) + 1)),
-                    sequence.fragment,
-                    continuations=True,
-                ),
-                region=RegionContract(
-                    cursor_key,
-                    pagination_chrome(occurrence, scope.context, scope.policy.disabled_controls, overflow.footer),
-                    min_fill=overflow.min_fill,
-                    widows=overflow.widows,
-                    owner=overflow.owner,
-                    cursor_key=cursor_key,
-                    required_ends=tuple(ends),
-                    weights=weights,
-                ),
-            ),
-        )
     full = RealizationOffer[RenderTargetT, ContextT, Realization](
         occurrence,
         "native-text",

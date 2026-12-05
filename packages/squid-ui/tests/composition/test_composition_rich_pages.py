@@ -14,7 +14,6 @@ from squid_ui.ext.discord.limits import V2Limits
 from squid_ui.ext.discord.planning.discord import classic_target, components_v2_target
 from squid_ui.ext.discord.primitives import nodes as native
 from squid_ui.ext.discord.target_types import DiscordAdapter
-from squid_ui.overflow import Paginate
 from squid_ui.planning import plan
 from squid_ui.planning.adapter import AdapterProfile
 from squid_ui.planning.composition import CertificateScope
@@ -37,7 +36,7 @@ def content_text(body: scene.Body) -> str:
 @pytest.mark.parametrize("target", TARGETS, ids=lambda target: target.id)
 def test_count_pages_preserve_styled_links_and_inline_entities(target: Target[Any, Any, Any, Any]) -> None:
     entries = (sl.strong("First"), sl.text_link("Docs", "https://example.com"), sl.mention(123456789))
-    node = native.Text(Text.join("\n", entries), overflow=Paginate(key="rich", per=1))
+    node = native.Lines(entries).paged(key="rich", page_size=1)
     result = plan(node, target=target, strict=True)
     assert result.certificate is CertificateScope.FAMILY
     identity = next(iter(retained_allocation(result).regions))
@@ -51,7 +50,7 @@ def test_count_pages_preserve_styled_links_and_inline_entities(target: Target[An
 
 def test_long_styled_link_fragments_rejoin_without_literal_markdown_markers() -> None:
     label = "abcdefghij" * 8
-    node = native.Text(sl.strong(sl.text_link(label, "https://example.com")), overflow=Paginate(key="rich"))
+    node = native.Text(sl.strong(sl.text_link(label, "https://example.com"))).paged(key="rich")
     result = plan(node, target=components_v2_target(ADAPTER, limits=V2Limits(total_text=70)), strict=True)
     assert result.certificate is CertificateScope.FAMILY
     identity = next(iter(retained_allocation(result).regions))
@@ -83,24 +82,19 @@ def test_fragment_boundaries_never_split_inline_entity_identity(entry: Text) -> 
     assert tree.markdown(merged, discord=True) == tree.markdown(nodes, discord=True)
 
 
-def test_count_boundary_inside_a_mention_does_not_split_its_identifier() -> None:
-    result = plan(
-        native.Text(sl.mention(123456789), overflow=Paginate(key="rich", boundary="4", per=1)), target=TARGETS[0]
-    )
-    assert content_text(result.scene.body) == "<@123456789>"
-    assert not result.scene.pagers
-
-
-@pytest.mark.parametrize("target", TARGETS, ids=lambda target: target.id)
-def test_rich_code_pages_repeat_fences_and_keep_literal_source(target: Target[Any, Any, Any, Any]) -> None:
-    node = native.Code(sl.strong("print(1)\nprint(2)"), lang="py", overflow=Paginate(key="code", per=1))
-    result = plan(node, target=target)
+def test_rich_code_pages_repeat_fences_and_keep_literal_source() -> None:
+    lines = [f"print({index})" for index in range(40)]
+    node = native.Code(sl.strong("\n".join(lines)), lang="py").paged(key="code")
+    result = plan(node, target=components_v2_target(ADAPTER, limits=V2Limits(total_text=200)))
     assert result.certificate is CertificateScope.FAMILY
     identity = next(iter(retained_allocation(result).regions))
-    for index in range(2):
+    shown: list[str] = []
+    for index in range(len(retained_allocation(result).regions[identity].cuts)):
         content = content_text(result.for_page({identity: index}).scene.body)
-        assert f"```py\nprint({index + 1})\n```" in content
+        assert content.startswith("```py\n") and content.endswith("\n```")
         assert "**" not in content
+        shown.extend(content.removeprefix("```py\n").removesuffix("\n```").strip("\n").split("\n"))
+    assert shown == lines
 
 
 async def ignore_turn(event: sl.PageEvent) -> None:
@@ -109,10 +103,10 @@ async def ignore_turn(event: sl.PageEvent) -> None:
 
 def test_controlled_rich_pages_reuse_allocation_with_the_current_owner_value() -> None:
     session = PresentationState()
-    content = sl.strong("First\nSecond\nThird")
+    entries = (sl.strong("First"), sl.strong("Second"), sl.strong("Third"))
 
-    def node(page: int) -> native.Text:
-        return native.Text(content, overflow=Paginate(key="rich", per=1, page=page, on_change=ignore_turn))
+    def node(page: int):
+        return native.Lines(entries).paged(key="rich", page_size=1, page=page, on_change=ignore_turn)
 
     first = plan(node(0), target=TARGETS[0], session=session)
     session.apply_updates(first.session_updates)

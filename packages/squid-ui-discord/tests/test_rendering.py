@@ -42,7 +42,6 @@ from squid_ui.ext.discord.primitives import (
     Heading,
     Lines,
     Node,
-    Paginate,
     Panel,
     Row,
     Text,
@@ -811,7 +810,7 @@ def test_nested_embeds_stay_addressable(depth):
 class PagedChild(Component[ComponentsV2Target]):
     @override
     def render(self):
-        return Lines(tuple(f"entry {index}" for index in range(6)), overflow=Paginate(key="items", per=2))
+        return Lines(tuple(f"entry {index}" for index in range(6))).paged(key="items", page_size=2)
 
 
 class PagedPair(Component[ComponentsV2Target]):

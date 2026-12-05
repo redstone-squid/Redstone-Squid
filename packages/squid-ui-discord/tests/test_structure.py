@@ -24,7 +24,6 @@ from squid_ui.ext.discord.primitives import (
     Fidelity,
     Lines,
     LinkButton,
-    Paginate,
     Panel,
     Row,
     Section,
@@ -277,9 +276,7 @@ class TestVariants:
 
     def test_pagination_controls_participate_in_the_ladder_budget(self):
         entries = tuple(f"entry {index}" for index in range(20))
-        result = _planned(
-            [*_ladder_document(9), Lines(entries, overflow=Paginate(key="entries", per=10))], nav=default_nav
-        )
+        result = _planned([*_ladder_document(9), Lines(entries).paged(key="entries", page_size=10)], nav=default_nav)
         assert [pager.pages for pager in result.scene.pagers] == [2]
         assert _components(result) <= LIMITS.total_components
         assert any(_selected_rungs(result))

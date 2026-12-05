@@ -40,7 +40,6 @@ from squid_ui.interactions import (
     SelectionHandler,
 )
 from squid_ui.interactions.guards import Guard
-from squid_ui.overflow import Overflow
 from squid_ui.styles import ActionStyle
 
 if TYPE_CHECKING:
@@ -50,50 +49,47 @@ type Conditional[ValueT] = ValueT | Literal[False] | None
 type Control[ContextT = object] = LinkButton | PremiumButton | Button[ContextT] | RoutedButton | RawItem
 
 
-def text(content: TextLike, *, overflow: Overflow | None = None, priority: int = 0) -> Text:
+def text(content: TextLike, *, priority: int = 0) -> Text:
     """Build exact Discord text."""
     content = TextExpression(content)
-    return Text(content, overflow=overflow, priority=priority)
+    return Text(content, priority=priority)
 
 
 def heading(
     content: TextLike,
     *,
     level: int = 2,
-    overflow: Overflow | None = None,
     priority: int = 10,
 ) -> Heading:
     """Build an exact Discord heading."""
     content = TextExpression(content)
-    return Heading(content, level=level, overflow=overflow, priority=priority)
+    return Heading(content, level=level, priority=priority)
 
 
-def footer(content: TextLike, *, overflow: Overflow | None = None, priority: int = -10) -> Footer:
+def footer(content: TextLike, *, priority: int = -10) -> Footer:
     """Build exact small footer text."""
     content = TextExpression(content)
-    return Footer(content, overflow=overflow, priority=priority)
+    return Footer(content, priority=priority)
 
 
 def code(
     content: TextLike,
     *,
     lang: str = "",
-    overflow: Overflow | None = None,
     priority: int = 0,
 ) -> Code:
     """Build an exact fenced code block."""
     content = TextExpression(content)
-    return Code(content, lang=lang, overflow=overflow, priority=priority)
+    return Code(content, lang=lang, priority=priority)
 
 
 def lines(
     *entries: TextLike,
     join: str = "\n",
-    overflow: Overflow | None = None,
     priority: int = 0,
 ) -> Lines:
     """Build exact line-oriented text from positional entries."""
-    return Lines(tuple(TextExpression(item) for item in entries), join=join, overflow=overflow, priority=priority)
+    return Lines(tuple(TextExpression(item) for item in entries), join=join, priority=priority)
 
 
 def button[ContextT = object](

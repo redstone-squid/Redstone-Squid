@@ -15,7 +15,7 @@ from uuid import uuid4
 from squid_ui._contextual import evaluate_contextual
 from squid_ui.authoring.presentations import SemanticRef
 from squid_ui.errors import LayoutInvariantError
-from squid_ui.overflow import FIRST_PAGE, PageOwnership
+from squid_ui.pages import FIRST_PAGE, PageOwnership
 from squid_ui.planning.composition import (
     CandidateComposition,
     OccurrenceId,

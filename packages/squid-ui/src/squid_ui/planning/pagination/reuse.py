@@ -15,7 +15,7 @@ from squid_ui.authoring.document import Document
 from squid_ui.authoring.presentations import Alternatives, TextPresentation
 from squid_ui.interactions.ownership import Controlled
 from squid_ui.native import NativeNode
-from squid_ui.overflow import PageOwnership
+from squid_ui.pages import PageOwnership
 from squid_ui.target_types import Renderable
 
 type AllocationNode = (

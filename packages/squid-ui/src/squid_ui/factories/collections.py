@@ -24,8 +24,7 @@ from squid_ui.authoring.semantic import (
 from squid_ui.factories._inputs import ChildLike, Conditional, _children, _collect
 from squid_ui.interactions import OpenEvent
 from squid_ui.interactions.ownership import layout_owner
-from squid_ui.overflow import PageEvent, RoutedPage, page_owner
-from squid_ui.pages import InitialPage
+from squid_ui.pages import InitialPage, PageEvent, RoutedPage, page_owner
 from squid_ui.target_types import RenderTarget
 
 

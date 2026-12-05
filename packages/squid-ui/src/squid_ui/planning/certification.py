@@ -8,7 +8,7 @@ from squid_ui.authoring.adaptations import Budgeted
 from squid_ui.interactions import ActionBinding
 from squid_ui.interactions.ownership import Controlled
 from squid_ui.layout import FactUnavailableError
-from squid_ui.overflow import RoutedPage, resolve_page
+from squid_ui.pages import RoutedPage, resolve_page
 from squid_ui.planning.allocation import CertifiedPage, PageFamily
 from squid_ui.planning.allocation_policy import RegionPolicy
 from squid_ui.planning.composition import (

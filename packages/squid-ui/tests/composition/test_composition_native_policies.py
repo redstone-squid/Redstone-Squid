@@ -8,7 +8,6 @@ from squid_ui.ext.discord.limits import V2Limits
 from squid_ui.ext.discord.planning.discord import classic_target, components_v2_target
 from squid_ui.ext.discord.primitives import nodes as native
 from squid_ui.ext.discord.target_types import DiscordAdapter, DiscordTarget
-from squid_ui.overflow import Paginate
 from squid_ui.planning import CompositionOptions, OccurrenceId, plan
 from squid_ui.planning.adapter import AdapterProfile
 from squid_ui.planning.composition import CertificateScope
@@ -62,7 +61,7 @@ def test_controlled_native_pages_reuse_through_a_budget() -> None:
     session = PresentationState()
 
     def node(index: int) -> sl.adaptations.Budgeted[DiscordTarget]:
-        text = native.Text("First\nSecond", overflow=Paginate(key="body", per=1, page=index, on_change=turn))
+        text = native.Lines(("First", "Second")).paged(key="body", page_size=1, page=index, on_change=turn)
         return text.budget(min=0, prefer=100)
 
     first = plan(node(0), target=TARGET, session=session)

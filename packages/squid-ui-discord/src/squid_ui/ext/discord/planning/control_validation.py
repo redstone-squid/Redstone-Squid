@@ -11,7 +11,6 @@ from squid_ui.content.text import TextLike
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.ext.discord.limits import MessageLimits
 from squid_ui.ext.discord.primitives.nodes import (
-    Boundary,
     Button,
     EntitySelect,
     LinkButton,
@@ -23,7 +22,6 @@ from squid_ui.ext.discord.primitives.nodes import (
     SelectMenu,
     Variants,
 )
-from squid_ui.overflow import Paginate
 
 type Walk = Callable[[Node, str], None]
 """How a dialect re-enters its own validator for a child it owns."""
@@ -33,25 +31,6 @@ def fail(path: str, detail: str) -> NoReturn:
     """Reject a node, naming where in the document it sits."""
     message = f"{path}: {detail}"
     raise LayoutInvariantError(message)
-
-
-def register_pager(node: Node, path: str, pager_keys: set[str]) -> None:
-    """Claim this node's pager key, rejecting a missing or already-taken one.
-
-    `Boundary` is rejected here too. It is a mount-expansion placeholder, and every walk that
-    collects pager keys is also a walk that must not still be seeing one.
-    """
-    if isinstance(node, Boundary):
-        fail(path, "Boundary must be expanded by a component mount before planning")
-    overflow = getattr(node, "overflow", None)
-    if not isinstance(overflow, Paginate):
-        return
-    key = overflow.key
-    if key is None:
-        fail(path, "Paginate requires an explicit key")
-    if key in pager_keys:
-        fail(path, f"duplicate pager key {key!r}")
-    pager_keys.add(key)
 
 
 def validate_component(node: Node, path: str, *, limits: MessageLimits, walk: Walk) -> None:

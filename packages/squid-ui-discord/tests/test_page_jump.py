@@ -11,7 +11,7 @@ from squid_ui import testing as engine
 from squid_ui.chrome import DEFAULT_CHROME
 from squid_ui.ext.discord import DISCORD_V1_DPY27, DISCORD_V2_DPY27, Everyone, MessageRoot, Owner
 from squid_ui.ext.discord.navigation_controls import page_jump_nav
-from squid_ui.ext.discord.primitives import Lines, Paginate, Row, Text
+from squid_ui.ext.discord.primitives import Lines, Row, Text
 from squid_ui.ext.discord.target_types import ComponentsV2Target, DiscordTarget
 from squid_ui.ext.discord.testing import commit_classic_render, commit_render, interaction_harness, query
 from squid_ui.interactions.forms import IntField
@@ -38,14 +38,11 @@ class JumpPages(sl.Component[DiscordTarget]):
     def render(self):
         if not self.visible:
             return Text("No results")
-        return Lines(
-            tuple(f"Entry {index}" for index in range(self.count)),
-            overflow=Paginate(
-                key="entries",
-                per=1,
-                page=self.page if self.controlled else 0,
-                on_change=self.turn if self.controlled else None,
-            ),
+        return Lines(tuple(f"Entry {index}" for index in range(self.count))).paged(
+            key="entries",
+            page_size=1,
+            page=self.page if self.controlled else 0,
+            on_change=self.turn if self.controlled else None,
         )
 
 
@@ -177,8 +174,8 @@ async def test_two_pagers_keep_separate_forms_and_positions() -> None:
         @override
         def render(self):
             return sl.stack(
-                Lines(tuple(f"Left {index}" for index in range(100)), overflow=Paginate(key="left", per=1)),
-                Lines(tuple(f"Right {index}" for index in range(100)), overflow=Paginate(key="right", per=1)),
+                Lines(tuple(f"Left {index}" for index in range(100))).paged(key="left", page_size=1),
+                Lines(tuple(f"Right {index}" for index in range(100))).paged(key="right", page_size=1),
             )
 
     root = MessageRoot(TwoPagers(), access=Everyone(), timeout=None, nav=page_jump_nav)
@@ -232,9 +229,8 @@ async def test_cached_jump_form_calls_the_current_page_owner() -> None:
 
     for handler in (first, second):
         result = plan(
-            Lines(
-                tuple(str(index) for index in range(100)),
-                overflow=Paginate(key="entries", per=1, page=0, on_change=handler),
+            Lines(tuple(str(index) for index in range(100))).paged(
+                key="entries", page_size=1, page=0, on_change=handler
             ),
             target=DISCORD_V2_DPY27,
             nav=page_jump_nav,

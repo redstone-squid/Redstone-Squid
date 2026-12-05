@@ -15,9 +15,7 @@ from squid_ui.authoring.semantic import Choices, Details, Group, Items, List, Na
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.interactions.ownership import Controlled
 from squid_ui.layout import ElementRef, Known, RegionRef
-from squid_ui.native import NativeTraits, NativeValue
-from squid_ui.overflow import FIRST_PAGE, RoutedPage
-from squid_ui.pages import InitialPage, PagePosition
+from squid_ui.pages import FIRST_PAGE, InitialPage, PagePosition, RoutedPage
 from squid_ui.planning.action_projection import prepare_action_allocation
 from squid_ui.planning.allocation import AllocationSelection
 from squid_ui.planning.composition import CertificateScope, OccurrenceId, SemanticOccurrence
@@ -191,15 +189,6 @@ class RetainedComposition[BodyT: scene.Body = Any, RenderTargetT = Any, AdapterT
                 if authored is not None and isinstance(authored.value, Paginated | Paged | List)
                 else None
             )
-            if (
-                authored is not None
-                and isinstance(authored.value, NativeValue)
-                and (pagination := NativeTraits.of(authored.value).pagination) is not None
-            ):
-                owner = pagination.owner
-                content = authored.value.semantics.with_pagination(
-                    authored.value, replace(pagination, page=0, on_change=None)
-                )
             if authored is not None and isinstance(authored.value, Choices):
                 # A press changes the selection, which must not move the reader to another page.
                 content = (authored.value.key, authored.value.choices, authored.value.rows)
@@ -311,9 +300,7 @@ class RetainedComposition[BodyT: scene.Body = Any, RenderTargetT = Any, AdapterT
                     *(f"{unit.value.key}.{item.key}.detail" for item in unit.value.items),
                 )
                 retained.update(key for key in keys if key in request.presentation.cursors)
-            if not isinstance(unit.value, Paginated | Paged | List | Navigation | Choices) and not (
-                NativeTraits.of(unit.value).pagination is not None
-            ):
+            if not isinstance(unit.value, Paginated | Paged | List | Navigation | Choices):
                 continue
             parent = unit.parent
             hidden = nested_region = False
@@ -327,22 +314,15 @@ class RetainedComposition[BodyT: scene.Body = Any, RenderTargetT = Any, AdapterT
                 nested_region |= isinstance(ancestor.value, Paginated)
                 parent = ancestor.parent
             if hidden:
-                if (pagination := NativeTraits.of(unit.value).pagination) is not None:
-                    key = pagination.key or region_cursor_key(
-                        SemanticOccurrence(OccurrenceId(reference.keys), graph, reference)
-                    )
-                else:
-                    key = (
-                        region_cursor_key(SemanticOccurrence(OccurrenceId(reference.keys), graph, reference))
-                        if isinstance(unit.value, Paginated) or (isinstance(unit.value, Paged) and nested_region)
-                        else f"{unit.value.key}.destinations"
-                        if isinstance(unit.value, Navigation)
-                        else f"{unit.value.key}.choices"
-                        if isinstance(unit.value, Choices)
-                        else unit.value.key
-                        if isinstance(unit.value, Paged | List)
-                        else ""
-                    )
+                key = (
+                    region_cursor_key(SemanticOccurrence(OccurrenceId(reference.keys), graph, reference))
+                    if isinstance(unit.value, Paginated) or (isinstance(unit.value, Paged) and nested_region)
+                    else f"{unit.value.key}.destinations"
+                    if isinstance(unit.value, Navigation)
+                    else f"{unit.value.key}.choices"
+                    if isinstance(unit.value, Choices)
+                    else unit.value.key
+                )
                 if key in request.presentation.cursors:
                     retained.add(key)
         updates.append(ActivePagers(active.keys | retained))

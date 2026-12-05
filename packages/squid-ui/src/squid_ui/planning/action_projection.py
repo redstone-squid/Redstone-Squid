@@ -20,7 +20,7 @@ from squid_ui.interactions import ActionBinding, ActionMode
 from squid_ui.interactions.forms import FormBinding
 from squid_ui.interactions.handlers import _HandlerBinder, _ScopedHandler
 from squid_ui.native import NativeTraits
-from squid_ui.overflow import FIRST_PAGE
+from squid_ui.pages import FIRST_PAGE
 from squid_ui.planning.allocation import AllocationSelection, AllocationSnapshot, RegionPages
 from squid_ui.planning.composition import CertificateScope, OccurrenceId, SemanticOccurrence
 from squid_ui.planning.identity_cache import CacheStats, IdentityCache

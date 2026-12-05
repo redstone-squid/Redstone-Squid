@@ -12,7 +12,6 @@ from squid_ui.ext.discord.limits import V2Limits
 from squid_ui.ext.discord.planning.discord import classic_target, components_v2_target
 from squid_ui.ext.discord.primitives import nodes as native
 from squid_ui.ext.discord.target_types import DiscordAdapter
-from squid_ui.overflow import Paginate
 from squid_ui.planning import CompositionOptions, OccurrenceId, plan
 from squid_ui.planning.adapter import AdapterProfile
 from squid_ui.planning.composition import CertificateScope
@@ -114,15 +113,6 @@ def test_section_cannot_be_split_to_evade_component_limits() -> None:
             sl.paginated(node, key="r", title="R"),
             target=components_v2_target(ADAPTER, limits=V2Limits(total_components=2)),
         )
-
-
-def test_section_slots_cannot_contain_their_own_pager_chrome() -> None:
-    node = native.Section(
-        (native.Text("Body", overflow=Paginate(key="body")),), native.Thumbnail("https://example.com")
-    )
-    with pytest.raises(CompositionUnsupportedError) as error:
-        plan(sl.paginated(node, key="r", title="R"), target=TARGET)
-    assert "pagination cannot be nested in a Section" in str(error.value.diagnostics)
 
 
 def test_checked_alternative_must_preserve_exact_section_boundary() -> None:

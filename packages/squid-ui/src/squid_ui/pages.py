@@ -1,9 +1,11 @@
-"""Positions in already materialized layout pages, independent of source addresses."""
+"""Who keeps a pager's page, and positions in already materialized layout pages."""
 
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, replace
 from typing import Protocol
 
-from squid_ui.interactions.ownership import Uncontrolled
+from squid_ui.interactions import ActionEvent
+from squid_ui.interactions.ownership import Controlled, Uncontrolled
 from squid_ui.layout import ElementRef
 
 
@@ -72,3 +74,66 @@ class InitialPage(Uncontrolled[int]):
 
     initial: int = 0
     anchor: str | ElementRef[object]
+
+
+@dataclass(frozen=True, slots=True)
+class PageEvent[ContextT = object](ActionEvent[ContextT]):
+    """The reader asked a controlled pager to show another page."""
+
+    page: int = 0
+    """The requested zero-based page, already clamped to the pages that exist."""
+
+
+@dataclass(frozen=True, slots=True)
+class RoutedPage:
+    """An application-owned page whose navigation uses persistent route IDs.
+
+    `route` receives a clamped zero-based target page. `seek_route`, when supplied,
+    returns one input route for a jump menu whose submitted value is the target page.
+    The host validates input and owns authorization, state persistence, and redraws.
+
+    Planning may call these factories repeatedly, including for discarded candidates.
+    They must be safe to repeat; prefer deterministic encoding without registration.
+    Only the returned IDs go into the scene, so no Python callback survives delivery.
+    """
+
+    value: int
+    route: Callable[[int], str]
+    seek_route: Callable[[], str] | None = None
+    jump_route: Callable[[int, int], str] | None = None
+    """Encode a form-opening button from the resolved zero-based page and page count.
+
+    The host opens ``page_jump_form(page, pages)`` and validates its submission
+    against current data before seeking. This is separate from the select input route.
+    """
+
+
+type PageOwnership[ContextT = object] = Controlled[int, PageEvent[ContextT]] | Uncontrolled[int] | RoutedPage
+"""Who keeps a pager's zero-based page.
+
+A negative page counts from the end, as Python indexing does: `-1` is the last page. The
+planner clamps any value to the pages the content actually has, because a pager's page
+count is only known after layout. `RoutedPage` supplies an application-owned value
+with persistent navigation routes instead of an `on_change` callback.
+"""
+
+FIRST_PAGE: PageOwnership = Uncontrolled(0)
+
+
+def page_owner[ContextT](
+    page: int | InitialPage | RoutedPage, on_change: Callable[[PageEvent[ContextT]], Awaitable[None]] | None
+) -> PageOwnership[ContextT]:
+    """Who keeps a pager's page: the runtime from ``page``, or the application with ``on_change``."""
+    if isinstance(page, Uncontrolled | RoutedPage):
+        if on_change is not None:
+            message = "InitialPage and RoutedPage already say who keeps the page; drop on_change"
+            raise TypeError(message)
+        return page
+    return Uncontrolled(page) if on_change is None else Controlled(page, on_change)
+
+
+def resolve_page(page: int, extent: int) -> int:
+    """Clamp a requested page, counting negative pages from the end, to ``extent`` pages."""
+    if page < 0:
+        page += extent
+    return max(0, min(page, extent - 1))

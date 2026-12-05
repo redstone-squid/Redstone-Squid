@@ -59,7 +59,15 @@ class InputPreparation:
                     if node.chars is not None and not self.policy.character_axis:
                         msg = "Paged requires one shared character axis; use regions with this target's resource limits"
                         raise UnsupportedSemanticError(msg)
-                    return replace(node, node=self.visit(node.node))
+                    if node.page_size is None:
+                        return replace(node, node=self.visit(node.node))
+                    # The child's own estimate stands in for its unit count, such as a
+                    # Lines node's entries, so fixed-size pages multiply the search.
+                    outer, self.combinations = self.combinations, 1
+                    child = self.visit(node.node)
+                    pages = max(1, (self.combinations + node.page_size - 1) // node.page_size)
+                    self.combinations = outer * pages
+                    return replace(node, node=child)
                 if isinstance(node, sem.List) and node.page_size is not None:
                     self.combinations *= max(1, (len(node.items) + node.page_size - 1) // node.page_size)
                 if isinstance(node, sem.List) and (steps := sum(len(item.fallbacks) for item in node.items)):

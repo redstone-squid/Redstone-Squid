@@ -22,8 +22,7 @@ from squid_ui.content.text import NEUTRAL, Localization
 from squid_ui.errors import DrawInvariantError, LayoutInvariantError, LayoutSearchExhaustedError
 from squid_ui.interactions import ActionBinding
 from squid_ui.interactions.forms import FormBinding
-from squid_ui.overflow import FIRST_PAGE, PageOwnership
-from squid_ui.pages import PagePosition
+from squid_ui.pages import FIRST_PAGE, PageOwnership, PagePosition
 from squid_ui.palette import DEFAULT_PALETTE, Palette
 from squid_ui.planning.pagination.navigation import PlannedNav
 from squid_ui.planning.resources import EMPTY_COST, ResourceCost, TargetLimits

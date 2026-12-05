@@ -5,7 +5,6 @@ from typing import assert_type
 import squid_ui as sl
 import squid_ui.ext.discord as sd
 from squid_ui.ext.discord.target_types import ComponentsV2Target
-from squid_ui.overflow import Paginate
 from squid_ui.target_types import RenderTarget
 
 
@@ -54,4 +53,3 @@ def pagination_footer(ctx: sl.LayoutContext) -> sl.TextLike:
 
 
 sl.paragraph("Content").paged(key="pages", chars=100, footer=pagination_footer)
-Paginate(key="native-pages", footer=pagination_footer)

@@ -39,7 +39,7 @@ from squid_ui.factories import (
 from squid_ui.interactions import ActionEventView, ChoiceEvent, SubmitEvent
 from squid_ui.interactions.forms import Form, FormLike, FormSpec
 from squid_ui.interactions.ownership import Controlled
-from squid_ui.overflow import PageEvent, RoutedPage
+from squid_ui.pages import PageEvent, RoutedPage
 from squid_ui.palette import Role
 from squid_ui.runtime.definition import Component
 from squid_ui.target_types import RenderTarget

@@ -4,7 +4,6 @@ The fixture covers text-bearing primitive fields and nested records. Leaving a T
 unresolved would send it to downstream readers that expect resolved text.
 """
 
-from dataclasses import replace
 from typing import Any, cast
 
 import pytest
@@ -36,7 +35,6 @@ from squid_ui.ext.discord.primitives.nodes import (
     Thumbnail,
 )
 from squid_ui.ext.discord.target_types import DiscordAdapter, DiscordTarget
-from squid_ui.overflow import Paginate
 from squid_ui.planning import plan
 from squid_ui.planning.adapter import AdapterProfile
 from squid_ui.planning.composition import CertificateScope
@@ -101,10 +99,9 @@ def test_unknown_renderables_are_rejected_with_their_path() -> None:
     assert "Unregistered" in str(error.value.diagnostics)
 
 
-@pytest.mark.parametrize("make", [Text, Heading, Footer, Code, lambda content: Lines(lines=(content, content))])
-def test_a_page_footer_is_resolved_on_every_text_primitive(make: Any) -> None:
-    # Only Lines used to resolve its footer, so a paged traceback in a code block failed to plan.
-    node = make(tr(t"test-hello = hello\n    world"))
+def test_a_page_footer_is_resolved_on_every_page() -> None:
+    hello = tr(t"test-hello = hello\n    world")
+    node = Lines((hello, hello))
 
     def footer(ctx: sl.LayoutContext) -> sl.TextLike:
         selection = ctx.region().selection.require()
@@ -112,14 +109,7 @@ def test_a_page_footer_is_resolved_on_every_text_primitive(make: Any) -> None:
         page = selection.number.require()
         return tr(t"test-page = page {page}")
 
-    paged = replace(
-        node,
-        overflow=Paginate(
-            key="pages",
-            per=1,
-            footer=footer,
-        ),
-    )
+    paged = node.paged(key="pages", page_size=1, footer=footer)
 
     result = plan(paged, target=components_v2_target(ADAPTER))
     assert "hello" in scene.Codec.dumps(result.scene)

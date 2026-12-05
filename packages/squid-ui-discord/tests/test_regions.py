@@ -17,8 +17,7 @@ from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.ext.discord.navigation_controls import default_nav
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.ext.discord.testing import assert_within_limits, commit_render, http_error, interaction_harness
-from squid_ui.overflow import PageEvent, RoutedPage
-from squid_ui.pages import PagePosition
+from squid_ui.pages import PageEvent, PagePosition, RoutedPage
 from squid_ui.planning import plan
 from squid_ui.planning.resources import ResourceCost
 from squid_ui.planning.target import Target
@@ -356,14 +355,15 @@ def test_existing_local_pager_is_measured_across_all_pages(controlled: bool) -> 
     async def changed(_event: PageEvent) -> None:
         raise AssertionError("measurement is read-only")
 
-    pager = primitives.Paginate(key="local", per=1, on_change=changed if controlled else None)
-    lines = primitives.Lines(("short", "longer text"), overflow=pager)
+    lines = primitives.Lines(("short", "longer text")).paged(
+        key="local", page_size=1, on_change=changed if controlled else None
+    )
     document = sl.paginated(lines, sl.paragraph("persistent"), key="outer", title="Outer")
     first = plan(document, target=target(10), nav=default_nav)
-    assert [(pager.key, pager.pages) for pager in first.scene.pagers] == [("local", 2)]
+    assert [(pager.key, pager.pages) for pager in first.scene.pagers] == [("$/outer/local", 2)]
     assert first.cost.get(Axis.DISPLAY_TEXT) >= len("longer text") + len("persistent")
     if not controlled:
-        second = plan(document, target=target(10), nav=default_nav, positions={"local": PagePosition(page=1)})
+        second = plan(document, target=target(10), nav=default_nav, positions={"$/outer/local": PagePosition(page=1)})
         assert [region.cuts for region in retained_allocation(first).regions.values()] == [
             region.cuts for region in retained_allocation(second).regions.values()
         ]

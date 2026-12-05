@@ -227,7 +227,7 @@ def test_repeated_media_deduplicates_its_attachment(target: Target[Any, Any, Any
 
 
 def test_classic_count_based_primitive_pages_use_its_own_text_pool() -> None:
-    node = primitives.Lines(("first", "second"), overflow=primitives.Paginate(key="lines", per=1))
+    node = primitives.Lines(("first", "second")).paged(key="lines", page_size=1)
     result = plan(node, target=classic_target(DISCORD), nav=default_nav)
     assert result.certificate is CertificateScope.FAMILY
     assert result.scene.pagers[0].pages == 2

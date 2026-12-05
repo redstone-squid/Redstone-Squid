@@ -24,7 +24,7 @@ from squid_ui.authoring.semantic import (
 from squid_ui.content.assets import Asset, InlineAsset
 from squid_ui.ext.discord import DISCORD_V2_DPY27
 from squid_ui.ext.discord import scene as discord_scene
-from squid_ui.ext.discord.primitives import Lines, Paginate, Panel, Sep, Text, Variant, Variants
+from squid_ui.ext.discord.primitives import Lines, Panel, Sep, Text, Variant, Variants
 from squid_ui.ext.discord.primitives.nodes import Node
 from squid_ui.interactions import ActionEvent, ActionMode
 from squid_ui.pages import PagePosition
@@ -174,7 +174,7 @@ def test_actions_choose_a_global_fit_instead_of_root_pagination() -> None:
 def test_actions_find_a_global_fit_alongside_a_local_pager() -> None:
     document = (
         *(Paragraph(f"component {index}") for index in range(33)),
-        Lines(("first", "second"), overflow=Paginate(key="local", per=1)),
+        Lines(("first", "second")).paged(key="local", page_size=1),
         Actions(_actions(5), key="demo"),
     )
 

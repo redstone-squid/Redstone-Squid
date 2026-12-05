@@ -24,8 +24,7 @@ from squid_ui.boundary import Boundary
 from squid_ui.factories._inputs import ChildLike, _children
 from squid_ui.interactions import OpenEvent
 from squid_ui.interactions.ownership import layout_owner
-from squid_ui.overflow import PageEvent, RoutedPage, page_owner
-from squid_ui.pages import InitialPage
+from squid_ui.pages import InitialPage, PageEvent, RoutedPage, page_owner
 from squid_ui.palette import INHERIT, Accent, Palette, Role
 from squid_ui.target_types import RenderTarget
 

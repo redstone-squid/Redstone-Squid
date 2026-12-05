@@ -20,12 +20,9 @@ from squid_ui.ext.discord.primitives import (
     Code,
     ControlGroup,
     Lines,
-    Paginate,
     Panel,
     Row,
-    Section,
     Text,
-    Thumbnail,
     Variant,
     Variants,
 )
@@ -35,7 +32,7 @@ from squid_ui.ext.html.target_types import HtmlAdapterCapability
 from squid_ui.pages import PagePosition
 from squid_ui.planning import plan
 from squid_ui.planning.composition import CertificateScope
-from squid_ui.planning.composition_search import CompositionInfeasibleError, CompositionUnsupportedError
+from squid_ui.planning.composition_search import CompositionInfeasibleError
 from tests.support.planning import retained_allocation
 
 
@@ -158,13 +155,14 @@ def test_a_cosmetic_note_does_not_fragment_root_pages() -> None:
     """A one-segment local pager must not add a visible page turn to the toolbar."""
     buttons = tuple(Button(str(index), _click, f"b{index}") for index in range(41))
 
-    def pages_for(overflow: Paginate | None) -> int:
-        document = Document((Text("hi", overflow=overflow), ControlGroup(buttons)), key="toolbar")
+    def pages_for(*, paged: bool) -> int:
+        note = Lines(("hi",)).paged(key="noted", page_size=5) if paged else Text("hi")
+        document = Document((note, ControlGroup(buttons)), key="toolbar")
         count = plan(document, target=DISCORD_V2_DPY27, nav=_nav).scene.pagers[0].pages
         assert count is not None
         return count
 
-    assert pages_for(Paginate(key="noted", per=5)) == pages_for(None)
+    assert pages_for(paged=True) == pages_for(paged=False)
 
 
 def test_root_paging_requires_an_explicit_document_key() -> None:
@@ -178,7 +176,7 @@ def test_root_paging_requires_an_explicit_document_key() -> None:
 def test_local_pagination_and_root_pagination_share_allocation() -> None:
     buttons = tuple(Button(str(index), _click, f"b{index}") for index in range(41))
     document = Document(
-        (ControlGroup(buttons), Code("x" * 9000, overflow=Paginate(key="detail"))),
+        (ControlGroup(buttons), Code("x" * 9000).paged(key="detail")),
         key="root",
     )
 
@@ -210,36 +208,22 @@ def test_exact_row_overflow_is_a_typed_planning_error() -> None:
         plan(Row(buttons), target=DISCORD_V2_DPY27)
 
 
-def test_planner_accepts_positional_pagers_but_rejects_duplicate_authored_keys() -> None:
-    result = plan(Text("content", overflow=Paginate()), target=DISCORD_V2_DPY27)
-    assert result.certificate is CertificateScope.FAMILY
-    assert next(iter(retained_allocation(result).regions.values())).cursor_key.startswith("$/")
-
+def test_planner_rejects_duplicate_pager_keys() -> None:
     with pytest.raises(LayoutInvariantError, match="duplicate semantic identity"):
         plan(
             (
-                Lines(("one",), overflow=Paginate(key="results", per=1)),
-                Lines(("two",), overflow=Paginate(key="results", per=1)),
+                Lines(("one",)).paged(key="results", page_size=1),
+                Lines(("two",)).paged(key="results", page_size=1),
             ),
             target=DISCORD_V2_DPY27,
         )
 
 
-def test_planner_rejects_pagination_inside_a_section() -> None:
-    section = Section(
-        (Text("content", overflow=Paginate(key="detail")),),
-        Thumbnail("https://example.invalid/image.png"),
-    )
-
-    with pytest.raises(CompositionUnsupportedError):
-        plan(section, target=DISCORD_V2_DPY27)
-
-
 def test_scene_reports_every_independent_pager() -> None:
     result = plan(
         (
-            Lines(tuple(f"left {index}" for index in range(4)), overflow=Paginate(key="left", per=2)),
-            Lines(tuple(f"right {index}" for index in range(6)), overflow=Paginate(key="right", per=2)),
+            Lines(tuple(f"left {index}" for index in range(4))).paged(key="left", page_size=2),
+            Lines(tuple(f"right {index}" for index in range(6))).paged(key="right", page_size=2),
         ),
         target=DISCORD_V2_DPY27,
         positions={"left": PagePosition(page=1), "right": PagePosition(page=2)},

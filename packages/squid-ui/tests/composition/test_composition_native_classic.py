@@ -18,14 +18,12 @@ from squid_ui.ext.discord.navigation_controls import default_nav
 from squid_ui.ext.discord.planning.discord import classic_target, components_v2_target
 from squid_ui.ext.discord.primitives import nodes as native
 from squid_ui.ext.discord.target_types import DiscordAdapter
-from squid_ui.overflow import Paginate
 from squid_ui.planning import CompositionOptions, OccurrenceId, plan
 from squid_ui.planning.adapter import AdapterProfile
 from squid_ui.planning.composition import CertificateScope
 from squid_ui.planning.composition_search import CompositionInfeasibleError, CompositionUnsupportedError
 from squid_ui.planning.semantic_correspondence import check_alternative
 from squid_ui.planning.target import Target
-from squid_ui.presentation_state import PresentationState
 from squid_ui.target_types import Axis, Renderable
 from tests.support.planning import retained_allocation
 
@@ -105,31 +103,6 @@ def test_cards_are_indivisible_and_checked_alternatives_preserve_their_metadata(
     )
     with pytest.raises(LayoutInvariantError, match="preserve the Card boundary"):
         check_alternative(sl.presentations.alternatives(choice, content=card, key="choice"), choice)
-
-
-def test_card_slots_cannot_contain_local_pagers() -> None:
-    card = native.Card(title=native.Text("First\nSecond", overflow=Paginate(key="title", per=1)))
-    with pytest.raises(CompositionUnsupportedError) as error:
-        plan(sl.paginated(card, key="r", title="R"), target=TARGET)
-    assert "embed text cannot contain pager controls" in str(error.value.diagnostics)
-
-
-async def turn(event: sl.PageEvent) -> None:
-    pytest.fail("planning invoked a page handler")
-
-
-def test_native_content_pages_reuse_the_current_controlled_owner() -> None:
-    session = PresentationState()
-
-    def node(index: int) -> native.Content:
-        return native.Content("First\nSecond", overflow=Paginate(key="body", per=1, page=index, on_change=turn))
-
-    first = plan(node(0), target=TARGET, session=session)
-    session.apply_updates(first.session_updates)
-    second = plan(node(1), target=TARGET, session=session)
-    assert retained_allocation(second) is retained_allocation(first)
-    assert (second.scene.body.content or "").startswith("Second\n")
-    assert "First" not in (second.scene.body.content or "")
 
 
 def test_native_content_repeats_on_keyed_document_pages() -> None:

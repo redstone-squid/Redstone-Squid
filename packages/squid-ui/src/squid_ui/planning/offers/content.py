@@ -733,7 +733,7 @@ def container_offers[RenderTargetT, ContextT](
             value.widows if isinstance(value, adaptations.Paged) else 1,
             value.page,
             cursor_key,
-            per=value.page_size if isinstance(value, sem.Paginated) else None,
+            per=value.page_size,
         )
     container = RealizationOffer[RenderTargetT, ContextT, Realization](
         occurrence,

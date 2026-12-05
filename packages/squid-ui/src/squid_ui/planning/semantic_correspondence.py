@@ -228,7 +228,7 @@ class SourceScope[RenderTargetT, ContextT]:
         value = self.checked.presentation.units[presentation].value
         if not isinstance(
             value, sem.Paginated | adaptations.Paged | sem.List | sem.Navigation | sem.Items | sem.Choices
-        ) and not (NativeTraits.of(value).pagination is not None):
+        ):
             message = "page boundary resolution needs a pagination scope"
             raise LayoutInvariantError(message)
         covered = frozenset(
@@ -340,7 +340,16 @@ def _check_boundaries[RenderTargetT, ContextT](checked: CheckedAlternative[Rende
                         constraint.min_fill,
                         constraint.widows,
                         constraint.footer,
-                    ) == (other.key, other.page, other.chars, other.min_fill, other.widows, other.footer)
+                        constraint.page_size,
+                    ) == (
+                        other.key,
+                        other.page,
+                        other.chars,
+                        other.min_fill,
+                        other.widows,
+                        other.footer,
+                        other.page_size,
+                    )
                 case sem.Paginated() as constraint, sem.Paginated() as other:
                     preserved = (constraint.key, constraint.page, constraint.header, constraint.footer) == (
                         other.key,

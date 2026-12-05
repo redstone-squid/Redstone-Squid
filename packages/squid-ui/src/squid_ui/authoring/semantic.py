@@ -51,7 +51,7 @@ from squid_ui.interactions.forms import FormSpec, SubmitHandler
 from squid_ui.interactions.guards import Guard
 from squid_ui.interactions.ownership import Controlled, Ownership, Uncontrolled
 from squid_ui.native import NativeNode
-from squid_ui.overflow import FIRST_PAGE, PageOwnership
+from squid_ui.pages import FIRST_PAGE, PageOwnership
 from squid_ui.palette import INHERIT, Accent, Palette, Role, Tone
 from squid_ui.target_types import Renderable, RenderTarget, Structure
 

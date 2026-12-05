@@ -7,7 +7,7 @@ from typing import Any, Protocol
 from squid_ui.authoring.presentations import SemanticRef
 from squid_ui.errors import LayoutError
 from squid_ui.interactions.ownership import Controlled
-from squid_ui.overflow import PageOwnership, RoutedPage, resolve_page
+from squid_ui.pages import PageOwnership, RoutedPage, resolve_page
 from squid_ui.planning.composition import OccurrenceId
 from squid_ui.planning.layout_snapshot import SemanticCapture
 from squid_ui.planning.semantic_index import SemanticGraph

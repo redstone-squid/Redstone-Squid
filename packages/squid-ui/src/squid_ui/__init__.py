@@ -166,7 +166,7 @@ from squid_ui.layout import (
     element_ref,
     region_ref,
 )
-from squid_ui.overflow import PageEvent, RoutedPage
+from squid_ui.pages import PageEvent, RoutedPage
 from squid_ui.palette import INHERIT, Accent, AccentRole, Palette, PaletteRegistry, Role
 from squid_ui.runtime.definition import Component
 from squid_ui.runtime.error_boundary import ErrorBoundary

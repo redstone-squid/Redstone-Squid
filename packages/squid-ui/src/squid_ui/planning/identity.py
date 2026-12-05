@@ -17,7 +17,7 @@ from string.templatelib import Template
 from squid_ui.authoring.semantic import Contextual
 from squid_ui.content.text import Text
 from squid_ui.native import NativeTraits
-from squid_ui.overflow import RoutedPage
+from squid_ui.pages import RoutedPage
 from squid_ui.planning.identity_cache import IdentityCache
 
 

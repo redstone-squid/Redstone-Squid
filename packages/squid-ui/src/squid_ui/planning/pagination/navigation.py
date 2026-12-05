@@ -6,7 +6,7 @@ buttons or a jump menu without knowing how the content is loaded. Page numbers
 are separate from cursor offsets: a source cursor may address items, not pages.
 
 A materialized pager is one whose content the planner already holds, such as a
-`Paginate` text pager or an option window. contextual chrome builds its controls during
+`.paged()` region or an option window. contextual chrome builds its controls during
 planning, and `PageCommit` sends each page turn to whoever owns the page: the
 presentation session, or the application through `Controlled.on_change`.
 """
@@ -26,8 +26,7 @@ from squid_ui.interactions.forms import FormBinding, FormSpec, IntField
 from squid_ui.interactions.handlers import _HandlerBinder, _HandlerComposition
 from squid_ui.interactions.ownership import Controlled, Ownership, Uncontrolled, bind_ownership
 from squid_ui.layout import Fact, Known, PageCoordinate
-from squid_ui.overflow import FIRST_PAGE, PageEvent, PageOwnership, RoutedPage
-from squid_ui.pages import PagePosition
+from squid_ui.pages import FIRST_PAGE, PageEvent, PageOwnership, PagePosition, RoutedPage
 from squid_ui.presentation_state import PresentationState
 from squid_ui.sources import CountPrecision
 from squid_ui.target_types import Renderable

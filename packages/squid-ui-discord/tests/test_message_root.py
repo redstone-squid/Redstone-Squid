@@ -70,7 +70,6 @@ from squid_ui.ext.discord.primitives import (
     Heading,
     Lines,
     Option,
-    Paginate,
     Row,
     SelectMenu,
     Text,
@@ -495,7 +494,7 @@ class Panel(Component[ComponentsV2Target]):
     @override
     def render(self):
         nodes: list[LayoutNode[ComponentsV2Target]] = [
-            Lines(self.entries, overflow=Paginate(key="entries", per=2)),
+            Lines(self.entries).paged(key="entries", page_size=2),
             Row((Button("add", self.add, "add"),)),
         ]
         if self.show_child:
@@ -899,7 +898,7 @@ class TestRenderAndWire:
             def render(self):
                 return [
                     Paragraph(tr(t"test-hello = Hello")),
-                    Lines(("a", "b"), overflow=Paginate(key="lines", per=1)),
+                    Lines(("a", "b")).paged(key="lines", page_size=1),
                 ]
 
         translated = {"Hello": "Bonjour", "Previous": "Précédent", "Next": "Suivant"}

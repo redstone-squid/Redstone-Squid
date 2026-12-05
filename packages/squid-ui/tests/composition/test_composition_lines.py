@@ -1,6 +1,5 @@
 """Static line collections preserve complete entries unless their policy allows loss."""
 
-from dataclasses import replace
 from typing import Any
 
 import pytest
@@ -15,7 +14,6 @@ from squid_ui.ext.discord.limits import ClassicLimits, V2Limits
 from squid_ui.ext.discord.planning.discord import classic_target, components_v2_target
 from squid_ui.ext.discord.primitives import nodes as native
 from squid_ui.ext.discord.target_types import DiscordAdapter
-from squid_ui.overflow import Paginate
 from squid_ui.planning import CompositionOptions, OccurrenceId, plan
 from squid_ui.planning.adapter import AdapterProfile
 from squid_ui.planning.composition import CertificateScope
@@ -137,10 +135,11 @@ def test_list_fallback_reports_original_identity() -> None:
     assert [(event.message, event.path.split("/")[-1]) for event in result.report.events] == [("Replacement", "entry")]
 
 
-def test_equivalent_alternative_cannot_remove_a_native_line_pager() -> None:
-    source = native.Lines(("one", "two"), overflow=Paginate(key="lines", per=1), keys=("one", "two"))
+def test_equivalent_alternative_cannot_remove_a_line_pager() -> None:
+    lines = native.Lines(("one", "two"), keys=("one", "two"))
+    source = lines.paged(key="lines", page_size=1)
     choice = sl.presentations.alternative(
-        replace(source, overflow=None),
+        lines,
         key="changed",
         fidelity=sl.presentations.equivalent(),
         correspondence=(sl.presentations.corresponds("one", "one"), sl.presentations.corresponds("two", "two")),
@@ -191,25 +190,3 @@ def test_spill_follows_importance_and_does_not_report_hidden_replacements(target
     assert "HIGH" in wire and "+2" in wire
     assert {event.message for event in result.report.events} == {"Omission"}
     assert {event.path.split("/")[-1] for event in result.report.events} == {"low", "tail"}
-
-
-@pytest.mark.parametrize(
-    "target", [components_v2_target(ADAPTER), classic_target(ADAPTER)], ids=lambda target: target.id
-)
-def test_unkeyed_native_pagers_have_independent_positional_cursors(target: Target[Any, Any, Any, Any]) -> None:
-    result = plan(
-        sl.stack(
-            native.Lines(("one", "two"), overflow=Paginate(per=1)),
-            native.Text("alpha\nbeta", overflow=Paginate(per=1)),
-        ),
-        target=target,
-    )
-    assert result.certificate is CertificateScope.FAMILY
-    regions = tuple(retained_allocation(result).regions.items())
-    assert len(regions) == 2
-    assert regions[0][1].cursor_key != regions[1][1].cursor_key
-    assert all(region.cursor_key.startswith("$/") for _, region in regions)
-    page = result.for_page({regions[0][0]: 1, regions[1][0]: 0})
-    wire = scene.Codec.dumps(page.scene)
-    assert "two" in wire and "alpha" in wire
-    assert '"one' not in wire and "beta" not in wire

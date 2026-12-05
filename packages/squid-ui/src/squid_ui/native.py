@@ -9,7 +9,6 @@ from squid_ui.target_types import Renderable
 
 if TYPE_CHECKING:
     from squid_ui.authoring.presentations import Alternatives
-    from squid_ui.overflow import Paginate
     from squid_ui.planning.composition import CandidateComposition, PlanningContext, SemanticOccurrence
     from squid_ui.planning.offers.policy import Offers, OfferScope
     from squid_ui.planning.realizations import Realization
@@ -22,7 +21,6 @@ class NativeTraits:
 
     key: str | None = None
     text: TextLike | None = None
-    pagination: Paginate | None = None
     interaction: Mapping[str, object] | None = None
     boundary: tuple[object, ...] | None = None
     panel: bool = False
@@ -58,8 +56,6 @@ class NativeSemantics(Protocol):
     ) -> CandidateComposition[R, C, Realization]: ...
 
     def namespace(self, value: NativeValue, prefix: str) -> NativeValue: ...
-
-    def with_pagination(self, value: NativeValue, pagination: Paginate) -> NativeValue: ...
 
     def same_allocation(self, left: NativeValue, right: NativeValue, comparison: AllocationComparison) -> bool: ...
 

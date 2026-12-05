@@ -4,7 +4,7 @@ from typing import override
 
 import squid_ui as sl
 import squid_ui.ext.discord as sd
-from squid_ui.ext.discord.primitives import Lines, Paginate
+from squid_ui.ext.discord.primitives import Lines
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.ext.discord.testing import stage
 
@@ -106,7 +106,7 @@ async def test_shared_child_has_independent_page_cursors() -> None:
     class Pages(sl.Component[ComponentsV2Target, sd.Request]):
         @override
         def render(self) -> sl.DocumentLike[ComponentsV2Target, sd.Request]:
-            return Lines(tuple(f"entry {index}" for index in range(6)), overflow=Paginate(key="items", per=2))
+            return Lines(tuple(f"entry {index}" for index in range(6))).paged(key="items", page_size=2)
 
     child = Pages()
 

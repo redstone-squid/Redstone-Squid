@@ -12,10 +12,10 @@ import pytest
 import squid_ui as sl
 import squid_ui_widgets as sp
 from squid_ui import testing as engine
+from squid_ui.authoring.adaptations import Paged
 from squid_ui.authoring.semantic import Action, Choices, FormTrigger, List
 from squid_ui.ext.discord import Everyone, MessageRoot
 from squid_ui.ext.discord.navigation_controls import page_select_nav
-from squid_ui.ext.discord.primitives import Paginate
 from squid_ui.ext.discord.target_types import DiscordTarget
 from squid_ui.ext.discord.testing import commit_render, interaction_harness
 from squid_ui.planning.pagination.navigation import (
@@ -84,12 +84,8 @@ WIDGETS: tuple[tuple[str, Callable[[], sl.Component[DiscordTarget]]], ...] = (
 )
 
 
-def _pagers(tree: tuple[sl.semantic.AnyLayoutNode, ...]) -> list[Paginate | List]:
-    return [
-        node
-        for node in engine.walk(tree)
-        if (isinstance(node, Paginate) and node.key is not None) or isinstance(node, List)
-    ]
+def _pagers(tree: tuple[sl.semantic.AnyLayoutNode, ...]) -> list[Paged | List]:
+    return [node for node in engine.walk(tree) if isinstance(node, Paged | List)]
 
 
 def _authored_keys(tree: tuple[sl.semantic.AnyLayoutNode, ...]) -> set[str]:
