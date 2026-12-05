@@ -16,7 +16,6 @@ from squid.bot.ui import tr
 from squid_i18n import md_tr
 from squid_reactivity import transaction
 from squid_replication import LoroBackend, Replica
-from squid_ui.ext.discord import primitives
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 _TAGS = (
@@ -326,12 +325,13 @@ class BuildPreview(InspectablePanel):
             sl.paragraph(build.description).truncate().budget(min=100, prefer=350),
             sl.note(self.draft.publication_text()),
             sl.heading(tr(t"layout-workbench-related-sample-records = Related sample records")),
-            sd.v2.lines(
+            sl.bullets(
                 *(
                     f"#{i + 1:03} · {_BUILD_KINDS[i % len(_BUILD_KINDS)]} · {2 + i // 6}x{2 + i // 6} · {8 + i} ticks"
                     for i in range(count)
                 ),
-                overflow=primitives.Paginate(key="records", per=4),
+                key="records",
+                page_size=4,
             ),
             sl.heading(tr(t"layout-workbench-toggle-tags = Add or remove tags")),
             sl.actions(

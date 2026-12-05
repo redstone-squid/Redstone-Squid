@@ -22,7 +22,6 @@ from squid.core.diagnostics.models import ErrorReport
 from squid.core.pagination import Page
 from squid_i18n import md_tr
 from squid_reactivity.resources import Resource
-from squid_ui.ext.discord import primitives
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 SESSION_SECONDS = 300
@@ -310,10 +309,7 @@ class ErrorReportScreen(sd.Screen[int]):
         children: list[sl.LayoutNode[ComponentsV2Target, sd.Request]] = [
             sd.v2.heading(md_tr(t"diagnostics-view-error = Error {identifier}")),
             # Opens at the end because the failing frame is the last one.
-            sd.v2.code(
-                traceback_text,
-                overflow=primitives.Paginate(key="traceback", page=-1, footer=_traceback_footer),
-            ),
+            sd.v2.code(traceback_text).paged(key="traceback", page=-1, footer=_traceback_footer),
         ]
         if report.log_tail:
             # The run-up to the failure: its last lines matter most, so it trims from the

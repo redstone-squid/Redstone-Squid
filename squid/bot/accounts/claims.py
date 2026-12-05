@@ -19,7 +19,6 @@ from squid.core.actors import ActingContext, Actor
 from squid.core.errors import AuthorizationError
 from squid.core.permissions.domain.catalogue import ACCOUNT_CLAIM_APPROVE, ACCOUNT_CLAIM_REJECT
 from squid_i18n import md_tr
-from squid_ui.ext.discord import primitives
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 REVIEW_SECONDS = 300
@@ -78,11 +77,7 @@ class ClaimReviewComponent(sl.Component[ComponentsV2Target, sd.Request]):
 
         entries = tuple(_claim_entry(claim) for claim in self._claims)
         body: sl.LayoutNode[ComponentsV2Target, sd.Request] = (
-            sd.v2.lines(
-                *entries,
-                join="\n\n",
-                overflow=primitives.Paginate(key="claims", footer=page_footer),
-            )
+            sd.v2.lines(*entries, join="\n\n").paged(key="claims", footer=page_footer)
             if entries
             else sd.v2.text(tr(t"claims-review-empty = No creator credit claims are awaiting review."))
         )

@@ -9,7 +9,6 @@ from squid.bot.showcase.inspector import InspectablePanel
 from squid.bot.showcase.workbench import history_outcome
 from squid.bot.ui import tr
 from squid_reactivity import Transaction, TransactionCommit, transaction
-from squid_ui.ext.discord import primitives
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 
@@ -200,9 +199,8 @@ class ReviewSummary(InspectablePanel):
                 )
             ),
             sl.paragraph(self.room.totals()),
-            sd.v2.lines(
-                *(f"{seat.name}: {seat.review.decision}" for seat in self.room.seats),
-                overflow=primitives.Paginate(key="reviewers", per=5),
+            sl.bullets(
+                *(f"{seat.name}: {seat.review.decision}" for seat in self.room.seats), key="reviewers", page_size=5
             )
             if self.room.seats
             else sl.note(tr(t"layout-review-waiting-for-reviewers = Waiting for reviewers.")),
