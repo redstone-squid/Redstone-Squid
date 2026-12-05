@@ -75,6 +75,41 @@ test.describe("with high contrast", () => {
 test.describe("with JavaScript disabled", () => {
   test.use({ javaScriptEnabled: false });
 
+  test("submissions preview links render a single scenario and preserve appearance", async ({
+    page,
+  }) => {
+    await page.goto("/zh-cn/design-system/submissions?theme=dark&contrast=more");
+    await expect(page.locator("#submissionreview, #drafteditor")).toHaveCount(0);
+
+    const sections = page.getByRole("navigation", {
+      name: m.storySubmissions("zh-CN"),
+      exact: true,
+    });
+    const scenarios = page.getByRole("navigation", {
+      name: m.storySubmissionScenario("zh-CN"),
+      exact: true,
+    });
+    await sections.getByRole("link", { name: m.storyDraftEditorTitle("zh-CN") }).click();
+    await expect(page.locator("#drafteditor")).toBeVisible();
+    await expect(scenarios.locator('a[aria-current="true"]')).toHaveText(
+      m.storyNewSubmission("zh-CN"),
+    );
+    await scenarios.getByRole("link", { name: m.storySharedReadOnly("zh-CN") }).click();
+    await expect(page).toHaveURL(
+      /\/zh-cn\/design-system\/submissions\/draft-editor\?theme=dark&contrast=more&scenario=shared$/,
+    );
+
+    await sections.getByRole("link", { name: m.storySubmissionReviewTitle("zh-CN") }).click();
+    await scenarios.getByRole("link", { name: m.storyRejectedWithFeedback("zh-CN") }).click();
+    await page.reload();
+    await expect(page.locator("#submissionreview")).toBeVisible();
+    await expect(page.locator("#drafteditor")).toHaveCount(0);
+    await expect(scenarios.locator('a[aria-current="true"]')).toHaveText(
+      m.storyRejectedWithFeedback("zh-CN"),
+    );
+    await expect(page.locator("html")).toHaveAttribute("data-contrast", "more");
+  });
+
   test("renders stories on the server and switches theme with a link", async ({ page }) => {
     await page.goto("/design-system/patterns?theme=dark");
     await expect(

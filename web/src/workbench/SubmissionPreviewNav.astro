@@ -1,0 +1,30 @@
+---
+import * as m from "@/locales/messages.gen";
+import SegmentedControl from "@/ui/navigation/SegmentedControl.svelte";
+import { workbench, type SubmissionPreview } from "./appearance";
+
+type Props = { current?: SubmissionPreview };
+const { current } = Astro.props;
+const { nav } = workbench.at(Astro);
+---
+
+<SegmentedControl
+  label={m.storySubmissions()}
+  items={[
+    {
+      label: m.storySubmissionOverview(),
+      href: nav.link(workbench.group("submissions")),
+      current: current === undefined,
+    },
+    {
+      label: m.storyDraftEditorTitle(),
+      href: nav.link(workbench.submissionPreview("draft-editor")),
+      current: current === "draft-editor",
+    },
+    {
+      label: m.storySubmissionReviewTitle(),
+      href: nav.link(workbench.submissionPreview("review")),
+      current: current === "review",
+    },
+  ]}
+/>

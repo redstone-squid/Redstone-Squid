@@ -1,0 +1,50 @@
+---
+import * as m from "@/locales/messages.gen";
+import Notice from "@/ui/feedback/Notice.svelte";
+import SegmentedControl from "@/ui/navigation/SegmentedControl.svelte";
+import PageHeader from "@/ui/patterns/PageHeader.svelte";
+import { workbench } from "@/workbench/appearance";
+import SubmissionPreviewNav from "@/workbench/SubmissionPreviewNav.astro";
+import SubmissionPreviewStory from "@/workbench/stories/SubmissionPreviewStory.svelte";
+import WorkbenchLayout from "@/workbench/WorkbenchLayout.astro";
+
+const preview = Astro.params.preview;
+if (preview !== "draft-editor" && preview !== "review") return Astro.rewrite("/404");
+
+const editor = preview === "draft-editor";
+const title = editor ? m.storyDraftEditorTitle() : m.storySubmissionReviewTitle();
+const scenarios = editor
+  ? ([
+      ["submission", m.storyNewSubmission()],
+      ["edit", m.storyEditOfPublishedBuild()],
+      ["shared", m.storySharedReadOnly()],
+    ] as const)
+  : ([
+      ["reviewer", m.storyReviewerVoteOpen()],
+      ["voted", m.storyVoterWhoHasVoted()],
+      ["submitter", m.storySubmittersView()],
+      ["published", m.storyApprovedAndPublished()],
+      ["rejected", m.storyRejectedWithFeedback()],
+    ] as const);
+const requested = Astro.url.searchParams.get("scenario");
+const [scenario] = scenarios.find(([key]) => key === requested) ?? scenarios[0];
+const { nav } = workbench.at(Astro);
+const route = workbench.submissionPreview(preview);
+---
+
+<WorkbenchLayout {title}>
+  <PageHeader {title} />
+  <SubmissionPreviewNav current={preview} />
+  <SegmentedControl
+    label={m.storySubmissionScenario()}
+    items={scenarios.map(([key, label]) => ({
+      label,
+      href: nav.link(route, { query: { scenario: key === scenarios[0][0] ? null : key } }),
+      current: key === scenario,
+    }))}
+  />
+  <noscript>
+    <Notice>{m.workbenchNeedsJavascript()}</Notice>
+  </noscript>
+  <SubmissionPreviewStory {scenario} client:load />
+</WorkbenchLayout>

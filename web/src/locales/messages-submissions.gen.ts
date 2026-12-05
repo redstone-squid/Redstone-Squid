@@ -17,22 +17,6 @@ export function storySubmissionrecordsDescription(locale: Locale = getLocale()):
   }
 }
 
-/** A submission as its submitter and reviewers see it, with the review vote and its forms. */
-export function storySubmissionreviewDescription(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "A submission as its submitter and reviewers see it, with the review vote and its forms.";
-    case "zh-CN":
-      return "投稿人和审核者看到的投稿页面，包括审核投票及其表单。";
-    case "en-XA":
-      return (
-        "[" +
-        "Å šûƀɱîššîöñ åš îţš šûƀɱîţţéŕ åñđ ŕéṽîéŵéŕš šéé îţ, ŵîţĥ ţĥé ŕéṽîéŵ ṽöţé åñđ îţš ƒöŕɱš." +
-        "···································]"
-      );
-  }
-}
-
 /** Every outcome */
 export function storyEveryOutcome(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -54,130 +38,6 @@ export function storyFactsStillMissing(locale: Locale = getLocale()): string {
       return "仍缺少信息";
     case "en-XA":
       return "[" + "Ƒåçţš šţîļļ ɱîššîñĝ" + "········]";
-  }
-}
-
-/** Reviewer, vote open */
-export function storyReviewerVoteOpen(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Reviewer, vote open";
-    case "zh-CN":
-      return "审核者，投票进行中";
-    case "en-XA":
-      return "[" + "Ŕéṽîéŵéŕ, ṽöţé öþéñ" + "········]";
-  }
-}
-
-/** Voter who has voted */
-export function storyVoterWhoHasVoted(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Voter who has voted";
-    case "zh-CN":
-      return "已投票的投票者";
-    case "en-XA":
-      return "[" + "Ṽöţéŕ ŵĥö ĥåš ṽöţéđ" + "········]";
-  }
-}
-
-/** Submitter's view */
-export function storySubmittersView(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Submitter's view";
-    case "zh-CN":
-      return "投稿人视角";
-    case "en-XA":
-      return "[" + "Šûƀɱîţţéŕ'š ṽîéŵ" + "·······]";
-  }
-}
-
-/** Approved and published */
-export function storyApprovedAndPublished(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Approved and published";
-    case "zh-CN":
-      return "已通过并发布";
-    case "en-XA":
-      return "[" + "Åþþŕöṽéđ åñđ þûƀļîšĥéđ" + "·········]";
-  }
-}
-
-/** Rejected with feedback */
-export function storyRejectedWithFeedback(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Rejected with feedback";
-    case "zh-CN":
-      return "已拒绝，附反馈";
-    case "en-XA":
-      return "[" + "Ŕéĵéçţéđ ŵîţĥ ƒééđƀåçķ" + "·········]";
-  }
-}
-
-/** Fill in a door draft: the section list counts required answers, and Submit lists what's missing. */
-export function storyDraftEditorDescription(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Fill in a door draft: the section list counts required answers, and Submit lists what's missing.";
-    case "zh-CN":
-      return "填写门的草稿：章节列表会统计必填内容，“提交”会列出缺少的内容。";
-    case "en-XA":
-      return (
-        "[" +
-        "Ƒîļļ îñ å đööŕ đŕåƒţ: ţĥé šéçţîöñ ļîšţ çöûñţš ŕéǫûîŕéđ åñšŵéŕš, åñđ Šûƀɱîţ ļîšţš ŵĥåţ'š ɱîššîñĝ." +
-        "·······································]"
-      );
-  }
-}
-
-/** Door */
-export function storyDoorCategory(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Door";
-    case "zh-CN":
-      return "门";
-    case "en-XA":
-      return "[" + "Đööŕ" + "··]";
-  }
-}
-
-/** New submission */
-export function storyNewSubmission(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "New submission";
-    case "zh-CN":
-      return "新的提交";
-    case "en-XA":
-      return "[" + "Ñéŵ šûƀɱîššîöñ" + "······]";
-  }
-}
-
-/** Editing a published build */
-export function storyEditOfPublishedBuild(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Editing a published build";
-    case "zh-CN":
-      return "编辑已发布的作品";
-    case "en-XA":
-      return "[" + "Éđîţîñĝ å þûƀļîšĥéđ ƀûîļđ" + "··········]";
-  }
-}
-
-/** Shared, read-only */
-export function storySharedReadOnly(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Shared, read-only";
-    case "zh-CN":
-      return "共享，只读";
-    case "en-XA":
-      return "[" + "Šĥåŕéđ, ŕéåđ-öñļý" + "·······]";
   }
 }
 
@@ -217,4 +77,4 @@ export function storyWaitingForFiles(locale: Locale = getLocale()): string {
   }
 }
 
-export { storyCopperBolt55 } from "./messages.gen";
+export { storyCopperBolt55, storyDoorCategory } from "./messages.gen";

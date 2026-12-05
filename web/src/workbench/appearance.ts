@@ -14,6 +14,8 @@ const appearanceQuery = ({ appearance }: NavigationContext) => appearance ?? {};
 
 type Request = { url: URL; locals: Pick<App.Locals, "theme" | "contrast"> };
 type PatternFields = { q: string; scope: string; category: string; holders: string };
+export type SubmissionPreview = "draft-editor" | "review";
+type PreviewFields = { scenario: string };
 type TrialFields = { scenario: "retry" | "upload-retry" };
 
 function appearance({ url, locals }: Request) {
@@ -25,12 +27,15 @@ function appearance({ url, locals }: Request) {
 const index = new Route<Appearance>("/design-system", appearanceQuery);
 const trial = new Route<Appearance & TrialFields>("/design-system-trial", appearanceQuery);
 const group = (name: Group) => new Route<Appearance>(`/design-system/${name}`, appearanceQuery);
+const submissionPreview = (preview: SubmissionPreview) =>
+  new Route<Appearance & PreviewFields>(`${group("submissions").path}/${preview}`, appearanceQuery);
 const patterns = new Route<Appearance & PatternFields>(group("patterns").path, appearanceQuery);
 
 export const workbench = {
   index,
   trial,
   group,
+  submissionPreview,
   home: new Route<Record<string, never>>("/"),
   at(request: Request) {
     const retained = appearance(request);

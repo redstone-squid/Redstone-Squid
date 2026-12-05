@@ -4,6 +4,7 @@ import Notice from "@/ui/feedback/Notice.svelte";
 import PageHeader from "@/ui/patterns/PageHeader.svelte";
 import { workbench } from "@/workbench/appearance";
 import { GROUPS, isGroup } from "@/workbench/groups";
+import SubmissionPreviewNav from "@/workbench/SubmissionPreviewNav.astro";
 import SubmissionsStories from "@/workbench/stories/SubmissionsStories.svelte";
 import CatalogueStories from "@/workbench/stories/CatalogueStories.svelte";
 import ActionsStories from "@/workbench/stories/ActionsStories.svelte";
@@ -28,6 +29,7 @@ const description = GROUPS[group].description();
 
 <WorkbenchLayout {title}>
   <PageHeader {title} {description} />
+  {group === "submissions" && <SubmissionPreviewNav />}
   <noscript>
     <Notice>{m.workbenchNeedsJavascript()}</Notice>
   </noscript>
