@@ -3,6 +3,7 @@ import type {
   BuildKind,
   BuildMedia,
   CatalogueName,
+  CreatorStats,
   ExpansionBranch,
   ExpansionBuildDimensions,
   MinecraftVersion,
@@ -206,8 +207,27 @@ export function galleryItem(media: BuildMedia) {
 }
 
 export function buildShareImage(build: NamedBuild & Pick<BuildIdentity, "preview">) {
-  const src = previewUrl(build.preview);
-  return src === null ? undefined : { src, alt: m.buildPreviewAlt({ title: buildName(build) }) };
+  const { preview } = build;
+  const src = previewUrl(preview);
+  if (preview === null || src === null) return undefined;
+  const alt = m.buildPreviewAlt({ title: buildName(build) });
+  // A video's preview is a still of another size than the video it reports.
+  const { kind, width, height } = preview;
+  return kind === "video" || width == null || height == null
+    ? { src, alt }
+    : { src, alt, width, height };
+}
+
+/** A creator's share card text: their build count and records held, then any bio. */
+export function creatorShareDescription(stats: CreatorStats, bio?: string | null): string {
+  const held = stats.records_held.length;
+  return [
+    m.buildsCount({ count: stats.build_count }),
+    held > 0 && m.buildHoldsRecords({ count: held }),
+    bio,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 export function buildSize({

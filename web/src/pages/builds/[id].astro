@@ -86,6 +86,13 @@ const notices: Record<string, () => string> = {
 };
 const notice = done !== null && done in notices ? notices[done]!() : null;
 const creators = formatList(build.creators.map((creator) => creator.name));
+const heldRecords = build.records_held?.length ?? 0;
+const description = [
+  creators && m.buildShareAttribution({ creators }),
+  heldRecords > 0 && m.buildHoldsRecords({ count: heldRecords }),
+]
+  .filter(Boolean)
+  .join(" · ");
 const api = Astro.locals.config.apiBaseUrl;
 const primary = build.schematics?.primary;
 const schematic = primary
@@ -98,7 +105,7 @@ const schematic = primary
 
 <CatalogueLayout
   title={buildName(build)}
-  description={creators ? m.buildShareAttribution({ creators }) : undefined}
+  description={description || undefined}
   canonicalPath={`/builds/${id}`}
   image={buildShareImage(build)}
 >

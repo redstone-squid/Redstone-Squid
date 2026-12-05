@@ -9,6 +9,7 @@ import { formatList } from "@/locales/format";
 import { localizePath } from "@/locales/locale";
 import * as m from "@/locales/messages.gen";
 import { load } from "@/server/api";
+import { uniq } from "es-toolkit";
 import { ApiError } from "@/api-client/api-error";
 
 // The parameter is the record ID, optionally followed by a slug of its name.
@@ -29,14 +30,11 @@ if (`/records/${Astro.params.edition ?? ""}/${Astro.params.id ?? ""}` !== path) 
   });
 }
 const holder = record.holder_builds.length === 1 ? record.holder_builds[0] : undefined;
-const creditedHolder = record.holder_builds.find((build) => build.creators.length > 0);
 const details = record.catalogue_name.formal.second_line ?? record.catalogue_name.formal.first_line;
-const attribution = creditedHolder
-  ? m.recordShareAttribution({
-      creators: formatList(creditedHolder.creators.map((creator) => creator.name)),
-      count: record.holder_builds.length - 1,
-    })
-  : undefined;
+const creators = formatList(
+  uniq(record.holder_builds.flatMap((build) => build.creators.map((creator) => creator.name))),
+);
+const attribution = creators ? m.recordShareAttribution({ creators }) : undefined;
 const media = (record.holder_media ?? []).filter((item) => galleryItem(item) !== null);
 const mediaBuild =
   holder && media.length > 0
@@ -53,7 +51,7 @@ const mediaBuild =
   title={record.catalogue_name.inline}
   description={attribution ? `${attribution} · ${details}` : details}
   canonicalPath={record.release ? `${path}?version=${String(record.release.version_id)}` : path}
-  image={holder && buildShareImage(holder)}
+  image={record.holder_builds.map(buildShareImage).find(Boolean)}
 >
   {mediaBuild ? (
     <RecordDetail {record} requestedScope={version}>

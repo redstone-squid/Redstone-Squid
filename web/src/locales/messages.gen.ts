@@ -1448,61 +1448,18 @@ export function buildShareAttribution(
   }
 }
 
-/** { $count -> [0] Held by { $creators } *[other] Held by { $creators } (+{ $count }) } */
+/** Held by { $creators } */
 export function recordShareAttribution(
-  args: { count: number; creators: string | number },
+  args: { creators: string | number },
   locale: Locale = getLocale(),
 ): string {
   switch (locale) {
     case "en":
-      return select(
-        locale,
-        args.count,
-        {
-          "0": "Held by " + formatValue(locale, args.creators),
-          other:
-            "Held by " +
-            formatValue(locale, args.creators) +
-            " (+" +
-            formatNumber(locale, args.count) +
-            ")",
-        },
-        "other",
-      );
+      return "Held by " + formatValue(locale, args.creators);
     case "zh-CN":
-      return select(
-        locale,
-        args.count,
-        {
-          "0": "由" + formatValue(locale, args.creators) + "保持",
-          other:
-            "由" +
-            formatValue(locale, args.creators) +
-            "等共同保持（+" +
-            formatNumber(locale, args.count) +
-            "）",
-        },
-        "other",
-      );
+      return "由" + formatValue(locale, args.creators) + "保持";
     case "en-XA":
-      return (
-        "[" +
-        select(
-          locale,
-          args.count,
-          {
-            "0": "Ĥéļđ ƀý " + formatValue(locale, args.creators),
-            other:
-              "Ĥéļđ ƀý " +
-              formatValue(locale, args.creators) +
-              " (+" +
-              formatNumber(locale, args.count) +
-              ")",
-          },
-          "other",
-        ) +
-        "·····]"
-      );
+      return "[" + "Ĥéļđ ƀý " + formatValue(locale, args.creators) + "····]";
   }
 }
 

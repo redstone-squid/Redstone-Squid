@@ -1,5 +1,6 @@
 ---
 import { ApiError } from "@/api-client/api-error";
+import { creatorShareDescription } from "@/features/catalogue/presentation";
 import CreditedName from "@/features/catalogue/CreditedName.svelte";
 import { readCreatorView, UNATTRIBUTED } from "@/features/catalogue/creator-route";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
@@ -25,7 +26,12 @@ if (page instanceof Response) return page;
 const view = readCreatorView(Astro.url.searchParams);
 ---
 
-<CatalogueLayout title={page.title} canonicalPath={page.canonicalPath} noindex={page.noindex}>
+<CatalogueLayout
+  title={page.title}
+  description={creatorShareDescription(page.summary.stats)}
+  canonicalPath={page.canonicalPath}
+  noindex={page.noindex}
+>
   <CreditedName
     url={Astro.url}
     summary={page.summary}

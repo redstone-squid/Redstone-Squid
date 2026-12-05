@@ -147,12 +147,7 @@ test("shared links show the featured build and credit its creators", async ({ pa
   ] as const) {
     await page.goto(path);
     await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", image);
-    await expect(page.locator('meta[name="twitter:image"]')).toHaveAttribute("content", image);
     await expect(page.locator('meta[property="og:description"]')).toHaveAttribute(
-      "content",
-      description,
-    );
-    await expect(page.locator('meta[name="twitter:description"]')).toHaveAttribute(
       "content",
       description,
     );

@@ -107,11 +107,7 @@ error-forbidden = 你没有权限访问此页面。
 error-service-title = 目录服务暂时不可用
 meta-default-description = 浏览 Redstone Squid 社区的 Minecraft 红石作品和纪录。
 build-share-attribution = 由{ $creators }创作
-record-share-attribution =
-    { $count ->
-        [0] 由{ $creators }保持
-       *[other] 由{ $creators }等共同保持（+{ $count }）
-    }
+record-share-attribution = 由{ $creators }保持
 workbench-default-contrast = 默认
 workbench-dark-theme = 深色主题
 workbench-light-theme = 浅色主题
