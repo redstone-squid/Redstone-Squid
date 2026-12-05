@@ -755,7 +755,7 @@ class Navigation[ContextT = object](Adaptable[RenderTarget, ContextT]):
 
 @dataclass(frozen=True, slots=True)
 class FallbackContent[RenderTargetT = RenderTarget, ContextT = object](Adaptable[RenderTargetT, ContextT]):
-    """Complete author-supplied representations of one region, best first."""
+    """Complete replacements for one region, best first; see `fallback`."""
 
     STRUCTURE: ClassVar[Structure] = Structure(layout=("primary", "alternates"))
 
@@ -926,12 +926,12 @@ def fallback(primary: AnyLayoutNode, /, *alternates: AnyLayoutNode) -> FallbackC
 
 
 def fallback(primary: AnyLayoutNode, /, *alternates: AnyLayoutNode) -> FallbackContent[Any]:
-    """Declare complete author-supplied alternate representations, in descending preference.
+    """Replace a region with the first of ``alternates`` that fits when ``primary`` does not.
 
-    Each alternate is a whole replacement for ``primary``, not a shortening of it; the planner
-    steps down the ladder one rung at a time under component pressure.
-    Shared planning reports replacements as fidelity loss. Use checked ``alternatives``
-    to declare equivalence when strict mode must permit a different representation.
+    Each alternate is independent content with its own keys, controls, and layout scopes;
+    nothing relates it to ``primary``. The planner reports every rung after the first as a
+    replacement, which strict mode rejects. To show the same content another way, with keys
+    and behavior checked against it, use `presentations.alternatives` instead.
     """
     if not alternates:
         message = "sl.fallback() needs at least one alternate"

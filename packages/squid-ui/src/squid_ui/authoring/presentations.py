@@ -1,7 +1,10 @@
 """Peer presentations of shared semantic content.
 
-Fidelity is an explicit author declaration. Structural validation can check that
-referenced units and interactions survive, but cannot prove prose equivalent.
+Every presentation accounts for each unit of the shared content: it keeps it, maps it
+with `corresponds`, or declares its loss in a `Fidelity`. Controls take their identity
+from the content they present, and layout scopes inside the content must survive.
+Validation checks these structural claims but cannot prove prose equivalent. For
+unrelated replacement content, use `sl.fallback`.
 """
 
 from dataclasses import dataclass, field
