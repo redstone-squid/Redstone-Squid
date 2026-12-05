@@ -2780,6 +2780,18 @@ export function recordsCriteriaCurrent(
   }
 }
 
+/** All */
+export function recordsKindAll(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "All";
+    case "zh-CN":
+      return "全部";
+    case "en-XA":
+      return "[" + "Åļļ" + "··]";
+  }
+}
+
 /** All criteria */
 export function recordsCriteriaAll(locale: Locale = getLocale()): string {
   switch (locale) {

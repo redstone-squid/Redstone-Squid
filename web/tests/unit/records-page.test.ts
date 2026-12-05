@@ -22,6 +22,7 @@ import type {
 } from "@/generated/types.gen";
 import * as m from "@/locales/messages.gen";
 import {
+  buildKindLabel,
   openingShapeLabel,
   recordCriterionLabel,
   versionScopeLabel,
@@ -67,6 +68,19 @@ describe("records page", () => {
       "fastest",
       "first",
     ]);
+  });
+
+  it("lists every kind in the grid on the All tab, without door filters", () => {
+    const state = readRecordsState(
+      "Java",
+      new URLSearchParams("kind=all&view=series&opening=3x3&door_type=Door"),
+    );
+    expect(state).toMatchObject({ kind: "all", view: "grid", criteria: [], opening: "" });
+    expect(recordsFilterQuery(state)).toMatchObject({
+      build_kind: undefined,
+      opening: undefined,
+      door_orientation: undefined,
+    });
   });
 
   it("passes the opening on as typed, and only for doors", () => {
@@ -378,6 +392,50 @@ describe("records page", () => {
     ]);
     const headers = screen.getAllByRole("columnheader").map((header) => header.textContent.trim());
     expect(headers.slice(1)).toEqual([recordCriterionLabel("fastest")]);
+  });
+
+  it("offers no series view on the All tab", () => {
+    const [record] = recordFixtures();
+    if (!record) throw new Error("The workbench needs a record fixture.");
+    const url = new URL("https://catalogue.invalid/records/java?kind=all");
+    render(RecordsPage, {
+      url,
+      state: readRecordsState("Java", url.searchParams),
+      listing: {
+        ...listing([
+          {
+            build_kind: "extender",
+            edition: "Java",
+            category_id: 4,
+            catalogue_name: {
+              formal: { first_line: "Extender", second_line: null },
+              inline: "Extender",
+            },
+            changed_at: null,
+            records: [
+              { ...record, criterion: "fastest", metrics: record.metrics ?? {}, holders: [] },
+            ],
+          },
+        ]),
+        criteria: ["first", "fastest"],
+      },
+      pagination: {},
+    });
+
+    expect(screen.getByRole("link", { name: m.recordsKindAll() })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(screen.getByRole("link", { name: buildKindLabel("door") })).toHaveAttribute(
+      "href",
+      "/records/java",
+    );
+    expect(screen.queryByRole("navigation", { name: m.recordsView() })).toBeNull();
+    // An extender has no first record, so its cell under that column is empty.
+    const headers = screen.getAllByRole("columnheader").map((header) => header.textContent.trim());
+    expect(headers.slice(1)).toEqual(
+      (["fastest", "first"] as const).map((criterion) => recordCriterionLabel(criterion)),
+    );
   });
 
   it("offers no clearing outside the filtered door tab", () => {

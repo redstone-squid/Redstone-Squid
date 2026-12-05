@@ -213,6 +213,7 @@ records-series-length = 长度 { NUMBER($length) }
 records-series-shared = 共同保持
 records-criteria = 标准
 records-criteria-current = 标准：{ $criteria }
+records-kind-all = 全部
 records-criteria-all = 全部标准
 records-criteria-some = { NUMBER($count) } 种标准
 records-tags = 标签

@@ -436,7 +436,10 @@ function showcasePage(url: URL): RecordCategoryPage {
   return { items, total: items.length, next: null, prev: null, criteria: ["smallest"] };
 }
 
-/** Doors list the 5×5 category; any size that excludes it lists nothing, to show the empty state. */
+/**
+ * Doors list the 5×5 category; any size that excludes it lists nothing, to show the empty state.
+ * Without a kind, the door and extender categories are listed together.
+ */
 function recordCategoryPage(url: URL): RecordCategoryPage {
   if (url.searchParams.get("exact_tags") === "true") return showcasePage(url);
   // Every fixture record is Java, so the Bedrock catalogue shows its empty state.
@@ -452,16 +455,17 @@ function recordCategoryPage(url: URL): RecordCategoryPage {
       author_name: holder.author_name ?? null,
     })),
   });
+  const extenderCategory = {
+    build_kind: extender.build_kind,
+    edition: extender.edition,
+    category_id: extender.category_id,
+    catalogue_name: fixtureName("Piston extender"),
+    changed_at: frozenDate,
+    records: [cell(extender)],
+  };
   const category =
     kind === "extender"
-      ? {
-          build_kind: extender.build_kind,
-          edition: extender.edition,
-          category_id: extender.category_id,
-          catalogue_name: fixtureName("Piston extender"),
-          changed_at: frozenDate,
-          records: [cell(extender)],
-        }
+      ? extenderCategory
       : {
           build_kind: door.build_kind,
           edition: door.edition,
@@ -488,7 +492,12 @@ function recordCategoryPage(url: URL): RecordCategoryPage {
             }),
           ],
         };
-  const matching = kind === "door" && !allowsFiveByFive(url.searchParams) ? [] : [category];
+  const matching =
+    kind === null
+      ? [category, extenderCategory]
+      : kind === "door" && !allowsFiveByFive(url.searchParams)
+        ? []
+        : [category];
   const items = matching.slice(Number(url.searchParams.get("offset") ?? 0));
   const criteria = [
     ...new Set(matching.flatMap((item) => item.records.map((record) => record.criterion))),

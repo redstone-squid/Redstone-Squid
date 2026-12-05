@@ -117,6 +117,25 @@ it("offers no door filters on the extender tab", () => {
   expect(screen.queryByRole("link", { name: m.recordsClearFilters() })).toBeNull();
 });
 
+it("asks for every kind's choices and offers no door filters on the All tab", async () => {
+  const asked: URL[] = [];
+  server.use(
+    http.get(`${apiBaseUrl}/v1/records/choices`, ({ request }) => {
+      asked.push(new URL(request.url));
+      return HttpResponse.json(choices);
+    }),
+  );
+  const url = new URL("https://catalogue.test/records/java?kind=all");
+  render(RecordFilters, { url, state: readRecordsState("Java", url.searchParams), apiBaseUrl });
+
+  await expect.poll(() => asked.length).toBe(1);
+  expect(asked[0]?.searchParams.has("build_kind")).toBe(false);
+  expect(screen.queryByRole("searchbox", { name: m.doorOpeningLabel() })).toBeNull();
+  expect(
+    screen.queryByRole("button", { name: new RegExp(`^${m.recordsFilterDoorType()}`) }),
+  ).toBeNull();
+});
+
 it("shows the chosen filters before the choices arrive", () => {
   server.use(
     http.get(`${apiBaseUrl}/v1/records/choices`, async () => {

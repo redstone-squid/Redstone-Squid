@@ -229,6 +229,7 @@ records-series-length = Length { NUMBER($length) }
 records-series-shared = Shared
 records-criteria = Criteria
 records-criteria-current = Criteria: { $criteria }
+records-kind-all = All
 records-criteria-all = All criteria
 records-criteria-some = { NUMBER($count) } criteria
 records-tags = Tags

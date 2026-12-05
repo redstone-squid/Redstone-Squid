@@ -75,6 +75,10 @@ export const BUILD_KINDS = [
   "utility",
 ] as const satisfies readonly BuildKind[];
 
+/** Records tabs in order: every kind together, then each kind. Doors are the default. */
+export const RECORD_KINDS = ["all", ...BUILD_KINDS] as const;
+export type RecordsKind = (typeof RECORD_KINDS)[number];
+
 /** Criteria in column order: the headline measurements first, compound ones last. */
 export const CRITERION_COLUMNS = [
   "smallest",
@@ -100,8 +104,9 @@ export type RecordsView = (typeof RECORD_VIEWS)[number];
 
 export type RecordsState = {
   edition: Edition;
-  kind: BuildKind;
+  kind: RecordsKind;
   scope: string;
+  /** Always `grid` for every kind together, since series compare one kind's sizes. */
   view: RecordsView;
   /**
    * Criteria to list, in column order; empty lists every criterion. The series view always
@@ -154,7 +159,7 @@ export function hasFilters(state: RecordsState): boolean {
 /** The records listing of one edition. */
 export const recordsRoute = (edition: Edition) =>
   new Route<{
-    kind: BuildKind;
+    kind: RecordsKind;
     scope: string;
     view: RecordsView;
     criterion: readonly RecordCriterion[];
@@ -182,8 +187,8 @@ const pick = <T extends string>(values: readonly T[], value: string | null, fall
  * values. All-time is the default because few builds list their supported versions.
  */
 export function readRecordsState(edition: Edition, params: URLSearchParams): RecordsState {
-  const kind = pick(BUILD_KINDS, params.get("kind"), "door");
-  const view = pick(RECORD_VIEWS, params.get("view"), "series");
+  const kind = pick(RECORD_KINDS, params.get("kind"), "door");
+  const view = kind === "all" ? "grid" : pick(RECORD_VIEWS, params.get("view"), "series");
   const criteria = CRITERION_COLUMNS.filter((criterion) =>
     params.getAll("criterion").includes(criterion),
   );
@@ -218,7 +223,7 @@ export function recordsFilterQuery(state: RecordsState) {
   return {
     edition: state.edition,
     version: state.scope,
-    build_kind: [state.kind],
+    build_kind: state.kind === "all" ? undefined : [state.kind],
     criterion: state.criteria.length > 0 ? state.criteria : undefined,
     opening: state.opening === "" ? undefined : state.opening,
     door_orientation: state.doorType === null ? undefined : [state.doorType],

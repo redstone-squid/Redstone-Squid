@@ -24,7 +24,7 @@
   import RecordCategoryTable from "./RecordCategoryTable.svelte";
   import RecordSeriesList from "./RecordSeriesList.svelte";
   import {
-    BUILD_KINDS,
+    RECORD_KINDS,
     CRITERION_COLUMNS,
     hasFilters,
     NO_FILTERS,
@@ -36,7 +36,8 @@
 
   /**
    * The records page: who holds each record, as series of one criterion's records by size, or
-   * as a grid of categories with any criteria side by side. Kind tabs, the edition and version
+   * as a grid of categories with any criteria side by side. The All tab lists every kind in the
+   * grid, where a kind's rows leave the criteria it lacks empty. Kind tabs, the edition and version
    * scope, view, filters, criteria and sort are links or GET forms, so every view has its own
    * URL. The page passes the scope picker as `scope` and the filters as `filters`, so only they
    * hydrate.
@@ -65,8 +66,8 @@
   const go = (changes: Parameters<typeof nav.update>[0]) => nav.update({ ...changes, page: null });
 
   const kinds = $derived(
-    BUILD_KINDS.map((kind) => ({
-      label: buildKindLabel(kind),
+    RECORD_KINDS.map((kind) => ({
+      label: kind === "all" ? m.recordsKindAll() : buildKindLabel(kind),
       href: go({ kind: kind === "door" ? null : kind, opening: null, door_type: null }),
       current: kind === state.kind,
     })),
@@ -176,7 +177,9 @@
           {sort}
         >
           {#snippet extra()}
-            <SegmentedControl label={m.recordsView()} size="sm" items={views} />
+            {#if state.kind !== "all"}
+              <SegmentedControl label={m.recordsView()} size="sm" items={views} />
+            {/if}
             {#if offered.length > 1}
               <Menu
                 nojs

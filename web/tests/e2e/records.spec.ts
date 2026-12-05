@@ -142,6 +142,22 @@ test("lists record categories with a cell per criterion", async ({ page }) => {
   await expect(page).toHaveURL(/\/records\/java\/11-fastest-smallest/);
 });
 
+test("lists every kind together on the All tab, without door filters or series", async ({
+  page,
+}) => {
+  await page.goto("/records/java");
+  await page.getByRole("link", { name: m.recordsKindAll("en"), exact: true }).click();
+  await expect(page).toHaveURL("/records/java?kind=all");
+  const table = page.getByRole("table");
+  await expect(table.getByRole("row", { name: /5×5 seamless door/ })).toBeVisible();
+  await expect(table.getByRole("row", { name: /Piston extender/ })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: m.recordsView("en") })).toHaveCount(0);
+  await expect(page.getByRole("searchbox", { name: m.doorOpeningLabel("en") })).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: new RegExp(`^${m.recordsFilterCreator("en")}`) }),
+  ).toBeVisible();
+});
+
 test("keeps stacked holders within the scrolling table on narrow screens", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 });
   await page.goto("/records/java?view=grid");

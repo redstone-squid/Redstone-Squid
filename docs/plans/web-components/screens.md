@@ -90,7 +90,7 @@ Each screen lists only the fields that say something: *Goal*, *Layout* (reading 
 **P7. Records `/records?kind=&scope=&criterion=&opening=&tag=&sort=&page=`**
 - *Goal:* see who holds what in a family of builds, such as 3x3 doors. Precise questions belong to P2.
 - *Layout:*
-  1. Build-kind tabs.
+  1. Kind tabs: All, then each build kind, doors by default. All lists every kind's categories in the grid only, without the door filters; a kind's rows leave the criteria it lacks empty.
   2. The version scope, then the opening expression and size suggestions for doors. Then one filter pill per question: door type, pattern (any or all), restrictions (any, unrestricted only, or required ones), the current holder's creator, and showcase tags. Each opens a panel listing every option with a local search, and changes apply at once. A pill with nothing to offer and no value is hidden. The choices are slow, so the bar fetches them after the results render; until then each pill that could apply shows its value from the URL.
   3. A grid with one row per category and one column per criterion the listing could show (its `criteria`), so columns don't shift between pages. On phones each category becomes a card with its criteria stacked.
   4. The number of matching categories or series and pagination.
