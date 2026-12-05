@@ -594,8 +594,7 @@ class FormTrigger[ContextT = object](Adaptable[RenderTarget, ContextT]):
     key: str
     label: TextLike
     spec: FormSpec[ContextT]
-    on_submit: SubmitHandler[ContextT]
-    mode: ActionMode = ActionMode.EXCLUSIVE
+    """A presentable spec, which carries the submission handler and action mode."""
     tone: Tone | Role = Tone.NEUTRAL
     emphasis: Emphasis = Emphasis.NORMAL
     guard: Guard | None = None
@@ -607,6 +606,21 @@ class FormTrigger[ContextT = object](Adaptable[RenderTarget, ContextT]):
 
     None keeps the opened form submittable after its trigger disappears.
     """
+
+    def __post_init__(self) -> None:
+        if self.spec.on_submit is None:
+            message = "a FormTrigger needs a spec with on_submit; see FormSpec.of"
+            raise TypeError(message)
+
+    @property
+    def on_submit(self) -> SubmitHandler[ContextT]:
+        handler = self.spec.on_submit
+        assert handler is not None, "checked on construction"
+        return handler
+
+    @property
+    def mode(self) -> ActionMode:
+        return self.spec.mode
 
 
 @dataclass(frozen=True, slots=True)

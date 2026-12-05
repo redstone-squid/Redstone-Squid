@@ -161,9 +161,7 @@ def navigation_candidate[R, C](
             )
     elif isinstance(node, sem.FormTrigger):
         spec = node.spec.adapt(context.capabilities)
-        form = FormBinding(
-            node.key, spec, node.on_submit, node.mode, node.label, node.record, unavailable=node.unavailable
-        )
+        form = FormBinding(node.key, spec, node.label, node.record, unavailable=node.unavailable)
         payload = ControlRealization(
             "".join(tree.plain(part) for part in resolve_text(node.label, context.localization).nodes),
             controls.Action(node.key, node.mode),
@@ -171,7 +169,7 @@ def navigation_candidate[R, C](
         )
         binding = ActionBinding(
             node.key,
-            PresentForm(spec, node.key, node.on_submit, node.mode, node.label, node.record),
+            PresentForm(spec, node.key, node.label, node.record),
             node.mode,
             guard=node.guard,
             label=node.label,

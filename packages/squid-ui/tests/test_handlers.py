@@ -1,13 +1,13 @@
 """Frontend selection follows declared framework edges and leaves application values alone."""
 
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 import pytest
 
 from squid_ui.authoring.semantic import ChoiceOwnership, Controlled, Details, Summary, Toggle
-from squid_ui.interactions import ActionBinding, ActionEvent, ActionMode, PressEvent
+from squid_ui.interactions import ActionBinding, ActionEvent, PressEvent
 from squid_ui.interactions.forms import FormBinding, FormSpec, TextField
 from squid_ui.interactions.handlers import FrontendHandler, HandlerSet, _HandlerComposition, bind_handlers, handlers
 from squid_ui.planning.interaction_handlers import (
@@ -52,9 +52,9 @@ def test_application_callbacks_and_form_data_are_opaque() -> None:
     unrelated: dict[str, object] = {"unsupported": registration("elsewhere")}
     unrelated["cycle"] = unrelated
     callback = ApplicationCallback[ActionEvent](unrelated)
-    spec = FormSpec("Name", (TextField(key="name", label="Name"),), prefill={"name": unrelated})
+    spec = FormSpec("Name", (TextField(key="name", label="Name"),), prefill={"name": unrelated}, on_submit=callback)
     actions = {"action": ActionBinding("action", callback)}
-    forms = {"form": FormBinding("form", spec, callback)}
+    forms = {"form": FormBinding("form", spec)}
 
     selected_actions, selected_forms = bind_handlers(actions, forms, "html")
 
@@ -66,12 +66,12 @@ def test_application_callbacks_and_form_data_are_opaque() -> None:
 
 def test_bindings_routes_and_form_callbacks_preserve_shared_identity() -> None:
     callback = registration()
-    spec = FormSpec("Name", (TextField(key="name", label="Name"),), on_invalid=callback)
-    present = PresentForm(spec, "form", callback, ActionMode.EXCLUSIVE, "", None)
+    spec = FormSpec("Name", (TextField(key="name", label="Name"),), on_invalid=callback, on_submit=callback)
+    present = PresentForm(spec, "form", "", None)
     routes = {"open": ActionBinding("open", present)}
     router = RouteSelection(routes)
     action = ActionBinding("menu", router, routes=routes)
-    form = FormBinding("form", spec, callback)
+    form = FormBinding("form", spec)
 
     actions, forms = bind_handlers({"one": action, "two": action}, {"form": form}, "html")
 
@@ -82,10 +82,10 @@ def test_bindings_routes_and_form_callbacks_preserve_shared_identity() -> None:
     selected_present = selected_router.routes["open"].handler
     assert isinstance(selected_present, PresentForm)
     assert selected_present.spec is forms["form"].spec
-    assert selected_present.on_submit is forms["form"].on_submit is callback.branches[0]
+    assert selected_present.spec.on_submit is forms["form"].on_submit is callback.branches[0]
     assert selected_present.spec.on_invalid is callback.branches[0]
     assert present.spec is spec
-    assert spec.on_invalid is callback
+    assert spec.on_invalid is callback and spec.on_submit is callback
 
 
 def test_shared_commit_and_ownership_are_selected_once() -> None:
@@ -164,10 +164,10 @@ def test_form_invalid_callback_is_validated_for_both_binding_paths(present: bool
     spec = FormSpec("Name", (TextField(key="name", label="Name"),), on_invalid=registration("elsewhere"))
     with pytest.raises(TypeError, match="no handler implementation"):
         if present:
-            adapter = PresentForm(spec, "form", portable, ActionMode.EXCLUSIVE, "", None)
+            adapter = PresentForm(replace(spec, on_submit=portable), "form", "", None)
             bind_handlers({"form": ActionBinding("form", adapter)}, {}, "html")
         else:
-            bind_handlers({}, {"form": FormBinding("form", spec, portable)}, "html")
+            bind_handlers({}, {"form": FormBinding("form", replace(spec, on_submit=portable))}, "html")
 
 
 @dataclass(frozen=True, slots=True)

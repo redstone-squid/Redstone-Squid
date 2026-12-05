@@ -392,9 +392,11 @@ def fetch_size_button(
     return sem.FormTrigger(
         f"{key}.fetch-size",
         chrome.items_per_page,
-        fetch_size_form(fetch_size, maximum=maximum, chrome=chrome),
-        SubmitFetchSize(on_change),
-        mode=ActionMode.REBASE,
+        FormSpec.of(
+            fetch_size_form(fetch_size, maximum=maximum, chrome=chrome),
+            on_submit=SubmitFetchSize(on_change),
+            mode=ActionMode.REBASE,
+        ),
     )
 
 
@@ -460,9 +462,11 @@ def page_jump_nav(context: NavigationContext) -> Sequence[NavNode]:
     trigger = sem.FormTrigger(
         f"{state.seek_key}.jump",
         label,
-        page_jump_form(state.index, state.extent, title=label, chrome=context.chrome),
-        SubmitPageJump(seek),
-        mode=ActionMode.REBASE,
+        FormSpec.of(
+            page_jump_form(state.index, state.extent, title=label, chrome=context.chrome),
+            on_submit=SubmitPageJump(seek),
+            mode=ActionMode.REBASE,
+        ),
         unavailable=context.chrome.page_jump_unavailable,
     )
     return (_controls(context, trigger),)

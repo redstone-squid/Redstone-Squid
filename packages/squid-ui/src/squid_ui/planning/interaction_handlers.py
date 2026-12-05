@@ -25,7 +25,6 @@ from squid_ui.content.text import TextLike
 from squid_ui.interactions import (
     ActionBinding,
     ActionEvent,
-    ActionMode,
     ChoiceEvent,
     EntityEvent,
     EntitySelectionEvent,
@@ -36,7 +35,7 @@ from squid_ui.interactions import (
     SelectionEvent,
     ToggleEvent,
 )
-from squid_ui.interactions.forms import FormSpec, SubmitHandler
+from squid_ui.interactions.forms import FormSpec
 from squid_ui.interactions.handlers import _HandlerBinder, _HandlerComposition
 from squid_ui.interactions.ownership import bind_ownership
 from squid_ui.planning.structure import disclosure_state
@@ -49,32 +48,19 @@ if TYPE_CHECKING:
 @dataclass(frozen=True, slots=True)
 class PresentForm[ContextT = object](_HandlerComposition):
     spec: FormSpec[ContextT]
+    """A presentable spec, which carries the submission handler and action mode."""
     key: str
-    on_submit: SubmitHandler[ContextT]
-    mode: ActionMode
     label: TextLike
     record: History | None
 
     @override
     def _bind_handlers(self, binder: _HandlerBinder) -> Self:
-        spec = binder.form_spec(self.spec)
-        submit = binder.callback(self.on_submit)
-        return (
-            replace(self, spec=spec, on_submit=submit)
-            if spec is not self.spec or submit is not self.on_submit
-            else self
-        )
+        spec = binder.form_spec(self.spec, self.key)
+        return replace(self, spec=spec) if spec is not self.spec else self
 
     async def __call__(self, event: PressEvent[ContextT]) -> None:
         # The responder API erases invocation context at the frontend boundary.
-        await event.present_form(
-            cast(FormSpec, self.spec),
-            key=self.key,
-            on_submit=cast(SubmitHandler, self.on_submit),
-            mode=self.mode,
-            label=self.label,
-            record=self.record,
-        )
+        await event.present_form(cast(FormSpec, self.spec), key=self.key, label=self.label, record=self.record)
 
 
 @dataclass(frozen=True, slots=True)

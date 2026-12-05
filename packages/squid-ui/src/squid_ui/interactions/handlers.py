@@ -100,6 +100,7 @@ class _HandlerBinder:
         self.frontend = frontend
         self.placements = placements
         self._visited: dict[int, object] = {}
+        self._scoped_specs: dict[tuple[int, int], FormSpec[Any]] = {}
 
     def cached[T](self, source: T, resolve: Callable[[], T]) -> T:
         """Preserve sharing for one explicitly declared framework value."""
@@ -162,29 +163,37 @@ class _HandlerBinder:
 
         return self.cached(binding, resolve)
 
-    def form_spec[ContextT](self, spec: FormSpec[ContextT]) -> FormSpec[ContextT]:
-        def resolve() -> FormSpec[ContextT]:
-            if spec.on_invalid is None:
-                return spec
-            invalid = self.callback(spec.on_invalid)
-            return replace(spec, on_invalid=invalid) if invalid is not spec.on_invalid else spec
+    def form_spec[ContextT](self, spec: FormSpec[ContextT], key: str) -> FormSpec[ContextT]:
+        """Bind a spec's callbacks and run them in the placement scope of the form's ``key``.
 
-        return self.cached(spec, resolve)
+        The trigger that presents a form and the form's binding resolve to the same spec,
+        so a frontend can recognize the form it prepared for that key.
+        """
+
+        def resolve() -> FormSpec[ContextT]:
+            submit = None if spec.on_submit is None else self.callback(spec.on_submit)
+            invalid = None if spec.on_invalid is None else self.callback(spec.on_invalid)
+            if submit is spec.on_submit and invalid is spec.on_invalid:
+                return spec
+            return replace(spec, on_submit=submit, on_invalid=invalid)
+
+        bound = self.cached(spec, resolve)
+        if self.placements is None or (scope := self.placements.for_key(key)) is None:
+            return bound
+        identity = (id(bound), id(scope))
+        if (scoped := self._scoped_specs.get(identity)) is None:
+            submit = bound.on_submit
+            if submit is not None and (not isinstance(submit, _ScopedHandler) or submit.scope is not scope):
+                submit = _ScopedHandler(submit, scope)
+            invalid = None if bound.on_invalid is None else _ScopedHandler(bound.on_invalid, scope)
+            scoped = self._scoped_specs[identity] = replace(bound, on_submit=submit, on_invalid=invalid)
+        # Each entry is stored from the spec it is keyed by.
+        return cast("FormSpec[ContextT]", scoped)
 
     def form[ContextT](self, binding: FormBinding[ContextT]) -> FormBinding[ContextT]:
         def resolve() -> FormBinding[ContextT]:
-            submit = self.callback(binding.on_submit)
-            spec = self.form_spec(binding.spec)
-            if self.placements is not None and (scope := self.placements.for_key(binding.key)) is not None:
-                if not isinstance(submit, _ScopedHandler) or submit.scope is not scope:
-                    submit = _ScopedHandler(submit, scope)
-                if spec.on_invalid is not None:
-                    spec = replace(spec, on_invalid=_ScopedHandler(spec.on_invalid, scope))
-            return (
-                replace(binding, on_submit=submit, spec=spec)
-                if submit is not binding.on_submit or spec is not binding.spec
-                else binding
-            )
+            spec = self.form_spec(binding.spec, binding.key)
+            return replace(binding, spec=spec) if spec is not binding.spec else binding
 
         return self.cached(binding, resolve)
 

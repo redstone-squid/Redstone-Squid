@@ -645,12 +645,10 @@ def _action_control_offers[RenderTargetT, ContextT](
             if not {Capability.FORMS_MODAL, Capability.FORMS_INLINE}.intersection(context.capabilities):
                 return ()
             spec = value.spec.adapt(context.capabilities)
-            form = FormBinding(
-                key, spec, value.on_submit, value.mode, value.label, value.record, unavailable=value.unavailable
-            )
+            form = FormBinding(key, spec, value.label, value.record, unavailable=value.unavailable)
             binding = ActionBinding(
                 key,
-                PresentForm(spec, key, value.on_submit, value.mode, value.label, value.record),
+                PresentForm(spec, key, value.label, value.record),
                 value.mode,
                 guard=value.guard,
                 label=value.label,

@@ -41,7 +41,7 @@ from squid_ui.interactions import (
     ScaleEvent,
     ToggleEvent,
 )
-from squid_ui.interactions.forms import FormLike, SubmitHandler, bind_form
+from squid_ui.interactions.forms import FormLike, FormSpec, SubmitHandler
 from squid_ui.interactions.guards import Guard
 from squid_ui.interactions.ownership import layout_owner
 from squid_ui.palette import Role
@@ -69,12 +69,11 @@ def form_trigger[ContextT](
     already-admitted press and is not checked again.
     """
     label = Text(label)
-    resolved, handler, default_mode = bind_form(spec, on_submit)
-    selected_mode = mode or default_mode
-    if record is not None and selected_mode is ActionMode.PARALLEL_READ:
+    resolved = FormSpec.of(spec, on_submit=on_submit, mode=mode)
+    if record is not None and resolved.mode is ActionMode.PARALLEL_READ:
         message = "a parallel-read form submission changes nothing, so it has nothing to record"
         raise ValueError(message)
-    return FormTrigger(key, label, resolved, handler, selected_mode, tone, emphasis, guard, record)
+    return FormTrigger(key, label, resolved, tone, emphasis, guard, record)
 
 
 def action[ContextT = object](

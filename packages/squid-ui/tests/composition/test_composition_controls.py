@@ -109,7 +109,7 @@ def test_form_trigger_retains_live_schema_and_submission_handler() -> None:
     )
     assert isinstance(result, BuiltComposition)
     form = next(iter(result.forms.values()))
-    assert form.spec == spec and form.on_submit is submitted
+    assert form.spec.items == spec.items and form.on_submit is submitted
     assert form.key in result.bindings
     assert result.evaluation.interactions == {ref("edit")}
     assert result.evaluation.cost.get(Axis.COMPONENTS) == 2

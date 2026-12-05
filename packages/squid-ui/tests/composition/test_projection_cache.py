@@ -378,7 +378,7 @@ def test_display_template_releases_forms_providers_and_unsupported_actions() -> 
 
     owner = Owner()
     reference = weakref.ref(owner)
-    form = FormBinding("form", FormSpec("Name", (TextField(key="name", label="Name"),)), owner.submit)
+    form = FormBinding("form", FormSpec("Name", (TextField(key="name", label="Name"),), on_submit=owner.submit))
     original = plan(sl.paragraph("Hello"), target=TARGET)
     original = replace(
         original,

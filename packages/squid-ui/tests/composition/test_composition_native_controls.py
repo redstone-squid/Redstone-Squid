@@ -130,7 +130,7 @@ def test_native_form_button_keeps_its_submission_binding(target: Target[Any, Any
     async def submit(event: SubmitEvent) -> None:
         pytest.fail("planning submitted a form")
 
-    form = FormBinding("form", FormSpec("Name", (TextField(key="name", label="Name"),)), submit)
+    form = FormBinding("form", FormSpec("Name", (TextField(key="name", label="Name"),), on_submit=submit))
     node = native.FormButton("Open", untouched, "open", form=form)
     result = plan(sl.paginated(node, key="r", title="R"), target=target)
     assert result.form_bindings["form"] is form

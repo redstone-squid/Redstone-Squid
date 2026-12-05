@@ -19,7 +19,7 @@ from squid_ui.ext.discord import delivery as deliver
 from squid_ui.ext.discord.form_planning import DiscordFormPlan
 from squid_ui.ext.discord.modal import ModalSpec, build_form_modal, build_modal, render_form_modal
 from squid_ui.interactions import ActionEvent, ActionMode, Visibility
-from squid_ui.interactions.forms import FieldError, FormField, FormIssue, FormLike, FormSpec, SubmitHandler, bind_form
+from squid_ui.interactions.forms import FieldError, FormField, FormIssue, FormLike, FormSpec, SubmitHandler
 from squid_ui.runtime.continuations import PostCommitOperation
 
 if TYPE_CHECKING:
@@ -78,15 +78,12 @@ class ActionResponder:
         record: History | None = None,
     ) -> None:
         """Present a portable form and route its submission back through this mount."""
-        spec, handler, default_mode = bind_form(form, on_submit)
-        selected_mode = mode or default_mode
+        spec = FormSpec.of(form, on_submit=on_submit, mode=mode)
         current = self.message_root.plan
         binding = None if current is None else current.form_bindings.get(key)
         modal = self._form_modal(
             spec,
             key,
-            handler,
-            selected_mode,
             self.message_root.generation,
             label,
             record,
@@ -98,14 +95,15 @@ class ActionResponder:
         self,
         spec: FormSpec,
         key: str,
-        handler: SubmitHandler,
-        mode: ActionMode,
         generation: int,
         label: TextLike,
         record: History | None,
         *,
         unavailable: TextLike | None = None,
     ) -> discord.ui.Modal:
+        handler = spec.on_submit
+        assert handler is not None, "only presentable specs reach a modal"
+
         async def submit(interaction: discord.Interaction, values: dict[str, object]) -> None:
             await self.message_root.dispatch_submit(
                 key,
@@ -113,7 +111,7 @@ class ActionResponder:
                 spec,
                 values,
                 handler,
-                mode=mode,
+                mode=spec.mode,
                 generation=generation,
                 label=label,
                 record=record,
@@ -122,9 +120,10 @@ class ActionResponder:
 
         current = self.message_root.plan
         prepared = None if current is None else current.form_plans.get(key)
+        # Equal rather than identical: each handler-binding pass scopes the declared spec afresh.
         if (
             isinstance(prepared, DiscordFormPlan)
-            and prepared.spec is spec
+            and prepared.spec == spec
             and prepared.localization == self.message_root.localization
             and prepared.limits == self.message_root.limits.components
             and prepared.strict == self.message_root.strict
@@ -146,15 +145,16 @@ class ActionResponder:
         errors: tuple[FormIssue, ...],
         *,
         key: str,
-        handler: SubmitHandler,
-        mode: ActionMode,
         generation: int,
         actor_id: int,
         label: TextLike,
         record: History | None,
         unavailable: TextLike | None = None,
     ) -> None:
-        """Render validation errors with a button that reopens the attempted form."""
+        """Render validation errors with a button that reopens the attempted form.
+
+        ``spec`` must carry the handler and mode that the reopened form submits to.
+        """
         lines: list[str] = []
         labels = {field.key: field.label or field.key for field in spec.items if isinstance(field, FormField)}
         for error in errors:
@@ -174,8 +174,6 @@ class ActionResponder:
                 self._form_modal,
                 spec,
                 key,
-                handler,
-                mode,
                 generation,
                 label,
                 record,

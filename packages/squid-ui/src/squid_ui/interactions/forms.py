@@ -151,9 +151,16 @@ class FormField[ValueT, RequiredT: bool = bool](ABC):
     @overload
     def __get__(self, instance: Form[Any], owner: type[Form[Any]]) -> ValueT | None: ...
 
-    def __get__(self, instance: Form[Any] | None, owner: type[Form[Any]]) -> Self | ValueT | None:
+    # A field held by another field, such as an extension fallback, is stored rather than
+    # declared on a Form, so reading it returns the field itself.
+    @overload
+    def __get__(self, instance: FormField[Any, Any], owner: type[FormField[Any, Any]]) -> Self: ...
+
+    def __get__(
+        self, instance: Form[Any] | FormField[Any, Any] | None, owner: type[Form[Any]] | type[FormField[Any, Any]]
+    ) -> Self | ValueT | None:
         del owner
-        if instance is None:
+        if not isinstance(instance, Form):
             return self
         if self._name not in instance._values:
             message = f"Form field {self._name!r} has no parsed value"
@@ -698,9 +705,8 @@ class BoolField[RequiredT: (Literal[True], Literal[False]) = Literal[True]](Form
 class ExtensionField[ValueT, RequiredT: bool = bool](FormField[ValueT, RequiredT]):
     """A frontend-specific field with an optional portable fallback."""
 
-    fallback: FormField[ValueT, Literal[True]] | FormField[ValueT, Literal[False]] | FormField[ValueT, bool] | None = (
-        None
-    )
+    fallback: FormField[ValueT, Any] | None = None
+    """A portable field to present instead when the frontend lacks ``capability``."""
     capability: ClassVar[str] = ""
 
 
@@ -726,12 +732,13 @@ type SubmitHandler[ContextT = object] = Callable[[SubmitEvent[ContextT]], Awaita
 
 @dataclass(frozen=True, slots=True)
 class FormSpec[ContextT = object]:
-    """Fields and validation rules that a frontend uses to present and evaluate a form.
+    """Fields, validation rules, and submission handling for one form.
 
     Each field needs a unique key for submitted values and a label for display.
     The items sequence preserves display order, including static FormText between fields. Prefills
     override field defaults and are formatted for controls; they are not parsed until
     submission. evaluate parses each field before running the cross-field validator.
+    A spec needs ``on_submit`` before it can be presented; see ``FormSpec.of``.
     """
 
     title: TextLike
@@ -742,6 +749,36 @@ class FormSpec[ContextT = object]:
     on_invalid: Callable[[InvalidSubmitEvent[ContextT]], Awaitable[None]] | None = dataclass_field(
         default=None, repr=False, compare=False
     )
+    on_submit: SubmitHandler[ContextT] | None = dataclass_field(default=None, repr=False)
+    mode: ActionMode = ActionMode.EXCLUSIVE
+    """How the submission's action runs alongside others on the same message."""
+
+    @staticmethod
+    def of[FormContextT](
+        form: FormSpec[FormContextT] | Form[FormContextT],
+        *,
+        on_submit: SubmitHandler[FormContextT] | None = None,
+        mode: ActionMode | None = None,
+    ) -> FormSpec[FormContextT]:
+        """Return a presentable spec for either authoring style, applying any overrides.
+
+        A Form instance supplies its own on_submit, so passing one as well is an error.
+        A FormSpec without a handler needs ``on_submit``.
+        """
+        if isinstance(form, Form):
+            if on_submit is not None:
+                message = "a Form instance owns its on_submit method"
+                raise TypeError(message)
+            spec = form.spec()
+        else:
+            spec = form
+        # Keep the instance when nothing changes, so comparing it with a prepared spec stays cheap.
+        if (on_submit is not None and on_submit is not spec.on_submit) or (mode is not None and mode is not spec.mode):
+            spec = replace(spec, on_submit=on_submit or spec.on_submit, mode=mode or spec.mode)
+        if spec.on_submit is None:
+            message = "presenting a FormSpec requires on_submit"
+            raise TypeError(message)
+        return spec
 
     def __post_init__(self) -> None:
         normalized = tuple(self.items)
@@ -841,11 +878,7 @@ class FormSpec[ContextT = object]:
             if not isinstance(field, ExtensionField) or field.capability in capabilities:
                 adapted.append(field)
                 continue
-            # FormField is a descriptor, but this instance slot stores a plain field reference.
-            declared = cast(
-                FormField[Any, Any] | None,
-                getattr(field, "fallback", None),  # pyright: ignore[reportAttributeAccessIssue]
-            )
+            declared = field.fallback
             if declared is None:
                 message = f"form field {field.key!r} requires unsupported capability {field.capability!r}"
                 raise LayoutInvariantError(message)
@@ -940,6 +973,8 @@ class Form[ContextT = object]:
             validator=self._validate_values,
             validation=self.validation,
             on_invalid=self._invalid,
+            on_submit=self._submit,
+            mode=self.action_mode,
         )
 
     def _bind(self, values: Mapping[str, object]) -> None:
@@ -988,8 +1023,7 @@ class FormBinding[ContextT = object]:
 
     key: str
     spec: FormSpec[ContextT]
-    on_submit: SubmitHandler[ContextT]
-    mode: ActionMode = ActionMode.EXCLUSIVE
+    """A presentable spec: one with ``on_submit``."""
     label: TextLike = ""
     record: History | None = None
 
@@ -999,23 +1033,19 @@ class FormBinding[ContextT = object]:
     None keeps the original form submittable after its trigger is removed.
     """
 
+    @property
+    def on_submit(self) -> SubmitHandler[ContextT]:
+        handler = self.spec.on_submit
+        assert handler is not None, "bindings hold presentable specs"
+        return handler
+
+    @property
+    def mode(self) -> ActionMode:
+        return self.spec.mode
+
 
 type FormLike[ContextT = object] = FormSpec[ContextT] | Form[ContextT]
-
-
-def bind_form[ContextT = object](
-    form: FormLike[ContextT], on_submit: SubmitHandler[ContextT] | None
-) -> tuple[FormSpec[ContextT], SubmitHandler[ContextT], ActionMode]:
-    """Return a schema, submission handler, and action mode for either form authoring style."""
-    if isinstance(form, Form):
-        if on_submit is not None:
-            message = "a Form instance owns its on_submit method"
-            raise TypeError(message)
-        return form.spec(), form._submit, form.action_mode
-    if on_submit is None:
-        message = "presenting a FormSpec requires on_submit"
-        raise TypeError(message)
-    return form, on_submit, ActionMode.EXCLUSIVE
+"""Either authoring style; ``FormSpec.of`` turns one into a presentable spec."""
 
 
 __all__ = [
@@ -1053,5 +1083,4 @@ __all__ = [
     "TimeField",
     "UploadedFile",
     "ZonedDateTimeField",
-    "bind_form",
 ]

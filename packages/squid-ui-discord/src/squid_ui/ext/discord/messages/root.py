@@ -2425,11 +2425,11 @@ class MessageRoot[
 
                 async def retry() -> None:
                     await responder.retry_form(
-                        spec.with_prefill(evaluation.attempted),
+                        replace(
+                            spec.with_prefill(evaluation.attempted), on_submit=submission_handler, mode=binding.mode
+                        ),
                         evaluation.errors,
                         key=key,
-                        handler=submission_handler,
-                        mode=binding.mode,
                         generation=self._publication.generation if generation is None else generation,
                         actor_id=interaction.user.id,
                         label=binding.label,
