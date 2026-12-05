@@ -5,35 +5,33 @@ from dataclasses import dataclass, field, replace
 from functools import partial
 from hashlib import sha256
 from typing import Any
-from urllib.parse import quote
 
 from squid_ui import scene
 from squid_ui.authoring.adaptations import Paged
-from squid_ui.authoring.presentations import SemanticRef
 from squid_ui.authoring.semantic import Choices, Details, Document, Group, Items, List, Navigation, Paginated
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.interactions.ownership import Controlled
-from squid_ui.layout import ElementRef, Known, RegionRef
-from squid_ui.pages import FIRST_PAGE, InitialPage, PagePosition, RoutedPage
+from squid_ui.layout import Known, RegionRef
+from squid_ui.pages import PagePosition, RoutedPage
 from squid_ui.planning.action_projection import BoundAllocation, ControlTable
+from squid_ui.planning.allocation import RegionPages
 from squid_ui.planning.composition import CertificateScope, OccurrenceId, SemanticOccurrence
 from squid_ui.planning.identity import requires_live_preparation, stable_fingerprint
-from squid_ui.planning.interaction_semantics import ItemSummary
-from squid_ui.planning.offers import region_cursor_key
+from squid_ui.planning.offers import cursor_key
 from squid_ui.planning.pagination.cursors import CursorCoordinator, MaterializedCursorRequest
 from squid_ui.planning.pagination.reuse import same_allocation_document
 from squid_ui.planning.request import CompositionOptions, PlanRequest
 from squid_ui.planning.result import PlanMetrics, PlanReport, PlanResult, PlanReuse, RegionReport
-from squid_ui.planning.reveals import RevealResolver
+from squid_ui.planning.reveals import PendingReveals
 from squid_ui.planning.semantic_index import ItemBranch, SemanticGraph, semantic_graph
 from squid_ui.planning.structure import disclosure_state, opened_item
 from squid_ui.presentation_state import (
     ActivePagers,
+    PresentationState,
     RegionAllocation,
     RegionLayoutState,
     RegionLayoutUpdate,
     RetainedCompositionUpdate,
-    RevealsConsumed,
 )
 
 
@@ -114,6 +112,58 @@ class RetainedComposition[BodyT: scene.Body = Any, RenderTargetT = Any, AdapterT
             and replace(options, pages={}) == self.options
         )
 
+    def _cursor_fingerprint(self, identity: OccurrenceId, region: RegionPages) -> str:
+        """Fingerprint a region's content and cuts once per retained snapshot.
+
+        Page coordinates and delivery state do not affect the cursor's content identity.
+        """
+        fingerprint = self._cursor_fingerprints.get(identity)
+        if fingerprint is None:
+            content = region.content(self.graph)
+            fingerprint = (
+                stable_fingerprint((content, region.cuts), cache=self.request.fingerprints)
+                if content is not None
+                else self.fingerprint
+            )
+            self._cursor_fingerprints[identity] = fingerprint
+        return fingerprint
+
+    def _hidden_cursors(self, presentation: PresentationState) -> set[str]:
+        """Delivered cursors of regions a closed disclosure or unopened item hides.
+
+        Hidden pagers receive no new position or allocation until the reader opens them,
+        but keep their remembered position. Every item detail cursor is kept likewise.
+        """
+        kept: set[str] = set()
+        for reference, unit in self.graph.units.items():
+            if not isinstance(unit.value, Paginated | Paged | List | Navigation | Choices | Items):
+                continue
+            occurrence = SemanticOccurrence(OccurrenceId(reference.keys), self.graph, reference)
+            if isinstance(unit.value, Items):
+                kept.update(
+                    key
+                    for key in (
+                        cursor_key(occurrence),
+                        *(cursor_key(occurrence, item=item.key) for item in unit.value.items),
+                    )
+                    if key in presentation.cursors
+                )
+                continue
+            parent = unit.parent
+            hidden = False
+            while parent is not None and not hidden:
+                ancestor = self.graph.units[parent]
+                hidden = (
+                    isinstance(ancestor.value, Details) and not disclosure_state(ancestor.value, presentation)
+                ) or (
+                    isinstance(ancestor.value, ItemBranch)
+                    and opened_item(ancestor.value.items, presentation) != ancestor.value.item.key
+                )
+                parent = ancestor.parent
+            if hidden and (key := cursor_key(occurrence)) in presentation.cursors:
+                kept.add(key)
+        return kept
+
     def present(
         self,
         pages: Mapping[OccurrenceId, int] | None = None,
@@ -129,142 +179,33 @@ class RetainedComposition[BodyT: scene.Body = Any, RenderTargetT = Any, AdapterT
             options = replace(options, pages=pages)
             metrics = PlanMetrics(cache_hit=True, reuse=PlanReuse.ALLOCATION)
         allocation = self.allocation
-        fingerprint = self.fingerprint
-        graph = self.graph
-        overrides = {**request.presentation.pending_positions, **(request.positions or {})}
-        coordinator = CursorCoordinator(request.presentation, overrides=overrides)
-        resolutions = (
-            RevealResolver(graph).resolve(
-                tuple(request.presentation.pending_reveals.values()),
-                allocation.regions,
-                request.presentation.pending_position_sequence,
-            )
-            if request.presentation.pending_reveals
-            else ()
-        )
-        desired_reveals = {
-            region: page for resolution in resolutions for region, page in resolution.coordinates.items()
-        }
-        coordinates: dict[OccurrenceId, int] = {}
-        requests: dict[OccurrenceId, MaterializedCursorRequest] = {}
-        positions: dict[OccurrenceId, PagePosition] = {}
-        seen: set[str] = set()
-        for identity, region in allocation.regions.items():
-            key = region.cursor_key
-            if key in seen:
-                msg = f"duplicate pager key {key!r}"
-                raise LayoutInvariantError(msg)
-            seen.add(key)
-
-            def keyed(ref: SemanticRef) -> bool:
-                unit = graph.units.get(ref)
-                return not ref.keys[-1].startswith("@") or (unit is not None and isinstance(unit.value, ItemSummary))
-
-            def anchor(ref: tuple[str, ...], prefix: tuple[str, ...] = region.source_prefix) -> str:
-                unit = graph.units.get(SemanticRef(ref))
-                if unit is not None and isinstance(unit.value, ItemSummary):
-                    ref = ref[:-1]
-                return "/".join(quote(part, safe="") for part in ref[len(prefix) :])
-
-            anchors: dict[str, int] = {}
-            for page, sources in enumerate(region.anchors):
-                for source in sources:
-                    if keyed(source):
-                        anchors.setdefault(anchor(source.keys), page)
-            order = tuple(anchor(ref.keys) for ref in region.source_order if keyed(ref))
-            authored = graph.units.get(SemanticRef(region.source_prefix))
-            owner = (
-                authored.value.page
-                if authored is not None and isinstance(authored.value, Paginated | Paged | List)
-                else region.owner
-            )
-            content = (
-                replace(authored.value, page=FIRST_PAGE)
-                if authored is not None and isinstance(authored.value, Paginated | Paged | List)
-                else None
-            )
-            if authored is not None and isinstance(authored.value, Choices):
-                # A press changes the selection, which must not move the reader to another page.
-                content = (authored.value.key, authored.value.choices, authored.value.rows)
-            cursor_fingerprint = self._cursor_fingerprints.get(identity)
-            if cursor_fingerprint is None:
-                # Content and cuts belong to this retained snapshot; page coordinates
-                # and delivery state do not affect the cursor's content identity.
-                cursor_fingerprint = (
-                    stable_fingerprint((content, region.cuts), cache=request.fingerprints)
-                    if content is not None
-                    else fingerprint
-                )
-                self._cursor_fingerprints[identity] = cursor_fingerprint
-            if not isinstance(owner, Controlled | RoutedPage):
-                stored = request.presentation.cursor(key)
-                if stored.fingerprint == cursor_fingerprint and 0 <= stored.position.page < len(region.cuts):
-                    covered = {anchor(ref.keys) for ref in region.anchors[stored.position.page]}
-                    if stored.position.anchor is not None and stored.position.anchor in covered:
-                        anchors[stored.position.anchor] = stored.position.page
-            if isinstance(owner, InitialPage) and isinstance(owner.anchor, ElementRef):
-                reference = owner.anchor
-                matches = [
-                    ref
-                    for ref, unit in graph.units.items()
-                    if ref.keys[: len(region.source_prefix)] == region.source_prefix
-                    and isinstance(unit.value, reference.kind)
-                    and (
-                        ref.keys[-len(reference.keys) :] == reference.keys
-                        or (len(reference.keys) == 1 and ref.keys[-1].endswith(f".{reference.keys[0]}"))
-                    )
-                ]
-                if len(matches) > 1:
-                    message = f"ambiguous reveal reference: {reference.keys!r}"
-                    raise LayoutInvariantError(message)
-                resolved = anchor(matches[0].keys) if matches else ""
-                if matches:
-                    prefix = matches[0].keys
-                    first_page = next(
-                        (
-                            page
-                            for page, sources in enumerate(region.anchors)
-                            if any(source.keys[: len(prefix)] == prefix for source in sources)
-                        ),
-                        None,
-                    )
-                    if first_page is not None:
-                        anchors[resolved] = first_page
-                owner = replace(owner, anchor=resolved)
-            cursor = MaterializedCursorRequest(key, len(region.cuts), cursor_fingerprint, anchors, owner, order)
-            position = coordinator.grant(cursor)
-            if identity in desired_reveals and key not in (request.positions or {}):
-                position = PagePosition(page=desired_reveals[identity])
-            if identity in options.pages:
-                position = PagePosition(page=max(0, min(options.pages[identity], len(region.cuts) - 1)))
-            coordinates[identity] = position.page
-            requests[identity] = cursor
-            positions[identity] = position
+        reveals = PendingReveals.resolve(self.graph, request.presentation, allocation.regions)
+        desired = reveals.pages
+        coordinator = CursorCoordinator(request.presentation, request.positions or {})
         if options.pages.keys() - allocation.regions.keys():
             msg = "page coordinates contain an unknown region occurrence"
             raise LayoutInvariantError(msg)
+        cursors: dict[OccurrenceId, tuple[MaterializedCursorRequest, PagePosition]] = {}
+        seen: set[str] = set()
+        for identity, region in allocation.regions.items():
+            if region.cursor_key in seen:
+                msg = f"duplicate pager key {region.cursor_key!r}"
+                raise LayoutInvariantError(msg)
+            seen.add(region.cursor_key)
+            cursor = region.cursor(self.graph, request.presentation, self._cursor_fingerprint(identity, region))
+            position = coordinator.grant(cursor, page=options.pages.get(identity), reveal=desired.get(identity))
+            cursors[identity] = cursor, position
+        coordinates = {identity: position.page for identity, (_, position) in cursors.items()}
         visible = allocation.visible(coordinates)
         selected = allocation.select(coordinates)
         reports: list[RegionReport] = []
         retained: set[str] = set()
         for identity, region in allocation.regions.items():
-            cursor = requests[identity]
-            position = positions[identity]
-            page_anchors = cursor.anchors or {}
-            selected_anchor = position.anchor
-            if selected_anchor is None or page_anchors.get(selected_anchor) != position.page:
-                selected_anchor = next(
-                    (key for key in cursor.source_order if page_anchors.get(key) == position.page), None
-                )
+            cursor, position = cursors[identity]
+            anchor = cursor.anchor_on(position)
             reports.append(
                 RegionReport(
-                    identity,
-                    region.cursor_key,
-                    region.allocation,
-                    len(region.cuts),
-                    position.page,
-                    selected_anchor,
-                    region.cuts,
+                    identity, region.cursor_key, region.allocation, len(region.cuts), position.page, anchor, region.cuts
                 )
             )
             if identity in visible:
@@ -273,55 +214,17 @@ class RetainedComposition[BodyT: scene.Body = Any, RenderTargetT = Any, AdapterT
                     if selected.layout is not None
                     else Known(len(region.cuts))
                 )
-                coordinator.record(cursor, position, anchor=selected_anchor, count=count)
+                coordinator.record(cursor, position, anchor=anchor, count=count)
             elif not isinstance(cursor.owner, Controlled | RoutedPage):
                 retained.add(region.cursor_key)
         output = replace(selected.scene, pagers=coordinator.pagers)
-        updates = list(coordinator.updates[:-1])
-        updates.append(
-            RevealsConsumed(
-                tuple(resolution.request for resolution in resolutions if resolution.settled(desired_reveals, visible))
-            )
-        )
+        updates = [*coordinator.updates[:-1], reveals.consumed(visible)]
         active = coordinator.updates[-1]
         assert isinstance(active, ActivePagers)
-        # A closed disclosure hides its layout scopes without deleting their delivered cursors.
-        # Hidden pagers receive no new position or allocation until the reader opens them.
-        for reference, unit in graph.units.items():
-            if isinstance(unit.value, Items):
-                keys = (
-                    f"{unit.value.key}.items",
-                    *(f"{unit.value.key}.{item.key}.detail" for item in unit.value.items),
-                )
-                retained.update(key for key in keys if key in request.presentation.cursors)
-            if not isinstance(unit.value, Paginated | Paged | List | Navigation | Choices):
-                continue
-            parent = unit.parent
-            hidden = nested_region = False
-            while parent is not None:
-                ancestor = graph.units[parent]
-                hidden |= isinstance(ancestor.value, Details) and not disclosure_state(
-                    ancestor.value, request.presentation
-                )
-                if isinstance(ancestor.value, ItemBranch):
-                    hidden |= opened_item(ancestor.value.items, request.presentation) != ancestor.value.item.key
-                nested_region |= isinstance(ancestor.value, Paginated)
-                parent = ancestor.parent
-            if hidden:
-                key = (
-                    region_cursor_key(SemanticOccurrence(OccurrenceId(reference.keys), graph, reference))
-                    if isinstance(unit.value, Paginated) or (isinstance(unit.value, Paged) and nested_region)
-                    else f"{unit.value.key}.destinations"
-                    if isinstance(unit.value, Navigation)
-                    else f"{unit.value.key}.choices"
-                    if isinstance(unit.value, Choices)
-                    else unit.value.key
-                )
-                if key in request.presentation.cursors:
-                    retained.add(key)
+        retained.update(self._hidden_cursors(request.presentation))
         updates.append(ActivePagers(active.keys | retained))
         layout = RegionLayoutState(
-            fingerprint,
+            self.fingerprint,
             tuple(
                 RegionAllocation(
                     region.cursor_key,

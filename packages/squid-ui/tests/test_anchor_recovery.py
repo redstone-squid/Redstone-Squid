@@ -34,7 +34,7 @@ def test_recovery_is_staged_and_explicit_navigation_wins() -> None:
     coordinator.record(request, grant, anchor=grant.anchor, count=Known(request.extent))
     assert state.cursor("list") == old
     assert CursorCoordinator(state).grant(request) == grant
-    override = CursorCoordinator(state, overrides={"list": PagePosition(page=1)})
+    override = CursorCoordinator(state, {"list": PagePosition(page=1)})
     assert override.grant(request) == PagePosition(page=1)
     state.apply_updates(coordinator.updates)
     assert state.cursor("list").source_order == ("d", "b")

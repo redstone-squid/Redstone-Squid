@@ -9,12 +9,17 @@ or changing a sibling.
 from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, field, replace
 from types import MappingProxyType
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING, Any, Protocol
+from urllib.parse import quote
 from uuid import uuid4
 
+from squid_ui.authoring.adaptations import Paged
 from squid_ui.authoring.presentations import SemanticRef
+from squid_ui.authoring.semantic import Choices, List, Paginated
 from squid_ui.errors import LayoutInvariantError
-from squid_ui.pages import FIRST_PAGE, PageOwnership
+from squid_ui.interactions.ownership import Controlled
+from squid_ui.layout import ElementRef
+from squid_ui.pages import FIRST_PAGE, InitialPage, PageOwnership, RoutedPage
 from squid_ui.planning.composition import (
     CandidateComposition,
     OccurrenceId,
@@ -23,7 +28,11 @@ from squid_ui.planning.composition import (
     RegionContract,
 )
 from squid_ui.planning.fragments import FragmentTree, slice_fragment
+from squid_ui.planning.interaction_semantics import ItemSummary
+from squid_ui.planning.pagination.cursors import MaterializedCursorRequest
 from squid_ui.planning.resources import EMPTY_COST, ResourceCost
+from squid_ui.planning.semantic_index import SemanticGraph
+from squid_ui.presentation_state import PresentationState
 
 if TYPE_CHECKING:
     from squid_ui.layout import LayoutContext
@@ -207,6 +216,8 @@ class CertifiedPage[OutputT]:
 
 @dataclass(frozen=True, slots=True)
 class RegionPages:
+    """A certified region's cuts and the sources each page shows, without its search graph."""
+
     key: str
     cuts: tuple[int, ...]
     anchors: tuple[frozenset[SemanticRef], ...]
@@ -215,6 +226,90 @@ class RegionPages:
     owner: PageOwnership = FIRST_PAGE
     cursor_key: str = ""
     source_prefix: tuple[str, ...] = ()
+
+    def content(self, graph: SemanticGraph[Any, Any]) -> object | None:
+        """The authored content whose change makes a remembered page stale, if the region owns any.
+
+        The document fingerprint stands in for regions that return None.
+        """
+        authored = graph.units.get(SemanticRef(self.source_prefix))
+        if authored is None:
+            return None
+        if isinstance(authored.value, Paginated | Paged | List):
+            return replace(authored.value, page=FIRST_PAGE)
+        if isinstance(authored.value, Choices):
+            # A press changes the selection, which must not move the reader to another page.
+            return (authored.value.key, authored.value.choices, authored.value.rows)
+        return None
+
+    def cursor(
+        self, graph: SemanticGraph[Any, Any], presentation: PresentationState, fingerprint: str
+    ) -> MaterializedCursorRequest:
+        """Describe this region's cursor against the current authored graph.
+
+        Anchors are keyed by source path relative to the region; an item summary
+        anchors as its item. Ownership comes from the current authored value, and an
+        initial-page element reference resolves to the anchor of the page showing it.
+        """
+
+        def keyed(ref: SemanticRef) -> bool:
+            unit = graph.units.get(ref)
+            return not ref.keys[-1].startswith("@") or (unit is not None and isinstance(unit.value, ItemSummary))
+
+        def anchor(ref: tuple[str, ...]) -> str:
+            unit = graph.units.get(SemanticRef(ref))
+            if unit is not None and isinstance(unit.value, ItemSummary):
+                ref = ref[:-1]
+            return "/".join(quote(part, safe="") for part in ref[len(self.source_prefix) :])
+
+        anchors: dict[str, int] = {}
+        for page, sources in enumerate(self.anchors):
+            for source in sources:
+                if keyed(source):
+                    anchors.setdefault(anchor(source.keys), page)
+        order = tuple(anchor(ref.keys) for ref in self.source_order if keyed(ref))
+        authored = graph.units.get(SemanticRef(self.source_prefix))
+        owner = (
+            authored.value.page
+            if authored is not None and isinstance(authored.value, Paginated | Paged | List)
+            else self.owner
+        )
+        if not isinstance(owner, Controlled | RoutedPage):
+            stored = presentation.cursor(self.cursor_key)
+            if stored.fingerprint == fingerprint and 0 <= stored.position.page < len(self.cuts):
+                covered = {anchor(ref.keys) for ref in self.anchors[stored.position.page]}
+                if stored.position.anchor is not None and stored.position.anchor in covered:
+                    anchors[stored.position.anchor] = stored.position.page
+        if isinstance(owner, InitialPage) and isinstance(owner.anchor, ElementRef):
+            reference = owner.anchor
+            matches = [
+                ref
+                for ref, unit in graph.units.items()
+                if ref.keys[: len(self.source_prefix)] == self.source_prefix
+                and isinstance(unit.value, reference.kind)
+                and (
+                    ref.keys[-len(reference.keys) :] == reference.keys
+                    or (len(reference.keys) == 1 and ref.keys[-1].endswith(f".{reference.keys[0]}"))
+                )
+            ]
+            if len(matches) > 1:
+                message = f"ambiguous reveal reference: {reference.keys!r}"
+                raise LayoutInvariantError(message)
+            resolved = anchor(matches[0].keys) if matches else ""
+            if matches:
+                prefix = matches[0].keys
+                first_page = next(
+                    (
+                        page
+                        for page, sources in enumerate(self.anchors)
+                        if any(source.keys[: len(prefix)] == prefix for source in sources)
+                    ),
+                    None,
+                )
+                if first_page is not None:
+                    anchors[resolved] = first_page
+            owner = replace(owner, anchor=resolved)
+        return MaterializedCursorRequest(self.cursor_key, len(self.cuts), fingerprint, anchors, owner, order)
 
 
 class AllocationSelection[OutputT](Protocol):

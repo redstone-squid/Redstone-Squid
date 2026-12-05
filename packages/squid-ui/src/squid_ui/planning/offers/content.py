@@ -32,7 +32,7 @@ from squid_ui.planning.composition_input import RootRegion
 from squid_ui.planning.interaction_handlers import (
     RouteSelection,
 )
-from squid_ui.planning.offers.navigation import grouped_control_key, pagination_chrome, region_cursor_key
+from squid_ui.planning.offers.navigation import cursor_key, grouped_control_key, pagination_chrome
 from squid_ui.planning.offers.policy import Offers, OfferScope
 from squid_ui.planning.realizations import (
     ActionsRealization,
@@ -331,7 +331,7 @@ def _list_offers[RenderTargetT, ContextT](
         value.key,
         pagination_chrome(occurrence, scope.context, scope.policy.disabled_controls),
         owner=value.page,
-        cursor_key=value.key,
+        cursor_key=cursor_key(occurrence),
         required_ends=required,
     )
     complete = RealizationOffer[RenderTargetT, ContextT, Realization](
@@ -711,15 +711,6 @@ def container_offers[RenderTargetT, ContextT](
         payload = FlowRealization()
     region = None
     if isinstance(value, sem.Paginated | adaptations.Paged):
-        nested_region = any(
-            isinstance(ancestor, sem.Paginated) and not isinstance(ancestor, RootRegion)
-            for ancestor in occurrence.ancestors()
-        )
-        cursor_key = (
-            region_cursor_key(occurrence)
-            if (isinstance(value, sem.Paginated) or nested_region) and not isinstance(value, RootRegion)
-            else value.key
-        )
         region = RegionContract(
             value.key,
             pagination_chrome(
@@ -732,7 +723,7 @@ def container_offers[RenderTargetT, ContextT](
             value.min_fill if isinstance(value, adaptations.Paged) else 0,
             value.widows if isinstance(value, adaptations.Paged) else 1,
             value.page,
-            cursor_key,
+            cursor_key(occurrence),
             per=value.page_size,
         )
     container = RealizationOffer[RenderTargetT, ContextT, Realization](
@@ -814,11 +805,11 @@ def container_offers[RenderTargetT, ContextT](
             )
             select_limit = scope.policy.select_options_per_page or 25
             if len(value.items) > select_limit:
-                cursor_key = f"{value.key}.actions"
+                pager = cursor_key(occurrence)
                 contract = RegionContract(
-                    cursor_key,
+                    pager,
                     pagination_chrome(occurrence, scope.context, scope.policy.disabled_controls, default_controls=True),
-                    cursor_key=cursor_key,
+                    cursor_key=pager,
                 )
                 container = replace(container, region=contract)
                 if len(eligible) > select_limit and len(eligible) != len(value.items):

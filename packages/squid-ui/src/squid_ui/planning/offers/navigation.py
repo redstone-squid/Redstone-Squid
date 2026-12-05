@@ -15,6 +15,7 @@ from squid_ui.authoring.presentations import (
 )
 from squid_ui.authoring.semantic import Document, DocumentLike
 from squid_ui.content.text import TextLike, resolve_text
+from squid_ui.errors import LayoutInvariantError
 from squid_ui.factories.containers import context as contextual
 from squid_ui.interactions import ActionBinding
 from squid_ui.interactions.forms import FormBinding
@@ -217,8 +218,38 @@ def navigation_candidate[R, C](
     )
 
 
-def region_cursor_key[RenderTargetT, ContextT](occurrence: SemanticOccurrence[RenderTargetT, ContextT]) -> str:
-    """Keep layout-policy wrappers out of public region cursor paths."""
+def cursor_key[RenderTargetT, ContextT](
+    occurrence: SemanticOccurrence[RenderTargetT, ContextT], *, item: str | None = None
+) -> str:
+    """Name the cursor of the region that an occurrence's unit paginates.
+
+    Offers name their region contracts with it, and presentation uses it to keep the
+    cursors of regions a closed disclosure hides. `item` names an Items unit's detail
+    pager for that item instead of its overview. A Paginated region, or a Paged one
+    nested in another, is keyed by its source path without layout-policy wrappers.
+    """
+    value = occurrence.graph.units[occurrence.reference].value
+    if isinstance(value, sem.Items):
+        return f"{value.key}.items" if item is None else f"{value.key}.{item}.detail"
+    if isinstance(value, sem.Navigation):
+        return f"{value.key}.destinations"
+    if isinstance(value, sem.Choices):
+        return f"{value.key}.choices"
+    if isinstance(value, sem.Actions):
+        return f"{value.key}.actions"
+    if isinstance(value, sem.List):
+        return value.key
+    if not isinstance(value, sem.Paginated | adaptations.Paged):
+        message = f"{type(value).__name__} has no cursor"
+        raise LayoutInvariantError(message)
+    if isinstance(value, RootRegion) or (
+        not isinstance(value, sem.Paginated)
+        and not any(
+            isinstance(ancestor, sem.Paginated) and not isinstance(ancestor, RootRegion)
+            for ancestor in occurrence.ancestors()
+        )
+    ):
+        return value.key
     if occurrence.origin is not None:
         return "$/" + "/".join(quote(key, safe="") for key in occurrence.page_source.keys[1:])
     parts: list[str] = []

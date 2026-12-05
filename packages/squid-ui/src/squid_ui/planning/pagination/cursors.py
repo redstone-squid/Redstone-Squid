@@ -1,11 +1,10 @@
 """Choose visible pages and stage their presentation state during planning.
 
 A materialized pager already has all its content, so its cursor offset is a page
-index. Each pager asks the coordinator to resolve its remembered position, then
-records the page it actually displays. The resulting updates accompany the scene;
-the frontend applies them after delivery succeeds. A controlled pager takes its
-page from the application instead, so the coordinator neither reads nor stores a
-cursor for it.
+index. Each pager asks the coordinator which page it shows, then records the page
+it actually displays. The resulting updates accompany the scene; the frontend
+applies them after delivery succeeds. A controlled pager takes its page from the
+application instead, so the coordinator neither reads nor stores a cursor for it.
 """
 
 from collections.abc import Mapping, Sequence
@@ -37,14 +36,25 @@ from squid_ui.presentation_state import (
 
 @dataclass(frozen=True, slots=True)
 class MaterializedCursorRequest:
-    """What a materialized slicer knows before choosing its visible segment."""
+    """What a materialized slicer knows before choosing its visible segment.
+
+    An empty fingerprint means the content identity is not known yet, as when only
+    one view is certified, so a remembered position is trusted rather than stale.
+    """
 
     key: str
     extent: int
-    fingerprint: str
+    fingerprint: str = ""
     anchors: Mapping[str, int] | None = None
     owner: PageOwnership = FIRST_PAGE
     source_order: tuple[str, ...] = ()
+
+    def anchor_on(self, position: PagePosition) -> str | None:
+        """The anchor to remember for a displayed page: the position's own, else the page's first source."""
+        anchors = self.anchors or {}
+        if position.anchor is not None and anchors.get(position.anchor) == position.page:
+            return position.anchor
+        return next((key for key in self.source_order if anchors.get(key) == position.page), None)
 
 
 def recover_anchor(anchor: str | None, previous: tuple[str, ...], available: Mapping[str, int]) -> str | None:
@@ -73,32 +83,43 @@ def content_fingerprint(parts: Sequence[str]) -> str:
 
 @dataclass(slots=True)
 class CursorCoordinator:
-    """Coordinate page positions and staged updates for one candidate.
+    """Decide which page each pager of one candidate shows, and stage the updates.
 
     Give each candidate its own coordinator so a rejected layout cannot change
-    remembered positions or contribute pagers to the selected scene.
+    remembered positions or contribute pagers to the selected scene. `positions`
+    are the caller's explicit positions by cursor key.
     """
 
     session: PresentationState
-    overrides: Mapping[str, PagePosition] | None = None
+    positions: Mapping[str, PagePosition] = field(default_factory=dict)
     policy: PagePositionPolicy = resolve_page_position
     _pagers: list[scene.Pager] = field(default_factory=list, init=False)
     _granted: set[str] = field(default_factory=set, init=False)
     _updates: list[SessionUpdate] = field(default_factory=list, init=False)
 
-    def grant(self, request: MaterializedCursorRequest) -> PagePosition:
-        """Resolve one keyed position through the shared precedence policy.
+    def grant(
+        self, request: MaterializedCursorRequest, *, page: int | None = None, reveal: int | None = None
+    ) -> PagePosition:
+        """Resolve the page one pager shows, clamped to its extent.
 
-        A controlled page skips that policy: the application's value wins, clamped to the extent.
+        Precedence, highest first: an explicit page coordinate (`page`), an
+        application-owned page, an explicit position, an accepted reveal, a pending
+        page turn, then the remembered position, followed by its anchor and dropped
+        when the content changed, or else the initial page.
         """
         extent = max(1, request.extent)
         owner = request.owner
+        if page is not None:
+            return PagePosition(page=max(0, min(page, extent - 1)))
         if isinstance(owner, Controlled | RoutedPage):
             return PagePosition(page=resolve_page(owner.value, extent))
+        explicit = self.positions.get(request.key)
+        if explicit is None and reveal is not None:
+            return PagePosition(page=max(0, min(reveal, extent - 1)))
         cursor = self.session.cursor(request.key)
         anchor = recover_anchor(cursor.position.anchor, cursor.source_order, request.anchors or {})
         anchored_page = None if request.anchors is None or anchor is None else request.anchors.get(anchor)
-        override = None if self.overrides is None else self.overrides.get(request.key)
+        override = explicit or self.session.pending_positions.get(request.key)
         if isinstance(owner, InitialPage) and request.key not in self.session.cursors and request.anchors is not None:
             assert isinstance(owner.anchor, str)
             revealed = request.anchors.get(owner.anchor)
@@ -107,7 +128,7 @@ class CursorCoordinator:
         return self.policy(
             override=override,
             anchored=PagePosition(anchor, anchored_page) if anchored_page is not None else None,
-            stale=bool(cursor.fingerprint and cursor.fingerprint != request.fingerprint),
+            stale=bool(cursor.fingerprint and request.fingerprint and cursor.fingerprint != request.fingerprint),
             stored=cursor.position if request.key in self.session.cursors else None,
             initial=PagePosition(page=resolve_page(owner.initial, extent)),
             upper_bound=extent - 1,

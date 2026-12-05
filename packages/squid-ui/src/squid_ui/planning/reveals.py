@@ -11,7 +11,7 @@ from squid_ui.pages import PageOwnership, RoutedPage, resolve_page
 from squid_ui.planning.composition import OccurrenceId
 from squid_ui.planning.layout_snapshot import SemanticCapture
 from squid_ui.planning.semantic_index import SemanticGraph
-from squid_ui.presentation_state import RevealRequest
+from squid_ui.presentation_state import PresentationState, RevealRequest, RevealsConsumed
 
 
 class _Region(Protocol):
@@ -36,6 +36,40 @@ class RevealResolution:
     def settled(self, desired: Mapping[OccurrenceId, int], visible: Mapping[OccurrenceId, int]) -> bool:
         superseded = any(desired.get(region) != page for region, page in self.coordinates.items())
         return superseded or all(visible.get(region) == page for region, page in self.coordinates.items())
+
+
+@dataclass(frozen=True, slots=True)
+class PendingReveals:
+    """The session's accepted reveal commands, resolved to the pages they demand."""
+
+    resolutions: tuple[RevealResolution, ...] = ()
+
+    @classmethod
+    def resolve(
+        cls,
+        graph: SemanticGraph[Any, Any],
+        presentation: PresentationState,
+        regions: Mapping[OccurrenceId, _Region],
+        consume: Callable[[int], None] = lambda _amount: None,
+    ) -> PendingReveals:
+        if not presentation.pending_reveals:
+            return cls()
+        return cls(
+            RevealResolver(graph, consume).resolve(
+                tuple(presentation.pending_reveals.values()), regions, presentation.pending_position_sequence
+            )
+        )
+
+    @property
+    def pages(self) -> Mapping[OccurrenceId, int]:
+        return {region: page for resolution in self.resolutions for region, page in resolution.coordinates.items()}
+
+    def consumed(self, visible: Mapping[OccurrenceId, int]) -> RevealsConsumed:
+        """Retire the reveals that the displayed view settled."""
+        pages = self.pages
+        return RevealsConsumed(
+            tuple(resolution.request for resolution in self.resolutions if resolution.settled(pages, visible))
+        )
 
 
 class RevealResolver:

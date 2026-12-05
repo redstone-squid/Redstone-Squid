@@ -40,7 +40,7 @@ from squid_ui.planning.interaction_handlers import (
     ToggleDetails,
 )
 from squid_ui.planning.interaction_semantics import DisclosureToggle, ItemBack, ItemSummary, NavigationChoice
-from squid_ui.planning.offers.navigation import control_key, pagination_chrome
+from squid_ui.planning.offers.navigation import control_key, cursor_key, pagination_chrome
 from squid_ui.planning.offers.policy import Offers, OfferScope
 from squid_ui.planning.realizations import (
     ActionsRealization,
@@ -142,7 +142,7 @@ def _items_offers[RenderTargetT, ContextT](
             )
             for ref in visible
         )
-        cursor_key = f"{value.key}.{opened}.detail"
+        pager = cursor_key(occurrence, item=opened)
         return (
             RealizationOffer[RenderTargetT, ContextT, Realization](
                 occurrence,
@@ -151,9 +151,9 @@ def _items_offers[RenderTargetT, ContextT](
                 children,
                 flow=True,
                 region=RegionContract(
-                    cursor_key,
+                    pager,
                     pagination_chrome(occurrence, scope.context, scope.policy.disabled_controls, default_controls=True),
-                    cursor_key=cursor_key,
+                    cursor_key=pager,
                 ),
             ),
         )
@@ -176,7 +176,7 @@ def _items_offers[RenderTargetT, ContextT](
     payload = SelectRealization(
         controls.Select(tuple(item_options), controls.Action(key), "Choose an item"), summaries=tuple(summaries)
     )
-    cursor_key = f"{value.key}.items"
+    pager = cursor_key(occurrence)
     return (
         RealizationOffer[RenderTargetT, ContextT, Realization](
             occurrence,
@@ -190,9 +190,9 @@ def _items_offers[RenderTargetT, ContextT](
                 payload.fragment,
             ),
             region=RegionContract(
-                cursor_key,
+                pager,
                 pagination_chrome(occurrence, scope.context, scope.policy.disabled_controls, default_controls=True),
-                cursor_key=cursor_key,
+                cursor_key=pager,
                 max_units=scope.policy.select_options_per_page,
             ),
         ),
@@ -284,11 +284,11 @@ def _navigation_offers[RenderTargetT, ContextT](
     refs = occurrence.graph.children.get(occurrence.reference, ())
     available = tuple((ref, option) for ref, option in zip(refs, value.options, strict=True) if option.available)
     context.work.consume(len(refs))
-    cursor_key = f"{value.key}.destinations"
+    pager = cursor_key(occurrence)
     contract = RegionContract(
-        cursor_key,
+        pager,
         pagination_chrome(occurrence, scope.context, scope.policy.disabled_controls, default_controls=True),
-        cursor_key=cursor_key,
+        cursor_key=pager,
     )
     individual = RealizationOffer[RenderTargetT, ContextT, Realization](
         occurrence,
@@ -369,9 +369,9 @@ def _choice_rows_offers[RenderTargetT, ContextT](
     refs = tuple(ref for row in rows for ref in graph.children[row])
     presses = tuple(cast(sem.Action[ContextT], graph.units[ref].value) for ref in refs)
     contract = RegionContract(
-        value.key + ".choices",
+        cursor_key(occurrence),
         pagination_chrome(occurrence, scope.context, scope.policy.disabled_controls),
-        cursor_key=value.key + ".choices",
+        cursor_key=cursor_key(occurrence),
     )
     buttons = RealizationOffer[RenderTargetT, ContextT, Realization](
         occurrence,
@@ -581,7 +581,7 @@ def _choices_offers[RenderTargetT, ContextT](
         occurrence, "select", payload, interaction=True, binding=binding
     )
     if isinstance(value, sem.Choices) and value.maximum == 1 and options:
-        cursor_key = f"{value.key}.choices"
+        pager = cursor_key(occurrence)
         offer = replace(
             offer,
             fragments=FragmentContract(
@@ -591,9 +591,9 @@ def _choices_offers[RenderTargetT, ContextT](
                 continuations=True,
             ),
             region=RegionContract(
-                cursor_key,
+                pager,
                 pagination_chrome(occurrence, scope.context, scope.policy.disabled_controls, default_controls=True),
-                cursor_key=cursor_key,
+                cursor_key=pager,
                 max_units=scope.policy.select_options_per_page,
             ),
         )

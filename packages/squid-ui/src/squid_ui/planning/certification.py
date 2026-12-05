@@ -6,9 +6,7 @@ from math import prod
 
 from squid_ui.authoring.adaptations import Budgeted
 from squid_ui.interactions import ActionBinding
-from squid_ui.interactions.ownership import Controlled
 from squid_ui.layout import FactUnavailableError
-from squid_ui.pages import RoutedPage, resolve_page
 from squid_ui.planning.allocation import CertifiedPage, PageFamily
 from squid_ui.planning.allocation_policy import RegionPolicy
 from squid_ui.planning.composition import (
@@ -32,9 +30,10 @@ from squid_ui.planning.composition import (
 )
 from squid_ui.planning.fragments import FragmentTree
 from squid_ui.planning.layout_snapshot import FamilyLayout
+from squid_ui.planning.pagination.cursors import CursorCoordinator, MaterializedCursorRequest
 from squid_ui.planning.realizations import ActionsRealization, ControlRealization, SelectRealization, TextRealization
 from squid_ui.planning.resources import EMPTY_COST, ResourceCost
-from squid_ui.planning.reveals import RevealResolver
+from squid_ui.planning.reveals import PendingReveals
 from squid_ui.planning.semantic_correspondence import budget_floor
 from squid_ui.target_types import Axis
 
@@ -235,38 +234,19 @@ class FamilyCertifier[RenderTargetT, ContextT, PayloadT, ResourceT, BodyT, Prepa
         pages: list[CertifiedPage[OutputT]] = []
         selected: dict[OccurrenceId, int] | None = None
         if self.context.certificate_scope is CertificateScope.VIEW:
-            resolutions = (
-                RevealResolver(family.root.offer.occurrence.graph, self.context.work.consume).resolve(
-                    tuple(self.context.presentation.pending_reveals.values()),
-                    family.regions,
-                    self.context.presentation.pending_position_sequence,
-                )
-                if self.context.presentation.pending_reveals
-                else ()
-            )
-            desired_reveals = {
-                region: page for resolution in resolutions for region, page in resolution.coordinates.items()
+            # Certify only the view the reader will see, chosen as presentation will choose it.
+            reveals = PendingReveals.resolve(
+                family.root.offer.occurrence.graph, self.context.presentation, family.regions, self.context.work.consume
+            ).pages
+            coordinator = CursorCoordinator(self.context.presentation, self.context.positions)
+            selected = {
+                identity: coordinator.grant(
+                    MaterializedCursorRequest(region.cursor_key, len(region.pages), owner=region.owner),
+                    page=self.context.page_overrides.get(identity),
+                    reveal=reveals.get(identity),
+                ).page
+                for identity, region in family.regions.items()
             }
-            selected = {}
-            for identity, region in family.regions.items():
-                contract = regions[identity].candidate.offer.region
-                assert contract is not None
-                owner = contract.owner
-                key = contract.cursor_key or contract.key
-                if identity in self.context.page_overrides:
-                    page = self.context.page_overrides[identity]
-                elif key in self.context.positions:
-                    page = self.context.positions[key].page
-                elif identity in desired_reveals:
-                    page = desired_reveals[identity]
-                elif isinstance(owner, Controlled | RoutedPage):
-                    page = resolve_page(owner.value, len(region.pages))
-                else:
-                    position = self.context.positions.get(key) or self.context.presentation.pending_positions.get(key)
-                    if position is None and key in self.context.presentation.cursors:
-                        position = self.context.presentation.cursor(key).position
-                    page = position.page if position is not None else resolve_page(owner.initial, len(region.pages))
-                selected[identity] = min(max(0, page), len(region.pages) - 1)
         layout = FamilyLayout(family, self.context, selected)
         snapshot = layout.snapshot if self.context.inspect_layout else None
         for coordinates, visible in family.combinations(self.context, selected):
