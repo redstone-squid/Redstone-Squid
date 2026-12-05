@@ -13,7 +13,7 @@ from squid.api.errors import PROBLEM_DETAIL_MEDIA_TYPE
 from squid.core.accounts.errors import MinecraftServiceUnavailableError
 from squid.core.builds.errors import BuildRevisionMismatchError, BuildRevisionRequiredError
 from squid.core.edits.domain import ConcurrentEditError, EditTarget, Revision, RevisionConflictError
-from squid.core.errors import ErrorCode, InternalError, StaleRevisionError
+from squid.core.errors import DatabaseUnavailableError, ErrorCode, InternalError, StaleRevisionError
 from squid.core.submissions.domain import DraftRevisionConflictError
 from tests.unit.api.fakes import (
     NONEXISTENT_UUID,
@@ -161,6 +161,27 @@ def test_service_unavailable_is_safe_and_correlated(app_factory: tuple[Litestar,
     assert "secret" not in response.text
     assert "error_id" not in response.json()
     assert re.fullmatch(r"[A-Za-z0-9._-]{8,128}", response.headers["Request-Id"])
+
+
+def test_database_unavailable_is_a_503_logged_in_one_line(
+    app_factory: tuple[Litestar, MockDatabaseManager], caplog: pytest.LogCaptureFixture
+) -> None:
+    """Shedding load fails many requests the same way; a traceback each would flood the logs."""
+    app, _database = app_factory
+
+    @get("/exhausted")
+    async def exhausted() -> None:
+        raise DatabaseUnavailableError from TimeoutError("QueuePool limit reached")
+
+    app.register(exhausted)
+
+    with TestClient(app, raise_server_exceptions=False) as internal_client:
+        response = internal_client.get("/exhausted", headers={"Request-Id": "c" * 32})
+
+    assert response.status_code == 503
+    (logged,) = [record for record in caplog.records if record.name == "squid.api.errors"]
+    assert logged.getMessage() == f"Database unavailable [request_id={'c' * 32}]: TimeoutError"
+    assert logged.exc_info is None
 
 
 def test_unhandled_exception_still_carries_request_id(app_factory: tuple[Litestar, MockDatabaseManager]) -> None:

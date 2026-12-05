@@ -22,6 +22,7 @@ from squid.core.errors import (
     AuthenticationError,
     AuthorizationError,
     ConflictError,
+    DatabaseUnavailableError,
     DomainError,
     ErrorCode,
     JSONValue,
@@ -197,16 +198,22 @@ def handle_squid_error(request: Request, exc: Exception) -> Response:
         )
 
     request_id = correlation_id()
-    # Capture before logging, so the stored tail is what the request was doing before it failed
-    # rather than an echo of the traceback the report already carries.
-    logger.error(
-        "Application failure [request_id=%s code=%s context=%r]",
-        request_id,
-        exc.code,
-        exc.context,
-        exc_info=exc,
-        extra=captured(),
-    )
+    if isinstance(exc, DatabaseUnavailableError):
+        # Expected while the API sheds load, and identical every time, so one line names the cause.
+        logger.warning(
+            "Database unavailable [request_id=%s]: %s", request_id, type(exc.__cause__).__name__, extra=captured()
+        )
+    else:
+        # Capture before logging, so the stored tail is what the request was doing before it failed
+        # rather than an echo of the traceback the report already carries.
+        logger.error(
+            "Application failure [request_id=%s code=%s context=%r]",
+            request_id,
+            exc.code,
+            exc.context,
+            exc_info=exc,
+            extra=captured(),
+        )
     service_unavailable = isinstance(exc, ServiceUnavailableError)
     with localization_scope(localization_for(locale)):
         title = (
