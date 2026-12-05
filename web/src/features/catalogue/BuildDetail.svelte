@@ -41,7 +41,7 @@
    * the releases it works in, its specifications, credits, downloads, and the server that
    * sponsors it. The page passes `media`, a hydrated `BuildMedia`, so only the gallery ships
    * JavaScript, and `versions`, a `BuildVersions` with its forms. The edit button posts to
-   * `/builds/{id}/edit`; Report links to its own page.
+   * `/builds/{id}/edit`; Report beside it links to its own page.
    */
   type Props = { build: BuildDetail; media?: Snippet; versions?: Snippet };
   let { build, media, versions }: Props = $props();
@@ -195,6 +195,9 @@
           </Button>
         </form>
       {/if}
+      <Button href={localizePath(`/builds/${build.id}/report`)} icon={Flag}>
+        {m.buildReport()}
+      </Button>
     {/snippet}
   </PageHeader>
   {#if build.creators.length > 0}<CreatorLinks creators={build.creators} />{/if}
@@ -310,12 +313,7 @@
       </Layout>
     </Section>
   {/if}
-  <Layout pattern="cluster" gap="md" justify="between">
-    {#if history.length > 0}
-      <DescriptionList layout="inline" size="sm" items={history} />
-    {/if}
-    <Button href={localizePath(`/builds/${build.id}/report`)} variant="quiet" size="sm" icon={Flag}>
-      {m.buildReport()}
-    </Button>
-  </Layout>
+  {#if history.length > 0}
+    <DescriptionList layout="inline" size="sm" items={history} />
+  {/if}
 </Layout>
