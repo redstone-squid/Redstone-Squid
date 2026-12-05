@@ -70,7 +70,8 @@ from squid.core.records.timeline_models import (
     TimelineTitle,
     in_scope,
 )
-from squid.core.versions.domain import Edition, ReleaseCatalogue
+from squid.core.versions.domain import Edition
+from squid.core.versions.infrastructure.catalogue import ReleaseSnapshot
 from squid.core.versions.models import Version
 
 type _Releases = tuple[Range[int], ...] | None
@@ -836,8 +837,8 @@ async def build_titles(session: AsyncSession, build_ids: Collection[int]) -> dic
     if not held:
         return {}
     titles = await title_definitions(session, {title_id for _, title_id, _ in held})
-    versions = {version.id: version for version in await session.scalars(select(Version))}
-    catalogue = ReleaseCatalogue(version.release for version in versions.values())
+    snapshot = await ReleaseSnapshot.load(session)
+    releases = snapshot.releases
     aliases: dict[int, list[str]] = defaultdict(list)
     for name, version_id in await session.execute(
         select(RecordVersionAlias.name, RecordVersionAlias.version_id)
@@ -854,8 +855,8 @@ async def build_titles(session: AsyncSession, build_ids: Collection[int]) -> dic
         current = standing.all_time or bool(standing.releases)
         since, until = (None, None) if tied else standing.dates(current=current)
         newest = max(
-            (versions[id_] for id_ in standing.releases if id_ in versions and not standing.all_time),
-            key=lambda version: version.number,
+            (id_ for id_ in standing.releases if id_ in releases and not standing.all_time),
+            key=lambda id_: releases[id_].sort_key,
             default=None,
         )
         found[build_id]["tied" if tied else "held" if current else "former"].append(
@@ -866,11 +867,13 @@ async def build_titles(session: AsyncSession, build_ids: Collection[int]) -> dic
                 type_cast(Edition, title.edition),
                 all_time=standing.all_time,
                 aliases=tuple(name for id_ in sorted(standing.releases) for name in aliases.get(id_, ())),
-                releases=catalogue.ranges(versions[id_].name for id_ in standing.releases if id_ in versions),
+                releases=snapshot.catalogue.ranges(str(releases[id_]) for id_ in standing.releases if id_ in releases),
                 since=since,
                 until=until,
                 retired=not title.fingerprint,
-                release=None if newest is None else RecordRelease(newest.id, *newest.number),
+                release=None
+                if newest is None
+                else RecordRelease(newest, releases[newest].major, releases[newest].minor, releases[newest].patch),
             )
         )
     return {

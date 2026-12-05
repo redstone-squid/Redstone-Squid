@@ -35,6 +35,7 @@ from squid.core.records.infrastructure.release_timelines import build_titles
 from squid.core.sponsors import PublicSponsor
 from squid.core.tags.domain import TagSemanticKind
 from squid.core.versions.domain import ReleaseCatalogue
+from squid.core.versions.infrastructure.catalogue import ReleaseSnapshot
 from squid.core.versions.models import Version
 
 
@@ -127,10 +128,6 @@ class BuildLoader:
             build.retained_preview = previews.get(build.id)
             build.published_records = records.get(build.id, BuildRecords())
         return [self._populate(sql_build, values) for sql_build in sql_builds]
-
-    @staticmethod
-    async def release_catalogue(session: AsyncSession) -> ReleaseCatalogue:
-        return ReleaseCatalogue(version.release for version in await session.scalars(select(Version)))
 
     @staticmethod
     async def _load_cross_context(session: AsyncSession, sql_builds: Sequence[Build]) -> _CrossContextValues:
@@ -275,7 +272,7 @@ class BuildLoader:
             submitter_discord_ids,
             versions,
             compatibility,
-            await BuildLoader.release_catalogue(session),
+            (await ReleaseSnapshot.load(session)).catalogue,
             source_messages,
             source_message_contents,
         )
