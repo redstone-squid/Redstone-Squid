@@ -3,11 +3,10 @@ import type { APIContext } from "astro";
 import { defineMiddleware, sequence } from "astro:middleware";
 import { DEFAULT_LOCALE, localeFromPath, localizePath, unprefixedPath } from "@/locales/locale";
 import { createApiClient, forwardedFor } from "@/server/api";
-import { titleBaselineGet } from "@/generated/sdk.gen";
-import { load } from "@/server/api";
 import { apiSessionCookie } from "@/server/cookies";
 import { ApiError } from "@/api-client/api-error";
 import { clearApiSession, readPreference } from "@/server/cookies";
+import { loadBaselines } from "@/server/baselines";
 import { getRuntimeConfig } from "@/server/config";
 import { loadSession } from "@/server/session";
 import { findRedirect } from "@/server/redirects";
@@ -98,12 +97,7 @@ const catalogueRequest = defineMiddleware(async (context, next) => {
         )
       ) {
         const cookie = context.locals.session?.user ? apiSessionCookie(context) : undefined;
-        const prefs = await load(
-          titleBaselineGet({
-            client: context.locals.api,
-            headers: cookie !== undefined ? { Cookie: cookie } : {},
-          }),
-        );
+        const prefs = await loadBaselines(context.locals.api, cookie);
         context.locals.baselines = prefs;
         const active = prefs.options.find(
           (option) => option.id === (prefs.selection ?? prefs.default),
