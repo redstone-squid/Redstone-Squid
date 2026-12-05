@@ -1,8 +1,7 @@
 """Resolve pure contextual content against one captured, bounded layout attempt."""
 
-from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
-from typing import Any
+from typing import Any, Protocol
 
 from squid_ui import scene
 from squid_ui.authoring.semantic import Boundary, Contextual, Document, DocumentLike, Group, LayoutNode, PreparedSlot
@@ -21,10 +20,25 @@ from squid_ui.planning.composition import CertificateScope, OccurrenceId, WorkBu
 from squid_ui.planning.composition_search import CompositionInfeasibleError
 from squid_ui.planning.identity import stable_fingerprint
 from squid_ui.planning.layout_snapshot import ScopeReader, SemanticCapture
+from squid_ui.planning.request import CompositionOptions
 from squid_ui.planning.result import PlanEvent, PlanResult
 from squid_ui.planning.semantic_index import semantic_graph
 from squid_ui.presentation_state import RetainedCompositionUpdate
 from squid_ui.selectors import Match
+
+
+class PlanAttempts[R, BodyT: scene.Body](Protocol):
+    def attempt(
+        self,
+        document: Document[R],
+        options: CompositionOptions,
+        scope: CertificateScope,
+        work: WorkBudget,
+        *,
+        phase: int | None = None,
+    ) -> PlanResult[BodyT]:
+        """Certify a family of pages, or only the demanded view when no family fits."""
+        ...
 
 
 class ContextResolutionError(LayoutError):
@@ -171,18 +185,19 @@ class ContextualResolution[R, BodyT: scene.Body]:
         return namespace_keys(nodes, block.key or block._identity)
 
     def solve(
-        self,
-        plan: Callable[[Document[R], Mapping[OccurrenceId, int], WorkBudget, CertificateScope], PlanResult[BodyT]],
-        *,
-        pages: Mapping[OccurrenceId, int],
-        replan: Callable[[Mapping[OccurrenceId, int]], PlanResult[BodyT]],
-        scope: CertificateScope,
+        self, planner: PlanAttempts[R, BodyT], options: CompositionOptions, scope: CertificateScope
     ) -> PlanResult[BodyT]:
+        """Plan attempts until contextual content converges, excluding choices that never do.
+
+        Oscillation or non-convergence under family certification retries with view
+        certification. A failure after that excludes the last attempt's offer choices,
+        if any, and starts over from the authored content.
+        """
         self.certificate_scope = scope
         initial = dict(self.working)
         while True:
             try:
-                return self._solve(plan, pages=pages, replan=replan)
+                return self._solve(planner, options)
             except ContextResolutionError as error:
                 if self.certificate_scope is CertificateScope.FAMILY and error.reason in (
                     "oscillates",
@@ -204,29 +219,19 @@ class ContextualResolution[R, BodyT: scene.Body]:
                 reason = "has no convergent declared alternative"
                 raise ContextResolutionError(reason, self.rejected[-1].keys, self.rejected[-1].rounds) from error
 
-    def _solve(
-        self,
-        plan: Callable[[Document[R], Mapping[OccurrenceId, int], WorkBudget, CertificateScope], PlanResult[BodyT]],
-        *,
-        pages: Mapping[OccurrenceId, int],
-        replan: Callable[[Mapping[OccurrenceId, int]], PlanResult[BodyT]],
-    ) -> PlanResult[BodyT]:
+    def _solve(self, planner: PlanAttempts[R, BodyT], options: CompositionOptions) -> PlanResult[BodyT]:
+        options = replace(options, excluded=(*options.excluded, *self.excluded))
         seen: set[str] = set()
         previous: str | None = None
         observations: list[tuple[object, object]] = []
         for round_number in range(1, self.max_rounds + 1):
             self.work.consume()
             query_document = self._document(logical=True)
-            try:
-                with self.work.allowance(max(1, self.work.limit // 4)):
-                    result = plan(self._document(), pages, self.work, self.certificate_scope)
-            except CompositionInfeasibleError:
-                if self.certificate_scope is CertificateScope.VIEW:
-                    raise
-                # A closed-family failure does not disprove the demanded view.
-                self.certificate_scope = CertificateScope.VIEW
-                with self.work.allowance(max(1, self.work.limit // 4)):
-                    result = plan(self._document(), pages, self.work, self.certificate_scope)
+            result = planner.attempt(
+                self._document(), options, self.certificate_scope, self.work, phase=max(1, self.work.limit // 4)
+            )
+            # A closed-family failure does not disprove the demanded view, so the attempt may certify only it.
+            self.certificate_scope = result.certificate
             self.last_choices = result._choices
             layout = result.layout
             if layout is None:
@@ -306,7 +311,6 @@ class ContextualResolution[R, BodyT: scene.Body]:
                     certificate=CertificateScope.VIEW
                     if self.certificate_scope is CertificateScope.VIEW or self.view_dependent
                     else CertificateScope.FAMILY,
-                    _select_page=replan,
                     session_updates=tuple(
                         update for update in result.session_updates if not isinstance(update, RetainedCompositionUpdate)
                     ),

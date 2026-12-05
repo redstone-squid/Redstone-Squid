@@ -2,6 +2,7 @@
 
 import logging
 from collections.abc import Mapping
+from contextlib import nullcontext
 from dataclasses import replace
 from hashlib import sha256
 from typing import Any
@@ -149,7 +150,7 @@ def plan_request[RenderTargetT, AdapterT, BodyT: scene.Body](
     if reuse and options.automatic and retained is not None and retained.matches(document, request, options):
         result = retained.reuse(document, request, options)
     else:
-        result = _plan(document, request, rules, options, cache if reuse and options.automatic else None)
+        result = _Planner(document, request, rules, options, cache if reuse and options.automatic else None).plan()
     if snapshot is not None:
         snapshot.stage(rendered, request.exact_key(), request.presentation, result)
     return result
@@ -242,51 +243,73 @@ def _context[BodyT: scene.Body, RenderTargetT, AdapterT](
     )
 
 
-def _plan[RenderTargetT, AdapterT, BodyT: scene.Body, PayloadT, ResourceT, PreparationT](
-    document: Document[RenderTargetT],
-    request: PlanRequest[BodyT, RenderTargetT, AdapterT],
-    rules: TargetRules[RenderTargetT, object, PayloadT, ResourceT, BodyT, PreparationT],
-    options: CompositionOptions,
-    cache: PartitionHintCache | None = None,
-) -> PlanResult[BodyT]:
-    if has_contextual(document):
-        resolver = ContextualResolution[RenderTargetT, BodyT](
-            document, work_limit=options.work_limit, localization=request.localization
-        )
+class _Planner[RenderTargetT, AdapterT, BodyT: scene.Body, PayloadT, ResourceT, PreparationT]:
+    """Plan one prepared request, escalating from family to view certification.
 
-        def attempt(
-            rewritten: Document[RenderTargetT],
-            pages: Mapping[OccurrenceId, int],
-            budget: WorkBudget,
-            scope: CertificateScope,
-        ) -> PlanResult[BodyT]:
-            return _plan_once(
-                rewritten,
-                replace(request, inspect_layout=True, certificate_scope=scope),
-                rules,
-                replace(options, pages=pages, excluded=(*options.excluded, *resolver.excluded)),
-                None,
-                work=budget,
+    A family certificate proves that every page combination fits, so its pages turn
+    without planning again. When no family fits, or contextual content depends on
+    the view, only the demanded view is certified, and turning its page plans the
+    request again with those coordinates.
+    """
+
+    def __init__(
+        self,
+        document: Document[RenderTargetT],
+        request: PlanRequest[BodyT, RenderTargetT, AdapterT],
+        rules: TargetRules[RenderTargetT, object, PayloadT, ResourceT, BodyT, PreparationT],
+        options: CompositionOptions,
+        cache: PartitionHintCache | None,
+    ) -> None:
+        self.document = document
+        self.request = request
+        self.rules = rules
+        self.options = options
+        self.cache = cache
+        self.contextual = has_contextual(document)
+
+    def plan(self, pages: Mapping[OccurrenceId, int] | None = None) -> PlanResult[BodyT]:
+        """Plan the request, or the view at the given page coordinates."""
+        options = self.options if pages is None else replace(self.options, pages=pages)
+        if self.contextual:
+            resolver = ContextualResolution[RenderTargetT, BodyT](
+                self.document, work_limit=options.work_limit, localization=self.request.localization
             )
+            result = resolver.solve(self, options, self.request.certificate_scope)
+        else:
+            work = WorkBudget(options.work_limit)
+            result = self.attempt(self.document, options, self.request.certificate_scope, work, cache=self.cache)
+        # Contextual output was resolved for this view; its pages cannot be presented without replanning.
+        if self.contextual or (options.automatic and result.certificate is CertificateScope.VIEW):
+            return replace(result, _select_page=self.plan)
+        return result
 
-        def replan(pages: Mapping[OccurrenceId, int]) -> PlanResult[BodyT]:
-            return _plan(document, request, rules, replace(options, pages=pages))
+    def attempt(
+        self,
+        document: Document[RenderTargetT],
+        options: CompositionOptions,
+        scope: CertificateScope,
+        work: WorkBudget,
+        *,
+        phase: int | None = None,
+        cache: PartitionHintCache | None = None,
+    ) -> PlanResult[BodyT]:
+        """Certify the page family, or only the demanded view if no family fits.
 
-        return resolver.solve(attempt, pages=options.pages, replan=replan, scope=request.certificate_scope)
-    work = WorkBudget(options.work_limit)
-    try:
-        return _plan_once(document, request, rules, options, cache, work=work)
-    except CompositionInfeasibleError as error:
-        if request.certificate_scope is CertificateScope.VIEW or error.diagnostics.unavoidable_overflow:
-            raise
-        return _plan_once(
-            document,
-            replace(request, certificate_scope=CertificateScope.VIEW, inspect_layout=True),
-            rules,
-            options,
-            None,
-            work=work,
+        An unavoidable overflow rules out every view too. `phase` bounds each
+        certification's share of the work.
+        """
+        request = replace(
+            self.request, certificate_scope=scope, inspect_layout=self.request.inspect_layout or self.contextual
         )
+        try:
+            with work.allowance(phase) if phase is not None else nullcontext():
+                return _plan_once(document, request, self.rules, options, cache, work=work)
+        except CompositionInfeasibleError as error:
+            if scope is CertificateScope.VIEW or error.diagnostics.unavoidable_overflow:
+                raise
+        request = replace(request, certificate_scope=CertificateScope.VIEW, inspect_layout=True)
+        with work.allowance(phase) if phase is not None else nullcontext():
+            return _plan_once(document, request, self.rules, options, None, work=work)
 
 
 def _plan_once[RenderTargetT, AdapterT, BodyT: scene.Body, PayloadT, ResourceT, PreparationT](
@@ -387,17 +410,6 @@ def _plan_once[RenderTargetT, AdapterT, BodyT: scene.Body, PayloadT, ResourceT, 
             cache.remember_partitions(
                 cache_key, {key: region.cuts for key, region in result.allocation.regions.items()}
             )
-        if request.certificate_scope is CertificateScope.VIEW:
-
-            def replan_view(pages: Mapping[OccurrenceId, int]) -> PlanResult[BodyT]:
-                return _plan(
-                    document,
-                    replace(request, certificate_scope=CertificateScope.FAMILY),
-                    rules,
-                    replace(options, pages=pages),
-                )
-
-            return replace(presented, _select_page=replan_view)
         return presented
     candidate = select_composition(
         SemanticOccurrence(OccurrenceId(("root",)), graph, root), rules, context, selections=selections

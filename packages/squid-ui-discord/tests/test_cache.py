@@ -320,7 +320,7 @@ def test_exact_memo_skips_cache_key_lowering_and_binding_collection(monkeypatch,
     options = CompositionOptions(automatic=automatic)
     first = plan(document, target=DISCORD_V2_DPY27, session=session, snapshot=snapshot, composition=options)
 
-    monkeypatch.setattr("squid_ui.planning.planner._plan", _never_measured)
+    monkeypatch.setattr("squid_ui.planning.planner._Planner.plan", _never_measured)
     monkeypatch.setattr("squid_ui.planning.planner.prepare_bindings", _never_measured)
     exact = plan(document, target=DISCORD_V2_DPY27, session=session, snapshot=snapshot, composition=options)
 
