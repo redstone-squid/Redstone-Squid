@@ -201,9 +201,10 @@ records-empty = No records have been published yet.
 records-category = Category
 door-opening-label = Opening
 door-opening-landmark = Filter by opening
-door-opening-placeholder = 3x3, 4+x4+, nx(n+1)…
+door-opening-placeholder = 3x3, 3-5x4, 4+x4+, nx(n+1)…
 door-opening-apply = Apply
 door-opening-clear = Clear opening
+door-opening-help-label = Opening syntax help
 door-opening-hint = Write width x height, as in 3x3. Use 3-5 for a range, 4+ for 4 or more, and n for sides that grow together, as in nx(n+1), n>=3.
 door-opening-suggestions = Suggested openings
 door-opening-any = Any

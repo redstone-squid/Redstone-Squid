@@ -4,7 +4,7 @@
   import Button from "@/ui/actions/Button.svelte";
   import { cn } from "@/ui/cn";
   import Autocomplete from "@/ui/forms/Autocomplete.svelte";
-  import type { SuggestionSource } from "@/ui/forms/field";
+  import type { FieldHelp, SuggestionSource } from "@/ui/forms/field";
   import { fieldErrorClass } from "@/ui/forms/styles";
   import TextField from "@/ui/forms/TextField.svelte";
 
@@ -23,6 +23,7 @@
     name?: string;
     value?: string;
     label: string;
+    help?: FieldHelp;
     placeholder?: string;
     submitLabel: string;
     clearLabel: string;
@@ -38,6 +39,7 @@
     name = "q",
     value = "",
     label,
+    help,
     placeholder,
     submitLabel,
     clearLabel,
@@ -75,6 +77,7 @@
         {name}
         {value}
         {label}
+        {help}
         {labelVisibility}
         {placeholder}
         load={suggestions.load}
@@ -98,6 +101,7 @@
         {name}
         {value}
         {label}
+        {help}
         {labelVisibility}
         {placeholder}
         aria-invalid={invalid ? "true" : undefined}

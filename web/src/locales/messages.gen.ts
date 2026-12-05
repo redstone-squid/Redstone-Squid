@@ -2412,15 +2412,15 @@ export function doorOpeningLandmark(locale: Locale = getLocale()): string {
   }
 }
 
-/** 3x3, 4+x4+, nx(n+1)… */
+/** 3x3, 3-5x4, 4+x4+, nx(n+1)… */
 export function doorOpeningPlaceholder(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "3x3, 4+x4+, nx(n+1)…";
+      return "3x3, 3-5x4, 4+x4+, nx(n+1)…";
     case "zh-CN":
-      return "3x3、4+x4+、nx(n+1)…";
+      return "3x3、3-5x4、4+x4+、nx(n+1)…";
     case "en-XA":
-      return "[" + "3ẋ3, 4+ẋ4+, ñẋ(ñ+1)…" + "········]";
+      return "[" + "3ẋ3, 3-5ẋ4, 4+ẋ4+, ñẋ(ñ+1)…" + "···········]";
   }
 }
 
@@ -2445,6 +2445,18 @@ export function doorOpeningClear(locale: Locale = getLocale()): string {
       return "清除门洞";
     case "en-XA":
       return "[" + "Çļéåŕ öþéñîñĝ" + "······]";
+  }
+}
+
+/** Opening syntax help */
+export function doorOpeningHelpLabel(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Opening syntax help";
+    case "zh-CN":
+      return "门洞筛选语法帮助";
+    case "en-XA":
+      return "[" + "Öþéñîñĝ šýñţåẋ ĥéļþ" + "········]";
   }
 }
 

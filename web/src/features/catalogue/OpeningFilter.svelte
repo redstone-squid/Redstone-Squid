@@ -1,7 +1,6 @@
 <script lang="ts">
   import type { OpeningChoice } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
-  import Text from "@/ui/content/Text.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import SegmentedControl from "@/ui/navigation/SegmentedControl.svelte";
   import SearchBox from "@/ui/patterns/SearchBox.svelte";
@@ -53,13 +52,13 @@
       name="opening"
       value={opening}
       label={m.doorOpeningLabel()}
+      help={{ label: m.doorOpeningHelpLabel(), text: m.doorOpeningHint() }}
       aria-label={m.doorOpeningLandmark()}
       placeholder={m.doorOpeningPlaceholder()}
       submitLabel={m.doorOpeningApply()}
       clearLabel={m.doorOpeningClear()}
       {error}
     />
-    <Text size="sm" tone="muted">{m.doorOpeningHint()}</Text>
     {#if choices === undefined || choices.length > 0}
       <SegmentedControl label={m.doorOpeningSuggestions()} items={picks} />
     {/if}
