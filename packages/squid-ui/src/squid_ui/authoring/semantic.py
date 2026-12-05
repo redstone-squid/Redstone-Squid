@@ -33,7 +33,6 @@ from squid_ui.interactions import (
     NavigateEvent,
     OpenEvent,
     PressHandler,
-    ScaleEvent,
     SelectionEvent,
     ToggleEvent,
 )
@@ -74,12 +73,6 @@ class TableDisplay(StrEnum):
     TABULAR = "tabular"
     RECORDS = "records"
     MATRIX = "matrix"
-
-
-class DetailLevel(StrEnum):
-    AUTO = "auto"
-    FULL = "full"
-    SUMMARY = "summary"
 
 
 class MediaDisplay(StrEnum):
@@ -123,7 +116,6 @@ class TimeStyle(StrEnum):
 type ChoiceOwnership[ContextT = object] = Controlled[tuple[str, ...], ChoiceEvent[ContextT]]
 type EntityOwnership[ContextT = object] = Controlled[tuple[EntityRef, ...], EntityEvent[ContextT]]
 type ToggleOwnership[ContextT = object] = Controlled[bool, ToggleEvent[ContextT]]
-type ScaleOwnership[ContextT = object] = Controlled[int | None, ScaleEvent[ContextT]]
 
 # Layout state can also stay with the runtime when nobody needs to read it.
 type ItemOwnership[ContextT = object] = Ownership[str | None, OpenEvent[str | None, ContextT]]
@@ -1211,7 +1203,6 @@ __all__ = [
     "Contextual",
     "ControlOverflow",
     "Controlled",
-    "DetailLevel",
     "Details",
     "DisclosureOwnership",
     "Download",
@@ -1258,7 +1249,6 @@ __all__ = [
     "Roster",
     "RoutedAction",
     "RoutedChoices",
-    "ScaleOwnership",
     "Section",
     "SemanticNode",
     "Spilled",
