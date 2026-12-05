@@ -433,7 +433,7 @@ function showcasePage(url: URL): RecordCategoryPage {
     (tags.size === 3 || (tags.size === 4 && tags.has("no-observers")));
   const items =
     url.searchParams.get("door_orientation") === "Door" && matchesTags ? [category] : [];
-  return { items, total: items.length, next: null, prev: null, choices: null };
+  return { items, total: items.length, next: null, prev: null, criteria: ["smallest"] };
 }
 
 /** Doors list the 5×5 category; any size that excludes it lists nothing, to show the empty state. */
@@ -441,13 +441,7 @@ function recordCategoryPage(url: URL): RecordCategoryPage {
   if (url.searchParams.get("exact_tags") === "true") return showcasePage(url);
   // Every fixture record is Java, so the Bedrock catalogue shows its empty state.
   if (url.searchParams.get("edition") === "Bedrock")
-    return {
-      items: [],
-      total: 0,
-      next: null,
-      prev: null,
-      choices: noChoices,
-    };
+    return { items: [], total: 0, next: null, prev: null, criteria: [] };
   const kind = url.searchParams.get("build_kind");
   const [door, extender] = records;
   const cell = (record: PublicRecordSummary) => ({
@@ -496,19 +490,22 @@ function recordCategoryPage(url: URL): RecordCategoryPage {
         };
   const matching = kind === "door" && !allowsFiveByFive(url.searchParams) ? [] : [category];
   const items = matching.slice(Number(url.searchParams.get("offset") ?? 0));
+  const criteria = [
+    ...new Set(matching.flatMap((item) => item.records.map((record) => record.criterion))),
+  ];
+  return { items, total: matching.length, next: null, prev: null, criteria };
+}
+
+/** What the category listing with the same filters could be narrowed to. */
+function recordChoices(url: URL): RecordCategoryChoices {
+  const { items: matching, criteria } = recordCategoryPage(url);
+  if (url.searchParams.get("edition") === "Bedrock") return noChoices;
+  const door = url.searchParams.get("build_kind") === "door";
   return {
-    items,
-    total: matching.length,
-    next: null,
-    prev: null,
-    choices: {
-      criteria: [
-        ...new Set(matching.flatMap((item) => item.records.map((record) => record.criterion))),
-      ],
-      openings: kind === "door" ? ["5x5", "9x9", "nxn"] : [],
-      door_orientations: kind === "door" ? ["Door", "Trapdoor"] : [],
-      ...(items.length > 0 ? filterOptions : noFilterOptions),
-    },
+    criteria,
+    openings: door ? ["5x5", "9x9", "nxn"] : [],
+    door_orientations: door ? ["Door", "Trapdoor"] : [],
+    ...(matching.length > 0 ? filterOptions : noFilterOptions),
   };
 }
 
@@ -568,7 +565,7 @@ function recordSeriesPage(url: URL): RecordSeriesPage {
     ];
   });
   const items = matching.slice(Number(url.searchParams.get("offset") ?? 0));
-  return { ...categories, items, total: matching.length, choices: categories.choices ?? noChoices };
+  return { ...categories, items, total: matching.length };
 }
 
 /** Doors list one change: Copper Bolt took the 5×5 record from the extender fixture's build. */
@@ -839,7 +836,9 @@ async function routeRequest(request: Request): Promise<Response> {
     return new Response(null, { status: 204 });
   }
   if (
-    ["/v1/records/categories", "/v1/records/series", "/v1/builds"].includes(url.pathname) &&
+    ["/v1/records/categories", "/v1/records/series", "/v1/records/choices", "/v1/builds"].includes(
+      url.pathname,
+    ) &&
     url.searchParams.get("opening") === BAD_OPENING
   )
     return problem(request, 400, "INVALID_QUERY");
@@ -1162,6 +1161,7 @@ async function routeRequest(request: Request): Promise<Response> {
   if (url.pathname === "/v1/records") return json(recordPage(url) satisfies RecordsListResponse);
   if (url.pathname === "/v1/records/categories") return json(recordCategoryPage(url));
   if (url.pathname === "/v1/records/series") return json(recordSeriesPage(url));
+  if (url.pathname === "/v1/records/choices") return json(recordChoices(url));
   if (url.pathname === "/v1/records/versions") {
     const java1216 = { version_id: 6, major: 1, minor: 21, patch: 6 };
     return json([

@@ -17,7 +17,8 @@
   type Props = {
     /** The expression in the URL; empty for any opening. */
     opening: string;
-    choices: (OpeningChoice | string)[];
+    /** Suggested openings; undefined while they load, which keeps the row with only "Any". */
+    choices: (OpeningChoice | string)[] | undefined;
     /** Why the API rejected `opening`, shown under the field. */
     error?: string;
     form: { action: string; hidden: [string, string][] };
@@ -28,7 +29,7 @@
 
   const picks = $derived([
     { label: m.doorOpeningAny(), href: href(null), current: opening === "" },
-    ...choices.map((choice) => {
+    ...(choices ?? []).map((choice) => {
       const expression = typeof choice === "string" ? choice : choice.expression;
       const label = openingLabel(expression);
       return {
@@ -59,7 +60,7 @@
       {error}
     />
     <Text size="sm" tone="muted">{m.doorOpeningHint()}</Text>
-    {#if choices.length > 0}
+    {#if choices === undefined || choices.length > 0}
       <SegmentedControl label={m.doorOpeningSuggestions()} items={picks} />
     {/if}
   </Layout>

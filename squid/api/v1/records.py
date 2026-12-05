@@ -76,24 +76,24 @@ from squid.core.versions.domain import Edition
 
 @dataclass
 class RecordCategoryPage:
-    """One page of record categories, with what the listing could be narrowed to."""
+    """One page of record categories, with every criterion the listing could show."""
 
     items: list[RecordCategorySummary]
     total: int
     next: PageAnchor | None
     prev: PageAnchor | None
-    choices: RecordCategoryChoices | None
+    criteria: list[RecordCriterion]
 
 
 @dataclass
 class RecordSeriesPage:
-    """One page of record series, with what the listing could be narrowed to."""
+    """One page of record series, with every criterion the listing could show."""
 
     items: list[RecordSeries]
     total: int
     next: PageAnchor | None
     prev: PageAnchor | None
-    choices: RecordCategoryChoices
+    criteria: list[RecordCriterion]
 
 
 def record_filters(
@@ -309,13 +309,11 @@ async def list_record_categories(
     sort: FromQuery[RecordCategorySort] = RecordCategorySort.CATALOGUE,
     page_size: PageSizeParam = 20,
     offset: OffsetParam = None,
-    include_choices: FromQuery[bool] = True,
 ) -> RecordCategoryPage:
     """List record categories with their current records in one release or across all releases, one per criterion.
 
-    Set `include_choices` to false when only the page is needed.
-
-    Choices list what the listing could be narrowed to, each ignoring its own filter.
+    `criteria` lists every criterion the listing could show, ignoring the criterion filter.
+    `/choices` lists everything else it could be narrowed to.
     """
     filters = RecordListFilters(
         edition=edition,
@@ -330,17 +328,63 @@ async def list_record_categories(
         creator_name_ids=tuple(dict.fromkeys(creator_name_id or ())),
         version=version,
     )
-    page, choices = await records.list_categories(
+    page, criteria = await records.list_categories(
         version_scope=version_scope,
         selector=PageSelector(offset=offset),
         sort=sort,
         filters=filters,
         page_size=page_size,
-        include_choices=include_choices,
         context=caller.context(),
     )
     listing = Page[RecordCategorySummary].from_domain(page)
-    return RecordCategoryPage(listing.items, listing.total, listing.next, listing.prev, choices)
+    return RecordCategoryPage(listing.items, listing.total, listing.next, listing.prev, list(criteria))
+
+
+@get(
+    "/choices",
+    responses=responses(400, 422, 503),
+    operation_id="records_choices",
+    dependencies={"records": Provide(get_public_records, sync_to_thread=False)},
+    security=[ANONYMOUS],
+    opt=contract(cli=transport_only()),
+)
+async def get_record_choices(
+    records: PublicRecords,
+    door_opening: DoorOpening,
+    version_scope: FromQuery[RecordVersionShortcut] = RecordVersionShortcut.ALL_TIME,
+    edition: FromQuery[Edition | None] = None,
+    build_kind: FromQuery[list[BuildKind] | None] = None,
+    criterion: FromQuery[list[RecordCriterion] | None] = None,
+    tag_slug: FromQuery[list[str] | None] = None,
+    door_orientation: FromQuery[list[DoorOrientationLiteral] | None] = None,
+    exact_tags: FromQuery[bool] = False,
+    any_pattern_slug: FromQuery[list[str] | None] = None,
+    unrestricted: FromQuery[bool] = False,
+    creator_name_id: FromQuery[list[Annotated[int, Meta(ge=1)]] | None] = None,
+    version: FromQuery[str | None] = None,
+) -> RecordCategoryChoices:
+    """List what `/categories` or `/series` with the same filters could be narrowed to.
+
+    Each list ignores its own filter, so picking one option keeps the others offered.
+    For series, pass the series criterion as `criterion`.
+    """
+    filters = record_filters(
+        door_opening,
+        build_kind,
+        criterion,
+        edition,
+        None,
+        None,
+        None,
+        tag_slug,
+        door_orientation,
+        exact_tags,
+        version,
+        any_pattern_slug=any_pattern_slug,
+        unrestricted=unrestricted,
+        creator_name_id=creator_name_id,
+    )
+    return await records.choices(version_scope=version_scope, filters=filters)
 
 
 @get(
@@ -374,7 +418,7 @@ async def list_record_series(
     """List one criterion's records as series: categories that differ only in size, smallest first.
 
     A series heading names the pattern and restrictions its records share. Pages count series,
-    so a series never splits across pages. Filters and `choices` work as on `/categories`.
+    so a series never splits across pages. Filters and `criteria` work as on `/categories`.
     """
     filters = RecordListFilters(
         edition=edition,
@@ -388,7 +432,7 @@ async def list_record_series(
         creator_name_ids=tuple(dict.fromkeys(creator_name_id or ())),
         version=version,
     )
-    page, choices = await records.list_series(
+    page, criteria = await records.list_series(
         version_scope=version_scope,
         criterion=criterion,
         selector=PageSelector(offset=offset),
@@ -398,7 +442,7 @@ async def list_record_series(
         context=caller.context(),
     )
     listing = Page[RecordSeries].from_domain(page)
-    return RecordSeriesPage(listing.items, listing.total, listing.next, listing.prev, choices)
+    return RecordSeriesPage(listing.items, listing.total, listing.next, listing.prev, list(criteria))
 
 
 @get(
@@ -787,6 +831,7 @@ router = Router(
         get_record,
         list_records,
         list_record_categories,
+        get_record_choices,
         list_record_series,
         list_holder_changes,
         list_record_versions,

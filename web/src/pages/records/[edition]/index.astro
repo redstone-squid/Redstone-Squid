@@ -41,16 +41,10 @@ async function listingFor() {
   const page = await load(
     recordsCategories({
       client: Astro.locals.api,
-      query: {
-        ...recordsFilterQuery(state),
-        sort: state.sort,
-        ...address,
-        criterion: state.criteria.length > 0 ? state.criteria : undefined,
-      },
+      query: { ...recordsFilterQuery(state), sort: state.sort, ...address },
     }),
   );
-  if (page.choices === null) throw new ApiError(503);
-  return { ...page, choices: page.choices, view: "grid" as const };
+  return { ...page, view: "grid" as const };
 }
 // An opening the API cannot parse is the visitor's to fix, so it goes on the field and the
 // listing ignores it. The page is still a whole listing, so it answers 200: the filters swap
@@ -68,13 +62,11 @@ const [loaded, editions] = await Promise.all([
 ]);
 let listing = loaded;
 // Series default to smallest; a kind without smallest records opens on its first criterion.
-const fallback = CRITERION_COLUMNS.find((criterion) =>
-  listing.choices.criteria.includes(criterion),
-);
+const fallback = CRITERION_COLUMNS.find((criterion) => listing.criteria.includes(criterion));
 if (
   listing.view === "series" &&
   !Astro.url.searchParams.has("criterion") &&
-  !listing.choices.criteria.includes("smallest") &&
+  !listing.criteria.includes("smallest") &&
   fallback !== undefined
 ) {
   listing = { ...(await series(fallback)), view: "series" };
@@ -106,10 +98,10 @@ if (
     />
     <RecordFilters
       slot="filters"
-      client:idle
+      client:load
       url={Astro.url}
       {state}
-      choices={listing.choices}
+      apiBaseUrl={Astro.locals.config.apiBaseUrl}
       {openingError}
     />
   </RecordsPage>

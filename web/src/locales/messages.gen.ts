@@ -3104,6 +3104,42 @@ export function recordsFilterNoChoices(locale: Locale = getLocale()): string {
   }
 }
 
+/** Loading choices… */
+export function recordsFilterLoading(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Loading choices…";
+    case "zh-CN":
+      return "正在加载选项…";
+    case "en-XA":
+      return "[" + "Ļöåđîñĝ çĥöîçéš…" + "·······]";
+  }
+}
+
+/** Couldn't load choices */
+export function recordsFilterFailed(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Couldn't load choices";
+    case "zh-CN":
+      return "无法加载选项";
+    case "en-XA":
+      return "[" + "Çöûļđñ'ţ ļöåđ çĥöîçéš" + "·········]";
+  }
+}
+
+/** … */
+export function recordsFilterPending(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "…";
+    case "zh-CN":
+      return "…";
+    case "en-XA":
+      return "[" + "…" + "·]";
+  }
+}
+
 /** No records match these filters. */
 export function recordsNoMatch(locale: Locale = getLocale()): string {
   switch (locale) {

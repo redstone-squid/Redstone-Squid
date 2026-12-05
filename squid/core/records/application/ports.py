@@ -191,6 +191,10 @@ class RecordRunRepository(Protocol):
 
     async def record_category_choices(self, *, filters: RecordListFilters) -> RecordCategoryChoices: ...
 
+    async def record_criteria(self, *, filters: RecordListFilters) -> tuple[RecordCriterion, ...]:
+        """Return the criteria a listing could show, ignoring its criterion filter, in criterion order."""
+        ...
+
     async def list_holder_changes(self, *, filters: RecordListFilters, limit: int) -> tuple[RecordHolderChange, ...]:
         """Return the latest holder changes of live records, newest first."""
         ...

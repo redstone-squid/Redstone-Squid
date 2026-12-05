@@ -91,8 +91,8 @@ Each screen lists only the fields that say something: *Goal*, *Layout* (reading 
 - *Goal:* see who holds what in a family of builds, such as 3x3 doors. Precise questions belong to P2.
 - *Layout:*
   1. Build-kind tabs.
-  2. The version scope, then the opening expression and size suggestions for doors. Then one filter pill per question: door type, pattern (any or all), restrictions (any, unrestricted only, or required ones), the current holder's creator, and showcase tags. Each opens a panel listing every option with a local search, and changes apply at once. A pill with nothing to offer and no value is hidden.
-  3. A grid with one row per category and one column per criterion present (`choices.criteria`), so columns don't shift between pages. On phones each category becomes a card with its criteria stacked.
+  2. The version scope, then the opening expression and size suggestions for doors. Then one filter pill per question: door type, pattern (any or all), restrictions (any, unrestricted only, or required ones), the current holder's creator, and showcase tags. Each opens a panel listing every option with a local search, and changes apply at once. A pill with nothing to offer and no value is hidden. The choices are slow, so the bar fetches them after the results render; until then each pill that could apply shows its value from the URL.
+  3. A grid with one row per category and one column per criterion the listing could show (its `criteria`), so columns don't shift between pages. On phones each category becomes a card with its criteria stacked.
   4. The number of matching categories or series and pagination.
 - *Needs:*
   - A cell shows the deciding number, linking to P8, and the holder's creators beside a thumbnail linking to the build. Build titles don't fit and mostly repeat the category. Co-holders stack under the holder, one per line. Unresolved records get a quiet marker with an explanation; status filtering belongs to X7.
@@ -100,7 +100,7 @@ Each screen lists only the fields that say something: *Goal*, *Layout* (reading 
   - Sorts: catalogue order, which follows the rules, and recently changed.
 - Retired records stay in P2.
 - *Actions:* follow these filters (signed in), and "Search these", which opens P2.
-- *Data:* `records/categories`; items 66 (follow by door size) and 67 (range query link).
+- *Data:* `records/categories` or `records/series`, and `records/choices` from the filter bar; items 66 (follow by door size) and 67 (range query link).
 
 **P8. Record detail `/records/[id]-[slug]`**
 - *Goal:* find out who holds this record, with what number and since when, and whether that could change.

@@ -211,7 +211,7 @@ export function readRecordsState(edition: Edition, params: URLSearchParams): Rec
   };
 }
 
-/** The records API's filter parameters for `state`. */
+/** The records API's filter parameters for `state`, as `/categories` and `/choices` take them. */
 export function recordsFilterQuery(state: RecordsState) {
   const all = state.patternMatch === "all" ? state.patterns : [];
   const tags = [...all, ...state.restrictions, ...state.tags];
@@ -219,6 +219,7 @@ export function recordsFilterQuery(state: RecordsState) {
     edition: state.edition,
     version: state.scope,
     build_kind: [state.kind],
+    criterion: state.criteria.length > 0 ? state.criteria : undefined,
     opening: state.opening === "" ? undefined : state.opening,
     door_orientation: state.doorType === null ? undefined : [state.doorType],
     tag_slug: tags.length > 0 ? tags : undefined,

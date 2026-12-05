@@ -1,9 +1,22 @@
 import { render, screen } from "@testing-library/svelte";
-import { expect, it } from "vitest";
+import { delay, http, HttpResponse } from "msw";
+import { setupServer } from "msw/node";
+import { afterAll, afterEach, beforeAll, expect, it } from "vitest";
 import RecordFilters from "@/features/catalogue/RecordFilters.svelte";
 import { readRecordsState, recordsFilterQuery } from "@/features/catalogue/records-route";
 import type { RecordCategoryChoices } from "@/generated/types.gen";
 import * as m from "@/locales/messages.gen";
+import { pageQueryClient } from "@/ui/lib/query-client";
+
+const apiBaseUrl = "https://api.test";
+const server = setupServer();
+beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
+afterEach(() => {
+  server.resetHandlers();
+  // Every island on a page shares one client, so choices would carry over between tests.
+  pageQueryClient().clear();
+});
+afterAll(() => server.close());
 
 const choices: RecordCategoryChoices = {
   criteria: [],
@@ -23,6 +36,13 @@ const choices: RecordCategoryChoices = {
 
 const query = (search: string) =>
   recordsFilterQuery(readRecordsState("Java", new URLSearchParams(search)));
+
+/** Render the filters of `/records/java?search`, with the API answering `answer` for choices. */
+function renderFilters(search: string, answer: RecordCategoryChoices = choices) {
+  server.use(http.get(`${apiBaseUrl}/v1/records/choices`, () => HttpResponse.json(answer)));
+  const url = new URL(`https://catalogue.test/records/java?${search}`);
+  render(RecordFilters, { url, state: readRecordsState("Java", url.searchParams), apiBaseUrl });
+}
 
 it("asks the API for any chosen pattern unless the visitor wants all of them", () => {
   expect(query("pattern=regular&pattern=funnel")).toMatchObject({
@@ -46,13 +66,12 @@ it("lets chosen restrictions override unrestricted and ignores a malformed creat
   expect(query("kind=extender&door_type=Skydoor").door_orientation).toBeUndefined();
 });
 
-it("shows each chosen filter on its pill, with a link that clears only that filter", () => {
-  const url = new URL(
-    "https://catalogue.test/records/java?pattern=regular&pattern_match=all&creator=2&view=grid&page=2",
-  );
-  render(RecordFilters, { url, state: readRecordsState("Java", url.searchParams), choices });
+it("shows each chosen filter on its pill, with a link that clears only that filter", async () => {
+  renderFilters("pattern=regular&pattern_match=all&creator=2&view=grid&page=2");
 
-  expect(screen.getByRole("button", { name: `${m.recordsFilterPattern()} Regular` })).toBeVisible();
+  expect(
+    await screen.findByRole("button", { name: `${m.recordsFilterPattern()} Regular` }),
+  ).toBeVisible();
   expect(screen.getByRole("button", { name: `${m.recordsFilterCreator()} Bob` })).toBeVisible();
   expect(
     screen.getByRole("link", {
@@ -86,33 +105,50 @@ it.each([
       `${m.recordsFilterPattern()} ${m.recordsFilterPatternCount({ count: 3 })}`,
     ],
   ],
-])("names the chosen values on each pill for %s", (search, pills) => {
-  const url = new URL(`https://catalogue.test/records/java?${search}`);
-  render(RecordFilters, { url, state: readRecordsState("Java", url.searchParams), choices });
+])("names the chosen values on each pill for %s", async (search, pills) => {
+  renderFilters(search);
   // Messages need the page locale, which the test setup provides only while a test runs.
-  for (const name of pills()) expect(screen.getByRole("button", { name })).toBeVisible();
+  for (const name of pills()) expect(await screen.findByRole("button", { name })).toBeVisible();
 });
 
 it("offers no door filters on the extender tab", () => {
-  const url = new URL("https://catalogue.test/records/java?kind=extender");
-  render(RecordFilters, {
-    url,
-    state: readRecordsState("Java", url.searchParams),
-    choices: { ...choices, openings: [], door_orientations: [] },
-  });
+  renderFilters("kind=extender", { ...choices, openings: [], door_orientations: [] });
   expect(screen.queryByRole("searchbox", { name: m.doorOpeningLabel() })).toBeNull();
   expect(screen.queryByRole("link", { name: m.recordsClearFilters() })).toBeNull();
 });
 
-it("hides a pill with nothing to choose and no chosen value", () => {
-  const url = new URL("https://catalogue.test/records/java?tag=silent");
-  render(RecordFilters, {
-    url,
-    state: readRecordsState("Java", url.searchParams),
-    choices: { ...choices, patterns: choices.patterns.slice(0, 1), restrictions: [], tags: [] },
+it("shows the chosen filters before the choices arrive", () => {
+  server.use(
+    http.get(`${apiBaseUrl}/v1/records/choices`, async () => {
+      await delay("infinite");
+      return HttpResponse.json(choices);
+    }),
+  );
+  const url = new URL("https://catalogue.test/records/java?tag=silent&opening=3x3");
+  render(RecordFilters, { url, state: readRecordsState("Java", url.searchParams), apiBaseUrl });
+
+  // A chosen tag is named by its slug until the choices name it.
+  expect(screen.getByRole("button", { name: `${m.recordsTags()} silent` })).toBeVisible();
+  expect(
+    screen.getByRole("link", { name: m.recordsFilterClear({ filter: m.recordsTags() }) }),
+  ).toHaveAttribute("href", "/records/java?opening=3x3");
+  expect(screen.getByRole("searchbox", { name: m.doorOpeningLabel() })).toHaveValue("3x3");
+  expect(
+    screen.getByRole("button", { name: `${m.recordsFilterCreator()} ${m.recordsFilterAny()}` }),
+  ).toBeVisible();
+  expect(screen.getAllByText(m.recordsFilterLoading())).not.toHaveLength(0);
+});
+
+it("hides a pill with nothing to choose and no chosen value", async () => {
+  renderFilters("tag=silent", {
+    ...choices,
+    patterns: choices.patterns.slice(0, 1),
+    restrictions: [],
+    tags: [],
   });
   const pill = (label: string) => screen.queryByRole("button", { name: new RegExp(`^${label}`) });
-  expect(pill(m.recordsFilterPattern())).toBeNull();
+  expect(await screen.findByRole("button", { name: `${m.recordsTags()} silent` })).toBeVisible();
+  await expect.poll(() => pill(m.recordsFilterPattern())).toBeNull();
   expect(pill(m.recordsFilterRestrictions())).toBeNull();
   expect(pill(m.recordsFilterCreator())).toBeVisible();
   // A chosen tag keeps its pill, named by its slug once no record carries it.

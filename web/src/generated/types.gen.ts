@@ -3392,7 +3392,7 @@ export type RecordCategoryPage = {
     total: number;
     next: PageAnchor | null;
     prev: PageAnchor | null;
-    choices: RecordCategoryChoices | null;
+    criteria: Array<RecordCriterion>;
 };
 
 /**
@@ -3703,7 +3703,7 @@ export type RecordSeriesPage = {
     total: number;
     next: PageAnchor | null;
     prev: PageAnchor | null;
-    choices: RecordCategoryChoices;
+    criteria: Array<RecordCriterion>;
 };
 
 /**
@@ -11342,7 +11342,6 @@ export type RecordsCategoriesData = {
          * Number of items to skip. Excludes cursor.
          */
         offset?: number | null;
-        include_choices?: boolean;
     };
     url: '/v1/records/categories';
 };
@@ -11376,6 +11375,62 @@ export type RecordsCategoriesResponses = {
 };
 
 export type RecordsCategoriesResponse = RecordsCategoriesResponses[keyof RecordsCategoriesResponses];
+
+export type RecordsChoicesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Door openings as an expression, such as 3x3, 3+x3+, nx(n+1) or wide, with any limits after commas, as in nxn, n>=3. Skydoors and trapdoors also match the opening flipped.
+         */
+        opening?: string | null;
+        /**
+         * Built-in version selectors used by catalogue shortcuts.
+         */
+        version_scope?: RecordVersionShortcut;
+        edition?: 'Java' | 'Bedrock' | null;
+        build_kind?: Array<BuildKind> | null;
+        criterion?: Array<RecordCriterion> | null;
+        tag_slug?: Array<string> | null;
+        door_orientation?: Array<'Door' | 'Skydoor' | 'Trapdoor'> | null;
+        exact_tags?: boolean;
+        any_pattern_slug?: Array<string> | null;
+        unrestricted?: boolean;
+        creator_name_id?: Array<number> | null;
+        version?: string | null;
+    };
+    url: '/v1/records/choices';
+};
+
+export type RecordsChoicesErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type RecordsChoicesError = RecordsChoicesErrors[keyof RecordsChoicesErrors];
+
+export type RecordsChoicesResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: RecordCategoryChoices;
+};
+
+export type RecordsChoicesResponse = RecordsChoicesResponses[keyof RecordsChoicesResponses];
 
 export type RecordsSeriesData = {
     body?: never;

@@ -15,6 +15,7 @@ from squid.api.security import ANONYMOUS
 from squid.api.v1.records import (
     get_door_ranges,
     get_record,
+    get_record_choices,
     list_door_ranges,
     list_holder_changes,
     list_record_categories,
@@ -82,9 +83,41 @@ _STANDING = TitleStanding(
 )
 
 
-async def test_record_categories_serialize_names_records_and_choices() -> None:
+async def test_record_categories_serialize_names_and_records() -> None:
     name = catalogue_name("2x3 door")
     category = RecordCategorySummary.of((GroupedStanding(_STANDING, name, name),), {})
+    records = create_autospec(PublicRecordQueryService, instance=True)
+    records.list_categories.return_value = (
+        Page(items=(category,), total=3, next=PageAnchor(offset=1), prev=None),
+        (RecordCriterion.SMALLEST, RecordCriterion.FASTEST),
+    )
+    handler = get("/categories", dependencies={"records": Provide(lambda: records, sync_to_thread=False)})(
+        list_record_categories.fn
+    )
+    app = Litestar([handler], dependencies=_DEPENDENCIES, exception_handlers=exception_handlers())
+
+    # Litestar annotates ASGI scopes more narrowly than httpx's mutable dictionaries.
+    transport = httpx.ASGITransport(app=app)  # type: ignore[bad-argument-type]
+    async with httpx.AsyncClient(transport=transport, base_url="https://test") as client:
+        response = await client.get("/categories", params={"sort": "recently_changed", "offset": 1})
+        rejected = await client.get("/categories", params={"opening": "3x3x3x3"})
+
+    assert response.status_code == 200
+    body = response.json()
+    (item,) = body["items"]
+    assert item["catalogue_name"]["formal"]["first_line"] == "2x3 door"
+    assert [record["record_id"] for record in item["records"]] == [2222]
+    assert body["next"] == {"offset": 1, "cursor": None}
+    assert body["criteria"] == ["smallest", "fastest"]
+    kwargs = records.list_categories.call_args.kwargs
+    assert kwargs["version_scope"] is RecordVersionShortcut.ALL_TIME
+    assert kwargs["sort"] is RecordCategorySort.RECENTLY_CHANGED
+    assert kwargs["selector"] == PageSelector(offset=1)
+    assert rejected.status_code == 400
+
+
+@pytest.mark.asyncio
+async def test_record_choices_serialize_options_and_pass_filters() -> None:
     choices = RecordCategoryChoices(
         criteria=(RecordCriterion.FASTEST,),
         openings=("2x3",),
@@ -95,12 +128,9 @@ async def test_record_categories_serialize_names_records_and_choices() -> None:
         creators=(RecordFilterOption("7", "Alice"),),
     )
     records = create_autospec(PublicRecordQueryService, instance=True)
-    records.list_categories.return_value = (
-        Page(items=(category,), total=3, next=PageAnchor(offset=1), prev=None),
-        choices,
-    )
-    handler = get("/categories", dependencies={"records": Provide(lambda: records, sync_to_thread=False)})(
-        list_record_categories.fn
+    records.choices.return_value = choices
+    handler = get("/choices", dependencies={"records": Provide(lambda: records, sync_to_thread=False)})(
+        get_record_choices.fn
     )
     app = Litestar([handler], dependencies=_DEPENDENCIES, exception_handlers=exception_handlers())
 
@@ -108,25 +138,17 @@ async def test_record_categories_serialize_names_records_and_choices() -> None:
     transport = httpx.ASGITransport(app=app)  # type: ignore[bad-argument-type]
     async with httpx.AsyncClient(transport=transport, base_url="https://test") as client:
         response = await client.get(
-            "/categories",
+            "/choices",
             params={
                 "opening": "2+x1-3, tall",
                 "any_pattern_slug": ["full", "funnel"],
                 "unrestricted": "true",
                 "creator_name_id": 7,
-                "sort": "recently_changed",
-                "offset": 1,
             },
         )
-        rejected = await client.get("/categories", params={"opening": "3x3x3x3"})
 
     assert response.status_code == 200
-    body = response.json()
-    (item,) = body["items"]
-    assert item["catalogue_name"]["formal"]["first_line"] == "2x3 door"
-    assert [record["record_id"] for record in item["records"]] == [2222]
-    assert body["next"] == {"offset": 1, "cursor": None}
-    assert body["choices"] == {
+    assert response.json() == {
         "criteria": ["fastest"],
         "openings": ["2x3"],
         "door_orientations": ["Door"],
@@ -135,17 +157,14 @@ async def test_record_categories_serialize_names_records_and_choices() -> None:
         "tags": [],
         "creators": [{"value": "7", "name": "Alice", "restriction_type": None}],
     }
-    kwargs = records.list_categories.call_args.kwargs
+    kwargs = records.choices.call_args.kwargs
     assert kwargs["version_scope"] is RecordVersionShortcut.ALL_TIME
-    assert kwargs["sort"] is RecordCategorySort.RECENTLY_CHANGED
-    assert kwargs["selector"] == PageSelector(offset=1)
     assert kwargs["filters"] == RecordListFilters(
         door_opening=DoorOpeningFilter.parse("2+x1-3, tall"),
         any_pattern_slugs=("full", "funnel"),
         unrestricted=True,
         creator_name_ids=(7,),
     )
-    assert rejected.status_code == 400
 
 
 async def test_holder_changes_serialize_both_sides_and_pass_filters() -> None:

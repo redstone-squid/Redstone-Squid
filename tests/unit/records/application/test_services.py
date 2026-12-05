@@ -270,6 +270,9 @@ class FakeRuns:
     async def record_category_choices(self, *, filters: RecordListFilters = ALL_RECORDS) -> RecordCategoryChoices:
         return RecordCategoryChoices((), (), (), (), (), (), ())
 
+    async def record_criteria(self, *, filters: RecordListFilters = ALL_RECORDS) -> tuple[RecordCriterion, ...]:
+        return tuple(dict.fromkeys(standing.criterion for standing in self.listed))
+
     async def list_holder_changes(
         self, *, filters: RecordListFilters = ALL_RECORDS, limit: int
     ) -> tuple[RecordHolderChange, ...]:
@@ -784,19 +787,17 @@ async def test_public_record_categories_name_each_category_in_one_scope() -> Non
         uow_factory=lambda: RecordQueryScope(runs, ((4, DoorRangeQuery(height=3)),)),
     )
 
-    page, choices = await service.list_categories(
-        version_scope=RecordVersionShortcut.ALL_TIME,
-        include_choices=False,
-        context=ActingContext.direct(AnonymousActor()),
+    page, criteria = await service.list_categories(
+        version_scope=RecordVersionShortcut.ALL_TIME, context=ActingContext.direct(AnonymousActor())
     )
 
-    assert choices is None
     (category,) = page.items
     assert category.catalogue_name.inline == "2x3 door"
     assert category.range_query_id == 4
     assert [record.record_id for record in category.records] == [2222, 2223]
     assert category.changed_at == datetime(2026, 9, 1, tzinfo=UTC)
     assert [holder.build_id for holder in category.records[0].holders] == [41]
+    assert set(criteria) == {standing.criterion for standing in runs.listed}
 
 
 @pytest.mark.asyncio

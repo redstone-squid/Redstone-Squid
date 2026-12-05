@@ -838,6 +838,12 @@ class PostgresRecordRepository:
             )
         return by_id
 
+    async def record_criteria(self, *, filters: RecordListFilters = ALL_RECORDS) -> tuple[RecordCriterion, ...]:
+        """The criteria a listing could show, ignoring its criterion filter, in criterion order."""
+        listing = (await self._current(replace(filters, criteria=()))).with_only_columns(TimelineCurrent.criterion)
+        found = set(await self._session().scalars(listing.distinct()))
+        return tuple(criterion for criterion in RecordCriterion if criterion in found)
+
     async def record_category_choices(self, *, filters: RecordListFilters = ALL_RECORDS) -> RecordCategoryChoices:
         """Find structural choices without joining holders to count builds."""
         session = self._session()

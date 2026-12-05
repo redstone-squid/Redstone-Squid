@@ -42,16 +42,13 @@
    * hydrate.
    *
    * `listing.view` must match `state.view`; it says which listing the page loaded.
+   * `listing.criteria` are those the listing could show, whatever criteria `state` picks, so
+   * the grid's columns don't shift between pages.
    */
   type Props = {
     url: URL;
     state: RecordsState;
-    listing:
-      | (RecordSeriesPage & { view: "series" })
-      | (RecordCategoryPage & {
-          view: "grid";
-          choices: NonNullable<RecordCategoryPage["choices"]>;
-        });
+    listing: (RecordSeriesPage & { view: "series" }) | (RecordCategoryPage & { view: "grid" });
     pagination: Omit<ComponentProps<typeof Pagination>, "labels">;
     /** The listing's last page, given when the requested page is past it. */
     lastPage?: { page: number; href: string } | null;
@@ -106,8 +103,7 @@
       : CRITERION_COLUMNS.filter((other) => other === criterion || state.criteria.includes(other));
   const offered = $derived(
     CRITERION_COLUMNS.filter(
-      (criterion) =>
-        listing.choices.criteria.includes(criterion) || state.criteria.includes(criterion),
+      (criterion) => listing.criteria.includes(criterion) || state.criteria.includes(criterion),
     ),
   );
   // A series compares one criterion, so picking one replaces the other.

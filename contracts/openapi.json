@@ -19766,7 +19766,7 @@
           "records"
         ],
         "summary": "ListRecordCategories",
-        "description": "List record categories with their current records in one release or across all releases, one per criterion.\n\nSet `include_choices` to false when only the page is needed.\n\nChoices list what the listing could be narrowed to, each ignoring its own filter.",
+        "description": "List record categories with their current records in one release or across all releases, one per criterion.\n\n`criteria` lists every criterion the listing could show, ignoring the criterion filter.\n`/choices` lists everything else it could be narrowed to.",
         "operationId": "records_categories",
         "parameters": [
           {
@@ -20055,18 +20055,6 @@
             "allowReserved": false
           },
           {
-            "name": "include_choices",
-            "in": "query",
-            "schema": {
-              "type": "boolean",
-              "default": true
-            },
-            "required": false,
-            "deprecated": false,
-            "allowEmptyValue": false,
-            "allowReserved": false
-          },
-          {
             "name": "If-None-Match",
             "in": "header",
             "required": false,
@@ -20175,13 +20163,345 @@
         }
       }
     },
+    "/v1/records/choices": {
+      "get": {
+        "tags": [
+          "records"
+        ],
+        "summary": "GetRecordChoices",
+        "description": "List what `/categories` or `/series` with the same filters could be narrowed to.\n\nEach list ignores its own filter, so picking one option keeps the others offered.\nFor series, pass the series criterion as `criterion`.",
+        "operationId": "records_choices",
+        "parameters": [
+          {
+            "name": "opening",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Door openings as an expression, such as 3x3, 3+x3+, nx(n+1) or wide, with any limits after commas, as in nxn, n>=3. Skydoors and trapdoors also match the opening flipped.",
+              "examples": [
+                "3x3",
+                "nx(n+1), n>=3"
+              ]
+            },
+            "description": "Door openings as an expression, such as 3x3, 3+x3+, nx(n+1) or wide, with any limits after commas, as in nxn, n>=3. Skydoors and trapdoors also match the opening flipped.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false,
+            "examples": {
+              "opening-example-1": {
+                "value": "3x3"
+              },
+              "opening-example-2": {
+                "value": "nx(n+1), n>=3"
+              }
+            }
+          },
+          {
+            "name": "version_scope",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/RecordVersionShortcut"
+            },
+            "description": "Built-in version selectors used by catalogue shortcuts.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "edition",
+            "in": "query",
+            "schema": {
+              "type": [
+                "null",
+                "string"
+              ],
+              "enum": [
+                "Java",
+                "Bedrock",
+                null
+              ]
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "build_kind",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "items": {
+                    "$ref": "#/components/schemas/BuildKind"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "criterion",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "items": {
+                    "$ref": "#/components/schemas/RecordCriterion"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "tag_slug",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "door_orientation",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "Door",
+                      "Skydoor",
+                      "Trapdoor"
+                    ]
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "exact_tags",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "any_pattern_slug",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "unrestricted",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "creator_name_id",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "items": {
+                    "type": "integer"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Request fulfilled, document follows",
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordCategoryChoices"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          }
+        },
+        "deprecated": false,
+        "security": [
+          {}
+        ],
+        "x-squid-cli": {
+          "classification": "transport-only"
+        }
+      }
+    },
     "/v1/records/series": {
       "get": {
         "tags": [
           "records"
         ],
         "summary": "ListRecordSeries",
-        "description": "List one criterion's records as series: categories that differ only in size, smallest first.\n\nA series heading names the pattern and restrictions its records share. Pages count series,\nso a series never splits across pages. Filters and `choices` work as on `/categories`.",
+        "description": "List one criterion's records as series: categories that differ only in size, smallest first.\n\nA series heading names the pattern and restrictions its records share. Pages count series,\nso a series never splits across pages. Filters and `criteria` work as on `/categories`.",
         "operationId": "records_series",
         "parameters": [
           {
@@ -50679,20 +50999,16 @@
               }
             ]
           },
-          "choices": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/RecordCategoryChoices"
-              },
-              {
-                "type": "null"
-              }
-            ]
+          "criteria": {
+            "items": {
+              "$ref": "#/components/schemas/RecordCriterion"
+            },
+            "type": "array"
           }
         },
         "type": "object",
         "required": [
-          "choices",
+          "criteria",
           "items",
           "next",
           "prev",
@@ -51679,13 +51995,16 @@
               }
             ]
           },
-          "choices": {
-            "$ref": "#/components/schemas/RecordCategoryChoices"
+          "criteria": {
+            "items": {
+              "$ref": "#/components/schemas/RecordCriterion"
+            },
+            "type": "array"
           }
         },
         "type": "object",
         "required": [
-          "choices",
+          "criteria",
           "items",
           "next",
           "prev",

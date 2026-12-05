@@ -15,7 +15,6 @@ import {
   recordsRoute,
 } from "@/features/catalogue/records-route";
 import type {
-  RecordCategoryChoices,
   RecordCategoryPage,
   RecordCategorySummary,
   RecordSeries,
@@ -166,23 +165,13 @@ describe("records page", () => {
     expect(within(cell).getByText(m.recordMoreHolders({ count: 2 }))).toBeVisible();
   });
 
-  const listing = (
-    items: RecordCategorySummary[],
-  ): RecordCategoryPage & { view: "grid"; choices: RecordCategoryChoices } => ({
+  const listing = (items: RecordCategorySummary[]): RecordCategoryPage & { view: "grid" } => ({
     view: "grid",
     items,
     total: items.length,
     next: null,
     prev: null,
-    choices: {
-      criteria: [],
-      openings: ["3x3", "nx(n+1)", "wide"],
-      door_orientations: ["Door"],
-      patterns: [],
-      restrictions: [{ value: "flush", name: "Flush", restriction_type: "wiring-placement" }],
-      tags: [],
-      creators: [],
-    },
+    criteria: [],
   });
 
   it("clears every filter from the empty state", () => {
@@ -321,7 +310,7 @@ describe("records page", () => {
     const nav = recordsRoute("Java").at(url);
     render(OpeningFilter, {
       opening: readRecordsState("Java", url.searchParams).opening,
-      choices: listing([]).choices.openings,
+      choices: ["3x3", "nx(n+1)", "wide"],
       error: "Write limits such as n>=3.",
       form: nav.form(["opening"], { page: null }),
       href: (opening: string | null) => nav.update({ opening, page: null }),
@@ -363,13 +352,7 @@ describe("records page", () => {
     render(RecordsPage, {
       url,
       state: readRecordsState("Java", url.searchParams),
-      listing: {
-        ...page,
-        choices: {
-          ...page.choices,
-          criteria: ["smallest", "fastest"],
-        },
-      },
+      listing: { ...page, criteria: ["smallest", "fastest"] },
       pagination: {},
     });
 
@@ -402,18 +385,7 @@ describe("records page", () => {
     render(RecordsPage, {
       url,
       state: readRecordsState("Java", url.searchParams),
-      listing: {
-        ...listing([]),
-        choices: {
-          criteria: [],
-          openings: [],
-          door_orientations: [],
-          patterns: [],
-          restrictions: [],
-          tags: [],
-          creators: [],
-        },
-      },
+      listing: listing([]),
       pagination: {},
     });
 
@@ -509,14 +481,17 @@ describe("records page", () => {
 
   it("offers one criterion at a time in series and switches view keeping it", () => {
     const url = new URL("https://catalogue.invalid/records/java?criterion=fastest&page=2");
-    const choices: RecordCategoryChoices = {
-      ...listing([]).choices,
-      criteria: ["smallest", "fastest"],
-    };
     render(RecordsPage, {
       url,
       state: readRecordsState("Java", url.searchParams),
-      listing: { view: "series", items: [series([])], total: 1, next: null, prev: null, choices },
+      listing: {
+        view: "series",
+        items: [series([])],
+        total: 1,
+        next: null,
+        prev: null,
+        criteria: ["smallest", "fastest"],
+      },
       pagination: {},
     });
 

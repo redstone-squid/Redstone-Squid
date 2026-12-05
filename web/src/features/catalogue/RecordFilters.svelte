@@ -1,12 +1,18 @@
 <script lang="ts">
+  import { createQuery, keepPreviousData } from "@tanstack/svelte-query";
   import type { Snippet } from "svelte";
-  import type { RecordCategoryChoices, RecordFilterOption } from "@/generated/types.gen";
+  import { unwrap } from "@/api-client/api-error";
+  import { BrowserApi } from "@/api-client/mutation";
+  import { recordsChoices } from "@/generated/sdk.gen";
+  import type { RecordFilterOption } from "@/generated/types.gen";
   import { formatList } from "@/locales/format";
   import * as m from "@/locales/messages.gen";
   import { doorOrientationLabel, restrictionTypeLabel } from "@/locales/vocabulary.gen";
   import Link from "@/ui/content/Link.svelte";
+  import Text from "@/ui/content/Text.svelte";
   import ChoiceGroup from "@/ui/forms/ChoiceGroup.svelte";
   import type { ChoiceOption } from "@/ui/forms/field";
+  import { pageQueryClient } from "@/ui/lib/query-client";
   import SegmentedControl from "@/ui/navigation/SegmentedControl.svelte";
   import FilterBar from "@/ui/patterns/FilterBar.svelte";
   import FilterButton from "@/ui/patterns/FilterButton.svelte";
@@ -17,6 +23,7 @@
     hasFilters,
     NO_FILTERS,
     readRecordsState,
+    recordsFilterQuery,
     recordsRoute,
     type RecordsState,
   } from "./records-route";
@@ -24,26 +31,59 @@
   /**
    * The records listing's filters: for doors, the opening on a row of its own, then one pill
    * per question: door type for doors, pattern, restrictions, creator and tags. A pill with
-   * nothing to offer and no value is left out. Hydrated, the `FilterBar` applies each change in
-   * place and hands back the new choices.
+   * nothing to offer and no value is left out.
+   *
+   * The choices are slow to compute, so the bar fetches them once hydrated rather than holding up
+   * the listing. Until they arrive, every pill that could apply is shown with its value from the
+   * URL, and panels list only the chosen values. Hydrated, the `FilterBar` applies each change in
+   * place and the bar fetches the new choices.
    */
   type Props = {
     url: URL;
+    /** The listing the page loaded, which may differ from `url` after the page's fallbacks. */
     state: RecordsState;
-    choices: RecordCategoryChoices;
+    apiBaseUrl: string;
     /** Why the API rejected the opening expression; the listing then ignores it. */
     openingError?: string;
   };
   let props: Props = $props();
 
-  // The bar keeps its own address and choices, since swapping the results doesn't reload it.
+  // The bar keeps its own address, since swapping the results doesn't reload it. It asks for
+  // the choices of what the page listed, so a rejected opening or a series' fallback criterion
+  // narrows them as it narrowed the listing.
   // svelte-ignore state_referenced_locally
   let url = $state(props.url);
   // svelte-ignore state_referenced_locally
-  let choices = $state(props.choices);
+  let query = $state(recordsFilterQuery(props.state));
   // svelte-ignore state_referenced_locally
   let openingError = $state(props.openingError);
   const filters = $derived(readRecordsState(props.state.edition, url.searchParams));
+
+  // svelte-ignore state_referenced_locally
+  const api = new BrowserApi(props.apiBaseUrl);
+  const loaded = createQuery(
+    () => ({
+      queryKey: ["records-choices", query],
+      queryFn: async ({ signal }) =>
+        unwrap(await recordsChoices({ client: api.client, query, signal })),
+      // The previous choices stay up while the next ones load, so pills don't flicker.
+      placeholderData: keepPreviousData,
+      staleTime: 5 * 60_000,
+    }),
+    () => pageQueryClient(),
+  );
+  const choices = $derived(
+    loaded.data ?? {
+      criteria: [],
+      openings: [],
+      door_orientations: [],
+      patterns: [],
+      restrictions: [],
+      tags: [],
+      creators: [],
+    },
+  );
+  const pending = $derived(loaded.data === undefined);
 
   const nav = $derived(recordsRoute(filters.edition).at(url));
   // Changing what is listed starts again from the first page.
@@ -80,23 +120,30 @@
       .map((value) => ({ value, label: unknown ?? value })),
   ];
   const restrictionOptions = $derived(options(choices.restrictions, filters.restrictions));
+  const status = $derived(loaded.isError ? m.recordsFilterFailed() : m.recordsFilterLoading());
   const search = $derived({ label: m.recordsFilterSearch(), empty: m.recordsFilterNoChoices() });
 
   const door = $derived(filters.kind === "door");
   const creator = $derived(choices.creators.find(({ value }) => Number(value) === filters.creator));
   const doorTypes = $derived(
-    DOOR_TYPES.filter(
-      (type) => choices.door_orientations.includes(type) || type === filters.doorType,
-    ),
+    pending
+      ? DOOR_TYPES
+      : DOOR_TYPES.filter(
+          (type) => choices.door_orientations.includes(type) || type === filters.doorType,
+        ),
   );
+  // Until the choices arrive, show each pill that could apply, so the row rarely moves.
   const shown = $derived({
     opening: door,
     doorType: door && (doorTypes.length > 1 || filters.doorType !== null),
-    pattern: choices.patterns.length > 1 || filters.patterns.length > 0,
+    pattern: pending || choices.patterns.length > 1 || filters.patterns.length > 0,
     restrictions:
-      choices.restrictions.length > 0 || filters.unrestricted || filters.restrictions.length > 0,
-    creator: choices.creators.length > 1 || filters.creator !== null,
-    tags: choices.tags.length > 0 || filters.tags.length > 0,
+      pending ||
+      choices.restrictions.length > 0 ||
+      filters.unrestricted ||
+      filters.restrictions.length > 0,
+    creator: pending || choices.creators.length > 1 || filters.creator !== null,
+    tags: pending || choices.tags.length > 0 || filters.tags.length > 0,
   });
   const any = { value: "", label: m.recordsFilterAny() };
 </script>
@@ -110,6 +157,12 @@
     applyLabel={m.recordsFilterApply()}
     {children}
   />
+{/snippet}
+
+{#snippet pendingNote()}
+  {#if pending}
+    <Text size="sm" tone="muted">{status}</Text>
+  {/if}
 {/snippet}
 
 {#snippet doorTypeFields()}
@@ -148,6 +201,7 @@
     value={filters.patterns}
     {search}
   />
+  {@render pendingNote()}
 {/snippet}
 
 {#snippet restrictionFields()}
@@ -172,6 +226,7 @@
       {search}
     />
   {/if}
+  {@render pendingNote()}
 {/snippet}
 
 {#snippet creatorFields()}
@@ -187,12 +242,13 @@
       ...options(
         choices.creators,
         filters.creator === null ? [] : [String(filters.creator)],
-        m.recordsFilterUnknownCreator(),
+        pending ? m.recordsFilterPending() : m.recordsFilterUnknownCreator(),
       ),
     ]}
     value={filters.creator === null ? "" : String(filters.creator)}
     {search}
   />
+  {@render pendingNote()}
 {/snippet}
 
 {#snippet tagFields()}
@@ -205,21 +261,22 @@
     value={filters.tags}
     {search}
   />
+  {@render pendingNote()}
 {/snippet}
 
 <FilterBar
   name="records"
-  data={{ choices, openingError }}
+  data={{ query, openingError }}
   onswap={(next, data) => {
     url = next;
-    choices = data.choices;
+    query = data.query;
     openingError = data.openingError;
   }}
 >
   {#if shown.opening}
     <OpeningFilter
       opening={filters.opening}
-      choices={choices.openings}
+      choices={pending ? undefined : choices.openings}
       error={openingError}
       form={form(["opening"])}
       href={(opening) => go({ opening })}
@@ -275,7 +332,9 @@
       label={m.recordsFilterCreator()}
       value={filters.creator === null
         ? m.recordsFilterAny()
-        : (creator?.name ?? m.recordsFilterUnknownCreator())}
+        : pending
+          ? m.recordsFilterPending()
+          : (creator?.name ?? m.recordsFilterUnknownCreator())}
       active={filters.creator !== null}
       clearHref={go({ creator: null })}
       labels={{ clear: m.recordsFilterClear({ filter: m.recordsFilterCreator() }) }}

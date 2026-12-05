@@ -76,10 +76,9 @@ class PublicRecordQueryService:
         sort: RecordCategorySort = RecordCategorySort.CATALOGUE,
         filters: RecordListFilters = ALL_RECORDS,
         page_size: int = 20,
-        include_choices: bool = True,
         context: ActingContext,
-    ) -> tuple[Page[RecordCategorySummary], RecordCategoryChoices | None]:
-        """Return one page of categories in a version scope, and what the listing could be narrowed to.
+    ) -> tuple[Page[RecordCategorySummary], tuple[RecordCriterion, ...]]:
+        """Return one page of categories in a version scope, and the criteria the listing could show.
 
         `filters.version_scopes` is replaced by `version_scope`. Other filters apply to the
         records shown, so a criterion filter leaves the other criteria out of each category.
@@ -89,7 +88,7 @@ class PublicRecordQueryService:
             page = await uow.records.list_record_categories(
                 selector=selector, sort=sort, filters=filters, page_size=page_size
             )
-            choices = await uow.records.record_category_choices(filters=filters) if include_choices else None
+            criteria = await uow.records.record_criteria(filters=filters)
             door = any(records[0].standing.build_kind is BuildKind.DOOR for records in page.items)
             ranges = await _registered_ranges(uow) if door else ()
         holder_ids = tuple(
@@ -110,7 +109,17 @@ class PublicRecordQueryService:
             )
             for records in page.items
         )
-        return Page(items, page.total, page.next, page.prev), choices
+        return Page(items, page.total, page.next, page.prev), criteria
+
+    async def choices(
+        self, *, version_scope: RecordVersionShortcut, filters: RecordListFilters = ALL_RECORDS
+    ) -> RecordCategoryChoices:
+        """Return what a category or series listing in `version_scope` could be narrowed to.
+
+        Each choice list ignores its own filter, so picking one option keeps the others offered.
+        """
+        async with self._uow_factory() as uow:
+            return await uow.records.record_category_choices(filters=replace(filters, version_scopes=(version_scope,)))
 
     async def list_series(
         self,
@@ -122,17 +131,17 @@ class PublicRecordQueryService:
         filters: RecordListFilters = ALL_RECORDS,
         page_size: int = 10,
         context: ActingContext,
-    ) -> tuple[Page[RecordSeries], RecordCategoryChoices]:
-        """Return one page of series for one criterion, and what the listing could be narrowed to.
+    ) -> tuple[Page[RecordSeries], tuple[RecordCriterion, ...]]:
+        """Return one page of series for one criterion, and every criterion the listing could show.
 
-        `version_scope` and `criterion` replace those filters. Choices describe the listing as in `list_categories`.
+        `version_scope` and `criterion` replace those filters.
         """
         filters = replace(filters, version_scopes=(version_scope,), criteria=(criterion,))
         async with self._uow_factory() as uow:
             page = await uow.records.list_record_series(
                 selector=selector, sort=sort, filters=filters, page_size=page_size
             )
-            choices = await uow.records.record_category_choices(filters=filters)
+            criteria = await uow.records.record_criteria(filters=filters)
         holder_ids = tuple(
             dict.fromkeys(
                 build_id
@@ -145,7 +154,7 @@ class PublicRecordQueryService:
             mention.build_id: mention for mention in await self._builds.get_public_mentions(holder_ids, context=context)
         }
         items = tuple(RecordSeries.of(series_id, records, mentions) for series_id, records in page.items)
-        return Page(items, page.total, page.next, page.prev), choices
+        return Page(items, page.total, page.next, page.prev), criteria
 
     async def holder_changes(
         self,
