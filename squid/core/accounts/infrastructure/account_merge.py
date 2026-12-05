@@ -27,6 +27,8 @@ from squid.core.submissions.infrastructure.account_merge import merge_submission
 from squid.core.voting.infrastructure.account_merge import merge_voting
 
 IDENTITY_PROFILE_REFERENCES = (
+    AccountReference("collections", "owner_account_id"),
+    AccountReference("collection_entries", "creator_id"),
     AccountReference("minecraft_paper_installations", "owner_account_id"),
     AccountReference("minecraft_player_challenges", "approved_by_account_id"),
     AccountReference("minecraft_player_grants", "account_id"),

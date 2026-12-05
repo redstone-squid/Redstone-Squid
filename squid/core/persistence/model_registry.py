@@ -6,6 +6,7 @@ from squid.core.auth.models import sessions as auth_session_models
 from squid.core.builds import history_models as build_history_models
 from squid.core.builds import models as build_models
 from squid.core.cli_auth import models as cli_auth_models
+from squid.core.collections import models as collection_models
 from squid.core.diagnostics import models as diagnostic_models
 from squid.core.edits import models as edit_models
 from squid.core.events import models as event_models
@@ -42,6 +43,7 @@ __all__ = [
     "build_history_models",
     "build_models",
     "cli_auth_models",
+    "collection_models",
     "diagnostic_models",
     "edit_models",
     "event_models",

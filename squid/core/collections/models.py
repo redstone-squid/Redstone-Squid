@@ -1,0 +1,47 @@
+from uuid import UUID, uuid4
+
+from sqlalchemy import CheckConstraint, ForeignKey, Text, UniqueConstraint
+from sqlalchemy.orm import Mapped, mapped_column
+
+from squid.core.persistence.base import Base
+from squid.core.persistence.mixins import AuditTimestampsMixin
+
+
+class Collection(AuditTimestampsMixin, Base, kw_only=True):
+    """An account's ordered catalogue collection."""
+
+    __tablename__ = "collections"
+    __table_args__ = (CheckConstraint("length(btrim(title)) BETWEEN 1 AND 160", name="collections_title_length"),)
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default_factory=uuid4)
+    owner_account_id: Mapped[int] = mapped_column(ForeignKey("accounts.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(Text)
+    public: Mapped[bool] = mapped_column(default=False)
+    revision: Mapped[int] = mapped_column(default=1)
+
+
+class CollectionEntry(Base, kw_only=True):
+    """One position and note referring to a single catalogue object."""
+
+    __tablename__ = "collection_entries"
+    __table_args__ = (
+        CheckConstraint("num_nonnulls(build_id, record_id, creator_id, tag_id) = 1", name="collection_entries_target"),
+        UniqueConstraint(
+            "collection_id", "position", name="collection_entries_order", deferrable=True, initially="DEFERRED"
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default_factory=uuid4)
+    collection_id: Mapped[UUID] = mapped_column(ForeignKey("collections.id", ondelete="CASCADE"))
+    position: Mapped[int]
+    note: Mapped[str | None] = mapped_column(Text, default=None)
+    build_id: Mapped[int | None] = mapped_column(ForeignKey("builds.id", ondelete="CASCADE"), default=None, index=True)
+    record_id: Mapped[int | None] = mapped_column(
+        ForeignKey("record_timeline_titles.id", ondelete="CASCADE"), default=None, index=True
+    )
+    creator_id: Mapped[int | None] = mapped_column(
+        ForeignKey("accounts.id", ondelete="CASCADE"), default=None, index=True
+    )
+    tag_id: Mapped[int | None] = mapped_column(
+        ForeignKey("tag_definitions.id", ondelete="CASCADE"), default=None, index=True
+    )
