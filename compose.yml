@@ -56,6 +56,11 @@ services:
     environment:
       <<: *app-environment
       SQUID_RATE_LIMIT_REDIS_URL: ${SQUID_RATE_LIMIT_REDIS_URL:-redis://redis:6379/0}
+      # Each worker runs on about one core, so more connections only let more requests contend
+      # for it. A short wait turns overload into quick 503s instead of a growing queue.
+      SQUID_DATABASE_POOL_SIZE: 5
+      SQUID_DATABASE_POOL_MAX_OVERFLOW: 5
+      SQUID_DATABASE_POOL_TIMEOUT_SECONDS: 3
     ports:
       # SQUID_API_PORT is the app's own listen port, so it drives the container side; the
       # published side is separate because a taken host port must be movable on its own.

@@ -126,6 +126,12 @@ class DatabaseConfig(_FrozenModel):
 
     url: SecretStr
     listener_url: SecretStr | None = None
+    pool_size: int = Field(default=5, ge=1)
+    """Connections each process keeps open."""
+    pool_max_overflow: int = Field(default=10, ge=0)
+    """Extra connections a process may open under load; they close again when returned."""
+    pool_timeout_seconds: float = Field(default=30, gt=0)
+    """How long work waits for a free connection before failing with `DatabaseUnavailableError`."""
 
     _empty_listener_url = field_validator("listener_url", mode="before")(_empty_to_none)
     _validate_url = field_validator("url", "listener_url")(_validate_postgres_url)

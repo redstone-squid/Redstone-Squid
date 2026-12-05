@@ -29,7 +29,13 @@ class DatabaseEngine:
             debug: Whether to log SQL statements.
         """
         base = make_url(config.url.get_secret_value())
-        self.async_engine: AsyncEngine = create_async_engine(base.set(drivername="postgresql+asyncpg"), echo=debug)
+        self.async_engine: AsyncEngine = create_async_engine(
+            base.set(drivername="postgresql+asyncpg"),
+            echo=debug,
+            pool_size=config.pool_size,
+            max_overflow=config.pool_max_overflow,
+            pool_timeout=config.pool_timeout_seconds,
+        )
         self.async_session: async_sessionmaker[AsyncSession] = async_sessionmaker(
             self.async_engine, expire_on_commit=False
         )
