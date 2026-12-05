@@ -185,7 +185,7 @@ export default tseslint.config(
     files: ["**/*.svelte"],
     languageOptions: {
       globals: globals.browser,
-      parserOptions: { parser: tseslint.parser, extraFileExtensions: [".svelte"] },
+      parserOptions: { parser: tseslint.parser },
     },
     plugins: { "@typescript-eslint": tseslint.plugin },
     rules: {
@@ -210,7 +210,12 @@ export default tseslint.config(
   {
     files: typedFiles,
     languageOptions: {
-      parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
+      // Changing extensions between files makes the TypeScript service reload the project.
+      parserOptions: {
+        projectService: true,
+        tsconfigRootDir: import.meta.dirname,
+        extraFileExtensions: [".svelte"],
+      },
     },
     rules: {
       "@typescript-eslint/consistent-type-definitions": ["error", "type"],
