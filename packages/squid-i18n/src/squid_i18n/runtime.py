@@ -20,6 +20,9 @@ from squid_i18n.expressions import DateTimeExpression, NumberExpression
 
 logger = logging.getLogger(__name__)
 
+# Keys whose translation failed, so a broken message on a busy page is reported once per process.
+_failed_translations: set[tuple[str, str]] = set()
+
 
 class _Binding(str):
     """An interpolation string: selectors see its original value, output escapes it."""
@@ -158,19 +161,22 @@ def render_message(message: text._Translation, localization: text.Localization) 
             if candidate == "en" and key not in compiled.message_functions:
                 compiled = compile_catalog(candidate, (*resources, declaration.source))
             function = compiled.message_functions.get(key)
-            if function is not None:
-                errors: list[Exception] = []
-                output = function(_arguments(message, localization), errors)
-                if not errors:
-                    parts = output.parts if isinstance(output, _SafeText) else (str(output),)
-                    if not message.markdown:
-                        nodes = tuple(tree.literal(part) if isinstance(part, str) else part for part in parts)
-                    else:
-                        nodes = tree.parse(parts)
-                    return text._Document(nodes)
+            if function is None:
+                # Catalogs translate a subset of the source; the rest is expected to read in English.
+                continue
+            errors: list[Exception] = []
+            output = function(_arguments(message, localization), errors)
+            if not errors:
+                parts = output.parts if isinstance(output, _SafeText) else (str(output),)
+                if not message.markdown:
+                    nodes = tuple(tree.literal(part) if isinstance(part, str) else part for part in parts)
+                else:
+                    nodes = tree.parse(parts)
+                return text._Document(nodes)
         except CatalogError, TypeError, ValueError, ArithmeticError:
             pass
-        if candidate != "en":
-            logger.warning("Fluent fallback for %s in %s", key, candidate)
+        if candidate != "en" and (key, candidate) not in _failed_translations:
+            _failed_translations.add((key, candidate))
+            logger.warning("Fluent translation of %s in %s failed; falling back to English", key, candidate)
     msg = f"Cannot resolve source Fluent message {key}"
     raise ResolutionError(msg)

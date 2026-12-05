@@ -139,12 +139,21 @@ def test_dates_are_explicit_and_aware() -> None:
     assert source_text(tr(t"instant = {instant}")) == instant.isoformat()
 
 
-def test_bad_translation_falls_back_without_logging_values(caplog: pytest.LogCaptureFixture) -> None:
+def test_bad_translation_is_reported_once_without_logging_values(caplog: pytest.LogCaptureFixture) -> None:
     name = "private-name"
-    message = tr(t"hello = Hello {name}")
-    locale = Localization("zh-CN", ("hello = { NUMBER($name) }\n",))
+    message = tr(t"broken-greeting = Hello {name}")
+    locale = Localization("zh-CN", ("broken-greeting = { NUMBER($name) }\n",))
     assert resolve_text(message, locale).content == "Hello private-name"
-    assert "private-name" not in caplog.text
+    assert resolve_text(message, locale).content == "Hello private-name"
+    assert [record.getMessage() for record in caplog.records] == [
+        "Fluent translation of broken-greeting in zh-CN failed; falling back to English"
+    ]
+
+
+def test_untranslated_message_reads_in_english_without_a_warning(caplog: pytest.LogCaptureFixture) -> None:
+    message = tr(t"untranslated-greeting = Hello")
+    assert resolve_text(message, Localization("zh-CN", ("other = 其他\n",))).content == "Hello"
+    assert caplog.records == []
 
 
 def test_datetime_constructor_does_not_become_a_discord_timestamp() -> None:
