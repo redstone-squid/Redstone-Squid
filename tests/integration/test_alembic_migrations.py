@@ -3818,3 +3818,43 @@ def test_record_category_keys_become_rows(migration_database_url: str, monkeypat
         assert restored == document
     finally:
         engine.dispose()
+
+
+def test_current_standings_copy_their_title_category(
+    migration_database_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Fill each current row's category and criterion from its title."""
+    monkeypatch.setenv("SQUID_DATABASE_URL", migration_database_url)
+    config = Config(toml_file="pyproject.toml")
+    command.upgrade(config, "b5c71e9a3d20")
+    engine = create_engine(migration_database_url)
+    try:
+        with engine.begin() as connection:
+            connection.execute(
+                text("""
+                INSERT INTO record_categories (
+                    id, build_kind, edition, orientation, type_ids, type_names, restriction_ids, restriction_values
+                ) VALUES (7, 'extender', 'Java', 'Horizontal', '{}', '{}', '{}', '[]')
+                """)
+            )
+            connection.execute(
+                text("""
+                INSERT INTO record_timeline_titles (id, build_kind, edition, category_id, base_title, fingerprint)
+                VALUES (1, 'extender', 'Java', 7, 'fastest', '')
+                """)
+            )
+            connection.execute(
+                text("INSERT INTO record_timeline_outcomes (id, digest, payload) VALUES (1, '\\x01', '{}')")
+            )
+            connection.execute(text("INSERT INTO record_timeline_current (title_id, outcome_id) VALUES (1, 1)"))
+
+        command.upgrade(config, "c3e8f1a2b4d6")
+        with engine.connect() as connection:
+            row = connection.execute(text("SELECT category_id, criterion FROM record_timeline_current")).one()
+        assert tuple(row) == (7, "fastest")
+
+        command.downgrade(config, "b5c71e9a3d20")
+        with engine.connect() as connection:
+            assert connection.execute(text("SELECT count(*) FROM record_timeline_current")).scalar_one() == 1
+    finally:
+        engine.dispose()

@@ -100,6 +100,7 @@ from squid.core.records.domain.models import RELEASE_KEY, RecomputeTarget, Recor
 from squid.core.records.infrastructure.categories import category_ids
 from squid.core.records.infrastructure.doors.region_publications import PostgresDoorRecordRegions
 from squid.core.records.infrastructure.release_timelines import (
+    current_rows,
     describe_standings,
     release_ids,
     release_runs,
@@ -707,7 +708,7 @@ class PostgresRecordRepository:
 
     async def count_published_records(self, *, filters: RecordListFilters = ALL_RECORDS) -> int:
         """Count current standings."""
-        listing = (await self._standings(filters)).subquery()
+        listing = (await self._current(filters)).subquery()
         return await self._session().scalar(select(func.count()).select_from(listing)) or 0
 
     async def list_record_categories(
@@ -721,7 +722,7 @@ class PostgresRecordRepository:
         """List one offset-addressed page of categories, each as its current standings in criterion order."""
         session = self._session()
         key = RecordCategory.id
-        listing = (await self._standings(filters)).with_only_columns(key).group_by(key)
+        listing = (await self._current(filters)).with_only_columns(key).group_by(key)
         order = RecordCategory.catalogue_order
         if sort is RecordCategorySort.RECENTLY_CHANGED:
             order = func.max(_changed_at()).desc().nulls_last()
@@ -758,7 +759,7 @@ class PostgresRecordRepository:
         session = self._session()
         category = RecordCategory
         categories = (
-            (await self._standings(filters))
+            (await self._current(filters))
             .with_only_columns(
                 category.id.label("category_id"),
                 category.catalogue_order,
@@ -817,7 +818,7 @@ class PostgresRecordRepository:
         """Load the current standings in `category_ids` that match `filters`, in criterion order."""
         session = self._session()
         listing = (await self._standings(replace(filters, door_opening=ANY_DOOR_OPENING))).where(
-            TimelineTitle.category_id.in_(category_ids)
+            TimelineCurrent.category_id.in_(category_ids)
         )
         standings = await describe_standings(session, (await session.execute(listing)).tuples().all())
         definitions = await title_definitions(session, [standing.title_id for standing in standings])
@@ -843,7 +844,7 @@ class PostgresRecordRepository:
         broad = replace(filters, criteria=(), door_opening=ANY_DOOR_OPENING, door_orientations=())
         category = RecordCategory
         dimensions = (
-            TimelineTitle.base_title,
+            TimelineCurrent.criterion,
             category.orientation,
             category.door_width,
             category.door_height,
@@ -854,7 +855,7 @@ class PostgresRecordRepository:
         criteria: set[str] = set()
         orientations: set[str] = set()
         for criterion, door_type, w, h, d, frequency in await session.execute(
-            (await self._standings(broad)).with_only_columns(*dimensions, func.count()).group_by(*dimensions)
+            (await self._current(broad)).with_only_columns(*dimensions, func.count()).group_by(*dimensions)
         ):
             known = w is not None and h is not None and d is not None
             flippable = door_type in FLIPPABLE_ORIENTATIONS
@@ -888,7 +889,7 @@ class PostgresRecordRepository:
 
     async def _creator_options(self, filters: RecordListFilters) -> tuple[RecordFilterOption, ...]:
         """The creator names credited on the current holders matching `filters`."""
-        outcomes = (await self._standings(filters)).with_only_columns(TimelineCurrent.outcome_id).distinct().subquery()
+        outcomes = (await self._current(filters)).with_only_columns(TimelineCurrent.outcome_id).distinct().subquery()
         creators = (
             select(CreatorAlias.id, CreatorAlias.name)
             .select_from(outcomes)
@@ -915,7 +916,7 @@ class PostgresRecordRepository:
         if restriction_filters != pattern_filters:
             found = await self._category_tags(restriction_filters)
         _, restrictions, door_restrictions = found
-        outcomes = (await self._standings(filters)).with_only_columns(TimelineCurrent.outcome_id).distinct().subquery()
+        outcomes = (await self._current(filters)).with_only_columns(TimelineCurrent.outcome_id).distinct().subquery()
         showcase = set(
             await session.scalars(
                 select(TagAssignment.tag_id)
@@ -953,7 +954,7 @@ class PostgresRecordRepository:
         types: set[int] = set()
         restrictions: set[int] = set()
         door_restrictions: set[int] = set()
-        rows = (await self._standings(filters)).with_only_columns(
+        rows = (await self._current(filters)).with_only_columns(
             RecordCategory.build_kind, RecordCategory.type_ids, RecordCategory.restriction_ids
         )
         for kind, type_ids, restriction_ids in await self._session().execute(rows.distinct()):
@@ -1058,15 +1059,19 @@ class PostgresRecordRepository:
         """Select the current standings in the filters' scope that match them."""
         return await self._filtered(standing_rows(await self._scope(filters)), filters)
 
+    async def _current(self, filters: RecordListFilters) -> Select[int, Version | None]:
+        """Select the current rows in the filters' scope that match them, without titles or outcomes."""
+        return await self._filtered(current_rows(await self._scope(filters)), filters)
+
     async def _filtered[S: Select[*tuple[Any, ...]]](self, statement: S, filters: RecordListFilters) -> S:
-        """Apply list filters other than the scope to a statement over `standing_rows`."""
-        title, category = TimelineTitle, RecordCategory
+        """Apply list filters other than the scope to a statement over `current_rows`."""
+        current, category = TimelineCurrent, RecordCategory
         if filters.edition is not None:
-            statement = statement.where(title.edition == filters.edition)
+            statement = statement.where(category.edition == filters.edition)
         for build_kind in filters.build_kinds:
-            statement = statement.where(title.build_kind == build_kind)
+            statement = statement.where(category.build_kind == build_kind)
         if filters.criteria:
-            statement = statement.where(title.base_title.in_(filters.criteria))
+            statement = statement.where(current.criterion.in_(filters.criteria))
         statement = statement.where(
             *door_opening_conditions(
                 filters.door_opening,
@@ -1077,7 +1082,15 @@ class PostgresRecordRepository:
             )
         )
         for status in filters.statuses:
-            has_gaps = func.coalesce(func.jsonb_array_length(TimelineOutcome.payload["gaps"]), 0) > 0
+            has_gaps = (
+                select(TimelineOutcome.id)
+                .where(
+                    TimelineOutcome.id == current.outcome_id,
+                    func.coalesce(func.jsonb_array_length(TimelineOutcome.payload["gaps"]), 0) > 0,
+                )
+                .correlate(current)
+                .exists()
+            )
             statement = statement.where(has_gaps if status is RecordStatus.UNRESOLVED else not_(has_gaps))
         kinds = await self._tag_kinds(filters.tag_ids, filters.tag_slugs)
         if kinds is None:
@@ -1106,7 +1119,7 @@ class PostgresRecordRepository:
                     .exists()
                 )
                 matches = or_(
-                    matches, and_(title.build_kind == BuildKind.DOOR, generic_expansion, has_expansion_subtype)
+                    matches, and_(category.build_kind == BuildKind.DOOR, generic_expansion, has_expansion_subtype)
                 )
             statement = statement.where(matches)
         if filters.any_pattern_slugs:
@@ -1122,11 +1135,11 @@ class PostgresRecordRepository:
                 select(TimelineOutcomeBuild.build_id)
                 .join(BuildCredit, BuildCredit.build_id == TimelineOutcomeBuild.build_id)
                 .where(
-                    TimelineOutcomeBuild.outcome_id == TimelineCurrent.outcome_id,
+                    TimelineOutcomeBuild.outcome_id == current.outcome_id,
                     ~TimelineOutcomeBuild.tied,
                     BuildCredit.alias_id == creator_name_id,
                 )
-                .correlate(TimelineCurrent)
+                .correlate(current)
                 .exists()
             )
         if filters.door_orientations:
@@ -1458,11 +1471,11 @@ def _holder_has_tag(tag_id: int) -> ColumnElement[bool]:
 
 
 def _changed_at() -> ScalarSelect[Instant]:
-    """When Squid last published a change to the correlated title."""
+    """When Squid last published a change to the correlated current row's title."""
     return (
         select(func.max(TimelinePublication.published_at))
-        .where(TimelinePublication.title_id == TimelineTitle.id)
-        .correlate(TimelineTitle)
+        .where(TimelinePublication.title_id == TimelineCurrent.title_id)
+        .correlate(TimelineCurrent)
         .scalar_subquery()
     )
 

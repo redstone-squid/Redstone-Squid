@@ -5491,6 +5491,8 @@ CREATE TABLE public.record_timeline_current (
     title_id bigint NOT NULL,
     outcome_id bigint NOT NULL,
     releases int4multirange,
+    category_id bigint NOT NULL,
+    criterion text NOT NULL,
     CONSTRAINT record_timeline_current_releases CHECK ((NOT isempty(releases)))
 );
 
@@ -10404,6 +10406,13 @@ CREATE UNIQUE INDEX record_timeline_current_all_time_key ON public.record_timeli
 
 
 --
+-- Name: record_timeline_current_category_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX record_timeline_current_category_idx ON public.record_timeline_current USING btree (category_id);
+
+
+--
 -- Name: record_timeline_current_outcome_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -12645,6 +12654,14 @@ ALTER TABLE ONLY public.record_drift
 
 ALTER TABLE ONLY public.record_recompute_queue
     ADD CONSTRAINT record_recompute_queue_title_id_fkey FOREIGN KEY (title_id) REFERENCES public.record_timeline_titles(id) ON DELETE CASCADE;
+
+
+--
+-- Name: record_timeline_current record_timeline_current_category_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.record_timeline_current
+    ADD CONSTRAINT record_timeline_current_category_id_fkey FOREIGN KEY (category_id) REFERENCES public.record_categories(id) ON DELETE RESTRICT;
 
 
 --

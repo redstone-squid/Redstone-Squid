@@ -244,6 +244,7 @@ class TimelineCurrent(Base, kw_only=True):
     __tablename__ = "record_timeline_current"
     __table_args__ = (
         Index("record_timeline_current_outcome_idx", "outcome_id"),
+        Index("record_timeline_current_category_idx", "category_id"),
         ExcludeConstraint(("title_id", "="), ("releases", "&&"), name="record_timeline_current_no_overlap"),
         Index(
             "record_timeline_current_all_time_key",
@@ -256,6 +257,9 @@ class TimelineCurrent(Base, kw_only=True):
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True, init=False)
     title_id: Mapped[int] = mapped_column(ForeignKey("record_timeline_titles.id", ondelete="CASCADE"))
+    # These repeat the title's, so listings filter current rows without joining every title.
+    category_id: Mapped[int] = mapped_column(ForeignKey("record_categories.id", ondelete="RESTRICT"))
+    criterion: Mapped[str] = mapped_column(Text)
     outcome_id: Mapped[int] = mapped_column(ForeignKey("record_timeline_outcomes.id"))
     releases: Mapped[list[Range[int]] | None] = mapped_column(INT4MULTIRANGE)
 

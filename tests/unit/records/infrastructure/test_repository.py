@@ -84,6 +84,6 @@ async def test_list_filters_are_applied_to_both_rows_and_count() -> None:
     for statement in (session.execute.call_args.args[0], session.scalar.call_args.args[0]):
         sql = str(statement.compile(dialect=postgresql.dialect(), compile_kwargs={"literal_binds": True}))
         assert "versions.id IN (3)" in sql
-        assert "record_timeline_titles.build_kind = 'door'" in sql
+        assert "record_categories.build_kind = 'door'" in sql
         assert "jsonb_array_length" in sql
         assert "17 = ANY (record_categories.type_ids) OR 17 = ANY (record_categories.restriction_ids)" in sql

@@ -245,7 +245,7 @@ async def replace_release_timelines(
                 "releases": MultiRange(ranges) if ranges is not None else None,
             }
             if period.current:
-                current.append(values)
+                current.append({**values, "category_id": title.category_id, "criterion": title.base_title})
                 current_by_title[title.id].add((outcome_id, ranges))
             else:
                 history.append({**values, "held_during": Range(period.held_from, period.held_until)})
@@ -861,33 +861,41 @@ def release_ids(releases: Sequence[Range[int]]) -> Iterator[int]:
         yield from range(run.lower, run.upper)
 
 
-def standing_rows(scope: frozenset[int] | None) -> Select[TimelineTitle, dict[str, object], Version | None]:
-    """Select every title's current outcome in a scope, with the release it is read at.
+def current_rows(scope: frozenset[int] | None) -> Select[int, Version | None]:
+    """Select every current outcome in a scope, with its category and the release it is read at.
 
     `scope` is None for all-time, otherwise the releases to read; a title is read at the
-    one in its edition. The rows join each title's `RecordCategory` for filtering. Callers filter
-    and order the rows, then pass them to `describe_standings`.
+    one in its edition. Listings filter and group these rows without joining titles.
     """
     current = TimelineCurrent
     statement = (
-        select(TimelineTitle, TimelineOutcome.payload, Version)
+        select(current.title_id, Version)
         .select_from(current)
-        .join(TimelineTitle, TimelineTitle.id == current.title_id)
-        .join(RecordCategory, RecordCategory.id == TimelineTitle.category_id)
-        .join(TimelineOutcome, TimelineOutcome.id == current.outcome_id)
+        .join(RecordCategory, RecordCategory.id == current.category_id)
     )
     if scope is None:
-        all_time = statement.outerjoin(Version, false()).where(current.releases.is_(None))
-        return type_cast(Select[TimelineTitle, dict[str, object], Version | None], all_time)
-    releases = statement.join(
-        Version,
-        and_(
-            Version.id.in_(scope),
-            Version.edition == TimelineTitle.edition,
-            current.releases.contains(cast(Version.id, Integer)),
-        ),
+        statement = statement.outerjoin(Version, false()).where(current.releases.is_(None))
+    else:
+        statement = statement.join(
+            Version,
+            and_(
+                Version.id.in_(scope),
+                Version.edition == RecordCategory.edition,
+                current.releases.contains(cast(Version.id, Integer)),
+            ),
+        )
+    return type_cast(Select[int, Version | None], statement)
+
+
+def standing_rows(scope: frozenset[int] | None) -> Select[TimelineTitle, dict[str, object], Version | None]:
+    """Select `current_rows` with each title and outcome, for `describe_standings`."""
+    statement = (
+        current_rows(scope)
+        .join(TimelineTitle, TimelineTitle.id == TimelineCurrent.title_id)
+        .join(TimelineOutcome, TimelineOutcome.id == TimelineCurrent.outcome_id)
+        .with_only_columns(TimelineTitle, TimelineOutcome.payload, Version)
     )
-    return type_cast(Select[TimelineTitle, dict[str, object], Version | None], releases)
+    return type_cast(Select[TimelineTitle, dict[str, object], Version | None], statement)
 
 
 async def describe_standings(
