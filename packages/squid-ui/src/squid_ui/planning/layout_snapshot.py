@@ -6,8 +6,9 @@ from hashlib import sha256
 from types import MappingProxyType
 from typing import Any, Literal
 
+from squid_ui.authoring.adaptations import OptionalContent
 from squid_ui.authoring.presentations import Alternatives, Omission, SemanticRef
-from squid_ui.authoring.semantic import ComponentPlacement, Contextual, FallbackContent, List, OptionalContent
+from squid_ui.authoring.semantic import ComponentPlacement, Contextual, FallbackContent, List
 from squid_ui.content.text import NEUTRAL, Localization
 from squid_ui.layout import (
     DocumentScope,

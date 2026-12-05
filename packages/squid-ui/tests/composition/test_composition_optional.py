@@ -9,7 +9,7 @@ import squid_ui as sl
 import squid_ui.ext.html
 import squid_ui.ext.slack
 from squid_ui import scene
-from squid_ui.authoring.semantic import Importance
+from squid_ui.authoring.adaptations import Importance
 from squid_ui.ext.discord.limits import ClassicLimits, V2Limits
 from squid_ui.ext.discord.planning.discord import classic_target, components_v2_target
 from squid_ui.ext.discord.target_types import DiscordAdapter
@@ -43,7 +43,7 @@ async def untouched(event: sl.PressEvent) -> None:
 
 @pytest.mark.parametrize("target", TARGETS, ids=lambda target: target.id)
 def test_optional_content_is_retained_when_it_fits(target: Target[Any, Any, Any, Any]) -> None:
-    result = plan(sl.optional(sl.paragraph("Optional body", key="body")), target=target, strict=True)
+    result = plan(sl.paragraph("Optional body", key="body").optional(), target=target, strict=True)
     assert result.certificate is CertificateScope.FAMILY
     assert "Optional body" in scene.Codec.dumps(result.scene)
     assert not any(event.code == "composition.effect" for event in result.report.events)
@@ -53,13 +53,11 @@ def test_optional_content_is_retained_when_it_fits(target: Target[Any, Any, Any,
 def test_explicit_omission_reports_sources_and_removes_bindings(target: Target[Any, Any, Any, Any]) -> None:
     node = sl.stack(
         sl.paragraph("Required", key="required"),
-        sl.optional(
-            sl.stack(
-                sl.paragraph("Optional body", key="body"),
-                sl.actions(sl.action("Optional action", untouched, key="action"), key="actions", overflow="menu"),
-                key="extra",
-            )
-        ),
+        sl.stack(
+            sl.paragraph("Optional body", key="body"),
+            sl.actions(sl.action("Optional action", untouched, key="action"), key="actions", overflow="menu"),
+            key="extra",
+        ).optional(),
         key="root",
     )
     options = CompositionOptions(automatic=True, selections={OccurrenceId(("root", "root", "@1")): "omit"})
@@ -76,7 +74,7 @@ def test_explicit_omission_reports_sources_and_removes_bindings(target: Target[A
 
 @pytest.mark.parametrize("target", SMALL_TARGETS, ids=lambda target: target.id)
 def test_pressure_omits_only_optional_content(target: Target[Any, Any, Any, Any]) -> None:
-    node = sl.stack(sl.paragraph("Keep", key="required"), sl.optional(sl.paragraph("Drop", key="extra")))
+    node = sl.stack(sl.paragraph("Keep", key="required"), sl.paragraph("Drop", key="extra").optional())
     result = plan(node, target=target)
     assert "Keep" in scene.Codec.dumps(result.scene)
     assert "Drop" not in scene.Codec.dumps(result.scene)
@@ -89,8 +87,8 @@ def test_pressure_omits_only_optional_content(target: Target[Any, Any, Any, Any]
 @pytest.mark.parametrize("reverse", [False, True])
 def test_importance_preserves_the_more_important_sibling(target: Target[Any, Any, Any, Any], reverse: bool) -> None:
     siblings = [
-        sl.optional(sl.paragraph("High", key="high"), importance=Importance.HIGH),
-        sl.optional(sl.paragraph("Low", key="low"), importance=Importance.LOW),
+        sl.paragraph("High", key="high").optional(importance=Importance.HIGH),
+        sl.paragraph("Low", key="low").optional(importance=Importance.LOW),
     ]
     result = plan(sl.stack(*(reversed(siblings) if reverse else siblings)), target=target)
     assert "High" in scene.Codec.dumps(result.scene)
@@ -101,7 +99,7 @@ def test_lossless_pagination_precedes_omission() -> None:
     node = sl.paginated(
         sl.paragraph("Keep", key="required"),
         sl.paragraph("Also", key="also"),
-        sl.optional(sl.paragraph("Extra", key="extra")),
+        sl.paragraph("Extra", key="extra").optional(),
         key="r",
         title="R",
     )

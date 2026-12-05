@@ -52,7 +52,7 @@ def test_the_single_message_error_is_raised_when_no_spread_is_allowed_or_possibl
 def test_no_cut_follows_a_child_kept_with_its_successor() -> None:
     first, second, third, *rest = parts(6)
 
-    spread = plan_spread((first, second, sl.keep_with_next(third), *rest), REQUEST, max_messages=3)
+    spread = plan_spread((first, second, third.keep_with_next(), *rest), REQUEST, max_messages=3)
 
     assert spread.anchors != ("p3",)
     assert components(spread) in ([4, 2], [2, 4])
@@ -132,7 +132,7 @@ def test_a_fixed_group_too_big_for_one_message_continues_without_paging() -> Non
 
 
 def test_spreading_is_preferred_to_shortening_text() -> None:
-    nodes = (sl.truncate(sl.paragraph("y" * 90, key="long")), sl.paragraph("z" * 30, key="short"))
+    nodes = (sl.paragraph("y" * 90, key="long").truncate(), sl.paragraph("z" * 30, key="short"))
 
     spread = plan_spread(nodes, TEXT, max_messages=2)
     single = plan_spread(nodes, TEXT, max_messages=1)
@@ -146,7 +146,7 @@ def test_a_fixed_group_that_cannot_fit_fails_unless_it_may_shorten_or_split() ->
     with pytest.raises(UnsolvableLayoutError):
         plan_spread(items(8), TEXT, max_messages=1)
 
-    shortened = plan_spread(sl.truncate(items(8)), TEXT, max_messages=1).messages[0]
+    shortened = plan_spread(items(8).truncate(), TEXT, max_messages=1).messages[0]
     split = plan_spread(items(8, split_footer=lambda part, parts: f"{part}/{parts}"), TEXT, max_messages=1)
 
     assert shortened.effects

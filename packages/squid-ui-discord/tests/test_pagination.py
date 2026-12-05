@@ -11,7 +11,7 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 import squid_ui as sl
-from squid_ui import Component, field, fields, paragraph, section, truncate
+from squid_ui import Component, field, fields, paragraph, section
 from squid_ui.authoring.semantic import Item, Items, Paragraph
 from squid_ui.ext.discord import DISCORD_V2_DPY27, Everyone, MessageRoot, conform
 from squid_ui.ext.discord import V2_LIMITS as LIMITS
@@ -399,7 +399,7 @@ def test_paginated_code_skips_cuts_that_cannot_fit() -> None:
     )
 )
 def test_paginated_documents_fit_on_every_page(body):
-    card_node = section(truncate(paragraph("intro")), fields(field("k", "v")), title=sl.heading("Title"))
+    card_node = section(paragraph("intro").truncate(), fields(field("k", "v")), title=sl.heading("Title"))
     result = plan(
         sl.stack(card_node, Code(body, overflow=Paginate())),
         target=components_v2_target(AdapterProfile(DiscordAdapter, "pagination-tests", "1")),

@@ -29,9 +29,9 @@ assert_type(classic_only, Stack[ClassicTarget])
 # --- and the meet survives nesting, wrappers, and plain strings ---------------------------
 
 assert_type(sl.stack(sl.stack(sl.stack(Panel[object](())), "text"), None), Stack[ComponentsV2Target])
-assert_type(sl.truncate(sl.stack(Panel[object](()))), sl.semantic.Truncated[ComponentsV2Target])
-assert_type(sl.stack(Panel[object](())).truncate(), sl.semantic.Truncated[ComponentsV2Target])
-assert_type(sl.stack(Panel[object](())).truncate().budget(min=1, prefer=2), sl.semantic.Budgeted[ComponentsV2Target])
+assert_type(sl.stack(Panel[object](())).truncate(), sl.adaptations.Truncated[ComponentsV2Target])
+assert_type(sl.stack(Panel[object](())).truncate(), sl.adaptations.Truncated[ComponentsV2Target])
+assert_type(sl.stack(Panel[object](())).truncate().budget(min=1, prefer=2), sl.adaptations.Budgeted[ComponentsV2Target])
 assert_type(sl.section(sl.aside(Panel[object](())), title=sl.heading("h")), sl.semantic.Section[ComponentsV2Target])
 
 # --- which makes the mismatch a type error where the author wrote it ----------------------

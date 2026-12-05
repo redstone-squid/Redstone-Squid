@@ -46,14 +46,10 @@ class Screen(sl.Component):
     def render(self) -> sl.LayoutNode:
         if not self.included:
             return sl.paragraph("closed")
-        return sl.presentations.paginate_text(
-            sl.stack(
-                sl.unbreakable(self.editor.keyed("left")),
-                sl.unbreakable(self.editor.keyed("right")),
-            ),
-            key="body",
-            chars=50,
-        )
+        return sl.stack(
+            self.editor.keyed("left").unbreakable(),
+            self.editor.keyed("right").unbreakable(),
+        ).paged(key="body", chars=50)
 
 
 def test_shared_instance_visibility_changes_on_a_page_turn_without_unmounting() -> None:

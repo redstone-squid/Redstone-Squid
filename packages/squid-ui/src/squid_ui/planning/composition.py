@@ -12,9 +12,10 @@ from itertools import pairwise
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, Protocol
 
+from squid_ui.authoring.adaptations import Budgeted
 from squid_ui.authoring.document import Document
 from squid_ui.authoring.presentations import AtomicNode, Budget, FidelityEffect, Omission, SemanticRef, Shortening
-from squid_ui.authoring.semantic import Budgeted, ComponentPlacement, Contextual
+from squid_ui.authoring.semantic import ComponentPlacement, Contextual
 from squid_ui.chrome import DEFAULT_CHROME, Chrome
 from squid_ui.content.assets import Asset
 from squid_ui.content.text import NEUTRAL, Localization

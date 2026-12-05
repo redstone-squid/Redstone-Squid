@@ -131,7 +131,7 @@ class TestCardFieldLadders:
     def test_url_field_degrades_meaningfully(self):
         urls = [f"https://example.invalid/video-{index}" for index in range(150)]
         node = sl.section(
-            sl.truncate(sl.paragraph("d" * 3500)),
+            sl.paragraph("d" * 3500).truncate(),
             sl.section(
                 sl.fields(
                     sl.field(

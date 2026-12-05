@@ -9,9 +9,7 @@ from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import ClassVar, Literal
 
-from squid_ui.authoring.semantic import Wrapper
-from squid_ui.authoring.semantic import character_budget as character_budget
-from squid_ui.authoring.semantic import paginate_text as paginate_text
+from squid_ui.authoring.adaptations import Adaptable, Wrapper
 from squid_ui.content.text import Text, TextLike
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.planning.resources import Axis
@@ -158,7 +156,7 @@ class Alternative[RenderTargetT = RenderTarget, ContextT = object]:
 
 
 @dataclass(frozen=True, slots=True)
-class Alternatives[RenderTargetT = RenderTarget, ContextT = object](Renderable[RenderTargetT, ContextT]):
+class Alternatives[RenderTargetT = RenderTarget, ContextT = object](Adaptable[RenderTargetT, ContextT]):
     """Presentations of a semantic reference that is not itself additional output."""
 
     # Selectors see the group as one leaf: every choice restates `content`.

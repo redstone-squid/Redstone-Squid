@@ -3,7 +3,8 @@
 from dataclasses import dataclass, replace
 from enum import StrEnum
 
-from squid_ui.authoring.semantic import List, Truncated, truncate
+from squid_ui.authoring.adaptations import Truncated
+from squid_ui.authoring.semantic import List
 from squid_ui.chrome import Chrome
 from squid_ui.content.text import TextLike
 from squid_ui.planning.pagination.navigation import NavigationState, NavigationUnit
@@ -39,7 +40,7 @@ class PageOverflow(StrEnum):
     def listing(self, items: List, *, fetch_size: int, chrome: Chrome) -> List | Truncated:
         """Keep one batch's items together as one page, with this fallback."""
         if self is PageOverflow.SHORTEN:
-            return truncate(replace(items, group_size=fetch_size))
+            return replace(items, group_size=fetch_size).truncate()
         return replace(items, group_size=fetch_size, split_footer=chrome.split_page_footer)
 
 

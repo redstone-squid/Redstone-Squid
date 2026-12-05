@@ -148,7 +148,7 @@ def test_unknown_nodes_are_not_inferred_from_attributes() -> None:
 
 
 def test_layout_constraints_survive_semantic_indexing() -> None:
-    content = sl.unbreakable(sl.paragraph("Keep together", key="body"))
+    content = sl.paragraph("Keep together", key="body").unbreakable()
     graph = semantic_graph(content)
     assert graph.units[ref("@0")].value is content
     assert graph.units[ref("@0", "body")].parent == ref("@0")

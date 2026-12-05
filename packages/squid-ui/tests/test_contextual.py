@@ -218,14 +218,10 @@ def test_context_references_are_scoped_to_the_producing_component_placement() ->
 
 def test_an_unfittable_unselected_fragment_does_not_block_the_current_view() -> None:
     document = sl.stack(
-        sl.presentations.paginate_text(
-            sl.stack(
-                sl.unbreakable(sl.paragraph("a" * 40)),
-                sl.unbreakable(sl.paragraph("b" * 80)),
-            ),
-            key="body",
-            chars=50,
-        ),
+        sl.stack(
+            sl.paragraph("a" * 40).unbreakable(),
+            sl.paragraph("b" * 80).unbreakable(),
+        ).paged(key="body", chars=50),
         sl.context(lambda _ctx: sl.paragraph("ready"), key="status"),
     )
     result = plan(document, target=html.target())
@@ -290,16 +286,12 @@ def test_generated_footer_changes_real_page_allocation_before_certification() ->
         observed.append(count)
         return sl.paragraph("f" * (10 * count))
 
-    document = sl.presentations.character_budget(
-        sl.paginated(
-            sl.bullets(*(sl.bullet("x" * 30, key=f"item-{i}") for i in range(4)), key="items", page_size=2),
-            key="body",
-            title="",
-            footer=(sl.context(footer, key="footer"),),
-        ),
-        min=0,
-        prefer=75,
-    )
+    document = sl.paginated(
+        sl.bullets(*(sl.bullet("x" * 30, key=f"item-{i}") for i in range(4)), key="items", page_size=2),
+        key="body",
+        title="",
+        footer=(sl.context(footer, key="footer"),),
+    ).budget(min=0, prefer=75)
     result = plan(document, target=html.target())
     assert result.layout is not None
     count = result.layout.region(sl.region_ref("items")).page_count.require()

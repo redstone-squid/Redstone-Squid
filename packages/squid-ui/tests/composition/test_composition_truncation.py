@@ -9,8 +9,8 @@ import squid_ui as sl
 import squid_ui.ext.html
 import squid_ui.ext.slack
 from squid_ui import scene
+from squid_ui.authoring.adaptations import Importance
 from squid_ui.authoring.presentations import budget
-from squid_ui.authoring.semantic import Importance
 from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.ext.discord.limits import ClassicLimits, V2Limits
 from squid_ui.ext.discord.planning.discord import classic_target, components_v2_target
@@ -49,7 +49,7 @@ TARGETS: list[Target[Any, Any, Any, Any]] = [
 def test_truncation_retains_the_requested_end_and_reports_loss(
     target: Target[Any, Any, Any, Any], keep: Literal["head", "tail"]
 ) -> None:
-    node = sl.truncate(sl.paragraph("abcdefghijklmnopqrst", key="body"), keep=keep)
+    node = sl.paragraph("abcdefghijklmnopqrst", key="body").truncate(keep=keep)
     constrained = budget(node, limits={Axis.DISPLAY_TEXT: 10}) if target.id == "html.semantic" else node
     result = plan(constrained, target=target)
     assert result.certificate is CertificateScope.FAMILY
@@ -67,7 +67,7 @@ def test_truncation_retains_the_requested_end_and_reports_loss(
 
 @pytest.mark.parametrize("target", TARGETS, ids=lambda target: target.id)
 def test_styled_shortening_keeps_balanced_markup(target: Target[Any, Any, Any, Any]) -> None:
-    node = sl.truncate(sl.paragraph(sl.strong("abcdefghijklmnopqrst")))
+    node = sl.paragraph(sl.strong("abcdefghijklmnopqrst")).truncate()
     constrained = budget(node, limits={Axis.DISPLAY_TEXT: 10}) if target.id == "html.semantic" else node
     result = plan(constrained, target=target)
     wire = scene.Codec.dumps(result.scene)
@@ -79,7 +79,7 @@ def test_styled_shortening_keeps_balanced_markup(target: Target[Any, Any, Any, A
 
 
 def test_full_text_is_lossless_even_with_truncation_permission() -> None:
-    result = plan(sl.truncate(sl.paragraph("Fits")), target=TARGETS[0], strict=True)
+    result = plan(sl.paragraph("Fits").truncate(), target=TARGETS[0], strict=True)
     assert "Fits" in scene.Codec.dumps(result.scene)
     assert not any(event.code == "composition.effect" for event in result.report.events)
 
@@ -91,14 +91,14 @@ def test_truncation_cannot_discard_or_shorten_a_control() -> None:
     target = replace(
         TARGETS[0], limits=replace(TARGETS[0].limits, components=replace(TARGETS[0].limits.components, button_label=2))
     )
-    node = sl.truncate(sl.actions(sl.action("Long label", click, key="action"), key="actions", overflow="menu"))
+    node = sl.actions(sl.action("Long label", click, key="action"), key="actions", overflow="menu").truncate()
     with pytest.raises(CompositionInfeasibleError):
         plan(node, target=target)
 
 
 def test_lossless_pagination_precedes_shortening() -> None:
     target = components_v2_target(DISCORD, limits=V2Limits(total_text=30))
-    node = sl.paginated(sl.truncate(sl.paragraph("x" * 40, key="body")), key="r", title="R")
+    node = sl.paginated(sl.paragraph("x" * 40, key="body").truncate(), key="r", title="R")
     result = plan(node, target=target)
     assert result.certificate is CertificateScope.FAMILY
     region = OccurrenceId(("root", "r"))
@@ -118,7 +118,7 @@ def test_lossless_pagination_precedes_shortening() -> None:
 def test_importance_preserves_the_higher_priority_prose(reverse: bool) -> None:
     nodes = [sl.paragraph("AAAAAA", importance=Importance.HIGH), sl.paragraph("BBBBBB", importance=Importance.LOW)]
     result = plan(
-        sl.truncate(sl.stack(*(reversed(nodes) if reverse else nodes))),
+        sl.stack(*(reversed(nodes) if reverse else nodes)).truncate(),
         target=components_v2_target(DISCORD, limits=V2Limits(total_text=8)),
     )
     wire = scene.Codec.dumps(result.scene)
@@ -133,7 +133,7 @@ def test_native_truncate_policy_is_available_in_shared_regions() -> None:
 
 def test_heading_importance_precedes_body_and_note() -> None:
     result = plan(
-        sl.truncate(sl.stack(sl.note("BBBBBB"), sl.paragraph("CCCCCC"), sl.heading("AAAAAA"))),
+        sl.stack(sl.note("BBBBBB"), sl.paragraph("CCCCCC"), sl.heading("AAAAAA")).truncate(),
         target=components_v2_target(DISCORD, limits=V2Limits(total_text=12)),
     )
     wire = scene.Codec.dumps(result.scene)
@@ -142,13 +142,15 @@ def test_heading_importance_precedes_body_and_note() -> None:
 
 def test_unsupported_block_shortening_reports_its_capability() -> None:
     with pytest.raises(CompositionUnsupportedError) as error:
-        plan(sl.truncate(sl.paragraph(sl.md("```py\nprint(123456789)\n```"))), target=TARGETS[0])
+        plan(sl.paragraph(sl.md("```py\nprint(123456789)\n```")).truncate(), target=TARGETS[0])
     assert "shortening inline fence" in str(error.value.diagnostics.violations)
 
 
 @pytest.mark.parametrize("node", [sl.paragraph("Remove"), sl.heading("Remove"), sl.note("Remove"), sl.code("Remove")])
-def test_zero_text_grant_can_remove_all_prose_with_an_explicit_effect(node: sl.Renderable[RenderTarget]) -> None:
-    result = plan(sl.truncate(node), target=components_v2_target(DISCORD, limits=V2Limits(total_text=0)))
+def test_zero_text_grant_can_remove_all_prose_with_an_explicit_effect(
+    node: sl.adaptations.Adaptable[RenderTarget],
+) -> None:
+    result = plan(node.truncate(), target=components_v2_target(DISCORD, limits=V2Limits(total_text=0)))
     assert not result.scene.body.children
     assert any(event.message == "Shortening" for event in result.report.events)
 
@@ -156,7 +158,7 @@ def test_zero_text_grant_can_remove_all_prose_with_an_explicit_effect(node: sl.R
 @pytest.mark.parametrize("keep, expected", [("head", "A…"), ("tail", "…B")])
 def test_shortening_never_changes_a_mention_identifier(keep: Literal["head", "tail"], expected: str) -> None:
     content = sl.mention(123456789)
-    result = plan(sl.truncate(sl.paragraph(t"A{content}B"), keep=keep), target=TARGETS[0])
+    result = plan(sl.paragraph(t"A{content}B").truncate(keep=keep), target=TARGETS[0])
     assert result.scene.body.children == (discord_scene.Text(expected, sl.text.Markup.DISCORD_MARKDOWN),)
     assert [event.message for event in result.report.events] == ["Shortening"]
 
@@ -178,7 +180,7 @@ def test_shortening_never_changes_a_mention_identifier(keep: Literal["head", "ta
 )
 def test_shortened_links_retain_destinations_on_every_target(target: Target[Any, Any, Any, Any]) -> None:
     label = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
-    content = sl.truncate(sl.paragraph(sl.text_link(label, "https://x.co")))
+    content = sl.paragraph(sl.text_link(label, "https://x.co")).truncate()
     if target.id == "html.semantic":
         content = budget(content, limits={Axis.DISPLAY_TEXT: 6})
     result = plan(content, target=target)

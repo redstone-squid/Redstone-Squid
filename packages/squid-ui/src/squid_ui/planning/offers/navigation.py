@@ -8,6 +8,7 @@ from typing import Any, cast
 from urllib.parse import quote
 
 from squid_i18n import tree
+from squid_ui.authoring import adaptations
 from squid_ui.authoring import semantic as sem
 from squid_ui.authoring.document import Document, DocumentLike
 from squid_ui.authoring.presentations import (
@@ -206,12 +207,12 @@ def region_cursor_key[RenderTargetT, ContextT](occurrence: SemanticOccurrence[Re
             and not NativeTraits.of(unit.value).transparent
             and not isinstance(
                 unit.value,
-                sem.Budgeted
-                | sem.KeepWithNext
-                | sem.Unbreakable
-                | sem.Truncated
-                | sem.Spilled
-                | sem.BestEffort
+                adaptations.Budgeted
+                | adaptations.KeepWithNext
+                | adaptations.Unbreakable
+                | adaptations.Truncated
+                | adaptations.Spilled
+                | adaptations.BestEffort
                 | Budget
                 | RootRegion,
             )

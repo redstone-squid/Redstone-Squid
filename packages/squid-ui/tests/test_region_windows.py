@@ -17,7 +17,7 @@ async def _ignore(_event: object) -> None: ...
 def test_region_can_page_atomic_control_windows() -> None:
     document = sl.paginated(
         *(
-            sl.unbreakable(sl.choices(sl.choice(f"Choice {i}", key=str(i)), key=f"window-{i}", on_change=_ignore))
+            sl.choices(sl.choice(f"Choice {i}", key=str(i)), key=f"window-{i}", on_change=_ignore).unbreakable()
             for i in range(3)
         ),
         key="windows",

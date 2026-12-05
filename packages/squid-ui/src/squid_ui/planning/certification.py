@@ -4,8 +4,8 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from math import prod
 
+from squid_ui.authoring.adaptations import Budgeted
 from squid_ui.authoring.presentations import Budget
-from squid_ui.authoring.semantic import Budgeted
 from squid_ui.interactions import ActionBinding
 from squid_ui.interactions.ownership import Controlled
 from squid_ui.layout import FactUnavailableError

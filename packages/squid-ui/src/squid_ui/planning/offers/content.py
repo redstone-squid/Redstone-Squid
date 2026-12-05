@@ -5,6 +5,7 @@ from datetime import UTC
 from typing import Any, Literal
 
 from squid_i18n import tree
+from squid_ui.authoring import adaptations
 from squid_ui.authoring import semantic as sem
 from squid_ui.authoring.presentations import (
     Alternatives,
@@ -107,7 +108,7 @@ def _fallback_content_offers[RenderTargetT, ContextT](
 
 
 def _optional_content_offers[RenderTargetT, ContextT](
-    scope: OfferScope[RenderTargetT, ContextT], value: sem.OptionalContent[RenderTargetT, ContextT]
+    scope: OfferScope[RenderTargetT, ContextT], value: adaptations.OptionalContent[RenderTargetT, ContextT]
 ) -> Offers[RenderTargetT, ContextT]:
     occurrence = scope.occurrence
     context = scope.context
@@ -590,7 +591,7 @@ def _text_block_offers[RenderTargetT, ContextT](
     return scope.text_offers(
         RealizationOffer[RenderTargetT, ContextT, Realization](occurrence, "text", payload),
         payload,
-        priority=value.importance if isinstance(value, sem.Heading | sem.Note) else sem.Importance.NORMAL,
+        priority=value.importance if isinstance(value, sem.Heading | sem.Note) else adaptations.Importance.NORMAL,
     )
 
 
@@ -657,17 +658,17 @@ def container_offers[RenderTargetT, ContextT](
     | sem.Themed[RenderTargetT, ContextT]
     | sem.Actions[ContextT]
     | sem.ActionRow[ContextT]
-    | sem.Truncated[RenderTargetT, ContextT]
-    | sem.Spilled[RenderTargetT, ContextT]
-    | sem.BestEffort[RenderTargetT, ContextT]
+    | adaptations.Truncated[RenderTargetT, ContextT]
+    | adaptations.Spilled[RenderTargetT, ContextT]
+    | adaptations.BestEffort[RenderTargetT, ContextT]
     | sem.Paginated[RenderTargetT, ContextT]
-    | sem.Paged[RenderTargetT, ContextT]
-    | sem.Budgeted[RenderTargetT, ContextT]
+    | adaptations.Paged[RenderTargetT, ContextT]
+    | adaptations.Budgeted[RenderTargetT, ContextT]
     | NativeValue
     | StructuralGroup
     | Budget[RenderTargetT, ContextT]
-    | sem.Unbreakable[RenderTargetT, ContextT]
-    | sem.KeepWithNext[RenderTargetT, ContextT],
+    | adaptations.Unbreakable[RenderTargetT, ContextT]
+    | adaptations.KeepWithNext[RenderTargetT, ContextT],
 ) -> Offers[RenderTargetT, ContextT]:
     occurrence = scope.occurrence
     context = scope.context
@@ -730,7 +731,7 @@ def container_offers[RenderTargetT, ContextT](
     else:
         payload = FlowRealization()
     region = None
-    if isinstance(value, sem.Paginated | sem.Paged):
+    if isinstance(value, sem.Paginated | adaptations.Paged):
         nested_region = any(
             isinstance(ancestor, sem.Paginated) and not isinstance(ancestor, RootRegion)
             for ancestor in occurrence.ancestors()
@@ -746,11 +747,11 @@ def container_offers[RenderTargetT, ContextT](
                 occurrence,
                 scope.context,
                 scope.policy.disabled_controls,
-                value.footer if isinstance(value, sem.Paged) else None,
+                value.footer if isinstance(value, adaptations.Paged) else None,
             ),
-            value.chars if isinstance(value, sem.Paged) else None,
-            value.min_fill if isinstance(value, sem.Paged) else 0,
-            value.widows if isinstance(value, sem.Paged) else 1,
+            value.chars if isinstance(value, adaptations.Paged) else None,
+            value.min_fill if isinstance(value, adaptations.Paged) else 0,
+            value.widows if isinstance(value, adaptations.Paged) else 1,
             value.page,
             cursor_key,
             per=value.page_size if isinstance(value, sem.Paginated) else None,
@@ -761,11 +762,11 @@ def container_offers[RenderTargetT, ContextT](
         payload,
         children,
         flow=not (
-            isinstance(value, sem.Unbreakable | sem.Figure | sem.ActionRow)
+            isinstance(value, adaptations.Unbreakable | sem.Figure | sem.ActionRow)
             or (isinstance(value, RosterSection) and value.count == 0)
             or NativeTraits.of(value).unbreakable
         ),
-        keep_with_next=isinstance(value, sem.KeepWithNext) or NativeTraits.of(value).keep_with_next,
+        keep_with_next=isinstance(value, adaptations.KeepWithNext) or NativeTraits.of(value).keep_with_next,
         region=region,
         preference_priority=int(value.flexibility) if isinstance(value, sem.Actions) else None,
     )

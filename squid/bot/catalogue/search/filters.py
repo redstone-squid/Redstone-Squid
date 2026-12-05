@@ -136,7 +136,7 @@ class GuidedSearch(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
         if clauses:
             nodes.append(
                 sl.paginated(
-                    *(sl.unbreakable(self._clause_row(index, item)) for index, item in enumerate(clauses)),
+                    *(self._clause_row(index, item).unbreakable() for index, item in enumerate(clauses)),
                     key="clauses",
                     title="",
                     page_size=_CLAUSES_PER_PAGE,
@@ -233,7 +233,7 @@ class GuidedSearch(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
             ),
         )
 
-    def _clause_row(self, index: int, item: QueryExpression) -> GuidedNode:
+    def _clause_row(self, index: int, item: QueryExpression) -> sl.semantic.Actions[sd.Request[Any, RedstoneSquid]]:
         operand = item.operand if isinstance(item, NotExpression) else item
         negated = isinstance(item, NotExpression)
         if isinstance(operand, PresenceExpression):

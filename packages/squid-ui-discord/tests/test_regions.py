@@ -118,7 +118,7 @@ def test_authored_alternatives_participate_in_allocation() -> None:
         content=source,
         key="presentation",
     )
-    document = sl.paginated(sl.unbreakable(content), key="reference", title="Reference")
+    document = sl.paginated(content.unbreakable(), key="reference", title="Reference")
     result = plan(document, target=target(5), nav=default_nav)
     first = result.scene.expect_body(discord_scene.ComponentsV2).children[0]
     assert isinstance(first, discord_scene.Text)
@@ -140,7 +140,7 @@ def test_duplicate_identity_and_impossible_atoms_are_distinct_from_budget_exhaus
         )
     with pytest.raises(UnsolvableLayoutError):
         plan(
-            sl.paginated(sl.unbreakable(sl.stack(*(sl.paragraph(str(i)) for i in range(8)))), key="r", title="R"),
+            sl.paginated(sl.stack(*(sl.paragraph(str(i)) for i in range(8))).unbreakable(), key="r", title="R"),
             target=target(5),
             nav=default_nav,
         )
@@ -314,9 +314,7 @@ def test_sections_preserve_their_shell_around_nested_regions() -> None:
 
 def test_legacy_paged_content_can_participate_in_joint_allocation() -> None:
     document = sl.paginated(
-        sl.presentations.paginate_text(
-            sl.stack(*(sl.paragraph("x" * 20, key=str(i)) for i in range(4))), key="legacy", chars=25
-        ),
+        sl.stack(*(sl.paragraph("x" * 20, key=str(i)) for i in range(4))).paged(key="legacy", chars=25),
         sl.paragraph("summary"),
         key="outer",
         title="Outer",
@@ -327,7 +325,7 @@ def test_legacy_paged_content_can_participate_in_joint_allocation() -> None:
 
 def test_keep_with_next_constrains_legal_page_boundaries() -> None:
     content = sl.paginated(
-        sl.keep_with_next(sl.paragraph("heading", key="heading")),
+        sl.paragraph("heading", key="heading").keep_with_next(),
         sl.paragraph("body", key="body"),
         *(sl.paragraph(str(i), key=str(i)) for i in range(5)),
         key="root",

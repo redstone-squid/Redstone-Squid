@@ -12,6 +12,7 @@ from datetime import datetime
 from enum import StrEnum
 from typing import TYPE_CHECKING, Any, ClassVar, cast, overload
 
+from squid_ui.authoring.adaptations import Adaptable
 from squid_ui.boundary import Boundary
 from squid_ui.content.emoji import EmojiLike, normalize_emoji
 from squid_ui.content.entity import ConversationType, EntityRef, EntityType
@@ -45,15 +46,27 @@ class DiscordValue(NativeValue):
     __slots__ = ()
 
 
+class DiscordNode[RenderTargetT = DiscordTarget, ContextT = object](
+    DiscordValue, NativeNode[RenderTargetT, ContextT], Adaptable[RenderTargetT, ContextT]
+):
+    """An authorable Discord primitive, adaptable like the semantic nodes.
+
+    `Budget` and `Break` are the native encodings of those adaptations, and their fields
+    use the same names, so they extend `NativeNode` directly instead.
+    """
+
+    __slots__ = ()
+
+
 @dataclass(frozen=True, slots=True)
-class Text(DiscordValue, NativeNode[DiscordTarget]):
+class Text(DiscordNode[DiscordTarget]):
     content: TextLike
     overflow: Overflow = field(default_factory=Truncate)
     priority: int = 0
 
 
 @dataclass(frozen=True, slots=True)
-class Heading(DiscordValue, NativeNode[DiscordTarget]):
+class Heading(DiscordNode[DiscordTarget]):
     content: TextLike
     level: int = 2
     overflow: Overflow = field(default_factory=Truncate)
@@ -61,7 +74,7 @@ class Heading(DiscordValue, NativeNode[DiscordTarget]):
 
 
 @dataclass(frozen=True, slots=True)
-class Footer(DiscordValue, NativeNode[DiscordTarget]):
+class Footer(DiscordNode[DiscordTarget]):
     """Small (`-#`) text at the card's foot; first to shrink by default."""
 
     content: TextLike
@@ -70,7 +83,7 @@ class Footer(DiscordValue, NativeNode[DiscordTarget]):
 
 
 @dataclass(frozen=True, slots=True)
-class Code(DiscordValue, NativeNode[DiscordTarget]):
+class Code(DiscordNode[DiscordTarget]):
     """Fenced code block; embedded fences are escaped so content cannot break out."""
 
     content: TextLike
@@ -80,7 +93,7 @@ class Code(DiscordValue, NativeNode[DiscordTarget]):
 
 
 @dataclass(frozen=True, slots=True)
-class Lines(DiscordValue, NativeNode[DiscordTarget]):
+class Lines(DiscordNode[DiscordTarget]):
     """A list of entries joined by ``join``; spills to "…and N more" by default.
 
     Entries may span multiple lines themselves — Spill keeps or drops whole entries. An entry
@@ -104,7 +117,7 @@ class Lines(DiscordValue, NativeNode[DiscordTarget]):
 
 
 @dataclass(frozen=True, slots=True)
-class Time(DiscordValue, NativeNode[DiscordTarget]):
+class Time(DiscordNode[DiscordTarget]):
     """A typed instant retained through scene conversion."""
 
     instant: datetime
@@ -113,7 +126,7 @@ class Time(DiscordValue, NativeNode[DiscordTarget]):
 
 
 @dataclass(frozen=True, slots=True)
-class ZonedTime(DiscordValue, NativeNode[DiscordTarget]):
+class ZonedTime(DiscordNode[DiscordTarget]):
     """An exact instant visibly retained with its named timezone."""
 
     value: ZonedDateTime
@@ -121,7 +134,7 @@ class ZonedTime(DiscordValue, NativeNode[DiscordTarget]):
 
 
 @dataclass(frozen=True, slots=True)
-class File(DiscordValue, NativeNode[ComponentsV2Target]):
+class File(DiscordNode[ComponentsV2Target]):
     """A visible file component backed by a separately carried asset resource."""
 
     asset_key: str
@@ -131,13 +144,13 @@ class File(DiscordValue, NativeNode[ComponentsV2Target]):
 
 
 @dataclass(frozen=True, slots=True)
-class Sep(DiscordValue, NativeNode[ComponentsV2Target]):
+class Sep(DiscordNode[ComponentsV2Target]):
     large: bool = False
     visible: bool = True
 
 
 @dataclass(frozen=True, slots=True)
-class LinkButton(DiscordValue, NativeNode[DiscordTarget]):
+class LinkButton(DiscordNode[DiscordTarget]):
     label: TextLike | None
     url: str
     emoji: EmojiLike | None = None
@@ -148,7 +161,7 @@ class LinkButton(DiscordValue, NativeNode[DiscordTarget]):
 
 
 @dataclass(frozen=True, slots=True)
-class PremiumButton(DiscordValue, NativeNode[DiscordTarget]):
+class PremiumButton(DiscordNode[DiscordTarget]):
     """A Discord premium button identified solely by its application SKU."""
 
     sku_id: int
@@ -160,7 +173,7 @@ class PremiumButton(DiscordValue, NativeNode[DiscordTarget]):
 
 
 @dataclass(frozen=True, slots=True)
-class Button[ContextT = object](DiscordValue, NativeNode[DiscordTarget, ContextT]):
+class Button[ContextT = object](DiscordNode[DiscordTarget, ContextT]):
     """An interactive button whose handler runs through the mount's dispatch funnel."""
 
     label: TextLike | None
@@ -191,7 +204,7 @@ class FormButton[ContextT = object](Button[ContextT]):
 
 
 @dataclass(frozen=True, slots=True)
-class RoutedButton(DiscordValue, NativeNode[DiscordTarget]):
+class RoutedButton(DiscordNode[DiscordTarget]):
     """A button dispatched by a stable route ID instead of a mounted Python callback.
 
     The host can register the route after a restart and recover application state from
@@ -223,7 +236,7 @@ class Option(DiscordValue):
 
 
 @dataclass(frozen=True, slots=True)
-class SelectMenu[ContextT = object](DiscordValue, NativeNode[DiscordTarget, ContextT]):
+class SelectMenu[ContextT = object](DiscordNode[DiscordTarget, ContextT]):
     """A string select; occupies its own row when materialized."""
 
     STRUCTURE: ClassVar[Structure] = Structure(query=("options",))
@@ -240,7 +253,7 @@ class SelectMenu[ContextT = object](DiscordValue, NativeNode[DiscordTarget, Cont
 
 
 @dataclass(frozen=True, slots=True)
-class EntitySelect[ContextT = object](DiscordValue, NativeNode[DiscordTarget, ContextT]):
+class EntitySelect[ContextT = object](DiscordNode[DiscordTarget, ContextT]):
     """A frontend-resolved entity picker; occupies its own row."""
 
     entity_type: EntityType
@@ -264,7 +277,7 @@ class EntitySelect[ContextT = object](DiscordValue, NativeNode[DiscordTarget, Co
 
 
 @dataclass(frozen=True, slots=True)
-class RoutedSelect(DiscordValue, NativeNode[DiscordTarget]):
+class RoutedSelect(DiscordNode[DiscordTarget]):
     """A string select dispatched by its stable route id rather than a mount binding."""
 
     STRUCTURE: ClassVar[Structure] = Structure(query=("options",))
@@ -278,7 +291,7 @@ class RoutedSelect(DiscordValue, NativeNode[DiscordTarget]):
 
 
 @dataclass(frozen=True, slots=True)
-class RawItem(DiscordValue, NativeNode[DiscordTarget]):
+class RawItem(DiscordNode[DiscordTarget]):
     """Internal prepared target item retained until scene drawing."""
 
     factory: Callable[[], object]
@@ -299,7 +312,7 @@ class RawItem(DiscordValue, NativeNode[DiscordTarget]):
 
 
 @dataclass(frozen=True, slots=True)
-class Content(DiscordValue, NativeNode[ClassicTarget]):
+class Content(DiscordNode[ClassicTarget]):
     """The classic message's content field, also used in reply previews and notifications.
 
     At most one may appear in a document, and Components V2 targets reject it.
@@ -357,7 +370,7 @@ class CardMedia(DiscordValue):
 
 
 @dataclass(frozen=True, slots=True)
-class Card(DiscordValue, NativeNode[ClassicTarget]):
+class Card(DiscordNode[ClassicTarget]):
     """One embed: a titled, coloured, field-structured block beside the message text.
 
     ``children`` are description blocks, joined with blank lines in document order — one
@@ -383,7 +396,7 @@ class Card(DiscordValue, NativeNode[ClassicTarget]):
     timestamp: ZonedDateTime | datetime | None = None
 
 
-class _ExtensionNode[RenderTargetT](DiscordValue, NativeNode[RenderTargetT]):
+class _ExtensionNode[RenderTargetT](DiscordNode[RenderTargetT]):
     """A native child can contain an extension with any registered payload type."""
 
     __slots__ = ()
@@ -402,7 +415,7 @@ class Extension[PayloadT = object, RenderTargetT = DiscordTarget](_ExtensionNode
 
 
 @dataclass(frozen=True, slots=True)
-class Row[ContextT = object](DiscordValue, NativeNode[DiscordTarget, ContextT]):
+class Row[ContextT = object](DiscordNode[DiscordTarget, ContextT]):
     """An exact target row; invalid local structure is a planning error."""
 
     STRUCTURE: ClassVar[Structure] = Structure(query=("items",))
@@ -411,7 +424,7 @@ class Row[ContextT = object](DiscordValue, NativeNode[DiscordTarget, ContextT]):
 
 
 @dataclass(frozen=True, slots=True)
-class ControlGroup[ContextT = object](DiscordValue, NativeNode[DiscordTarget, ContextT]):
+class ControlGroup[ContextT = object](DiscordNode[DiscordTarget, ContextT]):
     """Buttons automatically arranged into as many valid target rows as needed."""
 
     STRUCTURE: ClassVar[Structure] = Structure(query=("items",))
@@ -420,7 +433,7 @@ class ControlGroup[ContextT = object](DiscordValue, NativeNode[DiscordTarget, Co
 
 
 @dataclass(frozen=True, slots=True)
-class Thumbnail(DiscordValue, NativeNode[ComponentsV2Target]):
+class Thumbnail(DiscordNode[ComponentsV2Target]):
     url: str
     description: TextLike | None = None
     spoiler: bool = False
@@ -442,7 +455,7 @@ def normalize_gallery_item(value: str | GalleryItem) -> GalleryItem:
 
 
 @dataclass(frozen=True, slots=True)
-class Gallery(DiscordValue, NativeNode[ComponentsV2Target]):
+class Gallery(DiscordNode[ComponentsV2Target]):
     """One exact target gallery."""
 
     STRUCTURE: ClassVar[Structure] = Structure(query=("items",))
@@ -454,7 +467,7 @@ class Gallery(DiscordValue, NativeNode[ComponentsV2Target]):
 
 
 @dataclass(frozen=True, slots=True)
-class MediaCollection(DiscordValue, NativeNode[ComponentsV2Target]):
+class MediaCollection(DiscordNode[ComponentsV2Target]):
     """Media automatically arranged into valid target galleries."""
 
     STRUCTURE: ClassVar[Structure] = Structure(query=("items",))
@@ -466,7 +479,7 @@ class MediaCollection(DiscordValue, NativeNode[ComponentsV2Target]):
 
 
 @dataclass(frozen=True, slots=True)
-class Section[ContextT = object](DiscordValue, NativeNode[ComponentsV2Target, ContextT]):
+class Section[ContextT = object](DiscordNode[ComponentsV2Target, ContextT]):
     """An exact Components V2 section with up to three texts beside an accessory.
 
     Planning rejects excess text slots.
@@ -479,7 +492,7 @@ class Section[ContextT = object](DiscordValue, NativeNode[ComponentsV2Target, Co
 
 
 @dataclass(frozen=True, slots=True)
-class Panel[ContextT = object](DiscordValue, NativeNode[ComponentsV2Target, ContextT]):
+class Panel[ContextT = object](DiscordNode[ComponentsV2Target, ContextT]):
     """A Container: children grouped under an optional accent colour."""
 
     STRUCTURE: ClassVar[Structure] = Structure(layout=("children",))
@@ -563,7 +576,7 @@ class Variant[RenderTargetT = DiscordTarget](DiscordValue):
 
 
 @dataclass(frozen=True, slots=True)
-class Variants[RenderTargetT = DiscordTarget](DiscordValue, NativeNode[RenderTargetT]):
+class Variants[RenderTargetT = DiscordTarget](DiscordNode[RenderTargetT]):
     """Ordered representations the planner can choose to fit one region.
 
     Text overflow policies shorten text; variants can also change component

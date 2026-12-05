@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Any, Literal, Protocol, cast
 
+from squid_ui.authoring import adaptations
 from squid_ui.authoring import semantic as sem
 from squid_ui.authoring.presentations import (
     Alternatives,
@@ -173,7 +174,7 @@ def _key(value: object) -> str | None:
             | sem.Toggle()
             | sem.RoutedChoices()
             | sem.Paginated()
-            | sem.Paged()
+            | adaptations.Paged()
             | sem.Download()
             | sem.Media()
             | sem.MediaItem()
@@ -266,7 +267,7 @@ def semantic_graph[RenderTargetT, ContextT](
                 root = add(value, path, parent, atomic=False)
                 for i, branch in enumerate((value.primary, *value.alternates)):
                     visit(sem.Group((branch,), key=f"@fallback-{i}"), root, i)
-            case sem.Wrapper():
+            case adaptations.Wrapper():
                 # Every Wrapper and Container subclass is a member of the closed SemanticValue.
                 root = add(cast(SemanticValue[RenderTargetT, ContextT], value), path, parent, atomic=False)
                 visit(value.node, root, 0)

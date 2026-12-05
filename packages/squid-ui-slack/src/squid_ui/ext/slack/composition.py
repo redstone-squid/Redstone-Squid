@@ -5,6 +5,7 @@ from datetime import datetime
 from typing import cast
 
 from squid_i18n import tree
+from squid_ui.authoring import adaptations
 from squid_ui.authoring import semantic as sem
 from squid_ui.authoring.presentations import FidelityEffect, SemanticRef
 from squid_ui.capabilities import Capability
@@ -123,7 +124,7 @@ class SlackCompositionRules[
         | OfferDiscovery[RenderTargetT, ContextT, Realization]
     ):
         if self.modal is not None and isinstance(
-            occurrence.graph.units[occurrence.reference].value, sem.Paginated | sem.Paged
+            occurrence.graph.units[occurrence.reference].value, sem.Paginated | adaptations.Paged
         ):
             return ()
         discovered = semantic_offers(

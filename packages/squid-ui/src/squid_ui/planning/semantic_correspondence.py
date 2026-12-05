@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from types import MappingProxyType
 from typing import cast
 
+from squid_ui.authoring import adaptations
 from squid_ui.authoring import semantic as sem
 from squid_ui.authoring.presentations import (
     Alternative,
@@ -227,9 +228,9 @@ class SourceScope[RenderTargetT, ContextT]:
     def page_boundary(self, presentation: SemanticRef) -> SemanticRef:
         """Locate a preserved pager in the authored graph, across nested alternatives."""
         value = self.checked.presentation.units[presentation].value
-        if not isinstance(value, sem.Paginated | sem.Paged | sem.List | sem.Navigation | sem.Items | sem.Grid) and not (
-            NativeTraits.of(value).pagination is not None
-        ):
+        if not isinstance(
+            value, sem.Paginated | adaptations.Paged | sem.List | sem.Navigation | sem.Items | sem.Grid
+        ) and not (NativeTraits.of(value).pagination is not None):
             message = "page boundary resolution needs a pagination scope"
             raise LayoutInvariantError(message)
         covered = frozenset(
@@ -263,21 +264,21 @@ def budget_floor[RenderTargetT, ContextT](
     if native_budget is not None:
         if native_budget.best_effort:
             return 0
-    elif not isinstance(unit.value, sem.Budgeted) or isinstance(unit.value.node, sem.BestEffort):
+    elif not isinstance(unit.value, adaptations.Budgeted) or isinstance(unit.value.node, adaptations.BestEffort):
         return 0
-    if any(isinstance(value, sem.BestEffort) for value in inherited):
+    if any(isinstance(value, adaptations.BestEffort) for value in inherited):
         return 0
     parent = unit.parent
     while parent is not None:
         ancestor = graph.units[parent]
-        if isinstance(ancestor.value, sem.BestEffort):
+        if isinstance(ancestor.value, adaptations.BestEffort):
             return 0
         parent = ancestor.parent
     return (
         native_budget.minimum
         if native_budget is not None
         else unit.value.minimum
-        if isinstance(unit.value, sem.Budgeted)
+        if isinstance(unit.value, adaptations.Budgeted)
         else 0
     )
 
@@ -290,10 +291,10 @@ def _check_boundaries[RenderTargetT, ContextT](checked: CheckedAlternative[Rende
             not isinstance(
                 constraint,
                 Budget
-                | sem.Budgeted
-                | sem.Unbreakable
-                | sem.KeepWithNext
-                | sem.Paged
+                | adaptations.Budgeted
+                | adaptations.Unbreakable
+                | adaptations.KeepWithNext
+                | adaptations.Paged
                 | sem.Paginated
                 | sem.List
                 | sem.Navigation
@@ -324,13 +325,13 @@ def _check_boundaries[RenderTargetT, ContextT](checked: CheckedAlternative[Rende
                     preserved = all(
                         axis in other.limits and other.limits[axis] <= cap for axis, cap in constraint.limits.items()
                     )
-                case sem.Budgeted() as constraint, sem.Budgeted() as other:
+                case adaptations.Budgeted() as constraint, adaptations.Budgeted() as other:
                     preserved = (constraint.minimum, constraint.preferred, constraint.stretch) == (
                         other.minimum,
                         other.preferred,
                         other.stretch,
                     ) and budget_floor(checked.presentation, target) >= budget_floor(checked.source, reference)
-                case sem.Paged() as constraint, sem.Paged() as other:
+                case adaptations.Paged() as constraint, adaptations.Paged() as other:
                     preserved = (
                         constraint.key,
                         constraint.page,
@@ -362,9 +363,9 @@ def _check_boundaries[RenderTargetT, ContextT](checked: CheckedAlternative[Rende
                         other.page,
                         other.page_size,
                     )
-                case (sem.Unbreakable() as constraint, sem.Unbreakable() as other) | (
-                    sem.KeepWithNext() as constraint,
-                    sem.KeepWithNext() as other,
+                case (adaptations.Unbreakable() as constraint, adaptations.Unbreakable() as other) | (
+                    adaptations.KeepWithNext() as constraint,
+                    adaptations.KeepWithNext() as other,
                 ):
                     preserved = True
                 case RosterSection() as constraint, RosterSection() as other:

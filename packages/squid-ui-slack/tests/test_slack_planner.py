@@ -75,7 +75,7 @@ def test_message_compiles_text_actions_dates_and_accessible_fallback() -> None:
 
 def test_cards_are_planned_to_the_sdk_card_text_limits() -> None:
     result = sl.planning.plan(
-        sl.truncate(sl.article(sl.heading("T" * 200), sl.paragraph("B" * 300))),
+        sl.article(sl.heading("T" * 200), sl.paragraph("B" * 300)).truncate(),
         target=HOME,
     )
 
@@ -243,7 +243,7 @@ def test_modal_rejects_missing_nested_and_multiple_forms(document) -> None:
 
 
 def test_block_reservation_and_strict_degradation() -> None:
-    document = sl.stack(*(sl.optional(sl.paragraph(f"Block {index}")) for index in range(3)))
+    document = sl.stack(*(sl.paragraph(f"Block {index}").optional() for index in range(3)))
     result = sl.planning.plan(document, target=MESSAGE, reservation=ResourceCost({SlackAxis.BLOCKS: 49}))
 
     assert len(result.scene.body.blocks) == 1
@@ -351,7 +351,7 @@ def test_shared_slack_cache_rebuilds_handlers_and_preserves_document_assets() ->
 
 def test_shared_slack_preserves_authored_budget_diagnostics_and_strict_failure() -> None:
     document = sl.presentations.budget(
-        sl.stack(sl.paragraph("keep"), sl.optional(sl.paragraph("omit"))),
+        sl.stack(sl.paragraph("keep"), sl.paragraph("omit").optional()),
         limits={SlackAxis.BLOCKS: 1},
     )
     result = plan_request(document, PlanRequest(target=MESSAGE))

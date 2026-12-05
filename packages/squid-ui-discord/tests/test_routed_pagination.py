@@ -259,8 +259,8 @@ async def test_semantic_list_preserves_global_numbering_and_controlled_turns() -
 
 
 def test_uncontrolled_semantic_region_accepts_last_page_seed() -> None:
-    document = sl.presentations.paginate_text(
-        sl.stack(*(sl.paragraph(str(index) * 20) for index in range(4))), key="region", chars=40, page=Uncontrolled(-1)
+    document = sl.stack(*(sl.paragraph(str(index) * 20) for index in range(4))).paged(
+        key="region", chars=40, page=Uncontrolled(-1)
     )
     result = plan(document, target=DISCORD_V2_DPY27, nav=default_nav)
     assert result.scene.pagers[0].pages is not None
@@ -288,11 +288,8 @@ def test_routed_multi_choice_draws_selected_defaults_and_clears_only_its_window(
 
 def test_routed_region_uses_route_navigation_without_live_bindings() -> None:
     result = plan(
-        sl.presentations.paginate_text(
-            sl.stack(*(sl.paragraph(str(index) * 20) for index in range(4))),
-            key="region",
-            chars=40,
-            page=RoutedPage(-1, lambda value: f"region:{value}"),
+        sl.stack(*(sl.paragraph(str(index) * 20) for index in range(4))).paged(
+            key="region", chars=40, page=RoutedPage(-1, lambda value: f"region:{value}")
         ),
         target=DISCORD_V2_DPY27,
         nav=page_select_nav,

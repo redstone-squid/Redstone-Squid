@@ -75,18 +75,11 @@ class TestNormalization:
 
 
 class TestAdaptationMethods:
-    def test_methods_build_the_same_nodes_as_the_functions(self) -> None:
-        body = sl.paragraph("body")
-
-        assert body.truncate(keep="tail") == sl.truncate(body, keep="tail")
-        assert body.optional() == sl.optional(body)
-        assert body.paged(key="p", chars=100) == sl.presentations.paginate_text(body, key="p", chars=100)
-
     def test_chained_methods_apply_in_reading_order(self) -> None:
         body = sl.paragraph("body")
 
-        assert body.truncate().budget(min=10, prefer=20) == sl.presentations.character_budget(
-            sl.truncate(body), min=10, prefer=20
+        assert body.truncate().budget(min=10, prefer=20) == sl.adaptations.Budgeted(
+            sl.adaptations.Truncated(body), 10, 20
         )
 
 

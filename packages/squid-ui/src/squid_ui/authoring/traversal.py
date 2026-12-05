@@ -4,6 +4,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import replace
 from typing import cast
 
+from squid_ui.authoring.adaptations import Paged
 from squid_ui.authoring.semantic import (
     Action,
     ActionRow,
@@ -22,7 +23,6 @@ from squid_ui.authoring.semantic import (
     List,
     Media,
     Navigation,
-    Paged,
     Paginated,
     PreparedSlot,
     Roster,

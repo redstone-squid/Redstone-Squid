@@ -11,7 +11,7 @@ def test_portable_nodes_are_portable():
     assert is_portable_node(sl.paragraph("leaf"))
     # Generic containers require resolving their runtime origin for membership checks.
     assert is_portable_node(sl.stack(sl.paragraph("child")))
-    assert is_portable_node(sl.truncate(sl.paragraph("adaptation")))
+    assert is_portable_node(sl.paragraph("adaptation").truncate())
     assert is_portable_node(sl.fallback(sl.paragraph("primary"), sl.paragraph("alternate")))
 
 

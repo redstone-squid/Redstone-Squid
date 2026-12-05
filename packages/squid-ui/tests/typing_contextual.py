@@ -53,5 +53,5 @@ def pagination_footer(ctx: sl.LayoutContext) -> sl.TextLike:
             return "More results"
 
 
-sl.presentations.paginate_text(sl.paragraph("Content"), key="pages", chars=100, footer=pagination_footer)
+sl.paragraph("Content").paged(key="pages", chars=100, footer=pagination_footer)
 Paginate(key="native-pages", footer=pagination_footer)

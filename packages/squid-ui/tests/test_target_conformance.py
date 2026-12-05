@@ -15,7 +15,7 @@ import pytest
 import squid_ui as sl
 import squid_ui.ext.html
 import squid_ui.ext.slack
-from squid_ui.authoring import semantic
+from squid_ui.authoring import adaptations, semantic
 from squid_ui.authoring.grids import GridCell
 from squid_ui.authoring.rosters import RosterEntry, RosterSlot, place_roster
 from squid_ui.authoring.semantic import PortableNode
@@ -125,15 +125,15 @@ _MINIMAL: dict[type, Callable[[], semantic.AnyLayoutNode]] = {
         sl.nav_option("Away", key="away"),
         key="nav",
     ),
-    semantic.Truncated: lambda: sl.truncate(sl.paragraph("truncatable")),
-    semantic.Spilled: lambda: sl.spill(sl.paragraph("spillable")),
-    semantic.OptionalContent: lambda: sl.optional(sl.paragraph("optional")),
-    semantic.BestEffort: lambda: sl.best_effort(sl.paragraph("best effort")),
-    semantic.Budgeted: lambda: sl.presentations.character_budget(sl.paragraph("budgeted"), min=0, prefer=200),
-    semantic.Unbreakable: lambda: sl.unbreakable(sl.paragraph("atomic")),
-    semantic.KeepWithNext: lambda: sl.keep_with_next(sl.paragraph("attached")),
+    adaptations.Truncated: lambda: sl.paragraph("truncatable").truncate(),
+    adaptations.Spilled: lambda: sl.paragraph("spillable").spill(),
+    adaptations.OptionalContent: lambda: sl.paragraph("optional").optional(),
+    adaptations.BestEffort: lambda: sl.paragraph("best effort").best_effort(),
+    adaptations.Budgeted: lambda: sl.paragraph("budgeted").budget(min=0, prefer=200),
+    adaptations.Unbreakable: lambda: sl.paragraph("atomic").unbreakable(),
+    adaptations.KeepWithNext: lambda: sl.paragraph("attached").keep_with_next(),
     semantic.Paginated: lambda: sl.paginated(sl.paragraph("body"), key="region", title="Region"),
-    semantic.Paged: lambda: sl.presentations.paginate_text(sl.paragraph("paged"), key="pager", chars=200).node,
+    adaptations.Paged: lambda: sl.paragraph("paged").paged(key="pager", chars=200).node,
     semantic.FallbackContent: lambda: sl.fallback(sl.paragraph("primary"), sl.paragraph("alternate")),
 }
 
@@ -151,7 +151,7 @@ _TARGETS: dict[str, Callable[[], Any]] = {
 # and regions on targets whose capacity is distributed across blocks or embeds.
 _REFUSALS: dict[tuple[type, str], str] = {
     (node, target): "composition search requires unsupported vocabulary or resource axes"
-    for node in (semantic.Budgeted, semantic.Paged)
+    for node in (adaptations.Budgeted, adaptations.Paged)
     for target in ("discord-classic", "slack-message", "slack-home")
 }
 

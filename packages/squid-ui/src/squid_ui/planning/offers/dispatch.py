@@ -3,6 +3,7 @@
 from dataclasses import replace
 from typing import assert_never
 
+from squid_ui.authoring import adaptations
 from squid_ui.authoring import semantic as sem
 from squid_ui.authoring.presentations import (
     Alternatives,
@@ -80,11 +81,11 @@ def semantic_offers[RenderTargetT, ContextT](
         context = replace(context, palette=value.palette)
     scope = replace(scope, context=context, text_capacity=text_capacity)
     match value:
-        case sem.Budgeted() | sem.Paged() if not policy.character_budgets:
+        case adaptations.Budgeted() | adaptations.Paged() if not policy.character_budgets:
             return ()
         case sem.FallbackContent():
             return _fallback_content_offers(scope, value)
-        case sem.OptionalContent():
+        case adaptations.OptionalContent():
             return _optional_content_offers(scope, value)
         case Alternatives():
             return _alternatives_offers(scope, value)
@@ -147,16 +148,16 @@ def semantic_offers[RenderTargetT, ContextT](
             | sem.Themed()
             | sem.Actions()
             | sem.ActionRow()
-            | sem.Truncated()
-            | sem.Spilled()
-            | sem.BestEffort()
+            | adaptations.Truncated()
+            | adaptations.Spilled()
+            | adaptations.BestEffort()
             | sem.Paginated()
-            | sem.Paged()
-            | sem.Budgeted()
+            | adaptations.Paged()
+            | adaptations.Budgeted()
             | StructuralGroup()
             | Budget()
-            | sem.Unbreakable()
-            | sem.KeepWithNext()
+            | adaptations.Unbreakable()
+            | adaptations.KeepWithNext()
         ):
             return container_offers(scope, value)
         case sem.Table():

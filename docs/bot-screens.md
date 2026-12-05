@@ -81,7 +81,7 @@ Choose overflow behavior where you compose the screen:
   single message holds them. The screen is continued in a follow-up message, preferably
   between top-level nodes, otherwise inside stacks, components, and fixed-group lists; it
   stays one message while it fits. Spreading comes before shortening or omitting content.
-  Wrap a node in `sl.keep_with_next` to keep it in the same message as the node after it,
+  Call `.keep_with_next()` on a node to keep it in the same message as the node after it,
   such as a Back button and the content it closes. Prefer this to paging for short
   interactive sessions, and keep the default of 1 for durable sessions, which restore only
   the first message.

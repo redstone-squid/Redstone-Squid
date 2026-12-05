@@ -35,19 +35,10 @@ from squid_ui import (
     scene,
     sources,
 )
-from squid_ui.authoring import (
-    document,
-    semantic,
-)
-from squid_ui.authoring import (
-    grids as grids,
-)
-from squid_ui.authoring import (
-    presentations as presentations,
-)
-from squid_ui.authoring import (
-    rosters as rosters,
-)
+from squid_ui.authoring import adaptations, document, semantic
+from squid_ui.authoring import grids as grids
+from squid_ui.authoring import presentations as presentations
+from squid_ui.authoring import rosters as rosters
 from squid_ui.authoring.document import (
     Document,
     DocumentLike,
@@ -56,13 +47,7 @@ from squid_ui.authoring.semantic import (
     Contextual,
     LayoutNode,
     Tone,
-    best_effort,
     fallback,
-    keep_with_next,
-    optional,
-    spill,
-    truncate,
-    unbreakable,
 )
 from squid_ui.content import assets as assets
 from squid_ui.content import emoji, entity, temporal, text
@@ -259,9 +244,9 @@ __all__ = [
     "action",
     "action_row",
     "actions",
+    "adaptations",
     "article",
     "aside",
-    "best_effort",
     "bullet",
     "bullets",
     "choice",
@@ -299,7 +284,6 @@ __all__ = [
     "interactions",
     "item",
     "items",
-    "keep_with_next",
     "link",
     "md",
     "md_tr",
@@ -312,7 +296,6 @@ __all__ = [
     "note",
     "operation",
     "operations",
-    "optional",
     "pages",
     "paginated",
     "palette",
@@ -335,7 +318,6 @@ __all__ = [
     "section",
     "semantic",
     "sources",
-    "spill",
     "stack",
     "state",
     "status",
@@ -350,7 +332,5 @@ __all__ = [
     "timestamp",
     "toggle",
     "tr",
-    "truncate",
-    "unbreakable",
     "zoned_timestamp",
 ]

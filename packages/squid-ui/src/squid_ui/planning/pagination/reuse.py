@@ -9,6 +9,7 @@ when presenting a reused allocation. Unknown extensions prevent reuse until they
 from dataclasses import replace
 from typing import Any
 
+from squid_ui.authoring import adaptations
 from squid_ui.authoring import semantic as sem
 from squid_ui.authoring.document import Document
 from squid_ui.authoring.presentations import Alternatives, TextPresentation
@@ -65,7 +66,7 @@ class _AllocationComparison:
                     and self.same_children(left.header, right.header)
                     and self.same_children(left.footer, right.footer)
                 )
-            case sem.Paged(), sem.Paged():
+            case adaptations.Paged(), adaptations.Paged():
                 return replace(left, node=sem.Group(()), page=self._page_configuration(left.page)) == replace(
                     right, node=sem.Group(()), page=self._page_configuration(right.page)
                 ) and self.same_node(left.node, right.node)
@@ -77,7 +78,7 @@ class _AllocationComparison:
                 return replace(left, children=()) == replace(right, children=()) and self.same_children(
                     left.children, right.children
                 )
-            case sem.Wrapper(), sem.Wrapper():
+            case adaptations.Wrapper(), adaptations.Wrapper():
                 return replace(left, node=sem.Group(())) == replace(right, node=sem.Group(())) and self.same_node(
                     left.node, right.node
                 )

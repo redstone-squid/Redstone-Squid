@@ -50,8 +50,8 @@ def test_custom_footer_can_query_and_locate_the_current_candidate() -> None:
         return f"Position {page} ({visible.count()})"
 
     result = plan(
-        sl.presentations.paginate_text(
-            sl.stack(*(sl.paragraph("x" * 30, key=f"item-{i}") for i in range(3))), key="body", chars=45, footer=footer
+        sl.stack(*(sl.paragraph("x" * 30, key=f"item-{i}") for i in range(3))).paged(
+            key="body", chars=45, footer=footer
         ),
         target=html.target(),
         inspect_layout=True,
@@ -79,7 +79,7 @@ def test_builtin_chrome_applies_the_contextual_effect_guard() -> None:
         return "changed"
 
     body = sl.stack(sl.paragraph("a" * 30), sl.paragraph("b" * 30))
-    document = sl.presentations.paginate_text(body, key="body", chars=45, footer=mutate)
+    document = body.paged(key="body", chars=45, footer=mutate)
     with pytest.raises(ReactiveWriteError):
         plan(document, target=html.target())
     assert counter.value == 0
@@ -88,7 +88,7 @@ def test_builtin_chrome_applies_the_contextual_effect_guard() -> None:
         return str(counter.value)
 
     with pytest.raises(sl.errors.LayoutError, match="capture reactive inputs"):
-        plan(sl.presentations.paginate_text(body, key="body", chars=45, footer=sample), target=html.target())
+        plan(body.paged(key="body", chars=45, footer=sample), target=html.target())
 
     def invalid_nav(ctx: NavigationContext) -> Sequence[NavNode]:
         counter.value += 1
@@ -134,11 +134,8 @@ def test_custom_footer_handles_unknown_facts_in_the_same_context() -> None:
         return "More" if isinstance(ctx.region().page_count, sl.Unknown) else "Known"
 
     result = plan(
-        sl.presentations.paginate_text(
-            sl.stack(sl.unbreakable(sl.paragraph("a" * 40)), sl.unbreakable(sl.paragraph("b" * 80))),
-            key="body",
-            chars=50,
-            footer=footer,
+        sl.stack(sl.paragraph("a" * 40).unbreakable(), sl.paragraph("b" * 80).unbreakable()).paged(
+            key="body", chars=50, footer=footer
         ),
         target=html.target(),
     )

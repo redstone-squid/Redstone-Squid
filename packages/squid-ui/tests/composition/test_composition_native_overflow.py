@@ -84,7 +84,7 @@ def test_native_drop_removes_whole_text_and_preserves_other_content(target: Targ
 
 @pytest.mark.parametrize("target", TARGETS, ids=lambda target: target.id)
 def test_outer_truncation_keeps_its_policy_precedence(target: Target[Any, Any, Any, Any]) -> None:
-    node = sl.truncate(native.Text("abcdefghijklmnop", overflow=alts("Compact")))
+    node = native.Text("abcdefghijklmnop", overflow=alts("Compact")).truncate()
     result = plan(node, target=target)
     assert "abcdefghi…" in scene.Codec.dumps(result.scene)
     assert [event.message for event in result.report.events] == ["Shortening"]

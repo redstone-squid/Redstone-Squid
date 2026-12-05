@@ -8,9 +8,10 @@ from typing import Any
 from urllib.parse import quote
 
 from squid_ui import scene
+from squid_ui.authoring.adaptations import Paged
 from squid_ui.authoring.document import Document
 from squid_ui.authoring.presentations import SemanticRef
-from squid_ui.authoring.semantic import Details, Grid, Group, Items, List, Navigation, Paged, Paginated
+from squid_ui.authoring.semantic import Details, Grid, Group, Items, List, Navigation, Paginated
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.interactions.ownership import Controlled
 from squid_ui.layout import ElementRef, Known, RegionRef

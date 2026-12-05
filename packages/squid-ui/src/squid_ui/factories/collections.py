@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from string.templatelib import Template
 
 from squid_i18n import Text, emoji_text, strong
+from squid_ui.authoring.adaptations import Importance
 from squid_ui.authoring.grids import GridCell
 from squid_ui.authoring.rosters import RosterPlacement
 from squid_ui.authoring.semantic import (
@@ -14,7 +15,6 @@ from squid_ui.authoring.semantic import (
     Fields,
     Flexibility,
     Grid,
-    Importance,
     Item,
     ItemDisplay,
     ItemLabel,

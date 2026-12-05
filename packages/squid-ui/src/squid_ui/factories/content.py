@@ -3,12 +3,12 @@
 from datetime import datetime
 
 from squid_i18n import Text
+from squid_ui.authoring.adaptations import Importance
 from squid_ui.authoring.semantic import (
     Code,
     Emphasis,
     Figure,
     Heading,
-    Importance,
     MediaItem,
     Metric,
     Note,

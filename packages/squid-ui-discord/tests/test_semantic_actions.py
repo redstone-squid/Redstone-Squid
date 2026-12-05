@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from squid_ui import fallback, truncate
+from squid_ui import fallback
 from squid_ui.authoring.presentations import corresponds
 from squid_ui.authoring.semantic import (
     Action,
@@ -291,7 +291,7 @@ def test_large_action_groups_reuse_the_committed_allocation_for_page_turns() -> 
 
 
 def test_search_budget_exhaustion_reports_the_best_incumbent() -> None:
-    document = (truncate(Paragraph("x" * 5000)), Actions(_actions(5), key="demo"))
+    document = (Paragraph("x" * 5000).truncate(), Actions(_actions(5), key="demo"))
 
     with pytest.raises(CompositionSearchExhaustedError):
         plan(document, target=DISCORD_V2_DPY27, search_budget=1)

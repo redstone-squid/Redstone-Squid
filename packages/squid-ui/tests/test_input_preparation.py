@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from typing import Any, override
 
+from squid_ui.authoring import adaptations
 from squid_ui.authoring import semantic as sem
 from squid_ui.content.text import NEUTRAL, plain
 from squid_ui.ext.discord.primitives import nodes as primitive
@@ -30,8 +31,8 @@ class LabelInput(NativeInput):
 
 def test_native_lowering_inherits_portable_shortening_and_work_estimates() -> None:
     preparation = InputPreparation(InputPolicy(text_ladder=100, native=LabelInput), NEUTRAL, frozenset(), {})
-    result = preparation.visit(sem.Truncated(NativeLabel("example"), keep="head"))
-    assert isinstance(result, sem.Truncated)
+    result = preparation.visit(adaptations.Truncated(NativeLabel("example"), keep="head"))
+    assert isinstance(result, adaptations.Truncated)
     assert isinstance(result.node, sem.Paragraph)
     assert preparation.combinations == 7
     assert preparation.shortening_depth == 0

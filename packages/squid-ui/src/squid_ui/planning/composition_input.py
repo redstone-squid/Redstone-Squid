@@ -5,6 +5,7 @@ from dataclasses import dataclass, field, replace
 from typing import Any
 
 from squid_ui import scene
+from squid_ui.authoring import adaptations
 from squid_ui.authoring import semantic as sem
 from squid_ui.authoring.document import Document
 from squid_ui.authoring.presentations import Alternatives, Budget, TextPresentation
@@ -54,8 +55,8 @@ class InputPreparation:
 
     def visit(self, node: Renderable[Any]) -> Renderable[Any]:
         match node:
-            case sem.Paged() | sem.List() | sem.Navigation() | sem.Grid():
-                if isinstance(node, sem.Paged):
+            case adaptations.Paged() | sem.List() | sem.Navigation() | sem.Grid():
+                if isinstance(node, adaptations.Paged):
                     if not self.policy.character_axis:
                         msg = "Paged requires one shared character axis; use regions with this target's resource limits"
                         raise UnsupportedSemanticError(msg)
@@ -76,9 +77,9 @@ class InputPreparation:
                     node,
                     items=tuple(replace(item, children=tuple(map(self.visit, item.children))) for item in node.items),
                 )
-            case sem.Container() | sem.Details() | sem.OptionalContent() | sem.FallbackContent():
+            case sem.Container() | sem.Details() | adaptations.OptionalContent() | sem.FallbackContent():
                 return map_layout_children(node, "$", lambda child, _path: (self.visit(child),))
-            case sem.Truncated() | sem.Spilled() | sem.BestEffort():
+            case adaptations.Truncated() | adaptations.Spilled() | adaptations.BestEffort():
                 self.shortening_depth += 1
                 try:
                     return replace(node, node=self.visit(node.node))
@@ -86,9 +87,9 @@ class InputPreparation:
                     self.shortening_depth -= 1
             case sem.Fields():
                 return node
-            case sem.Unbreakable() | sem.KeepWithNext() | sem.Budgeted() | Budget():
+            case adaptations.Unbreakable() | adaptations.KeepWithNext() | adaptations.Budgeted() | Budget():
                 if self.policy.budget_ladder:
-                    if isinstance(node, sem.Budgeted):
+                    if isinstance(node, adaptations.Budgeted):
                         self.combinations = max(self.combinations, node.preferred)
                     elif isinstance(node, Budget):
                         self.combinations = max(self.combinations, node.limits.get(Axis.DISPLAY_TEXT, 1))

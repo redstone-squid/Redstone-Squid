@@ -5,6 +5,7 @@ from types import EllipsisType
 from typing import Literal
 
 from squid_i18n import tree
+from squid_ui.authoring import adaptations
 from squid_ui.authoring import semantic as sem
 from squid_ui.authoring.presentations import (
     Budget,
@@ -104,21 +105,21 @@ class OfferScope[RenderTargetT, ContextT]:
             inside_panel |= (
                 isinstance(ancestor, sem.Section | sem.Article | sem.Aside) or NativeTraits.of(ancestor).panel
             )
-            if isinstance(ancestor, sem.Truncated):
+            if isinstance(ancestor, adaptations.Truncated):
                 keep = ancestor.keep
                 spill = False
-            elif isinstance(ancestor, sem.Spilled):
+            elif isinstance(ancestor, adaptations.Spilled):
                 keep, spill = None, True
-            elif isinstance(ancestor, sem.BestEffort):
+            elif isinstance(ancestor, adaptations.BestEffort):
                 keep, spill = "head", True
         if inside_panel and policy.panel_text_limit is not None:
             text_capacity = policy.panel_text_limit
         for ancestor in occurrence.ancestors():
             cap = (
                 ancestor.chars
-                if isinstance(ancestor, sem.Paged)
+                if isinstance(ancestor, adaptations.Paged)
                 else ancestor.preferred + ancestor.stretch
-                if isinstance(ancestor, sem.Budgeted)
+                if isinstance(ancestor, adaptations.Budgeted)
                 else ancestor.limits.get(Axis.DISPLAY_TEXT)
                 if isinstance(ancestor, Budget)
                 else None
