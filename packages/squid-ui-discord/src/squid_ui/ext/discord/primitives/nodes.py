@@ -15,9 +15,10 @@ from typing import TYPE_CHECKING, Any, ClassVar, cast, overload
 
 from squid_ui.authoring.adaptations import Adaptable, Wrapper
 from squid_ui.boundary import Boundary
-from squid_ui.content.emoji import EmojiLike, normalize_emoji
+from squid_ui.content.emoji import Emoji
 from squid_ui.content.entity import ConversationType, EntityRef, EntityType
 from squid_ui.content.temporal import ZonedDateTime
+from squid_ui.content.text import Text as TextExpression
 from squid_ui.content.text import TextLike
 from squid_ui.ext.discord.target_types import ClassicTarget, ComponentsV2Target, DiscordTarget
 from squid_ui.extensions import ExtensionKind
@@ -93,16 +94,22 @@ class Lines(DiscordNode[DiscordTarget]):
     fallbacks=..., importance=...)``.
     """
 
-    lines: tuple[TextLike, ...]
+    lines: tuple[TextExpression, ...]
     join: str = "\n"
     priority: int = 0
     keys: tuple[str, ...] = ()
     """Stable entry identities, when a layout pager needs to reveal one."""
 
-    def __post_init__(self) -> None:
-        if self.keys and len(self.keys) != len(self.lines):
+    def __init__(
+        self, lines: tuple[TextLike, ...], join: str = "\n", priority: int = 0, keys: tuple[str, ...] = ()
+    ) -> None:
+        if keys and len(keys) != len(lines):
             message = "Lines.keys must identify every line"
             raise ValueError(message)
+        object.__setattr__(self, "lines", tuple(TextExpression(line) for line in lines))
+        object.__setattr__(self, "join", join)
+        object.__setattr__(self, "priority", priority)
+        object.__setattr__(self, "keys", keys)
 
 
 @dataclass(frozen=True, slots=True)
@@ -142,11 +149,8 @@ class Sep(DiscordNode[ComponentsV2Target]):
 class LinkButton(DiscordNode[DiscordTarget]):
     label: TextLike | None
     url: str
-    emoji: EmojiLike | None = None
+    emoji: Emoji | None = None
     disabled: bool = False
-
-    def __post_init__(self) -> None:
-        object.__setattr__(self, "emoji", normalize_emoji(self.emoji))
 
 
 @dataclass(frozen=True, slots=True)
@@ -169,16 +173,13 @@ class Button[ContextT = object](DiscordNode[DiscordTarget, ContextT]):
     on_click: PressHandler[ContextT]
     key: str
     style: ActionStyle = ActionStyle.SECONDARY
-    emoji: EmojiLike | None = None
+    emoji: Emoji | None = None
     disabled: bool = False
     mode: ActionMode = ActionMode.EXCLUSIVE
     guard: Guard | None = None
     busy: BusySpec | None = None
     record: History | None = None
     """Enter this press in history under `label` before `on_click` runs."""
-
-    def __post_init__(self) -> None:
-        object.__setattr__(self, "emoji", normalize_emoji(self.emoji))
 
 
 @dataclass(frozen=True, slots=True)
@@ -205,11 +206,8 @@ class RoutedButton(DiscordNode[DiscordTarget]):
     label: TextLike | None
     route_id: str
     style: ActionStyle = ActionStyle.SECONDARY
-    emoji: EmojiLike | None = None
+    emoji: Emoji | None = None
     disabled: bool = False
-
-    def __post_init__(self) -> None:
-        object.__setattr__(self, "emoji", normalize_emoji(self.emoji))
 
 
 @dataclass(frozen=True, slots=True)
@@ -218,10 +216,7 @@ class Option(DiscordValue):
     value: str
     description: TextLike | None = None
     default: bool = False
-    emoji: EmojiLike | None = None
-
-    def __post_init__(self) -> None:
-        object.__setattr__(self, "emoji", normalize_emoji(self.emoji))
+    emoji: Emoji | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -442,10 +437,10 @@ class Gallery(DiscordNode[ComponentsV2Target]):
 
     STRUCTURE: ClassVar[Structure] = Structure(query=("items",))
 
-    items: tuple[str | GalleryItem, ...]
+    items: tuple[GalleryItem, ...]
 
-    def __post_init__(self) -> None:
-        object.__setattr__(self, "items", tuple(normalize_gallery_item(item) for item in self.items))
+    def __init__(self, items: tuple[str | GalleryItem, ...]) -> None:
+        object.__setattr__(self, "items", tuple(normalize_gallery_item(item) for item in items))
 
 
 @dataclass(frozen=True, slots=True)
@@ -454,10 +449,10 @@ class MediaCollection(DiscordNode[ComponentsV2Target]):
 
     STRUCTURE: ClassVar[Structure] = Structure(query=("items",))
 
-    items: tuple[str | GalleryItem, ...]
+    items: tuple[GalleryItem, ...]
 
-    def __post_init__(self) -> None:
-        object.__setattr__(self, "items", tuple(normalize_gallery_item(item) for item in self.items))
+    def __init__(self, items: tuple[str | GalleryItem, ...]) -> None:
+        object.__setattr__(self, "items", tuple(normalize_gallery_item(item) for item in items))
 
 
 @dataclass(frozen=True, slots=True)

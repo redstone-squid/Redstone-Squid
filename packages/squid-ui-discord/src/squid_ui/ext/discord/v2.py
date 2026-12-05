@@ -78,12 +78,12 @@ def gallery_item(url: str, *, description: TextLike | None = None, spoiler: bool
 
 def gallery(*items: str | GalleryItem) -> Gallery:
     """Build one exact target gallery."""
-    return Gallery(tuple(items))
+    return Gallery(items)
 
 
 def media(*items: str | GalleryItem) -> MediaCollection:
     """Build media that may be arranged across valid galleries."""
-    return MediaCollection(tuple(items))
+    return MediaCollection(items)
 
 
 def section[ContextT = object](

@@ -175,7 +175,7 @@ def index_native(
         case primitive.Gallery() | primitive.MediaCollection():
             root = add(value, path, parent, atomic=False)
             for i, item in enumerate(value.items):
-                visit(primitive.normalize_gallery_item(item), root, i)
+                visit(item, root, i)
 
         case primitive.Lines():
             root = add(value, path, parent, atomic=False)

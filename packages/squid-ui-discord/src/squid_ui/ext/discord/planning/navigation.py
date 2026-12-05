@@ -3,7 +3,6 @@
 from dataclasses import replace
 
 from squid_i18n import tree
-from squid_ui.content.emoji import normalize_emoji
 from squid_ui.content.text import TextLike, resolve_text
 from squid_ui.ext.discord.planning.realizations import PremiumRealization
 from squid_ui.ext.discord.primitives import nodes as primitive
@@ -60,7 +59,7 @@ def navigation_candidate[RenderTargetT, ContextT](
                 style=node.style,
                 disabled=node.disabled,
                 mode=node.mode,
-                emoji=normalize_emoji(node.emoji),
+                emoji=node.emoji,
             )
             binding = ActionBinding(
                 node.key,
@@ -79,13 +78,13 @@ def navigation_candidate[RenderTargetT, ContextT](
                 route=node.route_id,
                 style=node.style,
                 disabled=node.disabled,
-                emoji=normalize_emoji(node.emoji),
+                emoji=node.emoji,
             )
         case primitive.PremiumButton():
             payload = PremiumRealization(node.sku_id)
         case primitive.LinkButton():
             payload = ControlRealization(
-                label(node.label) or "", url=node.url, disabled=node.disabled, emoji=normalize_emoji(node.emoji)
+                label(node.label) or "", url=node.url, disabled=node.disabled, emoji=node.emoji
             )
         case primitive.SelectMenu() | primitive.RoutedSelect():
             options = tuple(
@@ -94,7 +93,7 @@ def navigation_candidate[RenderTargetT, ContextT](
                     option.value,
                     label(option.description),
                     option.default,
-                    normalize_emoji(option.emoji),
+                    option.emoji,
                 )
                 for option in node.options
             )

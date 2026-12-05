@@ -224,8 +224,7 @@ def _gallery_offers[RenderTargetT, ContextT](
                 item.spoiler,
                 item.asset_name,
             )
-            for raw in value.items
-            for item in (primitive.normalize_gallery_item(raw),)
+            for item in value.items
         ),
         collection=isinstance(value, primitive.MediaCollection),
     )

@@ -9,7 +9,7 @@ allows the planner to distribute buttons across rows.
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Literal
 
-from squid_ui.content.emoji import EmojiLike
+from squid_ui.content.emoji import EmojiLike, normalize_emoji
 from squid_ui.content.entity import ConversationType, EntityRef, EntityType
 from squid_ui.content.text import Text as TextExpression
 from squid_ui.content.text import TextLike
@@ -89,7 +89,7 @@ def lines(
     priority: int = 0,
 ) -> Lines:
     """Build exact line-oriented text from positional entries."""
-    return Lines(tuple(TextExpression(item) for item in entries), join=join, priority=priority)
+    return Lines(entries, join=join, priority=priority)
 
 
 def button[ContextT = object](
@@ -107,7 +107,7 @@ def button[ContextT = object](
 ) -> Button[ContextT]:
     """Build an exact dispatchable button."""
     label = None if label is None else TextExpression(label)
-    return Button(label, on_click, key, style, emoji, disabled, mode, guard, busy, record)
+    return Button(label, on_click, key, style, normalize_emoji(emoji), disabled, mode, guard, busy, record)
 
 
 def link_button(
@@ -119,7 +119,7 @@ def link_button(
 ) -> LinkButton:
     """Build an exact link button."""
     label = None if label is None else TextExpression(label)
-    return LinkButton(label, url, emoji, disabled)
+    return LinkButton(label, url, normalize_emoji(emoji), disabled)
 
 
 def premium_button(sku_id: int) -> PremiumButton:
@@ -137,7 +137,7 @@ def routed_button(
 ) -> RoutedButton:
     """Build an exact routed button."""
     label = None if label is None else TextExpression(label)
-    return RoutedButton(label, route_id, style, emoji, disabled)
+    return RoutedButton(label, route_id, style, normalize_emoji(emoji), disabled)
 
 
 def option(
@@ -151,7 +151,7 @@ def option(
     """Build an exact string-select option."""
     label = TextExpression(label)
     description = None if description is None else TextExpression(description)
-    return Option(label, value, description, default, emoji)
+    return Option(label, value, description, default, normalize_emoji(emoji))
 
 
 def select[ContextT = object](
@@ -168,7 +168,7 @@ def select[ContextT = object](
     """Build an exact dispatchable string select."""
     placeholder = None if placeholder is None else TextExpression(placeholder)
     return SelectMenu(
-        tuple(options),
+        options,
         on_select,
         key,
         placeholder,
@@ -219,7 +219,7 @@ def routed_select(
 ) -> RoutedSelect:
     """Build an exact routed string select."""
     placeholder = None if placeholder is None else TextExpression(placeholder)
-    return RoutedSelect(tuple(options), route_id, placeholder, min_values, max_values, disabled)
+    return RoutedSelect(options, route_id, placeholder, min_values, max_values, disabled)
 
 
 def row[ContextT = object](*items: Conditional[Control[ContextT]]) -> Row[ContextT]:
