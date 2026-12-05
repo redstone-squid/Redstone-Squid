@@ -6,6 +6,8 @@ from squid_ui.errors import LayoutInvariantError
 from squid_ui.ext.discord.planning.composition_v2 import V2CompositionRules
 from squid_ui.ext.html.composition import HtmlCompositionRules
 from squid_ui.ext.slack.composition import SlackCompositionRules
+from squid_ui.ext.slack.scene import SlackMessage
+from squid_ui.ext.slack.surfaces import MessageSurface
 from squid_ui.planning.allocation import PageFamily
 from squid_ui.planning.composition import (
     BuiltComposition,
@@ -54,7 +56,7 @@ def check_table_fragments[ResourceT, BodyT, PreparationT](
 
 def test_table_continuations_on_three_targets() -> None:
     check_table_fragments(V2CompositionRules[RenderTarget, object](), "records")
-    check_table_fragments(SlackCompositionRules[RenderTarget, object](), "table")
+    check_table_fragments(SlackCompositionRules[RenderTarget, object, SlackMessage](MessageSurface()), "table")
     check_table_fragments(HtmlCompositionRules[RenderTarget, object](), "table")
 
 
@@ -88,7 +90,10 @@ def test_wrappers_preserve_legal_breaks_and_repeated_chrome() -> None:
 
 def test_navigation_is_real_target_content() -> None:
     node = sl.paginated(sl.paragraph("Body"), sl.paragraph("Next"), key="region", title="Region")
-    rules, context = SlackCompositionRules[RenderTarget, object](), PlanningContext(WorkBudget(1000))
+    rules, context = (
+        SlackCompositionRules[RenderTarget, object, SlackMessage](MessageSurface()),
+        PlanningContext(WorkBudget(1000)),
+    )
     occurrence = SemanticOccurrence(OccurrenceId(("root",)), semantic_graph(node), ref("region"))
     candidate = select_composition(occurrence, rules, context, selections={})
     assert isinstance(candidate, CandidateComposition) and candidate.offer.region is not None

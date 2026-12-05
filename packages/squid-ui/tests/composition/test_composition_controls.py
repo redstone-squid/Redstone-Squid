@@ -10,6 +10,8 @@ from squid_ui.authoring.presentations import alternative, alternatives, equivale
 from squid_ui.ext.discord.planning.composition_v2 import V2CompositionRules
 from squid_ui.ext.html.composition import HtmlCompositionRules
 from squid_ui.ext.slack.composition import SlackCompositionRules
+from squid_ui.ext.slack.scene import SlackMessage
+from squid_ui.ext.slack.surfaces import MessageSurface
 from squid_ui.planning.composition import (
     BuiltComposition,
     CandidateComposition,
@@ -60,7 +62,7 @@ def test_visible_controls_keep_handlers_and_source_references(target: Literal["v
         case "v2":
             result = compose(node, V2CompositionRules[RenderTarget, object]())
         case "slack":
-            result = compose(node, SlackCompositionRules[RenderTarget, object]())
+            result = compose(node, SlackCompositionRules[RenderTarget, object, SlackMessage](MessageSurface()))
         case "html":
             result = compose(node, HtmlCompositionRules[RenderTarget, object]())
     assert isinstance(result, BuiltComposition)
@@ -117,7 +119,7 @@ def test_slack_rejects_disabled_control_instead_of_enabling_it() -> None:
     button = sl.action("Open", forbidden, key="open")
     result = compose(
         sl.actions(replace(button, available=False), key="actions", overflow="menu"),
-        SlackCompositionRules[RenderTarget, object](),
+        SlackCompositionRules[RenderTarget, object, SlackMessage](MessageSurface()),
     )
     assert isinstance(result, Evaluation)
     assert any(isinstance(failure, UnsupportedCapability) for failure in result.violations)

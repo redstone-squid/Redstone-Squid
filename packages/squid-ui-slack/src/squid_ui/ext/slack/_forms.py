@@ -1,7 +1,7 @@
 """Build and validate a Slack modal's portable form fields without another planner."""
 
 import hashlib
-from dataclasses import dataclass, field, is_dataclass
+from dataclasses import dataclass, is_dataclass
 from dataclasses import fields as dataclass_fields
 from string.templatelib import Template
 from typing import Any
@@ -14,7 +14,6 @@ from squid_ui.errors import LayoutInvariantError
 from squid_ui.ext.slack import scene
 from squid_ui.ext.slack.limits import SlackModalLimits
 from squid_ui.interactions import forms
-from squid_ui.planning.composition import CandidateViolation, LocalCapacityExceeded, OccurrenceId
 
 
 def _nested_form(node: object) -> bool:
@@ -43,20 +42,16 @@ def modal_form(rendered: DocumentLike[Any]) -> sem.FormTrigger:
     return roots[0]
 
 
-@dataclass
+@dataclass(frozen=True, slots=True)
 class SlackFormRenderer:
+    """Build a form's input blocks. The block audit checks their lengths."""
+
     limits: SlackModalLimits
     localization: Localization
-    identity: OccurrenceId
-    violations: list[CandidateViolation] = field(default_factory=list)
 
-    def plain(self, value: str, path: str, *, capacity: int) -> scene.SlackText:
-        if len(value) > capacity:
-            self.violations.append(LocalCapacityExceeded(self.identity, path, len(value), capacity))
+    @staticmethod
+    def plain(value: str) -> scene.SlackText:
         return scene.SlackText(value, scene.SlackTextKind.PLAIN, emoji=True, verbatim=None)
-
-    def text(self, value: str, path: str, *, capacity: int) -> scene.SlackText:
-        return self.plain(value, path, capacity=capacity)
 
     def _stable_id(self, value: str, path: str) -> None:
         if not value or len(value) > self.limits.components.action_id:
@@ -70,7 +65,7 @@ class SlackFormRenderer:
             item_path = f"{path}.{index}"
             if isinstance(item, forms.FormText):
                 content = resolve_text(item.content, self.localization).content
-                blocks.append(scene.SlackSection(self.text(content, item_path, capacity=3000)))
+                blocks.append(scene.SlackSection(self.plain(content)))
                 continue
             blocks.append(self._form_field(trigger.key, spec, item, item_path))
         return tuple(blocks)
@@ -87,11 +82,11 @@ class SlackFormRenderer:
             message = f"{path}: adapted form field has no label"
             raise LayoutInvariantError(message)
         label_value = resolve_text(field.label, self.localization).content
-        label = self.plain(label_value, path, capacity=2000)
+        label = self.plain(label_value)
         hint = (
             None
             if field.description is None
-            else self.plain(resolve_text(field.description, self.localization).content, path, capacity=2000)
+            else self.plain(resolve_text(field.description, self.localization).content)
         )
         prefill = spec.prefill_for(field)
         element = self._form_element(field, prefill, path)
@@ -109,11 +104,7 @@ class SlackFormRenderer:
         placeholder = (
             None
             if placeholder_value is None
-            else self.plain(
-                resolve_text(placeholder_value, self.localization).content,
-                path,
-                capacity=self.limits.components.placeholder,
-            )
+            else self.plain(resolve_text(placeholder_value, self.localization).content)
         )
         initial = None if prefill is None else str(prefill)
         if isinstance(field, forms.TextAreaField):
@@ -148,18 +139,13 @@ class SlackFormRenderer:
         if isinstance(field, forms.TimeField):
             return scene.SlackTimePicker(field.key, initial, placeholder)
         if isinstance(field, forms.BoolField):
-            option = scene.SlackOption(self.plain("Yes", path, capacity=75), "true")
+            option = scene.SlackOption(self.plain("Yes"), "true")
             selected = ("true",) if bool(prefill) else ()
             return scene.SlackCheckboxes(field.key, (option,), selected)
         if isinstance(field, forms.ScaleField):
             options = tuple(
                 scene.SlackOption(
-                    self.plain(
-                        resolve_text(field.label_for(value), self.localization).content,
-                        path,
-                        capacity=self.limits.components.option_label,
-                    ),
-                    str(value),
+                    self.plain(resolve_text(field.label_for(value), self.localization).content), str(value)
                 )
                 for value in field.points
             )
@@ -167,19 +153,11 @@ class SlackFormRenderer:
         if isinstance(field, forms.ChoiceField | forms.MultiChoiceField):
             options = tuple(
                 scene.SlackOption(
-                    self.plain(
-                        resolve_text(option.label, self.localization).content,
-                        path,
-                        capacity=self.limits.components.option_label,
-                    ),
+                    self.plain(resolve_text(option.label, self.localization).content),
                     option.key,
                     None
                     if option.description is None
-                    else self.plain(
-                        resolve_text(option.description, self.localization).content,
-                        path,
-                        capacity=self.limits.components.option_description,
-                    ),
+                    else self.plain(resolve_text(option.description, self.localization).content),
                 )
                 for option in field.options
             )
@@ -235,14 +213,3 @@ class SlackFormRenderer:
             minimum=0,
             maximum=len(options) if multiple else 1,
         )
-
-
-def form_texts(value: object) -> tuple[scene.SlackText, ...]:
-    """Collect text carried by a form block, including option and placeholder labels."""
-    if isinstance(value, scene.SlackText):
-        return (value,)
-    if isinstance(value, tuple):
-        return tuple(text for item in value for text in form_texts(item))
-    if is_dataclass(value) and not isinstance(value, type):
-        return tuple(text for held in dataclass_fields(value) for text in form_texts(getattr(value, held.name)))
-    return ()

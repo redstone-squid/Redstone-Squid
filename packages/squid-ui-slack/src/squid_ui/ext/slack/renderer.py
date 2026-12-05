@@ -62,7 +62,7 @@ from squid_ui.ext.slack.adapter import (
     SlackSdkProfile,
     require_slack_sdk_capability,
 )
-from squid_ui.ext.slack.protocol import SLACK_HOME_LIMITS, SLACK_MESSAGE_LIMITS, SLACK_MODAL_LIMITS, SlackLimits
+from squid_ui.ext.slack.surfaces import HomeSurface, MessageSurface, ModalSurface, SlackSurface
 from squid_ui.planning.result import PlanResult
 from squid_ui.planning.target import AssetResolver, Renderer
 
@@ -481,14 +481,6 @@ def _validate_sdk(value: Block | View) -> None:
         raise DrawInvariantError(message) from error
 
 
-def _audit_length(value: str, limit: int, role: str, *, allow_empty: bool = True) -> None:
-    """Reject a string outside one Block Kit field's length range."""
-    if (not allow_empty and not value) or len(value) > limit:
-        range_description = f"1-{limit}" if not allow_empty else f"at most {limit}"
-        message = f"Slack {role} must contain {range_description} characters"
-        raise DrawInvariantError(message)
-
-
 def _action_id(value: scene.SlackButton | scene.SlackSelect) -> str | None:
     """Return the portable action identity carried by a control, if any."""
     if value.action is not None:
@@ -498,134 +490,10 @@ def _action_id(value: scene.SlackButton | scene.SlackSelect) -> str | None:
     return value.action_id if isinstance(value, scene.SlackSelect) else None
 
 
-def _audit_option(value: scene.SlackOption, limits: SlackLimits) -> None:
-    """Audit one option against the selected Block Kit limits."""
-    _audit_length(value.label.content, limits.components.option_label, "option label", allow_empty=False)
-    _audit_length(value.value, limits.components.option_value, "option value", allow_empty=False)
-    if value.description is not None:
-        _audit_length(value.description.content, limits.components.option_description, "option description")
-
-
-def _audit_element(value: scene.SlackElement, limits: SlackLimits) -> None:
-    """Audit one interactive element and its nested options."""
-    if isinstance(value, scene.SlackButton):
-        _audit_length(value.label.content, limits.components.button_label, "button label", allow_empty=False)
-        if value.value is not None:
-            _audit_length(value.value, limits.components.button_value, "button value")
-        if value.url is not None:
-            _audit_length(value.url, limits.components.url, "button URL")
-    elif isinstance(value, scene.SlackSelect):
-        if value.placeholder is not None:
-            _audit_length(value.placeholder.content, limits.components.placeholder, "select placeholder")
-        if value.minimum < 0 or value.maximum < max(1, value.minimum):
-            message = "Slack selector minimum and maximum are inconsistent"
-            raise DrawInvariantError(message)
-        if len(value.initial_values) > value.maximum:
-            message = "Slack selector has more initial values than its maximum"
-            raise DrawInvariantError(message)
-        if len(value.options) > limits.components.select_options:
-            message = f"Slack selector has more than {limits.components.select_options} options"
-            raise DrawInvariantError(message)
-        for option in value.options:
-            _audit_option(option, limits)
-    elif isinstance(value, scene.SlackTextInput | scene.SlackDatePicker | scene.SlackTimePicker):
-        if value.placeholder is not None:
-            _audit_length(value.placeholder.content, limits.components.placeholder, "input placeholder")
-    elif isinstance(value, scene.SlackCheckboxes | scene.SlackRadioButtons):
-        if not value.options or len(value.options) > limits.components.choice_options:
-            message = f"Slack checkbox and radio groups require 1-{limits.components.choice_options} options"
-            raise DrawInvariantError(message)
-        for option in value.options:
-            _audit_option(option, limits)
-        selected = (
-            value.initial_values
-            if isinstance(value, scene.SlackCheckboxes)
-            else (() if value.initial_value is None else (value.initial_value,))
-        )
-        available = {option.value for option in value.options}
-        if any(item not in available for item in selected):
-            message = "Slack checkbox or radio initial value is not in its option set"
-            raise DrawInvariantError(message)
-    action_id = _action_id(value) if isinstance(value, scene.SlackButton | scene.SlackSelect) else value.action_id
-    if action_id is not None:
-        _audit_length(action_id, limits.components.action_id, "action id", allow_empty=False)
-
-
-def _audit_block(value: scene.SlackBlock, limits: SlackLimits) -> None:
-    """Audit one resolved block and its nested elements."""
-    match value:
-        case scene.SlackSection(text=text, fields=fields, accessory=accessory):
-            if text is not None:
-                _audit_length(text.content, limits.components.section_text, "section text")
-            if len(fields) > limits.components.section_fields:
-                message = f"Slack section has more than {limits.components.section_fields} fields"
-                raise DrawInvariantError(message)
-            for field in fields:
-                _audit_length(field.content, limits.components.section_field_text, "section field")
-            if accessory is not None:
-                _audit_element(accessory, limits)
-        case scene.SlackHeader(text=text):
-            _audit_length(text.content, limits.components.header_text, "header text", allow_empty=False)
-        case scene.SlackContext(elements=elements):
-            if not elements or len(elements) > limits.components.context_elements:
-                message = f"Slack context requires 1-{limits.components.context_elements} elements"
-                raise DrawInvariantError(message)
-        case scene.SlackActions(elements=elements, block_id=block_id):
-            if not elements or len(elements) > limits.components.actions_elements:
-                message = f"Slack actions require 1-{limits.components.actions_elements} elements"
-                raise DrawInvariantError(message)
-            if block_id is not None:
-                _audit_length(block_id, limits.components.block_id, "block id", allow_empty=False)
-            for element in elements:
-                _audit_element(element, limits)
-        case scene.SlackInput(block_id=block_id, element=element):
-            _audit_length(block_id, limits.components.block_id, "block id", allow_empty=False)
-            _audit_element(element, limits)
-        case scene.SlackTable(rows=rows):
-            if not rows or len(rows) > limits.components.table_rows:
-                message = f"Slack table requires 1-{limits.components.table_rows} rows"
-                raise DrawInvariantError(message)
-            if any(not row or len(row) > limits.components.table_columns for row in rows):
-                message = f"Slack table rows require 1-{limits.components.table_columns} cells"
-                raise DrawInvariantError(message)
-            if sum(len(cell.content) for row in rows for cell in row) > limits.components.table_text:
-                message = f"Slack table text exceeds {limits.components.table_text} characters"
-                raise DrawInvariantError(message)
-        case scene.SlackCard(title=title, description=description, actions=actions):
-            if title is not None:
-                _audit_length(title.content, limits.components.card_title, "card title")
-            if description is not None:
-                _audit_length(description.content, limits.components.card_body, "card body")
-            for action in actions:
-                _audit_element(action, limits)
-        case scene.SlackCarousel(cards=cards):
-            if not cards or len(cards) > limits.components.carousel_cards:
-                message = f"Slack carousel requires 1-{limits.components.carousel_cards} cards"
-                raise DrawInvariantError(message)
-            for card in cards:
-                _audit_block(card, limits)
-        case scene.SlackAlert(title=title, text=text):
-            content = title.content if text is None else f"{title.content}\n{text.content}"
-            _audit_length(content, limits.components.alert_text, "alert text", allow_empty=False)
-        case scene.SlackDivider() | scene.SlackImage():
-            pass
-
-
-def _audit_surface(blocks: Sequence[scene.SlackBlock], *, surface: str, limits: SlackLimits) -> None:
-    """Audit the limits and block vocabulary of one Slack surface."""
-    if len(blocks) > limits.blocks:
-        message = f"Slack {surface} has {len(blocks)} blocks; limit is {limits.blocks}"
-        raise DrawInvariantError(message)
-    for block in blocks:
-        _audit_block(block, limits)
-    if surface != "modal" and any(isinstance(block, scene.SlackInput | scene.SlackAlert) for block in blocks):
-        message = f"Slack {surface} cannot contain input or alert blocks"
-        raise DrawInvariantError(message)
-    if surface == "modal" and any(
-        isinstance(block, scene.SlackTable | scene.SlackCard | scene.SlackCarousel) for block in blocks
-    ):
-        message = "Slack modal cannot contain table, card, or carousel blocks"
-        raise DrawInvariantError(message)
+def _audit[BodyT: scene.SlackBody](surface: SlackSurface[BodyT], body: BodyT) -> None:
+    """Refuse to draw a body that breaks Slack's hard limits for its surface."""
+    if problems := surface.audit(body):
+        raise DrawInvariantError(problems[0].message)
 
 
 class MessageRenderer(Renderer[scene.SlackMessage, MessagePayload]):
@@ -659,10 +527,7 @@ class MessageRenderer(Renderer[scene.SlackMessage, MessagePayload]):
             capability=SlackAdapterCapability.RENDER_SLACK_MESSAGE,
             profile=self.adapter,
         )
-        _audit_surface(body.blocks, surface="message", limits=SLACK_MESSAGE_LIMITS)
-        if len(body.text) > SLACK_MESSAGE_LIMITS.fallback_text:
-            message = "Slack message fallback text exceeds 40000 characters"
-            raise DrawInvariantError(message)
+        _audit(MessageSurface(), body)
         if not body.text and not body.blocks:
             message = "Slack message requires fallback text or blocks"
             raise DrawInvariantError(message)
@@ -694,7 +559,7 @@ class ModalRenderer(Renderer[scene.SlackModalView, View]):
             capability=SlackAdapterCapability.RENDER_SLACK_MODAL,
             profile=self.adapter,
         )
-        _audit_surface(body.blocks, surface="modal", limits=SLACK_MODAL_LIMITS)
+        _audit(ModalSurface(), body)
         drawer = _Drawer(assets=document.assets, plan=plan, asset_resolver=None)
         result = View(
             type="modal",
@@ -730,7 +595,7 @@ class HomeRenderer(Renderer[scene.SlackHomeView, View]):
             capability=SlackAdapterCapability.RENDER_SLACK_HOME,
             profile=self.adapter,
         )
-        _audit_surface(body.blocks, surface="home", limits=SLACK_HOME_LIMITS)
+        _audit(HomeSurface(), body)
         drawer = _Drawer(assets=document.assets, plan=plan, asset_resolver=None)
         result = View(
             type="home",

@@ -12,6 +12,8 @@ from squid_ui.ext.discord.planning.composition_v2 import V2CompositionRules
 from squid_ui.ext.html.composition import HtmlCompositionRules
 from squid_ui.ext.slack.composition import SlackCompositionRules
 from squid_ui.ext.slack.protocol import SlackComponentLimits, SlackMessageLimits
+from squid_ui.ext.slack.scene import SlackMessage
+from squid_ui.ext.slack.surfaces import MessageSurface
 from squid_ui.planning.allocation_policy import AllocationGoal, RegionPolicy, SearchCompletion
 from squid_ui.planning.composition import (
     BuiltComposition,
@@ -79,7 +81,7 @@ def test_native_table_keeps_presentation_across_pages() -> None:
     limits = SlackMessageLimits(blocks=4, components=SlackComponentLimits(table_rows=3))
     result = search_composition(
         occurrence(node),
-        SlackCompositionRules[RenderTarget, object](limits),
+        SlackCompositionRules[RenderTarget, object, SlackMessage](MessageSurface(limits)),
         PlanningContext(WorkBudget(100000), capacities=limits.capacities),
         finalize=finish,
     )

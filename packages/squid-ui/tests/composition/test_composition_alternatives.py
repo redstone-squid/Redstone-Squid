@@ -20,6 +20,8 @@ from squid_ui.errors import LayoutInvariantError
 from squid_ui.ext.discord.planning.composition_v2 import V2CompositionRules
 from squid_ui.ext.html.composition import HtmlCompositionRules
 from squid_ui.ext.slack.composition import SlackCompositionRules
+from squid_ui.ext.slack.scene import SlackMessage
+from squid_ui.ext.slack.surfaces import MessageSurface
 from squid_ui.planning.composition import (
     BuiltComposition,
     CandidateComposition,
@@ -73,7 +75,9 @@ def test_equivalent_combined_text_builds_on_each_target(target: Literal["v2", "s
         case "v2":
             candidate, result = compose(group, V2CompositionRules[RenderTarget, object]())
         case "slack":
-            candidate, result = compose(group, SlackCompositionRules[RenderTarget, object]())
+            candidate, result = compose(
+                group, SlackCompositionRules[RenderTarget, object, SlackMessage](MessageSurface())
+            )
         case "html":
             candidate, result = compose(group, HtmlCompositionRules[RenderTarget, object]())
     assert isinstance(result, BuiltComposition)

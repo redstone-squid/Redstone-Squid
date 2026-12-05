@@ -20,6 +20,8 @@ from squid_ui.ext.html.composition import HtmlCompositionRules
 from squid_ui.ext.slack import scene as slack_scene
 from squid_ui.ext.slack.composition import SlackCompositionRules
 from squid_ui.ext.slack.protocol import SlackComponentLimits, SlackMessageLimits
+from squid_ui.ext.slack.scene import SlackMessage
+from squid_ui.ext.slack.surfaces import MessageSurface
 from squid_ui.planning.composition import (
     BuiltComposition,
     CandidateComposition,
@@ -103,7 +105,10 @@ def test_slack_native_overflow_is_a_candidate_failure_and_records_keep_every_cel
         key="table",
     )
     limits = SlackMessageLimits(components=SlackComponentLimits(table_rows=3, table_columns=2))
-    rules, context = SlackCompositionRules[RenderTarget, object](limits), PlanningContext(WorkBudget(200))
+    rules, context = (
+        SlackCompositionRules[RenderTarget, object, SlackMessage](MessageSurface(limits)),
+        PlanningContext(WorkBudget(200)),
+    )
     occurrence = SemanticOccurrence(OccurrenceId(("root",)), semantic_graph(node), ref("table"))
     native = select_composition(occurrence, rules, context, selections={occurrence.identity: "table"})
     assert isinstance(native, CandidateComposition)
@@ -127,8 +132,8 @@ def test_slack_native_overflow_is_a_candidate_failure_and_records_keep_every_cel
 
 def test_slack_checks_aggregate_table_text_before_building() -> None:
     node = sl.table(sl.columns(sl.column("Label", key="label")), sl.table_row("Value", key="row"), key="table")
-    rules = SlackCompositionRules[RenderTarget, object](
-        SlackMessageLimits(components=SlackComponentLimits(table_text=8))
+    rules = SlackCompositionRules[RenderTarget, object, SlackMessage](
+        MessageSurface(SlackMessageLimits(components=SlackComponentLimits(table_text=8)))
     )
     context = PlanningContext(WorkBudget(100))
     occurrence = SemanticOccurrence(OccurrenceId(("root",)), semantic_graph(node), ref("table"))
@@ -174,7 +179,10 @@ def test_slack_validation_preserves_cell_relationships_at_equal_text_and_cost() 
     node = sl.table(
         sl.columns(sl.column("A", key="a"), sl.column("B", key="b")), sl.table_row("1", "2", key="r"), key="table"
     )
-    rules, context = SlackCompositionRules[RenderTarget, object](), PlanningContext(WorkBudget(100))
+    rules, context = (
+        SlackCompositionRules[RenderTarget, object, SlackMessage](MessageSurface()),
+        PlanningContext(WorkBudget(100)),
+    )
     occurrence = SemanticOccurrence(OccurrenceId(("root",)), semantic_graph(node), ref("table"))
     candidate = select_composition(occurrence, rules, context, selections={occurrence.identity: "table"})
     assert isinstance(candidate, CandidateComposition)
@@ -193,7 +201,10 @@ def test_slack_builds_the_prepared_native_table_without_losing_rows() -> None:
     node = sl.table(
         sl.columns(sl.column("A", key="a"), sl.column("B", key="b")), sl.table_row("1", "2", key="r"), key="table"
     )
-    rules, context = SlackCompositionRules[RenderTarget, object](), PlanningContext(WorkBudget(100))
+    rules, context = (
+        SlackCompositionRules[RenderTarget, object, SlackMessage](MessageSurface()),
+        PlanningContext(WorkBudget(100)),
+    )
     occurrence = SemanticOccurrence(OccurrenceId(("root",)), semantic_graph(node), ref("table"))
     candidate = select_composition(occurrence, rules, context, selections={occurrence.identity: "table"})
     assert isinstance(candidate, CandidateComposition)
@@ -221,7 +232,10 @@ def test_v2_constructs_and_validates_without_serializing_again(monkeypatch: pyte
 
 def test_slack_constructs_and_validates_without_serializing_again(monkeypatch: pytest.MonkeyPatch) -> None:
     node = sl.paragraph("Content", key="text")
-    rules, context = SlackCompositionRules[RenderTarget, object](), PlanningContext(WorkBudget(100))
+    rules, context = (
+        SlackCompositionRules[RenderTarget, object, SlackMessage](MessageSurface()),
+        PlanningContext(WorkBudget(100)),
+    )
     occurrence = SemanticOccurrence(OccurrenceId(("root",)), semantic_graph(node), ref("text"))
     candidate = select_composition(occurrence, rules, context, selections={})
     assert isinstance(candidate, CandidateComposition)

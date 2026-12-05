@@ -19,6 +19,8 @@ from squid_ui.ext.html.composition import HtmlCompositionRules
 from squid_ui.ext.slack import scene as slack_scene
 from squid_ui.ext.slack.composition import SlackCompositionRules
 from squid_ui.ext.slack.limits import SlackAxis
+from squid_ui.ext.slack.scene import SlackMessage
+from squid_ui.ext.slack.surfaces import MessageSurface
 from squid_ui.planning.composition import (
     BuiltComposition,
     CandidateComposition,
@@ -68,7 +70,9 @@ def on_target(
         case "html":
             return evaluate(node, HtmlCompositionRules[RenderTarget, object](), strict=strict)
         case "slack":
-            return evaluate(node, SlackCompositionRules[RenderTarget, object](), strict=strict)
+            return evaluate(
+                node, SlackCompositionRules[RenderTarget, object, SlackMessage](MessageSurface()), strict=strict
+            )
 
 
 @pytest.mark.parametrize("strict", [True, False])
@@ -120,7 +124,7 @@ def test_slack_representation_changes_block_usage() -> None:
         sl.table_row("b", key="b"),
         key="table",
     ).budget(limits={SlackAxis.BLOCKS: 1})
-    rules = SlackCompositionRules[RenderTarget, object]()
+    rules = SlackCompositionRules[RenderTarget, object, SlackMessage](MessageSurface())
     native = evaluate(node, rules, selections={OccurrenceId(("root", "table")): "table"})
     records = evaluate(node, rules, selections={OccurrenceId(("root", "table")): "records"})
     assert native.feasible and native.cost.get(SlackAxis.BLOCKS) == 1

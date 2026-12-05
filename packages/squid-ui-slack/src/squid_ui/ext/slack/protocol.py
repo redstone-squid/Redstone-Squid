@@ -31,6 +31,7 @@ from squid_ui.ext.slack.limits import (
 from squid_ui.ext.slack.limits import (
     SlackModalLimits as SlackModalLimits,
 )
+from squid_ui.ext.slack.surfaces import HomeSurface, MessageSurface, ModalSurface
 from squid_ui.ext.slack.target_types import SlackAdapter, SlackHomeTarget, SlackMessageTarget, SlackModalTarget
 from squid_ui.planning.pagination.navigation import PlannedNav, default_nav
 from squid_ui.planning.planner import RuleComposition
@@ -74,7 +75,7 @@ class SlackMessageDialect:
     def composer[R](
         self, document: DocumentLike[R], limits: SlackMessageLimits
     ) -> TargetComposition[R, scene.SlackMessage]:
-        return RuleComposition(SlackCompositionRules[R, object, scene.SlackMessage](limits))
+        return RuleComposition(SlackCompositionRules[R, object, scene.SlackMessage](MessageSurface(limits)))
 
 
 class SlackModalDialect:
@@ -98,7 +99,9 @@ class SlackModalDialect:
     def composer[R](
         self, document: DocumentLike[R], limits: SlackModalLimits
     ) -> TargetComposition[R, scene.SlackModalView]:
-        return RuleComposition(SlackCompositionRules[R, object, scene.SlackModalView](limits, modal_form(document)))
+        return RuleComposition(
+            SlackCompositionRules[R, object, scene.SlackModalView](ModalSurface(limits, modal_form(document)))
+        )
 
 
 class SlackHomeDialect:
@@ -124,7 +127,7 @@ class SlackHomeDialect:
     def composer[R](
         self, document: DocumentLike[R], limits: SlackHomeLimits
     ) -> TargetComposition[R, scene.SlackHomeView]:
-        return RuleComposition(SlackCompositionRules[R, object, scene.SlackHomeView](limits))
+        return RuleComposition(SlackCompositionRules[R, object, scene.SlackHomeView](HomeSurface(limits)))
 
 
 SLACK_MESSAGE_DIALECT = SlackMessageDialect()
