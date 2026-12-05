@@ -3643,7 +3643,7 @@ diagnostics-delete-warning = This permanently deletes reports that have not expi
 # squid/core/diagnostics/domain.py:27
 diagnostics-error-report-not-found = Error report not found
 
-# squid/core/diagnostics/application.py:80
+# squid/core/diagnostics/application.py:85
 diagnostics-error-report-retention = Error report retention must be at least one hour.
 
 # squid/bot/diagnostics/screen.py:254

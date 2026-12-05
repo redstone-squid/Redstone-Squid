@@ -11933,7 +11933,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/diagnostics/application.py:80"
+      "squid/core/diagnostics/application.py:85"
     ]
   },
   "diagnostics-no-recent-errors": {
