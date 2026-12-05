@@ -19,7 +19,7 @@ from squid_ui.content.text import TextLike, resolve_text
 from squid_ui.factories.containers import context as contextual
 from squid_ui.interactions import ActionBinding, ActionMode
 from squid_ui.layout import Known, LayoutContext
-from squid_ui.native import NativeTraits, NativeValue
+from squid_ui.native import NativeValue
 from squid_ui.planning import controls
 from squid_ui.planning.composition import (
     CandidateComposition,
@@ -202,20 +202,16 @@ def region_cursor_key[RenderTargetT, ContextT](occurrence: SemanticOccurrence[Re
     ref: SemanticRef | None = occurrence.reference
     while ref is not None:
         unit = occurrence.graph.units[ref]
-        if (
-            unit.parent is not None
-            and not NativeTraits.of(unit.value).transparent
-            and not isinstance(
-                unit.value,
-                adaptations.Budgeted
-                | adaptations.KeepWithNext
-                | adaptations.Unbreakable
-                | adaptations.Truncated
-                | adaptations.Spilled
-                | adaptations.BestEffort
-                | Budget
-                | RootRegion,
-            )
+        if unit.parent is not None and not isinstance(
+            unit.value,
+            adaptations.Budgeted
+            | adaptations.KeepWithNext
+            | adaptations.Unbreakable
+            | adaptations.Truncated
+            | adaptations.Spilled
+            | adaptations.BestEffort
+            | Budget
+            | RootRegion,
         ):
             parts.append(quote(ref.keys[-1], safe=""))
         ref = unit.parent

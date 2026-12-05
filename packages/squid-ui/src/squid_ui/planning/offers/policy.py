@@ -124,8 +124,6 @@ class OfferScope[RenderTargetT, ContextT]:
                 if isinstance(ancestor, Budget)
                 else None
             )
-            if (native_budget := NativeTraits.of(ancestor).budget) is not None:
-                cap = native_budget.preferred + native_budget.stretch
             if cap is not None:
                 text_capacity = min(text_capacity, cap) if text_capacity is not None else cap
         return cls(occurrence, context, policy, text_capacity, keep, spill, inside_panel)

@@ -764,9 +764,8 @@ def container_offers[RenderTargetT, ContextT](
         flow=not (
             isinstance(value, adaptations.Unbreakable | sem.Figure | sem.ActionRow)
             or (isinstance(value, RosterSection) and value.count == 0)
-            or NativeTraits.of(value).unbreakable
         ),
-        keep_with_next=isinstance(value, adaptations.KeepWithNext) or NativeTraits.of(value).keep_with_next,
+        keep_with_next=isinstance(value, adaptations.KeepWithNext),
         region=region,
         preference_priority=int(value.flexibility) if isinstance(value, sem.Actions) else None,
     )

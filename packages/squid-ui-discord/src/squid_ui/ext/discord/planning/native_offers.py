@@ -52,7 +52,6 @@ from squid_ui.planning.composition import (
     SemanticOccurrence,
     SharedUse,
 )
-from squid_ui.planning.offers.content import container_offers
 from squid_ui.planning.offers.navigation import (
     control_key,
     navigation_candidate,
@@ -717,14 +716,8 @@ def native_offers[RenderTargetT, ContextT](
         ):
             return _primitive_control_offers(scope, value)
 
-        case primitive.Budget() if not policy.character_budgets:
-            return ()
-
         case primitive.Time() | primitive.ZonedTime():
             return _timestamp_offers(scope, value)
-
-        case primitive.Budget() | primitive.Break():
-            return container_offers(scope, value)
 
         case primitive.GalleryItem():
             return ()

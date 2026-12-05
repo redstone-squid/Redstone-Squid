@@ -199,13 +199,6 @@ def index_native(
                 visit(child, root, i)
             visit(value.accessory, root, len(value.texts), name="@accessory")
 
-        case primitive.Budget() | primitive.Break():
-            root = add(value, path, parent, atomic=False)
-            for i, child in enumerate(value.children):
-                # Native policy wrappers carry Discord nodes; their generic marker
-                # cannot express that child-target restriction to the type checker.
-                visit(cast(Renderable[Any, Any], child), root, i)
-
         case primitive.Panel():
             root = add(value, path, parent, atomic=False)
             for i, child in enumerate(value.children):

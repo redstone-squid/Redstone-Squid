@@ -89,16 +89,6 @@ class DiscordInput(NativeInput):
                 finally:
                     self.card_depth -= 1
                 return node
-            case primitive.Budget() | primitive.Break():
-                if primitive.Text not in self.native_types:
-                    msg = "Discord native layout policy on a non-Discord target"
-                    raise UnsupportedSemanticError(msg)
-                if isinstance(node, primitive.Budget) and primitive.Panel not in self.native_types:
-                    msg = "Budget requires one shared character axis; use resource budgets on this target"
-                    raise UnsupportedSemanticError(msg)
-                for child in node.children:
-                    context.visit(child)
-                return node
             case primitive.Time() | primitive.ZonedTime():
                 if primitive.Text not in self.native_types:
                     msg = "Discord native time on a non-Discord target"

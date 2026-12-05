@@ -260,11 +260,8 @@ def budget_floor[RenderTargetT, ContextT](
 ) -> int:
     """Return the hard character reservation after explicit best-effort permission."""
     unit = graph.units[reference]
-    native_budget = NativeTraits.of(unit.value).budget
-    if native_budget is not None:
-        if native_budget.best_effort:
-            return 0
-    elif not isinstance(unit.value, adaptations.Budgeted) or isinstance(unit.value.node, adaptations.BestEffort):
+    budget = unit.value
+    if not isinstance(budget, adaptations.Budgeted) or isinstance(budget.node, adaptations.BestEffort):
         return 0
     if any(isinstance(value, adaptations.BestEffort) for value in inherited):
         return 0
@@ -274,13 +271,7 @@ def budget_floor[RenderTargetT, ContextT](
         if isinstance(ancestor.value, adaptations.BestEffort):
             return 0
         parent = ancestor.parent
-    return (
-        native_budget.minimum
-        if native_budget is not None
-        else unit.value.minimum
-        if isinstance(unit.value, adaptations.Budgeted)
-        else 0
-    )
+    return budget.minimum
 
 
 def _check_boundaries[RenderTargetT, ContextT](checked: CheckedAlternative[RenderTargetT, ContextT]) -> None:
@@ -372,13 +363,7 @@ def _check_boundaries[RenderTargetT, ContextT](checked: CheckedAlternative[Rende
                     preserved = constraint == other
             if isinstance(constraint, NativeValue) and isinstance(other, NativeValue):
                 before, after = NativeTraits.of(constraint), NativeTraits.of(other)
-                preserved = (
-                    before.boundary == after.boundary
-                    and (not before.unbreakable or after.unbreakable)
-                    and (not before.keep_with_next or after.keep_with_next)
-                )
-                if before.budget is not None:
-                    preserved &= budget_floor(checked.presentation, target) >= budget_floor(checked.source, reference)
+                preserved = before.boundary == after.boundary
             if preserved:
                 break
         if not preserved:

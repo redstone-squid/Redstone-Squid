@@ -37,8 +37,6 @@ from squid_ui.errors import LayoutInvariantError
 from squid_ui.ext.discord import Everyone, MessageRoot
 from squid_ui.ext.discord.primitives import (
     Boundary,
-    Break,
-    Budget,
     Button,
     Card,
     Heading,
@@ -747,11 +745,7 @@ class TestRenderCaching:
 
 @pytest.mark.parametrize(
     "wrap",
-    (
-        lambda children: Card(children=children),
-        lambda children: Budget(children=children, minimum=0, preferred=100),
-        lambda children: Break(children=children),
-    ),
+    (lambda children: Card(children=children),),
 )
 def test_boundaries_expand_and_namespace_inside_every_primitive_child_container(
     wrap: Callable[[tuple[Node | Boundary, ...]], Node],
@@ -764,7 +758,7 @@ def test_boundaries_expand_and_namespace_inside_every_primitive_child_container(
             return wrap((child.keyed("child"),))
 
     container = render_component_tree(Parent()).nodes[0]
-    assert isinstance(container, Card | Budget | Break)
+    assert isinstance(container, Card)
     placement = container.children[0]
     assert isinstance(placement, sl.semantic.ComponentPlacement)
     row = next(node for node in placement.children if isinstance(node, Row))

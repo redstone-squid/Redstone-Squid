@@ -22,7 +22,6 @@ from squid_ui.content.text import NEUTRAL, Localization
 from squid_ui.errors import DrawInvariantError, LayoutInvariantError, LayoutSearchExhaustedError
 from squid_ui.interactions import ActionBinding
 from squid_ui.interactions.forms import FormBinding
-from squid_ui.native import NativeTraits
 from squid_ui.overflow import FIRST_PAGE, PageOwnership
 from squid_ui.pages import PagePosition
 from squid_ui.palette import DEFAULT_PALETTE, Palette
@@ -650,12 +649,11 @@ def evaluate_composition[RenderTargetT, ContextT, PayloadT, ResourceT, BodyT, Pr
             atoms[identity] = contract
         if isinstance(semantic, Budget) and semantic.limits:
             budgets[identity] = semantic.limits
-        character_budget = semantic if isinstance(semantic, Budgeted) else NativeTraits.of(semantic).budget
-        if character_budget is not None:
+        if isinstance(semantic, Budgeted):
             floors[identity] = budget_floor(
                 part.offer.occurrence.graph, part.offer.occurrence.reference, part.offer.occurrence.ancestors()
             )
-            budgets[identity] = {Axis.DISPLAY_TEXT: character_budget.preferred + character_budget.stretch}
+            budgets[identity] = {Axis.DISPLAY_TEXT: semantic.preferred + semantic.stretch}
         pending.extend(part.children)
     if preflight:
         return Evaluation(violations=tuple(preflight))

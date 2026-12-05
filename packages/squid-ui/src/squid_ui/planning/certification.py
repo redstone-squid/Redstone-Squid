@@ -9,7 +9,6 @@ from squid_ui.authoring.presentations import Budget
 from squid_ui.interactions import ActionBinding
 from squid_ui.interactions.ownership import Controlled
 from squid_ui.layout import FactUnavailableError
-from squid_ui.native import NativeTraits
 from squid_ui.overflow import RoutedPage, resolve_page
 from squid_ui.planning.allocation import CertifiedPage, PageFamily
 from squid_ui.planning.allocation_policy import RegionPolicy
@@ -136,8 +135,7 @@ def _allocation_checks[RenderTargetT, ContextT, PayloadT, ResourceT, Preparation
                     )
             costs[identity] = body_cost + extra
         semantic = occurrence.graph.units[occurrence.reference].value
-        character_budget = semantic if isinstance(semantic, Budgeted) else NativeTraits.of(semantic).budget
-        if character_budget is not None:
+        if isinstance(character_budget := semantic, Budgeted):
             actual = cost.get(Axis.DISPLAY_TEXT) - navigation_chars[occurrence.identity]
             extra += ResourceCost(
                 {

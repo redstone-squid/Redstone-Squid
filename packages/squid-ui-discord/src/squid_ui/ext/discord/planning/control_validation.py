@@ -12,8 +12,6 @@ from squid_ui.errors import LayoutInvariantError
 from squid_ui.ext.discord.limits import MessageLimits
 from squid_ui.ext.discord.primitives.nodes import (
     Boundary,
-    Break,
-    Budget,
     Button,
     EntitySelect,
     LinkButton,
@@ -122,9 +120,6 @@ def validate_component(node: Node, path: str, *, limits: MessageLimits, walk: Wa
                 fail(path, "entity select value bounds are invalid")
             if len(defaults) > maximum:
                 fail(path, "entity select has more defaults than max_values")
-        case Budget(children=children) | Break(children=children):
-            for index, child in enumerate(children):
-                walk(child, f"{path}.{index}")
         case Variants(variants=variants):
             # Validate every rung, including ones search may never select. Pager keys must
             # therefore be unique across alternatives as well as within a selected layout.

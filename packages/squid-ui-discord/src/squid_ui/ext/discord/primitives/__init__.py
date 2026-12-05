@@ -8,8 +8,6 @@ behind ``squid_ui.ext.discord.primitives``.
 from squid_ui.content.emoji import Emoji, EmojiLike, normalize_emoji
 from squid_ui.ext.discord.primitives.nodes import (
     Boundary,
-    Break,
-    Budget,
     Button,
     Card,
     CardAuthor,
@@ -70,8 +68,6 @@ __all__ = [
     "Alt",
     "Alts",
     "Boundary",
-    "Break",
-    "Budget",
     "Button",
     "Card",
     "CardAuthor",

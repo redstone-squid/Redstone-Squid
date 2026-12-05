@@ -17,27 +17,15 @@ if TYPE_CHECKING:
 
 
 @dataclass(frozen=True, slots=True)
-class NativeBudget:
-    minimum: int
-    preferred: int
-    stretch: int
-    best_effort: bool
-
-
-@dataclass(frozen=True, slots=True)
 class NativeTraits:
     """Facts the shared runtime and planner need without knowing a native node's class."""
 
     key: str | None = None
     text: TextLike | None = None
     pagination: Paginate | None = None
-    budget: NativeBudget | None = None
     interaction: Mapping[str, object] | None = None
     boundary: tuple[object, ...] | None = None
     panel: bool = False
-    transparent: bool = False
-    unbreakable: bool = False
-    keep_with_next: bool = False
     content_axis: bool = False
     live: bool = False
     fallback: Renderable[Any, Any] | None = None

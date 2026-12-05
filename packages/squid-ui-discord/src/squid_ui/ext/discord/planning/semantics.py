@@ -10,7 +10,7 @@ from squid_ui.ext.discord.planning.native_offers import native_offers
 from squid_ui.ext.discord.planning.navigation import navigation_candidate
 from squid_ui.ext.discord.planning.policy import DiscordOfferScope
 from squid_ui.ext.discord.primitives import nodes as p
-from squid_ui.native import AllocationComparison, NativeBudget, NativeTraits, NativeValue
+from squid_ui.native import AllocationComparison, NativeTraits, NativeValue
 from squid_ui.overflow import Alt, Alts, Paginate
 from squid_ui.planning.offers.policy import Offers, OfferScope
 from squid_ui.planning.semantic_index import SemanticIndexer
@@ -86,25 +86,15 @@ class DiscordSemantics:
                     value.footer.icon_url if value.footer else None,
                     (value.author.url, value.author.icon_url) if value.author else None,
                 )
-            case p.Budget():
-                boundary = (value.minimum, value.preferred, value.stretch)
-            case p.Break():
-                boundary = ()
         if pagination is not None:
             boundary = (pagination,)
         return NativeTraits(
             key=key or (pagination.key if pagination is not None else None),
             text=text,
             pagination=pagination,
-            budget=NativeBudget(value.minimum, value.preferred, value.stretch, value.best_effort)
-            if isinstance(value, p.Budget)
-            else None,
             interaction=interaction,
             boundary=boundary,
             panel=isinstance(value, p.Panel | p.Card),
-            transparent=isinstance(value, p.Budget | p.Break),
-            unbreakable=isinstance(value, p.Break) and value.unbreakable,
-            keep_with_next=isinstance(value, p.Break) and value.keep_with_next,
             content_axis=isinstance(value, p.Content),
             live=isinstance(value, p.Extension | p.RawItem),
             fallback=value.fallback if isinstance(value, p.Extension) else None,
@@ -159,7 +149,7 @@ class DiscordSemantics:
         if type(left) is not type(right):
             return False
         match left, right:
-            case ((p.Panel() | p.Budget() | p.Break()), (p.Panel() | p.Budget() | p.Break())):
+            case p.Panel(), p.Panel():
                 return replace(left, children=()) == replace(right, children=()) and comparison.same_children(
                     left.children, right.children
                 )

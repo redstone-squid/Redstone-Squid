@@ -49,11 +49,7 @@ class DiscordValue(NativeValue):
 class DiscordNode[RenderTargetT = DiscordTarget, ContextT = object](
     DiscordValue, NativeNode[RenderTargetT, ContextT], Adaptable[RenderTargetT, ContextT]
 ):
-    """An authorable Discord primitive, adaptable like the semantic nodes.
-
-    `Budget` and `Break` are the native encodings of those adaptations, and their fields
-    use the same names, so they extend `NativeNode` directly instead.
-    """
+    """An authorable Discord primitive, adaptable like the semantic nodes."""
 
     __slots__ = ()
 
@@ -502,36 +498,6 @@ class Panel[ContextT = object](DiscordNode[ComponentsV2Target, ContextT]):
     spoiler: bool = False
 
 
-@dataclass(frozen=True, slots=True)
-class Budget[RenderTargetT = DiscordTarget, ContextT = object](DiscordValue, NativeNode[RenderTargetT, ContextT]):
-    """Group text under an explicit character reservation and preferred size.
-
-    `minimum` reserves space before discretionary allocation. `preferred` is the
-    normal target size; `stretch` permits extra space when the content fits within
-    that allowance. `best_effort` lets the minimum be breached without granting
-    additional permission to shorten or omit children.
-    """
-
-    STRUCTURE: ClassVar[Structure] = Structure(layout=("children",))
-
-    children: tuple[Node[ContextT], ...]
-    minimum: int
-    preferred: int
-    stretch: int = 0
-    best_effort: bool = False
-
-
-@dataclass(frozen=True, slots=True)
-class Break[RenderTargetT = DiscordTarget, ContextT = object](DiscordValue, NativeNode[RenderTargetT, ContextT]):
-    """Transparent group carrying region-break annotations through semantic lowering."""
-
-    STRUCTURE: ClassVar[Structure] = Structure(layout=("children",))
-
-    children: tuple[Node[ContextT], ...]
-    unbreakable: bool = False
-    keep_with_next: bool = False
-
-
 class Fidelity(StrEnum):
     """How much authored content a variant preserves, independently of its position.
 
@@ -696,8 +662,6 @@ type Node[ContextT = object] = (
     | MediaCollection
     | Section[ContextT]
     | Panel[ContextT]
-    | Budget[Any, ContextT]
-    | Break[Any, ContextT]
     | RawItem
     | Boundary[Any, ContextT]
     | Card
