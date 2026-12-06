@@ -353,6 +353,19 @@ file_template = "%%(year)d_%%(month).2d_%%(day).2d_%%(hour).2d%%(minute).2d-%%(r
 prepend_sys_path = ["."]
 timezone = "utc"
 
+[tool.coverage.run]
+source = [
+    "squid",
+    "squid_reactivity",
+    "squid_storage",
+    "squid_ui",
+    "squid_i18n",
+    "squid_replication",
+    "squid_ui.ext.discord",
+    "squid_ui.ext.slack",
+    "squid_ui_widgets",
+]
+
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = [
