@@ -273,6 +273,7 @@ def test_migrations_create_schema_without_drift(
         "domain_events.build_embeddings",
         "domain_events.core",
         "domain_events.discord",
+        "notification_deliveries",
         "record_recomputation",
         "schematic_jobs",
         "schematic_renders",

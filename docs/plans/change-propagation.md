@@ -34,6 +34,8 @@ happen.
   rows and queues one `notification_deliveries` row per DM. DMs stay a queue: one event fans out
   to many recipients, and each DM retries, dead-letters and survives account merges on its own,
   which one delivery per event and consumer cannot do.
+- The event log is kept indefinitely. Consumers read earlier events as history, such as whether
+  a build was confirmed before, so pruning would change their decisions.
 
 ## Phases
 
@@ -42,8 +44,7 @@ happen.
    now. This closes the matching todo item.
 2. **Python enqueues.** List the places that enqueue derived-data work in Python. Move each into
    the trigger for its source table, or record why it cannot be there.
-3. **Shared claiming.** Move the five self-locking queues onto `ClaimedRowQueue` where their
-   lifecycle matches (claim, complete or fail by token). Finalization keeps its own retry
-   rules, but should share claiming and fencing. Notification deliveries pass the DM profile and
-   Discord identity checks as `where` conditions, fence on the merge generation too, and load
-   the recipient after claiming.
+3. **Shared claiming.** Move the remaining self-locking queues (finalization jobs, media jobs,
+   schematic preview publishing and media artifact publishing) onto `ClaimedRowQueue` where
+   their lifecycle matches (claim, complete or fail by token). Finalization keeps its own retry
+   rules, but should share claiming and fencing. Notification deliveries already moved.

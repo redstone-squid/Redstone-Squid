@@ -9,7 +9,7 @@ from typing import cast as type_cast
 from uuid import UUID
 
 from pydantic import TypeAdapter
-from sqlalchemy import ColumnElement, Select, case, delete, exists, func, literal, or_, select, update
+from sqlalchemy import ColumnElement, Select, and_, case, delete, exists, func, literal, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -45,7 +45,7 @@ from squid.core.pagination import Page, PageSelector
 from squid.core.permissions.domain import BuiltinRoleKeys
 from squid.core.permissions.models import PermissionRole, PermissionRoleAssignment
 from squid.core.persistence.paging import KeysetOrder
-from squid.core.persistence.queue import VISIBILITY_TIMEOUT, retry_delay
+from squid.core.persistence.queue import ClaimedRowQueue, QueueSpec
 from squid.core.records.domain.events import FrontierGain
 from squid.core.records.domain.models import RecordCriterion, RecordVersionShortcut
 from squid.core.records.infrastructure.reads import RecordCategory, RecordDefinition, RecordVersionAlias, TimelineTitle
@@ -94,6 +94,46 @@ def _most_recent_discord_identity_id(account_column):
         .correlate(NotificationDeliveryRecord)
         .scalar_subquery()
     )
+
+
+def _sendable() -> ColumnElement[bool]:
+    """Match unsent DMs whose recipient accepts DMs, has a Discord identity and may read the message.
+
+    These checks run at claim time, so unlinking Discord or losing staff access
+    stops pending DMs. Rows that fail them are not counted as ready work.
+    """
+    recipient = NotificationDeliveryRecord.account_id
+    return and_(
+        NotificationDeliveryRecord.sent_at.is_(None),
+        exists().where(
+            NotificationProfile.account_id == recipient,
+            NotificationProfile.dm_enabled.is_(True),
+            NotificationProfile.dm_suspended_at.is_(None),
+        ),
+        exists().where(AccountIdentity.account_id == recipient, AccountIdentity.provider == IdentityProvider.DISCORD),
+        exists().where(
+            InboxNotification.id == NotificationDeliveryRecord.notification_id,
+            or_(
+                InboxNotification.kind != NotificationKind.STAFF_BUILD_SUBMITTED,
+                _is_durable_staff_notification_recipient(recipient),
+            ),
+        ),
+    )
+
+
+NOTIFICATION_DELIVERY_QUEUE_SPEC = QueueSpec(
+    name="notification_deliveries",
+    model=NotificationDeliveryRecord,
+    key=(NotificationDeliveryRecord.id,),
+    available_at=NotificationDeliveryRecord.available_at,
+    claimed_at=NotificationDeliveryRecord.claimed_at,
+    claim_token=NotificationDeliveryRecord.claim_token,
+    attempts=NotificationDeliveryRecord.attempts,
+    last_error=NotificationDeliveryRecord.last_error,
+    dead_at=NotificationDeliveryRecord.dead_at,
+    # Sent rows stay for account merges to coalesce, but are never claimed again.
+    pending=_sendable(),
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -152,6 +192,7 @@ class PostgresNotificationRepository:
 
     def __init__(self, session: Callable[[], AsyncSession]) -> None:
         self._session = session
+        self._deliveries = ClaimedRowQueue(NOTIFICATION_DELIVERY_QUEUE_SPEC)
 
     async def lock_settings(self, account_id: int) -> int:
         session = self._session()
@@ -459,94 +500,86 @@ class PostgresNotificationRepository:
 
     async def claim_deliveries(self, *, limit: int) -> Sequence[PendingNotificationDelivery]:
         session = self._session()
-        claimable_staff = _is_durable_staff_notification_recipient(NotificationDeliveryRecord.account_id)
-        # Resolve the current Discord identity here so unlinking prevents pending
-        # DMs from being claimed and relinking uses the new address.
-        candidates = (
-            select(
-                NotificationDeliveryRecord.id,
-                AccountIdentity.subject,
-                InboxNotification.kind,
-                InboxNotification.payload,
+        rows = await self._deliveries.claim(limit=limit, session=session)
+        if not rows:
+            return ()
+        # Read the address after claiming so a relinked account gets its new identity.
+        details = {
+            delivery_id: (int(subject), kind, dict(payload))
+            for delivery_id, subject, kind, payload in await session.execute(
+                select(
+                    NotificationDeliveryRecord.id,
+                    AccountIdentity.subject,
+                    InboxNotification.kind,
+                    InboxNotification.payload,
+                )
+                .join(InboxNotification, InboxNotification.id == NotificationDeliveryRecord.notification_id)
+                .join(
+                    AccountIdentity,
+                    AccountIdentity.id == _most_recent_discord_identity_id(NotificationDeliveryRecord.account_id),
+                )
+                .where(NotificationDeliveryRecord.id.in_([row.id for row in rows]))
             )
-            .join(NotificationProfile, NotificationProfile.account_id == NotificationDeliveryRecord.account_id)
-            .join(
-                InboxNotification,
-                (InboxNotification.id == NotificationDeliveryRecord.notification_id)
-                & (InboxNotification.account_id == NotificationDeliveryRecord.account_id),
-            )
-            .join(Account, Account.id == NotificationDeliveryRecord.account_id)
-            .join(
-                AccountIdentity,
-                AccountIdentity.id == _most_recent_discord_identity_id(NotificationDeliveryRecord.account_id),
-            )
-            .where(
-                NotificationDeliveryRecord.available_at <= func.now(),
-                NotificationDeliveryRecord.dead_at.is_(None),
-                NotificationDeliveryRecord.sent_at.is_(None),
-                or_(
-                    NotificationDeliveryRecord.claimed_at.is_(None),
-                    NotificationDeliveryRecord.claimed_at < func.now() - VISIBILITY_TIMEOUT,
-                ),
-                NotificationProfile.dm_enabled.is_(True),
-                NotificationProfile.dm_suspended_at.is_(None),
-                or_(InboxNotification.kind != NotificationKind.STAFF_BUILD_SUBMITTED, claimable_staff),
-            )
-            .order_by(NotificationDeliveryRecord.available_at, NotificationDeliveryRecord.id)
-            .limit(limit)
-            .with_for_update(skip_locked=True, of=NotificationDeliveryRecord)
-            .cte("claimable_deliveries")
-        )
-        claimed = await session.execute(
-            update(NotificationDeliveryRecord)
-            .where(NotificationDeliveryRecord.id == candidates.c.id)
-            .values(
-                claimed_at=func.now(),
-                claim_token=func.gen_random_uuid(),
-            )
-            .returning(NotificationDeliveryRecord, candidates.c.subject, candidates.c.kind, candidates.c.payload)
-        )
+        }
         return tuple(
             PendingNotificationDelivery(
-                id=delivery.id,
-                generation=delivery.generation,
-                discord_id=int(subject),
-                nonce=delivery.nonce,
-                claim_token=_claim_token(delivery),
-                attempts=delivery.attempts,
+                id=row.id,
+                generation=row.generation,
+                discord_id=discord_id,
+                nonce=row.nonce,
+                claim_token=self._deliveries.token_of(row),
+                attempts=row.attempts,
                 kind=kind,
-                payload=dict(payload),
+                payload=payload,
             )
-            for delivery, subject, kind, payload in claimed
+            for row in rows
+            # An identity unlinked since the claim leaves its row to expire and be rechecked.
+            if (detail := details.get(row.id)) is not None
+            for discord_id, kind, payload in [detail]
         )
 
     async def complete_delivery(self, delivery: PendingNotificationDelivery) -> bool:
-        session = self._session()
-        return await self._settle_delivery(session, delivery, sent_at=func.now()) is not None
+        outcome = await self._deliveries.complete(
+            _delivery_identity(delivery),
+            delivery.claim_token,
+            values={"sent_at": func.now(), "last_error": None},
+            session=self._session(),
+        )
+        return outcome.applied
 
     async def fail_delivery(self, delivery: PendingNotificationDelivery, error: str, *, max_attempts: int) -> bool:
-        self._session()
-        attempts = delivery.attempts + 1
-        dead = attempts >= max_attempts
-        values = {"dead_at": func.now()} if dead else {"available_at": func.now() + retry_delay(attempts)}
-        session = self._session()
-        account_id = await self._settle_delivery(session, delivery, error=error, attempts=attempts, **values)
-        return dead and account_id is not None
+        outcome = await self._deliveries.fail(
+            _delivery_identity(delivery),
+            delivery.claim_token,
+            attempts=delivery.attempts,
+            error=error,
+            max_attempts=max_attempts,
+            session=self._session(),
+        )
+        return outcome.dead_lettered
 
     async def suspend_dm(self, delivery: PendingNotificationDelivery, error: str) -> bool:
         session = self._session()
         # Settings changes lock the account before delivery rows. Follow that order,
         # then recheck the claim: an account merge may have moved it while we waited.
         account_id = await session.scalar(
-            select(NotificationDeliveryRecord.account_id).where(*_delivery_claim(delivery))
+            select(NotificationDeliveryRecord.account_id).where(
+                *_delivery_identity(delivery), self._deliveries.held_by(delivery.claim_token)
+            )
         )
         if account_id is None:
             return False
         await self.lock_settings(account_id)
-        account_id = await self._settle_delivery(
-            session, delivery, error=error, attempts=delivery.attempts + 1, dead_at=func.now()
+        outcome = await self._deliveries.fail(
+            _delivery_identity(delivery),
+            delivery.claim_token,
+            attempts=delivery.attempts,
+            error=error,
+            max_attempts=None,
+            terminal=True,
+            session=session,
         )
-        if account_id is None:
+        if not outcome.applied:
             return False
         await session.execute(
             update(NotificationProfile)
@@ -559,18 +592,6 @@ class PostgresNotificationRepository:
             )
         )
         return True
-
-    @staticmethod
-    async def _settle_delivery(
-        session: AsyncSession, delivery: PendingNotificationDelivery, *, error: str | None = None, **values: Any
-    ) -> int | None:
-        """Release only the current claim and return its owner when the transition applies."""
-        return await session.scalar(
-            update(NotificationDeliveryRecord)
-            .where(*_delivery_claim(delivery))
-            .values(claimed_at=None, claim_token=None, last_error=None if error is None else error[:4000], **values)
-            .returning(NotificationDeliveryRecord.account_id)
-        )
 
     @staticmethod
     async def _cancel_pending_deliveries(session: AsyncSession, account_id: int) -> None:
@@ -1295,16 +1316,13 @@ def _exact_value(stored: Decimal | str | bool | None, expected: str | int | floa
     return isinstance(expected, str) and stored == expected
 
 
-def _claim_token(delivery: NotificationDeliveryRecord) -> UUID:
-    if delivery.claim_token is None:
-        msg = "claimed notification delivery has no fencing token"
-        raise RuntimeError(msg)
-    return delivery.claim_token
+def _delivery_identity(delivery: PendingNotificationDelivery) -> tuple[ColumnElement[bool], ...]:
+    """Select the claimed row while it still belongs to the same recipient.
 
-
-def _delivery_claim(delivery: PendingNotificationDelivery) -> tuple[ColumnElement[bool], ...]:
+    An account merge bumps the generation, so a sender cannot settle a DM that
+    was reassigned while it was sending. The queue checks the claim token itself.
+    """
     return (
         NotificationDeliveryRecord.id == delivery.id,
         NotificationDeliveryRecord.generation == delivery.generation,
-        NotificationDeliveryRecord.claim_token == delivery.claim_token,
     )

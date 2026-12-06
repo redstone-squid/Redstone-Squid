@@ -152,7 +152,7 @@ async def test_delivery_claims_use_uuid_fencing_and_database_attempt_counts(
     assert await transact(repository, lambda uow: uow.notifications.complete_delivery(claimed[0]), commit=True) is False
 
 
-async def test_delivery_batch_returns_each_recipients_details_in_one_statement(
+async def test_delivery_batch_returns_each_recipients_details_in_constant_statements(
     repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork],
     async_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
@@ -164,7 +164,7 @@ async def test_delivery_batch_returns_each_recipients_details_in_one_statement(
     with record_queries(async_session_factory) as statements:
         claimed = await transact(repository, lambda uow: uow.notifications.claim_deliveries(limit=10), commit=True)
 
-    assert len(statements) == 1
+    assert len(statements) == 2
     assert {delivery.id: (delivery.discord_id, delivery.payload) for delivery in claimed} == expected
     assert all(delivery.kind is NotificationKind.BUILD_CONFIRMED for delivery in claimed)
 

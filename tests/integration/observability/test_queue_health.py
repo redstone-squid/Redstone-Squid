@@ -19,6 +19,7 @@ EXPECTED_QUEUES = {
     "domain_events.build_embeddings",
     "domain_events.core",
     "domain_events.discord",
+    "notification_deliveries",
     "record_recomputation",
     "door_range_recomputation",
     "schematic_jobs",
