@@ -5,6 +5,7 @@ from typing import Any, cast
 
 from squid_i18n import tree
 from squid_ui.authoring import semantic as sem
+from squid_ui.content.assets import Asset
 from squid_ui.content.text import resolve_text
 from squid_ui.ext.discord import scene
 from squid_ui.ext.discord.limits import DiscordAxis
@@ -28,6 +29,7 @@ from squid_ui.planning.composition import (
     FragmentContract,
     OccurrenceId,
     OfferDiscovery,
+    PlanningContext,
     RealizationOffer,
     ResourceIdentity,
     SemanticOccurrence,
@@ -109,31 +111,42 @@ def _primitive_text_offers[RenderTargetT](
     return scope.text_offers(full, payload, keep, value.priority)
 
 
-def _gallery_offers[RenderTargetT](
-    scope: DiscordOfferScope[RenderTargetT], value: primitive.Gallery | primitive.MediaCollection
+def gallery_offers[RenderTargetT](
+    occurrence: SemanticOccurrence[RenderTargetT],
+    context: PlanningContext,
+    value: primitive.Gallery | primitive.MediaCollection | sem.Media,
 ) -> Offers[RenderTargetT]:
-    occurrence = scope.occurrence
-    context = scope.context
-    if not scope.policy.native_v2:
-        return ()
     context.work.consume(len(value.items))
+    assets: list[Asset | None] = []
+    items: list[scene.GalleryItem] = []
+    for item in value.items:
+        if isinstance(item, sem.MediaItem):
+            source = item.source
+            name = None
+            url = source if isinstance(source, str) else source.url
+            asset = source if isinstance(source, Asset) and url is None else None
+            if asset is not None:
+                name = asset.name
+                url = f"attachment://{name}"
+            assets.append(asset)
+            assert url is not None
+        else:
+            name = item.asset_name
+            url = item.url or (f"attachment://{name}" if name is not None else "")
+        description = (
+            resolve_text(item.description, context.localization).plain() if item.description is not None else None
+        )
+        items.append(scene.GalleryItem(url, description, item.spoiler, name))
     gallery = GalleryRealization(
-        tuple(
-            scene.GalleryItem(
-                item.url or (f"attachment://{item.asset_name}" if item.asset_name is not None else ""),
-                resolve_text(item.description, context.localization).plain() if item.description is not None else None,
-                item.spoiler,
-                item.asset_name,
-            )
-            for item in value.items
-        ),
-        collection=isinstance(value, primitive.MediaCollection),
+        tuple(items),
+        collection=isinstance(value, primitive.MediaCollection | sem.Media),
+        assets=tuple(assets),
     )
     refs = occurrence.graph.children.get(occurrence.reference, ())
     return (
         RealizationOffer[RenderTargetT, Realization](
             occurrence,
-            "native-gallery",
+            "gallery" if isinstance(value, sem.Media) else "native-gallery",
             gallery,
             fragments=FragmentContract(
                 tuple(frozenset({ref}) for ref in refs), tuple(range(1, len(refs) + 1)), gallery.fragment
@@ -342,7 +355,7 @@ def native_offers[RenderTargetT](value: NativeValue, scope: DiscordOfferScope[Re
             return _primitive_text_offers(scope, value)
 
         case primitive.Gallery() | primitive.MediaCollection():
-            return _gallery_offers(scope, value)
+            return gallery_offers(occurrence, context, value) if scope.policy.native_v2 else ()
 
         case primitive.File():
             return _file_offers(scope, value)

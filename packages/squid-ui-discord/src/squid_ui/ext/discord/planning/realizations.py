@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass, replace
 
+from squid_ui.content.assets import Asset
 from squid_ui.ext.discord import scene
 from squid_ui.ext.discord.planning.native_extensions import NativeComposition
 from squid_ui.ext.discord.primitives import nodes as primitive
@@ -56,6 +57,7 @@ class OpaqueRealization(NativeRealization):
 class GalleryRealization(NativeRealization):
     items: tuple[scene.GalleryItem, ...]
     collection: bool = False
+    assets: tuple[Asset | None, ...] = ()
 
     def fragment(self, start: int, end: int) -> Realization:
-        return replace(self, items=self.items[start:end])
+        return replace(self, items=self.items[start:end], assets=self.assets[start:end])

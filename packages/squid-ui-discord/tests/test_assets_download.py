@@ -194,9 +194,10 @@ def test_url_download_needs_no_upload(classic: bool) -> None:
     assert rendered.build_files() == []
 
 
-def test_path_media_and_download_share_one_upload(tmp_path: Path) -> None:
+@pytest.mark.parametrize("display", [sl.semantic.MediaDisplay.AUTO, sl.semantic.MediaDisplay.COLLECTION])
+def test_path_media_and_download_share_one_upload(tmp_path: Path, display: sl.semantic.MediaDisplay) -> None:
     path = tmp_path / "image.png"
-    document = sl.stack(sl.media(path, key="preview"), sl.download(path, key="download"))
+    document = sl.stack(sl.media(path, key="preview", display=display), sl.download(path, key="download"))
     rendered = squid_ui.ext.discord.render_static(document)
     path.write_bytes(b"image")
     files = rendered.build_files()

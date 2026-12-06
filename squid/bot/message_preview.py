@@ -27,7 +27,7 @@ def message_preview(
     if reply is not None:
         children.append(sl.paragraph(reply).truncate())
     if media:
-        children.append(sl.media(*media[:10], key="preview-attachments"))
+        children.append(sl.media(*media[:10], key="preview-attachments", display=sl.semantic.MediaDisplay.COLLECTION))
     if jump_url is not None:
         children.append(sl.action_row(sl.link(jump_label, jump_url, key="preview-jump")))
     return tuple(children)

@@ -42,8 +42,9 @@ def test_starboard_preserves_message_markup_and_formats_its_own_labels(ping_auth
         display_avatar=SimpleNamespace(url="https://example.org/avatar.png"),
     )
     message.content = "**bold** ||spoiler|| <:squid:123> <@456>\n  indented"
-    message.reference = None
-    message.attachments = []
+    message.reference = SimpleNamespace(message_id=98)
+    urls = [f"https://example.org/{index}.png" for index in range(11)]
+    message.attachments = [SimpleNamespace(url=url) for url in urls]
     config = StarboardConfig(
         id=1, guild_id=10, channel_id=20, name="main", display_emoji="<a:star:789>", ping_author=ping_author
     )
@@ -53,13 +54,17 @@ def test_starboard_preserves_message_markup_and_formats_its_own_labels(ping_auth
         StarboardEntry(starboard_id=1, origin_message_id=100, score=3, raw_count=3),
     )
 
-    rendered = text_displays(starboard_layout(state, message))
+    payload = starboard_layout(state, message)
+    rendered = text_displays(payload)
 
     assert message.content in rendered
+    assert "Replying to message" in rendered
     assert r"**\*Author\***" in rendered
     assert ("<@42>" in rendered) is ping_author
     assert "<a:star:789> 3" in rendered
     assert "<#30>" in rendered
+    (gallery,) = (item for item in payload.layout.walk_children() if isinstance(item, discord.ui.MediaGallery))
+    assert [item.media.url for item in gallery.items] == urls[:10]
 
 
 @pytest.mark.parametrize("closed", [False, True])

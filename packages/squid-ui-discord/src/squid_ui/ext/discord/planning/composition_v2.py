@@ -23,6 +23,7 @@ from squid_ui.ext.discord.planning.composition_discord import (
     select_violations,
 )
 from squid_ui.ext.discord.planning.native_extensions import NativeComposition, NativePlacement
+from squid_ui.ext.discord.planning.native_offers import gallery_offers
 from squid_ui.ext.discord.planning.policy import DiscordOfferPolicy
 from squid_ui.ext.discord.planning.realizations import (
     CardRealization,
@@ -143,19 +144,23 @@ class V2CompositionRules[RenderTargetT]:
         if isinstance(value, primitive.Section) and not 1 <= len(value.texts) <= self.limits.section_texts:
             context.work.consume()
             return OfferDiscovery(())
-        offers = semantic_offers(
-            occurrence,
-            context,
-            DiscordOfferPolicy(
-                table_forms=(TableForm.RECORDS, TableForm.MATRIX),
-                panels=True,
-                nested_panels=False,
-                character_budgets=True,
-                native_controls=True,
-                native_v2=True,
-                row_controls=self.limits.components.row_buttons,
-                select_options_per_page=self.limits.components.select_options or None,
-            ),
+        offers = (
+            gallery_offers(occurrence, context, value)
+            if (isinstance(value, sem.Media) and value.display is sem.MediaDisplay.COLLECTION and value.items)
+            else semantic_offers(
+                occurrence,
+                context,
+                DiscordOfferPolicy(
+                    table_forms=(TableForm.RECORDS, TableForm.MATRIX),
+                    panels=True,
+                    nested_panels=False,
+                    character_budgets=True,
+                    native_controls=True,
+                    native_v2=True,
+                    row_controls=self.limits.components.row_buttons,
+                    select_options_per_page=self.limits.components.select_options or None,
+                ),
+            )
         )
 
         checked = OfferDiscovery.of(constrain_offers(offers, context, self.limits.components, v2=self.limits))
@@ -487,7 +492,7 @@ class V2CompositionRules[RenderTargetT]:
                         )
                     components += 1
                     return (node,)
-                case GalleryRealization(items=gallery_items, collection=collection):
+                case GalleryRealization(items=gallery_items, collection=collection, assets=gallery_assets):
                     identity = part.offer.occurrence.identity
                     if (not gallery_items and not collection) or self.limits.gallery_items < 1:
                         violations.append(ConstraintViolation(identity, "gallery needs an item and positive capacity"))
@@ -497,7 +502,7 @@ class V2CompositionRules[RenderTargetT]:
                                 identity, "gallery.items", len(gallery_items), self.limits.gallery_items
                             )
                         )
-                    for gallery_item in gallery_items:
+                    for index, gallery_item in enumerate(gallery_items):
                         context.work.consume()
                         if len(gallery_item.description or "") > self.limits.gallery_item_description:
                             violations.append(
@@ -509,7 +514,12 @@ class V2CompositionRules[RenderTargetT]:
                                 )
                             )
                         if gallery_item.asset_name is not None:
-                            matches = [asset for asset in context.assets if asset.name == gallery_item.asset_name]
+                            source = gallery_assets[index] if gallery_assets else None
+                            matches = (
+                                [source]
+                                if source is not None
+                                else [asset for asset in context.assets if asset.name == gallery_item.asset_name]
+                            )
                             if len(matches) != 1 or gallery_item.url != f"attachment://{gallery_item.asset_name}":
                                 violations.append(
                                     ConstraintViolation(identity, "gallery image must match one declared attachment")
