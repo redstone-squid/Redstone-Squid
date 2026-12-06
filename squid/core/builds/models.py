@@ -8,10 +8,10 @@ and doors. Door adds orientation and parameterization.
 import typing
 import uuid
 from annotationlib import Format, get_annotations
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from copy import deepcopy
 from dataclasses import asdict, field, fields
-from typing import Any, Final, cast, get_args, override
+from typing import Any, Final, Literal, cast, get_args, override
 
 from pgvector.sqlalchemy import VECTOR
 from sqlalchemy import (
@@ -47,9 +47,16 @@ from squid.core.builds.domain import (
     UnresolvedTags,
 )
 from squid.core.builds.domain.compatibility import CompatibilityChoice, VersionCompatibility, VersionResultStatus
-from squid.core.builds.domain.credits import Credit, CreditAttribution, CreditKind, CreditRole, StagedCredits
+from squid.core.builds.domain.credits import (
+    Credit,
+    CreditAttribution,
+    CreditKind,
+    CreditRole,
+    creator_names,
+    name_credits,
+)
 from squid.core.builds.domain.expansion import DoorParameterization
-from squid.core.builds.domain.models import PublicBuildPreview, StagedMedia, StagedTags, freeze_fields, frozen_field
+from squid.core.builds.domain.models import PublicBuildPreview, freeze_fields, frozen_field
 from squid.core.builds.domain.spec import BuildSpec, DoorSpec, EntranceSpec, ExtenderSpec, MediaLink
 from squid.core.builds.errors import InvalidBuildError
 from squid.core.builds.persistence_types import DoorParameterizationJSON
@@ -68,7 +75,7 @@ from squid.core.versions.domain import ReleaseCatalogue
 
 
 @freeze_fields
-class Build(Base, StagedMedia, StagedTags, StagedCredits, kw_only=True):
+class Build(Base, kw_only=True):
     """A build submitted by a user."""
 
     __tablename__ = "builds"
@@ -273,6 +280,70 @@ class Build(Base, StagedMedia, StagedTags, StagedCredits, kw_only=True):
                     t"instantiated directly; construct a category subclass or use from_spec."
                 )
             )
+
+    @property
+    def creators_ign(self) -> list[str]:
+        """The creator and designer names, for screens that show credits as plain names."""
+        return creator_names(self.credits)
+
+    @creators_ign.setter
+    def creators_ign(self, names: Iterable[str]) -> None:  # pyright: ignore[reportPropertyTypeMismatch]
+        # Assignment accepts any iterable; reads return a newly materialized list.
+        self.credits = name_credits(names, legacy=True)
+
+    @property
+    def restrictions(
+        self,
+    ) -> dict[
+        Literal[
+            "wiring_placement_restrictions",
+            "animated_restrictions",
+            "component_restrictions",
+            "miscellaneous_restrictions",
+        ],
+        Sequence[str] | None,
+    ]:
+        """The restriction names, keyed by bucket."""
+        return {
+            "wiring_placement_restrictions": self.wiring_placement_restrictions,
+            "animated_restrictions": self.animated_restrictions,
+            "component_restrictions": self.component_restrictions,
+            "miscellaneous_restrictions": self.miscellaneous_restrictions,
+        }
+
+    def urls_of(self, media_type: MediaTypeLiteral) -> tuple[str, ...]:
+        """The URLs of one media type, in link order."""
+        return tuple(link.url for link in self.links if link.media_type == media_type)
+
+    def add_link(self, media_type: MediaTypeLiteral, url: str) -> None:
+        """Attach one media URL, ignoring exact duplicates."""
+        if not any(link.url == url and link.media_type == media_type for link in self.links):
+            self.links.append(BuildLink(url=url, media_type=media_type))
+
+    def replace_links(self, media_type: MediaTypeLiteral, urls: Iterable[str]) -> None:
+        """Replace every link of one media type, preserving the others."""
+        kept = [link for link in self.links if link.media_type != media_type]
+        self.links[:] = [*kept, *(BuildLink(url=url, media_type=media_type) for url in urls)]
+
+    @property
+    def image_urls(self) -> tuple[str, ...]:
+        return self.urls_of("image")
+
+    @property
+    def video_urls(self) -> tuple[str, ...]:
+        return self.urls_of("video")
+
+    @property
+    def world_download_urls(self) -> tuple[str, ...]:
+        return self.urls_of("world-download")
+
+    @property
+    def schematic_urls(self) -> tuple[str, ...]:
+        return self.urls_of("schematic")
+
+    @property
+    def render_urls(self) -> tuple[str, ...]:
+        return self.urls_of("render")
 
     @property
     def reported_versions(self) -> tuple[str, ...]:

@@ -2,12 +2,11 @@
 
 import re
 import uuid
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from collections.abc import Set as AbstractSet
 from dataclasses import dataclass, field, fields
 from enum import Enum, IntEnum, StrEnum, auto
 from typing import (
-    TYPE_CHECKING,
     Any,
     Literal,
     NotRequired,
@@ -231,53 +230,6 @@ def freeze_fields[T](cls: type[T]) -> type[T]:
     return cls
 
 
-class StagedMedia:
-    """Link helpers for a stored build.
-
-    Expects the concrete dataclass to declare ``links``.
-    """
-
-    links: list[BuildLink]
-
-    def urls_of(self, media_type: MediaTypeLiteral) -> tuple[str, ...]:
-        """The URLs of one media type, in link order."""
-        return tuple(link.url for link in self.links if link.media_type == media_type)
-
-    def add_link(self, media_type: MediaTypeLiteral, url: str) -> None:
-        """Attach one media URL, ignoring exact duplicates."""
-        from squid.core.builds.models import BuildLink
-
-        if not any(link.url == url and link.media_type == media_type for link in self.links):
-            self.links.append(BuildLink(url=url, media_type=media_type))
-
-    def replace_links(self, media_type: MediaTypeLiteral, urls: Iterable[str]) -> None:
-        """Replace every link of one media type, preserving the others."""
-        from squid.core.builds.models import BuildLink
-
-        kept = [link for link in self.links if link.media_type != media_type]
-        self.links[:] = [*kept, *(BuildLink(url=url, media_type=media_type) for url in urls)]
-
-    @property
-    def image_urls(self) -> tuple[str, ...]:
-        return self.urls_of("image")
-
-    @property
-    def video_urls(self) -> tuple[str, ...]:
-        return self.urls_of("video")
-
-    @property
-    def world_download_urls(self) -> tuple[str, ...]:
-        return self.urls_of("world-download")
-
-    @property
-    def schematic_urls(self) -> tuple[str, ...]:
-        return self.urls_of("schematic")
-
-    @property
-    def render_urls(self) -> tuple[str, ...]:
-        return self.urls_of("render")
-
-
 def sort_restrictions(
     restrictions: Sequence[str],
     definitions: Mapping[str, RestrictionTypeLiteral | None],
@@ -309,39 +261,6 @@ def sort_restrictions(
             raise DataIntegrityError(msg, context={"restriction": canonical_name})
         buckets[restriction_type].append(canonical_name)
     return buckets
-
-
-class StagedTags:
-    """Restriction helpers for a stored build.
-
-    Expects the concrete dataclass to declare the pattern and restriction lists.
-    """
-
-    patterns: list[str]
-    wiring_placement_restrictions: list[str]
-    animated_restrictions: list[str]
-    component_restrictions: list[str]
-    miscellaneous_restrictions: list[str]
-
-    @property
-    def restrictions(
-        self,
-    ) -> dict[
-        Literal[
-            "wiring_placement_restrictions",
-            "animated_restrictions",
-            "component_restrictions",
-            "miscellaneous_restrictions",
-        ],
-        Sequence[str] | None,
-    ]:
-        """The staged restriction names, keyed by bucket."""
-        return {
-            "wiring_placement_restrictions": self.wiring_placement_restrictions,
-            "animated_restrictions": self.animated_restrictions,
-            "component_restrictions": self.component_restrictions,
-            "miscellaneous_restrictions": self.miscellaneous_restrictions,
-        }
 
 
 _TIME_PATTERN = re.compile(r"[~≈]?\s*(?P<value>[+-]?(?:\d+(?:\.\d+)?|\.\d+))(?:\s*-?\s*(?P<unit>[a-z][a-z\s_-]*))?")
@@ -428,7 +347,3 @@ def parse_time_string(time_string: str | None) -> int | None:
     if ticks_per_unit is None:
         return None
     return round(float(match["value"]) * ticks_per_unit)
-
-
-if TYPE_CHECKING:
-    from squid.core.builds.models import BuildLink

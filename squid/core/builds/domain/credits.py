@@ -160,21 +160,6 @@ def creator_names(credits: Iterable[Credit]) -> list[str]:
     )
 
 
-class StagedCredits:
-    """Expose the string-only creator view for older adapters."""
-
-    credits: list[Credit]
-
-    @property
-    def creators_ign(self) -> list[str]:
-        return creator_names(self.credits)
-
-    @creators_ign.setter
-    def creators_ign(self, names: Iterable[str]) -> None:  # pyright: ignore[reportPropertyTypeMismatch]
-        # Assignment accepts any iterable; reads return a newly materialized list.
-        self.credits = name_credits(names, legacy=True)
-
-
 def read_credits(value: JSONValue) -> list[Credit]:
     """Validate a structured credit list at form and persistence boundaries."""
     if not isinstance(value, list) or any(not isinstance(item, dict) for item in value):
