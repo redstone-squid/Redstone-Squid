@@ -4,7 +4,6 @@ import faviconUrl from "@/ui/favicon.svg?url&no-inline";
 import paginationTransition from "../../public/pagination-transition.js?raw";
 import { DEFAULT_LOCALE, LOCALES, PUBLIC_LOCALES, localizePath } from "@/locales/locale";
 import * as m from "@/locales/messages.gen";
-import { THEME_COLORS } from "@/ui/themes";
 import { SPECULATION_RULES } from "./speculation-rules";
 type Props = {
   title: string;
@@ -45,15 +44,8 @@ const jsonLd = Astro.props.structuredData
 <meta name="viewport" content="width=device-width" />
 <meta name="description" content={description} />
 <meta name="color-scheme" content={theme ?? "light dark"} />
-{/* One per device scheme; a pinned theme gives both its color. ThemeSwitch updates them. */}
-{(["light", "dark"] as const).map((scheme) => (
-  <meta
-    name="theme-color"
-    media={`(prefers-color-scheme: ${scheme})`}
-    content={THEME_COLORS[theme ?? scheme]}
-    data-scheme={scheme}
-  />
-))}
+{/* Discord reads the initial tag. The appearance script sets the browser chrome color. */}
+<meta name="theme-color" content="#a9231f" />
 <meta name="robots" content={noindex ? "noindex,follow" : "index,follow"} />
 <link rel="canonical" href={canonical} />
 {PUBLIC_LOCALES.map((language) => (

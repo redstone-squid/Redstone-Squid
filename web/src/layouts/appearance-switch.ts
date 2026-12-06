@@ -2,6 +2,17 @@
 import { THEME_COLORS, parseContrast, parseTheme } from "@/ui/themes";
 
 const parsers = { theme: parseTheme, contrast: parseContrast };
+const root = document.documentElement;
+const themeColor = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+const darkScheme = window.matchMedia("(prefers-color-scheme: dark)");
+
+function updateThemeColor(): void {
+  const theme = parseTheme(root.dataset.theme) ?? (darkScheme.matches ? "dark" : "light");
+  if (themeColor) themeColor.content = THEME_COLORS[theme];
+}
+
+updateThemeColor();
+darkScheme.addEventListener("change", updateThemeColor);
 
 function isPreference(name: string): name is keyof typeof parsers {
   return Object.hasOwn(parsers, name);
@@ -9,7 +20,6 @@ function isPreference(name: string): name is keyof typeof parsers {
 
 function show(name: keyof typeof parsers, value: string): void {
   const pinned = parsers[name](value);
-  const root = document.documentElement;
   if (pinned === undefined) root.removeAttribute(`data-${name}`);
   else root.setAttribute(`data-${name}`, pinned);
   if (name === "theme") {
@@ -17,9 +27,7 @@ function show(name: keyof typeof parsers, value: string): void {
     document
       .querySelector('meta[name="color-scheme"]')
       ?.setAttribute("content", theme ?? "light dark");
-    for (const meta of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
-      meta.content = THEME_COLORS[theme ?? parseTheme(meta.dataset.scheme) ?? "light"];
-    }
+    updateThemeColor();
   }
   for (const button of document.querySelectorAll<HTMLButtonElement>(
     `[data-appearance-switch] button[name="${name}"]`,
