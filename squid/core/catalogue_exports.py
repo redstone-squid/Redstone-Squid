@@ -20,7 +20,7 @@ from squid.core.pagination import FIRST_PAGE
 from squid.core.permissions.application import PermissionService
 from squid.core.persistence.unit_of_work import ExportSnapshots
 from squid.core.records.application import PublicRecordQueryService
-from squid.core.records.application.ports import PublicRecordUnitOfWork
+from squid.core.records.application.ports import PublicRecordUnitOfWork, RecordQueryRepository
 from squid.core.records.application.read_models import RecordListFilters, RecordListSort
 from squid.core.search.application.services import SearchService, SearchUnitOfWork
 from squid.core.search.domain import SearchRequest, SearchScope
@@ -53,7 +53,9 @@ def build_row(build: PublicBuildSummary) -> dict[str, object]:
 
 
 class CatalogueExportUnitOfWork(BuildQueryUnitOfWork, PublicRecordUnitOfWork, SearchUnitOfWork, Protocol):
-    pass
+    # Both bases declare this property; the full repository satisfies each.
+    @property
+    def record_queries(self) -> RecordQueryRepository: ...
 
 
 class CatalogueExports:
