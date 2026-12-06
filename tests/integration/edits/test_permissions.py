@@ -6,6 +6,7 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.models import Account
 from squid.core.actors import ActingContext, Actor, UserActor
 from squid.core.edits.application import EditExecutor
@@ -45,7 +46,6 @@ from squid.core.permissions.domain import Effect
 from squid.core.permissions.domain.catalogue import PERM_NODE_VIEW, ROLE_DEFINITION_MANAGE
 from squid.core.permissions.domain.models import AccountGrantSubject, PermissionSubjectFilters
 from squid.core.permissions.models import PermissionAuditEntry
-from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.unit_of_work import UnitOfWorkFactory
 
 

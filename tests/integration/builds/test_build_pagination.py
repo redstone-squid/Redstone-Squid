@@ -7,12 +7,12 @@ from functools import partial
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.models import Account
 from squid.core.builds.application.queries import BuildListSort
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import Build, OtherBuild
 from squid.core.pagination import FIRST_PAGE, InvalidPageCursorError, Page, PageAnchor, PageSelector
-from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.unit_of_work import UnitOfWorkFactory
 from tests.support.build_edits import build_edit_session
 from tests.support.build_edits import transact_build_edit as transact

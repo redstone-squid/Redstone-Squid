@@ -5,6 +5,7 @@ from functools import partial
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.models import Account
 from squid.core.actors import ActingContext, UserActor
 from squid.core.errors import NotFoundError, ServiceUnavailableError
@@ -17,7 +18,6 @@ from squid.core.permissions.domain.models import (
     ExternalRoleGrantSubject,
     PermissionSubjectFilters,
 )
-from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 
 OWNER = ActingContext.direct(UserActor(account_id=None, discord_user_id=1, is_bot_owner=True))
 NODE = "build.submission.approve"

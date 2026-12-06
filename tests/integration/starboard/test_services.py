@@ -8,10 +8,10 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from whenever import Instant
 
+from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.actors import ActingContext, AnonymousActor, UserActor
 from squid.core.errors import InvalidStateError
 from squid.core.messages.models import Message
-from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.starboard.application import PendingVote, StarboardService
 from squid.core.starboard.models import OriginMessage
 from tests.support.starboard_setup import create_starboard

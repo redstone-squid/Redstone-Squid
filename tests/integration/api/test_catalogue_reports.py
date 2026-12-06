@@ -4,6 +4,7 @@ from unittest.mock import create_autospec
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.actors import ActingContext, AnonymousActor, UserActor
 from squid.core.builds.application import BuildQueryService
 from squid.core.builds.application.edits import BUILD_STATUS_EDIT, BuildStatusEdit
@@ -12,7 +13,6 @@ from squid.core.builds.models import OtherBuild
 from squid.core.edits.application import EditExecutor, EditRunner
 from squid.core.errors import AuthenticationError, AuthorizationError, NotFoundError, ValidationError
 from squid.core.permissions.application import PermissionService
-from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.records.application.queries import PublicRecordQueryService
 from squid.core.records.domain import BuildKind, RecordCriterion
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape

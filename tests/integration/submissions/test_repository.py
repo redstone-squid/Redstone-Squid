@@ -11,6 +11,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from whenever import Instant
 
+from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.models import Account
 from squid.core.builds.form import SubmissionOrigin
 from squid.core.edits.domain import OperationReuseError
@@ -19,7 +20,6 @@ from squid.core.media.domain.jobs import MediaJobStatus
 from squid.core.media.models import MediaDraftReference, MediaProcessingJobRecord, MediaUploadRecord
 from squid.core.messages.domain import MessageSnapshot
 from squid.core.pagination import FIRST_PAGE, PageSelector
-from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.submissions.application import StoredDraft
 from squid.core.submissions.domain import (
     DraftChange,

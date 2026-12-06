@@ -13,6 +13,7 @@ from sqlalchemy import insert, select, text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from whenever import Instant
 
+from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.domain import PRIVACY_NOTICE_VERSION, LinkReservation, PrivacyNoticeReceipt
 from squid.core.accounts.models import Account as AccountModel
 from squid.core.accounts.models import AccountIdentity, CreatorAlias
@@ -20,7 +21,6 @@ from squid.core.accounts.models import AccountIdentity as AccountIdentityModel
 from squid.core.builds import models as _build_models  # noqa: F401 — registers `builds` in metadata
 from squid.core.builds.infrastructure import tags as _tags  # noqa: F401 — and its relationship targets
 from squid.core.persistence.base import Base
-from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.unit_of_work import UnitOfWorkFactory
 from tests.support.unit_of_work import transact
 

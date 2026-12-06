@@ -11,6 +11,7 @@ from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from whenever import Instant
 
+from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.config import EMBEDDING_DIMENSION
 from squid.core.accounts.models import Account, AccountIdentity
 from squid.core.actors import ActingContext, AnonymousActor, UserActor
@@ -47,7 +48,6 @@ from squid.core.permissions.domain.catalogue import (
     BUILD_SUBMISSION_RECLASSIFY,
 )
 from squid.core.permissions.models import PermissionGrant
-from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.submissions.application.build_drafts import BuildDraftEditor
 from squid.core.submissions.application.decisions import SubmissionReviews
 from squid.core.submissions.application.drafts import SubmissionDraftService

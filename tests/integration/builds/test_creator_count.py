@@ -5,12 +5,12 @@ from functools import partial
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.domain import IdentityProvider
 from squid.core.accounts.models import Account, AccountIdentity
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.credits import Credit, CreditAttribution, CreditKind, CreditRole
 from squid.core.builds.models import BuildCredit, OtherBuild
-from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from tests.support.build_edits import build_edit_session
 from tests.support.build_edits import transact_build_edit as transact
 

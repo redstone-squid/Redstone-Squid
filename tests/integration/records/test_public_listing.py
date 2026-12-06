@@ -7,13 +7,13 @@ from functools import partial
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from whenever import Instant
 
+from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.models import Account, CreatorAlias
 from squid.core.actors import ActingContext, AnonymousActor
 from squid.core.builds.domain import BuildStatus, DoorOpeningFilter, DoorOrientationLiteral
 from squid.core.builds.models import BuildCredit, Door
 from squid.core.i18n import localization_for
 from squid.core.pagination import PageSelector
-from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.records.application import RecordComputationService
 from squid.core.records.application.metrics import MetricUnit, RecordMetric
 from squid.core.records.application.read_models import (

@@ -2,32 +2,33 @@
 
 ## Problem
 
-`squid/core/persistence/unit_of_work.py` defines `SqlAlchemyUnitOfWork`, which builds about 55
-repositories from every feature package. So `squid.core.persistence` imports all of them, and the
-import graph cannot show which packages depend on which.
+The unit of work that builds a repository for every feature package used to live in
+`squid.core.persistence`, so persistence imported every feature and the import graph could not
+show which packages depend on which.
 
-Services do not use the concrete class. Each declares the protocol it needs, such as
-`BuildFieldsUnitOfWork(BuildEditUnitOfWork, SettingsUnitOfWork)`, and only the bootstraps
-(`squid/bootstrap.py`, and the schematics and submissions bootstraps) name
-`SqlAlchemyUnitOfWork`. Those narrow protocols also show where a service writes to another
-package's tables in the same transaction, but nothing collects that view.
+Services never needed the concrete class. Each declares the protocol it uses, such as
+`BuildFieldsUnitOfWork(BuildEditUnitOfWork, SettingsUnitOfWork)`. Protocols that combine several
+packages' repositories also show where a service writes to another package's tables in the same
+transaction, but nothing collects that view.
 
-## Design
+## Done: move the assembly
 
-Persistence keeps what every package shares: the session, the transaction lifecycle, retries and
-impersonation. The class that assembles every repository moves to the composition root, which
-already depends on every package.
+`squid/core/persistence/unit_of_work.py` keeps `SessionUnitOfWork` (session, transaction, attribution)
+and `export_snapshot`, which takes a builder for the unit of work it hands to readers. The
+composition root, `squid/bootstrap/`, holds `SqlAlchemyUnitOfWork` with its repositories, the
+impersonation commit counter and the stale-revision translation. The submissions and schematics
+assemblies moved there too: they pass one factory to many services, and their protocols cannot be
+merged into one because the bases conflict in method resolution order.
+`test_persistence_imports_no_feature_package` keeps persistence from importing feature packages
+again.
 
-## Phases
+## Next: track cross-package transactions
 
-1. **Move the assembly.** Split `SqlAlchemyUnitOfWork` into a base class in persistence (session
-   and transaction) and the concrete class with its repository properties in `squid/bootstrap.py`
-   or a module beside it. Move `export_snapshot` with it. Add a boundary test that
-   `squid.core.persistence` imports no feature package other than its own models registry.
-2. **List cross-package writes.** For each unit-of-work protocol that combines repositories from
-   several packages, record which writes must share one transaction. Keep those. Move the others
-   to a queue or a domain event (see `change-propagation.md`).
+Writing to several packages in one transaction is normal for a single-database monolith; keep it
+unless it causes a problem, such as lock contention or a slow side effect inside the transaction.
 
-Per-package repository registries were considered too. They would hide the same dependencies
-behind lookups, and the typed protocols already give services narrow views, so this plan doesn't
-add them.
+1. Add an architecture test that walks every unit-of-work protocol's bases, works out which
+   packages' repositories it combines, and compares that with an allowlist giving one reason per
+   entry. A new cross-package transaction then shows up in review as a change to the allowlist.
+2. When an entry does cause trouble, move that write to a queue or a domain event under
+   `change-propagation.md`.

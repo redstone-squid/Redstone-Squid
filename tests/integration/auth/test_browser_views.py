@@ -7,6 +7,7 @@ import pytest
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from whenever import Instant
 
+from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.domain import IdentityProvider
 from squid.core.accounts.infrastructure.repository import AccountRepository
 from squid.core.accounts.models import Account
@@ -19,7 +20,6 @@ from squid.core.notifications.models import NotificationSubscription
 from squid.core.permissions.application.services import PermissionService
 from squid.core.permissions.domain.catalogue import ACCOUNT_SELF_READ, BUILD_SUBMISSION_VIEW_PENDING
 from squid.core.permissions.errors import PermissionDeniedError
-from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.submissions.domain.drafts import DraftStatus
 from squid.core.submissions.models.entities import SubmissionDraft
 from squid.core.submissions.models.reviews import BuildSubmission

@@ -4,6 +4,7 @@ from functools import partial
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.models import Account
 from squid.core.actors import ActingContext, AnonymousActor
 from squid.core.builds.application.queries import BuildQueryService, BuildRecordSummary
@@ -11,7 +12,6 @@ from squid.core.builds.domain import BuildListFilters, BuildStatus
 from squid.core.builds.models import Door
 from squid.core.catalogue.application import CatalogueStatsService
 from squid.core.permissions.application import PermissionService
-from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.records.application import PublicRecordQueryService, RecordComputationService
 from squid.core.records.domain import BuildKind
 from squid.core.records.domain.build_records import BuildRecords

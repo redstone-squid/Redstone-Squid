@@ -7,6 +7,7 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.models import Account
 from squid.core.actors import ActingContext, AnonymousActor, UserActor
 from squid.core.edits.application import EditExecutor
@@ -21,7 +22,6 @@ from squid.core.edits.domain import (
 )
 from squid.core.errors import ValidationError
 from squid.core.permissions.application.services import PermissionService
-from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.settings.application.discord import RuntimeDiscordReferences
 from squid.core.settings.application.edits import RUNTIME_EDIT, RUNTIME_TARGET, RuntimeSettingsEdit
 from squid.core.settings.application.services import SettingsService

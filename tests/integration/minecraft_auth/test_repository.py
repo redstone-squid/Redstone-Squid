@@ -12,6 +12,7 @@ from sqlalchemy import func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from whenever import Instant
 
+from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.domain import PRIVACY_NOTICE_VERSION, IdentityProvider
 from squid.core.accounts.models import Account, AccountIdentity
 from squid.core.actors import ActingContext, AnonymousActor, UserActor
@@ -31,7 +32,6 @@ from squid.core.minecraft_auth.models import (
 )
 from squid.core.persistence.advisory_locks import AdvisoryLockNamespace, lock_key
 from squid.core.persistence.base import Base
-from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.submissions.infrastructure.sponsors import PaperSponsorResolver
 from tests.support.schema import model_tables
 from tests.support.unit_of_work import transact

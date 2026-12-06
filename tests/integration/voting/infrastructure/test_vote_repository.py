@@ -11,6 +11,7 @@ from sqlalchemy.exc import IntegrityError, StatementError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from whenever import Instant
 
+from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.domain import PRIVACY_NOTICE_VERSION, IdentityProvider
 from squid.core.accounts.models import Account, AccountIdentity, AccountProfile
 from squid.core.builds.domain import BuildStatus
@@ -20,7 +21,6 @@ from squid.core.messages.models import Message
 from squid.core.pagination import FIRST_PAGE
 from squid.core.persistence.alembic_entities import current_entities
 from squid.core.persistence.base import Base
-from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.posts.models import DiscordPost
 from squid.core.settings.models import ServerSetting
 from squid.core.submissions.models.reviews import BuildSubmission

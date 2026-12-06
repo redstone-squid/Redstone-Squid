@@ -6,11 +6,11 @@ from functools import partial
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from whenever import Instant
 
+from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.models import Account
 from squid.core.actors import ActingContext, AnonymousActor
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import Door
-from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.records.application import RecordComputationService
 from squid.core.records.domain import BuildKind, CandidateGap, RecordCriterion, RecordFact
 from squid.core.records.infrastructure.reads import build_titles

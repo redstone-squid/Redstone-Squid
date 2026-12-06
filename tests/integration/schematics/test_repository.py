@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from whenever import Instant
 
 import squid.core.persistence.model_registry  # noqa: F401
+from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.models import Account
 from squid.core.actors import ActingContext, AnonymousActor, UserActor
 from squid.core.artifacts import ArtifactMetadata
@@ -25,7 +26,6 @@ from squid.core.builds.infrastructure.schematic_summary import SchematicServiceS
 from squid.core.errors import DataIntegrityError
 from squid.core.pagination import FIRST_PAGE
 from squid.core.permissions.application import PermissionService
-from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.schematics.application import SchematicPublication, SchematicService
 from squid.core.schematics.application.jobs import SchematicJobService, VideoListFilters
 from squid.core.schematics.application.preview_storage import PreviewCleanupInProgressError, SchematicPreviewStorage

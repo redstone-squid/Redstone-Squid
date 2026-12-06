@@ -7,12 +7,12 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
+from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.models import Account
 from squid.core.actors import ActingContext
 from squid.core.auth.application import ApiKeyService
 from squid.core.auth.models.entities import ApiKey
 from squid.core.persistence.base import Base
-from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from tests.support.schema import model_tables
 
 _TABLES = model_tables(Account, ApiKey)

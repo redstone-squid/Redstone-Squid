@@ -11,6 +11,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from whenever import Instant
 
+from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.bot.notifications_cog import render_delivery
 from squid.core.accounts.domain import PRIVACY_NOTICE_VERSION, IdentityProvider
 from squid.core.accounts.models import Account, AccountIdentity
@@ -40,7 +41,6 @@ from squid.core.permissions.models import (
     PermissionRolePattern,
 )
 from squid.core.persistence.base import Base
-from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.records.domain import BuildKind, RecordCriterion
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.records.timeline_models import TimelineTitle

@@ -11,11 +11,11 @@ from sqlalchemy import Connection, delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from whenever import Instant
 
+from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.models import Account
 from squid.core.actors import ActingContext, AnonymousActor
 from squid.core.builds.domain import BuildListFilters, BuildStatus
 from squid.core.builds.models import Door, OtherBuild
-from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.records.application.computation.release_history import ReleasePeriod
 from squid.core.records.application.standings import StandingOutcome
 from squid.core.records.domain import BuildKind, RecordCriterion

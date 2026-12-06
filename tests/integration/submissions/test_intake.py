@@ -6,8 +6,8 @@ from uuid import uuid4
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.errors import ConflictError
-from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.submissions.application.intake import SuppliedAttachment
 from squid.core.submissions.domain.intake import IntakeStatus
 from tests.integration.submissions.test_schematics import create_draft, reload

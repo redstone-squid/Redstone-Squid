@@ -12,9 +12,9 @@ import pytest
 from sqlalchemy import literal, select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.actors import ActingContext, AnonymousActor
 from squid.core.persistence.queue import ClaimedRowQueue, retry_delay, retry_delay_sql
-from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.schematics.infrastructure.jobs import SCHEMATIC_JOB_SPEC
 from squid.core.sync.application import DiscordReconciliationService, ReconciliationJob
 from squid.core.sync.infrastructure.repository import DISCORD_SYNC_QUEUE_SPEC

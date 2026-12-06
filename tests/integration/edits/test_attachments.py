@@ -8,6 +8,7 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from whenever import Instant
 
+from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.actors import ActingContext, UserActor
 from squid.core.builds.form import CheckedInFormManifestRegistry
 from squid.core.edits.application import EditExecutor
@@ -17,7 +18,6 @@ from squid.core.media.application.jobs import MediaUploadMetadata
 from squid.core.media.domain import MediaKind, MediaLimits
 from squid.core.media.domain.jobs import MediaJobStatus
 from squid.core.media.models import MediaProcessingJobRecord
-from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.schematics.application import IngestedSchematic
 from squid.core.submissions.application.attachment_edits import (
     DRAFT_ATTACHMENTS,

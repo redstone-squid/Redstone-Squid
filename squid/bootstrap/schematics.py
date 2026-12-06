@@ -1,9 +1,9 @@
 """Assemble schematic services that submit work to the durable queue."""
 
+from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.config import SchematicConfig
 from squid.core.artifacts import ArtifactStore
 from squid.core.permissions.application import PermissionService
-from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.schematics.application import RenderRequest, SchematicJobService, SchematicService
 from squid.core.schematics.application.preview_storage import SchematicPreviewStorage
 from squid.core.schematics.application.storage import SchematicStorageService

@@ -13,8 +13,8 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 import squid.core.search.infrastructure.repository as search_repository
+from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.persistence.base import Base
-from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.search.application import DEFAULT_FIELD_REGISTRY, SearchQueryParser
 from squid.core.search.application.results import BuildSearchHit
 from squid.core.search.domain import (

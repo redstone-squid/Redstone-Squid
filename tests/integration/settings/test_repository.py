@@ -10,12 +10,12 @@ from sqlalchemy import delete, inspect, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
+from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.models import Account
 from squid.core.actors import ActingContext, AnonymousActor
 from squid.core.errors import InvalidStateError, ValidationError
 from squid.core.permissions.application.services import PermissionService
 from squid.core.persistence.base import Base
-from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.settings.application import SettingsService
 from squid.core.settings.domain import Setting
 from squid.core.settings.domain.guild import CHANNEL_FIELDS

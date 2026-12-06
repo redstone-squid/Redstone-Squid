@@ -12,10 +12,10 @@ from pydantic import TypeAdapter
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.builds.application.inference import BuildInferenceInput, InferredSpec
 from squid.core.builds.domain import BuildCategory, BuildSpec
 from squid.core.errors import JSONValue
-from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.submissions.application.inference_runs import candidate_id
 from squid.core.submissions.domain import DraftStatus
 from squid.core.submissions.models.entities import SubmissionDraft

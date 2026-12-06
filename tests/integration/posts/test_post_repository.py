@@ -7,11 +7,11 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.actors import ActingContext, AnonymousActor
 from squid.core.errors import InvalidStateError
 from squid.core.messages.application.services import MessageService
 from squid.core.messages.domain import MessageSnapshot
-from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.posts.application.services import PostService
 from tests.support.database import assert_loaded_detached
 

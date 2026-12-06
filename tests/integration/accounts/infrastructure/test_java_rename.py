@@ -13,6 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from whenever import Instant
 
+from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.domain import (
     PRIVACY_NOTICE_VERSION,
     IdentityProvider,
@@ -22,7 +23,6 @@ from squid.core.accounts.errors import MinecraftAccountNotFoundError
 from squid.core.accounts.models import AccountIdentity, CreatorAlias
 from squid.core.accounts.models import AccountIdentity as AccountIdentityValue
 from squid.core.persistence.base import Base
-from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.unit_of_work import UnitOfWorkFactory
 from tests.support.unit_of_work import transact
 

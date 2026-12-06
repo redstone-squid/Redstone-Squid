@@ -12,8 +12,8 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.models import Account, AccountIdentity, AccountProfile, CreatorAlias
-from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.suggestions.application.queries import SuggestionQueryService
 from tests.support.creator_credits import publish_credits
 

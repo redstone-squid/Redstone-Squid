@@ -3,11 +3,13 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import asdict, replace
+from typing import Protocol
 
 from squid.core.actors import ActingContext
 from squid.core.builds.application.queries import (
     BuildListSort,
     BuildQueryService,
+    BuildQueryUnitOfWork,
     PublicBuildSummary,
     SemanticBuildSearch,
 )
@@ -18,8 +20,9 @@ from squid.core.pagination import FIRST_PAGE
 from squid.core.permissions.application import PermissionService
 from squid.core.persistence.unit_of_work import ExportSnapshots
 from squid.core.records.application import PublicRecordQueryService
+from squid.core.records.application.ports import PublicRecordUnitOfWork
 from squid.core.records.application.read_models import RecordListFilters, RecordListSort
-from squid.core.search.application.services import SearchService
+from squid.core.search.application.services import SearchService, SearchUnitOfWork
 from squid.core.search.domain import SearchRequest, SearchScope
 
 BUILD_COLUMNS = {
@@ -49,8 +52,17 @@ def build_row(build: PublicBuildSummary) -> dict[str, object]:
     }
 
 
+class CatalogueExportUnitOfWork(BuildQueryUnitOfWork, PublicRecordUnitOfWork, SearchUnitOfWork, Protocol):
+    pass
+
+
 class CatalogueExports:
-    def __init__(self, snapshots: ExportSnapshots, semantic: SemanticBuildSearch, permissions: PermissionService):
+    def __init__(
+        self,
+        snapshots: ExportSnapshots[CatalogueExportUnitOfWork],
+        semantic: SemanticBuildSearch,
+        permissions: PermissionService,
+    ):
         self.snapshots = snapshots
         self.semantic = semantic
         self.permissions = permissions

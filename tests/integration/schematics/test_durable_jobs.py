@@ -10,13 +10,13 @@ import pytest
 from sqlalchemy import func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
+from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.config import SchematicConfig
 from squid.core.actors import ActingContext
 from squid.core.artifacts.application import ArtifactMetadata
 from squid.core.artifacts.infrastructure import LocalArtifactStore
 from squid.core.errors import RateLimitedError
 from squid.core.persistence.base import Base
-from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.schematics.application.commands import RenderRequest, SimulationRequest
 from squid.core.schematics.application.jobs import ClaimedSchematicJob, SchematicJobService
 from squid.core.schematics.application.video import VideoRenderRequest

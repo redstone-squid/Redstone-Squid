@@ -10,6 +10,7 @@ from zipfile import ZipFile
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.infrastructure.export import AccountExports
 from squid.core.accounts.models import Account
 from squid.core.actors import ActingContext, UserActor
@@ -48,7 +49,7 @@ async def test_download_membership_and_file_formats(migrated_session_factory: as
         assert submission is not None
         submission.content = {"spec": {"description": "Submitted value"}, "private_installation": "sensitive"}
 
-    snapshots = partial(export_snapshot, sessions)
+    snapshots = partial(export_snapshot, sessions, SqlAlchemyUnitOfWork)
     accounts = AccountExports(snapshots)
 
     def as_account(account_id: int) -> ActingContext:

@@ -9,6 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from whenever import Instant
 
+from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.domain import PRIVACY_NOTICE_VERSION, ClaimStatus, IdentityProvider
 from squid.core.accounts.errors import AccountNotFoundError
 from squid.core.accounts.models import Account, AccountIdentity, AliasClaim, CreatorAlias
@@ -27,7 +28,6 @@ from squid.core.notifications.models import (
     NotificationProfile,
     NotificationSubscription,
 )
-from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.records.domain import BuildKind, RecordCriterion
 from squid.core.records.timeline_models import TimelineTitle
 from squid.core.settings.models import RuntimeSettingChange, ServerSetting

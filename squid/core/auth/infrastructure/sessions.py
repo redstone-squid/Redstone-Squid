@@ -153,3 +153,9 @@ class PostgresImpersonationRepository(ImpersonationRepository):
         use = ImpersonationUse(session_id=session_id, operation=operation)
         self._session().add(use)
         return use.id
+
+    async def count_commit(self, use_id: UUID) -> None:
+        """Count a transaction committed under this impersonated use."""
+        await self._session().execute(
+            update(ImpersonationUse).where(ImpersonationUse.id == use_id).values(commits=ImpersonationUse.commits + 1)
+        )

@@ -9,7 +9,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
+from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.records.application.computation.batch import ComputationBatch
 from squid.core.records.application.doors.live import DoorRecordQuery
 from squid.core.records.application.doors.region_computation import ComputedDoorRegions

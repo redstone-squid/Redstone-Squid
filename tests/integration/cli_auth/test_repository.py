@@ -10,6 +10,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from whenever import Instant
 
+from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.domain import PRIVACY_NOTICE_VERSION
 from squid.core.accounts.models import Account
 from squid.core.actors import ActingContext, UserActor
@@ -23,7 +24,6 @@ from squid.core.cli_auth.models import (
     CliSessionChallenge,
 )
 from squid.core.persistence.base import Base
-from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from tests.support.schema import model_tables
 
 pytestmark = pytest.mark.asyncio

@@ -8,8 +8,8 @@ from pytest_mock import MockerFixture
 from sqlalchemy import Row, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.actors import ActingContext
-from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.worker import queue_health
 from squid.worker.queue_health import QUEUE_HEALTH_STATEMENT, PostgresQueueHealthMonitor
 from tests.support.unit_of_work import transact

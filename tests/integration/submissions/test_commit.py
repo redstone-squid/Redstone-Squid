@@ -10,6 +10,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from whenever import Instant
 
+from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.actors import ActingContext, Actor, AnonymousActor, UserActor
 from squid.core.builds.domain import BuildCategory
 from squid.core.builds.form import SubmissionOrigin
@@ -23,7 +24,6 @@ from squid.core.messages.domain import MessageRef, MessageSnapshot
 from squid.core.permissions.application.ports import PermissionUnitOfWork
 from squid.core.permissions.domain import Decision, PermissionCheck, Reason
 from squid.core.permissions.errors import require_check
-from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.submissions.application import ClaimedFinalizationJob, StoredDraft
 from squid.core.submissions.application.commit import BuildSubmissionExecutor
 from squid.core.submissions.domain import DraftSnapshot, FinalizationJobStatus, FinalizedBuild, NormalizedSubmission

@@ -8,6 +8,7 @@ from sqlalchemy import exists, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from whenever import Instant
 
+from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.models import Account
 from squid.core.actors import ActingContext, AnonymousActor
 from squid.core.builds.domain import BuildStatus
@@ -15,7 +16,6 @@ from squid.core.builds.models import Door
 from squid.core.events.models import DomainEvent
 from squid.core.notifications.domain import NotificationMessage, SubscriptionKind
 from squid.core.notifications.models import InboxNotification, NotificationProfile, NotificationSubscription
-from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.records.application import RecordComputationService
 from squid.core.records.domain import BuildKind, RecordCriterion
 from squid.core.records.timeline_models import TimelinePublication, TimelinePublishedOutcome

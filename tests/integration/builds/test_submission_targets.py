@@ -13,6 +13,7 @@ from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from whenever import Instant
 
+from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.domain import PRIVACY_NOTICE_VERSION, IdentityProvider
 from squid.core.accounts.models import Account, AccountIdentity
 from squid.core.accounts.models import AccountIdentity as AccountIdentityValue
@@ -47,7 +48,6 @@ from squid.core.permissions.models import (
     PermissionRoleAssignment,
     PermissionRolePattern,
 )
-from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.schematics.models import BuildSchematic, SchematicFile
 from squid.core.sponsors import PublicSponsor
 from squid.core.submissions.application import ClaimedFinalizationJob, StoredDraft

@@ -6,6 +6,7 @@ import pytest
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.models import Account
 from squid.core.actors import ActingContext, UserActor
 from squid.core.permissions.application import PermissionEpochWatcher, PermissionService, SubjectRuleCache
@@ -19,7 +20,6 @@ from squid.core.permissions.domain.models import (
     PermissionSubjectFilters,
     RolePermissionSubject,
 )
-from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 
 
 @pytest.mark.parametrize("commit", [False, True])

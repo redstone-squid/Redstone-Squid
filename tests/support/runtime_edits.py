@@ -5,11 +5,11 @@ from typing import cast
 
 from pydantic import JsonValue
 
+from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.actors import ActingContext, UserActor
 from squid.core.edits.application import EditExecutor
 from squid.core.edits.domain import EditCommand, EditValues, LatestRevision
 from squid.core.permissions.application.services import PermissionService
-from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.settings.application import SettingsService
 from squid.core.settings.application.edits import RUNTIME_EDIT, RUNTIME_TARGET, RuntimeSettingsEdit
 from squid.core.unit_of_work import UnitOfWorkFactory

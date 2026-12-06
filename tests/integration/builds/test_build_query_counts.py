@@ -7,6 +7,7 @@ import pytest
 from sqlalchemy import text, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.domain import IdentityProvider
 from squid.core.accounts.models import Account, AccountIdentity, CreatorAlias
 from squid.core.builds.application.queries import BuildAccess, BuildListSort, PublicBuildSummary
@@ -14,7 +15,6 @@ from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.credits import Credit, CreditKind, CreditRole, name_credits
 from squid.core.builds.models import Door, OtherBuild
 from squid.core.messages.domain import MessageSnapshot
-from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.search.infrastructure.projection import SearchProjectionLoader
 from squid.core.versions.infrastructure.catalogue import ReleaseSnapshot
 from squid.core.versions.models import Version

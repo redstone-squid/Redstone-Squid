@@ -18,4 +18,4 @@ Apply the database migration before deploying the attributed producers and consu
 
 ## Adding an operation
 
-Start at the service bundles in `../../../squid/runtime.py` and `squid/core/submissions/bootstrap.py`. Add the context parameter to the service, its port, adapters and test doubles. Cover the caller's allowed and denied paths, including credentials or worker execution where relevant. The architecture tests enumerate the bundled service methods and exercise worker-only operations. Credential verification, subject lookup, immutable registries and external I/O have separate contracts documented in the inventory test.
+Start at the service bundles in `../../../squid/runtime.py` and `squid/bootstrap/submissions.py`. Add the context parameter to the service, its port, adapters and test doubles. Cover the caller's allowed and denied paths, including credentials or worker execution where relevant. The architecture tests enumerate the bundled service methods and exercise worker-only operations. Credential verification, subject lookup, immutable registries and external I/O have separate contracts documented in the inventory test.

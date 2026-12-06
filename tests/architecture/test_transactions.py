@@ -5,9 +5,10 @@ from pathlib import Path
 
 from tests.support.source_tree import source_tree
 
+UNIT_OF_WORK_MODULES = {Path("squid/core/persistence/unit_of_work.py"), Path("squid/bootstrap/unit_of_work.py")}
 SESSION_FACTORY_OWNERS = {
     Path("squid/core/persistence/engine.py"),
-    Path("squid/core/persistence/unit_of_work.py"),
+    *UNIT_OF_WORK_MODULES,
     # Queue metrics are an infrastructure read, independent of business workflows.
     Path("squid/worker/queue_health.py"),
 }
@@ -34,7 +35,7 @@ def test_session_factories_stay_with_database_lifetime_owners() -> None:
 def test_sql_adapters_leave_commit_and_rollback_to_the_unit_of_work() -> None:
     violations: list[str] = []
     for path in Path("squid").rglob("*.py"):
-        if path == Path("squid/core/persistence/unit_of_work.py"):
+        if path in UNIT_OF_WORK_MODULES:
             continue
         tree = source_tree(path)
         imports_sqlalchemy = any(

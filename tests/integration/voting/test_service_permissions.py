@@ -7,11 +7,11 @@ import pytest
 from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.models import Account
 from squid.core.actors import ActingContext, UserActor
 from squid.core.errors import AuthorizationError
 from squid.core.permissions.models import PermissionGrant
-from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.voting.application import VoteService
 from squid.core.voting.domain import PollScope, VoteRejection, VoteStatus, VoteVisibility
 from tests.support.voting import generic_menu

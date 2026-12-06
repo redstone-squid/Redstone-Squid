@@ -499,7 +499,7 @@ def test_core_features_are_independent_of_process_entry_points() -> None:
         .should_not_import("squid.api*")
         .should_not_import("squid.bot*")
         .should_not_import("squid.worker*")
-        .should_not_import("squid.bootstrap")
+        .should_not_import("squid.bootstrap*")
         .should_not_import("squid.runtime")
         .check("squid", only_direct_imports=True)
     )
@@ -510,6 +510,23 @@ def test_builds_do_not_depend_on_records() -> None:
         archrule("records compute from builds, so builds never read records")
         .match("squid.core.builds*")
         .should_not_import("squid.core.records*")
+        .check("squid", only_direct_imports=True)
+    )
+
+
+def test_persistence_imports_no_feature_package() -> None:
+    # The model registry collects every table for metadata, and migrations replay old feature code.
+    features = [
+        f"squid.core.{package.name}*"
+        for package in Path("squid/core").iterdir()
+        if (package / "__init__.py").exists() and package.name != "persistence"
+    ]
+    (
+        archrule("persistence holds what every feature shares; the composition root assembles repositories")
+        .match("squid.core.persistence*")
+        .exclude("squid.core.persistence.model_registry")
+        .exclude("squid.core.persistence.migrations*")
+        .should_not_import(*features)
         .check("squid", only_direct_imports=True)
     )
 

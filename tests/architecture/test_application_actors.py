@@ -5,8 +5,8 @@ from inspect import Parameter, getmembers, isclass, isroutine, signature
 from types import UnionType
 from typing import get_args, get_origin, get_type_hints
 
+from squid.bootstrap.submissions import SubmissionServices
 from squid.core.actors import ActingContext
-from squid.core.submissions.bootstrap import SubmissionServices
 from squid.runtime import ApiServices, BotServices, WorkerServices
 
 # These calls establish identity before an invocation or look up other principals.

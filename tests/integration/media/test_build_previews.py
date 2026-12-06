@@ -9,6 +9,7 @@ from uuid import UUID, uuid4
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from whenever import Instant
 
+from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.models import Account
 from squid.core.actors import ActingContext
 from squid.core.artifacts.infrastructure import LocalArtifactStore
@@ -20,7 +21,6 @@ from squid.core.media.application.build_media import PublishedBuildMedia
 from squid.core.media.domain import MediaKind
 from squid.core.media.domain.jobs import MediaArtifactRole
 from squid.core.media.models import MediaArtifactObjectRecord, MediaArtifactRecord, MediaUploadRecord
-from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.submissions.domain import DraftStatus
 from squid.core.submissions.domain.finalization import FinalizationJobStatus
 from squid.core.submissions.models.entities import SubmissionDraft

@@ -4,10 +4,10 @@ from collections.abc import Sequence
 from typing import override
 from unittest.mock import Mock
 
+from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.actors import ActingContext
 from squid.core.builds.application.queries import BuildAccess, BuildQueryService, PublicBuildSummary
 from squid.core.permissions.application.services import PermissionService
-from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.unit_of_work import UnitOfWorkFactory
 
 

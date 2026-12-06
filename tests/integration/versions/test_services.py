@@ -6,12 +6,12 @@ import pytest
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.models import Account
 from squid.core.actors import ActingContext, AnonymousActor, UserActor
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import BuildVersion, Door
 from squid.core.errors import InvalidStateError
-from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.versions.application.services import VersionService
 from squid.core.versions.domain import MinecraftVersion, VersionCorrection
 from squid.core.versions.errors import VersionExistsError, VersionInUseError, VersionNotFoundError

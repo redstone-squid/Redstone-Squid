@@ -14,9 +14,9 @@ import pytest
 from sqlalchemy import delete, func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
+from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.actors import ActingContext
 from squid.core.persistence.base import Base
-from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.search.application import SearchEmbeddingService, SearchQueryParser
 from squid.core.search.application.ports import QueryEmbedding
 from squid.core.search.domain import FieldValue, SearchMode, SearchRequest, SearchScope

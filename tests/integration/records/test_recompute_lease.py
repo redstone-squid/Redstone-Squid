@@ -11,8 +11,8 @@ import pytest
 from sqlalchemy import Row, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.builds.domain import BuildCategory
-from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.records.domain import BuildKind
 from tests.support.build_edits import transact_build_edit
 from tests.support.submission_targets import seed_account_and_version, submission_build

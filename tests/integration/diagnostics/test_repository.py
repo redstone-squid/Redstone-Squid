@@ -7,13 +7,13 @@ import pytest
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from whenever import Date, Instant
 
+from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.diagnostics.domain import ErrorReportDayCount, ErrorReportFilters
 from squid.core.diagnostics.infrastructure.repository import PostgresErrorReportRepository
 from squid.core.diagnostics.models import ErrorReport
 from squid.core.errors import ErrorCode
 from squid.core.pagination import FIRST_PAGE, PageSelector
 from squid.core.persistence.base import Base
-from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 
 _TABLES = [Base.metadata.tables["error_reports"]]
 

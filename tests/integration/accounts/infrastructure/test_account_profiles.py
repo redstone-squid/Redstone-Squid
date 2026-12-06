@@ -10,6 +10,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from whenever import Instant
 
+from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.application import AccountService
 from squid.core.accounts.domain import (
     PRIVACY_NOTICE_VERSION,
@@ -23,7 +24,6 @@ from squid.core.accounts.models import AccountIdentity as AccountIdentityModel
 from squid.core.accounts.models import AccountIdentity as AccountIdentityValue
 from squid.core.accounts.models import AccountProfile as AccountProfileModel
 from squid.core.actors import ActingContext, UserActor
-from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.unit_of_work import UnitOfWorkFactory
 from tests.support.creator_credits import publish_credits
 from tests.support.unit_of_work import transact

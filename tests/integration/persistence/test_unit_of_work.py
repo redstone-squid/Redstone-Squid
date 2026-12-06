@@ -3,11 +3,11 @@ from pydantic import SecretStr
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
+from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.config import DatabaseConfig
 from squid.core.actors import ActingContext, UserActor
 from squid.core.errors import DatabaseUnavailableError
 from squid.core.persistence.engine import DatabaseEngine
-from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 
 
 def _url(session_factory: async_sessionmaker[AsyncSession]) -> SecretStr:

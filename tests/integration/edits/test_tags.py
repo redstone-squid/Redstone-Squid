@@ -5,6 +5,7 @@ from functools import partial
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.domain import PrivacyNoticeReceipt
 from squid.core.actors import ActingContext, AnonymousActor, UserActor
 from squid.core.builds.application.restrictions import RestrictionService
@@ -13,7 +14,6 @@ from squid.core.edits.application import EditExecutor
 from squid.core.edits.domain import EditCommand, Revision, RevisionConflictError
 from squid.core.errors import AuthorizationError, ConflictError, InvalidStateError
 from squid.core.permissions.application.services import PermissionService
-from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.tags.application import TagService
 from squid.core.tags.application.edits import (
     ALIAS_EDIT,

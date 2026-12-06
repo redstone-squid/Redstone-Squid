@@ -17,6 +17,7 @@ from litestar.testing import TestClient
 from squid.api.security import Caller
 from squid.api.v1.browser_views import BrowserViews
 from squid.api.v1.schemas.votes import VoteSessionDetail
+from squid.bootstrap.schematics import create_schematic_service
 from squid.config import SchematicConfig
 from squid.core.accounts.application import AccountService
 from squid.core.accounts.domain import (
@@ -42,7 +43,6 @@ from squid.core.media.domain.jobs import MediaArtifactRole
 from squid.core.media.models import MediaArtifactRecord
 from squid.core.records.application import PublicRecordQueryService
 from squid.core.schematics.application import RenderedSchematic, RenderRequest, RenderSkipReason, SchematicService
-from squid.core.schematics.bootstrap import create_schematic_service
 from squid.core.schematics.errors import SchematicNotFoundError, SchematicRenderRefusedError
 from squid.core.submissions.application.reviews import SubmissionDetail, SubmissionStatus, SubmissionSummary
 from squid.core.tags.application import TagService

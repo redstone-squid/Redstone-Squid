@@ -8,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from whenever import Instant
 
+from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.domain import PrivacyNoticeReceipt
 from squid.core.accounts.models import Account
 from squid.core.actors import ActingContext, UserActor
@@ -16,7 +17,6 @@ from squid.core.auth.models.sessions import ImpersonatedEdit, ImpersonationSessi
 from squid.core.edits.domain import EditOutcome, EditTarget, Revision
 from squid.core.errors import AuthorizationError
 from squid.core.permissions.application import PermissionService
-from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 
 
 async def test_session_binding_revocation_and_transaction_audit(

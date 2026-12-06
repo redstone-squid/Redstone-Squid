@@ -10,6 +10,7 @@ from sqlalchemy import func, select, text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.infrastructure.account_merge import merge_accounts
 from squid.core.accounts.models import Account
 from squid.core.builds.domain import BuildStatus
@@ -20,7 +21,6 @@ from squid.core.builds.infrastructure.edit_scope import build_edit_scope
 from squid.core.builds.models import OtherBuild
 from squid.core.pagination import PageSelector
 from squid.core.persistence.account_merge import AccountMergeContext
-from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 
 
 def edit_context() -> BuildEditContext:

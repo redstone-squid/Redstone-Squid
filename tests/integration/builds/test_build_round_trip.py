@@ -20,6 +20,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from whenever import Instant
 
+from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.domain import ClaimStatus, ProfileUpdate
 from squid.core.accounts.models import Account, AccountIdentity, CreatorAlias
 from squid.core.actors import ActingContext, AnonymousActor
@@ -41,7 +42,6 @@ from squid.core.builds.infrastructure.repository import BuildRepository
 from squid.core.builds.models import BUILD_CLASS_BY_CATEGORY, Build, BuildLink, Door, Entrance, Extender, OtherBuild
 from squid.core.errors import InvalidStateError, ValidationError
 from squid.core.messages.domain import MessageRef, MessageSnapshot
-from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.settings.models import ServerSetting
 from squid.core.sync.models import DiscordSyncQueueItem
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType

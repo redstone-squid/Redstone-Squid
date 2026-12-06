@@ -8,12 +8,12 @@ from sqlalchemy import insert, select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from whenever import Instant, TimeDelta
 
+from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.actors import ActingContext, UserActor
 from squid.core.events.application import DomainEventService
 from squid.core.events.dispatcher import DomainEventRunner
 from squid.core.events.models import DomainEvent
 from squid.core.persistence.provenance import WorkActivity, bind_work_attribution
-from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.work_activity import WORK_ACTIVITY_RETENTION, purge_work_activity
 from squid.core.worker_context import worker_execution
 

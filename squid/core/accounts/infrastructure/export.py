@@ -14,6 +14,7 @@ from squid.core.builds.models import Build
 from squid.core.exports import Download, ExportFormat, ExportTable, encode_export
 from squid.core.persistence.unit_of_work import ExportSnapshots
 from squid.core.submissions.models.reviews import BuildSubmission
+from squid.core.unit_of_work import UnitOfWork
 
 
 @dataclass(frozen=True)
@@ -223,7 +224,7 @@ async def submission_rows(session: AsyncSession, account_id: int) -> AsyncIterat
 
 
 class AccountExports:
-    def __init__(self, snapshots: ExportSnapshots):
+    def __init__(self, snapshots: ExportSnapshots[UnitOfWork]):
         self.snapshots = snapshots
 
     async def download(self, file_format: ExportFormat, *, context: ActingContext) -> Download:

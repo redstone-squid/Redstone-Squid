@@ -7,6 +7,7 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.domain import PrivacyNoticeReceipt
 from squid.core.actors import ActingContext, UserActor
 from squid.core.builds.domain import BuildStatus
@@ -36,7 +37,6 @@ from squid.core.notifications.edits import (
 from squid.core.notifications.errors import NotificationNotFoundError
 from squid.core.notifications.models import InboxNotification, NotificationProfile, NotificationSubscription
 from squid.core.permissions.application.services import PermissionService
-from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.records.domain import BuildKind, RecordCriterion
 from squid.core.records.domain.models import MaterializationSource
 from squid.core.records.models import RecordDefinition, RulesRevision

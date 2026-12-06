@@ -99,7 +99,7 @@ stored outcome if the first attempt committed and applies the edit otherwise. HT
 clients retry with the same idempotency key. The bot does not retry; it drops session
 history for the targets and reloads, so the user sees what was actually saved.
 
-The handlers are registered by kind in `squid/bootstrap.py` (`_ServiceGraph.edits`).
+The handlers are registered by kind in `squid/bootstrap/__init__.py` (`_ServiceGraph.edits`).
 Most are `FieldCommand` subclasses (`squid/core/edits/fields.py`), which edit the fields
 declared by a Pydantic model on one record.
 

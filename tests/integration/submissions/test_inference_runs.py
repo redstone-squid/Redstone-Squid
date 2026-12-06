@@ -8,10 +8,10 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from whenever import Instant
 
+from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.builds.application.inference import InferredSpec
 from squid.core.builds.domain import BuildCategory, BuildSpec, DoorSpec
 from squid.core.errors import AuthorizationError, ConflictError, JSONValue
-from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from tests.support.expansion import expansion_document
 from tests.support.submission_targets import seed_account_and_version
 from tests.support.unit_of_work import transact

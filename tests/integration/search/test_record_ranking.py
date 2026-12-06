@@ -6,9 +6,9 @@ from functools import partial
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.actors import ActingContext, AnonymousActor
 from squid.core.catalogue.domain.titles import CatalogueName, FormalHeading
-from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.search.application import SearchService
 from squid.core.search.application.results import BuildSearchHit, RecordSearchHit

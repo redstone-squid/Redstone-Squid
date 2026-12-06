@@ -5,11 +5,11 @@ from functools import partial
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.models import Account
 from squid.core.builds.application.queries import PublicBuildSummary
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import OtherBuild
-from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.search.infrastructure.projection import SearchProjectionLoader
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
 from squid.core.tags.models import TagAssignment, TagDefinition, UnitDefinition

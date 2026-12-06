@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from functools import cached_property
 
+from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.config import CompatibilityServerPreset
 from squid.core.artifacts import ArtifactStore
 from squid.core.builds.application import BuildInferenceService, BuildService
@@ -11,7 +12,6 @@ from squid.core.media.application.jobs import MediaProcessingJobService
 from squid.core.media.domain import MediaLimits
 from squid.core.minecraft_auth.application import InstallationCredentialService
 from squid.core.permissions.application import PermissionService
-from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.schematics.application import SchematicService
 from squid.core.submissions.application import (
     SubmissionDraftService,

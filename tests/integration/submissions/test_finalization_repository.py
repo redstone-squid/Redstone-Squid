@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from sqlalchemy.orm import Session
 from whenever import Instant
 
+from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.models import Account
 from squid.core.builds.domain import BuildCategory, BuildSpec
 from squid.core.builds.domain.credits import name_credits
@@ -27,7 +28,6 @@ from squid.core.media.models import MediaDraftReference, MediaProcessingJobRecor
 from squid.core.pagination import FIRST_PAGE
 from squid.core.persistence.alembic_entities import current_entities
 from squid.core.persistence.base import Base
-from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.submissions.application import DraftPreparationSnapshot, StoredDraft
 from squid.core.submissions.domain import (
     DraftChange,

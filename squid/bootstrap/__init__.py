@@ -18,6 +18,9 @@ from importlib import resources
 import httpx
 from whenever import Instant
 
+from squid.bootstrap.schematics import create_schematic_service
+from squid.bootstrap.submissions import SubmissionServices
+from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.config import BotIdentityConfig, RuntimeConfig
 from squid.core.accounts.application import AccountService
 from squid.core.accounts.application.edits import (
@@ -119,7 +122,7 @@ from squid.core.permissions.infrastructure.repository import (
 )
 from squid.core.persistence.engine import DatabaseEngine
 from squid.core.persistence.topic_bridge import open_topic_bridge
-from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork, export_snapshot
+from squid.core.persistence.unit_of_work import UnitOfWorkBuilder, export_snapshot
 from squid.core.persistence.wake_listener import PostgresWakeListener
 from squid.core.posts.application import PostService
 from squid.core.records.application import (
@@ -132,7 +135,6 @@ from squid.core.records.application.doors.queries import DoorRecordQueryService
 from squid.core.records.application.preview import RecordPreviews
 from squid.core.reports.application import CatalogueReports
 from squid.core.schematics.application import SchematicJobService, SchematicRenderJobService, SchematicService
-from squid.core.schematics.bootstrap import create_schematic_service
 from squid.core.search.application import SearchEmbeddingService, SearchService
 from squid.core.search.application.projection import refresh_search_index
 from squid.core.settings.application import SettingsService
@@ -152,7 +154,6 @@ from squid.core.starboard.application.edits import (
 from squid.core.submissions.application.attachment_edits import DRAFT_ATTACHMENTS, DraftAttachmentsEdit
 from squid.core.submissions.application.decisions import SubmissionReviews
 from squid.core.submissions.application.edits import DRAFT_ANSWERS, DraftAnswersEdit
-from squid.core.submissions.bootstrap import SubmissionServices
 from squid.core.suggestions.application import SuggestionService
 from squid.core.suggestions.application.queries import SuggestionQueryService
 from squid.core.suggestions.infrastructure.catalogue import build_registry as build_suggestion_registry
@@ -199,9 +200,13 @@ class _ServiceGraph:
 
     @cached_property
     def uow_factory(self) -> UnitOfWorkFactory[SqlAlchemyUnitOfWork]:
+        return partial(self.unit_of_work, self.db.async_session)
+
+    @cached_property
+    def unit_of_work(self) -> UnitOfWorkBuilder[SqlAlchemyUnitOfWork]:
+        """Build the configured unit of work on given sessions, such as an export snapshot's."""
         return partial(
             SqlAlchemyUnitOfWork,
-            self.db.async_session,
             verification_code_pepper=self.config.verification_code_pepper.get_secret_value(),
             idempotency_cipher=self.idempotency_cipher,
             media_base_url=str(base)
@@ -701,9 +706,9 @@ def create_api_services(db: DatabaseEngine, config: RuntimeConfig, resources_sta
         collections=CollectionService(graph.uow_factory),
         catalogue_reports=graph.catalogue_reports,
         catalogue_exports=CatalogueExports(
-            partial(export_snapshot, db.async_session), graph.embedding_service, graph.permissions
+            partial(export_snapshot, db.async_session, graph.unit_of_work), graph.embedding_service, graph.permissions
         ),
-        account_exports=AccountExports(partial(export_snapshot, db.async_session)),
+        account_exports=AccountExports(partial(export_snapshot, db.async_session, graph.unit_of_work)),
         impersonation=ImpersonationService(graph.uow_factory, graph.permissions),
         viewer_queries=views,
         record_previews=RecordPreviews(

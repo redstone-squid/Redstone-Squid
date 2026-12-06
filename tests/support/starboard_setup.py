@@ -1,10 +1,10 @@
 """Create starboards through the production edit handlers in integration fixtures."""
 
+from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.actors import ActingContext, AnonymousActor, UserActor
 from squid.core.edits.application import EditExecutor
 from squid.core.edits.domain import EditCommand, Revision
 from squid.core.permissions.application.services import PermissionService
-from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.starboard.application.edits import (
     STARBOARD_CREATE,
     BoardPresence,

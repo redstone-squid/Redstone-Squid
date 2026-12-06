@@ -7,6 +7,7 @@ import pytest
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.models import Account
 from squid.core.actors import ActingContext, AnonymousActor
 from squid.core.builds.domain import BuildStatus
@@ -21,7 +22,6 @@ from squid.core.door_ranges.application.analysis import DoorRangeQuery
 from squid.core.door_ranges.application.publication import RangePublicationService
 from squid.core.door_ranges.infrastructure.analyzer import SubprocessRangeAnalyzer
 from squid.core.permissions.application.services import PermissionService
-from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.records.application.doors.live import DoorRecordLookup, evaluate_door_record
 from squid.core.records.domain import BuildKind
 from squid.core.records.domain.regions.widths import RegionAnalysisStatus
