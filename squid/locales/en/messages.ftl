@@ -5940,7 +5940,7 @@ record-search-query-help = Name, keywords, or filters, e.g. kind:door criterion:
 # squid/bot/catalogue/records.py:328, squid/bot/catalogue/records.py:398
 records-apply-restrictions = Apply to existing category
 
-# squid/core/records/application/computation/planning.py:281, squid/core/records/application/computation/planning.py:316
+# squid/core/records/application/computation/planning.py:404, squid/core/records/application/computation/planning.py:439
 records-candidate-no-typed = Candidate { $build_id } has no typed category facts.
 
 # squid/core/records/errors.py:24
