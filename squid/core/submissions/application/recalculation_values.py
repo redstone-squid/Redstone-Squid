@@ -2,15 +2,15 @@
 
 from dataclasses import dataclass, replace
 from enum import StrEnum
+from typing import Any
 from uuid import UUID
 
 from whenever import Instant
 
-from squid.core.builds.application.editing import BuildEditPatch
-from squid.core.builds.domain import BuildSpec, Dimensions, DoorSpec
-from squid.core.builds.models import Build, Door
+from squid.core.builds.application.edit_values import BuildState
+from squid.core.builds.domain import BuildSpec, Dimensions, DoorSpec, UnresolvedTags
+from squid.core.builds.models import Build
 from squid.core.errors import JSONValue, ValidationError
-from squid.core.sentinel import UNSET
 
 
 class RecalculationProposalStatus(StrEnum):
@@ -53,42 +53,50 @@ class RecalculationProposal:
     approved_by_account_id: int | None = None
     applied_revision: int | None = None
 
-    def patch(self, build: Build) -> BuildEditPatch:
-        """Build an edit patch without clearing values omitted by inference.
+    def applied_to(self, build: Build) -> BuildState:
+        """The build's state with what inference found, never clearing what it did not find.
 
-        Nonempty lists replace existing lists. Missing dimensions preserve the
-        corresponding build dimension. An inferred expansion document replaces
-        the build's document; no inferred document keeps it. A differing
-        category is rejected.
+        Nonempty lists replace the build's lists, and with them the unresolved names of the same
+        kind. Missing dimensions keep the build's. A found door orientation, expansion document,
+        or timing replaces the build's. A differing category is rejected.
         """
-        spec = self.spec
-        if spec.category is not None and spec.category != build.category:
+        found = self.spec
+        if found.category is not None and found.category != build.category:
             message = "The inferred category differs from this build; choose a matching candidate."
             raise ValidationError(message)
-        patch = BuildEditPatch(
-            dimensions=_fill(spec.dimensions, build.dimensions) if any(spec.dimensions) else UNSET,
-            version_spec=spec.version_spec or UNSET,
-            credits=list(spec.credits) or UNSET,
-            wiring_placement_restrictions=list(spec.wiring_placement_restrictions) or UNSET,
-            animated_restrictions=list(spec.animated_restrictions) or UNSET,
-            component_restrictions=list(spec.component_restrictions) or UNSET,
-            miscellaneous_restrictions=list(spec.miscellaneous_restrictions) or UNSET,
-            extra_user_info=spec.description if spec.description is not None else UNSET,
-        )
-        if not isinstance(build, Door):
-            return patch
-        door = spec.door or DoorSpec()
-        return replace(
-            patch,
-            door_dimensions=(
-                _fill(door.door_dimensions, build.door_dimensions) if any(door.door_dimensions) else UNSET
+        state = BuildState.of(build)
+        current = state.spec
+        restrictions: dict[str, Any] = {
+            name: tuple(found.restrictions[name] or values) for name, values in current.restrictions.items()
+        }
+        spec = replace(
+            current,
+            dimensions=_fill(found.dimensions, current.dimensions),
+            version_spec=found.version_spec or current.version_spec,
+            credits=found.credits or current.credits,
+            description=found.description if found.description is not None else current.description,
+            unresolved=UnresolvedTags(
+                restrictions=tuple(pair for pair in current.unresolved.restrictions if not found.restrictions[pair[0]]),
+                patterns=current.unresolved.patterns,
             ),
-            door_type=list(spec.patterns) or UNSET,
-            door_orientation_type=door.orientation if door.orientation is not None else UNSET,
-            door_expansion=door.parameterization if door.parameterization is not None else UNSET,
-            normal_opening_time=door.normal_opening_time if door.normal_opening_time is not None else UNSET,
-            normal_closing_time=door.normal_closing_time if door.normal_closing_time is not None else UNSET,
+            **restrictions,
         )
+        if (door := current.door) is not None:
+            inferred = found.door or DoorSpec()
+            spec = replace(
+                spec,
+                patterns=found.patterns or current.patterns,
+                unresolved=replace(spec.unresolved, patterns=() if found.patterns else current.unresolved.patterns),
+                details=replace(
+                    door,
+                    door_dimensions=_fill(inferred.door_dimensions, door.door_dimensions),
+                    orientation=_found(inferred.orientation, door.orientation),
+                    parameterization=_found(inferred.parameterization, door.parameterization),
+                    normal_opening_time=_found(inferred.normal_opening_time, door.normal_opening_time),
+                    normal_closing_time=_found(inferred.normal_closing_time, door.normal_closing_time),
+                ),
+            )
+        return replace(state, spec=spec)
 
 
 def _fill(inferred: Dimensions, current: Dimensions) -> Dimensions:
@@ -97,30 +105,5 @@ def _fill(inferred: Dimensions, current: Dimensions) -> Dimensions:
     return width, height, depth
 
 
-def recalculation_values(build: Build) -> dict[str, JSONValue]:
-    """Select editable facts for a diff, excluding identity and moderation metadata."""
-    values: dict[str, JSONValue] = {
-        "dimensions": list(build.dimensions),
-        "version_spec": build.version_spec,
-        "credits": [credit.to_json() for credit in build.credits],
-        "description": build.description,
-        "wiring_placement_restrictions": list(build.wiring_placement_restrictions),
-        "animated_restrictions": list(build.animated_restrictions),
-        "component_restrictions": list(build.component_restrictions),
-        "miscellaneous_restrictions": list(build.miscellaneous_restrictions),
-    }
-    if isinstance(build, Door):
-        values.update(
-            {
-                "opening_dimensions": list(build.door_dimensions),
-                "orientation": build.orientation,
-                "patterns": list(build.patterns),
-                "opening_time": build.normal_opening_time,
-                "closing_time": build.normal_closing_time,
-            }
-        )
-        # Omitted when absent so proposals saved before this field existed still
-        # match their recorded values.
-        if build.parameterization is not None:
-            values["parameterization"] = build.parameterization.model_dump(mode="json")
-    return values
+def _found[T](inferred: T | None, current: T | None) -> T | None:
+    return inferred if inferred is not None else current

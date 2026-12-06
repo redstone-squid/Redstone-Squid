@@ -1,6 +1,6 @@
 """Revision-checked moderation changes to a build's category."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import cache
 from typing import Protocol, Self, override
 
@@ -8,14 +8,13 @@ from pydantic import BaseModel, ConfigDict, model_validator
 from pydantic_core import PydanticCustomError
 
 from squid.core.actors import Actor
-from squid.core.builds.application.edit_schema import DoorPatch, ExtenderPatch
-from squid.core.builds.application.edit_values import build_values
-from squid.core.builds.application.editing import BuildEditPatch
+from squid.core.builds.application.edit_schema import DoorChanges, ExtenderChanges
+from squid.core.builds.application.edit_values import BuildState
 from squid.core.builds.application.edits import build_target
 from squid.core.builds.application.ports import BuildRepository, BuildUnitOfWork
 from squid.core.builds.domain import BuildCategory
 from squid.core.builds.errors import BuildEditValidationError, BuildNotFoundError
-from squid.core.builds.models import BUILD_CLASS_BY_CATEGORY, Build, Entrance
+from squid.core.builds.models import Build, Entrance
 from squid.core.edits.application import EditUnitOfWork
 from squid.core.edits.domain import EditCommand, EditValues, PreparedEdit, Revision, require_revision
 from squid.core.errors import ValidationError
@@ -36,15 +35,13 @@ class BuildCategoryChange(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     category: BuildCategory
-    door: DoorPatch | None = None
-    extender: ExtenderPatch | None = None
+    door: DoorChanges | None = None
+    extender: ExtenderChanges | None = None
 
     @model_validator(mode="after")
     def validate_details(self) -> Self:
-        if self.door is not None and (
-            self.category is not BuildCategory.DOOR or "patterns" in self.door.model_fields_set
-        ):
-            msg = "Door details must match the selected category. Patterns are edited on the saved build."
+        if self.door is not None and self.category is not BuildCategory.DOOR:
+            msg = "Door details must match the selected category."
             raise PydanticCustomError(_INVALID_VALUE, msg)
         if self.extender is not None and self.category is not BuildCategory.EXTENDER:
             msg = "Extender details must match the selected category."
@@ -52,19 +49,20 @@ class BuildCategoryChange(BaseModel):
         return self
 
     def target(self, current: Build) -> Build:
-        """Build a validated subtype from the supplied facts. Unknown facts stay empty."""
-        target = BUILD_CLASS_BY_CATEGORY[self.category](id=current.id)
+        """Build the new subtype with the shared facts and the supplied ones. Unknown facts stay empty."""
+        spec = current.spec().with_category(self.category)
+        changes = self.door if self.door is not None else self.extender
+        if changes is not None:
+            assert spec.details is not None
+            spec = replace(
+                spec,
+                details=replace(spec.details, **{name: getattr(changes, name) for name in changes.model_fields_set}),
+            )
+        target = Build.from_spec(spec)
+        target.id = current.id
         if isinstance(current, Entrance) and isinstance(target, Entrance):
-            target.door_width, target.door_height, target.door_depth = current.door_dimensions
-            target.normal_opening_time = current.normal_opening_time
-            target.normal_closing_time = current.normal_closing_time
-            target.visible_opening_time = current.visible_opening_time
-            target.visible_closing_time = current.visible_closing_time
             target.opening_reset_time = current.opening_reset_time
             target.closing_reset_time = current.closing_reset_time
-        details = self.door if self.door is not None else self.extender
-        if details is not None:
-            BuildEditPatch.from_attributes(details.edit_attributes()).apply(target)
         problems = _edit_manifest().answer_issues(
             self.category.value.lower(), answers_from_build(target).answers, origin=SubmissionOrigin.DISCORD
         )
@@ -115,7 +113,7 @@ class BuildCategoryEdit:
         # history but cannot be replayed by the generic editor's undo button.
         return PreparedCategoryChange(
             EditValues.of({"category": current.category.value}),
-            EditValues.of({"category": target.category.value}).patch(build_values(target)),
+            EditValues.of({"category": target.category.value}).patch(BuildState.of(target).values()),
             final=True,
             revisions=(revision,),
             current=current,

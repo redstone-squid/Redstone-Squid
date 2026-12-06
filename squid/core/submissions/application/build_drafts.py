@@ -7,22 +7,22 @@ from uuid import UUID
 from whenever import Instant
 
 from squid.core.actors import ActingContext, application_operation
+from squid.core.builds.application.edit_values import BuildState
 from squid.core.builds.application.edits import (
     BUILD_EDIT,
     BuildFieldsEdit,
     BuildFieldsUnitOfWork,
     build_target,
-    patch_values,
 )
 from squid.core.builds.application.services import BuildService
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.errors import BuildNotFoundError
 from squid.core.builds.models import Build
-from squid.core.edits.domain import EditCommand, Revision, RevisionConflictError
+from squid.core.edits.domain import EditCommand, EditValues, Revision, RevisionConflictError
 from squid.core.errors import AuthorizationError, JSONValue, ValidationError
 from squid.core.permissions.application import PermissionService
 from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_CREATE
-from squid.core.submissions.application.build_answers import BuildAnswers, answers_from_build, patch_from_answers
+from squid.core.submissions.application.build_answers import BuildAnswers, answers_from_build, edited_state
 from squid.core.submissions.application.drafts import (
     DraftRepository,
     DraftUnitOfWork,
@@ -186,8 +186,9 @@ class BuildDraftEditor:
                 ):
                     message = "The selected catalogue option is no longer available."
                     raise ValidationError(message)
-            patch = patch_from_answers(saved, answers, saved.unresolved, options)
-            command = EditCommand(BUILD_EDIT, (expected,), patch_values(patch), draft_id)
+            state = BuildState.of(build)
+            edited = edited_state(state, saved, answers, saved.unresolved, options)
+            command = EditCommand(BUILD_EDIT, (expected,), EditValues.of(state.diff(edited)), draft_id)
             prepared = await self.handler.prepare(uow, actor, command, draft_owner_id=current.snapshot.owner_account_id)
             revisions = (
                 await self.handler.apply(uow, actor, command, prepared) if prepared.changed else prepared.revisions

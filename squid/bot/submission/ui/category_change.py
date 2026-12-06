@@ -10,7 +10,7 @@ from squid.bot.routes import AppRequest, AppRoutes
 from squid.bot.submission.ui.expandable_size import expandable_size_text
 from squid.core.actors import ActingContext, Actor
 from squid.core.builds.application.category_edits import BUILD_CATEGORY_EDIT, BuildCategoryChange
-from squid.core.builds.application.edit_schema import DoorPatch, ExtenderPatch
+from squid.core.builds.application.edit_schema import DoorChanges, ExtenderChanges
 from squid.core.builds.application.edits import build_target
 from squid.core.builds.domain import BuildCategory
 from squid.core.builds.errors import BuildNotFoundError
@@ -153,7 +153,7 @@ class BuildCategoryEditor(sd.Screen[int]):
         if base is None:
             return
         if base.category is BuildCategory.DOOR:
-            door = base.door or DoorPatch()
+            door = base.door or DoorChanges()
             staged = base.target(self.build)
             assert isinstance(staged, Door)
             width, height, depth = staged.door_dimensions
@@ -179,7 +179,7 @@ class BuildCategoryEditor(sd.Screen[int]):
                 dimensions = (values["width"], values["height"], values["depth"])
                 self.change = BuildCategoryChange(
                     category=base.category,
-                    door=DoorPatch.model_validate(
+                    door=DoorChanges.model_validate(
                         door.model_dump(exclude_unset=True)
                         | {
                             "orientation": values["orientation"],
@@ -189,7 +189,7 @@ class BuildCategoryEditor(sd.Screen[int]):
                 )
 
         elif base.category is BuildCategory.EXTENDER:
-            extender = base.extender or ExtenderPatch()
+            extender = base.extender or ExtenderChanges()
             fields = (
                 sl.forms.ChoiceField(
                     key="orientation",
@@ -220,7 +220,7 @@ class BuildCategoryEditor(sd.Screen[int]):
             async def submitted(event: sl.SubmitEvent) -> None:
                 if self.change == base:
                     self.change = BuildCategoryChange(
-                        category=base.category, extender=ExtenderPatch.model_validate(event.values)
+                        category=base.category, extender=ExtenderChanges.model_validate(event.values)
                     )
 
         else:
@@ -235,10 +235,10 @@ class BuildCategoryEditor(sd.Screen[int]):
         base = self.change
         if base is None or base.category is not BuildCategory.DOOR:
             return
-        door = base.door or DoorPatch()
+        door = base.door or DoorChanges()
         labels = {
-            "opening_time": tr(t"build-category-opening-ticks = Opening (game ticks)"),
-            "closing_time": tr(t"build-category-closing-ticks = Closing (game ticks)"),
+            "normal_opening_time": tr(t"build-category-opening-ticks = Opening (game ticks)"),
+            "normal_closing_time": tr(t"build-category-closing-ticks = Closing (game ticks)"),
             "visible_opening_time": tr(t"build-category-visible-opening-ticks = Visible opening (game ticks)"),
             "visible_closing_time": tr(t"build-category-visible-closing-ticks = Visible closing (game ticks)"),
         }
@@ -247,7 +247,7 @@ class BuildCategoryEditor(sd.Screen[int]):
             if self.change == base:
                 self.change = BuildCategoryChange(
                     category=base.category,
-                    door=DoorPatch.model_validate(door.model_dump(exclude_unset=True) | dict(event.values)),
+                    door=DoorChanges.model_validate(door.model_dump(exclude_unset=True) | dict(event.values)),
                 )
 
         fields = tuple(_tick_field(key, label, getattr(door, key)) for key, label in labels.items())

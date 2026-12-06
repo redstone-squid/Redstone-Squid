@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock
 import squid_ui.ext.discord as sd
 from squid.bot.submission.ui.category_change import BuildCategoryEditor
 from squid.core.builds.application.category_edits import BuildCategoryChange
-from squid.core.builds.application.edit_schema import ExtenderPatch
+from squid.core.builds.application.edit_schema import ExtenderChanges
 from squid.core.builds.domain import BuildCategory
 from squid.core.builds.models import Door
 from squid.core.edits.application import EditRunner
@@ -23,7 +23,9 @@ def test_category_preview_keeps_old_facts_visible_and_shows_destination_facts() 
         AsyncMock(),
     )
     with transaction():
-        screen.change = BuildCategoryChange(category=BuildCategory.EXTENDER, extender=ExtenderPatch(extension_length=5))
+        screen.change = BuildCategoryChange(
+            category=BuildCategory.EXTENDER, extender=ExtenderChanges(extension_length=5)
+        )
     payload = commit_render(sd.MessageRoot(screen, access=sd.Owner(7), timeout=None))
     assert_within_limits(payload)
     text = "\n".join(payload_texts(payload))

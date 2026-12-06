@@ -1,6 +1,6 @@
 # One typed representation of a build's editable fields
 
-Phase 1 is done.
+Phases 1 and 2 are done.
 
 ## Problem
 
@@ -38,26 +38,9 @@ imports builds throughout.
 ### `BuildSpec`
 
 A frozen value in `builds/domain/spec.py` holds every editable fact in the model's
-vocabulary and the model's encodings:
-
-```python
-@dataclass(frozen=True, slots=True, kw_only=True)
-class BuildSpec:
-    category: BuildCategory | None
-    display_name: str | None = None
-    description: str | None = None
-    dimensions: Dimensions = (None, None, None)
-    versions: tuple[str, ...] = ()
-    version_spec: str | None = None
-    restrictions: Restrictions = Restrictions()  # names by restriction field, plus unresolved names
-    patterns: tuple[str, ...] = ()
-    showcase_tags: tuple[ShowcaseTag, ...] = ()
-    credits: tuple[Credit, ...] = ()
-    links: tuple[Link, ...] = ()
-    completion_time: str | None = None
-    server: ServerLocation = ServerLocation()
-    details: DoorSpec | ExtenderSpec | None = None  # must match category
-```
+vocabulary and encodings: name, description, size, versions, tag names with the
+`unresolved` ones, credits, `links`, completion time, server directions, and `details`, which
+is a `DoorSpec`, `EntranceSpec` or `ExtenderSpec` matching the category.
 
 `category` can be `None` because inference and recalculation collect fields before anyone
 knows what kind of build it is; `Build.from_spec` rejects that.
@@ -65,26 +48,22 @@ knows what kind of build it is; `Build.from_spec` rejects that.
 The model converts in both directions, so construction lives in one place:
 
 ```python
-build = Build.from_spec(spec)  # used by submission and draft preview construction
-spec = build.spec()  # replaces build_values, answers_from_build's reads, recalculation_values
-build.apply(spec)  # writes only the fields that differ from build.spec()
+build = Build.from_spec(spec)   # submissions and draft previews
+spec = build.spec()
+build.apply_spec(spec)          # writes only the fields that differ from build.spec()
 ```
 
-### Edits are two specs
+### Edits are documents over a build's state
 
-An edit is the spec before and after. Every editing interface already starts from the
-current build, so it can produce a complete `after`:
+`BuildState` in `builds/application/edit_values.py` is a spec plus the two things an edit can
+change that need more than the model: showcase tags, which need the tag catalogue, and the
+verified flag. Its `document()` is the spec's JSON with those two keys beside it.
 
-```python
-before = build.spec()
-after = replace(before, description="Faster", details=replace(before.details, opening_time=12))
-changes = before.changes_to(after)  # field names that differ, for review, auth and history
-```
-
-This replaces `BuildEditPatch`, its 38-field `combine`, `from_attributes` and the `UNSET`
-handling. An HTTP `PATCH` overlays the supplied fields on the loaded spec. Recalculation
-merges the inferred spec into the current ones with its own rule (non-empty values win) and gets
-an `after`. Edit snapshots are `spec.to_json()`.
+An edit supplies some keys of that document; `details` may hold only the fields that change.
+`state.edited(changes)` validates them into a new state, `diff` produces a document from two
+states, and `changes_to` lists changed fields for review and authorization, with detail fields
+under their own names. Undo replays the whole `before` document. Recalculation merges the
+inferred spec into the build's (found values win) and gets the new state directly.
 
 ### The build form belongs to builds
 
@@ -94,8 +73,8 @@ The generic form engine (`FormManifest`, `FormField`, visibility and validation 
 `BuildSpec` move to `squid/core/builds/form`:
 
 ```python
-answers = BUILD_FORM.answers(spec, catalogue)  # spec to answers, catalogue keys for tag names
-spec = BUILD_FORM.spec(category, answers, catalogue)  # answers to spec, unknown names kept as unresolved
+answers = BUILD_FORM.answers(spec, catalogue)             # spec to answers, catalogue keys for tag names
+spec = BUILD_FORM.spec(category, answers, catalogue)      # answers to spec, unknown names kept as unresolved
 ```
 
 The binding replaces `answers_from_build`, `patch_from_answers`, the field mapping in
@@ -113,9 +92,12 @@ artifacts, sponsors and finalization. `NormalizedSubmission` becomes that envelo
    `RecalculationFacts` and the stored inference payload. Inference returns `InferredSpec`
    (a spec plus source messages and review notes), and `Build.from_spec` builds both
    submissions and draft previews. `Build.spec()` arrives with phase 2, its first user.
-2. **Edits.** Replace `BuildEditPatch` with before and after specs. Rewrite `edit_values`,
-   `edit_schema` and recalculation on top of them. Migrate stored edit snapshots and pending
-   edits to the new JSON.
+2. **Edits.** Done. `BuildEditPatch` is gone. An edit is a document over `BuildState` (a spec
+   with showcase tags and the verified flag), applied with `Build.apply_spec`; review and
+   undo compare state documents. `BuildChanges` is the HTTP body in spec names. Entrances got
+   `EntranceSpec`, so their opening and timings survive category changes. Pending build-edit
+   votes were migrated. Recalculation snapshots now hold whole state documents; proposals
+   made before the change need renewing before approval.
 3. **Form.** Move the engine to `squid/core/forms` and the manifest and binding to
    `builds/form`. Delete the per-feature answer mappings and the builds-to-submissions imports.
 4. **Cleanup.** Move the `StagedMedia`, `StagedTags` and `StagedCredits` mixins onto the model,

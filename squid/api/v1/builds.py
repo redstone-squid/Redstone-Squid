@@ -40,8 +40,8 @@ from squid.api.revisions import EDIT_ETAG, InvalidRevisionError
 from squid.api.security import Caller, requires
 from squid.api.v1.browser_views import BrowserViews
 from squid.api.v1.schemas.builds import (
+    BuildChanges,
     BuildDetail,
-    BuildPatch,
     BuildStatusFilter,
     CompatibilityReportRequest,
     CompatibilityReportResult,
@@ -54,11 +54,10 @@ from squid.api.v1.schemas.builds import (
 from squid.api.v1.schemas.submissions import FormManifestResponse, SavedBuildFormResponse
 from squid.core.actors import ActingContext
 from squid.core.builds.application import (
-    BuildEditPatch,
     BuildListSort,
     PublicBuildSummary,
 )
-from squid.core.builds.application.edits import BUILD_EDIT, build_target, patch_values
+from squid.core.builds.application.edits import BUILD_EDIT, build_target
 from squid.core.builds.domain import BuildCategory, BuildListFilters, BuildStatus, DoorOpeningFilter, OpeningChoice
 from squid.core.builds.errors import (
     BuildNotFoundError,
@@ -66,7 +65,7 @@ from squid.core.builds.errors import (
 )
 from squid.core.builds.history import PublicBuildRevision
 from squid.core.builds.models import Build
-from squid.core.edits.domain import EditCommand, LatestRevision, Revision
+from squid.core.edits.domain import EditCommand, EditValues, LatestRevision, Revision
 from squid.core.exports import ExportFormat
 from squid.core.pagination import ChronologicalSort
 from squid.core.permissions.application import PermissionService
@@ -100,7 +99,7 @@ _BUILD_ETAG = re.compile(r'^"build-(?P<build_id>[1-9][0-9]*)-r(?P<revision>[1-9]
 )
 async def edit_build(
     build_id: FromPath[int],
-    data: JSONBody[BuildPatch],
+    data: JSONBody[BuildChanges],
     services: Services,
     caller: UserWriter,
     operation_id: NamedDependency[UUID],
@@ -117,7 +116,7 @@ async def edit_build(
                 if if_match is None
                 else Revision(build_target(build_id), _expected_revision(build_id, if_match)),
             ),
-            patch_values(BuildEditPatch.from_attributes(data.edit_attributes())),
+            EditValues.of(data.document()),
             operation_id,
         ),
         context=context,

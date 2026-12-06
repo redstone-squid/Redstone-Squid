@@ -10,13 +10,14 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from whenever import Instant
 
-from squid.core.builds.application.editing import BuildEditPatch
+from squid.core.builds.application.edit_values import BuildState
 from squid.core.builds.domain import UnresolvedTags
 from squid.core.builds.domain.compatibility import CompatibilityChoice
 from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.domain.tags import RESTRICTION_FIELD_BY_TYPE
 from squid.core.builds.history_models import BuildHistorySnapshot
 from squid.core.builds.models import Build, BuildCompatibleVersion, Door, Extender
+from squid.core.errors import JSONValue
 from squid.core.records.application.computation.snapshots import RecordSnapshot
 from squid.core.records.application.preview import PreviewInputs, RecordPreview
 from squid.core.records.domain import RecordCriterion, TimingVariant
@@ -29,7 +30,7 @@ from squid.core.records.infrastructure.candidates import (
 from squid.core.records.infrastructure.publication import PostgresRecordPublication
 from squid.core.records.infrastructure.settings import PostgresRecordSettings
 from squid.core.records.timeline_models import RecordCategory, TimelineTitle
-from squid.core.submissions.application.build_answers import BuildAnswers, patch_from_answers
+from squid.core.submissions.application.build_answers import BuildAnswers, edited_state
 from squid.core.submissions.application.build_target import preview_build
 from squid.core.submissions.application.drafts import StoredDraft
 from squid.core.submissions.application.forms import COMPATIBILITY_ATTESTATION_REVISION
@@ -77,7 +78,7 @@ class PostgresPreviewReader:
         versions = {v.name: v.id for v in await session.scalars(select(Version))}
         # Project onto transient objects. No changes to tags or builds belong in this transaction.
         session.expunge_all()
-        patch = None
+        changes: dict[str, JSONValue] | None = None
         timing: tuple[TimingVariant, ...] = ()
         if isinstance(subject, StoredDraft) and subject.edit_source is None:
             build = preview_build(
@@ -110,27 +111,19 @@ class PostgresPreviewReader:
                 return RecordPreview(revision, at, ("review_revision",), ())
             build, timing = _historical_build(history, definitions)
             if build is not None:
+                state = BuildState.of(build)
                 if isinstance(subject, StoredDraft):
                     assert subject.edit_source is not None
                     original = BuildAnswers(subject.edit_source.answers, UnresolvedTags.read(build.extra_info))
                     labels = tuple(ChoiceOption(d.stable_key, d.display_name) for d in approved.values())
-                    patch = patch_from_answers(
-                        original,
-                        subject.snapshot.answers,
-                        original.unresolved,
-                        {"approved_restrictions": labels, "approved_patterns": labels},
+                    options = {"approved_restrictions": labels, "approved_patterns": labels}
+                    changes = state.diff(
+                        edited_state(state, original, subject.snapshot.answers, original.unresolved, options)
                     )
                 elif subject.submission.kind == "edit":
-                    values: dict[str, object] = {
-                        k: v
-                        for k, v in subject.facts.items()
-                        if k in BuildEditPatch.__dataclass_fields__ and k not in {"credits", "showcase_tags"}
-                    }
-                    if isinstance(values.get("door_expansion"), dict):
-                        values["door_expansion"] = DoorParameterization.model_validate(values["door_expansion"])
-                    patch = BuildEditPatch.from_attributes(values)
-                if patch:
-                    patch.apply(build)
+                    changes = {k: v for k, v in subject.facts.items() if k not in {"credits", "showcase_tags"}}
+                if changes:
+                    build.apply_spec(state.edited(changes).spec)
         if not isinstance(build, Door | Extender):
             return RecordPreview(revision, at, (), (), build.catalogue_name if build is not None else None)
         build.id = build_id
@@ -139,10 +132,9 @@ class PostgresPreviewReader:
             for name in build.versions
             if name in versions
         ]
-        if patch is not None:
-            changes = patch.attributes()
+        if changes:
             selected: dict[str, set[str]] = {}
-            if "door_type" in changes:
+            if "patterns" in changes:
                 selected["pattern"] = set(build.patterns)
             if changes.keys() & build.restrictions.keys():
                 selected["restriction"] = {name for group in build.restrictions.values() for name in group or ()}

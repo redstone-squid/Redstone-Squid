@@ -1,101 +1,132 @@
-"""Canonical snapshots and patch encoding for build edits."""
+"""The editable state of a saved build, and the JSON documents that edit it."""
 
-import json
+from collections.abc import Mapping
+from dataclasses import dataclass, replace
+from typing import Self
 
-from squid.core.builds.application.editing import BuildEditPatch
-from squid.core.builds.domain import Info, ShowcaseTag, UnresolvedTags
-from squid.core.builds.domain.expansion import DoorParameterization
-from squid.core.builds.models import Build, Door, Entrance, Extender
+from pydantic import ValidationError as PydanticValidationError
+
+from squid.core.builds.application.input import normalize_extender_orientation
+from squid.core.builds.domain import BuildSpec, ShowcaseTag, UnresolvedTags, read_showcase_tags
+from squid.core.builds.domain.tags import RESTRICTION_FIELDS
+from squid.core.builds.models import Build
 from squid.core.edits.domain import EditValues
-from squid.core.errors import JSONValue
-from squid.core.sentinel import UNSET
+from squid.core.errors import JSONValue, ValidationError
 from squid.core.tags.domain import TagSemanticKind, assignment_value
 
-
-def _patch_document(patch: BuildEditPatch) -> dict[str, object]:
-    values = patch.attributes()
-    if patch.credits is not UNSET:
-        values["credits"] = [credit.to_json() for credit in patch.credits]
-    if patch.showcase_tags is not UNSET:
-        values["showcase_tags"] = [tag.to_json() for tag in patch.showcase_tags]
-    if isinstance(patch.door_expansion, DoorParameterization):
-        values["door_expansion"] = patch.door_expansion.model_dump(mode="json")
-    return values
+type BuildChange = tuple[str, JSONValue, JSONValue]
+"""A changed field's name with its JSON value before and after."""
 
 
-def patch_values(patch: BuildEditPatch) -> EditValues:
-    return EditValues(json.dumps(_patch_document(patch)))
+@dataclass(frozen=True, slots=True)
+class BuildState:
+    """What an edit can change on a saved build.
 
+    Beside the spec, showcase tags need the tag catalogue to apply, and `verified` records
+    whether a person has checked details that were imported automatically. Verifying cannot
+    be undone by an edit.
 
-def build_values(build: Build) -> EditValues:
-    """Capture editable facts without derived values."""
-    patch = BuildEditPatch(
-        details_verified=not bool(build.ai_generated),
-        display_name=build.display_name,
-        version_spec=build.version_spec,
-        versions=list(build.versions),
-        showcase_tags=[
-            ShowcaseTag(assignment.definition.stable_key, assignment_value(assignment.value))
-            for assignment in build.tags
-            if assignment.definition.semantic_kind is TagSemanticKind.SHOWCASE
-        ],
-        dimensions=build.dimensions,
-        door_type=list(build.patterns),
-        wiring_placement_restrictions=list(build.wiring_placement_restrictions),
-        animated_restrictions=list(build.animated_restrictions),
-        component_restrictions=list(build.component_restrictions),
-        miscellaneous_restrictions=list(build.miscellaneous_restrictions),
-        extra_user_info=build.description,
-        credits=list(build.credits),
-        image_urls=list(build.image_urls),
-        video_urls=list(build.video_urls),
-        world_download_urls=list(build.world_download_urls),
-        schematic_urls=list(build.schematic_urls),
-        render_urls=list(build.render_urls),
-        server_ip=build.server_address,
-        coordinates=build.server_coordinates,
-        command_to_get_to_build=build.server_command,
-        completion_time=build.completion_time,
-    )
-    if isinstance(build, Entrance):
-        patch = BuildEditPatch.combine(
-            (
-                patch,
-                BuildEditPatch(
-                    door_dimensions=build.door_dimensions,
-                    # Without this an expansion-only edit compares equal before
-                    # and after, is skipped, and cannot be undone.
-                    door_expansion=build.parameterization if isinstance(build, Door) else UNSET,
-                    door_orientation_type=build.orientation if isinstance(build, Door) else UNSET,
-                    visible_opening_time=build.visible_opening_time,
-                    visible_closing_time=build.visible_closing_time,
-                    normal_opening_time=build.normal_opening_time,
-                    normal_closing_time=build.normal_closing_time,
+    The state's `document` is the edit vocabulary: the spec's JSON with `showcase_tags` and
+    `details_verified` beside it. An edit supplies some of its keys.
+    """
+
+    spec: BuildSpec
+    showcase_tags: tuple[ShowcaseTag, ...] = ()
+    verified: bool = True
+
+    @classmethod
+    def of(cls, build: Build) -> Self:
+        return cls(
+            build.spec(),
+            tuple(
+                ShowcaseTag(assignment.definition.stable_key, assignment_value(assignment.value))
+                for assignment in build.tags
+                if assignment.definition.semantic_kind is TagSemanticKind.SHOWCASE
+            ),
+            not build.ai_generated,
+        )
+
+    def document(self) -> dict[str, JSONValue]:
+        return self.spec.to_json() | {
+            "showcase_tags": [tag.to_json() for tag in self.showcase_tags],
+            "details_verified": self.verified,
+        }
+
+    def values(self) -> EditValues:
+        return EditValues.of(self.document())
+
+    def edited(self, changes: Mapping[str, JSONValue]) -> Self:
+        """Apply some keys of an edit document.
+
+        `details` may hold only the detail fields that change. An extender's orientation
+        accepts the short forms `normalize_extender_orientation` does. A restriction or pattern
+        list replaces the unresolved names of its kind too, unless `unresolved` is supplied.
+
+        Raises:
+            ValidationError: If a key is unknown or changes the category, a value has the wrong
+                shape, or `details` names a field the category does not have.
+        """
+        document = self.document()
+        unknown = sorted(changes.keys() - document.keys())
+        if unknown or changes.get("category", document["category"]) != document["category"]:
+            message = "Unknown or uneditable build fields: {fields}".format(fields=", ".join(unknown or ["category"]))
+            raise ValidationError(message)
+        verified = changes.get("details_verified", self.verified)
+        if not isinstance(verified, bool):
+            message = "details_verified must be true or false."
+            raise ValidationError(message)
+        details = document["details"]
+        if "details" in changes and changes["details"] != details:
+            supplied = changes["details"]
+            if not isinstance(supplied, dict) or not isinstance(details, dict) or supplied.keys() - details.keys():
+                message = "Details must be an object with fields of this category."
+                raise ValidationError(message)
+            if isinstance(orientation := supplied.get("orientation"), str) and "extension_length" in details:
+                supplied = supplied | {"orientation": normalize_extender_orientation(orientation)}
+            details = details | supplied
+        merged = document | dict(changes) | {"details": details}
+        try:
+            decoded = BuildSpec.from_json({key: merged[key] for key in self.spec.to_json()})
+        except PydanticValidationError as error:
+            raise ValidationError(str(error)) from error
+        # Untouched fields keep their values, which JSON does not carry whole, such as the
+        # identities of stored credits.
+        spec = replace(self.spec, **{name: getattr(decoded, name) for name in changes if hasattr(decoded, name)})
+        replaced = changes.keys() & {*RESTRICTION_FIELDS, "patterns"}
+        if replaced and "unresolved" not in changes:
+            # Saving resolves unresolved names again with the listed ones, which would bring a
+            # removed name back.
+            spec = replace(
+                spec,
+                unresolved=UnresolvedTags(
+                    restrictions=tuple(pair for pair in spec.unresolved.restrictions if pair[0] not in replaced),
+                    patterns=() if "patterns" in replaced else spec.unresolved.patterns,
                 ),
             )
+        showcase_tags = read_showcase_tags(merged["showcase_tags"])
+        return type(self)(spec, showcase_tags, self.verified or verified)
+
+    def diff(self, other: BuildState) -> dict[str, JSONValue]:
+        """The edit document that turns this state into `other`.
+
+        Changed details are sent whole, and changed tag lists with the unresolved names.
+        """
+        mine, theirs = self.document(), other.document()
+        changed = {key for key, value in theirs.items() if mine[key] != value}
+        if changed & {*RESTRICTION_FIELDS, "patterns"}:
+            changed.add("unresolved")
+        return {key: theirs[key] for key in changed}
+
+    def changes_to(self, other: BuildState) -> tuple[BuildChange, ...]:
+        """The fields that differ, sorted by name. Detail fields are listed under their own names."""
+        previous, proposed = _flat(self.document()), _flat(other.document())
+        return tuple(
+            (key, previous.get(key), proposed.get(key))
+            for key in sorted(previous.keys() | proposed.keys())
+            if previous.get(key) != proposed.get(key)
         )
-    if isinstance(build, Extender):
-        patch = BuildEditPatch.combine(
-            (
-                patch,
-                BuildEditPatch(
-                    extender_orientation=build.orientation,
-                    extension_length=build.extension_length,
-                    extension_time=build.extension_time,
-                    retraction_time=build.retraction_time,
-                ),
-            )
-        )
-    unresolved: Info = {}
-    UnresolvedTags.read(build.extra_info).write(unresolved)
-    return EditValues(json.dumps(_patch_document(patch) | {"unresolved_tags": unresolved}))
 
 
-def changed_build_values(before: EditValues, after: EditValues) -> tuple[tuple[str, JSONValue, JSONValue], ...]:
-    """Return a stable diff suitable for authorization and review."""
-    previous, proposed = before.unpack(), after.unpack()
-    return tuple(
-        (key, previous.get(key), proposed.get(key))
-        for key in sorted(previous.keys() | proposed.keys())
-        if previous.get(key) != proposed.get(key)
-    )
+def _flat(document: dict[str, JSONValue]) -> dict[str, JSONValue]:
+    details = document.pop("details", None)
+    return document | (details if isinstance(details, dict) else {})

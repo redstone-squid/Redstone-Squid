@@ -49,6 +49,7 @@ IMMUTABLE_FINALIZATION_INPUT_REVISION = "c8e2a5b0d3f6"
 QUEUE_CLAIM_CHECK_REVISION = "f3c6b9e4a1d7"
 CANONICAL_TAG_KEYS_REVISION = "b2d47e9a6c13"
 BUILD_SPEC_PAYLOADS_REVISION = "c9e1f47a2b85"
+BUILD_EDIT_SPEC_NAMES_REVISION = "d4a8b3c61e07"
 
 pytestmark = pytest.mark.filterwarnings("ignore:Expression #.* detected to include an operator clause:UserWarning")
 """Autogenerate cannot compare an index expression carrying an operator class.
@@ -4007,5 +4008,95 @@ def test_inferred_builds_become_build_specs_and_flatten_back(
             4,
             "Door",
         )
+    finally:
+        engine.dispose()
+
+
+def test_pending_build_edits_take_spec_names_and_return_on_downgrade(
+    migration_database_url: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A proposal's edit and changes move to spec names, keeping the build's other links."""
+    monkeypatch.setenv("SQUID_DATABASE_URL", migration_database_url)
+    config = Config(toml_file="pyproject.toml")
+    command.upgrade(config, f"{BUILD_EDIT_SPEC_NAMES_REVISION}-1")
+    engine = create_engine(migration_database_url)
+    patch = {
+        "extra_user_info": "Faster",
+        "image_urls": ["https://example.test/new.png"],
+        "server_ip": "play.example",
+        "creators_ign": ["Ignored"],
+    }
+    changes = [
+        ["extra_user_info", "Slow", "Faster"],
+        ["image_urls", ["https://example.test/old.png"], ["https://example.test/new.png"]],
+        ["unresolved_tags", {}, {"unknown_patterns": ["Spiral"]}],
+    ]
+    try:
+        with engine.begin() as connection:
+            _begin_build_edit(connection)
+            account = connection.execute(text("INSERT INTO accounts DEFAULT VALUES RETURNING id")).scalar_one()
+            build_id = _insert_build(connection, account)
+            connection.execute(
+                text(
+                    "INSERT INTO build_links (build_id, url, media_type) VALUES"
+                    " (:id, 'https://example.test/old.png', 'image'), (:id, 'https://example.test/clip.mp4', 'video')"
+                ),
+                {"id": build_id},
+            )
+            session_id = _insert_vote_session(connection, account, "build_edit")
+            connection.execute(
+                text(
+                    "INSERT INTO build_vote_sessions (vote_session_id, build_id, changes, proposal_revision, proposal_patch)"
+                    " VALUES (:s, :b, CAST(:changes AS jsonb), 1, CAST(:patch AS jsonb))"
+                ),
+                {"s": session_id, "b": build_id, "changes": json.dumps(changes), "patch": json.dumps(patch)},
+            )
+            connection.execute(
+                text(
+                    "INSERT INTO build_submissions (build_id, submitter_account_id, edit_vote_id, base_revision, content)"
+                    " VALUES (:b, :a, :s, 1, CAST(:content AS jsonb))"
+                ),
+                {
+                    "b": build_id,
+                    "a": account,
+                    "s": session_id,
+                    "content": json.dumps({"patch": patch, "changes": changes}),
+                },
+            )
+
+        command.upgrade(config, BUILD_EDIT_SPEC_NAMES_REVISION)
+        with engine.connect() as connection:
+            stored_patch, stored_changes = connection.execute(
+                text("SELECT proposal_patch, changes FROM build_vote_sessions")
+            ).one()
+            content = connection.execute(
+                text("SELECT content FROM build_submissions WHERE edit_vote_id IS NOT NULL")
+            ).scalar_one()
+        links = [
+            {"url": "https://example.test/new.png", "media_type": "image"},
+            {"url": "https://example.test/clip.mp4", "media_type": "video"},
+        ]
+        assert stored_patch == {"description": "Faster", "server_address": "play.example", "links": links}
+        assert stored_changes == [
+            ["description", "Slow", "Faster"],
+            ["links", [{"url": "https://example.test/old.png", "media_type": "image"}, links[1]], links],
+            ["unresolved", {"restrictions": [], "patterns": []}, {"restrictions": [], "patterns": ["Spiral"]}],
+        ]
+        assert content == {"patch": stored_patch, "changes": stored_changes}
+
+        command.downgrade(config, f"{BUILD_EDIT_SPEC_NAMES_REVISION}-1")
+        with engine.connect() as connection:
+            restored_patch, restored_changes = connection.execute(
+                text("SELECT proposal_patch, changes FROM build_vote_sessions")
+            ).one()
+        assert restored_patch["extra_user_info"] == "Faster"
+        assert restored_patch["image_urls"] == ["https://example.test/new.png"]
+        assert restored_patch["video_urls"] == ["https://example.test/clip.mp4"]
+        assert restored_changes == [
+            ["extra_user_info", "Slow", "Faster"],
+            ["image_urls", ["https://example.test/old.png"], ["https://example.test/new.png"]],
+            ["unresolved_tags", {}, {"unknown_patterns": ["Spiral"]}],
+        ]
     finally:
         engine.dispose()

@@ -7,6 +7,7 @@ import json
 import logging
 import mimetypes
 import os
+from dataclasses import replace
 from functools import partial
 from typing import Self, override
 from uuid import UUID
@@ -21,14 +22,12 @@ from squid.bot.submission.attachment_display import attachment_issue_line
 from squid.bot.utils.permissions import allows
 from squid.config import attachment_review_archive_root
 from squid.core.actors import ActingContext
-from squid.core.builds.application import BuildEditPatch
-from squid.core.builds.domain import BuildStatus
+from squid.core.builds.domain import BuildStatus, MediaLink
 from squid.core.builds.models import Build
 from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_EDIT
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 router = AppRoutes()
-
 
 logger = logging.getLogger(__name__)
 
@@ -211,14 +210,18 @@ class AttachmentReview(sd.Screen[None]):
         info = build.extra_info.copy()
         decisions = list(info.get("attachment_resolutions", []))
         url = None
-        patch = BuildEditPatch()
+        spec = build.spec()
         if action == "reopen":
             last = decisions.pop()
             info["attachment_failures"] = [*failures, last["issue"]]
             if last["added_url"]:
-                patch = BuildEditPatch(
-                    image_urls=[u for u in build.image_urls if u != last["added_url"]],
-                    video_urls=[u for u in build.video_urls if u != last["added_url"]],
+                spec = replace(
+                    spec,
+                    links=tuple(
+                        link
+                        for link in spec.links
+                        if link.url != last["added_url"] or link.media_type not in {"image", "video"}
+                    ),
                 )
         else:
             info["attachment_failures"] = failures[:index] + failures[index + 1 :]
@@ -258,19 +261,19 @@ class AttachmentReview(sd.Screen[None]):
                 return
             url = await request.client.catbox.upload(item["filename"], data, mime)
             if mime.startswith("image/") and url not in build.image_urls:
-                patch = BuildEditPatch(image_urls=[*build.image_urls, url])
+                spec = replace(spec, links=(*spec.links, MediaLink(url, "image")))
             elif mime.startswith("video/") and url not in build.video_urls:
-                patch = BuildEditPatch(video_urls=[*build.video_urls, url])
+                spec = replace(spec, links=(*spec.links, MediaLink(url, "video")))
             else:
                 url = None
         if action != "reopen":
             decisions.append({"issue": failures[index], "reason": reason or "Assigned to this build", "added_url": url})
         info["attachment_resolutions"] = decisions
-        patch = BuildEditPatch.combine([patch, BuildEditPatch(extra_info=info)])
         actor = await request.client.actors.resolve(request, refresh=True)
         self.build = await builds.apply_edit(
             shown.id,
-            patch,
+            spec,
+            extra_info=info,
             expected_revision=shown.revision,
             source="attachment_review_" + action,
             context=ActingContext.for_actor(actor),

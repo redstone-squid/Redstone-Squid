@@ -5,11 +5,12 @@ from uuid import uuid4
 import pytest
 from whenever import Instant
 
+from squid.core.builds.application.edit_values import BuildState
 from squid.core.builds.domain import BuildCategory, BuildSpec, BuildStatus, DoorSpec
 from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.models import Door
 from squid.core.errors import ValidationError
-from squid.core.submissions.application.recalculation_values import RecalculationProposal, recalculation_values
+from squid.core.submissions.application.recalculation_values import RecalculationProposal
 
 
 def proposal(spec: BuildSpec) -> RecalculationProposal:
@@ -24,7 +25,7 @@ def test_missing_inferred_dimensions_preserve_existing_values() -> None:
         dimensions=(10, None, None),
         details=DoorSpec(door_dimensions=(4, None, None)),
     )
-    proposal(spec).patch(build).apply(build)
+    build.apply_spec(proposal(spec).applied_to(build).spec)
     assert build.dimensions == (10, 8, 9)
     assert build.door_dimensions == (4, 3, 1)
 
@@ -32,7 +33,7 @@ def test_missing_inferred_dimensions_preserve_existing_values() -> None:
 def test_recalculation_preserves_identity_owner_and_moderation_status() -> None:
     build = Door(id=12, submitter_account_id=7, submission_status=BuildStatus.APPROVED)
     spec = BuildSpec(description="Updated explanation").with_category(BuildCategory.DOOR)
-    proposal(spec).patch(build).apply(build)
+    build.apply_spec(proposal(spec).applied_to(build).spec)
     assert (build.id, build.submitter_account_id, build.submission_status, build.category) == (
         12,
         7,
@@ -40,22 +41,32 @@ def test_recalculation_preserves_identity_owner_and_moderation_status() -> None:
         BuildCategory.DOOR,
     )
     assert build.description == "Updated explanation"
-    assert "submission_status" not in recalculation_values(build)
+    assert "submission_status" not in BuildState.of(build).document()
 
 
 def test_inferred_category_change_requires_a_different_target() -> None:
     with pytest.raises(ValidationError, match="category"):
-        proposal(BuildSpec().with_category(BuildCategory.EXTENDER)).patch(Door())
+        proposal(BuildSpec().with_category(BuildCategory.EXTENDER)).applied_to(Door())
 
 
 def test_inferred_expansion_replaces_the_document_and_its_absence_keeps_it() -> None:
     document = DoorParameterization(raw_description="n x 3 expandable")
     build = Door(id=12)
-    assert "parameterization" not in recalculation_values(build)
-    proposal(BuildSpec(category=BuildCategory.DOOR, details=DoorSpec(parameterization=document))).patch(build).apply(
-        build
+    found = proposal(BuildSpec(category=BuildCategory.DOOR, details=DoorSpec(parameterization=document)))
+    build.apply_spec(found.applied_to(build).spec)
+    assert build.parameterization == document
+    noted = proposal(BuildSpec(description="note").with_category(BuildCategory.DOOR))
+    build.apply_spec(noted.applied_to(build).spec)
+    assert build.parameterization == document
+
+
+def test_found_restrictions_replace_unresolved_names_of_their_kind() -> None:
+    build = Door(
+        id=12,
+        component_restrictions=["Observerless"],
+        extra_info={"unknown_restrictions": {"component_restrictions": ["Odd"], "animated_restrictions": ["Smooth"]}},
     )
-    assert build.parameterization == document
-    assert recalculation_values(build)["parameterization"] == document.model_dump(mode="json")
-    proposal(BuildSpec(description="note").with_category(BuildCategory.DOOR)).patch(build).apply(build)
-    assert build.parameterization == document
+    spec = BuildSpec(component_restrictions=("Seamless",)).with_category(BuildCategory.DOOR)
+    edited = proposal(spec).applied_to(build).spec
+    assert edited.component_restrictions == ("Seamless",)
+    assert edited.unresolved.restrictions == (("animated_restrictions", "Smooth"),)

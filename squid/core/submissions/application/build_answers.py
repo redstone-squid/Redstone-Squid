@@ -1,4 +1,4 @@
-"""Convert a saved build to edit-form answers, and changed answers back to a build patch.
+"""Convert a saved build to edit-form answers, and changed answers back to a build state.
 
 The Discord editor edits saved builds with the same sections and pickers as submission drafts
 (see `squid.core.submissions.application.edit_form`). This module is the bridge in both directions:
@@ -7,27 +7,34 @@ The Discord editor edits saved builds with the same sections and pickers as subm
    fields (restrictions, patterns, versions) hold catalogue keys, as a draft's do, and showcase
    tags hold `{"key": ..., "value": ...}` objects.
 2. The editor changes some answers.
-3. `patch_from_answers` compares the answers before and after and returns a `BuildEditPatch`
-   carrying only what changed, in the patch's own vocabulary.
+3. `edited_state` compares the answers before and after and writes only what changed onto the
+   build's `BuildState`.
 
 Restrictions and patterns are stored on a build as display names, and some match no approved
 tag. Those names are not in the picker, so they travel beside the answers as `unresolved` names:
 the editor lists them, the user may remove them, and whatever remains is written back so a save
-never drops them silently. The build edit command turns the names back into tags, so it does not
-matter which restriction list a resolved name is sent in.
+never drops them silently. Saving turns the names back into tags, so it does not matter which
+restriction list a resolved name is sent in.
 
 An answer that did not change never reaches the patch, so opening and saving a build without
 touching a field cannot rewrite how that field is stored.
 """
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
-from typing import cast
+from dataclasses import dataclass, replace
+from typing import Any, cast, get_args
 
-from squid.core.builds.application.editing import BuildEditPatch
-from squid.core.builds.domain import ShowcaseTag, UnresolvedTags, read_showcase_tags
-from squid.core.builds.domain.credits import read_credits
-from squid.core.builds.domain.tags import RESTRICTION_FIELDS, RestrictionField
+from squid.core.builds.application.edit_values import BuildState
+from squid.core.builds.domain import (
+    Dimensions,
+    MediaLink,
+    MediaTypeLiteral,
+    ShowcaseTag,
+    UnresolvedTags,
+    read_showcase_tags,
+)
+from squid.core.builds.domain.credits import name_credits, read_credits
+from squid.core.builds.domain.tags import RESTRICTION_FIELDS
 from squid.core.builds.models import Build, Door, Extender
 from squid.core.errors import JSONValue
 from squid.core.submissions.domain import ChoiceOption, match_choice
@@ -37,7 +44,12 @@ type CatalogueOptions = Mapping[str, Sequence[ChoiceOption]]
 """Choices by option source, such as `approved_restrictions`, as the form option service returns them."""
 
 _EXTENDER_DIRECTIONS = {"Horizontal": "horizontal", "Upward": "vertical_up", "Downward": "vertical_down"}
-_PATCH_EXTENDER_DIRECTIONS = {answer: stored for stored, answer in _EXTENDER_DIRECTIONS.items()}
+_STORED_EXTENDER_DIRECTIONS = {answer: stored for stored, answer in _EXTENDER_DIRECTIONS.items()}
+_LINK_FIELDS: dict[MediaTypeLiteral, str] = {
+    "image": "image_urls",
+    "video": "video_urls",
+    "world-download": "world_download_urls",
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -127,10 +139,14 @@ def answers_from_build(build: Build, options: CatalogueOptions | None = None) ->
     return BuildAnswers(answers, unresolved)
 
 
-def patch_from_answers(
-    before: BuildAnswers, after: Mapping[str, JSONValue], unresolved: UnresolvedTags, options: CatalogueOptions
-) -> BuildEditPatch:
-    """Return a patch that changes only what differs between `before` and `after`.
+def edited_state(
+    state: BuildState,
+    before: BuildAnswers,
+    after: Mapping[str, JSONValue],
+    unresolved: UnresolvedTags,
+    options: CatalogueOptions,
+) -> BuildState:
+    """Return `state` with the answers that differ between `before` and `after`.
 
     `unresolved` is the set of unresolved names the user kept; removing one counts as a change.
     `options` must hold the catalogue choices used by `answers_from_build`, to turn keys back
@@ -140,14 +156,48 @@ def patch_from_answers(
     def changed(*field_ids: str) -> bool:
         return any(before.answers.get(field_id) != after.get(field_id) for field_id in field_ids)
 
-    changes: dict[str, object] = {}
-    if before.answers.get("details_verified") is False and after.get("details_verified") is True:
-        changes["details_verified"] = True
+    spec = state.spec
+    fields: dict[str, Any] = {}
     simple = {
         "display_name": "display_name",
-        "description": "extra_user_info",
+        "description": "description",
         "version_compatibility": "version_spec",
         "completion": "completion_time",
+        "server_ip": "server_address",
+        "coordinates": "server_coordinates",
+        "command_to_get_to_build": "server_command",
+    }
+    for field_id, name in simple.items():
+        if changed(field_id):
+            fields[name] = _blank_as_none(after.get(field_id))
+    if changed("credits"):
+        fields["credits"] = tuple(read_credits(after.get("credits", [])))
+    if changed("creators"):
+        fields["credits"] = tuple(name_credits(_strings(after.get("creators")), legacy=True))
+    if changed("versions"):
+        fields["versions"] = _strings(after.get("versions"))
+    if changed(*_LINK_FIELDS.values()):
+        urls = {media_type: _strings(after.get(field_id)) for media_type, field_id in _LINK_FIELDS.items()}
+        fields["links"] = tuple(
+            MediaLink(url, media_type)
+            for media_type in get_args(MediaTypeLiteral)
+            for url in urls.get(media_type, [link.url for link in spec.links if link.media_type == media_type])
+        )
+    if changed("capture_width", "capture_height", "capture_depth"):
+        fields["dimensions"] = _dimensions(after, "capture_width", "capture_height", "capture_depth")
+    if changed("restrictions") or unresolved.restrictions != before.unresolved.restrictions:
+        # Saving files resolved names under their tag's restriction type itself.
+        fields |= {name: () for name in RESTRICTION_FIELDS}
+        fields["miscellaneous_restrictions"] = _names(after.get("restrictions"), options, "approved_restrictions")
+        fields["unresolved"] = replace(spec.unresolved, restrictions=unresolved.restrictions)
+    if changed("patterns") or unresolved.patterns != before.unresolved.patterns:
+        fields["patterns"] = _names(after.get("patterns"), options, "approved_patterns")
+        fields["unresolved"] = replace(
+            cast(UnresolvedTags, fields.get("unresolved", spec.unresolved)), patterns=unresolved.patterns
+        )
+
+    details: dict[str, Any] = {}
+    timings = {
         "extension_length": "extension_length",
         "extension_time": "extension_time",
         "retraction_time": "retraction_time",
@@ -155,50 +205,27 @@ def patch_from_answers(
         "visible_opening_time": "visible_opening_time",
         "closing_time": "normal_closing_time",
         "visible_closing_time": "visible_closing_time",
-        "server_ip": "server_ip",
-        "coordinates": "coordinates",
-        "command_to_get_to_build": "command_to_get_to_build",
     }
-    for field_id, attribute in simple.items():
+    for field_id, name in timings.items():
         if changed(field_id):
-            changes[attribute] = _blank_as_none(after.get(field_id))
-    if changed("credits"):
-        changes["credits"] = read_credits(after.get("credits", []))
-    if changed("showcase_tags"):
-        changes["showcase_tags"] = list(read_showcase_tags(after.get("showcase_tags", [])))
-    lists = {
-        "creators": "creators_ign",
-        "versions": "versions",
-        "image_urls": "image_urls",
-        "video_urls": "video_urls",
-        "world_download_urls": "world_download_urls",
-    }
-    for field_id, attribute in lists.items():
-        if changed(field_id):
-            changes[attribute] = list(_strings(after.get(field_id)))
-    if changed("capture_width", "capture_height", "capture_depth"):
-        changes["dimensions"] = _dimensions(after, "capture_width", "capture_height", "capture_depth")
+            details[name] = _blank_as_none(after.get(field_id))
     if changed("opening_width", "opening_height", "opening_depth"):
-        changes["door_dimensions"] = _dimensions(after, "opening_width", "opening_height", "opening_depth")
+        details["door_dimensions"] = _dimensions(after, "opening_width", "opening_height", "opening_depth")
     if changed("door_orientation"):
         orientation = after.get("door_orientation")
-        changes["door_orientation_type"] = orientation.title() if isinstance(orientation, str) else None
+        details["orientation"] = orientation.title() if isinstance(orientation, str) else None
     if changed("movement_orientation"):
-        changes["extender_orientation"] = _PATCH_EXTENDER_DIRECTIONS.get(str(after.get("movement_orientation")))
+        details["orientation"] = _STORED_EXTENDER_DIRECTIONS.get(str(after.get("movement_orientation")))
+    if details and spec.details is not None:
+        fields["details"] = replace(spec.details, **details)
 
-    if changed("restrictions") or unresolved.restrictions != before.unresolved.restrictions:
-        by_field: dict[RestrictionField, list[str]] = {field_name: [] for field_name in RESTRICTION_FIELDS}
-        # The edit command files resolved names under their tag's restriction type itself.
-        by_field["miscellaneous_restrictions"] = _names(after.get("restrictions"), options, "approved_restrictions")
-        for field_name, name in unresolved.restrictions:
-            by_field[field_name].append(name)
-        changes |= by_field
-    if changed("patterns") or unresolved.patterns != before.unresolved.patterns:
-        changes["door_type"] = [
-            *_names(after.get("patterns"), options, "approved_patterns"),
-            *unresolved.patterns,
-        ]
-    return BuildEditPatch.from_attributes(changes)
+    showcase_tags = (
+        read_showcase_tags(after.get("showcase_tags", [])) if changed("showcase_tags") else state.showcase_tags
+    )
+    verified = state.verified or (
+        before.answers.get("details_verified") is False and after.get("details_verified") is True
+    )
+    return BuildState(replace(spec, **fields), showcase_tags, verified)
 
 
 def _blank_as_none(value: JSONValue) -> JSONValue:
@@ -211,13 +238,13 @@ def _strings(value: JSONValue) -> tuple[str, ...]:
     return tuple(item.strip() for item in value if isinstance(item, str) and item.strip())
 
 
-def _dimensions(answers: Mapping[str, JSONValue], *field_ids: str) -> tuple[int | None, ...]:
-    return tuple(cast(int | None, answers.get(field_id)) for field_id in field_ids)
+def _dimensions(answers: Mapping[str, JSONValue], width: str, height: str, depth: str) -> Dimensions:
+    return cast(Dimensions, (answers.get(width), answers.get(height), answers.get(depth)))
 
 
-def _names(keys: JSONValue, options: CatalogueOptions, source: str) -> list[str]:
+def _names(keys: JSONValue, options: CatalogueOptions, source: str) -> tuple[str, ...]:
     labels = {choice.value: choice.label for choice in options.get(source, ())}
-    return [labels[key] for key in _strings(keys) if key in labels]
+    return tuple(labels[key] for key in _strings(keys) if key in labels)
 
 
-__all__ = ["BuildAnswers", "CatalogueOptions", "answers_from_build", "patch_from_answers"]
+__all__ = ["BuildAnswers", "CatalogueOptions", "answers_from_build", "edited_state"]

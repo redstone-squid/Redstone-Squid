@@ -13,6 +13,7 @@ from whenever import Instant
 from squid.core.accounts.models import Account
 from squid.core.actors import ActingContext, UserActor
 from squid.core.builds.application import BuildService
+from squid.core.builds.application.edit_values import BuildState
 from squid.core.builds.application.ports import BuildUnitOfWork
 from squid.core.builds.domain import BuildCategory, BuildSpec
 from squid.core.builds.errors import BuildRevisionMismatchError
@@ -28,7 +29,6 @@ from squid.core.submissions.application.recalculation_values import (
     RecalculationProposalFilters,
     RecalculationProposalSort,
     RecalculationProposalStatus,
-    recalculation_values,
 )
 from squid.core.submissions.infrastructure.recalculation import PostgresRecalculationProposals
 from squid.core.unit_of_work import UnitOfWorkFactory
@@ -66,7 +66,7 @@ async def prepared_proposal(
         lambda uow: uow.builds.save(build),
         commit=True,
     )
-    before = recalculation_values(build)
+    before = BuildState.of(build).document()
     spec = BuildSpec(dimensions=(9, None, None)).with_category(BuildCategory.DOOR)
     now = Instant.now()
     proposal = RecalculationProposal(
@@ -83,8 +83,8 @@ async def prepared_proposal(
         now,
         now.add(days=7, days_assumed_24h_ok=True),
     )
-    proposal.patch(build).apply(build)
-    proposal = replace(proposal, after=recalculation_values(build))
+    build.apply_spec(proposal.applied_to(build).spec)
+    proposal = replace(proposal, after=BuildState.of(build).document())
     policy = EditPolicy()
     repository = partial(SqlAlchemyUnitOfWork, sessions)
     await transact(repository, lambda uow: uow.recalculation_proposals.create(proposal), commit=True)

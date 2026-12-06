@@ -2,8 +2,7 @@
 
 from squid.bot.submission.ui.build_edit import BuildEditWorkspace
 from squid.core.actors import ActingContext, Actor, UserActor
-from squid.core.builds.application.editing import BuildEditPatch
-from squid.core.builds.application.edits import build_values
+from squid.core.builds.application.edit_values import BuildState
 from squid.core.builds.models import Build, Door
 from squid.core.edits.domain import (
     EditCommand,
@@ -36,11 +35,12 @@ class BuildEditRecorder:
             raise self.error
         expected = command.expected[0]
         require_revision(expected, self.build.revision)
-        before = build_values(self.build)
-        values = command.values.unpack()
-        values.pop("unresolved_tags", None)
-        BuildEditPatch.from_attributes(values).apply(self.build)
-        after = build_values(self.build)
+        state = BuildState.of(self.build)
+        before = state.values()
+        edited = state.edited(command.values.unpack())
+        self.build.apply_spec(edited.spec)
+        self.build.ai_generated = not edited.verified
+        after = BuildState.of(self.build).values()
         if before != after:
             self.build.revision += 1
         revisions = (Revision(expected.target, self.build.revision),)

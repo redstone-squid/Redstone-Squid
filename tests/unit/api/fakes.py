@@ -28,9 +28,8 @@ from squid.core.auth.application.viewer import ViewerQueries
 from squid.core.auth.application.web import WebSessionService
 from squid.core.auth.impersonation import ImpersonationService
 from squid.core.builds.application import BuildQueryService, BuildService
-from squid.core.builds.application.editing import BuildEditPatch
 from squid.core.builds.application.queries import BuildListSort, PublicBuildLinks
-from squid.core.builds.domain import EMPTY_BUILD_FILTERS, BuildListFilters
+from squid.core.builds.domain import EMPTY_BUILD_FILTERS, BuildListFilters, BuildSpec, Info
 from squid.core.builds.domain.models import BuildStatus
 from squid.core.builds.errors import BuildNotFoundError
 from squid.core.builds.models import Build
@@ -276,8 +275,9 @@ class MockBuilds(BuildService):
     async def apply_edit(
         self,
         build_id: int,
-        patch: BuildEditPatch,
+        spec: BuildSpec,
         *,
+        extra_info: Info | None = None,
         expected_revision: int | None = None,
         source: str = "build_edit",
         context: ActingContext,

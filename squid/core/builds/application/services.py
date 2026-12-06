@@ -1,14 +1,14 @@
 """Application services for build submission and editing."""
 
 from collections.abc import Sequence
+from dataclasses import replace
 from functools import cache
 from uuid import UUID
 
 from whenever import Instant
 
 from squid.core.actors import ActingContext, Actor, WorkerActor, application_operation
-from squid.core.builds.application.edit_values import build_values, changed_build_values
-from squid.core.builds.application.editing import BuildEditPatch
+from squid.core.builds.application.edit_values import BuildState
 from squid.core.builds.application.ports import (
     BuildLockManager,
     BuildUnitOfWork,
@@ -17,7 +17,7 @@ from squid.core.builds.application.ports import (
 from squid.core.builds.application.queries import visible_builds
 from squid.core.builds.application.restrictions import RestrictionReader
 from squid.core.builds.application.tags import BuildTagResolver, apply_build_tags, replace_showcase_tags
-from squid.core.builds.domain import BuildStatus, RestrictionTypeLiteral, sort_restrictions
+from squid.core.builds.domain import BuildSpec, BuildStatus, Info, RestrictionTypeLiteral, sort_restrictions
 from squid.core.builds.domain.compatibility import BuildEditions, PendingVersionResults
 from squid.core.builds.domain.edit_policy import BuildEditDecision, decide_build_edit
 from squid.core.builds.errors import BuildEditValidationError, BuildNotFoundError, BuildRevisionMismatchError
@@ -37,7 +37,6 @@ from squid.core.permissions.domain.catalogue import (
     BUILD_SUBMISSION_REJECT,
     REPORT_SUBMIT,
 )
-from squid.core.sentinel import UNSET
 from squid.core.submissions.application.build_answers import answers_from_build
 from squid.core.submissions.application.forms import build_edit_manifest
 from squid.core.submissions.domain import SubmissionOrigin
@@ -265,57 +264,32 @@ class BuildService:
         )
 
     @application_operation
-    async def edit(
-        self,
-        build_id: int,
-        patch: BuildEditPatch,
-        *,
-        source: str,
-        operation: HistoryOperation = "edit",
-        correlation_kind: str | None = None,
-        correlation_id: str | None = None,
-        expected_revision: int | None = None,
-        context: ActingContext,
-    ) -> Build:
-        """Apply a trusted caller's patch using a short, revision-checked write."""
-        actor = context.require_worker()
-        history = BuildEditContext.from_actor(
-            actor, source=source, operation=operation, correlation_kind=correlation_kind, correlation_id=correlation_id
-        )
-        build = await self._prepare_edit(build_id, patch, expected_revision=expected_revision)
-        await self._persist_prepared(build, context=history)
-        return build
-
-    @application_operation
     async def apply_edit(
         self,
         build_id: int,
-        patch: BuildEditPatch,
+        spec: BuildSpec,
         *,
+        extra_info: Info | None = None,
         expected_revision: int | None = None,
         source: str = "build_edit",
         context: ActingContext,
     ) -> Build:
-        """Prepare an edit, then recheck current authority and revision before writing."""
+        """Write `spec`, and `extra_info` if given, then recheck authority and revision before saving."""
         actor = context.effective
         if actor.linked_account_id is None:
             raise AccountRequiredError
         build = await self._get_required(build_id)
         self._check_revision(build, expected_revision)
-        changes_extra_info = patch.extra_info is not UNSET and patch.extra_info != build.extra_info
-        await self.prepare_edit(build, patch, context=context)
+        changes_extra_info = extra_info is not None and extra_info != build.extra_info
+        if extra_info is not None:
+            build.extra_info = extra_info
+        await self.prepare_edit(build, replace(BuildState.of(build), spec=spec), context=context)
         await self._persist_prepared(
             build,
             actor=actor,
             changes_extra_info=changes_extra_info,
             context=BuildEditContext(operation="edit", source=source, actor_account_id=actor.linked_account_id),
         )
-        return build
-
-    async def _prepare_edit(self, build_id: int, patch: BuildEditPatch, *, expected_revision: int | None) -> Build:
-        build = await self._get_required(build_id)
-        self._check_revision(build, expected_revision)
-        await self._apply_patch(build, patch)
         return build
 
     @staticmethod
@@ -353,15 +327,15 @@ class BuildService:
 
     @application_operation
     async def prepare_edit(
-        self, build: Build, patch: BuildEditPatch, *, suggestion: bool = False, context: ActingContext
+        self, build: Build, state: BuildState, *, suggestion: bool = False, context: ActingContext
     ) -> Build:
-        """Apply a candidate patch. The writer checks changed fields against the locked build."""
+        """Write `state` onto `build` without saving. The writer checks changed fields against the locked build."""
         if (
             not (suggestion and build.submission_status is BuildStatus.APPROVED)
             and await self.edit_decision(build, set(), context=context) is BuildEditDecision.DENY
         ):
             raise AuthorizationError
-        await self._apply_patch(build, patch)
+        await self._apply_state(build, state)
         return build
 
     @application_operation
@@ -382,12 +356,12 @@ class BuildService:
                 )
             ):
                 return False
-            before = build_values(build)
+            before = BuildState.of(build)
             try:
-                await self._apply_patch(build, BuildEditPatch.from_attributes(target.patch))
+                await self._apply_state(build, before.edited(target.patch))
             except ValidationError:
                 return False
-            if changed_build_values(before, build_values(build)) != target.changes:
+            if before.changes_to(BuildState.of(build)) != target.changes:
                 return False
             async with uow.builds.editing(
                 actor=author_account_id,
@@ -544,7 +518,7 @@ class BuildService:
                 current = await self._get_for_update(uow, build.id)
                 self._check_revision(current, build.revision)
                 if actor is not None:
-                    fields = {name for name, _, _ in changed_build_values(build_values(current), build_values(build))}
+                    fields = {name for name, _, _ in BuildState.of(current).changes_to(BuildState.of(build))}
                     if changes_extra_info:
                         fields.add("extra_info")
                     if (
@@ -555,12 +529,15 @@ class BuildService:
                 await uow.builds.save(build)
                 await uow.commit()
 
-    async def _apply_patch(self, build: Build, patch: BuildEditPatch) -> None:
-        """Apply a patch, including the showcase tags it cannot resolve itself, and prepare derived values."""
+    async def _apply_state(self, build: Build, state: BuildState) -> None:
+        """Write a state, including the showcase tags the model cannot resolve itself, and prepare derived values."""
         before = answers_from_build(build).answers
-        patch.apply(build)
-        if patch.showcase_tags is not UNSET:
-            await replace_showcase_tags(build, patch.showcase_tags, self._tags, context=ActingContext.current())
+        showcase_tags = BuildState.of(build).showcase_tags
+        build.apply_spec(state.spec)
+        if state.verified:
+            build.ai_generated = False
+        if state.showcase_tags != showcase_tags:
+            await replace_showcase_tags(build, state.showcase_tags, self._tags, context=ActingContext.current())
         await self._prepare_for_persistence(build)
         problems = _edit_manifest().transition_issues(
             build.category.value.lower(), before, answers_from_build(build).answers, origin=SubmissionOrigin.DISCORD

@@ -20,11 +20,10 @@ from squid.bot.submission.ui.expandable_size import DoorSizeEditor
 from squid.bot.submission.ui.sections import SectionEditorScreen, modal_chunks, present_chunk_form
 from squid.bot.utils.autocomplete import BotInteraction
 from squid.core.builds.application import BuildService
-from squid.core.builds.domain import BuildStatus, ShowcaseTag, UnresolvedTags
+from squid.core.builds.domain import BuildStatus, UnresolvedTags
 from squid.core.builds.domain.credits import name_credits, read_credits
 from squid.core.builds.domain.expandable_size import ExpandableSize
 from squid.core.builds.models import Build, Door, Extender, OtherBuild
-from squid.core.sentinel import UNSET
 from squid.core.submissions.domain import ChoiceOption, FormManifest
 from squid.core.submissions.domain.forms import VisibilityOperator, VisibilityRule
 from squid.core.suggestions.application import SuggestionRegistry, SuggestionService, SuggestionSource
@@ -92,19 +91,19 @@ async def test_import_verification_is_a_one_way_build_edit() -> None:
     section = next(section for section in workspace.sections if any(f.id == "details_verified" for f in section.fields))
     child = SectionEditorScreen(workspace, section.id)
     assert "I've verified all the build details" in _payload(child)
-    assert workspace.patch().details_verified is UNSET
+    assert "details_verified" not in workspace.changes()
 
     with transaction() as tx:
         await workspace.save_values(tx, {"details_verified": True})
     assert build.ai_generated
-    workspace.patch().apply(build)
-    assert not build.ai_generated
+    assert workspace.changes() == {"details_verified": True}
+    build.ai_generated = False
 
     workspace.reset(build)
     assert "details_verified" not in {field.id for field in workspace.fields}
     with transaction() as tx:
         await workspace.save_values(tx, {"details_verified": False})
-    assert workspace.patch().details_verified is UNSET
+    assert "details_verified" not in workspace.changes()
 
 
 async def test_changes_stay_staged_and_undo_steps_back_through_them() -> None:
@@ -117,12 +116,15 @@ async def test_changes_stay_staged_and_undo_steps_back_through_them() -> None:
     with transaction() as tx:
         await workspace.save_values(tx, {"credits": [credit.to_json() for credit in name_credits(["Alice", "Bob"])]})
 
-    assert workspace.patch().attributes() == {"version_spec": "1.21", "credits": name_credits(["Alice", "Bob"])}
+    assert workspace.changes() == {
+        "version_spec": "1.21",
+        "credits": [credit.to_json() for credit in name_credits(["Alice", "Bob"])],
+    }
     assert build.version_spec == "1.20"
     assert build.creators_ign == []
     assert workspace.answers["credits"] == [credit.to_json() for credit in name_credits(["Alice", "Bob"])]
     await workspace.history.undo()
-    assert workspace.patch().attributes() == {"version_spec": "1.21"}
+    assert workspace.changes() == {"version_spec": "1.21"}
     assert workspace.answers["credits"] == []
     assert workspace.answers["version_compatibility"] == "1.21"
 
@@ -296,7 +298,9 @@ async def test_basic_expandable_size_stages_a_range_alongside_the_measured_size(
     with transaction() as tx:
         await save(SimpleNamespace(values=parsed.values, transaction=tx))
     size = ExpandableSize(axis="width", minimum=3, maximum_kind="finite", maximum=15)
-    assert workspace.patch().attributes() == {"door_expansion": size.to_expansion()}
+    changes = workspace.changes()
+    assert changes.keys() == {"details"}
+    assert cast(dict, changes["details"])["parameterization"] == size.to_expansion().model_dump(mode="json")
     assert build.door_dimensions == (3, 3, None)
     assert build.parameterization is None
     assert ExpandableSize.from_expansion(workspace.expansion) == size
@@ -306,7 +310,7 @@ async def test_basic_expandable_size_stages_a_range_alongside_the_measured_size(
     )
 
     await workspace.history.undo()
-    assert workspace.patch().attributes() == {}
+    assert workspace.changes() == {}
 
 
 async def test_section_modal_allows_an_unchanged_invalid_timing() -> None:
@@ -322,7 +326,8 @@ async def test_section_modal_allows_an_unchanged_invalid_timing() -> None:
     assert not parsed.errors
     with transaction() as tx:
         await save(SimpleNamespace(values=parsed.values, attempted=parsed.attempted, transaction=tx))
-    assert workspace.patch().attributes() == {"normal_closing_time": 40}
+    details = cast(dict, workspace.changes()["details"])
+    assert (details["normal_opening_time"], details["normal_closing_time"]) == (-20, 40)
 
     await present_chunk_form(workspace, modal_chunks(section)[0], event)
     form = event.present_form.call_args.args[0]
@@ -331,7 +336,8 @@ async def test_section_modal_allows_an_unchanged_invalid_timing() -> None:
     assert not parsed.errors
     with transaction() as tx:
         await save(SimpleNamespace(values=parsed.values, attempted=parsed.attempted, transaction=tx))
-    assert workspace.patch().attributes() == {"normal_closing_time": 40}
+    details = cast(dict, workspace.changes()["details"])
+    assert (details["normal_opening_time"], details["normal_closing_time"]) == (-20, 40)
     assert "Too small" in sl.text.source_text(workspace.notice)
 
 
@@ -341,7 +347,7 @@ async def test_an_invalid_value_stages_nothing_and_says_why() -> None:
     with transaction() as tx:
         await workspace.save_values(tx, {"display_name": "x" * 500})
 
-    assert workspace.patch().attributes() == {}
+    assert workspace.changes() == {}
     assert "Too long" in sl.text.source_text(workspace.notice)
 
 
@@ -382,13 +388,13 @@ async def test_names_outside_the_catalogue_are_listed_and_can_only_be_removed() 
     # Kept names are written back, so an unrelated save never drops them.
     with transaction() as tx:
         await workspace.save_values(tx, {"display_name": "Door"})
-    assert workspace.patch().miscellaneous_restrictions is UNSET
+    assert "miscellaneous_restrictions" not in workspace.changes()
 
     with transaction() as tx:
         workspace.remove_unresolved(tx, {"Hand-wired"})
 
     assert workspace.unresolved == UnresolvedTags()
-    assert workspace.patch().miscellaneous_restrictions == ["Observerless"]
+    assert workspace.changes()["miscellaneous_restrictions"] == ["Observerless"]
     screen.confirming = True
     assert "Removed: Hand-wired" in rendered(screen)
 
@@ -405,7 +411,7 @@ async def test_a_showcase_only_editor_offers_just_the_tags() -> None:
     assert "Hand-wired" not in text
     with transaction() as tx:
         await workspace.save_values(tx, {"showcase_tags": [{"key": "compact"}]})
-    assert workspace.patch().attributes() == {"showcase_tags": [ShowcaseTag("compact")]}
+    assert workspace.changes() == {"showcase_tags": [{"key": "compact"}]}
 
 
 async def test_picking_showcase_tags_keeps_the_values_of_tags_that_stay() -> None:
@@ -430,9 +436,7 @@ async def test_picking_showcase_tags_keeps_the_values_of_tags_that_stay() -> Non
         await child._select_value("showcase_tags", event, visible=("compact",))
 
     assert screen.workspace.answers["showcase_tags"] == [{"key": "speed", "value": "1.5"}, {"key": "compact"}]
-    assert screen.workspace.patch().attributes() == {
-        "showcase_tags": [ShowcaseTag("speed", "1.5"), ShowcaseTag("compact")]
-    }
+    assert screen.workspace.changes() == {"showcase_tags": [{"key": "speed", "value": "1.5"}, {"key": "compact"}]}
 
 
 _VALUED_TAGS = (
@@ -497,7 +501,7 @@ async def test_a_showcase_only_editor_sets_tag_values_checks_them_and_undoes_the
     with transaction() as tx:
         await form.kwargs["on_submit"](Mock(spec=sl.SubmitEvent, transaction=tx, values=accepted.values))
 
-    assert workspace.patch().attributes() == {"showcase_tags": [ShowcaseTag("compact"), ShowcaseTag("speed", "1.50")]}
+    assert workspace.changes() == {"showcase_tags": [{"key": "compact"}, {"key": "speed", "value": "1.50"}]}
     assert "Speed: 1.50" in _payload(SectionEditorScreen(workspace, child.section_id))
     await workspace.history.undo()
     assert workspace.answers["showcase_tags"] == [{"key": "compact"}, {"key": "speed"}]

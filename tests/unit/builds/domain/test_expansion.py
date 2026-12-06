@@ -1,12 +1,12 @@
 import pytest
 from pydantic import ValidationError
 
-from squid.core.builds.application.edit_schema import BuildPatch
-from squid.core.builds.application.editing import BuildEditPatch
+from squid.core.builds.application.edit_schema import BuildChanges
+from squid.core.builds.application.edit_values import BuildState
 from squid.core.builds.domain import BuildCategory, BuildSpec, DoorSpec
 from squid.core.builds.domain.expansion import DoorParameterization, ExpansionParameter
-from squid.core.builds.errors import InvalidBuildError
 from squid.core.builds.models import Build, Door, OtherBuild
+from squid.core.errors import ValidationError as SquidValidationError
 from tests.support.expansion import expansion_document
 
 
@@ -45,18 +45,16 @@ def test_stored_spec_and_built_door_keep_expansion() -> None:
     assert build.door_dimensions == (None, None, None)
 
 
-def test_expansion_patch_supports_omission_replacement_and_clear() -> None:
+def test_expansion_edits_support_omission_replacement_and_clear() -> None:
     document = expansion_document()
     build = Door(parameterization=document)
-    BuildEditPatch().apply(build)
+    build.apply_spec(BuildState.of(build).edited({}).spec)
     assert build.parameterization == document
-    patch = BuildPatch.model_validate({"door": {"parameterization": document.model_dump(mode="json")}})
-    typed = BuildEditPatch.from_attributes(patch.edit_attributes())
-    BuildEditPatch.combine([typed]).apply(build)
+    changes = BuildChanges.model_validate({"details": {"parameterization": document.model_dump(mode="json")}})
+    build.apply_spec(BuildState.of(Door()).edited(changes.document()).spec)
     assert build.parameterization == document
-    BuildEditPatch.from_attributes(
-        BuildPatch.model_validate({"door": {"parameterization": None}}).edit_attributes()
-    ).apply(build)
+    cleared = BuildChanges.model_validate({"details": {"parameterization": None}})
+    build.apply_spec(BuildState.of(build).edited(cleared.document()).spec)
     assert build.parameterization is None
-    with pytest.raises(InvalidBuildError):
-        typed.apply(OtherBuild())
+    with pytest.raises(SquidValidationError):
+        BuildState.of(OtherBuild()).edited(changes.document())

@@ -7,8 +7,8 @@ until the user asks:
 
 1. Opening the editor turns the build into form answers (`answers_from_build`).
 2. Edits change those answers in a `BuildEditWorkspace`; Undo and Redo step through them.
-3. Review changes lists only what differs from the saved build, and Apply changes saves one
-   build patch (`patch_from_answers`) through the versioned build edit, which checks the
+3. Review changes lists only what differs from the saved build, and Apply changes saves the
+   changed fields (`edited_state`) through the versioned build edit, which checks the
    revision the editor loaded so a concurrent change is reported instead of overwritten.
 
 Restriction and pattern names that match no catalogue entry cannot be shown in a picker. The
@@ -33,8 +33,9 @@ from squid.bot.submission.ui.expandable_size import DoorSizeEditor
 from squid.bot.submission.ui.sections import form_sections, problem_text, section_text
 from squid.bot.ui import tr
 from squid.core.actors import Actor
-from squid.core.builds.application import BuildEditPatch, BuildService
-from squid.core.builds.application.edits import BUILD_EDIT, build_target, patch_values
+from squid.core.builds.application import BuildService
+from squid.core.builds.application.edit_values import BuildState
+from squid.core.builds.application.edits import BUILD_EDIT, build_target
 from squid.core.builds.domain import BuildStatus, UnresolvedTags
 from squid.core.builds.domain.compatibility import BuildEditions
 from squid.core.builds.domain.edit_policy import BuildEditDecision, decide_build_edit
@@ -42,9 +43,9 @@ from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.errors import BuildEditValidationError, InvalidBuildError
 from squid.core.builds.models import Build, Door
 from squid.core.edits.application import EditRunner
-from squid.core.edits.domain import RevisionConflictError
+from squid.core.edits.domain import EditValues, RevisionConflictError
 from squid.core.errors import JSONValue
-from squid.core.submissions.application.build_answers import BuildAnswers, answers_from_build, patch_from_answers
+from squid.core.submissions.application.build_answers import BuildAnswers, answers_from_build, edited_state
 from squid.core.submissions.domain import ChoiceOption, FormField, FormManifest, FormSection, SubmissionOrigin
 from squid.core.suggestions.domain import Suggestion
 from squid_i18n import Text, md_tr
@@ -67,7 +68,7 @@ class BuildEditWorkspace(sl.Reactive):
 
     The workspace keeps the answers the build had when it was loaded (`saved`) and the edited
     answers (`staged`). Each change is a step in `history`. Nothing reaches the build until the
-    screen saves `patch()`; after a save, `reset` starts again from the saved build.
+    screen saves `changes()`; after a save, `reset` starts again from the saved build.
 
     With `showcase_only`, the workspace offers only the showcase tags field, which is all a
     submitter may change once their build is no longer pending.
@@ -113,6 +114,7 @@ class BuildEditWorkspace(sl.Reactive):
         self.can_nominate_accounts = build.submission_status is BuildStatus.PENDING
         self.reported_versions = build.reported_versions
         self.saved = answers_from_build(build, self.option_sets)
+        self.saved_state = BuildState.of(build)
         self.saved_expansion = build.parameterization if isinstance(build, Door) else None
         self.expansion = self.saved_expansion
         self.staged = dict(self.saved.answers)
@@ -239,12 +241,16 @@ class BuildEditWorkspace(sl.Reactive):
         listed = (*self.saved.unresolved.restriction_names(), *self.saved.unresolved.patterns)
         return tuple(name for name in listed if name not in kept)
 
-    def patch(self) -> BuildEditPatch:
-        """The changes to save, in the build patch's terms; empty when nothing differs from the saved build."""
-        patch = patch_from_answers(self.saved, self.staged, self.unresolved, self.option_sets)
-        if self.expansion != self.saved_expansion:
-            return replace(patch, door_expansion=self.expansion)
-        return patch
+    def edited(self) -> BuildState:
+        """The saved build's state with the staged answers."""
+        state = edited_state(self.saved_state, self.saved, self.staged, self.unresolved, self.option_sets)
+        if self.expansion != self.saved_expansion and (door := state.spec.door) is not None:
+            state = replace(state, spec=replace(state.spec, details=replace(door, parameterization=self.expansion)))
+        return state
+
+    def changes(self) -> dict[str, JSONValue]:
+        """The edit to save; empty when nothing differs from the saved build."""
+        return self.saved_state.diff(self.edited())
 
     def stage_expansion(
         self,
@@ -264,7 +270,7 @@ class BuildEditWorkspace(sl.Reactive):
 
 
 class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
-    """Edit a saved build's sections, review the changes, and save them as one build patch.
+    """Edit a saved build's sections, review the changes, and save them as one edit.
 
     The loaded build follows its topic so the card preview stays current, while staged answers
     keep the revision they were loaded at. Saving checks current authority and that revision; on
@@ -420,7 +426,7 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
             sl.section(*children, accent=sl.Tone.WARNING if self.conflict or ws.notice else sl.AccentRole.BRAND)
         )
         nodes.extend(ws.history_controls())
-        if self.controller.refresh_failed or (not ws.patch().attributes() and not ws.history.can_redo):
+        if self.controller.refresh_failed or (not ws.changes() and not ws.history.can_redo):
             nodes.extend(self.controller.controls())
         return nodes
 
@@ -583,13 +589,13 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
 
     async def _preview(self, event: sd.PressEvent) -> None:
         preview = deepcopy(self.build)
-        self.workspace.patch().apply(preview)
+        preview.apply_spec(self.workspace.edited().spec)
         await self.open_child(event, BuildEditPreview(self._render_build(preview)), on_result=self._child_closed)
 
     async def _review(self, event: sl.ActionEventView) -> None:
         if not await self._may_event(event):
             return
-        fields = set(self.workspace.patch().attributes())
+        fields = {name for name, _, _ in self.workspace.saved_state.changes_to(self.workspace.edited())}
         if not fields:
             self.workspace.notice = tr(t"bot-submission-ui-views-no-changes-to-review-yet = No changes to review yet.")
             return
@@ -610,13 +616,13 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
     async def _apply(self, event: sd.PressEvent) -> None:
         if not await self._may_event(event):
             return
-        patch = self.workspace.patch()
-        if not patch.attributes():
+        changes = self.workspace.changes()
+        if not changes:
             return
         await event.acknowledge()
         try:
             result = await self.controller.bind(BUILD_EDIT, build_target(self._build_id), self._base_revision).save(
-                patch_values(patch), tr(t"build-edit-history-save = Save build changes")
+                EditValues.of(changes), tr(t"build-edit-history-save = Save build changes")
             )
         except RevisionConflictError:
             self.confirming = False

@@ -57,7 +57,7 @@ class EditValues:
         object.__setattr__(self, "encoded", json.dumps(values, sort_keys=True, separators=(",", ":"), allow_nan=False))
 
     @classmethod
-    def of(cls, values: Mapping[str, JsonValue]) -> Self:
+    def of(cls, values: Mapping[str, object]) -> Self:
         return cls(json.dumps(dict(values), sort_keys=True, separators=(",", ":"), allow_nan=False))
 
     def unpack(self) -> dict[str, JsonValue]:

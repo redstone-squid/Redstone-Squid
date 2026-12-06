@@ -4,10 +4,12 @@
    units, and the meaning of `None`; add a short attribute docstring when useful. Create a
    [migration](new-migration.md) for the column and any backfill. Inserts and updates use the same entity;
    there is no domain-to-ORM field map to extend.
-2. Add the field to the input paths that need it: `BuildDraft` for inference, submission forms and normalization
-   for guided submissions, or `BuildEditPatch` for edits. Preserve existing form revisions and stored payload
-   formats; update their explicit schemas when introducing a new version.
-3. Expose it in the relevant API schema, Discord controls, or rendering. Review explicit search projections,
+2. If people or inference supply it, add it to `BuildSpec` (or `DoorSpec`, `EntranceSpec`, `ExtenderSpec`) in
+   `squid/core/builds/domain/spec.py` and read and write it in `Build.spec` and `Build.apply_spec`. Inference,
+   submission and editing all go through the spec, and the edit API takes the same names in `BuildChanges`.
+   Stored specs and pending edits are JSON, so a renamed or reshaped field needs a data migration.
+3. Map it to the submission form and edit-form answers if the form asks for it. Expose it in Discord controls,
+   rendering, or the API's read schemas. Review explicit search projections,
    public summaries, embeddings, and record calculations if they use the field.
 4. Extend the relevant behavior tests. `tests/integration/builds/test_build_round_trip.py` checks persistence
    across insertion and update; also cover omission versus clearing and retained payload compatibility where

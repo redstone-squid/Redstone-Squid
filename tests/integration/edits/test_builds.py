@@ -16,21 +16,20 @@ from squid.core.accounts.models import Account, AccountIdentity
 from squid.core.actors import ActingContext, AnonymousActor, UserActor
 from squid.core.auth.application.viewer import ViewerQueries
 from squid.core.auth.infrastructure.viewer import PostgresViewerRepository
-from squid.core.builds.application import BuildEditPatch, BuildService
+from squid.core.builds.application import BuildService
 from squid.core.builds.application.category_edits import BUILD_CATEGORY_EDIT, BuildCategoryEdit
+from squid.core.builds.application.edit_values import BuildState
 from squid.core.builds.application.edits import (
     BUILD_EDIT,
     BUILD_STATUS_EDIT,
     BuildFieldsEdit,
     BuildStatusEdit,
     build_target,
-    build_values,
-    patch_values,
 )
 from squid.core.builds.application.locks import BuildLockService
 from squid.core.builds.application.restrictions import RestrictionService
 from squid.core.builds.application.tag_service import BuildTagService
-from squid.core.builds.domain import BuildStatus, ShowcaseTag, UnresolvedTags
+from squid.core.builds.domain import BuildStatus, UnresolvedTags
 from squid.core.builds.domain.credits import Credit, CreditKind, CreditRole
 from squid.core.builds.errors import BuildNotFoundError
 from squid.core.builds.history_models import BuildHistoryEntry
@@ -210,12 +209,12 @@ async def test_credited_creator_proposes_published_changes_and_vote_applies_the_
         identity = AccountIdentity.discord(123)
         identity.account_id = creator.id
         session.add(identity)
-    await service.edit(
-        build.id,
-        BuildEditPatch(credits=[Credit(name="Creator", kind=CreditKind.DISCORD, subject="123")]),
-        source="test",
-        context=ActingContext.worker("test"),
-    )
+    async with factory() as uow, uow.builds.editing(actor=owner.require_account_id(), source="test"):
+        credited = await uow.builds.get_for_update(build.id)
+        assert credited is not None
+        credited.credits = [Credit(name="Creator", kind=CreditKind.DISCORD, subject="123")]
+        await uow.builds.save(credited)
+        await uow.commit()
     await service.approve(build.id, source="test", context=ActingContext.worker("events.core.vote_session.closed"))
     actor = UserActor(account_id=creator.id)
     current = await service.get(build.id, context=ActingContext.direct(AnonymousActor()))
@@ -225,14 +224,14 @@ async def test_credited_creator_proposes_published_changes_and_vote_applies_the_
 
     with pytest.raises(AuthorizationError):
         await executor.execute(
-            EditCommand(BUILD_EDIT, (LatestRevision(target),), patch_values(BuildEditPatch(credits=[]))),
+            EditCommand(BUILD_EDIT, (LatestRevision(target),), EditValues.of({"credits": []})),
             context=ActingContext.direct(owner),
         )
 
     command = EditCommand(
         BUILD_EDIT,
         (Revision(target, current.revision),),
-        patch_values(BuildEditPatch(dimensions=(1, 2, 3), extra_user_info="reviewed")),
+        EditValues.of({"dimensions": [1, 2, 3], "description": "reviewed"}),
     )
     result = await executor.execute(command, context=ActingContext.direct(actor))
     vote_id = result.outcome.review_vote_id
@@ -312,17 +311,17 @@ async def test_build_receipts_restore_children_and_unresolved_tags_in_one_audit_
     sessions = migrated_session_factory
     service, executor, actor, build = await setup(sessions)
     assert build.id is not None
-    before = build_values(build)
+    before = BuildState.of(build).values()
     result = await executor.execute(
         EditCommand(
             BUILD_EDIT,
             (LatestRevision(build_target(build.id)) if latest else Revision(build_target(build.id), build.revision),),
-            patch_values(
-                BuildEditPatch(
-                    extra_user_info="edited",
-                    image_urls=["https://example.test/image.png"],
-                    component_restrictions=["Previously unknown restriction"],
-                )
+            EditValues.of(
+                {
+                    "description": "edited",
+                    "links": [{"url": "https://example.test/image.png", "media_type": "image"}],
+                    "component_restrictions": ["Previously unknown restriction"],
+                }
             ),
         ),
         context=ActingContext.direct(actor),
@@ -336,7 +335,7 @@ async def test_build_receipts_restore_children_and_unresolved_tags_in_one_audit_
     assert undone.receipt is not None
     restored = await service.get(build.id, context=ActingContext.direct(actor))
     assert restored is not None
-    assert build_values(restored) == before
+    assert BuildState.of(restored).values() == before
     redone = await executor.execute(result.receipt.redo(undone.outcome.revisions), context=ActingContext.direct(actor))
     assert redone.receipt is not None
     assert redone.receipt.after == result.receipt.after
@@ -372,7 +371,7 @@ async def test_unofficial_component_restriction_round_trips_through_build_edits(
     target = LatestRevision(build_target(build.id))
     for names in (["Cracked"], []):
         await executor.execute(
-            EditCommand(BUILD_EDIT, (target,), patch_values(BuildEditPatch(component_restrictions=names))),
+            EditCommand(BUILD_EDIT, (target,), EditValues.of({"component_restrictions": names})),
             context=ActingContext.direct(actor),
         )
         current = await service.get(build.id, context=ActingContext.direct(actor))
@@ -393,19 +392,19 @@ async def test_competing_build_edits_and_unrelated_child_write_fence_undo(
     expected = (Revision(build_target(build.id), build.revision),)
     results: list[EditResult | RevisionConflictError] = []
 
-    async def edit(patch: BuildEditPatch) -> None:
+    async def edit(changes: dict) -> None:
         try:
             results.append(
                 await executor.execute(
-                    EditCommand(BUILD_EDIT, expected, patch_values(patch)), context=ActingContext.direct(actor)
+                    EditCommand(BUILD_EDIT, expected, EditValues.of(changes)), context=ActingContext.direct(actor)
                 )
             )
         except RevisionConflictError as error:
             results.append(error)
 
     async with anyio.create_task_group() as group:
-        group.start_soon(edit, BuildEditPatch(extra_user_info="edited"))
-        group.start_soon(edit, BuildEditPatch(image_urls=["https://example.test/image.png"]))
+        group.start_soon(edit, {"description": "edited"})
+        group.start_soon(edit, {"links": [{"url": "https://example.test/image.png", "media_type": "image"}]})
     assert sum(isinstance(value, RevisionConflictError) for value in results) == 1
     saved = next(value for value in results if isinstance(value, EditResult))
     assert saved.receipt is not None
@@ -444,8 +443,8 @@ async def test_preparation_does_not_lock_the_build_and_rechecks_after_another_co
     service, executor, actor, build = await setup(sessions)
     prepare = service.prepare_edit
 
-    async def pause(build: Build, patch: BuildEditPatch, *, suggestion: bool = False, context: ActingContext) -> Build:
-        result = await prepare(build, patch, suggestion=suggestion, context=context)
+    async def pause(build: Build, state: BuildState, *, suggestion: bool = False, context: ActingContext) -> Build:
+        result = await prepare(build, state, suggestion=suggestion, context=context)
         entered.set()
         await resume.wait()
         return result
@@ -460,7 +459,7 @@ async def test_preparation_does_not_lock_the_build_and_rechecks_after_another_co
                 EditCommand(
                     BUILD_EDIT,
                     (Revision(build_target(build.id or 0), build.revision),),
-                    patch_values(BuildEditPatch(extra_user_info="stale")),
+                    EditValues.of({"description": "stale"}),
                 ),
                 context=ActingContext.direct(actor),
             )
@@ -638,7 +637,7 @@ async def test_typed_credit_edit_undo_and_redo_preserve_identity_and_role(
         EditCommand(
             BUILD_EDIT,
             (Revision(build_target(build.id), build.revision),),
-            patch_values(BuildEditPatch(credits=credits)),
+            EditValues.of({"credits": [credit.to_json() for credit in credits]}),
         ),
         context=ActingContext.direct(actor),
     )
@@ -691,7 +690,7 @@ async def test_submitter_can_edit_showcase_tags_and_description_after_confirmati
         EditCommand(
             BUILD_EDIT,
             (Revision(build_target(build.id), build.revision),),
-            patch_values(BuildEditPatch(showcase_tags=[ShowcaseTag("compact"), ShowcaseTag("speed", "1.5")])),
+            EditValues.of({"showcase_tags": [{"key": "compact"}, {"key": "speed", "value": "1.5"}]}),
         ),
         context=ActingContext.direct(actor),
     )
@@ -701,7 +700,7 @@ async def test_submitter_can_edit_showcase_tags_and_description_after_confirmati
         EditCommand(
             BUILD_EDIT,
             tagged.outcome.revisions,
-            patch_values(BuildEditPatch(showcase_tags=[ShowcaseTag("compact"), ShowcaseTag("speed", "2")])),
+            EditValues.of({"showcase_tags": [{"key": "compact"}, {"key": "speed", "value": "2"}]}),
         ),
         context=ActingContext.direct(actor),
     )
@@ -728,7 +727,7 @@ async def test_submitter_can_edit_showcase_tags_and_description_after_confirmati
         EditCommand(
             BUILD_EDIT,
             (Revision(build_target(build.id), undone.outcome.revisions[0].value),),
-            patch_values(BuildEditPatch(showcase_tags=[ShowcaseTag("compact")], extra_user_info="edited")),
+            EditValues.of({"showcase_tags": [{"key": "compact"}], "description": "edited"}),
         ),
         context=ActingContext.direct(actor),
     )

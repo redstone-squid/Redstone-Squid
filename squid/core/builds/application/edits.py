@@ -8,20 +8,15 @@ writer, including callers which also use the longer application lease.
 """
 
 from dataclasses import dataclass
-from typing import Protocol, cast
+from typing import Protocol
 from uuid import UUID, uuid4
 
 from squid.core.actors import ActingContext, Actor
-from squid.core.builds.application.edit_schema import BuildPatch
-from squid.core.builds.application.edit_values import build_values as build_values
-from squid.core.builds.application.edit_values import changed_build_values
-from squid.core.builds.application.edit_values import patch_values as patch_values
-from squid.core.builds.application.editing import BuildEditPatch
+from squid.core.builds.application.edit_values import BuildState
 from squid.core.builds.application.ports import BuildUnitOfWork
 from squid.core.builds.application.services import BuildService
-from squid.core.builds.domain import BuildStatus, Info, UnresolvedTags
+from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.edit_policy import BuildEditDecision
-from squid.core.builds.domain.tags import RESTRICTION_FIELDS
 from squid.core.builds.errors import BuildNotFoundError
 from squid.core.builds.models import Build
 from squid.core.edits.application import EditUnitOfWork
@@ -38,7 +33,6 @@ from squid.core.edits.domain import (
 from squid.core.errors import (
     AccountRequiredError,
     AuthorizationError,
-    DataIntegrityError,
     InvalidStateError,
     ValidationError,
 )
@@ -99,11 +93,8 @@ class BuildFieldsEdit:
             raise ValidationError
         expected = command.expected[0]
         build_id = int(expected.target.key)
-        values = command.values.unpack()
-        unresolved = values.pop("unresolved_tags", values.pop("unresolved_taxonomy", None))
-        patch = BuildPatch.from_patch(BuildEditPatch.from_attributes(values))
         if isinstance(expected, LatestRevision):
-            # Latest-state edits must serialize preparation too, since their patch
+            # Latest-state edits must serialize preparation too, since their changes
             # and receipt are based on whichever version holds the lock first.
             current = await uow.builds.get_for_update(build_id)
             if current is None:
@@ -114,30 +105,17 @@ class BuildFieldsEdit:
             raise BuildNotFoundError(build_id)
         if build.revision != expected.value:
             raise RevisionConflictError(expected, build.revision)
-        before = build_values(build)
-        attributes = patch.edit_attributes()
-        if unresolved is not None:
-            if not isinstance(unresolved, dict) or unresolved.keys() - {"unknown_restrictions", "unknown_patterns"}:
-                raise ValidationError
-            try:
-                retained = UnresolvedTags.read(cast(Info, unresolved))
-            except DataIntegrityError as error:
-                raise ValidationError from error
-            # Explicit tag patches replace their retained unknown names. Feed
-            # inverse proposals through the same resolver alongside known names.
-            for name in RESTRICTION_FIELDS:
-                attributes[name] = [*cast(list[str], attributes.get(name, [])), *retained.restriction_names(name)]
-            attributes["door_type"] = [*cast(list[str], attributes.get("door_type", [])), *retained.patterns]
-        candidate = BuildEditPatch.from_attributes(attributes)
+        before = BuildState.of(build)
+        requested = command.values.unpack()
         await self._builds.prepare_edit(
-            build, candidate, suggestion=self._suggestions, context=ActingContext.for_actor(actor)
+            build, before.edited(requested), suggestion=self._suggestions, context=ActingContext.for_actor(actor)
         )
         current = await uow.builds.get_for_update(build_id)
         if current is None:
             raise BuildNotFoundError(build_id)
         require_revision(expected, current.revision)
-        after = build_values(build)
-        changes = changed_build_values(before, after)
+        after = BuildState.of(build)
+        changes = before.changes_to(after)
         changed = {key for key, _, _ in changes}
         decision = await self._builds.edit_decision(current, changed, uow=uow, context=ActingContext.for_actor(actor))
         suggestion = (
@@ -161,15 +139,15 @@ class BuildFieldsEdit:
                 target=BuildEditVoteTarget(
                     build_id,
                     expected.value,
-                    patch_values(candidate).unpack(),
+                    requested,
                     changes,
                     public_suggestion=suggestion,
                     submission_id=submission_id,
                 ),
             )
             return PreparedBuildEdit(
-                before,
-                before,
+                before.values(),
+                before.values(),
                 final=True,
                 review_vote_id=vote_id,
                 submission_id=submission_id,
@@ -177,7 +155,11 @@ class BuildFieldsEdit:
                 revisions=(expected,),
             )
         return PreparedBuildEdit(
-            before, after, final=changed == {"details_verified"}, build=build, revisions=(expected,)
+            before.values(),
+            after.values(),
+            final=changed == {"details_verified"},
+            build=build,
+            revisions=(expected,),
         )
 
     async def apply(

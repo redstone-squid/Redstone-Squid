@@ -3,17 +3,17 @@
 from collections.abc import AsyncGenerator, Sequence
 from contextlib import asynccontextmanager
 from copy import copy
+from dataclasses import replace
 from decimal import Decimal
-from functools import partial
-from typing import Literal, cast, override
+from typing import Literal, override
 from uuid import UUID
 
-import anyio
 import pytest
 from whenever import Instant
 
 from squid.core.actors import ActingContext, Actor, AnonymousActor, UserActor, WorkerActor
-from squid.core.builds.application import BuildEditPatch, RestrictionDefinition
+from squid.core.builds.application import RestrictionDefinition
+from squid.core.builds.application.edit_values import BuildState
 from squid.core.builds.application.services import (
     BuildService,
 )
@@ -24,7 +24,6 @@ from squid.core.builds.errors import (
     BuildBusyError,
     BuildEditValidationError,
     BuildNotFoundError,
-    BuildRevisionMismatchError,
     InvalidBuildError,
 )
 from squid.core.builds.models import Build, Door, Extender, OtherBuild
@@ -317,163 +316,39 @@ def existing_build() -> Door:
     )
 
 
-async def test_edit_prepares_a_detached_patch_then_commits(existing_build: Door) -> None:
-    repository = FakeBuildRepository(existing_build)
-    locks = FakeBuildLocks()
-    service = build_service(repository, locks)
-    result = await service.edit(
-        42,
-        BuildEditPatch(dimensions=(10, 11, 12), extra_user_info="changed"),
-        operation="edit",
-        source="test",
-        context=ActingContext.worker("test"),
-    )
-    assert result.dimensions == (10, 11, 12)
-    assert existing_build.dimensions == (None, None, None)
-    assert repository.saved[0].description == "changed"
-    assert locks.releases == [42]
+async def _apply(service: BuildService, build: Build, changes: dict) -> Build:
+    with ActingContext.worker("test").scope():
+        await service._apply_state(build, BuildState.of(build).edited(changes))
+    return build
 
 
 async def test_edit_can_carry_forward_an_unchanged_invalid_door_dimension(existing_build: Door) -> None:
     existing_build.door_width = -1
     existing_build.door_height = 3
-    repository = FakeBuildRepository(existing_build)
-    service = build_service(repository)
+    service = build_service(FakeBuildRepository(existing_build))
 
-    result = await service.edit(
-        42,
-        BuildEditPatch(door_dimensions=(-1, 4, None)),
-        source="test",
-        context=ActingContext.worker("test"),
-    )
+    result = await _apply(service, existing_build, {"details": {"door_dimensions": [-1, 4, None]}})
     assert isinstance(result, Door)
     assert result.door_dimensions == (-1, 4, None)
 
     with pytest.raises(BuildEditValidationError) as error:
-        await service.edit(
-            42,
-            BuildEditPatch(door_dimensions=(-2, 3, None)),
-            source="test",
-            context=ActingContext.worker("test"),
-        )
+        await _apply(service, existing_build, {"details": {"door_dimensions": [-2, 3, None]}})
     assert error.value.issues == {"opening_width": "below_minimum"}
-
-    fixed = await service.edit(
-        42,
-        BuildEditPatch(door_dimensions=(2, 3, None)),
-        source="test",
-        context=ActingContext.worker("test"),
-    )
-    assert isinstance(fixed, Door)
-    assert fixed.door_dimensions == (2, 3, None)
-    assert repository.saved == [result, fixed]
 
 
 @pytest.mark.parametrize(
-    ("patch", "issues"),
+    ("details", "issues"),
     [
-        (BuildEditPatch(extension_length=-1), {"extension_length": "below_minimum"}),
-        (BuildEditPatch(extension_length=513), {"extension_length": "above_maximum"}),
-        (BuildEditPatch(retraction_time=-1), {"retraction_time": "below_minimum"}),
+        ({"extension_length": -1}, {"extension_length": "below_minimum"}),
+        ({"extension_length": 513}, {"extension_length": "above_maximum"}),
+        ({"retraction_time": -1}, {"retraction_time": "below_minimum"}),
     ],
 )
-async def test_edit_rejects_new_extender_issues(patch: BuildEditPatch, issues: dict[str, str]) -> None:
-    repository = FakeBuildRepository(Extender(id=42))
+async def test_edit_rejects_new_extender_issues(details: dict, issues: dict[str, str]) -> None:
+    build = Extender(id=42)
     with pytest.raises(BuildEditValidationError) as error:
-        await build_service(repository).edit(42, patch, source="test", context=ActingContext.worker("test"))
+        await _apply(build_service(FakeBuildRepository(build)), build, {"details": details})
     assert error.value.issues == issues
-    assert repository.saved == []
-
-
-async def test_invalid_patch_does_not_acquire_a_write_lock(existing_build: Door) -> None:
-    repository = FakeBuildRepository(existing_build)
-    locks = FakeBuildLocks()
-    invalid_dimensions = cast(tuple[int | None, int | None, int | None], (1, 2))
-    with pytest.raises(ValueError, match="not enough values to unpack"):
-        await build_service(repository, locks).edit(
-            42,
-            BuildEditPatch(dimensions=invalid_dimensions),
-            operation="edit",
-            source="test",
-            context=ActingContext.worker("test"),
-        )
-    assert locks.acquisitions == []
-    assert repository.saved == []
-
-
-async def test_cancellation_during_preparation_holds_no_write_lock(existing_build: Door) -> None:
-    loading = anyio.Event()
-
-    class BlockingRepository(FakeBuildRepository):
-        @override
-        async def get_by_id(self, build_id: int) -> Build | None:
-            loading.set()
-            await anyio.sleep_forever()
-
-    locks = FakeBuildLocks()
-    service = build_service(BlockingRepository(existing_build), locks)
-    async with anyio.create_task_group() as tasks:
-        tasks.start_soon(
-            partial(service.edit, context=ActingContext.worker("test"), operation="edit", source="test"),
-            42,
-            BuildEditPatch(),
-        )
-        await loading.wait()
-        tasks.cancel_scope.cancel()
-    assert locks.acquisitions == []
-
-
-async def test_edit_reports_missing_and_busy_builds(existing_build: Door) -> None:
-    with pytest.raises(BuildNotFoundError):
-        await build_service(FakeBuildRepository()).edit(
-            42, BuildEditPatch(), operation="edit", source="test", context=ActingContext.worker("test")
-        )
-    locks = FakeBuildLocks()
-    locks.acquire_result = False
-    with pytest.raises(BuildBusyError):
-        await build_service(FakeBuildRepository(existing_build), locks).edit(
-            42, BuildEditPatch(), operation="edit", source="test", context=ActingContext.worker("test")
-        )
-
-
-async def test_edit_rechecks_revision_after_preparation(existing_build: Door, monkeypatch: pytest.MonkeyPatch) -> None:
-    repository = FakeBuildRepository(existing_build)
-    service = build_service(repository)
-
-    prepare = service._prepare_for_persistence
-
-    async def prepare_and_change(build: Build) -> None:
-        await prepare(build)
-        existing_build.revision += 1
-
-    monkeypatch.setattr(service, "_prepare_for_persistence", prepare_and_change)
-    with pytest.raises(BuildRevisionMismatchError):
-        await service.edit(
-            42,
-            BuildEditPatch(extra_user_info="stale"),
-            expected_revision=1,
-            operation="edit",
-            source="test",
-            context=ActingContext.worker("test"),
-        )
-    assert repository.saved == []
-
-
-async def test_edit_rejects_a_stale_expected_revision(existing_build: Door) -> None:
-    repository = FakeBuildRepository(existing_build)
-    locks = FakeBuildLocks()
-    with pytest.raises(BuildRevisionMismatchError) as error:
-        await build_service(repository, locks).edit(
-            42,
-            BuildEditPatch(dimensions=(1, 2, 3)),
-            expected_revision=2,
-            operation="edit",
-            source="test",
-            context=ActingContext.worker("test"),
-        )
-    assert error.value.public_context == {"build_id": 42, "expected": 2, "current": 1}
-    assert locks.acquisitions == []
-    assert existing_build.dimensions == (None, None, None)
 
 
 async def test_status_changes_and_cleanup_use_lock_manager(existing_build: Door) -> None:
@@ -648,7 +523,7 @@ class TestAuthorizedEditing:
         service = build_service(repository, permissions=self._permissions())
 
         build = await service.apply_edit(
-            42, BuildEditPatch(extra_user_info="mine"), context=ActingContext.for_actor(self.OWNER)
+            42, replace(existing_build.spec(), description="mine"), context=ActingContext.for_actor(self.OWNER)
         )
 
         assert build.description == "mine"
@@ -660,7 +535,7 @@ class TestAuthorizedEditing:
 
         with pytest.raises(BuildNotFoundError):
             await service.apply_edit(
-                42, BuildEditPatch(extra_user_info="theirs"), context=ActingContext.for_actor(self.STRANGER)
+                42, replace(existing_build.spec(), description="theirs"), context=ActingContext.for_actor(self.STRANGER)
             )
 
         assert repository.saved == []
@@ -670,7 +545,7 @@ class TestAuthorizedEditing:
         service = build_service(repository, permissions=self._permissions("build.submission.edit"))
 
         build = await service.apply_edit(
-            42, BuildEditPatch(extra_user_info="moderated"), context=ActingContext.for_actor(self.STRANGER)
+            42, replace(existing_build.spec(), description="moderated"), context=ActingContext.for_actor(self.STRANGER)
         )
 
         assert build.description == "moderated"
@@ -683,7 +558,7 @@ class TestAuthorizedEditing:
         service = build_service(repository, permissions=self._permissions())
 
         build = await service.apply_edit(
-            42, BuildEditPatch(extra_user_info="updated"), context=ActingContext.for_actor(self.STRANGER)
+            42, replace(existing_build.spec(), description="updated"), context=ActingContext.for_actor(self.STRANGER)
         )
         assert build.description == "updated"
 
@@ -694,7 +569,7 @@ class TestAuthorizedEditing:
 
         with pytest.raises(AuthorizationError):
             await service.apply_edit(
-                42, BuildEditPatch(dimensions=(1, 2, 3)), context=ActingContext.for_actor(self.OWNER)
+                42, replace(existing_build.spec(), dimensions=(1, 2, 3)), context=ActingContext.for_actor(self.OWNER)
             )
 
         assert repository.saved == []
@@ -703,9 +578,7 @@ class TestAuthorizedEditing:
         service = build_service(FakeBuildRepository(), permissions=self._permissions())
 
         with pytest.raises(BuildNotFoundError):
-            await service.apply_edit(
-                42, BuildEditPatch(extra_user_info="mine"), context=ActingContext.for_actor(self.OWNER)
-            )
+            await service.apply_edit(42, Door().spec(), context=ActingContext.for_actor(self.OWNER))
 
     async def test_authorized_editing_requires_a_permission_service(self, existing_build: Door) -> None:
         """A missing permission service must not silently authorize edits."""
@@ -713,7 +586,7 @@ class TestAuthorizedEditing:
 
         with pytest.raises(InvalidStateError):
             await service.apply_edit(
-                42, BuildEditPatch(extra_user_info="mine"), context=ActingContext.for_actor(self.OWNER)
+                42, replace(existing_build.spec(), description="mine"), context=ActingContext.for_actor(self.OWNER)
             )
 
 
@@ -746,7 +619,9 @@ async def test_permission_revoked_during_preparation_prevents_commit(
     monkeypatch.setattr(service, "_prepare_for_persistence", prepare_and_change)
     with pytest.raises(AuthorizationError):
         await service.apply_edit(
-            42, BuildEditPatch(extra_user_info="denied"), context=ActingContext.for_actor(UserActor(account_id=2))
+            42,
+            replace(existing_build.spec(), description="denied"),
+            context=ActingContext.for_actor(UserActor(account_id=2)),
         )
     assert repository.saved == []
 
@@ -793,14 +668,10 @@ async def test_showcase_tags_are_replaced_keeping_existing_assignments(existing_
         TagAssignment(SHOWCASE_TAGS["speed"], Decimal(3), display_unit="ticks"),
         TagAssignment(definition=SHOWCASE_TAGS["compact"], origin="submitted"),
     ]
-    repository = FakeBuildRepository(existing_build)
-
-    result = await build_service(repository).edit(
-        42,
-        BuildEditPatch(showcase_tags=[ShowcaseTag("tileable"), ShowcaseTag("speed", "3.0")]),
-        operation="edit",
-        source="test",
-        context=ActingContext.worker("test"),
+    result = await _apply(
+        build_service(FakeBuildRepository(existing_build)),
+        existing_build,
+        {"showcase_tags": [{"key": "tileable"}, {"key": "speed", "value": "3.0"}]},
     )
 
     showcase = [tag for tag in result.tags if tag.definition.semantic_kind is TagSemanticKind.SHOWCASE]
@@ -813,15 +684,10 @@ async def test_showcase_tags_are_replaced_keeping_existing_assignments(existing_
 
 async def test_showcase_tags_can_be_added_with_values_and_have_values_changed(existing_build: Door) -> None:
     existing_build.tags = [TagAssignment(SHOWCASE_TAGS["speed"], Decimal(3), origin="moderated")]
-    repository = FakeBuildRepository(existing_build)
-    service = build_service(repository)
-
-    added = await service.edit(
-        42,
-        BuildEditPatch(showcase_tags=[ShowcaseTag("speed", "4.5"), ShowcaseTag("label", "Fast")]),
-        operation="edit",
-        source="test",
-        context=ActingContext.worker("test"),
+    added = await _apply(
+        build_service(FakeBuildRepository(existing_build)),
+        existing_build,
+        {"showcase_tags": [{"key": "speed", "value": "4.5"}, {"key": "label", "value": "Fast"}]},
     )
 
     showcase = [tag for tag in added.tags if tag.definition.semantic_kind is TagSemanticKind.SHOWCASE]
@@ -843,15 +709,8 @@ async def test_showcase_tags_can_be_added_with_values_and_have_values_changed(ex
 async def test_showcase_tags_need_an_approved_key_and_a_value_that_suits_it(
     existing_build: Door, tag: ShowcaseTag, rejected: str
 ) -> None:
-    repository = FakeBuildRepository(existing_build)
-
     with pytest.raises(InvalidBuildError) as error:
-        await build_service(repository).edit(
-            42,
-            BuildEditPatch(showcase_tags=[tag]),
-            operation="edit",
-            source="test",
-            context=ActingContext.worker("test"),
+        await _apply(
+            build_service(FakeBuildRepository(existing_build)), existing_build, {"showcase_tags": [tag.to_json()]}
         )
     assert error.value.public_context == {"showcase_tags": [rejected]}
-    assert repository.saved == []

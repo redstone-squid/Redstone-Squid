@@ -367,7 +367,7 @@ class BuildVoteTarget:
 
 @dataclass(frozen=True, slots=True)
 class BuildEditVoteTarget:
-    """A proposed patch against the build revision shown to voters."""
+    """A requested build edit document (see `BuildState`) against the revision shown to voters."""
 
     build_id: int
     revision: int

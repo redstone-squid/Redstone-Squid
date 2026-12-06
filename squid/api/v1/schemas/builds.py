@@ -13,9 +13,7 @@ from pydantic import AnyHttpUrl, BaseModel, ConfigDict, Field
 
 from squid.api.v1.schemas.schematics import SchematicSummary
 from squid.core.auth.application.viewer import ViewerBallot
-from squid.core.builds.application.edit_schema import BuildPatch as BuildPatch
-from squid.core.builds.application.edit_schema import DoorPatch as DoorPatch
-from squid.core.builds.application.edit_schema import ExtenderPatch as ExtenderPatch
+from squid.core.builds.application.edit_schema import BuildChanges as BuildChanges
 from squid.core.builds.application.queries import PublicBuildDimensions, PublicBuildSummary
 from squid.core.builds.domain import BuildStatus, DoorOpeningFilter
 from squid.core.builds.domain.compatibility import CompatibilityRun

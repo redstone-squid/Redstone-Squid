@@ -257,6 +257,35 @@ export type BrowserSession = {
 export type BuildCategory = 'Door' | 'Extender' | 'Utility' | 'Entrance' | 'Other';
 
 /**
+ * BuildChanges
+ */
+export type BuildChanges = {
+    details_verified?: boolean;
+    display_name?: string | null;
+    description?: string | null;
+    dimensions?: [
+        number | null,
+        number | null,
+        number | null
+    ];
+    version_spec?: string | null;
+    versions?: Array<string>;
+    patterns?: Array<string>;
+    wiring_placement_restrictions?: Array<string>;
+    animated_restrictions?: Array<string>;
+    component_restrictions?: Array<string>;
+    miscellaneous_restrictions?: Array<string>;
+    showcase_tags?: Array<ShowcaseTag>;
+    credits?: Array<Credit>;
+    links?: Array<MediaLink>;
+    completion_time?: string | null;
+    server_address?: string | null;
+    server_coordinates?: string | null;
+    server_command?: string | null;
+    details?: DoorChanges | ExtenderChanges | EntranceChanges;
+};
+
+/**
  * BuildDetail
  */
 export type BuildDetail = {
@@ -375,42 +404,6 @@ export type BuildOutcomeNotification = {
 };
 
 /**
- * BuildPatch
- */
-export type BuildPatch = {
-    details_verified?: boolean;
-    display_name?: string | null;
-    version_spec?: string | null;
-    versions?: Array<string> | null;
-    showcase_tags?: Array<ShowcaseTag> | null;
-    dimensions?: [
-        number | null,
-        number | null,
-        number | null
-    ] | null;
-    door?: DoorPatch | null;
-    extender?: ExtenderPatch | null;
-    wiring_placement_restrictions?: Array<string> | null;
-    animated_restrictions?: Array<string> | null;
-    component_restrictions?: Array<string> | null;
-    miscellaneous_restrictions?: Array<string> | null;
-    locationality?: string | null;
-    directionality?: string | null;
-    extra_user_info?: string | null;
-    credits?: Array<Credit> | null;
-    creators_ign?: Array<string> | null;
-    image_urls?: Array<string> | null;
-    video_urls?: Array<string> | null;
-    world_download_urls?: Array<string> | null;
-    schematic_urls?: Array<string> | null;
-    render_urls?: Array<string> | null;
-    server_ip?: string | null;
-    coordinates?: string | null;
-    command_to_get_to_build?: string | null;
-    completion_time?: string | null;
-};
-
-/**
  * BuildRecordSummary
  */
 export type BuildRecordSummary = {
@@ -462,7 +455,10 @@ export type BuildSpec = {
     credits?: Array<Credit>;
     links?: Array<MediaLink>;
     completion_time?: string | null;
-    details?: DoorSpec | ExtenderSpec | null;
+    server_address?: string | null;
+    server_coordinates?: string | null;
+    server_command?: string | null;
+    details?: DoorSpec | EntranceSpec | ExtenderSpec | null;
 };
 
 /**
@@ -1115,6 +1111,23 @@ export type DoorCandidate = {
 };
 
 /**
+ * DoorChanges
+ */
+export type DoorChanges = {
+    door_dimensions?: [
+        number | null,
+        number | null,
+        number | null
+    ];
+    normal_opening_time?: number | null;
+    normal_closing_time?: number | null;
+    visible_opening_time?: number | null;
+    visible_closing_time?: number | null;
+    orientation?: 'Door' | 'Skydoor' | 'Trapdoor' | null;
+    parameterization?: DoorParameterization | null;
+};
+
+/**
  * DoorDetails
  */
 export type DoorDetails = {
@@ -1180,24 +1193,6 @@ export type DoorParameterization = {
     parameters?: Array<ExpansionParameter>;
     branches?: Array<ExpansionBranch>;
     evidence?: Array<ExpansionEvidence>;
-};
-
-/**
- * DoorPatch
- */
-export type DoorPatch = {
-    parameterization?: DoorParameterization | null;
-    door_dimensions?: [
-        number | null,
-        number | null,
-        number | null
-    ] | null;
-    orientation?: string | null;
-    patterns?: Array<string> | null;
-    opening_time?: number | null;
-    closing_time?: number | null;
-    visible_opening_time?: number | null;
-    visible_closing_time?: number | null;
 };
 
 /**
@@ -1343,8 +1338,6 @@ export type DoorRegionResult = {
  * DoorSpec
  */
 export type DoorSpec = {
-    orientation?: 'Door' | 'Skydoor' | 'Trapdoor' | null;
-    parameterization?: DoorParameterization | null;
     door_dimensions?: [
         number | null,
         number | null,
@@ -1354,6 +1347,8 @@ export type DoorSpec = {
     normal_closing_time?: number | null;
     visible_opening_time?: number | null;
     visible_closing_time?: number | null;
+    orientation?: 'Door' | 'Skydoor' | 'Trapdoor' | null;
+    parameterization?: DoorParameterization | null;
 };
 
 /**
@@ -1621,6 +1616,36 @@ export type EmptyParams = {
 };
 
 /**
+ * EntranceChanges
+ */
+export type EntranceChanges = {
+    door_dimensions?: [
+        number | null,
+        number | null,
+        number | null
+    ];
+    normal_opening_time?: number | null;
+    normal_closing_time?: number | null;
+    visible_opening_time?: number | null;
+    visible_closing_time?: number | null;
+};
+
+/**
+ * EntranceSpec
+ */
+export type EntranceSpec = {
+    door_dimensions?: [
+        number | null,
+        number | null,
+        number | null
+    ];
+    normal_opening_time?: number | null;
+    normal_closing_time?: number | null;
+    visible_opening_time?: number | null;
+    visible_closing_time?: number | null;
+};
+
+/**
  * ErrorCode
  *
  * Stable machine-readable application error codes.
@@ -1768,6 +1793,17 @@ export type ExpansionTiming = {
 export type ExportFormat = 'json' | 'csv';
 
 /**
+ * ExtenderChanges
+ */
+export type ExtenderChanges = {
+    orientation?: string | null;
+    extension_length?: number | null;
+    extender_type?: string | null;
+    extension_time?: number | null;
+    retraction_time?: number | null;
+};
+
+/**
  * ExtenderDetails
  */
 export type ExtenderDetails = {
@@ -1778,16 +1814,6 @@ export type ExtenderDetails = {
     extender_type: string | null;
     extension_time: number | null;
     retraction_time: number | null;
-};
-
-/**
- * ExtenderPatch
- */
-export type ExtenderPatch = {
-    orientation?: string | null;
-    extension_length?: number | null;
-    extension_time?: number | null;
-    retraction_time?: number | null;
 };
 
 /**
@@ -7637,7 +7663,7 @@ export type BuildsGetResponses = {
 export type BuildsGetResponse = BuildsGetResponses[keyof BuildsGetResponses];
 
 export type BuildsUpdateData = {
-    body: BuildPatch;
+    body: BuildChanges;
     headers?: {
         'If-Match'?: string | null;
         /**

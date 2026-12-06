@@ -9,6 +9,7 @@ from whenever import Instant
 
 from squid.core.actors import ActingContext, Actor
 from squid.core.builds.application import BuildService
+from squid.core.builds.application.edit_values import BuildState
 from squid.core.builds.application.ports import BuildUnitOfWork
 from squid.core.builds.domain import BuildSpec
 from squid.core.builds.errors import BuildNotFoundError, BuildRevisionMismatchError
@@ -28,7 +29,6 @@ from squid.core.submissions.application.recalculation_values import (
     RecalculationProposal,
     RecalculationProposalFilters,
     RecalculationProposalSort,
-    recalculation_values,
 )
 from squid.core.unit_of_work import UnitOfWorkFactory
 
@@ -193,14 +193,14 @@ class RecalculationProposalService:
             ):
                 message = "Choose a build linked to this source message."
                 raise ValidationError(message)
-            before = recalculation_values(build)
-            await self._builds.prepare_edit(build, proposal.patch(build), context=ActingContext.for_actor(actor))
+            before = BuildState.of(build).document()
+            await self._builds.prepare_edit(build, proposal.applied_to(build), context=ActingContext.for_actor(actor))
             matched = replace(
                 proposal,
                 build_id=build_id,
                 expected_revision=build.revision,
                 before=before,
-                after=recalculation_values(build),
+                after=BuildState.of(build).document(),
             )
             async with self._uow_factory() as uow:
                 await self._require_read_access(uow, (proposal,), actor)
@@ -241,9 +241,9 @@ class RecalculationProposalService:
                     current=build.revision,
                 )
             prepared = await self._builds.prepare_edit(
-                build.copy_for_edit(), proposal.patch(build), context=ActingContext.for_actor(actor)
+                build.copy_for_edit(), proposal.applied_to(build), context=ActingContext.for_actor(actor)
             )
-            if recalculation_values(prepared) != proposal.after:
+            if BuildState.of(prepared).document() != proposal.after:
                 message = "Resolved build values changed since review; renew the proposal before approving. "
                 raise ConflictError(message)
             return await self._approve_prepared(proposal, prepared, actor)
