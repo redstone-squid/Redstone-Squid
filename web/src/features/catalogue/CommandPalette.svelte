@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { searchRoute } from "./search-route";
   import Search from "@lucide/svelte/icons/search";
   import { createQuery, keepPreviousData } from "@tanstack/svelte-query";
   import { Debounced } from "runed";
@@ -26,9 +27,8 @@
   type Props = {
     commands: { label: string; href: string }[];
     apiBaseUrl: string;
-    searchHref: string;
   };
-  let { commands, apiBaseUrl, searchHref }: Props = $props();
+  let { commands, apiBaseUrl }: Props = $props();
   let open = $state(false);
   let value = $state("");
   let trigger: HTMLElement | undefined;
@@ -72,7 +72,7 @@
         ),
   );
   const showHits = $derived(hits.length > 0 && !search.isError);
-  const seeAllHref = $derived(`${searchHref}?${new URLSearchParams({ q: query.current })}`);
+  const seeAllHref = $derived(searchRoute.href({ query: { q: value.trim() } }));
   const status = $derived.by(() => {
     if (query.current === "") return "";
     if (search.isError)

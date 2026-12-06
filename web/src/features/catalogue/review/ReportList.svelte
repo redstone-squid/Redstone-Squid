@@ -1,7 +1,7 @@
 <script lang="ts">
+  import { buildRoute } from "@/navigation/builds";
   import { buildName, categoryLabel, recordDestination } from "@/features/catalogue/presentation";
   import type { GroupedReport, ReportGroupView, ReportKind } from "@/generated/types.gen";
-  import { localizePath } from "@/locales/locale";
   import * as m from "@/locales/messages.gen";
   import Button from "@/ui/actions/Button.svelte";
   import Text from "@/ui/content/Text.svelte";
@@ -38,7 +38,7 @@
     if (!build) throw new Error("A report group names a build or a record.");
     return {
       title: buildName(build),
-      href: localizePath(`/builds/${String(build.id)}`),
+      href: buildRoute({ id: build.id }).href(),
       field: "build_id",
       id: build.id,
     };

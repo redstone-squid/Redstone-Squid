@@ -1,5 +1,5 @@
 ---
-import { searchRoute } from "@/features/catalogue/search-route";
+import { readSearchState, searchRoute } from "@/features/catalogue/search-route";
 import SearchPage from "@/features/catalogue/SearchPage.svelte";
 import { ApiError } from "@/api-client/api-error";
 import { searchExecute } from "@/generated/sdk.gen";
@@ -9,7 +9,7 @@ import * as m from "@/locales/messages.gen";
 import { load } from "@/server/api";
 import { pageHref, readPageAddress } from "@/server/pagination";
 
-const { q, scope = "all" } = searchRoute.read(Astro.url);
+const { q, scope } = readSearchState(Astro.url);
 let results: SearchResultPage | null = null;
 let error: string | undefined;
 if (q !== "") {

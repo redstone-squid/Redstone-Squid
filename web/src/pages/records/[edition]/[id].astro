@@ -51,7 +51,9 @@ const mediaBuild =
 <CatalogueLayout
   title={record.catalogue_name.inline}
   description={attribution ? `${attribution} · ${details}` : details}
-  canonicalPath={record.release ? `${path}?version=${String(record.release.version_id)}` : path}
+  canonicalPath={destination.href({
+    query: { version: record.release && String(record.release.version_id) },
+  })}
   image={record.holder_builds.map(buildShareImage).find(Boolean)}
 >
   {mediaBuild ? (

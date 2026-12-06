@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { searchHelpRoute } from "./search-route";
   import BookOpen from "@lucide/svelte/icons/book-open";
   import Search from "@lucide/svelte/icons/search";
   import SearchX from "@lucide/svelte/icons/search-x";
@@ -6,7 +7,6 @@
   import RecordRow from "./RecordRow.svelte";
   import { recordHref } from "./presentation";
   import type { BaselinePreferences, SearchResultPage } from "@/generated/types.gen";
-  import { localizePath } from "@/locales/locale";
   import { searchFieldLabel } from "@/locales/vocabulary.gen";
   import * as m from "@/locales/messages.gen";
   import Button from "@/ui/actions/Button.svelte";
@@ -67,7 +67,7 @@
 <Layout pattern="stack" gap="lg">
   <PageHeader {title}>
     {#snippet actions()}
-      <Button href={localizePath("/search/help")} variant="quiet" icon={BookOpen}>
+      <Button href={searchHelpRoute.href()} variant="quiet" icon={BookOpen}>
         {m.searchHelpTitle()}
       </Button>
     {/snippet}
@@ -122,7 +122,7 @@
                   >{m.searchEverything()}</Button
                 >
               {/if}
-              <Button href={localizePath("/search/help")} variant="quiet" icon={BookOpen}>
+              <Button href={searchHelpRoute.href()} variant="quiet" icon={BookOpen}>
                 {m.searchHelpTitle()}
               </Button>
             {/snippet}

@@ -1,4 +1,5 @@
 ---
+import { draftRoute } from "@/navigation/builds";
 import { ApiError } from "@/api-client/api-error";
 import { errorMessage } from "@/api-client/mutation";
 import DraftList from "@/features/submissions/DraftList.svelte";
@@ -9,7 +10,6 @@ import {
   submissionFormCurrent,
 } from "@/generated/sdk.gen";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
-import { localizePath } from "@/locales/locale";
 import * as m from "@/locales/messages.gen";
 import { load } from "@/server/api";
 import { requireSession, writeHeaders } from "@/server/session";
@@ -35,7 +35,7 @@ if (Astro.request.method === "POST") {
         body: { origin: "web", category, client_capabilities: WEB_CAPABILITIES },
       }),
     );
-    return Astro.redirect(localizePath(`/drafts/${draft.id}`), 303);
+    return Astro.redirect(draftRoute({ id: draft.id }).href(), 303);
   } catch (caught) {
     // Most often the draft limit; say why here instead of leaving the page.
     const error = ApiError.from(caught);

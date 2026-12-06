@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { buildEditRoute, buildReportRoute } from "@/navigation/builds";
   import BuildLabel from "./BuildLabel.svelte";
   import Flag from "@lucide/svelte/icons/flag";
   import Pencil from "@lucide/svelte/icons/pencil";
@@ -7,7 +8,6 @@
   import type { BuildDetail, CreditRole } from "@/generated/types.gen";
   import { timeUnit } from "@/locales/durations";
   import { formatList } from "@/locales/format";
-  import { localizePath } from "@/locales/locale";
   import * as m from "@/locales/messages.gen";
   import { creditRoleLabel } from "@/locales/vocabulary.gen";
   import Button from "@/ui/actions/Button.svelte";
@@ -200,14 +200,14 @@
         </Button>
       {/if}
       {#if build.viewer && build.viewer.edit_mode !== "unavailable"}
-        <form method="post" action={localizePath(`/builds/${build.id}/edit`)}>
+        <form method="post" action={buildEditRoute({ id: build.id }).href()}>
           <Button type="submit" icon={Pencil}>
             {build.viewer.edit_mode === "propose" ? m.submissionEdit() : m.submissionEditBuild()}
           </Button>
         </form>
       {/if}
       {#if build.status === "approved"}
-        <Button href={localizePath(`/builds/${build.id}/report`)} icon={Flag}>
+        <Button href={buildReportRoute({ id: build.id }).href()} icon={Flag}>
           {m.buildReport()}
         </Button>
       {/if}

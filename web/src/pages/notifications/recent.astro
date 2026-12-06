@@ -1,4 +1,5 @@
 ---
+import { recentNotificationsRoute } from "@/navigation/notifications";
 import NotificationPanel from "@/features/notifications/NotificationPanel.svelte";
 import { loadRecent } from "@/server/notifications";
 import { returnPath } from "@/server/session";
@@ -10,5 +11,9 @@ const { items, unread } = await loadRecent(Astro);
 ---
 
 <div data-swap="notification-panel">
-  <NotificationPanel {items} {unread} returnTo={returnPath(Astro.url.searchParams.get("return"))} />
+  <NotificationPanel
+    {items}
+    {unread}
+    returnTo={returnPath(recentNotificationsRoute.read(Astro.url).return)}
+  />
 </div>

@@ -1,8 +1,9 @@
 ---
+import { privacyRoute, signInRoute, termsRoute } from "@/navigation/site";
 import SignInPanel from "@/features/account/SignInPanel.svelte";
 import { browserProvidersList } from "@/generated/sdk.gen";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
-import { getLocale, localizePath } from "@/locales/locale";
+import { getLocale } from "@/locales/locale";
 import * as m from "@/locales/messages.gen";
 import { load } from "@/server/api";
 import { returnPath } from "@/server/session";
@@ -10,7 +11,7 @@ import Link from "@/ui/content/Link.svelte";
 import PageHeader from "@/ui/patterns/PageHeader.svelte";
 
 const { session, config } = Astro.locals;
-const redirectTo = returnPath(Astro.url.searchParams.get("redirect_to"));
+const redirectTo = returnPath(signInRoute.read(Astro.url).redirect_to);
 if (session?.user != null) return Astro.redirect(redirectTo);
 const loaded = await load(browserProvidersList({ client: Astro.locals.api }));
 // The API redirects to the relative `redirect_to` on its own origin, which is this site's
@@ -22,11 +23,11 @@ const providers = loaded.map((provider) => ({
 const title = m.signInTitle();
 ---
 
-<CatalogueLayout {title} canonicalPath="/sign-in" noindex>
+<CatalogueLayout {title} canonicalPath={signInRoute.path} noindex>
   <PageHeader {title} />
   <p>
-    {m.signInAgreement()} <Link href={localizePath("/terms")}>{m.termsTitle()}</Link>.{" "}
-    <Link href={localizePath("/privacy")}>{m.privacyTitle()}</Link>
+    {m.signInAgreement()} <Link href={termsRoute.href()}>{m.termsTitle()}</Link>.{" "}
+    <Link href={privacyRoute.href()}>{m.privacyTitle()}</Link>
   </p>
-  <SignInPanel {providers} authError={Astro.url.searchParams.get("auth_error")} />
+  <SignInPanel {providers} authError={signInRoute.read(Astro.url).auth_error ?? null} />
 </CatalogueLayout>

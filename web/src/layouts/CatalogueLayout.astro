@@ -1,4 +1,8 @@
 ---
+import { searchRoute } from "@/features/catalogue/search-route";
+import { buildsRoute } from "@/features/catalogue/builds-route";
+import { draftsRoute } from "@/navigation/builds";
+import { aboutRoute, homeRoute } from "@/navigation/site";
 import HeaderSearch from "./HeaderSearch.astro";
 import Logo from "@/ui/favicon.svg";
 import ArrowUpRight from "@lucide/svelte/icons/arrow-up-right";
@@ -10,7 +14,7 @@ import { recordsEntry } from "@/features/catalogue/records-route";
 import LanguageSelector from "./LanguageSelector.astro";
 import DocumentHead from "./DocumentHead.astro";
 import AppearanceSwitch from "./AppearanceSwitch.astro";
-import { localizePath, unprefixedPath } from "@/locales/locale";
+import { unprefixedPath } from "@/locales/locale";
 import * as m from "@/locales/messages.gen";
 import "@/ui/app.css";
 import Button from "@/ui/actions/Button.svelte";
@@ -29,17 +33,21 @@ if (apiOrigin !== Astro.url.origin) Astro.csp?.insertDirective(`connect-src ${ap
 const activePath = unprefixedPath(Astro.url.pathname);
 // Each link marks the section under its path as current.
 const nav = [
-  [m.navBuilds, "/builds", "/builds"],
-  [m.navRecords, recordsEntry.path, recordsEntry.path],
-  [m.navAbout, "/about", "/about"],
+  [m.navBuilds, buildsRoute],
+  [m.navRecords, recordsEntry],
+  [m.navAbout, aboutRoute],
 ] as const;
 const palette = {
   apiBaseUrl: config.apiBaseUrl,
-  searchHref: localizePath("/search"),
   commands: (
-    [...nav, [m.navSearch, "/search"], [m.navSubmit, "/drafts"], [m.siteName, "/"]] as const
+    [
+      ...nav,
+      [m.navSearch, searchRoute],
+      [m.navSubmit, draftsRoute],
+      [m.siteName, homeRoute],
+    ] as const
   )
-    .map(([label, href]) => ({ label: label(), href: localizePath(href) }))
+    .map(([label, route]) => ({ label: label(), href: route.href() }))
     .concat(
       Astro.locals.session?.user
         ? SETTINGS_SECTIONS.map((section) => ({
@@ -67,23 +75,18 @@ const palette = {
         <NavBar
           label={m.navPrimary()}
           menuLabel={m.navMenu()}
-          home={{ label: m.siteName(), href: localizePath("/") }}
-          links={nav.map(([label, href, section]) => ({
+          home={{ label: m.siteName(), href: homeRoute.href() }}
+          links={nav.map(([label, route]) => ({
             label: label(),
-            href: localizePath(href),
-            current: activePath === section || activePath.startsWith(`${section}/`),
+            href: route.href(),
+            current: activePath === route.path || activePath.startsWith(`${route.path}/`),
           }))}
         >
           <Logo class="size-8" width="32" height="32" aria-hidden="true" />
           <Fragment slot="actions">
             <HeaderSearch />
             <LanguageSelector />
-            <Button
-              variant="quiet"
-              size="compact"
-              href={localizePath("/drafts")}
-              iconEnd={ArrowUpRight}
-            >
+            <Button variant="quiet" size="compact" href={draftsRoute.href()} iconEnd={ArrowUpRight}>
               {m.navSubmit()}
             </Button>
             <AccountMenu />
@@ -104,7 +107,7 @@ const palette = {
         <div>
           <a
             class="inline-flex items-center gap-3 rounded-sm font-bold whitespace-nowrap no-underline"
-            href={localizePath("/")}
+            href={homeRoute.href()}
           >
             <Logo class="size-8" width="32" height="32" aria-hidden="true" />
             {m.siteName()}

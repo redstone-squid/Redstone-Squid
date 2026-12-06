@@ -1,5 +1,4 @@
 import { localizePath, type Locale } from "@/locales/locale";
-
 import {
   patchQuery,
   readQuery,
@@ -25,42 +24,51 @@ export interface NavigationContext {
 }
 
 type LinkOptions<Query> = { query?: QueryPatch<Query>; fragment?: string };
+type TransferOptions<Query> = LinkOptions<Query> & { keep?: readonly (keyof Query & string)[] };
 
 const BASE = "https://catalogue.invalid";
 
 /** A destination owns its path, query fields and projection from navigation context. */
-export class Route<Query extends State> {
+class Route<Fields extends QueryFields> {
   constructor(
     readonly path: string,
-    private readonly project: Project<Query> = () => ({}),
+    private readonly fields: Fields,
+    private readonly project: Project<QueryState<Fields>> = () => ({}),
   ) {}
 
-  href(options: LinkOptions<Query> = {}, context: NavigationContext = {}): string {
+  href(options: LinkOptions<QueryState<Fields>> = {}, context: NavigationContext = {}): string {
     return this.from(new URL(BASE), options, context);
   }
 
   /** Reuse a source URL's query at this path, as in a canonical redirect or edition switch. */
-  from(source: URL, options: LinkOptions<Query> = {}, context: NavigationContext = {}): string {
+  from(
+    source: URL,
+    options: TransferOptions<QueryState<Fields>> = {},
+    context: NavigationContext = {},
+  ): string {
     const target = new URL(this.path, BASE);
-    target.search = source.search;
+    if (options.keep === undefined) target.search = source.search;
+    else {
+      for (const [key, value] of source.searchParams) {
+        if (options.keep.includes(key)) target.searchParams.append(key, value);
+      }
+    }
     patchQuery(target.searchParams, this.project(context));
     if (options.query !== undefined) patchQuery(target.searchParams, options.query);
     target.hash = options.fragment ?? "";
     return localizePath(target.href, context.locale);
   }
 
-  at(url: URL, context: NavigationContext = {}): RouteNavigation<Query> {
-    return new RouteNavigation<Query>(url, context, this.project(context));
+  at(url: URL, context: NavigationContext = {}): RouteNavigation<QueryState<Fields>> {
+    return new RouteNavigation(url, context, this.project(context));
   }
-}
 
-class QueryRoute<Fields extends QueryFields> extends Route<QueryState<Fields>> {
-  constructor(
-    path: string,
-    private readonly fields: Fields,
-    project?: Project<QueryState<Fields>>,
-  ) {
-    super(path, project);
+  form(
+    fields: readonly (keyof Fields & string)[],
+    fixed: QueryPatch<QueryState<Fields>> = {},
+    context: NavigationContext = {},
+  ): FormDestination {
+    return this.at(new URL(this.path, BASE), context).form(fields, fixed);
   }
 
   read(source: URL | URLSearchParams): QueryState<Fields> {
@@ -83,8 +91,8 @@ export function defineRoute<const Fields extends QueryFields = EmptyFields>(
   path: string,
   fields: Fields = {} as Fields,
   project?: Project<QueryState<Fields>>,
-): QueryRoute<Fields> {
-  return new QueryRoute(path, fields, project);
+): Route<Fields> {
+  return new Route(path, fields, project);
 }
 
 type ParametersOf<Pattern extends string> = Pattern extends `${infer Segment}/${infer Rest}`
@@ -107,14 +115,14 @@ export function defineDynamicRoute<
     params: PathParams<Pattern>,
   ) => QueryPatch<QueryState<Fields>>,
 ) {
-  function bind(params: PathParams<Pattern>): QueryRoute<Fields> {
+  function bind(params: PathParams<Pattern>): Route<Fields> {
     const path = pattern.replaceAll(/\/:([a-z][a-zA-Z0-9]*)(?=\/|$)/g, (_segment, name: string) => {
       const value = params[name as keyof typeof params];
       if (value === undefined || value === "" || value === "." || value === "..")
         throw new Error(`Invalid value for path parameter "${name}".`);
       return `/${encodeURIComponent(String(value))}`;
     });
-    return new QueryRoute(path, fields, project && ((context) => project(context, params)));
+    return new Route(path, fields, project && ((context) => project(context, params)));
   }
   return Object.assign(bind, {
     read: (source: URL | URLSearchParams) =>
@@ -131,9 +139,9 @@ export class RouteNavigation<Query extends State> {
   ) {}
 
   /** The destination selects which context to use. Explicit query changes take precedence. */
-  link<Target extends State>(
+  link<Target extends QueryFields>(
     destination: Route<Target>,
-    options: LinkOptions<NoInfer<Target>> = {},
+    options: LinkOptions<QueryState<NoInfer<Target>>> = {},
   ): string {
     return destination.href(options, this.context);
   }
@@ -146,8 +154,9 @@ export class RouteNavigation<Query extends State> {
   }
 
   /** Keep unrelated entries, including repeated keys. Null removes a field. */
-  update(changes: QueryPatch<Query>): string {
+  update(changes: QueryPatch<Query>, fragment?: string): string {
     const target = this.current(changes);
+    if (fragment !== undefined) target.hash = fragment;
     return localizePath(target.href, this.context.locale);
   }
 

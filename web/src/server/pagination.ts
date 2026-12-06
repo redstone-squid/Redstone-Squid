@@ -1,3 +1,4 @@
+import { integer } from "@/navigation/query";
 import type { PageAnchor } from "@/generated/types.gen";
 import * as m from "@/locales/messages.gen";
 import { RouteNavigation } from "@/navigation/route";
@@ -10,7 +11,7 @@ type PageAddress = { offset: number; page_size: number };
 
 /** Explicit offset zero selects numbered pagination on the first API request. */
 export function readPageAddress(params: URLSearchParams): PageAddress {
-  const page = Number(params.get("page") ?? 1);
+  const page = integer(params, "page") ?? 1;
   const offset = (page - 1) * pageSize;
   return {
     offset: Number.isSafeInteger(page) && offset >= 0 && offset <= maxOffset ? offset : 0,

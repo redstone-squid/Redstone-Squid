@@ -4,6 +4,7 @@
 </script>
 
 <script lang="ts">
+  import { draftsRoute } from "@/navigation/builds";
   import { isEqual, uniqBy } from "es-toolkit";
   import { onMount, untrack, type Snippet } from "svelte";
   import { SvelteMap } from "svelte/reactivity";
@@ -23,7 +24,6 @@
     StoredDraftResponse,
     SubmissionAttentionIssueResponse,
   } from "@/generated/types.gen";
-  import { localizePath } from "@/locales/locale";
   import * as m from "@/locales/messages.gen";
   import { submissionOriginLabel } from "@/locales/vocabulary.gen";
   import Button from "@/ui/actions/Button.svelte";
@@ -282,7 +282,7 @@
       );
       const path = finalizedPath(data);
       if (path !== null) {
-        location.assign(localizePath(path));
+        location.assign(path);
         return;
       }
       if ("status" in data && (data.status === "needs_attention" || data.status === "dead")) {
@@ -331,7 +331,7 @@
       discardError = errorMessage(ApiError.from(caught));
       throw caught;
     }
-    location.assign(localizePath("/drafts"));
+    location.assign(draftsRoute.href());
   }
 
   // The record preview, and with it the generated title, follows each saved revision.

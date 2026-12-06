@@ -1,3 +1,4 @@
+import { settingRoute } from "@/navigation/accounts";
 import type { LucideIcon } from "@lucide/svelte";
 import AppWindow from "@lucide/svelte/icons/app-window";
 import Bell from "@lucide/svelte/icons/bell";
@@ -8,7 +9,6 @@ import ShieldCheck from "@lucide/svelte/icons/shield-check";
 import SlidersHorizontal from "@lucide/svelte/icons/sliders-horizontal";
 import UserRound from "@lucide/svelte/icons/user-round";
 import UserRoundCog from "@lucide/svelte/icons/user-round-cog";
-import { localizePath } from "@/locales/locale";
 import * as m from "@/locales/messages.gen";
 
 /**
@@ -111,5 +111,5 @@ export const SETTINGS_SECTIONS: SettingsSection[] = SETTINGS_GROUPS.flatMap(
 
 /** The localized address of a settings page. */
 export function settingsHref(section: SettingsSection): string {
-  return localizePath(`/settings/${section.id}`);
+  return settingRoute({ section: section.id }).href();
 }

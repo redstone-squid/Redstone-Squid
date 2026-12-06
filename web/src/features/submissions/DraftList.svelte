@@ -1,6 +1,6 @@
 <script lang="ts">
+  import { draftRoute } from "@/navigation/builds";
   import type { DraftSummaryResponse } from "@/generated/types.gen";
-  import { localizePath } from "@/locales/locale";
   import * as m from "@/locales/messages.gen";
   import { submissionOriginLabel } from "@/locales/vocabulary.gen";
   import Text from "@/ui/content/Text.svelte";
@@ -37,7 +37,7 @@
     {@const answered = progress(draft)}
     <ListItem
       title={draft.display_name ?? m.draftUntitled({ category: category(draft) })}
-      href={localizePath(`/drafts/${draft.id}`)}
+      href={draftRoute({ id: draft.id }).href()}
     >
       {#snippet meta()}
         <Layout pattern="cluster" gap="xs">

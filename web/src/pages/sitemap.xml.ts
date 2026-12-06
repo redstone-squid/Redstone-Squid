@@ -1,11 +1,12 @@
+import { homeRoute } from "@/navigation/site";
 import type { APIRoute } from "astro";
 
-import { PUBLIC_LOCALES, localizePath } from "@/locales/locale";
+import { PUBLIC_LOCALES } from "@/locales/locale";
 
 export const GET: APIRoute = ({ locals }) => {
   const { siteUrl } = locals.config;
   const homes = PUBLIC_LOCALES.map((locale) => {
-    const url = new URL(localizePath("/", locale), siteUrl).href
+    const url = new URL(homeRoute.href({}, { locale }), siteUrl).href
       .replaceAll("&", "&amp;")
       .replaceAll('"', "&quot;");
     return { locale, url };

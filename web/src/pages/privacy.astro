@@ -1,4 +1,5 @@
 ---
+import { privacyRoute } from "@/navigation/site";
 import { privacyPolicyGet } from "@/generated/sdk.gen";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import * as m from "@/locales/messages.gen";
@@ -9,7 +10,7 @@ const loaded = await load(privacyPolicyGet({ client: Astro.locals.api }));
 const title = m.privacyTitle();
 ---
 
-<CatalogueLayout {title} canonicalPath="/privacy">
+<CatalogueLayout {title} canonicalPath={privacyRoute.path}>
   <PageHeader {title} />
   <Prose>
     {loaded.body.split(/\n\s*\n/).map((paragraph) => (

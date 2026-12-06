@@ -1,8 +1,9 @@
 ---
+import { creatorRoute } from "@/navigation/accounts";
 import { ApiError } from "@/api-client/api-error";
 import { creatorShareDescription, previewUrl } from "@/features/catalogue/presentation";
 import CreatorProfile from "@/features/catalogue/CreatorProfile.svelte";
-import { readCreatorView } from "@/features/catalogue/creator-route";
+
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import { isAccountId, loadAccountPage } from "@/server/creators";
 
@@ -10,7 +11,7 @@ const id = Astro.params.id ?? "";
 if (!isAccountId(id)) throw new ApiError(404);
 const page = await loadAccountPage(Astro, id);
 if (page instanceof Response) return page;
-const view = readCreatorView(Astro.url.searchParams);
+const { view = "cards" } = creatorRoute.read(Astro.url);
 const avatar = page.stats && previewUrl({ url: page.profile.avatar_url ?? "" });
 ---
 

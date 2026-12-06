@@ -9,7 +9,7 @@ import {
   notificationPreferencesGet,
   notificationPreferencesUpdate,
 } from "@/generated/sdk.gen";
-import { notificationsRoute } from "@/navigation/notifications";
+import { notificationsRoute, openNotificationRoute } from "@/navigation/notifications";
 import { load } from "./api";
 import { pageLinks, readPageAddress } from "./pagination";
 import { requireSession, returnPath, writeHeaders } from "./session";
@@ -45,7 +45,7 @@ export async function loadInbox(context: Context) {
     }
   }
 
-  const unread = context.url.searchParams.get("unread") === "1";
+  const unread = notificationsRoute.read(context.url).unread === "1";
   const address = readPageAddress(context.url.searchParams);
   const [inbox, preferences] = await Promise.all([
     load(
@@ -131,7 +131,7 @@ export async function loadRecent(context: Context) {
  */
 export async function openNotification(context: Context, value: string | undefined) {
   requireSession(context);
-  const destination = returnPath(context.url.searchParams.get("to"));
+  const destination = returnPath(openNotificationRoute.read(context.url).to);
   const id = Number(value);
   const headers = writeHeaders(context);
   if (Number.isSafeInteger(id) && id > 0 && headers !== undefined) {

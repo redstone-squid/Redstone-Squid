@@ -1,4 +1,5 @@
 ---
+import { buildRoute } from "@/navigation/builds";
 import BuildDetail from "@/features/catalogue/BuildDetail.svelte";
 import BuildMedia from "@/features/catalogue/BuildMedia.svelte";
 import BuildVersions from "@/features/catalogue/BuildVersions.svelte";
@@ -11,7 +12,6 @@ import {
 } from "@/generated/sdk.gen";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import { formatList } from "@/locales/format";
-import { localizePath } from "@/locales/locale";
 import * as m from "@/locales/messages.gen";
 import { load } from "@/server/api";
 import { apiSessionCookie } from "@/server/cookies";
@@ -26,7 +26,7 @@ if (!Number.isSafeInteger(id) || id < 1) throw new ApiError(404);
 const client = Astro.locals.api;
 const cookie = apiSessionCookie(Astro);
 const headers = cookie ? { Cookie: cookie } : {};
-const path = localizePath(`/builds/${id}`);
+const route = buildRoute({ id });
 let failure: string | null = null;
 let added = { version: "", works: "" };
 if (Astro.request.method === "POST") {
@@ -51,7 +51,7 @@ if (Astro.request.method === "POST") {
         }),
       );
       return Astro.redirect(
-        `${path}?done=decided&version=${encodeURIComponent(version)}#versions`,
+        route.href({ query: { done: "decided", version }, fragment: "versions" }),
         303,
       );
     }
@@ -66,7 +66,10 @@ if (Astro.request.method === "POST") {
         body: { version: added.version, compatible: added.works === "works" },
       }),
     );
-    return Astro.redirect(`${path}?done=${result.counted ? "added" : "pending"}#versions`, 303);
+    return Astro.redirect(
+      route.href({ query: { done: result.counted ? "added" : "pending" }, fragment: "versions" }),
+      303,
+    );
   } catch (caught) {
     const error = ApiError.from(caught);
     if (error.status === 401) throw error;
@@ -78,13 +81,13 @@ const [build, results] = await Promise.all([
   load(buildsGet({ client, path: { build_id: id }, headers })),
   load(buildsPendingVersionResults({ client, path: { build_id: id }, headers })),
 ]);
-const done = Astro.url.searchParams.get("done");
-const notices: Record<string, () => string> = {
+const { done, version } = route.read(Astro.url);
+const notices = {
   added: () => m.buildVersionsAdded(),
   pending: () => m.buildVersionsAddedPending(),
-  decided: () => m.buildVersionsDecided({ version: Astro.url.searchParams.get("version") ?? "" }),
+  decided: () => m.buildVersionsDecided({ version: version ?? "" }),
 };
-const notice = done !== null && done in notices ? notices[done]!() : null;
+const notice = done === undefined ? null : notices[done]();
 const creators = formatList(build.creators.map((creator) => creator.name));
 const heldRecords = build.records_held?.length ?? 0;
 const description = [
@@ -106,7 +109,7 @@ const schematic = primary
 <CatalogueLayout
   title={buildName(build)}
   description={description || undefined}
-  canonicalPath={`/builds/${id}`}
+  canonicalPath={route.path}
   image={buildShareImage(build)}
 >
   <BuildDetail {build}>

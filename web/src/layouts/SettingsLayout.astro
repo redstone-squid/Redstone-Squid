@@ -1,7 +1,7 @@
 ---
+import { settingsRoute, settingRoute } from "@/navigation/accounts";
 import CatalogueLayout from "./CatalogueLayout.astro";
 import { SETTINGS_GROUPS, SETTINGS_SECTIONS, settingsHref } from "@/features/settings/sections";
-import { localizePath } from "@/locales/locale";
 import * as m from "@/locales/messages.gen";
 import Layout from "@/ui/layout/Layout.svelte";
 import NavList from "@/ui/navigation/NavList.svelte";
@@ -14,7 +14,9 @@ import SplitLayout from "@/ui/patterns/SplitLayout.svelte";
  * `/settings/<id>`, so a route file needs only a registry entry. Pages still call
  * `requireSession` themselves, because their frontmatter loads data before this renders.
  */
-const section = SETTINGS_SECTIONS.find((entry) => Astro.url.pathname === `/settings/${entry.id}`);
+const section = SETTINGS_SECTIONS.find(
+  (entry) => Astro.url.pathname === settingRoute({ section: entry.id }).path,
+);
 if (section === undefined) throw new Error(`No settings section for ${Astro.url.pathname}`);
 const title = section.label();
 ---
@@ -24,7 +26,7 @@ const title = section.label();
     {title}
     breadcrumbs={{
       label: m.settingsBreadcrumbs(),
-      items: [{ label: m.navSettings(), href: localizePath("/settings") }, { label: title }],
+      items: [{ label: m.navSettings(), href: settingsRoute.href() }, { label: title }],
     }}
   />
   <SplitLayout

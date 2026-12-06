@@ -9,9 +9,7 @@ import Section from "@/ui/patterns/Section.svelte";
 import DraftTrial from "@/workbench/DraftTrial.svelte";
 import WorkbenchLayout from "@/workbench/WorkbenchLayout.astro";
 
-const params = Astro.url.searchParams;
-const selected = params.get("scenario");
-const scenario = selected === "retry" || selected === "upload-retry" ? selected : undefined;
+const { scenario } = workbench.trial.read(Astro.url);
 const toggle = workbench.trialAt(Astro).update({
   scenario: scenario === "upload-retry" ? null : "upload-retry",
 });

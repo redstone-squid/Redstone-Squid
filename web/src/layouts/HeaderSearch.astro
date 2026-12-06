@@ -1,15 +1,15 @@
 ---
+import { searchRoute } from "@/features/catalogue/search-route";
 import Search from "@lucide/svelte/icons/search";
-import { localizePath } from "@/locales/locale";
 import * as m from "@/locales/messages.gen";
 import Button from "@/ui/actions/Button.svelte";
 import SearchBox from "@/ui/patterns/SearchBox.svelte";
 
-const action = localizePath("/search");
+const { action, hidden, resetHref } = searchRoute.form(["q"], { scope: "builds" });
 const label = m.navSearchBuilds();
 ---
 
-<Button href={`${action}?scope=builds`} icon={Search} iconOnly {label} class="@5xl:hidden" />
+<Button href={resetHref} icon={Search} iconOnly {label} class="@5xl:hidden" />
 <SearchBox
   {action}
   {label}
@@ -17,7 +17,7 @@ const label = m.navSearchBuilds();
   placeholder={label}
   submitLabel={label}
   clearLabel={m.navClearSearch()}
-  hidden={[["scope", "builds"]]}
+  {hidden}
   compact
   class="hidden w-56 @5xl:block"
 />

@@ -1,7 +1,7 @@
 <script lang="ts">
+  import { submissionRoute } from "@/navigation/builds";
   import { buildHref, categoryLabel } from "@/features/catalogue/presentation";
   import type { ReviewVoteSummary } from "@/generated/types.gen";
-  import { localizePath } from "@/locales/locale";
   import * as m from "@/locales/messages.gen";
   import Text from "@/ui/content/Text.svelte";
   import ListItem from "@/ui/data/ListItem.svelte";
@@ -18,7 +18,7 @@
 
   const href = (vote: ReviewVoteSummary) =>
     vote.submission_id != null
-      ? localizePath(`/submissions/${vote.submission_id}`)
+      ? submissionRoute({ id: vote.submission_id }).href()
       : vote.build_id != null
         ? buildHref(vote.build_id)
         : undefined;

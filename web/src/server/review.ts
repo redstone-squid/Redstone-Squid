@@ -154,7 +154,7 @@ export async function loadReviewQueue(context: Context) {
     range: links?.range,
   };
 
-  const done = context.url.searchParams.get("done") ?? "";
+  const done = reviewRoute.read(context.url).done ?? "";
   return {
     tab,
     tabs: probes.map(({ key, total, items, next }) => ({

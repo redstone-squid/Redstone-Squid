@@ -1,4 +1,5 @@
 ---
+import { appearanceRoute } from "@/navigation/site";
 import Monitor from "@lucide/svelte/icons/monitor";
 import Moon from "@lucide/svelte/icons/moon";
 import Sun from "@lucide/svelte/icons/sun";
@@ -38,7 +39,7 @@ const groups = [
 <form
   class="mt-6 grid w-fit gap-2 text-sm"
   method="post"
-  action="/appearance"
+  action={appearanceRoute.path}
   data-appearance-switch
 >
   <input type="hidden" name="return" value={requestedPath} />

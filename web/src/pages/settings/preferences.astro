@@ -1,7 +1,7 @@
 ---
+import { settingRoute } from "@/navigation/accounts";
 import { titleBaselineSet } from "@/generated/sdk.gen";
 import SettingsLayout from "@/layouts/SettingsLayout.astro";
-import { localizePath } from "@/locales/locale";
 import * as m from "@/locales/messages.gen";
 import { ApiError } from "@/api-client/api-error";
 import { load } from "@/server/api";
@@ -29,7 +29,7 @@ if (Astro.request.method === "POST") {
     return new Response(null, { status: 400 });
   const selection = value === "default" ? null : Number(value);
   await load(titleBaselineSet({ client: Astro.locals.api, headers, body: { selection } }));
-  return Astro.redirect(`${localizePath("/settings/preferences")}#titles`, 303);
+  return Astro.redirect(settingRoute({ section: "preferences" }).href({ fragment: "titles" }), 303);
 }
 const catalogueDefault =
   baselines.options.find((option) => option.id === baselines.default)?.name ?? m.baselineNone();

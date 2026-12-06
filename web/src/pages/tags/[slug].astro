@@ -1,7 +1,7 @@
 ---
+import { tagRoute } from "@/navigation/builds";
 import { tagsLookup } from "@/generated/sdk.gen";
 import PlaceholderPage from "@/layouts/PlaceholderPage.astro";
-import { localizePath } from "@/locales/locale";
 import { load } from "@/server/api";
 
 const slug = Astro.params.slug;
@@ -11,7 +11,7 @@ if (slug !== tag.slug) {
   return new Response(null, {
     status: 302,
     headers: {
-      Location: localizePath(`/tags/${tag.slug}${Astro.url.search}`),
+      Location: tagRoute({ slug: tag.slug }).from(Astro.url),
       "Cache-Control": "no-store",
     },
   });

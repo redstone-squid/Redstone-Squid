@@ -26,13 +26,13 @@ const reviewScenarios = [
   ["published", m.storyApprovedAndPublished()],
   ["rejected", m.storyRejectedWithFeedback()],
 ] as const;
-const requested = Astro.url.searchParams.get("scenario");
+const route = workbench.submissionPreview(preview);
+const { scenario: requested } = route.read(Astro.url);
 const [editorScenario] = editorScenarios.find(([key]) => key === requested) ?? editorScenarios[0];
 const [reviewScenario] = reviewScenarios.find(([key]) => key === requested) ?? reviewScenarios[0];
 const scenarios = editor ? editorScenarios : reviewScenarios;
 const scenario = editor ? editorScenario : reviewScenario;
 const { nav } = workbench.at(Astro);
-const route = workbench.submissionPreview(preview);
 ---
 
 <WorkbenchLayout {title}>

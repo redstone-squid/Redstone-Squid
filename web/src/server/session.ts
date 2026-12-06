@@ -1,15 +1,15 @@
+import { homeRoute, signInRoute } from "@/navigation/site";
 import type { APIContext } from "astro";
 import { ApiError, unwrap } from "@/api-client/api-error";
 import { browserSessionGet, browserSessionRevoke } from "@/generated/sdk.gen";
 import type { SessionSnapshot } from "@/generated/types.gen";
-import { localizePath } from "@/locales/locale";
 import { apiCsrfToken, apiSessionCookie, clearApiSession } from "./cookies";
 
 type Context = Pick<APIContext, "cookies" | "locals">;
 
 /** The sign-in page, returning to `back` (a localized path) afterwards. */
 export function signInHref(back: string): string {
-  return `${localizePath("/sign-in")}?redirect_to=${encodeURIComponent(back)}`;
+  return signInRoute.href({ query: { redirect_to: back } });
 }
 
 /**
@@ -68,9 +68,9 @@ export async function signOut(context: Context): Promise<void> {
  */
 export function returnPath(value: FormDataEntryValue | null | undefined): string {
   const base = "https://catalogue.invalid";
-  if (typeof value !== "string" || !value.startsWith("/")) return localizePath("/");
+  if (typeof value !== "string" || !value.startsWith("/")) return homeRoute.href();
   const url = new URL(value, base);
-  return url.origin === base ? `${url.pathname}${url.search}${url.hash}` : localizePath("/");
+  return url.origin === base ? `${url.pathname}${url.search}${url.hash}` : homeRoute.href();
 }
 
 export function writeHeaders(context: Context): Record<string, string> | undefined {

@@ -1,7 +1,7 @@
 ---
+import { settingRoute } from "@/navigation/accounts";
 import { accountBuildIndexingSet, accountGet } from "@/generated/sdk.gen";
 import SettingsLayout from "@/layouts/SettingsLayout.astro";
-import { localizePath } from "@/locales/locale";
 import * as m from "@/locales/messages.gen";
 import { ApiError } from "@/api-client/api-error";
 import { load } from "@/server/api";
@@ -19,7 +19,10 @@ if (Astro.request.method === "POST") {
   if (!headers) throw new ApiError(403);
   const enabled = (await Astro.request.formData()).get("indexing") === "on";
   await load(accountBuildIndexingSet({ client, headers, body: { enabled } }));
-  return Astro.redirect(`${localizePath("/settings/connections")}#discord`, 303);
+  return Astro.redirect(
+    settingRoute({ section: "connections" }).href({ fragment: "discord" }),
+    303,
+  );
 }
 const account = await load(accountGet({ client, headers: { Cookie: cookie } }));
 ---

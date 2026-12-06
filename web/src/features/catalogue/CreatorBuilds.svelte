@@ -12,7 +12,7 @@
   import Section from "@/ui/patterns/Section.svelte";
   import BuildCard from "./BuildCard.svelte";
   import BuildTable from "./BuildTable.svelte";
-  import { creatorRoute, type CreatorView } from "./creator-route";
+  import type { CreatorView } from "./creator-route";
   import { categoryLabel } from "./presentation";
 
   /**
@@ -21,7 +21,7 @@
    * sits above a non-empty list, such as a chart.
    */
   type Props = {
-    url: URL;
+    viewLinks: Record<CreatorView, string>;
     name: string;
     builds: { items: PublicBuildSummary[] };
     view: CreatorView;
@@ -29,9 +29,8 @@
     filters?: Snippet;
     lead?: Snippet;
   };
-  let { url, name, builds, view, pagination, filters, lead }: Props = $props();
+  let { viewLinks, name, builds, view, pagination, filters, lead }: Props = $props();
 
-  const nav = $derived(creatorRoute.at(url));
   const pageLabels = {
     nav: m.navPagination(),
     previous: m.commonPrevious(),
@@ -48,13 +47,13 @@
           {
             label: m.creatorViewCards(),
             icon: LayoutGrid,
-            href: nav.update({ view: null }),
+            href: viewLinks.cards,
             current: view === "cards",
           },
           {
             label: m.creatorViewTable(),
             icon: Table,
-            href: nav.update({ view: "table" }),
+            href: viewLinks.table,
             current: view === "table",
           },
         ]}

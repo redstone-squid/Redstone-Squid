@@ -1,3 +1,4 @@
+import { creditedNameRoute, creatorRoute } from "@/navigation/accounts";
 import type { APIContext } from "astro";
 import { ApiError } from "@/api-client/api-error";
 import {
@@ -11,7 +12,6 @@ import {
   notificationSubscriptionCreate,
   notificationSubscriptionDelete,
 } from "@/generated/sdk.gen";
-import { localizePath } from "@/locales/locale";
 import * as m from "@/locales/messages.gen";
 import { load } from "./api";
 import { apiSessionCookie } from "./cookies";
@@ -29,9 +29,6 @@ const ACCOUNT_ID = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i;
 export const isAccountId = (key: string): boolean => ACCOUNT_ID.test(key);
 
 type Context = Pick<APIContext, "cookies" | "locals" | "request" | "url" | "redirect">;
-
-const accountPath = (id: string) => `/creators/${id}`;
-const creditPath = (name: string) => `/credits/${encodeURIComponent(name)}`;
 
 /** One page of builds, numbered, or a 404 for a page past the end. */
 async function buildPage(
@@ -56,10 +53,7 @@ export async function loadAccountPage(context: Context, id: string) {
     accountPublicGet({ client, path: { account_id: id }, headers: viewerHeaders }),
   );
   if (profile.canonical_id != null && profile.canonical_id !== id)
-    return context.redirect(
-      localizePath(`${accountPath(profile.canonical_id)}${context.url.search}`),
-      308,
-    );
+    return context.redirect(creatorRoute({ id: profile.canonical_id }).from(context.url), 308);
 
   const canModerate =
     !profile.hidden &&
@@ -102,10 +96,8 @@ export async function loadAccountPage(context: Context, id: string) {
     } else {
       return new Response(null, { status: 400 });
     }
-    const back = new URLSearchParams(context.url.searchParams);
-    back.delete("confirm");
     return context.redirect(
-      localizePath(`${accountPath(profile.id)}${back.size > 0 ? `?${back}` : ""}`),
+      creatorRoute({ id: profile.id }).from(context.url, { query: { confirm: null } }),
       303,
     );
   }
@@ -115,7 +107,7 @@ export async function loadAccountPage(context: Context, id: string) {
     : (profile.display_name ?? profile.aliases?.[0]?.name ?? m.creatorUnnamed());
   const page = {
     title,
-    canonicalPath: accountPath(profile.id),
+    canonicalPath: creatorRoute({ id: profile.id }).path,
     noindex: profile.hidden || context.url.searchParams.size > 0,
     profile,
     signInHref: signInHref(context.locals.requestedPath),
@@ -140,7 +132,7 @@ export async function loadAccountPage(context: Context, id: string) {
   // A failed read only hides the staff action; the public page still renders.
   const etag = editor?.data === undefined ? null : editor.response?.headers.get("ETag");
   const moderation =
-    etag == null ? null : { etag, confirming: context.url.searchParams.get("confirm") === "clear" };
+    etag == null ? null : { etag, confirming: creatorRoute.read(context.url).confirm === "clear" };
   return { ...page, stats, ...listing, moderation };
 }
 
@@ -162,10 +154,9 @@ export async function loadCreditPage(
       headers: cookie === undefined ? {} : { Cookie: cookie },
     }),
   );
-  const path = creditPath(summary.name);
+  const route = creditedNameRoute({ name: summary.name });
   // Names match ignoring case and Unicode spelling, so send each spelling to the credited one.
-  if (name !== summary.name)
-    return context.redirect(localizePath(`${path}${context.url.search}`), 308);
+  if (name !== summary.name) return context.redirect(route.from(context.url), 308);
 
   if (context.request.method === "POST") {
     const headers = writeHeaders(context);
@@ -173,7 +164,7 @@ export async function loadCreditPage(
     const form = await context.request.formData();
     if (form.get("action") !== "claim") return new Response(null, { status: 400 });
     await load(creatorCreditClaim({ client, headers, path: { alias_id: summary.id } }));
-    return context.redirect(localizePath(path), 303);
+    return context.redirect(route.href(), 303);
   }
 
   const { owner, unattributed } = filter;
@@ -186,11 +177,11 @@ export async function loadCreditPage(
   });
   return {
     title: summary.name,
-    canonicalPath: path,
+    canonicalPath: route.path,
     noindex: context.url.searchParams.size > 0,
     summary,
     ...listing,
-    signInHref: signInHref(`${localizePath(path)}?claim=1`),
-    claiming: summary.viewer !== null && context.url.searchParams.get("claim") === "1",
+    signInHref: signInHref(route.href({ query: { claim: "1" } })),
+    claiming: summary.viewer !== null && route.read(context.url).claim === "1",
   };
 }

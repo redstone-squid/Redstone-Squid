@@ -1,4 +1,5 @@
 ---
+import { submissionRoute } from "@/navigation/builds";
 import BuildDetail from "@/features/catalogue/BuildDetail.svelte";
 import BuildMedia from "@/features/catalogue/BuildMedia.svelte";
 import { buildName } from "@/features/catalogue/presentation";
@@ -16,7 +17,6 @@ import {
 } from "@/generated/sdk.gen";
 import { ApiError } from "@/api-client/api-error";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
-import { localizePath } from "@/locales/locale";
 import * as m from "@/locales/messages.gen";
 import { load } from "@/server/api";
 import { requireSession, writeHeaders } from "@/server/session";
@@ -26,8 +26,8 @@ import { requireSession, writeHeaders } from "@/server/session";
 // falls back to the submitted details. The vote and decision forms post here and redirect back.
 const client = Astro.locals.api;
 const headers = { Cookie: requireSession(Astro) };
-const reviewSession = Astro.url.searchParams.get("review_session_id");
-const query = reviewSession === null ? {} : { review_session_id: Number(reviewSession) };
+const { review_session_id: reviewSession } = submissionRoute.read(Astro.url);
+const query = reviewSession === undefined ? {} : { review_session_id: Number(reviewSession) };
 const detail = await load(
   submissionsGet({ client, headers, query, path: { submission_id: Astro.params.id ?? "" } }),
 );
@@ -53,7 +53,7 @@ if (Astro.request.method === "POST") {
         },
       }),
     );
-    return Astro.redirect(localizePath(`/submissions/${row.id}`), 303);
+    return Astro.redirect(submissionRoute({ id: row.id }).href(), 303);
   }
   if (!votePath || Number(form.get("vote_session_id")) !== detail.vote_session_id)
     throw new ApiError(409);
@@ -62,7 +62,7 @@ if (Astro.request.method === "POST") {
   if (option)
     await load(voteCast({ client, headers: writes, path: votePath, body: { option_id: option } }));
   else await load(voteClear({ client, headers: writes, path: votePath }));
-  return Astro.redirect(localizePath(`/submissions/${row.id}`) + Astro.url.search, 303);
+  return Astro.redirect(submissionRoute({ id: row.id }).from(Astro.url), 303);
 }
 const [vote, records] = await Promise.all([
   votePath ? load(voteSessionGet({ client, headers, path: votePath })) : null,

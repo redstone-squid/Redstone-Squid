@@ -1,6 +1,6 @@
 ---
+import { homeRoute } from "@/navigation/site";
 import CatalogueLayout from "./CatalogueLayout.astro";
-import { localizePath } from "@/locales/locale";
 import * as m from "@/locales/messages.gen";
 import Button from "@/ui/actions/Button.svelte";
 import DiscordLogo from "@/ui/content/DiscordLogo.svelte";
@@ -37,7 +37,7 @@ const description = !("status" in props)
 <CatalogueLayout {title} {description} noindex>
   <PageHeader {title} {description}>
     <Fragment slot="actions">
-      <Button href={localizePath("/")}>{m.commonHome()}</Button>
+      <Button href={homeRoute.href()}>{m.commonHome()}</Button>
       {unexpected && (
         <Button href={Astro.locals.config.discordCommunityUrl} rel="noreferrer">
           <DiscordLogo class="size-4" aria-hidden="true" />

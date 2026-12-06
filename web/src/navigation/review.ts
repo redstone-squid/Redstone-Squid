@@ -1,4 +1,5 @@
-import { Route } from "@/navigation/route";
+import { integer, oneOf, text } from "@/navigation/query";
+import { defineRoute } from "@/navigation/route";
 
 /** The queues `/review` can show. */
 const REVIEW_TABS = [
@@ -12,12 +13,12 @@ const REVIEW_TABS = [
 ] as const;
 export type ReviewTab = (typeof REVIEW_TABS)[number];
 
-export const reviewRoute = new Route<{
-  tab: ReviewTab;
-  unvoted: string;
-  page: number;
-  done: string;
-}>("/review");
+export const reviewRoute = defineRoute("/review", {
+  tab: oneOf(REVIEW_TABS),
+  unvoted: oneOf(["1"]),
+  page: integer,
+  done: text,
+});
 
 export type ReviewState = {
   /** Null when the URL names no queue, so the page opens the first one with work. */
@@ -27,8 +28,6 @@ export type ReviewState = {
 };
 
 export function readReviewState(params: URLSearchParams): ReviewState {
-  return {
-    tab: REVIEW_TABS.find((tab) => tab === params.get("tab")) ?? null,
-    unvoted: params.get("unvoted") === "1",
-  };
+  const { tab, unvoted } = reviewRoute.read(params);
+  return { tab: tab ?? null, unvoted: unvoted === "1" };
 }

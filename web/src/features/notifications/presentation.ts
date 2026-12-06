@@ -1,3 +1,4 @@
+import { notificationsRoute, openNotificationRoute } from "@/navigation/notifications";
 import type {
   InboxNotificationDetail,
   NotifiedBuildDetail,
@@ -80,10 +81,8 @@ export const notificationTime = ({ created_at: date }: InboxNotificationDetail):
  * those links, so hovering one never marks it read.
  */
 export function notificationHref({ id, href, read_at }: InboxNotificationDetail): string {
-  const target = localizePath(href ?? "/notifications");
-  return read_at === null
-    ? `${localizePath(`/notifications/${String(id)}`)}?to=${encodeURIComponent(target)}`
-    : target;
+  const target = localizePath(href ?? notificationsRoute.path);
+  return read_at === null ? openNotificationRoute({ id }).href({ query: { to: target } }) : target;
 }
 
 /** The bell's badge, which stops counting at 99. */

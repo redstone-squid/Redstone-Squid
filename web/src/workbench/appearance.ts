@@ -1,8 +1,9 @@
-import { Route, type NavigationContext } from "@/navigation/route";
+import { homeRoute } from "@/navigation/site";
+import { oneOf, scalar, text } from "@/navigation/query";
+import { defineDynamicRoute, defineRoute, type NavigationContext } from "@/navigation/route";
 import { parseContrast, parseTheme, type Contrast, type Theme } from "@/ui/themes";
 import type { Group } from "./groups";
 
-type Appearance = { theme: Theme; contrast: Contrast };
 declare module "@/navigation/route" {
   // eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- Context keys use interface merging.
   interface NavigationContext {
@@ -13,30 +14,40 @@ declare module "@/navigation/route" {
 const appearanceQuery = ({ appearance }: NavigationContext) => appearance ?? {};
 
 type Request = { url: URL; locals: Pick<App.Locals, "theme" | "contrast"> };
-type PatternFields = { q: string; scope: string; category: string; holders: string };
 export type SubmissionPreview = "draft-editor" | "review";
-type PreviewFields = { scenario: string };
-type TrialFields = { scenario: "retry" | "upload-retry" };
 
 function appearance({ url, locals }: Request) {
-  const theme = parseTheme(url.searchParams.get("theme")) ?? locals.theme ?? "light";
-  const contrast = parseContrast(url.searchParams.get("contrast")) ?? null;
-  return { theme, contrast };
+  const { theme, contrast } = index.read(url);
+  return { theme: theme ?? locals.theme ?? "light", contrast: contrast ?? null };
 }
 
-const index = new Route<Appearance>("/design-system", appearanceQuery);
-const trial = new Route<Appearance & TrialFields>("/design-system-trial", appearanceQuery);
-const group = (name: Group) => new Route<Appearance>(`/design-system/${name}`, appearanceQuery);
-const submissionPreview = (preview: SubmissionPreview) =>
-  new Route<Appearance & PreviewFields>(`${group("submissions").path}/${preview}`, appearanceQuery);
-const patterns = new Route<Appearance & PatternFields>(group("patterns").path, appearanceQuery);
+const fields = { theme: scalar(parseTheme), contrast: scalar(parseContrast) };
+const index = defineRoute("/design-system", fields, appearanceQuery);
+const trial = defineRoute(
+  "/design-system-trial",
+  { ...fields, scenario: oneOf(["retry", "upload-retry"]) },
+  appearanceQuery,
+);
+const groupRoute = defineDynamicRoute(
+  "/design-system/:group",
+  { ...fields, q: text, scope: text, category: text, holders: text },
+  appearanceQuery,
+);
+const group = (name: Group) => groupRoute({ group: name });
+const previewRoute = defineDynamicRoute(
+  "/design-system/submissions/:preview",
+  { ...fields, scenario: text },
+  appearanceQuery,
+);
+const submissionPreview = (preview: SubmissionPreview) => previewRoute({ preview });
+const patterns = group("patterns");
 
 export const workbench = {
   index,
   trial,
   group,
   submissionPreview,
-  home: new Route<Record<string, never>>("/"),
+  home: homeRoute,
   at(request: Request) {
     const retained = appearance(request);
     return {

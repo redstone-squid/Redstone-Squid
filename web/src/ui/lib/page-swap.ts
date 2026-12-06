@@ -10,8 +10,6 @@
  * receive the new URL and document after each swap.
  */
 
-import type { HistoryMode } from "./url-state";
-
 export const PAGE_SWAP = "page-swap";
 export type PageSwapDetail = { url: URL; document: Document };
 
@@ -19,7 +17,7 @@ let pending: AbortController | undefined;
 let shown: string | undefined;
 
 /** Swap the current page for `url`; `mode` is how history records it, or `none` to leave it. */
-export async function swapPage(url: URL, mode: HistoryMode | "none"): Promise<void> {
+export async function swapPage(url: URL, mode: "push" | "replace" | "none"): Promise<void> {
   pending?.abort();
   const request = new AbortController();
   pending = request;

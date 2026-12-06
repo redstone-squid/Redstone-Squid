@@ -28,9 +28,12 @@ code to the right layer. Import across directories with `@/`.
 - Every route exists once, unprefixed: middleware rewrites `/zh-cn/...`. Never add a locale
   directory or read the locale from the URL. `Astro.url` is unprefixed, so links built from it
   go through `localizePath`; links back to the current page use `Astro.locals.requestedPath`.
-- Query-driven pages declare a `Route<State>` beside their feature (`route.at(url)`, then
-  `link`, `update` or `form`). Listings page with `readPageAddress` and `pageHref` or
-  `pageLinks` from `src/server/pagination.ts`, and mark pages after the first `noindex`.
+- Declare paths and query fields with `defineRoute` or `defineDynamicRoute`. Keep shared
+  destinations in `src/navigation` and feature rules beside the feature. Use `read` for query
+  fields, `href` for new links, and `at(url)` for current-page links and forms. A destination
+  can project named `NavigationContext` values into its query. Use `from` when a redirect or
+  related page needs the source query. Listings use `readPageAddress` and `pageHref` or
+  `pageLinks` from `src/server/pagination.ts` and mark pages after the first `noindex`.
 - Never delete a public URL: add `old → new` to `src/server/redirects.ts`.
 
 ## JavaScript

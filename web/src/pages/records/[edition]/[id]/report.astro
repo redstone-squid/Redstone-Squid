@@ -1,11 +1,11 @@
 ---
+import { buildReportRoute } from "@/navigation/builds";
 import { ApiError } from "@/api-client/api-error";
 import { errorMessage } from "@/api-client/mutation";
 import HumanCheck from "@/features/catalogue/HumanCheck.svelte";
 import { buildName, recordDestination } from "@/features/catalogue/presentation";
 import { catalogueReportSubmitRecord, recordsGet } from "@/generated/sdk.gen";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
-import { localizePath } from "@/locales/locale";
 import * as m from "@/locales/messages.gen";
 import { load } from "@/server/api";
 import { requireSession, signInHref, writeHeaders } from "@/server/session";
@@ -97,7 +97,7 @@ const back = recordDestination(record).href();
             <Layout pattern="stack" gap="xs">
               <Text>{m.recordReportHolderHint()}</Text>
               {record.holder_builds.map((build) => (
-                <Link href={localizePath(`/builds/${build.id}/report`)}>
+                <Link href={buildReportRoute({ id: build.id }).href()}>
                   {m.recordReportHolder({ build: buildName(build) })}
                 </Link>
               ))}

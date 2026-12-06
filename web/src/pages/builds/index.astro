@@ -49,7 +49,7 @@ if (pastEnd) Astro.response.status = 404;
 
 <CatalogueLayout
   title={m.buildsTitle()}
-  canonicalPath="/builds"
+  canonicalPath={buildsRoute.path}
   noindex={address.offset > 0 || filled.size > 0}
 >
   <BuildsPage

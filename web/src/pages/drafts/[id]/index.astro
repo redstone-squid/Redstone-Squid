@@ -1,4 +1,5 @@
 ---
+import { buildRoute, draftRecordsRoute } from "@/navigation/builds";
 import SubmissionRecords from "@/features/catalogue/SubmissionRecords.svelte";
 import { buildName } from "@/features/catalogue/presentation";
 import DraftEditor from "@/features/submissions/DraftEditor.svelte";
@@ -17,7 +18,6 @@ import {
 import type { DraftPreparationResponse, SubmissionAttemptResponse } from "@/generated/types.gen";
 import { unwrap } from "@/api-client/api-error";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
-import { localizePath } from "@/locales/locale";
 import * as m from "@/locales/messages.gen";
 import { load } from "@/server/api";
 import { requireSession } from "@/server/session";
@@ -36,7 +36,7 @@ if (draft.status === "submitted" || draft.status === "processing") {
   const response = await submissionFinalizationGet({ client, headers, path });
   const outcome = unwrap(response);
   const finished = finalizedPath(outcome);
-  if (finished !== null) return Astro.redirect(localizePath(finished), 303);
+  if (finished !== null) return Astro.redirect(finished, 303);
   if (!("review_vote_id" in outcome)) {
     progress = outcome;
     etag = response.response?.headers.get("ETag") ?? null;
@@ -80,7 +80,7 @@ const [options, build, files, records] = await Promise.all([
 const edit = build
   ? {
       name: buildName(build),
-      href: localizePath(`/builds/${build.id}`),
+      href: buildRoute({ id: build.id }).href(),
       mode: build.viewer?.edit_mode ?? "propose",
     }
   : undefined;
@@ -112,7 +112,7 @@ const statusUrl = `${Astro.locals.config.apiBaseUrl}/v1/submissions/drafts/${enc
         {edit}
         {files}
         generatedTitle={records?.catalogue_name?.inline}
-        recordsUrl={localizePath(`/drafts/${encodeURIComponent(draft.id)}/records`)}
+        recordsUrl={draftRecordsRoute({ id: draft.id }).href()}
       >
         {records && (
           <div slot="records" data-swap="records">

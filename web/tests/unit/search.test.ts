@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/sve
 import { afterEach, expect, it, vi } from "vitest";
 import CommandPalette from "@/features/catalogue/CommandPalette.svelte";
 import SearchPage from "@/features/catalogue/SearchPage.svelte";
-import { readSearchScope } from "@/features/catalogue/search-route";
+import { readSearchState } from "@/features/catalogue/search-route";
 import type { SearchResultPage } from "@/generated/types.gen";
 import * as m from "@/locales/messages.gen";
 import { buildFixtures, recordFixtures } from "@/workbench/fixtures";
@@ -71,8 +71,8 @@ it("changes search scope, keeps the query and drops the old page", () => {
     "href",
     "/search?q=door+NOT+restriction%3A%22Slime%22&scope=builds",
   );
-  expect(readSearchScope(new URLSearchParams("scope=records"))).toBe("records");
-  expect(readSearchScope(new URLSearchParams("scope=anything"))).toBe("all");
+  expect(readSearchState(new URLSearchParams("scope=records")).scope).toBe("records");
+  expect(readSearchState(new URLSearchParams("scope=anything")).scope).toBe("all");
 });
 
 it("distinguishes an untouched search, invalid syntax, and an empty scoped result", async () => {
@@ -103,7 +103,6 @@ function openPalette() {
   const { component } = render(CommandPalette, {
     commands,
     apiBaseUrl: "https://api.test",
-    searchHref: "/search",
   });
   (component as { show: () => void }).show();
   return screen.findByRole("searchbox");

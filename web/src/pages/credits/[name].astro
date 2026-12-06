@@ -1,8 +1,9 @@
 ---
+import { creditedNameRoute, UNATTRIBUTED } from "@/navigation/accounts";
 import { ApiError } from "@/api-client/api-error";
 import { creatorShareDescription } from "@/features/catalogue/presentation";
 import CreditedName from "@/features/catalogue/CreditedName.svelte";
-import { readCreatorView, UNATTRIBUTED } from "@/features/catalogue/creator-route";
+
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import { loadCreditPage } from "@/server/creators";
 
@@ -16,14 +17,13 @@ try {
 } catch {
   throw new ApiError(400);
 }
-const owner = Astro.url.searchParams.get("owner");
+const { owner = null, view = "cards" } = creditedNameRoute.read(Astro.url);
 const unattributed = owner === UNATTRIBUTED;
 const page = await loadCreditPage(Astro, name, {
   owner: unattributed ? null : owner,
   unattributed,
 });
 if (page instanceof Response) return page;
-const view = readCreatorView(Astro.url.searchParams);
 ---
 
 <CatalogueLayout

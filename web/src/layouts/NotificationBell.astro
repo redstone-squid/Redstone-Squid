@@ -2,7 +2,6 @@
 import Bell from "@lucide/svelte/icons/bell";
 import NotificationPanel from "@/features/notifications/NotificationPanel.svelte";
 import { unreadBadge } from "@/features/notifications/presentation";
-import { localizePath } from "@/locales/locale";
 import * as m from "@/locales/messages.gen";
 import Popover from "@/ui/overlays/Popover.svelte";
 
@@ -29,7 +28,7 @@ const unread = session?.counts.unread_notifications ?? 0;
       badge: unreadBadge(unread),
     }}
   >
-    <div data-swap="notification-panel" data-src={localizePath("/notifications/recent")}>
+    <div data-swap="notification-panel">
       <NotificationPanel items={null} {unread} returnTo={requestedPath} />
     </div>
   </Popover>

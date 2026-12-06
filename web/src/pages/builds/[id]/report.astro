@@ -1,4 +1,5 @@
 ---
+import { buildRoute } from "@/navigation/builds";
 import { ApiError } from "@/api-client/api-error";
 import { errorMessage } from "@/api-client/mutation";
 import HumanCheck from "@/features/catalogue/HumanCheck.svelte";
@@ -6,7 +7,6 @@ import { buildName, categoryLabel } from "@/features/catalogue/presentation";
 import { buildsGet, catalogueReportSubmit } from "@/generated/sdk.gen";
 import type { BuildCategory, ReportKind } from "@/generated/types.gen";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
-import { localizePath } from "@/locales/locale";
 import * as m from "@/locales/messages.gen";
 import { load } from "@/server/api";
 import { requireSession, signInHref, writeHeaders } from "@/server/session";
@@ -83,7 +83,7 @@ if (Astro.request.method === "POST") {
 }
 const name = buildName(build);
 const title = m.buildReportTitle({ build: name });
-const buildPath = localizePath(`/builds/${id}`);
+const buildPath = buildRoute({ id });
 ---
 
 <CatalogueLayout {title} noindex>
@@ -94,7 +94,7 @@ const buildPath = localizePath(`/builds/${id}`);
         <Notice tone="success" role="status">
           {m.buildReportSent()}
         </Notice>
-        <Link href={buildPath} variant="standalone">
+        <Link href={buildPath.href()} variant="standalone">
           {m.buildBack()}
         </Link>
       </Layout>
@@ -134,7 +134,7 @@ const buildPath = localizePath(`/builds/${id}`);
             maxlength={2000}
             value={values.note}
           />
-          <Link href={`${buildPath}#versions`}>{m.buildReportVersionsHint()}</Link>
+          <Link href={buildPath.href({ fragment: "versions" })}>{m.buildReportVersionsHint()}</Link>
           {siteKey !== null && (
             <Layout pattern="stack" gap="sm">
               <Text>{m.reportsSignedOut()}</Text>
@@ -149,7 +149,7 @@ const buildPath = localizePath(`/builds/${id}`);
             <Button slot="primary" type="submit" variant="primary">
               {m.buildReportSend()}
             </Button>
-            <Button slot="secondary" href={buildPath}>
+            <Button slot="secondary" href={buildPath.href()}>
               {m.draftCancel()}
             </Button>
           </FormActions>

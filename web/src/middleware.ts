@@ -1,3 +1,4 @@
+import { signInRoute } from "@/navigation/site";
 import { SpanKind, TraceFlags, trace } from "@opentelemetry/api";
 import type { APIContext } from "astro";
 import { defineMiddleware, sequence } from "astro:middleware";
@@ -117,7 +118,7 @@ const catalogueRequest = defineMiddleware(async (context, next) => {
       if (error.status === 401 && context.locals.requiresSession) {
         if (context.locals.session?.user) clearApiSession(context);
         response = context.redirect(
-          `${localizePath("/sign-in", locale)}?redirect_to=${encodeURIComponent(context.locals.requestedPath)}`,
+          signInRoute.href({ query: { redirect_to: context.locals.requestedPath } }, { locale }),
           303,
         );
       } else {

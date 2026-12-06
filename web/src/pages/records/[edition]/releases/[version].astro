@@ -1,5 +1,5 @@
 ---
-import { readEdition, recordDetailRoute, scopeHref } from "@/features/catalogue/records-route";
+import { readEdition, recordDetailRoute, recordsRoute } from "@/features/catalogue/records-route";
 import { ApiError } from "@/api-client/api-error";
 
 // Release standings used to have their own pages. The records list and the record page now
@@ -10,13 +10,13 @@ if (edition === undefined || !Number.isInteger(version) || version < 1 || versio
   throw new ApiError(404);
 const params = Astro.url.searchParams;
 const title = params.get("title");
-const listing = new URL(Astro.url);
-listing.search = new URLSearchParams(
-  [...params].filter(([key]) => ["kind", "criterion", "opening"].includes(key)),
-).toString();
 const location =
   title !== null && /^\d+$/.test(title)
     ? recordDetailRoute(edition, title).href({ query: { version: String(version) } })
-    : scopeHref(listing, edition, String(version));
+    : recordsRoute(edition).from(
+        Astro.url,
+        { keep: ["kind", "criterion", "opening"] },
+        { recordScope: { edition, scope: String(version) } },
+      );
 return Astro.redirect(location, 301);
 ---

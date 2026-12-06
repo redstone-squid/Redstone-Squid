@@ -1,8 +1,8 @@
 <script lang="ts">
+  import { creditedNameRoute, settingRoute, UNATTRIBUTED } from "@/navigation/accounts";
   import UserCheck from "@lucide/svelte/icons/user-check";
   import type { ComponentProps } from "svelte";
   import type { CreditedNameSummary, PublicBuildSummary } from "@/generated/types.gen";
-  import { localizePath } from "@/locales/locale";
   import * as m from "@/locales/messages.gen";
   import Button from "@/ui/actions/Button.svelte";
   import Link from "@/ui/content/Link.svelte";
@@ -18,7 +18,7 @@
   import Section from "@/ui/patterns/Section.svelte";
   import CreatorBuilds from "./CreatorBuilds.svelte";
   import CreatorRecords from "./CreatorRecords.svelte";
-  import { creatorRoute, UNATTRIBUTED, type CreatorView } from "./creator-route";
+  import type { CreatorView } from "./creator-route";
   import { creatorHref } from "./presentation";
 
   /**
@@ -44,7 +44,7 @@
   };
   let { url, summary, builds, owner, view, pagination, signInHref, claiming }: Props = $props();
 
-  const nav = $derived(creatorRoute.at(url));
+  const nav = $derived(creditedNameRoute({ name: summary.name }).at(url));
   const pending = $derived(new Set(summary.viewer?.pending_credit_ids ?? []));
   const claimable = $derived(
     summary.unlinked_credits.filter((credit) => !pending.has(credit.credit_id)),
@@ -69,7 +69,7 @@
 {#snippet actions()}
   {#if claimable.length > 0 && !claiming}
     <Button
-      href={summary.viewer === null ? signInHref : `${nav.update({ claim: "1" })}#claim`}
+      href={summary.viewer === null ? signInHref : nav.update({ claim: "1" }, "claim")}
       variant="primary"
       icon={UserCheck}>{m.creditedNameClaim()}</Button
     >
@@ -79,7 +79,7 @@
 {#snippet notice()}
   <Notice tone="info" role="status" title={m.creditedNamePending()}>
     {m.creditedNamePendingDetail()}
-    <Link href={localizePath("/settings/credits")}>{m.creatorClaims()}</Link>
+    <Link href={settingRoute({ section: "credits" }).href()}>{m.creatorClaims()}</Link>
   </Notice>
 {/snippet}
 
@@ -174,5 +174,12 @@
   {#if summary.stats.records_ever > 0}
     <CreatorRecords stats={summary.stats} />
   {/if}
-  <CreatorBuilds {url} name={summary.name} {builds} {view} {pagination} filters={owners} />
+  <CreatorBuilds
+    viewLinks={{ cards: nav.update({ view: null }), table: nav.update({ view: "table" }) }}
+    name={summary.name}
+    {builds}
+    {view}
+    {pagination}
+    filters={owners}
+  />
 </Layout>

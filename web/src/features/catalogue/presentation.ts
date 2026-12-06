@@ -1,3 +1,5 @@
+import { creditedNameRoute, creatorRoute } from "@/navigation/accounts";
+import { buildRoute } from "@/navigation/builds";
 import type {
   BuildCategory,
   BuildKind,
@@ -20,7 +22,6 @@ import type {
 } from "@/generated/types.gen";
 import { groupBy } from "es-toolkit";
 import { formatList } from "@/locales/format";
-import { localizePath } from "@/locales/locale";
 import { durationText, TICKS_PER_SECOND, timeUnit, type TimeUnit } from "@/locales/durations";
 import type { TimeText } from "@/ui/content/types";
 import * as m from "@/locales/messages.gen";
@@ -83,7 +84,7 @@ export function buildName(build: NamedBuild): string {
   return [title, author].filter(Boolean).join(" · ");
 }
 
-export const buildHref = (id: number): string => localizePath(`/builds/${String(id)}`);
+export const buildHref = (id: number): string => buildRoute({ id }).href();
 
 type RecordLink = { record_id: number; catalogue_name: CatalogueName; edition: Edition };
 type ScopedRecordLink = RecordLink & { release?: { version_id: number } | null };
@@ -170,14 +171,13 @@ export function buildVersions(build: Pick<PublicBuildSummary, "version_ranges" |
 }
 
 /** The builds credited under a name, whoever owns them. */
-export const creditedNameHref = (name: string): string =>
-  localizePath(`/credits/${encodeURIComponent(name)}`);
+export const creditedNameHref = (name: string): string => creditedNameRoute({ name }).href();
 
 /** The owner's page once someone owns the credit, otherwise the credited name's. */
 export const creatorHref = (creator: Pick<PublicBuildCreator, "name" | "account_id">): string =>
   creator.account_id == null
     ? creditedNameHref(creator.name)
-    : localizePath(`/creators/${creator.account_id}`);
+    : creatorRoute({ id: creator.account_id }).href();
 
 /**
  * The preview URL when it is safe to show: HTTPS or same-origin. The API should never send

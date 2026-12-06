@@ -1,8 +1,12 @@
 ---
+import { reviewRoute } from "@/navigation/review";
+import { settingsRoute } from "@/navigation/accounts";
+import { draftsRoute, myBuildsRoute, mySubmissionsRoute } from "@/navigation/builds";
+import { signInRoute, signOutRoute } from "@/navigation/site";
 import CircleUser from "@lucide/svelte/icons/circle-user";
 import LogOut from "@lucide/svelte/icons/log-out";
 import Settings from "@lucide/svelte/icons/settings";
-import { localizePath, unprefixedPath } from "@/locales/locale";
+import { unprefixedPath } from "@/locales/locale";
 import * as m from "@/locales/messages.gen";
 import Button from "@/ui/actions/Button.svelte";
 import Menu from "@/ui/overlays/Menu.svelte";
@@ -14,14 +18,14 @@ import Menu from "@/ui/overlays/Menu.svelte";
  */
 const { session, requestedPath } = Astro.locals;
 const user = session?.user ?? null;
-const back = encodeURIComponent(requestedPath);
+const back = requestedPath;
 // Queues `review_queue` doesn't count; the page shows each one its viewer can read.
 const REVIEW_PERMISSIONS = ["build.submission.edit", "catalogue.report.list", "account.claim.list"];
-const inFlow = unprefixedPath(Astro.url.pathname) === "/sign-in";
+const inFlow = unprefixedPath(Astro.url.pathname) === signInRoute.path;
 ---
 
 {inFlow ? null : user === null ? (
-  <Button variant="quiet" size="compact" href={`${localizePath("/sign-in")}?redirect_to=${back}`}>
+  <Button variant="quiet" size="compact" href={signInRoute.href({ query: { redirect_to: back } })}>
     {m.navSignIn()}
   </Button>
 ) : (
@@ -35,17 +39,17 @@ const inFlow = unprefixedPath(Astro.url.pathname) === "/sign-in";
       size: "compact",
     }}
     items={[
-      { label: m.accountDrafts(), href: localizePath("/drafts") },
-      { label: m.accountBuilds(), href: localizePath("/me/builds") },
-      { label: m.accountSubmissions(), href: localizePath("/me/submissions") },
+      { label: m.accountDrafts(), href: draftsRoute.href() },
+      { label: m.accountBuilds(), href: myBuildsRoute.href() },
+      { label: m.accountSubmissions(), href: mySubmissionsRoute.href() },
       ...(session?.counts.review_queue != null ||
       REVIEW_PERMISSIONS.some((name) => session?.permissions.includes(name))
-        ? [{ label: m.submissionReviewQueue(), href: localizePath("/review") }]
+        ? [{ label: m.submissionReviewQueue(), href: reviewRoute.href() }]
         : []),
-      { label: m.navSettings(), href: localizePath("/settings"), icon: Settings },
+      { label: m.navSettings(), href: settingsRoute.href(), icon: Settings },
       {
         label: m.navSignOut(),
-        action: `${localizePath("/sign-out")}?return=${back}`,
+        action: signOutRoute.href({ query: { return: back } }),
         icon: LogOut,
       },
     ]}

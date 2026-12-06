@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { creatorRoute, settingRoute } from "@/navigation/accounts";
   import Bell from "@lucide/svelte/icons/bell";
   import Blocks from "@lucide/svelte/icons/blocks";
   import History from "@lucide/svelte/icons/history";
@@ -13,7 +14,6 @@
     PublicAccountDetail,
     PublicBuildSummary,
   } from "@/generated/types.gen";
-  import { localizePath } from "@/locales/locale";
   import * as m from "@/locales/messages.gen";
   import Button from "@/ui/actions/Button.svelte";
   import SeriesChart from "@/ui/chart/SeriesChart.svelte";
@@ -33,7 +33,7 @@
   import SplitLayout from "@/ui/patterns/SplitLayout.svelte";
   import CreatorBuilds from "./CreatorBuilds.svelte";
   import CreatorRecords from "./CreatorRecords.svelte";
-  import { creatorRoute, type CreatorView } from "./creator-route";
+  import type { CreatorView } from "./creator-route";
   import { creatorHref, creditedNameHref } from "./presentation";
 
   /**
@@ -57,7 +57,7 @@
   };
   let { url, profile, stats, builds, view, pagination, signInHref, moderation }: Props = $props();
 
-  const nav = $derived(creatorRoute.at(url));
+  const nav = $derived(creatorRoute({ id: profile.id }).at(url));
   const name = $derived(profile.display_name ?? profile.aliases?.[0]?.name ?? m.creatorUnnamed());
   const viewer = $derived(profile.viewer ?? null);
   const aliases = $derived((profile.aliases ?? []).filter((alias) => alias.name !== name));
@@ -76,7 +76,7 @@
     Math.max((stats?.records_ever ?? 0) - (stats?.records_held.length ?? 0), 0),
   );
   // The chart summarizes every build, so later pages leave it out.
-  const firstPage = $derived(Number(url.searchParams.get("page") ?? "1") <= 1);
+  const firstPage = $derived((creatorRoute.read(url).page ?? 1) <= 1);
   const years = $derived((stats?.builds_by_year ?? []).toSorted((a, b) => a.year - b.year));
 
   // Every year from the first to the last, so a quiet year shows as a gap instead of vanishing.
@@ -124,7 +124,7 @@
 
 {#snippet actions()}
   {#if viewer?.is_self === true}
-    <Button href={localizePath("/settings/profile")} variant="primary" icon={Pencil}
+    <Button href={settingRoute({ section: "profile" }).href()} variant="primary" icon={Pencil}
       >{m.creatorEditProfile()}</Button
     >
   {:else if !profile.hidden}
@@ -315,7 +315,7 @@
       <Layout pattern="stack" gap="xl">
         <CreatorRecords {stats} />
         <CreatorBuilds
-          {url}
+          viewLinks={{ cards: nav.update({ view: null }), table: nav.update({ view: "table" }) }}
           {name}
           {builds}
           {view}

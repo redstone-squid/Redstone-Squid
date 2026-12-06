@@ -1,3 +1,4 @@
+import { signOutRoute } from "@/navigation/site";
 import type { APIRoute } from "astro";
 import { returnPath, signOut } from "@/server/session";
 
@@ -7,5 +8,5 @@ import { returnPath, signOut } from "@/server/session";
  */
 export const POST: APIRoute = async (context) => {
   await signOut(context);
-  return context.redirect(returnPath(context.url.searchParams.get("return")), 303);
+  return context.redirect(returnPath(signOutRoute.read(context.url).return), 303);
 };

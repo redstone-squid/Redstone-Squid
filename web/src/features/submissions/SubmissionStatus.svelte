@@ -1,6 +1,6 @@
 <script lang="ts">
+  import { buildRoute } from "@/navigation/builds";
   import type { SubmissionDetail } from "@/generated/types.gen";
-  import { localizePath } from "@/locales/locale";
   import * as m from "@/locales/messages.gen";
   import Button from "@/ui/actions/Button.svelte";
   import Text from "@/ui/content/Text.svelte";
@@ -17,7 +17,7 @@
 </script>
 
 {#snippet published()}
-  <Button size="sm" href={localizePath(`/builds/${String(row.build_id)}`)}>
+  <Button size="sm" href={buildRoute({ id: row.build_id }).href()}>
     {m.submissionViewPublic()}
   </Button>
 {/snippet}

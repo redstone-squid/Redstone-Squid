@@ -1,6 +1,7 @@
 <script lang="ts">
+  import { signInRoute } from "@/navigation/site";
+  import { buildRoute } from "@/navigation/builds";
   import type { BuildDetail, CompatibilityRun, VersionResults } from "@/generated/types.gen";
-  import { localizePath } from "@/locales/locale";
   import * as m from "@/locales/messages.gen";
   import Button from "@/ui/actions/Button.svelte";
   import Link from "@/ui/content/Link.svelte";
@@ -39,7 +40,7 @@
   let { build, results, form }: Props = $props();
   const runs = $derived(build.compatibility_evidence ?? []);
   const pending = $derived(results?.pending ?? []);
-  const path = $derived(localizePath(`/builds/${build.id}`));
+  const path = $derived(buildRoute({ id: build.id }).href({ fragment: "versions" }));
 
   type Status = "works" | "assumed" | "fails";
   const statuses = {
@@ -108,7 +109,7 @@
             {#snippet trailing()}<Badge tone="warning">{m.buildVersionsStatusPending()}</Badge
               >{/snippet}
             {#if results?.can_decide && form}
-              <form method="post" action={`${path}#versions`}>
+              <form method="post" action={path}>
                 <input type="hidden" name="intent" value="decide" />
                 <input type="hidden" name="version" value={result.version} />
                 <Layout pattern="cluster" gap="xs">
@@ -136,7 +137,7 @@
     {/if}
     {#if form?.signedIn}
       <Disclosure summary={m.buildVersionsAdd()} open={Boolean(form.failure)}>
-        <form method="post" action={`${path}#versions`}>
+        <form method="post" action={path}>
           <input type="hidden" name="intent" value="add" />
           <Layout pattern="stack" gap="md">
             <TextField
@@ -168,10 +169,7 @@
         </form>
       </Disclosure>
     {:else if form}
-      <Link
-        href={`${localizePath("/sign-in")}?redirect_to=${encodeURIComponent(`${path}#versions`)}`}
-        variant="standalone"
-      >
+      <Link href={signInRoute.href({ query: { redirect_to: path } })} variant="standalone">
         {m.buildVersionsSignIn()}
       </Link>
     {/if}
