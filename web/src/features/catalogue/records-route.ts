@@ -85,7 +85,7 @@ export const BUILD_KINDS = [
 
 /** Records tabs in order: every kind together, then each kind. Doors are the default. */
 export const RECORD_KINDS = ["all", ...BUILD_KINDS] as const;
-export type RecordsKind = (typeof RECORD_KINDS)[number];
+type RecordsKind = (typeof RECORD_KINDS)[number];
 
 /** Criteria in column order: the headline measurements first, compound ones last. */
 export const CRITERION_COLUMNS = [
