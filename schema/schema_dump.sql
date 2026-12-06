@@ -6727,7 +6727,7 @@ CREATE TABLE public.submission_drafts (
     origin text NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    expires_at timestamp with time zone NOT NULL,
+    expires_at timestamp with time zone,
     source_installation_id uuid,
     preparation_issues jsonb DEFAULT '[]'::jsonb NOT NULL,
     preparation_retry_at timestamp with time zone,
@@ -6757,6 +6757,13 @@ CREATE TABLE public.submission_drafts (
 --
 
 COMMENT ON TABLE public.submission_drafts IS 'The compact current state of an account-owned submission draft.';
+
+
+--
+-- Name: COLUMN submission_drafts.expires_at; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.submission_drafts.expires_at IS 'When an unsubmitted draft expires; null for ingested drafts, which wait for staff indefinitely.';
 
 
 --
