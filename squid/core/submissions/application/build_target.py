@@ -269,6 +269,7 @@ def _to_build(
                 *(("miscellaneous_restrictions", name) for name in submission.tags.restriction_proposals),
             ],
             patterns=submission.tags.pattern_proposals,
+            showcase=submission.tags.showcase_proposals,
         ),
     )
     return Build.from_spec(
@@ -375,6 +376,7 @@ def preview_build(
         unresolved=UnresolvedTags().add(
             restrictions=[("miscellaneous_restrictions", name) for name in keys("restriction_proposals")],
             patterns=keys("pattern_proposals"),
+            showcase=keys("showcase_tag_proposals"),
         ),
     )
     spec = tags.apply(spec)

@@ -71,6 +71,7 @@ def normalize_submission(
             ),
             pattern_keys=_string_tuple(answers, "patterns"),
             pattern_proposals=_string_tuple(answers, "pattern_proposals"),
+            showcase_proposals=_string_tuple(answers, "showcase_tag_proposals"),
         ),
         schematic_policy=policy,
         ai_generated=ai_generated,

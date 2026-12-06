@@ -59916,6 +59916,13 @@
             },
             "type": "array",
             "default": []
+          },
+          "showcase": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "default": []
           }
         },
         "type": "object",

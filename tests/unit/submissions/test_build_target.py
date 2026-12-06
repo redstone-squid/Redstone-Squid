@@ -223,7 +223,9 @@ async def test_general_patterns_survive_prefill_durable_payload_and_build(catego
     )
     assert projected.unresolved == ()
     answers = manifest.apply_defaults(
-        category.value, projected.answers | {"version_compatibility": "Java 26.1.2"}, origin=SubmissionOrigin.DISCORD
+        category.value,
+        projected.answers | {"version_compatibility": "Java 26.1.2", "showcase_tag_proposals": ["Tiny"]},
+        origin=SubmissionOrigin.DISCORD,
     )
     snapshot = DraftSnapshot(DRAFT_ID, 1, manifest.schema_id, manifest.revision, category.value, answers=answers)
     normalized = normalize_submission(
@@ -248,11 +250,17 @@ async def test_general_patterns_survive_prefill_durable_payload_and_build(catego
     assert preview is not None
     assert preview.patterns == build.patterns
     assert preview.extra_info.get("unknown_patterns") == ["Spiral Staircase"]
+    # A proposed showcase tag reaches the build unresolved, like a proposed pattern.
+    assert build.extra_info.get("unknown_showcase_tags") == ["Tiny"]
+    assert preview.extra_info.get("unknown_showcase_tags") == ["Tiny"]
 
 
 @pytest.mark.parametrize("category", list(SubmissionCategory))
 def test_payload_carries_the_spec_and_round_trips(category: SubmissionCategory) -> None:
-    submission = replace(_submission(category), tags=SubmissionTags(pattern_proposals=("Spiral Staircase",)))
+    submission = replace(
+        _submission(category),
+        tags=SubmissionTags(pattern_proposals=("Spiral Staircase",), showcase_proposals=("Tiny",)),
+    )
     payload = encode_submission(submission)
     assert payload["payload_schema"] == 2
     assert payload["spec"] == submission.spec.to_json()

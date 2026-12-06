@@ -315,6 +315,20 @@ def _build_form_manifest(revision: int, *, purpose: FormPurpose) -> FormManifest
                 if revision >= 9
                 else FieldConstraints(max_length=64, max_items=40),
                 required_capability="showcase_tag_values" if revision >= 9 else None,
+                proposals_field="showcase_tag_proposals" if grouped else None,
+            ),
+            *(
+                (
+                    _proposal_field(
+                        "showcase_tag_proposals",
+                        tr(t"submissions-propose-showcase-tags = Other tags"),
+                        localize,
+                        max_items=5,
+                        helped=True,
+                    ),
+                )
+                if grouped
+                else ()
             ),
         ),
     )

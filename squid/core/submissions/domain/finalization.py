@@ -129,6 +129,7 @@ class SubmissionTags:
     restriction_proposal_fields: tuple[tuple[RestrictionField, str], ...] = ()
     pattern_keys: tuple[str, ...] = ()
     pattern_proposals: tuple[str, ...] = ()
+    showcase_proposals: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         _require_stable_keys(self.restriction_keys, "restriction")

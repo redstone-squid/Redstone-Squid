@@ -42,6 +42,8 @@ class _TagsPayload(_StrictPayloadModel):
     restriction_proposal_fields: list[_RestrictionProposalPayload]
     pattern_keys: list[str]
     pattern_proposals: list[str]
+    # Payloads queued before form revision 16 have no showcase proposals.
+    showcase_proposals: list[str] = []
 
     def to_domain(self) -> SubmissionTags:
         return SubmissionTags(
@@ -51,6 +53,7 @@ class _TagsPayload(_StrictPayloadModel):
             restriction_proposal_fields=tuple((value.field, value.name) for value in self.restriction_proposal_fields),
             pattern_keys=tuple(self.pattern_keys),
             pattern_proposals=tuple(self.pattern_proposals),
+            showcase_proposals=tuple(self.showcase_proposals),
         )
 
 
@@ -173,6 +176,7 @@ def _submission_document(submission: NormalizedSubmission) -> dict[str, object]:
             ],
             "pattern_keys": list(submission.tags.pattern_keys),
             "pattern_proposals": list(submission.tags.pattern_proposals),
+            "showcase_proposals": list(submission.tags.showcase_proposals),
         },
         "schematic_policy": {
             "visibility": submission.schematic_policy.visibility.value,

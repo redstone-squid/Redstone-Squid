@@ -10,6 +10,7 @@ def test_round_trip_preserves_storage_shape_and_unrelated_keys() -> None:
     info: Info = {
         "unknown_restrictions": {"component_restrictions": ["No slime"], "miscellaneous_restrictions": ["1.5 s"]},
         "unknown_patterns": ["Spiral"],
+        "unknown_showcase_tags": ["Tiny"],
         "inference_review_notes": ["Check the timing"],
     }
     original = dict(info)
@@ -38,6 +39,12 @@ def test_retain_keeps_names_still_unknown_by_normalized_form() -> None:
     kept = names.retain(restrictions=frozenset({"no slime"}), patterns=frozenset({"spiral"}))
 
     assert kept == UnresolvedTags(restrictions=(("component_restrictions", "No Slime"),), patterns=("Spiral",))
+
+
+def test_retain_keeps_showcase_names_which_restriction_resolution_never_sees() -> None:
+    names = UnresolvedTags(showcase=("Tiny",))
+
+    assert names.retain(restrictions=frozenset(), patterns=frozenset()) == names
 
 
 def test_writing_nothing_removes_both_keys() -> None:

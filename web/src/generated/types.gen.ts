@@ -5314,6 +5314,7 @@ export type UnresolvedTags = {
         string
     ]>;
     patterns?: Array<string>;
+    showcase?: Array<string>;
 };
 
 /**

@@ -47,7 +47,7 @@ def normalize_tag_name(value: str) -> str:
 
 @dataclass(frozen=True, slots=True)
 class UnresolvedTags:
-    """A build's unresolved restriction and pattern names, in the order they were first seen.
+    """A build's unresolved restriction, pattern and showcase tag names, in the order first seen.
 
     Names are unique by `normalize_tag_name`: adding "Hidden  Wiring" to a set holding "hidden
     wiring" keeps the existing spelling. A restriction name belongs to one field; the first field
@@ -56,6 +56,8 @@ class UnresolvedTags:
 
     restrictions: tuple[tuple[RestrictionField, str], ...] = ()
     patterns: tuple[str, ...] = ()
+    showcase: tuple[str, ...] = ()
+    """Showcase tags a submitter proposed, which wait for staff to approve a tag of that name."""
 
     @classmethod
     def read(cls, info: Info) -> Self:
@@ -75,7 +77,11 @@ class UnresolvedTags:
         restrictions: list[tuple[RestrictionField, str]] = []
         for field_name, names in cast(dict[RestrictionField, object], stored_restrictions).items():
             restrictions.extend((field_name, name) for name in _strings(names, "unknown_restrictions"))
-        return cls().add(restrictions=restrictions, patterns=_strings(stored_patterns, "unknown_patterns"))
+        return cls().add(
+            restrictions=restrictions,
+            patterns=_strings(stored_patterns, "unknown_patterns"),
+            showcase=_strings(info.get("unknown_showcase_tags", []), "unknown_showcase_tags"),
+        )
 
     def write(self, info: Info) -> None:
         """Store these names in `info`, removing each key that would be empty."""
@@ -91,24 +97,34 @@ class UnresolvedTags:
             info["unknown_patterns"] = list(self.patterns)
         else:
             info.pop("unknown_patterns", None)
+        if self.showcase:
+            info["unknown_showcase_tags"] = list(self.showcase)
+        else:
+            info.pop("unknown_showcase_tags", None)
 
     def add(
         self,
         *,
         restrictions: Iterable[tuple[RestrictionField, str]] = (),
         patterns: Iterable[str] = (),
+        showcase: Iterable[str] = (),
     ) -> Self:
         """Return these names followed by any new ones; names already present keep their place."""
         return type(self)(
             restrictions=tuple(_unique([*self.restrictions, *restrictions], key=lambda item: item[1])),
             patterns=tuple(_unique([*self.patterns, *patterns], key=lambda name: name)),
+            showcase=tuple(_unique([*self.showcase, *showcase], key=lambda name: name)),
         )
 
     def retain(self, *, restrictions: frozenset[str], patterns: frozenset[str]) -> Self:
-        """Keep only the names whose normalized form appears in the given sets."""
+        """Keep only the restriction and pattern names whose normalized form appears in the given sets.
+
+        Showcase names are kept: restriction and pattern resolution does not look at them.
+        """
         return type(self)(
             restrictions=tuple(item for item in self.restrictions if normalize_tag_name(item[1]) in restrictions),
             patterns=tuple(name for name in self.patterns if normalize_tag_name(name) in patterns),
+            showcase=self.showcase,
         )
 
     def restriction_names(self, field_name: RestrictionField | None = None) -> tuple[str, ...]:

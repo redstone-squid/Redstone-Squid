@@ -22,6 +22,8 @@
     labels: ComponentProps<typeof Combobox>["labels"];
     value: FieldValue;
     onedit: (tags: ShowcaseTag[], when: "idle" | "now") => void;
+    /** Names typed that are not in `options`, which staff review as new tags. */
+    proposals?: { names: string[]; onchange: (names: string[]) => void };
   };
   let {
     label,
@@ -33,6 +35,7 @@
     labels,
     value,
     onedit,
+    proposals,
   }: Props = $props();
 
   let tags = $state(readTags(value));
@@ -43,8 +46,12 @@
   const invalid = $state<Record<string, boolean>>({});
 
   function choose(keys: string[]): void {
-    tags = keys.map((key) => tags.find((tag) => tag.key === key) ?? { key });
+    const known = new Set(options.map((option) => option.value));
+    tags = keys
+      .filter((key) => known.has(key))
+      .map((key) => tags.find((tag) => tag.key === key) ?? { key });
     onedit(tags, "now");
+    proposals?.onchange(keys.filter((key) => !known.has(key)));
   }
 
   function setValue(key: string, raw: string | boolean): void {
@@ -73,10 +80,17 @@
     {error}
     name="showcase_tags"
     multiple
-    options={options.map(({ value, label }) => ({ value, label }))}
+    options={[
+      ...options.map(({ value, label }) => ({ value, label })),
+      ...(proposals?.names ?? []).map((name) => ({
+        value: name,
+        label: m.draftProposed({ name }),
+      })),
+    ]}
     {disabled}
     {labels}
-    value={tags.map((tag) => tag.key)}
+    allowCreate={proposals !== undefined}
+    value={[...tags.map((tag) => tag.key), ...(proposals?.names ?? [])]}
     onchange={(keys) => choose(Array.isArray(keys) ? keys : [keys])}
   />
   {#each valued as tag (tag.key)}

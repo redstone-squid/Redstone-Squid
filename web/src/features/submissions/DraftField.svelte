@@ -251,6 +251,7 @@
     labels={comboboxLabels}
     {value}
     onedit={(next, when) => commit(next, when)}
+    {proposals}
   />
 {:else if field.value_kind === "string_list" || (field.constraints.max_length ?? 0) > 200}
   <TextareaField

@@ -123,7 +123,7 @@ def test_names_without_a_catalogue_entry_are_kept_aside_as_unresolved() -> None:
     assert _changes(_door(), {"restrictions": ["flush"]}) == {
         "wiring_placement_restrictions": [],
         "miscellaneous_restrictions": ["Flush"],
-        "unresolved": {"restrictions": [["miscellaneous_restrictions", "Hand-wired"]], "patterns": []},
+        "unresolved": {"restrictions": [["miscellaneous_restrictions", "Hand-wired"]], "patterns": [], "showcase": []},
     }
 
 
@@ -131,7 +131,7 @@ def test_removing_an_unmatched_name_is_a_change() -> None:
     changes = _changes(_door(), unresolved=UnresolvedTags())
 
     assert changes["miscellaneous_restrictions"] == ["Seamless"]
-    assert changes["unresolved"] == {"restrictions": [], "patterns": []}
+    assert changes["unresolved"] == {"restrictions": [], "patterns": [], "showcase": []}
     assert "patterns" not in changes
 
 

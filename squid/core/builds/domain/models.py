@@ -100,6 +100,7 @@ class Info(TypedDict, total=False):
     Facts the bot understands belong in columns, not here.
     """
 
+    unknown_showcase_tags: list[str]
     unknown_patterns: list[str]
     unknown_restrictions: UnknownRestrictions
     schematic_duplicates: list[SchematicDuplicateInfo]
