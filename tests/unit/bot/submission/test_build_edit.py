@@ -470,7 +470,7 @@ async def test_edition_change_keeps_conflicting_tags_available_for_removal() -> 
         await workspace.save_values(tx, {"version_compatibility": "Bedrock"})
     assert child._matching_options(field, ["java"]) == (java, bedrock)
     with transaction() as tx:
-        await child._select_value("showcase_tags", Mock(transaction=tx, values=()), visible=("java", "bedrock"))
+        await child._select_value("showcase_tags", Mock(transaction=tx, selected=()), visible=("java", "bedrock"))
     assert workspace.answers["showcase_tags"] == []
     assert child._matching_options(field) == (bedrock,)
 

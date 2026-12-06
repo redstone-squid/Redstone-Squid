@@ -33,8 +33,8 @@ from squid.core.pagination import FIRST_PAGE, Page, PageSelector
 from squid.core.suggestions.domain import Suggestion
 from squid.core.tags.domain import TagValueType
 from squid_reactivity import transaction
-from squid_ui.authoring.adaptations import Truncated
-from squid_ui.ext.discord import primitives
+from squid_ui.ext.discord import scene
+from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.ext.discord.testing import stage
 from squid_ui.selectors import query, select
 from squid_ui.testing import RecordingResponder, choose, labels, press, render_index, render_tree, submit
@@ -354,12 +354,10 @@ async def test_inbox_selection_shows_build_context_and_routed_action() -> None:
     await choose(screen.inbox, "inbox", "3")
 
     details = screen.inbox._selected_details()
-    assert len(details) == 1
-    truncated = details[0]
-    assert isinstance(truncated, Truncated)
-    section = truncated.node
-    assert isinstance(section, primitives.Section)
-    assert isinstance(section.accessory, primitives.RoutedButton)
+    result = sl.planning.plan(cast(sl.DocumentLike[ComponentsV2Target], details), target=sd.DISCORD_V2_DPY27)
+    (section,) = result.scene.expect_body(scene.ComponentsV2).children
+    assert isinstance(section, scene.Section)
+    assert isinstance(section.accessory, scene.RoutedButton)
     assert "/builds/9" in section.accessory.route_id
     assert "Open build" in labels(render_tree(screen.inbox))
 

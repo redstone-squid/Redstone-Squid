@@ -254,7 +254,7 @@ class _SearchResults(sd.Screen[Suggestion]):
             ),
         )
 
-    async def _pick(self, event: sl.ChoiceEvent) -> None:
+    async def _pick(self, event: sd.ChoiceEvent) -> None:
         self.complete(event, self.matches[int(event.selected[0])])
 
     async def _cancel(self, event: sd.PressEvent) -> None:

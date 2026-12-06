@@ -75,6 +75,9 @@ class InputPreparation:
             case sem.Choices(rows=rows) if rows:
                 self.combinations = max(self.combinations, len(node.choices))
                 return node
+            case sem.Lines():
+                self.combinations = max(self.combinations, len(node.children))
+                return node
             case sem.Items():
                 return replace(
                     node,
@@ -103,6 +106,7 @@ class InputPreparation:
             case (
                 sem.Heading()
                 | sem.Note()
+                | sem.Divider()
                 | sem.Code()
                 | sem.Quote()
                 | sem.Status()
