@@ -1,6 +1,6 @@
 # One typed representation of a build's editable fields
 
-Phases 1 to 3 are done.
+Done.
 
 ## Problem
 
@@ -101,10 +101,9 @@ the binding; its stored payload (schema 2) holds the spec as JSON.
 3. **Form.** Done. The engine, manifest and binding are in `builds/form`, and builds imports
    submissions only in its repository, to join submission receipts. Finalization payloads,
    their immutable inputs and submission receipts were migrated to carry the spec.
-4. **Cleanup.** Move the `StagedMedia`, `StagedTags` and `StagedCredits` mixins onto the model,
-   whose local imports of `builds.models` remain from when `BuildInput` shared them. Drop
-   the submission copies of `DoorOrientation` and `ExtenderOrientation`. Shorten
-   `docs/new-build-attribute.md`.
+4. **Cleanup.** Done. The link, restriction and credit helpers left from `BuildInput` live on
+   `Build`, the submission copies of the orientation enums are gone, and
+   `docs/new-build-attribute.md` names only the spec, the model and the binding.
 
 Door timings move to the `*_timing_variants` tables as part of the records-ownership work.
 `DoorSpec` and `ExtenderSpec` keep their timing fields until then.

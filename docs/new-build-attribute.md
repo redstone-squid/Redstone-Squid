@@ -10,10 +10,9 @@
    Stored specs and pending edits are JSON, so a renamed or reshaped field needs a data migration.
 3. If the form asks for it, add the field to the manifest in `squid/core/builds/form/manifest.py` (a new
    submission revision) and pair it with the spec field in `squid/core/builds/form/binding.py`; editing,
-   prefill and the draft preview read answers through that binding. A submitted value also passes through
-   `normalize_submission` and `SubmissionBuildPreparation`. Expose it in Discord controls, rendering, or the
-   API's read schemas. Review explicit search projections,
-   public summaries, embeddings, and record calculations if they use the field.
+   prefill, submission and the draft preview read answers through that binding. Expose it in Discord controls,
+   rendering, or the API's read schemas. Review search projections, public summaries, embeddings, and
+   record calculations if they use the field.
 4. Extend the relevant behavior tests. `tests/integration/builds/test_build_round_trip.py` checks persistence
    across insertion and update; also cover omission versus clearing and retained payload compatibility where
    applicable. Run focused tests with `--no-cov`, `just typecheck`, and `git diff --check`.
