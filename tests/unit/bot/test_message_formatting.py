@@ -85,9 +85,8 @@ def test_build_review_instructions_keep_custom_emoji_and_authored_markdown() -> 
 
     rendered = text_displays(render_build_review(sd.v2.panel(sd.v2.text("Build")), snapshot, None))
 
-    assert "### Vote in progress" in rendered
-    assert "<:yes:123> to **accept**" in rendered
-    assert "<a:no:456> to **deny**" in rendered
+    assert "### Review vote" in rendered
+    assert "React with <:yes:123> to accept or <a:no:456> to deny." in rendered
 
 
 def test_poll_tallies_keep_custom_emoji_and_literal_option_labels() -> None:
@@ -105,3 +104,12 @@ def test_poll_tallies_keep_custom_emoji_and_literal_option_labels() -> None:
 
     assert r"<:yes:123> \*\*One\*\*" in rendered
     assert "<a:no:456> Two" in rendered
+
+
+def test_threshold_votes_lead_with_the_net_score_they_close_on() -> None:
+    snapshot = build_snapshot(votes={1: 1, 2: 1, 3: -1})
+
+    rendered = text_displays(render_build_review(sd.v2.panel(sd.v2.text("Build")), snapshot, None))
+
+    assert "**Score +1** · passes at +3" in rendered
+    assert "2 accept, 1 deny" in rendered

@@ -1,3 +1,4 @@
+from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from math import inf, nan
 from typing import Any, cast, override
@@ -7,7 +8,7 @@ import pytest
 from whenever import Instant
 
 from squid.bot.voting.poll_wizard import format_duration, parse_option_lines, parse_poll_choices, parse_poll_duration
-from squid.bot.voting.rendering import generic_poll_text, render_generic_poll
+from squid.bot.voting.rendering import render_generic_poll
 from squid.core.actors import ActingContext, UserActor
 from squid.core.permissions.domain.catalogue import VOTE_LOG_DELETE_CAST, VOTE_POLL_CLOSE_ANY, VOTE_WEIGHT_STAFF
 from squid.core.voting.application import RoleVoteWeightPolicy, VoteService
@@ -27,6 +28,7 @@ from squid.core.voting.domain import (
     VoteRejection,
     VoteSelection,
     VoteSessionResult,
+    VoteSessionSnapshot,
     VoteStatus,
     VoteVisibility,
     validate_thresholds,
@@ -40,6 +42,13 @@ from tests.support.voting import GENERIC_MENU, build_snapshot, poll_snapshot
 STAFF = frozenset({VOTE_WEIGHT_STAFF.name})
 DELETE_LOG = frozenset({VOTE_LOG_DELETE_CAST.name})
 CLOSE_ANY = frozenset({VOTE_POLL_CLOSE_ANY.name})
+
+
+def poll_text(snapshot: VoteSessionSnapshot, voter_discord_ids: Mapping[Voter, int] = {}) -> str:
+    payload = render_generic_poll(snapshot, voter_discord_ids)
+    return "\n".join(
+        child.content for child in payload.layout.walk_children() if isinstance(child, discord.ui.TextDisplay)
+    )
 
 
 async def test_role_policy_uses_highest_matching_multiplier_and_staff_fallback() -> None:
@@ -107,8 +116,8 @@ def test_hidden_poll_suppresses_live_totals_and_reports_tie_at_close() -> None:
 
     assert not hidden.shows_tallies
     assert closed.shows_tallies
-    assert "votes" not in generic_poll_text(hidden)
-    assert "Tie: One, Two" in generic_poll_text(closed)
+    assert "vote " not in poll_text(hidden)
+    assert "Tie: One, Two" in poll_text(closed)
 
 
 def test_visible_poll_lists_voters_and_keeps_their_reactions() -> None:
@@ -118,7 +127,7 @@ def test_visible_poll_lists_voters_and_keeps_their_reactions() -> None:
     )
 
     assert not visible.is_anonymous
-    assert "<@420>" in generic_poll_text(visible, {Voter.account(42): 420})
+    assert "<@420>" in poll_text(visible, {Voter.account(42): 420})
 
 
 def test_generic_poll_presentation_uses_host_owned_tallies() -> None:
@@ -127,15 +136,9 @@ def test_generic_poll_presentation_uses_host_owned_tallies() -> None:
         selections=(VoteSelection(Voter.account(42), 10, "one", "1儭", 2),),
     )
 
-    presentation = render_generic_poll(snapshot, {Voter.account(42): 420})
-    assert presentation.view is not None
-    text = "\n".join(
-        child.content for child in presentation.view.walk_children() if isinstance(child, discord.ui.TextDisplay)
-    )
-    assert "One — 2 weighted" in text
+    text = poll_text(snapshot, {Voter.account(42): 420})
+    assert "One — **2 weighted** · 1 vote · 100% · <@420>" in text
     assert "??" not in text
-    assert "— 1" in text
-    assert "<@420>" in text
 
 
 def test_closed_poll_presentation_has_readable_outcome() -> None:
@@ -144,10 +147,7 @@ def test_closed_poll_presentation_has_readable_outcome() -> None:
         selections=(VoteSelection(Voter.account(42), 10, "one", "1️⃣", 2),),
     )
 
-    presentation = render_generic_poll(snapshot)
-    text = "\n".join(
-        child.content for child in presentation.layout.walk_children() if isinstance(child, discord.ui.TextDisplay)
-    )
+    text = poll_text(snapshot)
     assert "Poll closed — Winner: One" in text
     assert "??" not in text
 
@@ -157,10 +157,7 @@ def test_closed_poll_shows_scheduled_time_only_after_significant_drift(minutes_l
     snapshot = poll_snapshot(status=VoteStatus.CLOSED)
     assert snapshot.poll is not None
     poll = replace(snapshot.poll, voting_ended_at=snapshot.poll.deadline.add(minutes=minutes_late))
-    payload = render_generic_poll(replace(snapshot, poll=poll))
-    text = "\n".join(
-        child.content for child in payload.layout.walk_children() if isinstance(child, discord.ui.TextDisplay)
-    )
+    text = poll_text(replace(snapshot, poll=poll))
     assert "Closed <t:" in text
     assert ("Scheduled for" in text) == show_scheduled
 
@@ -171,11 +168,7 @@ def test_hidden_poll_presentation_omits_every_tally_value() -> None:
         selections=(VoteSelection(Voter.account(42), 10, "one", "1儭", 2),),
     )
 
-    presentation = render_generic_poll(snapshot)
-    assert presentation.view is not None
-    text = "\n".join(
-        child.content for child in presentation.view.walk_children() if isinstance(child, discord.ui.TextDisplay)
-    )
+    text = poll_text(snapshot)
     assert "weighted" not in text
     assert "%" not in text
 
@@ -191,7 +184,7 @@ def test_anonymous_polls_strip_the_voter_reaction(visibility: VoteVisibility) ->
     )
 
     assert snapshot.is_anonymous
-    assert "<@420>" not in generic_poll_text(snapshot, {Voter.account(42): 420})
+    assert "<@420>" not in poll_text(snapshot, {Voter.account(42): 420})
 
 
 @pytest.mark.parametrize("kind", [VoteKind.BUILD, VoteKind.DELETE_LOG])
@@ -488,3 +481,15 @@ def test_poll_choices_accept_csv_and_lines(value: str, expected: tuple[str, ...]
 def test_poll_choices_reject_empty_fields_and_unclosed_quotes(value: str) -> None:
     with pytest.raises(InvalidVoteConfigurationError):
         parse_poll_choices(value)
+
+
+def test_poll_mentions_weight_only_when_it_changes_a_total() -> None:
+    def ballot(account_id: int, option_id: str, weight: float) -> VoteSelection:
+        return VoteSelection(Voter.account(account_id), 10, option_id, None, weight)
+
+    even = poll_snapshot(selections=(ballot(1, "one", 1), ballot(2, "one", 1), ballot(3, "two", 1)))
+    weighted = poll_snapshot(selections=(ballot(1, "one", 1), ballot(2, "two", 3)))
+
+    assert "One — **2 votes** · 67%" in poll_text(even)
+    assert "weighted" not in poll_text(even)
+    assert "Two — **3 weighted** · 1 vote · 75%" in poll_text(weighted)
