@@ -36,22 +36,6 @@ class SubmissionCategory(StrEnum):
         return BuildCategory(self.value.title())
 
 
-class DoorOrientation(StrEnum):
-    """Direction in which a door exposes its opening."""
-
-    DOOR = "door"
-    SKYDOOR = "skydoor"
-    TRAPDOOR = "trapdoor"
-
-
-class ExtenderOrientation(StrEnum):
-    """Direction in which an extender moves its payload."""
-
-    HORIZONTAL = "horizontal"
-    VERTICAL_UP = "vertical_up"
-    VERTICAL_DOWN = "vertical_down"
-
-
 class SubmissionSchematicVisibility(StrEnum):
     """Submitter-selected visibility for an uploaded schematic."""
 
