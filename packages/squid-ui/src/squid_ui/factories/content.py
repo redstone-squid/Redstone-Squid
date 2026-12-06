@@ -11,6 +11,7 @@ from squid_ui.authoring.semantic import (
     Figure,
     Flexibility,
     Heading,
+    Lines,
     Media,
     MediaDisplay,
     MediaItem,
@@ -60,9 +61,14 @@ def note(content: TextLike, *, importance: Importance = Importance.LOW) -> Note:
     return Note(content, importance)
 
 
-def code(content: str, *, language: str = "") -> Code:
+def code(content: TextLike, *, language: str = "", importance: Importance = Importance.NORMAL) -> Code:
     """Show code or command output with spacing and line breaks preserved."""
-    return Code(content, language)
+    return Code(Text(content), language, importance)
+
+
+def lines(*entries: TextLike | Paragraph, separator: str = "\n") -> Lines:
+    """Show unbulleted entries, allowing page breaks between them."""
+    return Lines(tuple(entry if isinstance(entry, Paragraph) else paragraph(entry) for entry in entries), separator)
 
 
 def quote(content: TextLike, *, attribution: TextLike | None = None) -> Quote:

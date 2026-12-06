@@ -481,8 +481,17 @@ class Quote(Adaptable[RenderTarget]):
 
 @dataclass(frozen=True, slots=True)
 class Code(Adaptable[RenderTarget]):
-    content: str
+    content: TextLike
     language: str = ""
+    importance: Importance = Importance.NORMAL
+
+
+@dataclass(frozen=True, slots=True)
+class Lines(Container[RenderTarget]):
+    """Unbulleted entries that can share a text block."""
+
+    children: tuple[Paragraph, ...]
+    separator: str = "\n"
 
 
 @dataclass(frozen=True, slots=True)
@@ -908,6 +917,7 @@ type SemanticNode[RenderTargetT = RenderTarget, ContextT = object] = (
     | Table
     | Quote
     | Code
+    | Lines
     | Figure
     | Media
     | Toggle[ContextT]
@@ -1166,6 +1176,7 @@ __all__ = [
     "ItemOwnership",
     "Items",
     "LayoutNode",
+    "Lines",
     "Link",
     "List",
     "ListItem",

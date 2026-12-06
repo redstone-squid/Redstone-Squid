@@ -75,11 +75,11 @@ class ClaimReviewComponent(sl.Component[ComponentsV2Target, sd.Request]):
             page, pages = selection.number.require(), region.page_count.require()
             return md_tr(t"claims-view-page-of-in-total = Page {page} of {pages} — {total} in total")
 
-        entries = tuple(_claim_entry(claim) for claim in self._claims)
+        entries = tuple(sl.paragraph(_claim_entry(claim), key=str(claim.id)) for claim in self._claims)
         body: sl.LayoutNode[ComponentsV2Target, sd.Request] = (
-            sd.v2.lines(*entries, join="\n\n").paged(key="claims", footer=page_footer)
+            sl.lines(*entries, separator="\n\n").paged(key="claims", footer=page_footer)
             if entries
-            else sd.v2.text(tr(t"claims-review-empty = No creator credit claims are awaiting review."))
+            else sl.paragraph(tr(t"claims-review-empty = No creator credit claims are awaiting review."))
         )
         choices: sl.LayoutNode[ComponentsV2Target, sd.Request] | None = None
         if self._claims:
@@ -137,7 +137,7 @@ class ClaimReviewComponent(sl.Component[ComponentsV2Target, sd.Request]):
                 )
             )
         panel = sl.section(
-            sd.v2.heading(tr(t"claims-review-heading = Creator credit claims awaiting review")),
+            sl.heading(tr(t"claims-review-heading = Creator credit claims awaiting review")),
             body,
             choices,
             credits,

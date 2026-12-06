@@ -75,6 +75,7 @@ _MINIMAL: dict[type, Callable[[], semantic.AnyLayoutNode]] = {
         key="scores",
     ),
     semantic.Quote: lambda: sl.quote("quoted", attribution="Ada"),
+    semantic.Lines: lambda: sl.lines("first", "second"),
     semantic.Code: lambda: sl.code("x = 1", language="python"),
     semantic.Figure: lambda: sl.figure("https://example.invalid/i.png", caption="caption"),
     semantic.Media: lambda: sl.media("https://example.invalid/i.png", key="media"),

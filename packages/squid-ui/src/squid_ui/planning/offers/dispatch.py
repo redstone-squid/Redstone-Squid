@@ -10,6 +10,7 @@ from squid_ui.authoring.presentations import (
     AtomicNode,
     TextPresentation,
 )
+from squid_ui.content.text import resolve_text
 from squid_ui.native import NativeValue
 from squid_ui.planning.composition import (
     ConstraintViolation,
@@ -36,6 +37,7 @@ from squid_ui.planning.offers.content import (
     _text_presentation_offers,
     _timestamp_offers,
     container_offers,
+    line_offers,
 )
 from squid_ui.planning.offers.interactions import (
     _action_control_offers,
@@ -52,7 +54,13 @@ from squid_ui.planning.offers.interactions import (
     _navigation_offers,
 )
 from squid_ui.planning.offers.policy import OfferPolicy, Offers, OfferScope
-from squid_ui.planning.realizations import DividerRealization, EntityRealization, Realization, SelectRealization
+from squid_ui.planning.realizations import (
+    DividerRealization,
+    EntityRealization,
+    Realization,
+    ReferencedText,
+    SelectRealization,
+)
 from squid_ui.planning.semantic_index import (
     FieldPart,
     ItemBranch,
@@ -160,6 +168,14 @@ def _dispatch[RenderTargetT](
             return _field_offers(scope, value)
         case sem.Divider():
             return (RealizationOffer(occurrence, "divider", DividerRealization()),)
+        case sem.Lines():
+            items = tuple(
+                ReferencedText(ref, resolve_text(entry.content, context.localization).nodes)
+                for ref in occurrence.graph.children.get(occurrence.reference, ())
+                for entry in (occurrence.graph.units[ref].value,)
+                if isinstance(entry, sem.Paragraph)
+            )
+            return line_offers(scope, items, value.separator)
         case sem.Paragraph():
             return _paragraph_offers(scope, value)
         case (

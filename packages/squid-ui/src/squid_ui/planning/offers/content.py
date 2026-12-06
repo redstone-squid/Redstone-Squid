@@ -23,6 +23,7 @@ from squid_ui.planning import controls
 from squid_ui.planning.composition import (
     FragmentContract,
     OccurrenceId,
+    OfferDiscovery,
     Placement,
     RealizationOffer,
     RegionContract,
@@ -574,7 +575,9 @@ def _text_block_offers[RenderTargetT](
     return scope.text_offers(
         RealizationOffer[RenderTargetT, Realization](occurrence, "text", payload, fragments=fragments),
         payload,
-        priority=value.importance if isinstance(value, sem.Heading | sem.Note) else adaptations.Importance.NORMAL,
+        priority=value.importance
+        if isinstance(value, sem.Heading | sem.Note | sem.Code)
+        else adaptations.Importance.NORMAL,
     )
 
 
@@ -596,6 +599,108 @@ def _field_offers[RenderTargetT](scope: OfferScope[RenderTargetT], value: sem.Fi
         for index, content in enumerate((value.value, *value.fallbacks))
         for nodes in (resolve_text(content, context.localization).nodes,)
     )
+
+
+def line_offers[RenderTargetT](
+    scope: OfferScope[RenderTargetT],
+    items: tuple[ReferencedText, ...],
+    separator: str,
+    priority: int = adaptations.Importance.NORMAL,
+) -> Offers[RenderTargetT]:
+    occurrence = scope.occurrence
+    context = scope.context
+    # Spilling outranks cutting.
+    spill = scope.spill
+    keep = None if spill else scope.keep
+
+    def line_payload(lines: tuple[ReferencedText, ...]) -> TextRealization:
+        return TextRealization(
+            tuple(
+                node
+                for index, item in enumerate(lines)
+                for node in (
+                    *((tree.literal(separator),) if index else ()),
+                    *item.nodes,
+                )
+            )
+        )
+
+    payload = line_payload(items)
+    # Inside a pager each entry is a page unit, and a long entry continues on the next page.
+    units: list[ReferencedText] = []
+    for item in items:
+        length = sum(len(tree.plain(node)) for node in item.nodes)
+        if scope.text_capacity is not None and length > scope.text_capacity // 2:
+            size = max(1, min(256, scope.text_capacity // 8))
+            context.work.consume(1 + length // size)
+            units.extend(
+                replace(item, nodes=nodes, continuation=index > 0)
+                for index, nodes in enumerate(text_fragments(item.nodes, size))
+            )
+        else:
+            units.append(item)
+    sequence = TextSequenceRealization(tuple(units), separator=separator)
+    full = RealizationOffer[RenderTargetT, Realization](
+        occurrence,
+        "lines",
+        payload,
+        fragments=FragmentContract(
+            tuple(frozenset({item.reference}) for item in units),
+            tuple(range(1, len(units) + 1)),
+            sequence.fragment,
+            continuations=True,
+        )
+        if units
+        else None,
+        preference_priority=priority,
+    )
+    if keep is not None:
+        discovered = scope.text_offers(full, payload, keep, priority)
+        if isinstance(discovered, OfferDiscovery):
+            return discovered
+        lengths = tuple(sum(len(tree.plain(node)) for node in item.nodes) for item in items)
+        total = sum(lengths) + max(0, len(items) - 1) * len(separator)
+        shortened_lines: list[RealizationOffer[RenderTargetT, Realization]] = []
+        for offer in discovered:
+            operation = offer.payload.shortening if isinstance(offer.payload, TextRealization) else None
+            if operation is None:
+                shortened_lines.append(offer)
+                continue
+            start, end = (0, operation.max_chars) if operation.keep == "head" else (total - operation.max_chars, total)
+            offset = 0
+            line_effects: list[Shortening] = []
+            context.work.consume(len(items))
+            for item, length in zip(items, lengths, strict=True):
+                retained = max(0, min(end, offset + length) - max(start, offset))
+                if retained < length:
+                    line_effects.append(Shortening(item.reference, retained, operation.keep))
+                offset += length + len(separator)
+            shortened_lines.append(replace(offer, effects=occurrence.scope_effects(tuple(line_effects))))
+        return tuple(shortened_lines)
+    if not spill or not items:
+        return (full,)
+    offers = [full]
+    for removed in range(1, len(items) + 1):
+        retained = items[: len(items) - removed]
+        context.work.consume(len(items))
+        content = line_payload(retained).nodes
+        content = (
+            *content,
+            *((tree.literal(separator),) if content else ()),
+            *resolve_text(context.chrome.and_n_more(removed), context.localization).nodes,
+        )
+        offers.append(
+            replace(
+                full,
+                key=f"spill-{removed}",
+                payload=TextRealization(content),
+                effects=occurrence.scope_effects(tuple(Omission(item.reference) for item in items[len(retained) :])),
+                preference=removed,
+                fragments=None,
+            )
+        )
+    offers.append(replace(offers[-1], key="spill-empty", payload=TextRealization(()), preference=len(items) + 1))
+    return tuple(offers)
 
 
 def _paragraph_offers[RenderTargetT](scope: OfferScope[RenderTargetT], value: sem.Paragraph) -> Offers[RenderTargetT]:

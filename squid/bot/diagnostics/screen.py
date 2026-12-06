@@ -307,15 +307,21 @@ class ErrorReportScreen(sd.Screen[int]):
             t"diagnostics-view-no-traceback-was-recorded = No traceback was recorded."
         )
         children: list[sl.LayoutNode[ComponentsV2Target, sd.Request]] = [
-            sd.v2.heading(md_tr(t"diagnostics-view-error = Error {identifier}")),
+            sl.heading(md_tr(t"diagnostics-view-error = Error {identifier}")),
             # Opens at the end because the failing frame is the last one.
-            sd.v2.code(traceback_text).paged(key="traceback", page=-1, footer=_traceback_footer),
+            sl.code(traceback_text).paged(key="traceback", page=-1, footer=_traceback_footer),
         ]
         if report.log_tail:
             # The run-up to the failure: its last lines matter most, so it trims from the
             # front; the attachment carries all of it.
-            children.append(sd.v2.heading(tr(t"diagnostics-view-log-tail = Log tail"), level=3, priority=2))
-            children.append(sd.v2.code("\n".join(report.log_tail), priority=-8).truncate(keep="tail"))
+            children.append(
+                sl.heading(
+                    tr(t"diagnostics-view-log-tail = Log tail"), level=3, importance=sl.adaptations.Importance.NORMAL
+                )
+            )
+            children.append(
+                sl.code("\n".join(report.log_tail), importance=sl.adaptations.Importance.LOW).truncate(keep="tail")
+            )
         children.append(sl.fields(*_summary_fields(report, matches)))
         children.append(sl.download(report_asset(report), label="", key="full-report"))
         return sl.stack(*children)
