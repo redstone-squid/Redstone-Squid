@@ -161,7 +161,7 @@ class InboxNotification(CreatedAtMixin, Revisioned, Base, kw_only=True):
         UniqueConstraint("id", "account_id", name="notifications_id_account_key"),
         Index("notifications_account_inbox_idx", "account_id", "id"),
         Index("notifications_created_idx", "created_at"),
-        # The domain_events prune checks and cascades into notifications by event.
+        # Deleting a domain event cascades into its notifications.
         Index("notifications_event_idx", "event_id"),
     )
 

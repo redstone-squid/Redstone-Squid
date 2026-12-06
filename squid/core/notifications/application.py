@@ -322,8 +322,7 @@ class NotificationService:
     async def cleanup(self, *, context: ActingContext) -> int:
         """Remove expired inbox items and return their count.
 
-        Old source events are also removed when no inbox item or event-delivery
-        record still references them.
+        Source events stay: the event log is history that materialization reads.
         """
         with worker_scope(context):
             retention_days = (

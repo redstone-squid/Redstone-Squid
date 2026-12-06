@@ -20,7 +20,7 @@ from squid.core.builds.domain import BuildStatus, CreditRole
 from squid.core.builds.infrastructure.repository import BuildRepository
 from squid.core.builds.models import Build
 from squid.core.catalogue.domain.titles import CatalogueName, FormattedTitle, StoredTitleTerm
-from squid.core.events.models import DomainEvent, DomainEventDeliveryRecord
+from squid.core.events.models import DomainEvent
 from squid.core.notifications.domain import (
     ALL_INBOX_ITEMS,
     InboxListFilters,
@@ -453,13 +453,6 @@ class PostgresNotificationRepository:
             .cte("removed_notifications")
         )
         removed = await session.scalar(select(func.count()).select_from(removed_rows))
-        await session.execute(
-            delete(DomainEvent).where(
-                DomainEvent.occurred_at < cutoff,
-                ~exists().where(InboxNotification.event_id == DomainEvent.id),
-                ~exists().where(DomainEventDeliveryRecord.event_id == DomainEvent.id),
-            )
-        )
         return int(removed or 0)
 
     # DM claims reserve work; completion and failure apply only to the current claim.

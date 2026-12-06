@@ -61,6 +61,6 @@ localized filter summary. Inbox items carry a payload typed by kind, which names
 inbox entries are authorization-checked on every read and DM claim, so revoking a global-administrator grant removes
 access to already materialized staff alerts. Configured owner IDs remain staff recipients.
 
-Inbox notifications and their source events are retained for 90 days by default. Events with outstanding consumer
-deliveries are never removed by notification retention. `SQUID_NOTIFICATION_PUBLIC_SITE_URL` controls links in DMs,
-and the runtime setting `notification_retention_days` controls the retention window.
+Inbox notifications are retained for 90 days by default; the runtime setting `notification_retention_days` controls
+the window. Their source events are kept, because materialization reads earlier events, for example to notify
+followers only on a build's first confirmation. `SQUID_NOTIFICATION_PUBLIC_SITE_URL` controls links in DMs.

@@ -612,7 +612,7 @@ async def test_durable_staff_audience_discovery_has_constant_query_count(
     assert len(statements) == 1
 
 
-async def test_cleanup_removes_expired_inbox_and_unreferenced_source_event(
+async def test_cleanup_removes_expired_inbox_but_keeps_its_source_event(
     repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork],
     async_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
@@ -627,7 +627,7 @@ async def test_cleanup_removes_expired_inbox_and_unreferenced_source_event(
     async with async_session_factory() as session:
         assert await session.scalar(select(InboxNotification)) is None
         assert await session.scalar(select(NotificationDeliveryRecord)) is None
-        assert await session.scalar(select(DomainEvent)) is None
+        assert await session.scalar(select(DomainEvent)) is not None
 
 
 @pytest.mark.parametrize(("recipient_count", "expected_statements"), [(0, 0), (1, 3), (100, 3)])
