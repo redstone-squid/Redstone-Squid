@@ -285,7 +285,7 @@
           icon: Bell,
           iconOnly: true,
           variant: "quiet",
-          size: "compact",
+          size: "sm",
           badge: m.notificationsBadge({ count: 1 }),
         }}
       >

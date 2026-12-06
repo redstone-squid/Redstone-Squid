@@ -4,7 +4,7 @@
   const buttonStyles = cva(
     [
       "relative inline-flex cursor-pointer items-center justify-center gap-2 rounded-sm border",
-      "font-semibold no-underline transition-[background-color,border-color] duration-fast ease-standard",
+      "no-underline transition-[background-color,border-color] duration-fast ease-standard",
       "active:not-disabled:not-aria-disabled:shadow-pressed",
       // Becoming disabled is instant: a fade reads as a flicker when a move disables a button.
       "disabled:cursor-not-allowed disabled:text-fg-muted disabled:transition-none",
@@ -15,27 +15,28 @@
       variants: {
         variant: {
           primary:
-            "border-accent bg-accent text-on-accent hover:not-disabled:not-aria-disabled:border-accent-hover hover:not-disabled:not-aria-disabled:bg-accent-hover disabled:border-line disabled:bg-surface-muted data-disabled:border-line data-disabled:bg-surface-muted",
+            "border-accent bg-accent font-semibold text-on-accent hover:not-disabled:not-aria-disabled:border-accent-hover hover:not-disabled:not-aria-disabled:bg-accent-hover disabled:border-line disabled:bg-surface-muted data-disabled:border-line data-disabled:bg-surface-muted",
           secondary:
-            "border-line-strong bg-surface text-fg hover:not-disabled:not-aria-disabled:bg-surface-muted disabled:border-line disabled:bg-surface-muted data-disabled:border-line data-disabled:bg-surface-muted",
+            "border-line-strong bg-surface font-medium text-fg hover:not-disabled:not-aria-disabled:bg-surface-muted disabled:border-line disabled:bg-surface-muted data-disabled:border-line data-disabled:bg-surface-muted",
           quiet:
-            "border-transparent bg-transparent text-fg hover:not-disabled:not-aria-disabled:bg-surface-muted",
+            "border-transparent bg-transparent font-medium text-fg hover:not-disabled:not-aria-disabled:bg-surface-muted",
           discord:
-            "border-discord bg-discord text-on-discord hover:not-disabled:not-aria-disabled:border-discord-hover hover:not-disabled:not-aria-disabled:bg-discord-hover",
+            "border-discord bg-discord font-semibold text-on-discord hover:not-disabled:not-aria-disabled:border-discord-hover hover:not-disabled:not-aria-disabled:bg-discord-hover",
           danger:
-            "border-danger bg-danger text-on-danger hover:not-disabled:not-aria-disabled:opacity-90 disabled:border-line disabled:bg-surface-muted data-disabled:border-line data-disabled:bg-surface-muted",
+            "border-danger bg-danger font-semibold text-on-danger hover:not-disabled:not-aria-disabled:opacity-90 disabled:border-line disabled:bg-surface-muted data-disabled:border-line data-disabled:bg-surface-muted",
         },
+        // Sizes below `md` are drawn smaller than a touch target; `hit-area` makes up the rest.
         size: {
           md: "min-h-control px-4 py-2.5 text-sm",
-          compact: "min-h-control min-w-control py-2.5 text-sm",
-          sm: "min-h-control-sm px-3 py-1.5 text-sm",
+          sm: "min-h-control-sm px-3 py-1.5 text-sm pointer-coarse:hit-area",
+          xs: "min-h-7 gap-1.5 px-2 py-0.5 text-sm pointer-coarse:hit-area",
         },
         iconOnly: { true: "aspect-square px-0 py-0", false: "" },
       },
       compoundVariants: [
-        { iconOnly: true, size: ["md", "compact"], class: "w-control" },
-        { iconOnly: false, size: "compact", class: "px-2" },
+        { iconOnly: true, size: "md", class: "w-control" },
         { iconOnly: true, size: "sm", class: "w-control-sm" },
+        { iconOnly: true, size: "xs", class: "w-7" },
       ],
       defaultVariants: { variant: "secondary", size: "md", iconOnly: false },
     },
@@ -54,7 +55,8 @@
 
   /**
    * A command, or with `href` a link styled as one. Use it for navigation that reads as an
-   * action, such as "Submit a build"; use `Link` inside text.
+   * action, such as "Submit a build"; use `Link` inside text. `md` suits a form's main
+   * actions, `sm` toolbars and the header, and `xs` actions repeated on list rows.
    *
    * `pending` keeps the button focusable but ignores clicks and form submission, swaps the
    * start icon for a spinner, and announces `pendingLabel`. A disabled link renders without
@@ -106,7 +108,9 @@
       className: cn(fullWidth && "w-full", className),
     }),
   );
-  const iconClass = $derived(size === "sm" ? "size-4" : "size-[1.125rem]");
+  const iconClass = $derived(
+    size === "xs" ? "size-3.5" : size === "sm" ? "size-4" : "size-[1.125rem]",
+  );
   const externalNote = $derived(
     href !== undefined && externalLabel !== undefined ? ` (${externalLabel})` : undefined,
   );

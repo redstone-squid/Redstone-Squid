@@ -17,7 +17,7 @@
 </script>
 
 <Story name="Button" source="actions/Button" description={m.storyButtonDescription()}>
-  {#each ["md", "sm"] as const as size (size)}
+  {#each ["md", "sm", "xs"] as const as size (size)}
     <Variant label={m.storyButtonVariants({ size })}>
       <div class="flex flex-wrap items-center gap-3">
         <Button variant="primary" {size} icon={Plus}>{m.workbenchNewDraft()}</Button>

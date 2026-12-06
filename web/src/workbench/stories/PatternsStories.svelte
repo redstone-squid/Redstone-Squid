@@ -213,7 +213,7 @@
 {#snippet navActions()}<Button size="sm" variant="primary">{m.navSubmit()}</Button>{/snippet}
 {#snippet navPinned()}<Button
     variant="quiet"
-    size="compact"
+    size="sm"
     iconOnly
     icon={Bell}
     label={m.notificationsBell({ count: 2 })}

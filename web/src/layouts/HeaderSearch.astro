@@ -9,7 +9,15 @@ const { action, hidden, resetHref } = searchRoute.form(["q"], { scope: "builds" 
 const label = m.navSearchBuilds();
 ---
 
-<Button href={resetHref} icon={Search} iconOnly {label} class="@5xl:hidden" />
+<Button
+  href={resetHref}
+  icon={Search}
+  iconOnly
+  {label}
+  variant="quiet"
+  size="sm"
+  class="@5xl:hidden"
+/>
 <SearchBox
   {action}
   {label}

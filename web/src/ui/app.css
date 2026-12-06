@@ -143,6 +143,19 @@
   }
 }
 
+/*
+ * Grows the clickable area to the touch target without changing how the element looks or
+ * takes up space. Neighbours closer than the overlap lose part of their edge to it.
+ */
+@utility hit-area {
+  position: relative;
+  &::after {
+    content: "";
+    position: absolute;
+    inset: min(0px, (100% - var(--spacing-control)) / 2);
+  }
+}
+
 /* Names the element that persists across pages, so it is not faded with the rest. */
 @utility view-transition-header {
   view-transition-name: site-header;
