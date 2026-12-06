@@ -1,6 +1,7 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { recordDetailRoute } from "@/features/catalogue/records-route";
 import {
   API_PORT,
   APP_URL,
@@ -15,7 +16,7 @@ const pages = [
   {
     name: "mobile-record",
     // Record 33 has a single static preview. Multi-image galleries have a separate bundle budget.
-    route: "/zh-cn/records/33-smallest-6-3-door",
+    route: recordDetailRoute("Java", 33, "smallest-6-3-door").href({}, { locale: "zh-CN" }),
     profile: "mobile",
     budgets: [
       ["lcpMs", 1_500],
