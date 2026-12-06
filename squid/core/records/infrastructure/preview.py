@@ -1,12 +1,13 @@
 """Read revision-pinned candidate facts without saving or publishing a build."""
 
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Collection
 from contextlib import suppress
 from datetime import UTC, datetime
 from decimal import Decimal
+from functools import partial
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from whenever import Instant
 
@@ -19,8 +20,9 @@ from squid.core.builds.history_models import BuildHistorySnapshot
 from squid.core.builds.models import Build, Door, Extender
 from squid.core.errors import JSONValue
 from squid.core.records.application.computation.snapshots import RecordSnapshot
-from squid.core.records.application.preview import PreviewInputs, RecordPreview
+from squid.core.records.application.preview import CandidateCache, PreviewInputs, RecordPreview, TitleKey
 from squid.core.records.domain import RecordCriterion, TimingVariant
+from squid.core.records.domain.categories import DoorShape, ExtenderShape
 from squid.core.records.domain.models import RecordRelease
 from squid.core.records.infrastructure.candidates import (
     PostgresRecordCandidateRepository,
@@ -55,7 +57,10 @@ class PostgresPreviewReader:
         self._publication = publication
 
     async def capture(
-        self, subject: StoredDraft | SubmissionDetail, resolve_versions: Callable[[str], Awaitable[list[str]]]
+        self,
+        subject: StoredDraft | SubmissionDetail,
+        resolve_versions: Callable[[str], Awaitable[list[str]]],
+        cache: CandidateCache,
     ) -> RecordPreview | PreviewInputs:
         at = datetime.now(UTC)
         revision = subject.snapshot.revision if isinstance(subject, StoredDraft) else subject.review_revision
@@ -184,41 +189,46 @@ class PostgresPreviewReader:
             return RecordPreview(revision, at, tuple(missing), (), name)
         kind = candidate.kind
         pin = await self._settings.active_current_version_id()
+        generation = await self._publication.input_generation(kind)
         snapshot = RecordSnapshot(
             rules_revision_id=await self._settings.active_rules_revision_id(),
             kind=kind,
             version_ids=tuple(dict.fromkeys((None, pin))),
-            sources=tuple(await candidates.list_confirmed(kind)),
+            sources=await cache.get(kind, generation, partial(candidates.list_confirmed, kind)),
             bedrock_pin=await self._settings.active_current_version_id("Bedrock"),
             requested=tuple(await self._publication.list_requested_categories(kind)),
             captured_at=at,
+            input_generation=generation,
         )
-        # Every category the build can enter has its orientation and types, and a fixed build's size.
-        shape = candidate.door or candidate.extender
-        assert shape is not None
-        filters = [
-            TimelineTitle.build_kind == kind,
-            RecordCategory.orientation == shape.orientation,
-            RecordCategory.type_ids == sorted(tag.id for tag in candidate.types),
-        ]
-        if candidate.door is not None and candidate.parameterization is None:
-            filters.append(RecordCategory.door_size == candidate.door.size)
-        if candidate.extender is not None:
-            filters.append(RecordCategory.extender_length == candidate.extender.length)
-        identities = {
-            (category.identity, RecordCriterion(criterion)): title_id
-            for category, criterion, title_id in await session.execute(
-                select(RecordCategory, TimelineTitle.base_title, TimelineTitle.id)
-                .join(RecordCategory, RecordCategory.id == TimelineTitle.category_id)
-                .where(*filters)
-            )
-        }
         ranked = [version for version in snapshot.version_ids if version is not None]
         releases = {
             release.id: RecordRelease(release.id, *release.number)
             for release in await session.scalars(select(Version).where(Version.id.in_(ranked)))
         }
-        return PreviewInputs(revision, snapshot, candidate, identities, releases, name)
+        return PreviewInputs(revision, snapshot, candidate, releases, name)
+
+    async def title_ids(self, keys: Collection[TitleKey]) -> dict[TitleKey, int]:
+        """Find the published titles among `keys`."""
+        if not keys:
+            return {}
+        identities = {identity for identity, _ in keys}
+        # Narrow by shape columns, then match identities exactly.
+        sizes = {i.shape.size for i in identities if isinstance(i.shape, DoorShape)}
+        lengths = {i.shape.length for i in identities if isinstance(i.shape, ExtenderShape)}
+        rows = await self._session().execute(
+            select(RecordCategory, TimelineTitle.base_title, TimelineTitle.id)
+            .join(RecordCategory, RecordCategory.id == TimelineTitle.category_id)
+            .where(
+                RecordCategory.orientation.in_({i.shape.orientation for i in identities}),
+                RecordCategory.type_ids.in_([list(t) for t in {i.shape.type_ids for i in identities}]),
+                or_(RecordCategory.door_size.in_(sizes), RecordCategory.extender_length.in_(lengths)),
+            )
+        )
+        return {
+            key: title_id
+            for category, criterion, title_id in rows
+            if (key := (category.identity, RecordCriterion(criterion))) in keys
+        }
 
 
 def _historical_build(

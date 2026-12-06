@@ -1,6 +1,7 @@
 """Compare one proposed candidate with the approved population at a point in time."""
 
-from collections.abc import Awaitable, Callable
+import asyncio
+from collections.abc import Awaitable, Callable, Collection, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime
 from functools import partial
@@ -213,16 +214,47 @@ class PreviewInputs:
     revision: int | None
     snapshot: RecordSnapshot
     candidate: CandidateBuild
-    identities: dict[TitleKey, int]
     releases: dict[int, RecordRelease]
     """The snapshot's releases by version ID."""
     catalogue_name: CatalogueName
 
 
+class CandidateCache:
+    """Confirmed candidates of each kind, kept until the kind's record input generation moves.
+
+    Every change to a record input queues a recompute, which advances the generation.
+    """
+
+    def __init__(self) -> None:
+        self._entries: dict[BuildKind, tuple[int, tuple[CandidateBuild, ...]]] = {}
+        self._lock = asyncio.Lock()
+
+    async def get(
+        self, kind: BuildKind, generation: int, load: Callable[[], Awaitable[Sequence[CandidateBuild]]]
+    ) -> tuple[CandidateBuild, ...]:
+        """Return the candidates at `generation`, loading them with `load` on a miss.
+
+        `load` must read the same database snapshot as `generation`.
+        """
+        async with self._lock:
+            entry = self._entries.get(kind)
+            if entry is not None and entry[0] == generation:
+                return entry[1]
+            sources = tuple(await load())
+            if entry is None or entry[0] < generation:
+                self._entries[kind] = (generation, sources)
+            return sources
+
+
 class PreviewReader(Protocol):
     async def capture(
-        self, subject: StoredDraft | SubmissionDetail, resolve_versions: Callable[[str], Awaitable[list[str]]]
+        self,
+        subject: StoredDraft | SubmissionDetail,
+        resolve_versions: Callable[[str], Awaitable[list[str]]],
+        cache: CandidateCache,
     ) -> RecordPreview | PreviewInputs: ...
+
+    async def title_ids(self, keys: Collection[TitleKey]) -> dict[TitleKey, int]: ...
 
 
 class PreviewUnitOfWork(UnitOfWork, Protocol):
@@ -248,6 +280,7 @@ class RecordPreviews:
         self.engine = engine
         self.drafts = drafts
         self.views = views
+        self._candidates = CandidateCache()
 
     @application_operation
     async def draft(self, identifier: UUID, *, context: ActingContext) -> RecordPreview:
@@ -263,30 +296,34 @@ class RecordPreviews:
 
     async def _evaluate(self, subject: StoredDraft | SubmissionDetail, context: ActingContext) -> RecordPreview:
         async with self._uow_factory() as uow:
-            inputs = await uow.record_previews.capture(subject, partial(self.versions.resolve_spec, context=context))
+            inputs = await uow.record_previews.capture(
+                subject, partial(self.versions.resolve_spec, context=context), self._candidates
+            )
         if isinstance(inputs, RecordPreview):
             return inputs
-        results = await self.engine.preview(inputs.snapshot, inputs.candidate, inputs.identities, inputs.releases)
-        holder_ids = sorted({holder.build_id for record in results for holder in record.current_holders})
-        if holder_ids:
-            async with self._uow_factory() as uow:
-                builds = {build.id: build for build in await uow.builds.get_public_summaries(holder_ids)}
-            results = tuple(
-                replace(
-                    record,
-                    current_holders=tuple(
-                        replace(
-                            holder,
-                            catalogue_name=build.catalogue_name,
-                            author_name=build.author_name,
-                            status=build.status,
-                            details_need_verification=build.details_need_verification,
-                        )
-                        if (build := builds.get(holder.build_id))
-                        else holder
-                        for holder in record.current_holders
-                    ),
-                )
-                for record in results
+        rows = await self.engine.preview(inputs.snapshot, inputs.candidate, inputs.releases)
+        holder_ids = sorted({holder.build_id for _, record in rows for holder in record.current_holders})
+        async with self._uow_factory() as uow:
+            titles = await uow.record_previews.title_ids({key for key, _ in rows})
+            summaries = await uow.builds.get_public_summaries(holder_ids) if holder_ids else ()
+        builds = {build.id: build for build in summaries}
+        results = tuple(
+            replace(
+                record,
+                record_id=titles.get(key),
+                current_holders=tuple(
+                    replace(
+                        holder,
+                        catalogue_name=build.catalogue_name,
+                        author_name=build.author_name,
+                        status=build.status,
+                        details_need_verification=build.details_need_verification,
+                    )
+                    if (build := builds.get(holder.build_id))
+                    else holder
+                    for holder in record.current_holders
+                ),
             )
+            for key, record in rows
+        )
         return RecordPreview(inputs.revision, inputs.snapshot.captured_at, (), results, inputs.catalogue_name)

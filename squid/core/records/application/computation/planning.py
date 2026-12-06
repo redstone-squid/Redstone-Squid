@@ -2,7 +2,7 @@
 
 from collections import defaultdict
 from collections.abc import Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 
 from squid.core.catalogue.domain.titles import TitleSection, TitleToken
 from squid.core.errors import DataIntegrityError
@@ -75,14 +75,20 @@ class EditionRecordPlan:
 class ScopePool:
     """The candidates eligible in one version scope of one edition.
 
-    `bases` maps each fixed build to its unrestricted category. Requested bases and
-    fixed bases together are the sizes families project onto.
+    `bases` maps each fixed build to its unrestricted category, and `fixed` groups
+    fixed builds by it. Requested bases and fixed bases together are the sizes
+    families project onto.
     """
 
     edition: Edition
     candidates: tuple[CandidateBuild, ...]
     bases: dict[int, CategoryIdentity]
+    fixed: dict[CategoryIdentity, tuple[CandidateBuild, ...]]
+    families: tuple[CandidateBuild, ...]
     requested: tuple[CategoryIdentity, ...]
+    _contributors: dict[CategoryIdentity, tuple[CandidateBuild, ...]] = field(
+        default_factory=dict, init=False, repr=False, compare=False
+    )
 
     @property
     def requested_bases(self) -> frozenset[CategoryIdentity]:
@@ -90,13 +96,30 @@ class ScopePool:
 
     @property
     def concrete(self) -> frozenset[CategoryIdentity]:
-        return frozenset(self.bases.values()) | self.requested_bases
+        return frozenset(self.fixed) | self.requested_bases
 
-    def sharing(self, base: CategoryIdentity) -> tuple[CandidateBuild, ...]:
-        """Keep the fixed builds in `base` and every family, in scope order."""
-        return tuple(
-            c for c in self.candidates if c.parameterization is not None or self.bases[c.candidate.build_id] == base
-        )
+    def contributors(self, base: CategoryIdentity, *, eager: bool = False) -> tuple[CandidateBuild, ...]:
+        """The fixed builds in `base` and the families competing at its size, given that size.
+
+        They come in scope order, or with fixed builds first as eager categories list them.
+        """
+        found = self._contributors.get(base)
+        if found is None:
+            fixed = {c.candidate.build_id for c in self.fixed.get(base, ())}
+            members: list[CandidateBuild] = []
+            for candidate in self.candidates:
+                if base.edition not in candidate.editions:
+                    continue
+                if candidate.parameterization is not None:
+                    projected = family_at_category(candidate.for_edition(base.edition), base, competing_only=True)
+                    if projected is not None:
+                        members.append(projected)
+                elif candidate.candidate.build_id in fixed:
+                    members.append(candidate.for_edition(base.edition))
+            found = self._contributors[base] = tuple(members)
+        if eager:
+            return tuple(sorted(found, key=lambda c: c.parameterization is not None))
+        return found
 
 
 class RecordPlanner:
@@ -159,7 +182,13 @@ class RecordPlanner:
     def pool(snapshot: RecordSnapshot, version_id: int | None, edition: Edition) -> ScopePool:
         scoped = tuple(c for c in snapshot.sources if version_id is None or version_id in c.version_ids)
         bases = {c.candidate.build_id: _identity(c, edition) for c in scoped if c.parameterization is None}
-        return ScopePool(edition, scoped, bases, snapshot.requested)
+        fixed: dict[CategoryIdentity, list[CandidateBuild]] = defaultdict(list)
+        for c in scoped:
+            if c.parameterization is None:
+                fixed[bases[c.candidate.build_id]].append(c)
+        families = tuple(c for c in scoped if c.parameterization is not None)
+        grouped = {base: tuple(members) for base, members in fixed.items()}
+        return ScopePool(edition, scoped, bases, grouped, families, snapshot.requested)
 
     def scope_categories(self, snapshot: RecordSnapshot, version_id: int | None, edition: Edition) -> ScopeCategories:
         """Find every category and its members in one version scope, without resolving records."""
@@ -219,9 +248,8 @@ class RecordPlanner:
         # Families contribute thresholds only when they project onto some size.
         observed.extend(
             c
-            for c in pool.candidates
-            if c.parameterization is not None
-            and any(tag.id in valued for tag in c.restrictions)
+            for c in pool.families
+            if any(tag.id in valued for tag in c.restrictions)
             and any(family_at_category(c, i, competing_only=True) for i in concrete)
         )
         thresholds = observed_thresholds(observed)
@@ -236,14 +264,7 @@ class RecordPlanner:
         requested = {i for i in pool.requested if i.without_restrictions() in bases}
         categories: dict[CategoryIdentity, CategoryCandidates] = {}
         for identity in sorted(eager | requested):
-            sharing = pool.sharing(identity.without_restrictions())
-            if identity in requested:
-                source = MaterializationSource.PUBLIC_LOOKUP
-            else:
-                # Eager categories list fixed builds before families; ties can depend on the order.
-                source = MaterializationSource.EAGER
-                sharing = sorted(sharing, key=lambda c: c.parameterization is not None)
-            category = self.requested_category(identity, sharing, competing_only=True, source=source)
+            category = self.category(pool, identity, eager=identity not in requested)
             if category is not None and any(c.build_id == build_id for c in category.candidates):
                 categories[identity] = category
         return categories
@@ -277,16 +298,14 @@ class RecordPlanner:
         candidates: Sequence[CandidateBuild],
         *,
         competing_only: bool = False,
-        source: MaterializationSource = MaterializationSource.PUBLIC_LOOKUP,
     ) -> CategoryCandidates | None:
         """Build the category for one requested exact category, or None if no candidate qualifies.
 
         With competing_only, families proven absent from the category's opening do
         not qualify; see family_at_category.
         """
-        items: list[tuple[CandidateBuild, tuple[CandidateTag, ...]]] = []
-        requested_values = {tag_id: (operator, value) for tag_id, operator, value in identity.restriction_values}
         unrestricted = identity.without_restrictions()
+        contributors: list[CandidateBuild] = []
         for candidate in candidates:
             if identity.edition not in candidate.editions:
                 continue
@@ -297,11 +316,35 @@ class RecordPlanner:
                     continue
                 candidate = projected
             if _identity(candidate, edition=identity.edition) == unrestricted:
-                selected = matching_restrictions(
-                    {tag.id: tag for tag in candidate.restrictions}, identity.restriction_ids, requested_values
+                contributors.append(candidate)
+        return self._matching(identity, contributors, MaterializationSource.PUBLIC_LOOKUP)
+
+    def category(
+        self, pool: ScopePool, identity: CategoryIdentity, *, eager: bool = False
+    ) -> CategoryCandidates | None:
+        """Build one category of `pool` as `scope_categories` would, or None if no candidate qualifies.
+
+        `eager` builds it as a generated category rather than a requested one.
+        """
+        contributors = pool.contributors(identity.without_restrictions(), eager=eager)
+        source = MaterializationSource.EAGER if eager else MaterializationSource.PUBLIC_LOOKUP
+        return self._matching(identity, contributors, source)
+
+    def _matching(
+        self, identity: CategoryIdentity, contributors: Sequence[CandidateBuild], source: MaterializationSource
+    ) -> CategoryCandidates | None:
+        """Build `identity` from the contributors at its base that have its restrictions."""
+        values = {tag_id: (operator, value) for tag_id, operator, value in identity.restriction_values}
+        items = [
+            (candidate, selected)
+            for candidate in contributors
+            if (
+                selected := matching_restrictions(
+                    {tag.id: tag for tag in candidate.restrictions}, identity.restriction_ids, values
                 )
-                if selected is not None:
-                    items.append((candidate, selected))
+            )
+            is not None
+        ]
         return self._make_category(items, identity.edition, source=source) if items else None
 
     def _make_category(

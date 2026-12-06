@@ -16,7 +16,10 @@ def compute_frontier_record(
     formatter: TitleFormatter,
     evidence: DoorRecordEvidence | None,
     methods: Sequence[str],
+    *,
+    history: bool = True,
 ) -> ComputedRecordResult:
+    """Resolve the frontier; without `history`, leave its chronology empty."""
     configs = evidence.evaluation.configurations if evidence else ()
     configuration_points = None
     if evidence is None:
@@ -28,7 +31,7 @@ def compute_frontier_record(
         assert configuration_points is not None
         points = BuildCredit(candidates).frontier(configuration_points)
 
-    history = reconstruct_frontier_history(candidates, methods)
+    chronology = reconstruct_frontier_history(candidates, methods) if history else ()
     entrants = tuple(
         FrontierEntrant(
             c.build_id,
@@ -54,6 +57,6 @@ def compute_frontier_record(
         door_evidence=evidence,
         frontier=points,
         frontier_configurations=configuration_points,
-        frontier_history=history,
+        frontier_history=chronology,
         frontier_candidates=entrants,
     )

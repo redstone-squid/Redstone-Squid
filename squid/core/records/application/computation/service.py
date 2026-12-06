@@ -13,7 +13,11 @@ from squid.core.records.application.computation.frontier import compute_frontier
 from squid.core.records.application.computation.planning import RecordPlanner
 from squid.core.records.application.computation.progress import monitor_record_rebuild, record_rebuild_checkpoint
 from squid.core.records.application.computation.release_history import ReleaseHistory
-from squid.core.records.application.computation.results import CategoryCandidates, ComputedRecordResult
+from squid.core.records.application.computation.results import (
+    CategoryCandidates,
+    ComputedRecordResult,
+    HolderHistoryEntry,
+)
 from squid.core.records.application.computation.snapshots import RecordSnapshot
 from squid.core.records.application.doors.categories import door_category_lookup
 from squid.core.records.application.doors.live import (
@@ -138,56 +142,62 @@ class RecordComputationService:
         self,
         snapshot: RecordSnapshot,
         proposed: CandidateBuild,
-        identities: dict[TitleKey, int],
         releases: Mapping[int, RecordRelease],
-    ) -> tuple[PreviewRecord, ...]:
+    ) -> tuple[tuple[TitleKey, PreviewRecord], ...]:
         """Resolve categories twice, before and after replacing the proposed build.
 
-        `identities` names each published title and `releases` each version the snapshot ranks.
+        `releases` names each version the snapshot ranks. Rows come with their title's
+        key and no `record_id`.
         """
 
-        def compare_edition(snapshot: RecordSnapshot, edition: Edition) -> tuple[PreviewRecord, ...]:
+        def compare_edition(snapshot: RecordSnapshot, edition: Edition) -> tuple[tuple[TitleKey, PreviewRecord], ...]:
             if edition not in proposed.editions:
                 return ()
             build_id = proposed.candidate.build_id
             competitors = (source for source in snapshot.sources if source.candidate.build_id != build_id)
             after = replace(snapshot, sources=(*competitors, proposed.for_edition(edition)))
-            rows: list[PreviewRecord] = []
+            rows: list[tuple[TitleKey, PreviewRecord]] = []
             for version in snapshot.version_ids:
                 before = self.planner.pool(snapshot, version, edition)
                 for key, category in self.planner.build_categories(
                     self.planner.pool(after, version, edition), build_id
                 ).items():
-                    previous = self.planner.requested_category(
-                        key, before.sharing(key.without_restrictions()), competing_only=True
-                    )
+                    previous = self.planner.category(before, key)
                     existing = (
-                        {record.criterion: record for record in self._resolve_category(snapshot, version, previous)}
+                        {
+                            record.criterion: record
+                            for record in self._resolve_category(snapshot, version, previous, history=False)
+                        }
                         if previous
                         else {}
                     )
                     rows.extend(
-                        preview_record(
-                            record,
-                            existing.get(record.criterion),
-                            build_id,
-                            identities.get((key, record.criterion)),
-                            release=None if version is None else releases[version],
+                        (
+                            (key, record.criterion),
+                            preview_record(
+                                record,
+                                existing.get(record.criterion),
+                                build_id,
+                                None,
+                                release=None if version is None else releases[version],
+                            ),
                         )
-                        for record in self._resolve_category(after, version, category, include_empty=True)
+                        for record in self._resolve_category(
+                            after, version, category, include_empty=True, history=False
+                        )
                     )
             return tuple(
                 sorted(
                     rows,
-                    key=lambda row: (
-                        row.release.version_id if row.release else 0,
-                        row.catalogue_name.inline,
-                        row.criterion,
+                    key=lambda item: (
+                        item[1].release.version_id if item[1].release else 0,
+                        item[1].catalogue_name.inline,
+                        item[1].criterion,
                     ),
                 )
             )
 
-        def compare() -> tuple[PreviewRecord, ...]:
+        def compare() -> tuple[tuple[TitleKey, PreviewRecord], ...]:
             return (
                 *compare_edition(snapshot.for_edition("Java"), "Java"),
                 *compare_edition(snapshot.for_edition("Bedrock"), "Bedrock"),
@@ -251,8 +261,12 @@ class RecordComputationService:
         category: CategoryCandidates,
         *,
         include_empty: bool = False,
+        history: bool = True,
     ) -> list[ComputedRecordResult]:
-        """Resolve each criterion of a category, leaving out criteria without competitors."""
+        """Resolve each criterion of a category, leaving out criteria without competitors.
+
+        Without `history`, records skip reconstructing past holders, which costs more than ranking.
+        """
         kind = snapshot.kind
         ids = {candidate.build_id for candidate in category.candidates}
         sources = tuple(
@@ -288,7 +302,9 @@ class RecordComputationService:
             if criterion is RecordCriterion.FRONTIER:
                 if not category.dimensions or (kind is BuildKind.DOOR and evidence is None):
                     continue
-                record = compute_frontier_record(category, version_id, self._formatter, evidence, timing_methods(kind))
+                record = compute_frontier_record(
+                    category, version_id, self._formatter, evidence, timing_methods(kind), history=history
+                )
                 if record.resolution or include_empty:
                     records.append(record)
                 continue
@@ -299,11 +315,13 @@ class RecordComputationService:
             )
             if not resolution and not include_empty:
                 continue
-            if evidence is not None:
+            periods: tuple[HolderHistoryEntry, ...] = ()
+            history_complete = False
+            if history and evidence is not None:
                 chronology = DoorHolderHistory.reconstruct(evidence.evaluation)
-                history, history_complete = chronology.periods, chronology.complete
-            else:
-                history = reconstruct_history(criterion, timing_methods(kind), category.candidates)
+                periods, history_complete = chronology.periods, chronology.complete
+            elif history:
+                periods = reconstruct_history(criterion, timing_methods(kind), category.candidates)
                 history_complete = all(candidate.completion_at is not None for candidate in category.candidates)
             records.append(
                 ComputedRecordResult(
@@ -312,7 +330,7 @@ class RecordComputationService:
                     category=category,
                     title=self._formatter.format_record(criterion, category.category_text),
                     resolution=resolution,
-                    history=history,
+                    history=periods,
                     history_complete=history_complete,
                     door_evidence=evidence,
                 )
