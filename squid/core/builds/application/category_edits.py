@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, model_validator
 from pydantic_core import PydanticCustomError
 
 from squid.core.actors import Actor
+from squid.core.builds.application.edit_answers import BuildAnswers
 from squid.core.builds.application.edit_schema import DoorChanges, ExtenderChanges
 from squid.core.builds.application.edit_values import BuildState
 from squid.core.builds.application.edits import build_target
@@ -21,7 +22,6 @@ from squid.core.edits.domain import EditCommand, EditValues, PreparedEdit, Revis
 from squid.core.errors import ValidationError
 from squid.core.permissions.application.services import PermissionService
 from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_RECLASSIFY
-from squid.core.submissions.application.build_answers import answers_from_build
 
 _INVALID_VALUE = "value_error"
 BUILD_CATEGORY_EDIT = "build.category"
@@ -60,7 +60,7 @@ class BuildCategoryChange(BaseModel):
         target = Build.from_spec(spec)
         target.id = current.id
         problems = _edit_manifest().answer_issues(
-            self.category.value.lower(), answers_from_build(target).answers, origin=SubmissionOrigin.DISCORD
+            self.category.value.lower(), BuildAnswers.of(target).answers, origin=SubmissionOrigin.DISCORD
         )
         if problems:
             raise BuildEditValidationError(problems)

@@ -8,6 +8,7 @@ from uuid import UUID
 from whenever import Instant
 
 from squid.core.actors import ActingContext, Actor, WorkerActor, application_operation
+from squid.core.builds.application.edit_answers import BuildAnswers
 from squid.core.builds.application.edit_values import BuildState
 from squid.core.builds.application.ports import (
     BuildLockManager,
@@ -38,7 +39,6 @@ from squid.core.permissions.domain.catalogue import (
     BUILD_SUBMISSION_REJECT,
     REPORT_SUBMIT,
 )
-from squid.core.submissions.application.build_answers import answers_from_build
 from squid.core.unit_of_work import UnitOfWorkFactory
 from squid.core.voting.domain import BuildEditVoteTarget
 from squid.core.worker_context import worker_scope
@@ -530,7 +530,7 @@ class BuildService:
 
     async def _apply_state(self, build: Build, state: BuildState) -> None:
         """Write a state, including the showcase tags the model cannot resolve itself, and prepare derived values."""
-        before = answers_from_build(build).answers
+        before = BuildAnswers.of(build).answers
         showcase_tags = BuildState.of(build).showcase_tags
         build.apply_spec(state.spec)
         if state.verified:
@@ -539,7 +539,7 @@ class BuildService:
             await replace_showcase_tags(build, state.showcase_tags, self._tags, context=ActingContext.current())
         await self._prepare_for_persistence(build)
         problems = _edit_manifest().transition_issues(
-            build.category.value.lower(), before, answers_from_build(build).answers, origin=SubmissionOrigin.DISCORD
+            build.category.value.lower(), before, BuildAnswers.of(build).answers, origin=SubmissionOrigin.DISCORD
         )
         if problems:
             raise BuildEditValidationError(problems)

@@ -4,11 +4,11 @@ from decimal import Decimal
 
 import pytest
 
+from squid.core.builds.application.edit_answers import BuildAnswers, CatalogueOptions
 from squid.core.builds.application.edit_values import BuildState
 from squid.core.builds.domain import BuildStatus, UnresolvedTags
 from squid.core.builds.form import ChoiceOption, build_edit_manifest
 from squid.core.builds.models import Build, Door, Extender, Utility
-from squid.core.submissions.application.build_answers import CatalogueOptions, answers_from_build, edited_state
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
 from squid.core.tags.models import TagAssignment, TagDefinition
 
@@ -66,12 +66,10 @@ def _changes(
     options: CatalogueOptions = OPTIONS,
 ) -> dict:
     """The edit document the editor sends after changing `answers`."""
-    before = answers_from_build(build, options)
+    before = BuildAnswers.of(build, options)
     state = BuildState.of(build)
     after = before.answers | (answers or {})
-    return state.diff(
-        edited_state(state, before, after, before.unresolved if unresolved is None else unresolved, options)
-    )
+    return state.diff(before.edited(state, after, before.unresolved if unresolved is None else unresolved, options))
 
 
 @pytest.mark.parametrize("build", [_door(), _extender(), _utility()], ids=["door", "extender", "utility"])
@@ -83,11 +81,11 @@ def test_an_untouched_build_produces_no_changes(build: Build) -> None:
 def test_every_answer_is_a_field_of_the_edit_form(build: Build) -> None:
     fields = {field.id for field in build_edit_manifest().fields_for(build.category.value.lower())}
 
-    assert answers_from_build(build, OPTIONS).answers.keys() <= fields
+    assert BuildAnswers.of(build, OPTIONS).answers.keys() <= fields
 
 
 def test_versions_and_showcase_tags_are_replaced_as_lists() -> None:
-    before = answers_from_build(_utility(), OPTIONS)
+    before = BuildAnswers.of(_utility(), OPTIONS)
 
     assert before.answers["versions"] == ["Java 1.21"]
     assert before.answers["showcase_tags"] == [{"key": "compact"}, {"key": "speed", "value": "1.5"}]
@@ -106,7 +104,7 @@ def test_general_pattern_answers_survive_an_unrelated_edit() -> None:
     build.patterns = ["Spiral"]
     build.extra_info = {"unknown_patterns": ["Spiral Staircase"]}
     options = {"approved_patterns": (ChoiceOption("spiral", "Spiral"),)}
-    before = answers_from_build(build, options)
+    before = BuildAnswers.of(build, options)
 
     assert before.answers["patterns"] == ["spiral"]
     assert before.unresolved.patterns == ("Spiral Staircase",)
@@ -116,7 +114,7 @@ def test_general_pattern_answers_survive_an_unrelated_edit() -> None:
 
 
 def test_names_without_a_catalogue_entry_are_kept_aside_as_unresolved() -> None:
-    before = answers_from_build(_door(), OPTIONS)
+    before = BuildAnswers.of(_door(), OPTIONS)
 
     assert before.answers["restrictions"] == ["seamless"]
     assert before.unresolved.restrictions == (("miscellaneous_restrictions", "Hand-wired"),)
@@ -145,19 +143,19 @@ def test_one_changed_dimension_sends_the_whole_size() -> None:
 
 
 def test_door_types_use_the_stored_spelling() -> None:
-    assert answers_from_build(_door(), OPTIONS).answers["door_orientation"] == "door"
+    assert BuildAnswers.of(_door(), OPTIONS).answers["door_orientation"] == "door"
     assert _changes(_door(), {"door_orientation": "skydoor"})["details"]["orientation"] == "Skydoor"
 
 
 def test_an_extender_keeps_its_direction_unless_changed() -> None:
-    assert answers_from_build(_extender(), OPTIONS).answers["movement_orientation"] == "vertical_up"
+    assert BuildAnswers.of(_extender(), OPTIONS).answers["movement_orientation"] == "vertical_up"
     assert _changes(_extender()) == {}
     assert _changes(_extender(), {"movement_orientation": "horizontal"})["details"]["orientation"] == "Horizontal"
 
 
 def test_extender_timings_are_answers() -> None:
     extender = Extender(id=2, submission_status=BuildStatus.APPROVED, submitter_account_id=1, extension_time=8)
-    before = answers_from_build(extender, OPTIONS)
+    before = BuildAnswers.of(extender, OPTIONS)
 
     assert (before.answers["extension_time"], before.answers["retraction_time"]) == (8, None)
     assert _changes(extender, {"retraction_time": 6})["details"]["retraction_time"] == 6

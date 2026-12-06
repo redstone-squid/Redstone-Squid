@@ -11,6 +11,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from whenever import Instant
 
+from squid.core.builds.application.edit_answers import BuildAnswers
 from squid.core.builds.application.edit_values import BuildState
 from squid.core.builds.domain import UnresolvedTags
 from squid.core.builds.domain.compatibility import CompatibilityChoice
@@ -33,7 +34,6 @@ from squid.core.records.infrastructure.candidates import (
 from squid.core.records.infrastructure.publication import PostgresRecordPublication
 from squid.core.records.infrastructure.settings import PostgresRecordSettings
 from squid.core.records.timeline_models import RecordCategory, TimelineTitle
-from squid.core.submissions.application.build_answers import BuildAnswers, edited_state
 from squid.core.submissions.application.build_target import preview_build
 from squid.core.submissions.application.drafts import StoredDraft
 from squid.core.submissions.application.reviews import SubmissionDetail
@@ -121,9 +121,7 @@ class PostgresPreviewReader:
                     original = BuildAnswers(subject.edit_source.answers, UnresolvedTags.read(build.extra_info))
                     labels = tuple(ChoiceOption(d.stable_key, d.display_name) for d in approved.values())
                     options = {"approved_restrictions": labels, "approved_patterns": labels}
-                    changes = state.diff(
-                        edited_state(state, original, subject.snapshot.answers, original.unresolved, options)
-                    )
+                    changes = state.diff(original.edited(state, subject.snapshot.answers, original.unresolved, options))
                 elif subject.submission.kind == "edit":
                     changes = {k: v for k, v in subject.facts.items() if k not in {"credits", "showcase_tags"}}
                 if changes:

@@ -57,6 +57,7 @@ from squid.core.builds.application import (
     BuildListSort,
     PublicBuildSummary,
 )
+from squid.core.builds.application.edit_answers import BuildAnswers
 from squid.core.builds.application.edits import BUILD_EDIT, build_target
 from squid.core.builds.domain import BuildCategory, BuildListFilters, BuildStatus, DoorOpeningFilter, OpeningChoice
 from squid.core.builds.errors import (
@@ -75,7 +76,6 @@ from squid.core.permissions.domain.catalogue import (
     BUILD_SUBMISSION_VIEW_PENDING,
     REPORT_SUBMIT,
 )
-from squid.core.submissions.application.build_answers import answers_from_build
 
 UserWriter = CurrentCaller
 _BUILD_ETAG = re.compile(r'^"build-(?P<build_id>[1-9][0-9]*)-r(?P<revision>[1-9][0-9]*)"$')
@@ -301,7 +301,7 @@ async def get_build_form(
     manifest = await services.submission_forms.edit_manifest(
         locale=locale_for_request(request), context=caller.context()
     )
-    saved = answers_from_build(build)
+    saved = BuildAnswers.of(build)
     content = SavedBuildFormResponse.model_validate(
         {
             "revision": build.revision,

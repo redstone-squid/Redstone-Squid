@@ -4,15 +4,10 @@ from dataclasses import dataclass
 from typing import Literal
 
 from squid.core.builds.domain import MediaLink
+from squid.core.builds.form.binding import LINK_FIELDS
 from squid.core.errors import ValidationError
 
 type SubmissionLinkType = Literal["image", "video", "world-download"]
-
-LINK_FIELDS: dict[str, SubmissionLinkType] = {
-    "image_urls": "image",
-    "video_urls": "video",
-    "world_download_urls": "world-download",
-}
 
 
 @dataclass(frozen=True, slots=True)

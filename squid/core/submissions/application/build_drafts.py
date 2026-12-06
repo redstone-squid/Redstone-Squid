@@ -7,6 +7,7 @@ from uuid import UUID
 from whenever import Instant
 
 from squid.core.actors import ActingContext, application_operation
+from squid.core.builds.application.edit_answers import BuildAnswers
 from squid.core.builds.application.edit_values import BuildState
 from squid.core.builds.application.edits import (
     BUILD_EDIT,
@@ -23,7 +24,6 @@ from squid.core.edits.domain import EditCommand, EditValues, Revision, RevisionC
 from squid.core.errors import AuthorizationError, JSONValue, ValidationError
 from squid.core.permissions.application import PermissionService
 from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_CREATE
-from squid.core.submissions.application.build_answers import BuildAnswers, answers_from_build, edited_state
 from squid.core.submissions.application.drafts import (
     DraftRepository,
     DraftUnitOfWork,
@@ -77,7 +77,7 @@ class BuildDraftEditor:
 
     @staticmethod
     def public_answers(build: Build) -> BuildAnswers:
-        saved = answers_from_build(build)
+        saved = BuildAnswers.of(build)
         # Credits retain provider subjects; server directions may also be private.
         for key in ("credits", "server_ip", "coordinates", "command_to_get_to_build"):
             saved.answers.pop(key, None)
@@ -188,7 +188,7 @@ class BuildDraftEditor:
                     message = "The selected catalogue option is no longer available."
                     raise ValidationError(message)
             state = BuildState.of(build)
-            edited = edited_state(state, saved, answers, saved.unresolved, options)
+            edited = saved.edited(state, answers, saved.unresolved, options)
             command = EditCommand(BUILD_EDIT, (expected,), EditValues.of(state.diff(edited)), draft_id)
             prepared = await self.handler.prepare(uow, actor, command, draft_owner_id=current.snapshot.owner_account_id)
             revisions = (

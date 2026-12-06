@@ -21,10 +21,10 @@ from squid.core.builds.domain import (
     read_showcase_tags,
 )
 from squid.core.builds.domain.compatibility import BuildEditions, CompatibilityChoice
-from squid.core.builds.domain.credits import name_credits, read_credits
 from squid.core.builds.domain.tags import RESTRICTION_FIELD_BY_TYPE
 from squid.core.builds.errors import InvalidBuildError
 from squid.core.builds.form import COMPATIBILITY_ATTESTATION_REVISION
+from squid.core.builds.form.binding import spec_from_answers
 from squid.core.builds.models import Build
 from squid.core.errors import InvalidStateError, JSONValue, ValidationError
 from squid.core.submissions.domain.finalization import (
@@ -37,7 +37,6 @@ from squid.core.submissions.domain.finalization import (
     SubmissionAttentionReason,
     SubmissionCategory,
 )
-from squid.core.submissions.domain.links import LINK_FIELDS
 from squid.core.tags.domain import TagModerationStatus, TagSemanticKind, coerce_assignment_value
 from squid.core.tags.models import TagAssignment, TagDefinition
 from squid.core.versions.domain import VersionEntry
@@ -264,7 +263,11 @@ class _ResolvedTags:
         return cls({name: tuple(values) for name, values in restrictions.items()}, tuple(patterns), tuple(assignments))
 
     def apply(self, spec: BuildSpec) -> BuildSpec:
-        """`spec` with these restriction and pattern names."""
+        """`spec` with these restriction and pattern names; an extender's type is its first pattern."""
+        if spec.extender is not None:
+            spec = replace(
+                spec, details=replace(spec.extender, extender_type=self.patterns[0] if self.patterns else None)
+            )
         return replace(
             spec,
             patterns=self.patterns,
@@ -302,7 +305,7 @@ def _to_build(
         links=tuple(MediaLink(link.url, link.media_type) for link in submission.links),
         completion_time=submission.completion,
     )
-    spec = tags.apply(spec.with_category(_CATEGORY_MAP[submission.category]))
+    spec = spec.with_category(_CATEGORY_MAP[submission.category])
     details = submission.details
     if isinstance(details, DoorSubmissionDetails) and spec.door is not None:
         spec = replace(
@@ -329,13 +332,12 @@ def _to_build(
             details=ExtenderSpec(
                 orientation=_EXTENDER_ORIENTATION[details.orientation] if details.orientation is not None else None,
                 extension_length=details.extension_length,
-                extender_type=tags.patterns[0] if tags.patterns else None,
                 extension_time=details.timing.extension,
                 retraction_time=details.timing.retraction,
             ),
         )
     return Build.from_spec(
-        spec,
+        tags.apply(spec),
         sponsor=submission.sponsor,
         tags=tags.assignments,
         extra_info={"source_submission": _source_submission(submission)},
@@ -432,24 +434,12 @@ def preview_build(
     """Build an unsaved, pending build from a draft's answers, for showing its card before submission.
 
     Unlike _to_build, this accepts incomplete answers: missing values stay None, and option keys
-    without an approved definition are left out. It maps fields the same way so the card matches
-    the build that finalization will create, except for uploaded media and schematics, which only attach
-    on finalization.
+    without an approved definition are left out. The card matches the build that finalization
+    will create, except for uploaded media and schematics, which only attach on finalization.
 
     Args:
         definitions: Approved tag definitions keyed by stable key, as public_definitions returns.
-
-    Unknown dimensions, orientation, and creators remain empty, just as they do
-    during finalization. The title formatter displays incomplete build facts.
     """
-
-    def text(field_id: str) -> str | None:
-        value = answers.get(field_id)
-        return value if isinstance(value, str) and value.strip() else None
-
-    def integer(field_id: str) -> int | None:
-        value = answers.get(field_id)
-        return value if isinstance(value, int) and not isinstance(value, bool) else None
 
     def keys(field_id: str) -> list[str]:
         value = answers.get(field_id)
@@ -461,60 +451,14 @@ def preview_build(
         definitions,
         _preview_showcase(answers.get("showcase_tags"), definitions),
     )
-    source_version = text("source_version")
-    spec = BuildSpec(
-        display_name=text("display_name"),
-        description=text("description"),
-        dimensions=(integer("capture_width"), integer("capture_height"), integer("capture_depth")),
-        version_spec=text("version_compatibility"),
-        versions=(source_version,) if source_version is not None else (),
+    spec = replace(
+        spec_from_answers(_CATEGORY_MAP[SubmissionCategory(category)], answers),
         unresolved=UnresolvedTags().add(
             restrictions=[("miscellaneous_restrictions", name) for name in keys("restriction_proposals")],
             patterns=keys("pattern_proposals"),
         ),
-        credits=tuple(read_credits(answers.get("credits", [])) or name_credits(keys("creators"), legacy=True)),
-        links=tuple(
-            {
-                url: MediaLink(url, media_type)
-                for field_id, media_type in LINK_FIELDS.items()
-                for url in keys(field_id)
-            }.values()
-        ),
-        completion_time=text("completion"),
     )
-    spec = tags.apply(spec.with_category(_CATEGORY_MAP[SubmissionCategory(category)]))
-    if spec.door is not None:
-        spec = replace(
-            spec,
-            details=DoorSpec(
-                orientation=(
-                    cast(DoorOrientationLiteral, value.title())
-                    if (value := text("door_orientation")) is not None
-                    else None
-                ),
-                door_dimensions=(integer("opening_width"), integer("opening_height"), integer("opening_depth")),
-                normal_opening_time=integer("opening_time"),
-                visible_opening_time=integer("visible_opening_time"),
-                normal_closing_time=integer("closing_time"),
-                visible_closing_time=integer("visible_closing_time"),
-                opening_reset_time=integer("opening_reset_time"),
-                closing_reset_time=integer("closing_reset_time"),
-            ),
-        )
-    elif spec.extender is not None:
-        orientation = text("movement_orientation")
-        spec = replace(
-            spec,
-            details=ExtenderSpec(
-                orientation=_EXTENDER_ORIENTATION.get(ExtenderOrientation(orientation))
-                if orientation is not None
-                else None,
-                extension_length=integer("extension_length"),
-                extender_type=tags.patterns[0] if tags.patterns else None,
-                extension_time=integer("extension_time"),
-                retraction_time=integer("retraction_time"),
-            ),
-        )
+    spec = tags.apply(spec)
     build = Build.from_spec(spec, tags=tags.assignments)
     build.ai_generated = ai_generated
     build.submission_status = BuildStatus.PENDING

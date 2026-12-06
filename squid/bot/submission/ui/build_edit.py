@@ -2,13 +2,13 @@
 
 It edits a build through the same form, sections, and pickers as a submission draft (see
 `squid.bot.submission.ui.sections`), using the edit view of the build form
-(`squid.core.submissions.application.forms.build_edit_manifest`). Unlike a draft, nothing is saved
+(`squid.core.builds.form.build_edit_manifest`). Unlike a draft, nothing is saved
 until the user asks:
 
-1. Opening the editor turns the build into form answers (`answers_from_build`).
+1. Opening the editor turns the build into form answers (`BuildAnswers.of`).
 2. Edits change those answers in a `BuildEditWorkspace`; Undo and Redo step through them.
 3. Review changes lists only what differs from the saved build, and Apply changes saves the
-   changed fields (`edited_state`) through the versioned build edit, which checks the
+   changed fields (`BuildAnswers.edited`) through the versioned build edit, which checks the
    revision the editor loaded so a concurrent change is reported instead of overwritten.
 
 Restriction and pattern names that match no catalogue entry cannot be shown in a picker. The
@@ -34,6 +34,7 @@ from squid.bot.submission.ui.sections import form_sections, problem_text, sectio
 from squid.bot.ui import tr
 from squid.core.actors import Actor
 from squid.core.builds.application import BuildService
+from squid.core.builds.application.edit_answers import BuildAnswers
 from squid.core.builds.application.edit_values import BuildState
 from squid.core.builds.application.edits import BUILD_EDIT, build_target
 from squid.core.builds.domain import BuildStatus, UnresolvedTags
@@ -46,7 +47,6 @@ from squid.core.builds.models import Build, Door
 from squid.core.edits.application import EditRunner
 from squid.core.edits.domain import EditValues, RevisionConflictError
 from squid.core.errors import JSONValue
-from squid.core.submissions.application.build_answers import BuildAnswers, answers_from_build, edited_state
 from squid.core.suggestions.domain import Suggestion
 from squid_i18n import Text, md_tr
 from squid_reactivity import Topic, Transaction
@@ -113,7 +113,7 @@ class BuildEditWorkspace(sl.Reactive):
         """Discard edits and their history, and start again from `build` as saved."""
         self.can_nominate_accounts = build.submission_status is BuildStatus.PENDING
         self.reported_versions = build.reported_versions
-        self.saved = answers_from_build(build, self.option_sets)
+        self.saved = BuildAnswers.of(build, self.option_sets)
         self.saved_state = BuildState.of(build)
         self.saved_expansion = build.parameterization if isinstance(build, Door) else None
         self.expansion = self.saved_expansion
@@ -243,7 +243,7 @@ class BuildEditWorkspace(sl.Reactive):
 
     def edited(self) -> BuildState:
         """The saved build's state with the staged answers."""
-        state = edited_state(self.saved_state, self.saved, self.staged, self.unresolved, self.option_sets)
+        state = self.saved.edited(self.saved_state, self.staged, self.unresolved, self.option_sets)
         if self.expansion != self.saved_expansion and (door := state.spec.door) is not None:
             state = replace(state, spec=replace(state.spec, details=replace(door, parameterization=self.expansion)))
         return state
