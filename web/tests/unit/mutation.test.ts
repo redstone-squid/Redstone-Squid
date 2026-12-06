@@ -101,4 +101,17 @@ describe("error messages", () => {
   ])("explains %s", (_case, error, message) => {
     expect(errorMessage(error)).toBe(message());
   });
+
+  it("gives the reference of an unexpected failure, so the visitor can report it", () => {
+    const error = new ApiError(
+      500,
+      { title: "x", status: 500, code: "INTERNAL_ERROR" },
+      {
+        requestId: "57b02e1667cf4320a0df9fdafa73ba84",
+      },
+    );
+    expect(errorMessage(error)).toBe(
+      `${m.errorGeneric()} ${m.errorReference({ reference: "57b02e1667cf" })}`,
+    );
+  });
 });

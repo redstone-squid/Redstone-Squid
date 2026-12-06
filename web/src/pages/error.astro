@@ -6,4 +6,4 @@ Astro.response.status = status;
 if (error?.retryAfter) Astro.response.headers.set("Retry-After", error.retryAfter);
 ---
 
-<PlaceholderPage {status} />
+<PlaceholderPage {status} reference={error?.reference} />

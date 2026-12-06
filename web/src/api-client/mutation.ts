@@ -133,13 +133,18 @@ const errorMessages = {
 /**
  * The sentence to show beside a failed action. Lost connections have no problem, so they are
  * recognized first; codes this build does not know fall back to the problem's detail, then to
- * the generic message.
+ * the generic message, which carries the error reference when there is one.
  */
 export function errorMessage(error: ApiError): string {
   if (error.offline) return m.errorOffline();
   const code = error.problem?.code;
   const message =
     code != null && Object.hasOwn(errorMessages, code) ? errorMessages[code as ErrorCode] : null;
-  if (message !== null) return message();
-  return error.problem?.detail ?? m.errorGeneric();
+  if (message !== null && message !== m.errorGeneric) return message();
+  const detail = message === null ? error.problem?.detail : undefined;
+  if (detail != null) return detail;
+  const reference = error.reference;
+  return reference === null
+    ? m.errorGeneric()
+    : `${m.errorGeneric()} ${m.errorReference({ reference })}`;
 }

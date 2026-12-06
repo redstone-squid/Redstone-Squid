@@ -3,13 +3,17 @@ import CatalogueLayout from "./CatalogueLayout.astro";
 import { localizePath } from "@/locales/locale";
 import * as m from "@/locales/messages.gen";
 import Button from "@/ui/actions/Button.svelte";
+import DiscordLogo from "@/ui/content/DiscordLogo.svelte";
 import PageHeader from "@/ui/patterns/PageHeader.svelte";
 
 /**
  * A page that is only a message. Error pages pass `status` for the matching copy; the route
  * itself sets the response status. Other pages default to the "being rebuilt" description.
+ * An unexpected failure shows its `reference` and a link to report it on Discord.
  */
-type Props = { title: () => string; description?: () => string } | { status: number };
+type Props =
+  | { title: () => string; description?: () => string }
+  | { status: number; reference?: string | null };
 
 const props = Astro.props;
 const errors: Partial<Record<number, { title?: () => string; description: () => string }>> = {
@@ -19,18 +23,27 @@ const errors: Partial<Record<number, { title?: () => string; description: () => 
   429: { description: m.errorRateLimited },
   503: { title: m.errorServiceTitle, description: m.errorUnavailable },
 };
+const unexpected = "status" in props && errors[props.status] === undefined;
+const reference = "status" in props ? (props.reference ?? null) : null;
 const title =
   "status" in props ? (errors[props.status]?.title?.() ?? String(props.status)) : props.title();
-const description =
-  "status" in props
-    ? (errors[props.status]?.description ?? m.errorGeneric)()
-    : (props.description ?? m.placeholderRebuilding)();
+const description = !("status" in props)
+  ? (props.description ?? m.placeholderRebuilding)()
+  : unexpected && reference !== null
+    ? `${m.errorGeneric()} ${m.errorReference({ reference })}`
+    : (errors[props.status]?.description ?? m.errorGeneric)();
 ---
 
 <CatalogueLayout {title} {description} noindex>
   <PageHeader {title} {description}>
     <Fragment slot="actions">
       <Button href={localizePath("/")}>{m.commonHome()}</Button>
+      {unexpected && (
+        <Button href={Astro.locals.config.discordCommunityUrl} rel="noreferrer">
+          <DiscordLogo class="size-4" aria-hidden="true" />
+          {m.errorReportDiscord()}
+        </Button>
+      )}
     </Fragment>
   </PageHeader>
 </CatalogueLayout>

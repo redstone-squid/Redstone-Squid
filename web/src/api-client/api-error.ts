@@ -74,6 +74,11 @@ export class ApiError extends Error {
     return error instanceof ApiError ? error : new ApiError(503, undefined, { cause: error });
   }
 
+  /** The short form of `requestId` that the API's error reports are filed under. */
+  get reference(): string | null {
+    return this.requestId?.slice(0, 12) ?? null;
+  }
+
   /**
    * The resource changed since the caller read it. Context carries the caller's `expected`
    * revision and the stored `current` one when the server knows them.

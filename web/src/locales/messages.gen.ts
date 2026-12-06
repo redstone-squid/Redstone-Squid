@@ -5365,19 +5365,46 @@ export function storyObserverlessIris(locale: Locale = getLocale()): string {
   }
 }
 
-/** Something went wrong. Try again, and quote the reference if it keeps happening. */
+/** Something went wrong. Try again, and if it keeps happening, tell us on Discord. */
 export function errorGeneric(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Something went wrong. Try again, and quote the reference if it keeps happening.";
+      return "Something went wrong. Try again, and if it keeps happening, tell us on Discord.";
     case "zh-CN":
-      return "出了点问题。请重试；如果反复出现，请提供参考编号。";
+      return "出了点问题。请重试；如果反复出现，请在 Discord 上告诉我们。";
     case "en-XA":
       return (
         "[" +
-        "Šöɱéţĥîñĝ ŵéñţ ŵŕöñĝ. Ţŕý åĝåîñ, åñđ ǫûöţé ţĥé ŕéƒéŕéñçé îƒ îţ ķééþš ĥåþþéñîñĝ." +
+        "Šöɱéţĥîñĝ ŵéñţ ŵŕöñĝ. Ţŕý åĝåîñ, åñđ îƒ îţ ķééþš ĥåþþéñîñĝ, ţéļļ ûš öñ Đîšçöŕđ." +
         "································]"
       );
+  }
+}
+
+/** Reference: { $reference } */
+export function errorReference(
+  args: { reference: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Reference: " + formatValue(locale, args.reference);
+    case "zh-CN":
+      return "参考编号：" + formatValue(locale, args.reference);
+    case "en-XA":
+      return "[" + "Ŕéƒéŕéñçé: " + formatValue(locale, args.reference) + "·····]";
+  }
+}
+
+/** Report on Discord */
+export function errorReportDiscord(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Report on Discord";
+    case "zh-CN":
+      return "在 Discord 上报告";
+    case "en-XA":
+      return "[" + "Ŕéþöŕţ öñ Đîšçöŕđ" + "·······]";
   }
 }
 
