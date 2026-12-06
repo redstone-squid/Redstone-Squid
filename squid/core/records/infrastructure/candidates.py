@@ -12,12 +12,12 @@ from sqlalchemy import (
     text,
 )
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import defer, selectinload
 
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.compatibility import CompatibilityChoice
 from squid.core.builds.domain.expansion_evaluation import NormalizedExpansion
-from squid.core.builds.models import Door, Extender
+from squid.core.builds.models import BuildCompatibleVersion, Door, Extender
 from squid.core.catalogue.domain import TitleTerm
 from squid.core.records.application.candidates import CandidateBuild, CandidateTag
 from squid.core.records.domain import (
@@ -91,10 +91,7 @@ class PostgresRecordCandidateRepository:
                 Door.orientation == orientation,
                 or_(Door.parameterization.is_not(None), fixed_domain),
             )
-            .options(
-                selectinload(Door.tags).options(*assignment_display_options()),
-                selectinload(Door.compatible_versions),
-            )
+            .options(defer(Door.embedding), selectinload(Door.tags).options(*assignment_display_options()))
             .order_by(Door.id)
         )
         if version_id is not None:
@@ -105,11 +102,13 @@ class PostgresRecordCandidateRepository:
         doors = tuple((await session.execute(statement)).unique().scalars())
         bedrock = await self.bedrock_version_ids()
         expansion_tags = await self._expansion_tags(session)
+        versions = await self._version_ids(tuple(door.id for door in doors))
         timings = await self._door_timings(tuple(door.id for door in doors if door.parameterization is None))
         return tuple(
             door_candidate(
                 door,
                 timings.get(door.id, ()),
+                versions=versions.get(door.id, frozenset()),
                 bedrock=bedrock,
                 expansion_tags=expansion_tags,
                 size="variable" if door.parameterization is not None else None,
@@ -132,19 +131,18 @@ class PostgresRecordCandidateRepository:
                 ),
                 Door.orientation.is_not(None),
             )
-            .options(
-                selectinload(Door.tags).options(*assignment_display_options()),
-                selectinload(Door.compatible_versions),
-            )
+            .options(defer(Door.embedding), selectinload(Door.tags).options(*assignment_display_options()))
         )
         doors = tuple((await session.execute(statement)).unique().scalars())
         bedrock = await self.bedrock_version_ids()
         expansion_tags = await self._expansion_tags(session)
+        versions = await self._version_ids(tuple(door.id for door in doors))
         timing_by_build = await self._door_timings(tuple(door.id for door in doors if door.parameterization is None))
         return tuple(
             door_candidate(
                 door,
                 timing_by_build.get(door.id, ()),
+                versions=versions.get(door.id, frozenset()),
                 bedrock=bedrock,
                 expansion_tags=expansion_tags,
                 size="variable" if door.parameterization is not None else None,
@@ -167,20 +165,37 @@ class PostgresRecordCandidateRepository:
                 Extender.submission_status == BuildStatus.APPROVED,
                 Extender.extra_info["unknown_patterns"][0].is_(None),
             )
-            .options(
-                selectinload(Extender.tags).options(*assignment_display_options()),
-                selectinload(Extender.compatible_versions),
-            )
+            .options(defer(Extender.embedding), selectinload(Extender.tags).options(*assignment_display_options()))
         )
         extenders = tuple((await session.execute(statement)).unique().scalars())
         bedrock = await self.bedrock_version_ids()
+        versions = await self._version_ids(tuple(extender.id for extender in extenders))
         timing_by_build = await self._extender_timings(tuple(extender.id for extender in extenders))
         return tuple(
             candidate
             for extender in extenders
-            if (candidate := extender_candidate(extender, timing_by_build.get(extender.id, ()), bedrock=bedrock))
+            if (
+                candidate := extender_candidate(
+                    extender,
+                    timing_by_build.get(extender.id, ()),
+                    versions=versions.get(extender.id, frozenset()),
+                    bedrock=bedrock,
+                )
+            )
             is not None
         )
+
+    async def _version_ids(self, build_ids: tuple[int, ...]) -> dict[int, frozenset[int]]:
+        # Plain rows: ORM objects for every compatible version cost seconds across the catalogue.
+        rows = await self._session().execute(
+            select(BuildCompatibleVersion.build_id, BuildCompatibleVersion.version_id).where(
+                BuildCompatibleVersion.build_id.in_(build_ids)
+            )
+        )
+        grouped: dict[int, set[int]] = defaultdict(set)
+        for build_id, version_id in rows:
+            grouped[build_id].add(version_id)
+        return {build_id: frozenset(ids) for build_id, ids in grouped.items()}
 
     async def _door_timings(
         self,
@@ -233,8 +248,7 @@ class PostgresRecordCandidateRepository:
         return {build_id: tuple(variants) for build_id, variants in grouped.items()}
 
 
-def _editions(build: Door | Extender, bedrock: frozenset[int]) -> frozenset[Edition]:
-    versions = {row.version_id for row in build.compatible_versions}
+def _editions(build: Door | Extender, versions: frozenset[int], bedrock: frozenset[int]) -> frozenset[Edition]:
     release = CompatibilityChoice.parse(build.version_spec or "").version.lower()
     editions: set[Edition] = set()
     if versions & bedrock or "bedrock" in release:
@@ -248,6 +262,7 @@ def door_candidate(
     door: Door,
     timing: tuple[TimingVariant, ...],
     *,
+    versions: frozenset[int],
     bedrock: frozenset[int],
     expansion_tags: Mapping[str, TagDefinition] | None = None,
     size: str | None = None,
@@ -286,8 +301,8 @@ def door_candidate(
         door_opening=(door.door_width, door.door_height, door.door_depth or 1)
         if door.parameterization is None and door.door_width is not None and door.door_height is not None
         else None,
-        editions=_editions(door, bedrock),
-        version_ids=frozenset(version.version_id for version in door.compatible_versions),
+        editions=_editions(door, versions, bedrock),
+        version_ids=versions,
         restrictions=restrictions,
         types=patterns,
         door=DoorCategory(
@@ -343,6 +358,7 @@ def extender_candidate(
     extender: Extender,
     timing: tuple[TimingVariant, ...],
     *,
+    versions: frozenset[int],
     bedrock: frozenset[int],
 ) -> CandidateBuild | None:
     if extender.orientation is None or extender.extension_length is None:
@@ -365,8 +381,8 @@ def extender_candidate(
     return CandidateBuild(
         kind=BuildKind.EXTENDER,
         candidate=candidate,
-        editions=_editions(extender, bedrock),
-        version_ids=frozenset(version.version_id for version in extender.compatible_versions),
+        editions=_editions(extender, versions, bedrock),
+        version_ids=versions,
         restrictions=restrictions,
         types=patterns,
         extender=ExtenderCategory(

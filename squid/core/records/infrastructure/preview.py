@@ -16,7 +16,7 @@ from squid.core.builds.domain.compatibility import CompatibilityChoice
 from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.domain.tags import RESTRICTION_FIELD_BY_TYPE
 from squid.core.builds.history_models import BuildHistorySnapshot
-from squid.core.builds.models import Build, BuildCompatibleVersion, Door, Extender
+from squid.core.builds.models import Build, Door, Extender
 from squid.core.errors import JSONValue
 from squid.core.records.application.computation.snapshots import RecordSnapshot
 from squid.core.records.application.preview import PreviewInputs, RecordPreview
@@ -127,11 +127,7 @@ class PostgresPreviewReader:
         if not isinstance(build, Door | Extender):
             return RecordPreview(revision, at, (), (), build.catalogue_name if build is not None else None)
         build.id = build_id
-        build.compatible_versions = [
-            BuildCompatibleVersion(versions[name], versions[name], "declared")
-            for name in build.versions
-            if name in versions
-        ]
+        compatible = frozenset(versions[name] for name in build.versions if name in versions)
         if changes:
             selected: dict[str, set[str]] = {}
             if "patterns" in changes:
@@ -172,6 +168,7 @@ class PostgresPreviewReader:
                 else door_candidate(
                     build,
                     timing,
+                    versions=compatible,
                     bedrock=bedrock,
                     expansion_tags=approved,
                     size="variable" if build.parameterization else None,
@@ -182,7 +179,7 @@ class PostgresPreviewReader:
                 missing.append("movement_orientation")
             if build.extension_length is None:
                 missing.append("extension_length")
-            candidate = None if missing else extender_candidate(build, timing, bedrock=bedrock)
+            candidate = None if missing else extender_candidate(build, timing, versions=compatible, bedrock=bedrock)
         if candidate is None:
             return RecordPreview(revision, at, tuple(missing), (), name)
         kind = candidate.kind
@@ -196,12 +193,24 @@ class PostgresPreviewReader:
             requested=tuple(await self._publication.list_requested_categories(kind)),
             captured_at=at,
         )
+        # Every category the build can enter has its orientation and types, and a fixed build's size.
+        shape = candidate.door or candidate.extender
+        assert shape is not None
+        filters = [
+            TimelineTitle.build_kind == kind,
+            RecordCategory.orientation == shape.orientation,
+            RecordCategory.type_ids == sorted(tag.id for tag in candidate.types),
+        ]
+        if candidate.door is not None and candidate.parameterization is None:
+            filters.append(RecordCategory.door_size == candidate.door.size)
+        if candidate.extender is not None:
+            filters.append(RecordCategory.extender_length == candidate.extender.length)
         identities = {
             (category.identity, RecordCriterion(criterion)): title_id
             for category, criterion, title_id in await session.execute(
                 select(RecordCategory, TimelineTitle.base_title, TimelineTitle.id)
                 .join(RecordCategory, RecordCategory.id == TimelineTitle.category_id)
-                .where(TimelineTitle.build_kind == kind)
+                .where(*filters)
             )
         }
         ranked = [version for version in snapshot.version_ids if version is not None]
