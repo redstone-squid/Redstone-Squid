@@ -1221,7 +1221,7 @@ review-waiting = { $days ->
    *[other] 已等待 { NUMBER($days) } 天
 }
 review-submitted-by = 由 { $name } 提交
-review-tally = { NUMBER($up) } 票批准 · { NUMBER($down) } 票拒绝
+review-tally = 得分 { NUMBER($score, signDisplay: "exceptZero") } · { NUMBER($up) } 票批准 · { NUMBER($down) } 票拒绝
 review-voted = 已投票
 review-not-voted = 未投票
 review-unmatched = 未匹配的帖子
@@ -1521,7 +1521,9 @@ submission-submitted-on = 提交于 { DATETIME($date, dateStyle: "medium") }
 submission-feedback-title = 审核意见
 submission-published = 此提交已发布。
 submission-review-title = 审核
-submission-votes-of = { $count } / { $needed } 票
+submission-score = 得分
+submission-score-range = { NUMBER($score, signDisplay: "exceptZero") } · 达到 { NUMBER($pass, signDisplay: "exceptZero") } 批准，达到 { NUMBER($fail) } 拒绝
+submission-tally = { NUMBER($up) } 票批准 · { NUMBER($down) } 票拒绝
 submission-decide-approve = 批准提交
 submission-decide-reject = 拒绝提交
 submission-reviewed-changes = 审核版本中的改动

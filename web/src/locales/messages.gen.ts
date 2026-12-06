@@ -7170,28 +7170,43 @@ export function reviewSubmittedBy(
   }
 }
 
-/** { NUMBER($up) } approve · { NUMBER($down) } reject */
+/** Score { NUMBER($score, signDisplay: "exceptZero") } · { NUMBER($up) } approve · { NUMBER($down) } reject */
 export function reviewTally(
-  args: { down: number; up: number },
+  args: { down: number; score: number; up: number },
   locale: Locale = getLocale(),
 ): string {
   switch (locale) {
     case "en":
       return (
-        formatNumber(locale, args.up) + " approve · " + formatNumber(locale, args.down) + " reject"
+        "Score " +
+        formatNumber(locale, args.score, { signDisplay: "exceptZero" }) +
+        " · " +
+        formatNumber(locale, args.up) +
+        " approve · " +
+        formatNumber(locale, args.down) +
+        " reject"
       );
     case "zh-CN":
       return (
-        formatNumber(locale, args.up) + " 票批准 · " + formatNumber(locale, args.down) + " 票拒绝"
+        "得分 " +
+        formatNumber(locale, args.score, { signDisplay: "exceptZero" }) +
+        " · " +
+        formatNumber(locale, args.up) +
+        " 票批准 · " +
+        formatNumber(locale, args.down) +
+        " 票拒绝"
       );
     case "en-XA":
       return (
         "[" +
+        "Šçöŕé " +
+        formatNumber(locale, args.score, { signDisplay: "exceptZero" }) +
+        " · " +
         formatNumber(locale, args.up) +
         " åþþŕöṽé · " +
         formatNumber(locale, args.down) +
         " ŕéĵéçţ" +
-        "········]"
+        "···········]"
       );
   }
 }
@@ -10809,24 +10824,76 @@ export function submissionReviewTitle(locale: Locale = getLocale()): string {
   }
 }
 
-/** { $count } of { $needed } votes */
-export function submissionVotesOf(
-  args: { count: string | number; needed: string | number },
+/** Score */
+export function submissionScore(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Score";
+    case "zh-CN":
+      return "得分";
+    case "en-XA":
+      return "[" + "Šçöŕé" + "··]";
+  }
+}
+
+/** { NUMBER($score, signDisplay: "exceptZero") } · approved at { NUMBER($pass, signDisplay: "exceptZero") }, rejected at { NUMBER($fail) } */
+export function submissionScoreRange(
+  args: { fail: number; pass: number; score: number },
   locale: Locale = getLocale(),
 ): string {
   switch (locale) {
     case "en":
-      return formatValue(locale, args.count) + " of " + formatValue(locale, args.needed) + " votes";
+      return (
+        formatNumber(locale, args.score, { signDisplay: "exceptZero" }) +
+        " · approved at " +
+        formatNumber(locale, args.pass, { signDisplay: "exceptZero" }) +
+        ", rejected at " +
+        formatNumber(locale, args.fail)
+      );
     case "zh-CN":
-      return formatValue(locale, args.count) + " / " + formatValue(locale, args.needed) + " 票";
+      return (
+        formatNumber(locale, args.score, { signDisplay: "exceptZero" }) +
+        " · 达到 " +
+        formatNumber(locale, args.pass, { signDisplay: "exceptZero" }) +
+        " 批准，达到 " +
+        formatNumber(locale, args.fail) +
+        " 拒绝"
+      );
     case "en-XA":
       return (
         "[" +
-        formatValue(locale, args.count) +
-        " öƒ " +
-        formatValue(locale, args.needed) +
-        " ṽöţéš" +
-        "····]"
+        formatNumber(locale, args.score, { signDisplay: "exceptZero" }) +
+        " · åþþŕöṽéđ åţ " +
+        formatNumber(locale, args.pass, { signDisplay: "exceptZero" }) +
+        ", ŕéĵéçţéđ åţ " +
+        formatNumber(locale, args.fail) +
+        "············]"
+      );
+  }
+}
+
+/** { NUMBER($up) } approve · { NUMBER($down) } reject */
+export function submissionTally(
+  args: { down: number; up: number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return (
+        formatNumber(locale, args.up) + " approve · " + formatNumber(locale, args.down) + " reject"
+      );
+    case "zh-CN":
+      return (
+        formatNumber(locale, args.up) + " 票批准 · " + formatNumber(locale, args.down) + " 票拒绝"
+      );
+    case "en-XA":
+      return (
+        "[" +
+        formatNumber(locale, args.up) +
+        " åþþŕöṽé · " +
+        formatNumber(locale, args.down) +
+        " ŕéĵéçţ" +
+        "········]"
       );
   }
 }

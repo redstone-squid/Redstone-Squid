@@ -4,6 +4,7 @@
   import type { SubmissionDetail, VoteSessionDetail } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
   import Button from "@/ui/actions/Button.svelte";
+  import Text from "@/ui/content/Text.svelte";
   import Progress from "@/ui/feedback/Progress.svelte";
   import TextareaField from "@/ui/forms/TextareaField.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
@@ -28,29 +29,24 @@
   <Section title={m.submissionReviewTitle()} surface>
     <Layout pattern="stack" gap="lg">
       {#if vote?.tallies}
+        <!-- The vote closes on the net score, so one meter runs from the reject threshold to
+             the approve threshold rather than racing each side to its own total. -->
+        {@const pass = vote.pass_threshold ?? 1}
+        {@const fail = vote.fail_threshold ?? -1}
+        {@const net = vote.tallies.net}
         <Layout pattern="stack" gap="sm">
           <Progress
             kind="meter"
-            tone="success"
-            label={m.submissionApprove()}
-            value={vote.tallies.upvotes}
-            max={Math.max(vote.pass_threshold ?? 1, 1)}
-            valueLabel={m.submissionVotesOf({
-              count: vote.tallies.upvotes,
-              needed: vote.pass_threshold ?? 0,
-            })}
+            tone={net > 0 ? "success" : net < 0 ? "danger" : "accent"}
+            label={m.submissionScore()}
+            value={net - fail}
+            max={pass - fail}
+            thresholds={[{ value: -fail, label: "0" }]}
+            valueLabel={m.submissionScoreRange({ score: net, pass, fail })}
           />
-          <Progress
-            kind="meter"
-            tone="danger"
-            label={m.submissionReject()}
-            value={vote.tallies.downvotes}
-            max={Math.max(Math.abs(vote.fail_threshold ?? 1), 1)}
-            valueLabel={m.submissionVotesOf({
-              count: vote.tallies.downvotes,
-              needed: Math.abs(vote.fail_threshold ?? 0),
-            })}
-          />
+          <Text size="sm" tone="muted">
+            {m.submissionTally({ up: vote.tallies.upvotes, down: vote.tallies.downvotes })}
+          </Text>
         </Layout>
       {/if}
       {#if vote?.viewer?.eligible === true}

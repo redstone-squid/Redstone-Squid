@@ -49,7 +49,11 @@
       {/snippet}
       {#if vote.tallies}
         <Text size="sm" tone="muted">
-          {m.reviewTally({ up: vote.tallies.upvotes, down: vote.tallies.downvotes })}
+          {m.reviewTally({
+            score: vote.tallies.net,
+            up: vote.tallies.upvotes,
+            down: vote.tallies.downvotes,
+          })}
         </Text>
       {/if}
     </ListItem>

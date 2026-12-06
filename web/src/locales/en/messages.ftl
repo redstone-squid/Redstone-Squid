@@ -1248,7 +1248,7 @@ review-waiting = { $days ->
    *[other] Waiting { NUMBER($days) } days
 }
 review-submitted-by = Submitted by { $name }
-review-tally = { NUMBER($up) } approve · { NUMBER($down) } reject
+review-tally = Score { NUMBER($score, signDisplay: "exceptZero") } · { NUMBER($up) } approve · { NUMBER($down) } reject
 review-voted = Voted
 review-not-voted = Not voted
 review-unmatched = Unmatched post
@@ -1588,7 +1588,9 @@ submission-submitted-on = Submitted { DATETIME($date, dateStyle: "medium") }
 submission-feedback-title = Reviewer feedback
 submission-published = This submission is published.
 submission-review-title = Review
-submission-votes-of = { $count } of { $needed } votes
+submission-score = Score
+submission-score-range = { NUMBER($score, signDisplay: "exceptZero") } · approved at { NUMBER($pass, signDisplay: "exceptZero") }, rejected at { NUMBER($fail) }
+submission-tally = { NUMBER($up) } approve · { NUMBER($down) } reject
 submission-decide-approve = Approve submission
 submission-decide-reject = Reject submission
 submission-reviewed-changes = Changes in the reviewed revision
