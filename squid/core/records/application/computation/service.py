@@ -154,13 +154,13 @@ class RecordComputationService:
             after = replace(snapshot, sources=(*competitors, proposed.for_edition(edition)))
             rows: list[PreviewRecord] = []
             for version in snapshot.version_ids:
-                scoped = tuple(
-                    source for source in snapshot.sources if version is None or version in source.version_ids
-                )
-                for key, category in self.planner.scope_categories(after, version, edition).categories.items():
-                    if not any(candidate.build_id == build_id for candidate in category.candidates):
-                        continue
-                    previous = self.planner.requested_category(category.identity, scoped, competing_only=True)
+                before = self.planner.pool(snapshot, version, edition)
+                for key, category in self.planner.build_categories(
+                    self.planner.pool(after, version, edition), build_id
+                ).items():
+                    previous = self.planner.requested_category(
+                        key, before.sharing(key.without_restrictions()), competing_only=True
+                    )
                     existing = (
                         {record.criterion: record for record in self._resolve_category(snapshot, version, previous)}
                         if previous

@@ -71,6 +71,34 @@ class EditionRecordPlan:
         return tuple(scope for population in self.populations for scope in population.scopes)
 
 
+@dataclass(frozen=True, slots=True)
+class ScopePool:
+    """The candidates eligible in one version scope of one edition.
+
+    `bases` maps each fixed build to its unrestricted category. Requested bases and
+    fixed bases together are the sizes families project onto.
+    """
+
+    edition: Edition
+    candidates: tuple[CandidateBuild, ...]
+    bases: dict[int, CategoryIdentity]
+    requested: tuple[CategoryIdentity, ...]
+
+    @property
+    def requested_bases(self) -> frozenset[CategoryIdentity]:
+        return frozenset(identity.without_restrictions() for identity in self.requested)
+
+    @property
+    def concrete(self) -> frozenset[CategoryIdentity]:
+        return frozenset(self.bases.values()) | self.requested_bases
+
+    def sharing(self, base: CategoryIdentity) -> tuple[CandidateBuild, ...]:
+        """Keep the fixed builds in `base` and every family, in scope order."""
+        return tuple(
+            c for c in self.candidates if c.parameterization is not None or self.bases[c.candidate.build_id] == base
+        )
+
+
 class RecordPlanner:
     def __init__(self, formatter: TitleFormatter, category_limit: int) -> None:
         self._formatter = formatter
@@ -127,26 +155,30 @@ class RecordPlanner:
         populations.extend(Population(frozenset({v}), (v,)) for v in scopes if v not in members)
         return tuple(populations)
 
+    @staticmethod
+    def pool(snapshot: RecordSnapshot, version_id: int | None, edition: Edition) -> ScopePool:
+        scoped = tuple(c for c in snapshot.sources if version_id is None or version_id in c.version_ids)
+        bases = {c.candidate.build_id: _identity(c, edition) for c in scoped if c.parameterization is None}
+        return ScopePool(edition, scoped, bases, snapshot.requested)
+
     def scope_categories(self, snapshot: RecordSnapshot, version_id: int | None, edition: Edition) -> ScopeCategories:
         """Find every category and its members in one version scope, without resolving records."""
-        scoped = tuple(c for c in snapshot.sources if version_id is None or version_id in c.version_ids)
+        pool = self.pool(snapshot, version_id, edition)
         # Only observed fixed openings seed eager categories. Explicit requests
         # add individual openings; a family's measured example never seeds one.
-        fixed = tuple(c for c in scoped if c.parameterization is None)
-        fixed_categories = {c.candidate.build_id: _identity(c, edition) for c in fixed}
-        requested_bases = frozenset(identity.without_restrictions() for identity in snapshot.requested)
-        concrete = set(fixed_categories.values()) | requested_bases
+        fixed = tuple(c for c in pool.candidates if c.parameterization is None)
+        concrete = sorted(pool.concrete)
         projected = tuple(
             projection
-            for candidate in scoped
+            for candidate in pool.candidates
             if candidate.parameterization is not None
-            for identity in sorted(concrete)
+            for identity in concrete
             if (projection := family_at_category(candidate, identity, competing_only=True)) is not None
         )
         contributors = (*fixed, *projected)
         categories = self._eager_categories(contributors, edition)
         for identity in snapshot.requested:
-            category = self.requested_category(identity, scoped, competing_only=True)
+            category = self.requested_category(identity, pool.candidates, competing_only=True)
             if category is not None:
                 categories[identity] = category
         thresholds: dict[int, frozenset[Threshold]] = {}
@@ -163,9 +195,58 @@ class RecordPlanner:
             version_id=version_id,
             categories=categories,
             thresholds=thresholds,
-            fixed_categories=fixed_categories,
-            requested_bases=requested_bases,
+            fixed_categories=pool.bases,
+            requested_bases=pool.requested_bases,
         )
+
+    def build_categories(self, pool: ScopePool, build_id: int) -> dict[CategoryIdentity, CategoryCandidates]:
+        """Find the categories `scope_categories` would give one build, without planning the rest of the scope.
+
+        Each category comes out with the same members as there. A category's
+        thresholds can come from builds outside it, so those are still gathered
+        from the whole scope.
+        """
+        target = next((c for c in pool.candidates if c.candidate.build_id == build_id), None)
+        if target is None:
+            return {}
+        concrete = sorted(pool.concrete)
+        if target.parameterization is None:
+            targets = [target]
+        else:
+            targets = [p for i in concrete if (p := family_at_category(target, i, competing_only=True)) is not None]
+        valued = {tag.id for t in targets for tag in t.restrictions if tag.assigned_value is not None}
+        observed = [c for c in pool.candidates if c.parameterization is None]
+        # Families contribute thresholds only when they project onto some size.
+        observed.extend(
+            c
+            for c in pool.candidates
+            if c.parameterization is not None
+            and any(tag.id in valued for tag in c.restrictions)
+            and any(family_at_category(c, i, competing_only=True) for i in concrete)
+        )
+        thresholds = observed_thresholds(observed)
+        eager = {
+            _identity(t, pool.edition, selected)
+            for t in targets
+            for selected in restriction_combinations(
+                restriction_choice_groups(t, thresholds), max_size=self.category_limit
+            )
+        }
+        bases = {i.without_restrictions() for i in eager}
+        requested = {i for i in pool.requested if i.without_restrictions() in bases}
+        categories: dict[CategoryIdentity, CategoryCandidates] = {}
+        for identity in sorted(eager | requested):
+            sharing = pool.sharing(identity.without_restrictions())
+            if identity in requested:
+                source = MaterializationSource.PUBLIC_LOOKUP
+            else:
+                # Eager categories list fixed builds before families; ties can depend on the order.
+                source = MaterializationSource.EAGER
+                sharing = sorted(sharing, key=lambda c: c.parameterization is not None)
+            category = self.requested_category(identity, sharing, competing_only=True, source=source)
+            if category is not None and any(c.build_id == build_id for c in category.candidates):
+                categories[identity] = category
+        return categories
 
     def _eager_categories(
         self,
@@ -196,6 +277,7 @@ class RecordPlanner:
         candidates: Sequence[CandidateBuild],
         *,
         competing_only: bool = False,
+        source: MaterializationSource = MaterializationSource.PUBLIC_LOOKUP,
     ) -> CategoryCandidates | None:
         """Build the category for one requested exact category, or None if no candidate qualifies.
 
@@ -205,24 +287,22 @@ class RecordPlanner:
         items: list[tuple[CandidateBuild, tuple[CandidateTag, ...]]] = []
         requested_values = {tag_id: (operator, value) for tag_id, operator, value in identity.restriction_values}
         unrestricted = identity.without_restrictions()
-        for source in candidates:
-            if identity.edition not in source.editions:
+        for candidate in candidates:
+            if identity.edition not in candidate.editions:
                 continue
-            source = source.for_edition(identity.edition)
-            if source.parameterization is not None:
-                projected = family_at_category(source, identity, competing_only=competing_only)
+            candidate = candidate.for_edition(identity.edition)
+            if candidate.parameterization is not None:
+                projected = family_at_category(candidate, identity, competing_only=competing_only)
                 if projected is None:
                     continue
-                source = projected
-            if _identity(source, edition=identity.edition) == unrestricted:
+                candidate = projected
+            if _identity(candidate, edition=identity.edition) == unrestricted:
                 selected = matching_restrictions(
-                    {tag.id: tag for tag in source.restrictions}, identity.restriction_ids, requested_values
+                    {tag.id: tag for tag in candidate.restrictions}, identity.restriction_ids, requested_values
                 )
                 if selected is not None:
-                    items.append((source, selected))
-        return (
-            self._make_category(items, identity.edition, source=MaterializationSource.PUBLIC_LOOKUP) if items else None
-        )
+                    items.append((candidate, selected))
+        return self._make_category(items, identity.edition, source=source) if items else None
 
     def _make_category(
         self,

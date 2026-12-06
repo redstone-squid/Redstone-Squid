@@ -1,6 +1,6 @@
-"""Publishing only affected categories must match recomputing everything.
+"""Shortcuts that plan part of a scope must match planning all of it.
 
-The test keeps an in-memory publication: the outcome of each live record and the
+Publishing only affected categories must match recomputing everything. The test keeps an in-memory publication: the outcome of each live record and the
 members of each live category, as the repository stores them. Random build
 edits are applied one at a time through the affected-set path, and after each
 the publication must equal a full recompute from nothing. Populations mix
@@ -168,6 +168,24 @@ def test_incremental_publication_matches_a_full_recompute(data: st.DataObject) -
         expected = _published(computation, sources)
         assert publication.records == expected.records
         assert publication.members == expected.members
+
+
+@settings(max_examples=300, deadline=None, suppress_health_check=[HealthCheck.too_slow])
+@given(st.data())
+def test_one_builds_categories_match_the_full_scope(data: st.DataObject) -> None:
+    planner = RecordComputationService(uow_factory=lambda: None).planner  # type: ignore[arg-type,return-value]
+    count = data.draw(st.integers(1, 6), label="population")
+    sources = {build_id: data.draw(_builds(build_id), label=f"build {build_id}") for build_id in range(1, count + 1)}
+    snapshot = _snapshot(sources)
+    eager = planner.scope_categories(snapshot, None, "Java").categories
+    if eager and data.draw(st.booleans(), label="request"):
+        snapshot = replace(snapshot, requested=(data.draw(st.sampled_from(sorted(eager)), label="requested"),))
+    for version_id in snapshot.version_ids:
+        full = planner.scope_categories(snapshot, version_id, "Java").categories
+        pool = planner.pool(snapshot, version_id, "Java")
+        for build_id in sources:
+            expected = {k: c for k, c in full.items() if any(m.build_id == build_id for m in c.candidates)}
+            assert planner.build_categories(pool, build_id) == expected
 
 
 def test_a_new_threshold_reaches_categories_without_the_changed_build() -> None:
