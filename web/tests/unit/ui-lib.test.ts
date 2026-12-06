@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { focusAfterRemoval, focusTarget } from "@/ui/lib/focus";
 import { PAGE_SWAP, swapPage } from "@/ui/lib/page-swap";

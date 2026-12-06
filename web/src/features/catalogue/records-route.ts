@@ -9,6 +9,7 @@ import { integer, oneOf, repeated, scalar, text, trimmedText } from "@/navigatio
 import { defineDynamicRoute, defineRoute } from "@/navigation/route";
 
 export type Edition = RecordView["edition"];
+const EDITIONS = ["Java", "Bedrock"] as const satisfies readonly Edition[];
 export type RecordScope = { edition: Edition; scope: string };
 
 declare module "@/navigation/route" {

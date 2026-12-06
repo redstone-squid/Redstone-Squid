@@ -87,11 +87,17 @@ class Route<Fields extends QueryFields> {
 
 type EmptyFields = Record<string, never>;
 
-export function defineRoute<const Fields extends QueryFields = EmptyFields>(
+export function defineRoute(path: string): Route<EmptyFields>;
+export function defineRoute<const Fields extends QueryFields>(
   path: string,
-  fields: Fields = {} as Fields,
-  project?: Project<QueryState<Fields>>,
-): Route<Fields> {
+  fields: Fields,
+  project?: Project<QueryState<NoInfer<Fields>>>,
+): Route<Fields>;
+export function defineRoute(
+  path: string,
+  fields: QueryFields = {},
+  project?: Project<QueryState<QueryFields>>,
+) {
   return new Route(path, fields, project);
 }
 
@@ -103,21 +109,34 @@ type ParametersOf<Pattern extends string> = Pattern extends `${infer Segment}/${
 
 type PathParams<Pattern extends string> = Record<ParametersOf<Pattern>, string | number>;
 
+type DynamicRoute<Pattern extends string, Fields extends QueryFields> = {
+  (params: PathParams<Pattern>): Route<Fields>;
+  read(source: URL | URLSearchParams): QueryState<Fields>;
+};
+
+type DynamicProject<Pattern extends string, Fields extends QueryFields> = (
+  context: NavigationContext,
+  params: PathParams<Pattern>,
+) => QueryPatch<QueryState<Fields>>;
+
 /** Bind decoded values to a route pattern with required, whole-segment parameters. */
-export function defineDynamicRoute<
-  const Pattern extends string,
-  const Fields extends QueryFields = EmptyFields,
->(
+export function defineDynamicRoute<const Pattern extends string>(
   pattern: Pattern,
-  fields: Fields = {} as Fields,
-  project?: (
-    context: NavigationContext,
-    params: PathParams<Pattern>,
-  ) => QueryPatch<QueryState<Fields>>,
+): DynamicRoute<Pattern, EmptyFields>;
+export function defineDynamicRoute<const Pattern extends string, const Fields extends QueryFields>(
+  pattern: Pattern,
+  fields: Fields,
+  project?: DynamicProject<NoInfer<Pattern>, NoInfer<Fields>>,
+): DynamicRoute<Pattern, Fields>;
+export function defineDynamicRoute<Pattern extends string>(
+  pattern: Pattern,
+  fields: QueryFields = {},
+  project?: DynamicProject<Pattern, QueryFields>,
 ) {
-  function bind(params: PathParams<Pattern>): Route<Fields> {
-    const path = pattern.replaceAll(/\/:([a-z][a-zA-Z0-9]*)(?=\/|$)/g, (_segment, name: string) => {
-      const value = params[name as keyof typeof params];
+  function bind(params: PathParams<Pattern>) {
+    const values: Partial<Record<string, string | number>> = params;
+    const path = pattern.replaceAll(/\/:([^/]+)/g, (_segment, name: string) => {
+      const value = values[name];
       if (value === undefined || value === "" || value === "." || value === "..")
         throw new Error(`Invalid value for path parameter "${name}".`);
       return `/${encodeURIComponent(String(value))}`;

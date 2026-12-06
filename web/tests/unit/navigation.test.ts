@@ -13,15 +13,11 @@ const credit = defineDynamicRoute("/credits/:name", { owner: text });
 const source = new URL("https://example.test/zh-cn/search?q=door&tag=a&tag=b&page=3#results");
 
 describe("navigation", () => {
-  it("types path parameters and query writes from the destination declaration", () => {
+  it("types and encodes path parameters, query fields and fragments", () => {
     expectTypeOf(credit).parameter(0).toEqualTypeOf<{ name: string | number }>();
-    expectTypeOf(listing.href).parameter(0).extract<{ query?: object }>().toHaveProperty("query");
-    expectTypeOf<NonNullable<Parameters<typeof listing.href>[0]>["query"]>()
-      .toHaveProperty("order")
-      .toEqualTypeOf<"recent" | "name" | null | undefined>();
-  });
+    type Query = NonNullable<NonNullable<Parameters<typeof listing.href>[0]>["query"]>;
+    expectTypeOf<Query["order"]>().toEqualTypeOf<"recent" | "name" | null | undefined>();
 
-  it("encodes path segments, query fields and fragments once and applies the locale", () => {
     const href = credit({ name: "雪/%" }).href(
       { query: { owner: "a+b / c" }, fragment: "by name" },
       { locale: "zh-CN" },
