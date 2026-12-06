@@ -99,10 +99,7 @@ class BuildService:
     async def list_ids_for_source_message(self, message_id: int, *, context: ActingContext) -> Sequence[int]:
         """Return IDs of builds linked to a Discord source message, in ascending order."""
         async with self._uow_factory() as uow:
-            ids = await uow.builds.list_ids_for_source_message(message_id)
-            if not ids:
-                return ()
-            builds = await uow.builds.get_many(ids)
+            builds = await uow.builds.list_for_source_message(message_id)
             visible = await visible_builds(builds, context, self._permissions, editing=True, uow=uow)
             return tuple(build.id for build in visible)
 

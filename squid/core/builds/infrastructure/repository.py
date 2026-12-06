@@ -11,6 +11,7 @@ from typing import Any, cast
 
 from sqlalchemy import (
     BigInteger,
+    Select,
     String,
     Table,
     case,
@@ -35,6 +36,7 @@ from squid.core.accounts.infrastructure.attribution import attributed_credits, p
 from squid.core.accounts.models import Account, AccountProfile, CreatorAlias
 from squid.core.builds.application.queries import (
     COLLABORATORS_SHOWN,
+    BuildAccess,
     BuildListSort,
     BuildRecordSummary,
     CreatorCollaborator,
@@ -679,16 +681,22 @@ class BuildRepository:
             .limit(1)
         )
 
-    async def list_ids_for_source_message(self, message_id: int) -> Sequence[int]:
-        """Return build IDs linked to the message, in ascending order."""
-        session = self._session()
-        return (
-            await session.scalars(
-                select(BuildSourceMessage.build_id)
-                .where(BuildSourceMessage.message_id == message_id)
-                .order_by(BuildSourceMessage.build_id)
-            )
-        ).all()
+    async def list_for_source_message(self, message_id: int) -> Sequence[BuildAccess]:
+        """Return the builds linked to the message, in ascending ID order."""
+        return await self._access(
+            select(Build.id)
+            .join(BuildSourceMessage, BuildSourceMessage.build_id == Build.id)
+            .where(BuildSourceMessage.message_id == message_id)
+            .order_by(Build.id)
+        )
+
+    async def get_access(self, build_ids: Sequence[int]) -> Sequence[BuildAccess]:
+        """Return the visibility facts of the builds that exist, in ascending ID order."""
+        return await self._access(select(Build.id).where(Build.id.in_(build_ids)).order_by(Build.id))
+
+    async def _access(self, statement: Select[int]) -> Sequence[BuildAccess]:
+        rows = await self._session().execute(statement.add_columns(Build.submission_status, Build.submitter_account_id))
+        return tuple(BuildAccess(*row) for row in rows)
 
     def editing(
         self,

@@ -797,9 +797,8 @@ async def test_one_message_can_source_several_builds(
         assert build.id is not None
         build_ids.append(build.id)
 
-    assert sorted(await transact(repository, lambda uow: uow.builds.list_ids_for_source_message(8000))) == sorted(
-        build_ids
-    )
+    linked = await transact(repository, lambda uow: uow.builds.list_for_source_message(8000))
+    assert [build.id for build in linked] == sorted(build_ids)
     for build_id in build_ids:
         loaded = await transact(repository, lambda uow, build_id=build_id: uow.builds.get_by_id(build_id))
         assert loaded is not None

@@ -263,6 +263,15 @@ class PublicBuildSummary:
 
 
 @dataclass(frozen=True, slots=True)
+class BuildAccess:
+    """The facts that decide who may see a build, read without loading it."""
+
+    id: int
+    submission_status: BuildStatus
+    submitter_account_id: int
+
+
+@dataclass(frozen=True, slots=True)
 class ListedBuild:
     """A build summary with the private facts that decide who may see it."""
 
@@ -288,6 +297,8 @@ class BuildQueryRepository(Protocol):
     async def get_many(self, build_ids: Sequence[int]) -> list[Build]: ...
 
     async def get_summaries(self, build_ids: Sequence[int]) -> Sequence[ListedBuild]: ...
+
+    async def get_access(self, build_ids: Sequence[int]) -> Sequence[BuildAccess]: ...
 
     async def get_public_mentions(self, build_ids: Sequence[int]) -> Sequence[PublicBuildMention]: ...
 
@@ -336,7 +347,7 @@ class SemanticBuildSearch(Protocol):
     async def find_build_id(self, query: str, *, context: ActingContext) -> int | None: ...
 
 
-async def visible_builds[B: Build | ListedBuild](
+async def visible_builds[B: Build | BuildAccess | ListedBuild](
     builds: Sequence[B],
     context: ActingContext,
     permissions: PermissionService | None,
@@ -426,8 +437,8 @@ class BuildQueryService:
     ) -> Page[PublicBuildRevision]:
         with context.scope():
             async with self._uow_factory() as uow:
-                build = await uow.builds.get_by_id(build_id)
-                if build is None or build.submission_status is not BuildStatus.APPROVED:
+                access = await uow.builds.get_access((build_id,))
+                if not access or access[0].submission_status is not BuildStatus.APPROVED:
                     raise BuildNotFoundError(build_id)
                 return await uow.build_history.public_page(build_id, labels, selector=selector, page_size=page_size)
 

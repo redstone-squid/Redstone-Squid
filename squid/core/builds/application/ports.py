@@ -9,6 +9,7 @@ from uuid import UUID
 from whenever import Instant
 
 from squid.core.actors import ActingContext
+from squid.core.builds.application.queries import BuildAccess
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.compatibility import PendingVersionResults
 from squid.core.builds.history import BuildEditActor, HistoryOperation
@@ -74,7 +75,7 @@ class BuildRepository(BuildEditing, Protocol):
 
     async def next_attachment_review(self, after: int) -> int | None: ...
 
-    async def list_ids_for_source_message(self, message_id: int) -> Sequence[int]: ...
+    async def list_for_source_message(self, message_id: int) -> Sequence[BuildAccess]: ...
 
     async def save(self, build: Build) -> None: ...
 

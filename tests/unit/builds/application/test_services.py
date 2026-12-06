@@ -14,6 +14,7 @@ from whenever import Instant
 from squid.core.actors import ActingContext, Actor, AnonymousActor, UserActor, WorkerActor
 from squid.core.builds.application import RestrictionDefinition
 from squid.core.builds.application.edit_values import BuildState
+from squid.core.builds.application.queries import BuildAccess
 from squid.core.builds.application.services import (
     BuildService,
 )
@@ -95,11 +96,18 @@ class FakeBuildRepository(FakeBuildEditing):
             return self.build.id
         return None
 
-    async def list_ids_for_source_message(self, message_id: int) -> Sequence[int]:
+    async def list_for_source_message(self, message_id: int) -> Sequence[BuildAccess]:
+        build = self.build
         # ORM identity columns may still be None before flush.
-        if self.build is None or self.build.id is None:  # pyright: ignore[reportUnnecessaryComparison]
+        if build is None or build.id is None:  # pyright: ignore[reportUnnecessaryComparison]
             return []
-        return [self.build.id for source in self.build.source_messages if source.id == message_id]
+        assert build.submission_status is not None
+        assert build.submitter_account_id is not None
+        return [
+            BuildAccess(build.id, build.submission_status, build.submitter_account_id)
+            for source in build.source_messages
+            if source.id == message_id
+        ]
 
 
 class FakeRestrictionRepository:
