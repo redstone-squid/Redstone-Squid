@@ -1,6 +1,7 @@
 """Build categories, construction from a spec, display titles, and change summaries."""
 
 import json
+from dataclasses import replace
 
 import pytest
 
@@ -9,6 +10,7 @@ from squid.core.builds.domain import (
     BuildSpec,
     BuildStatus,
     DoorSpec,
+    EntranceSpec,
     ExtenderSpec,
     MediaLink,
     UnresolvedTags,
@@ -248,7 +250,17 @@ def test_spec_rejects_details_of_another_category() -> None:
     with pytest.raises(InvalidBuildError, match="does not match"):
         BuildSpec(category=BuildCategory.DOOR, details=ExtenderSpec(extension_length=2))
     with pytest.raises(InvalidBuildError, match="does not match"):
-        BuildSpec(category=BuildCategory.DOOR)
+        BuildSpec(category=BuildCategory.ENTRANCE, details=DoorSpec())
+
+
+def test_spec_fills_in_empty_details_and_keeps_shared_ones_across_categories() -> None:
+    door = BuildSpec(category=BuildCategory.DOOR)
+    assert door.details == DoorSpec()
+    opened = replace(door, details=DoorSpec(door_dimensions=(2, 2, 1), orientation="Skydoor"))
+    entrance = opened.with_category(BuildCategory.ENTRANCE)
+    assert entrance.details == EntranceSpec(door_dimensions=(2, 2, 1))
+    assert entrance.with_category(BuildCategory.DOOR).details == DoorSpec(door_dimensions=(2, 2, 1))
+    assert BuildSpec.from_json(entrance.to_json()) == entrance
 
 
 def test_spec_json_round_trip_keeps_category_details() -> None:

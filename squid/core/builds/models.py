@@ -11,7 +11,7 @@ from annotationlib import Format, get_annotations
 from collections.abc import Iterable, Mapping
 from copy import deepcopy
 from dataclasses import asdict, field, fields
-from typing import Any, Final, cast, get_args
+from typing import Any, Final, cast, get_args, override
 
 from pgvector.sqlalchemy import VECTOR
 from sqlalchemy import (
@@ -42,12 +42,13 @@ from squid.core.builds.domain import (
     EditAccess,
     Info,
     MediaTypeLiteral,
+    UnresolvedTags,
 )
 from squid.core.builds.domain.compatibility import CompatibilityChoice, VersionCompatibility, VersionResultStatus
 from squid.core.builds.domain.credits import Credit, CreditAttribution, CreditKind, CreditRole, StagedCredits
 from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.domain.models import PublicBuildPreview, StagedMedia, StagedTags, freeze_fields, frozen_field
-from squid.core.builds.domain.spec import BuildSpec
+from squid.core.builds.domain.spec import BuildSpec, DoorSpec, EntranceSpec, ExtenderSpec, MediaLink
 from squid.core.builds.errors import InvalidBuildError
 from squid.core.builds.persistence_types import DoorParameterizationJSON
 from squid.core.catalogue.domain.baseline import display_baseline
@@ -359,36 +360,84 @@ class Build(Base, StagedMedia, StagedTags, StagedCredits, kw_only=True):
             msg = "A build cannot be created before its category is known."
             raise InvalidBuildError(msg, context={"category": None})
         build = BUILD_CLASS_BY_CATEGORY[spec.category](sponsor=sponsor)
-        build.display_name = spec.display_name
-        build.description = spec.description
-        build.dimensions = spec.dimensions
-        build.version_spec = spec.version_spec
-        build.versions = list(spec.versions)
-        build.patterns = list(spec.patterns)
-        for name, values in spec.restrictions.items():
-            setattr(build, name, list(values))
-        build.credits = list(spec.credits)
-        build.links = [BuildLink(url=link.url, media_type=link.media_type) for link in spec.links]
-        build.completion_time = spec.completion_time
         build.tags = list(tags)
-        info = cast(Info, dict(extra_info or {}))
-        spec.unresolved.write(info)
-        build.extra_info = info
-        if isinstance(build, Door) and (door := spec.door) is not None:
-            build.orientation = door.orientation
-            build.parameterization = door.parameterization
-            build.door_width, build.door_height, build.door_depth = door.door_dimensions
-            build.normal_opening_time = door.normal_opening_time
-            build.normal_closing_time = door.normal_closing_time
-            build.visible_opening_time = door.visible_opening_time
-            build.visible_closing_time = door.visible_closing_time
-        if isinstance(build, Extender) and (extender := spec.extender) is not None:
-            build.orientation = extender.orientation
-            build.extension_length = extender.extension_length
-            build.extender_type = extender.extender_type
-            build.extension_time = extender.extension_time
-            build.retraction_time = extender.retraction_time
+        build.extra_info = cast(Info, dict(extra_info or {}))
+        build.apply_spec(spec)
         return build
+
+    def spec(self) -> BuildSpec:
+        """The build's editable fields. Links are grouped by media type."""
+        return BuildSpec(
+            category=self.category,
+            display_name=self.display_name,
+            description=self.description,
+            dimensions=self.dimensions,
+            version_spec=self.version_spec,
+            versions=tuple(self.versions),
+            patterns=tuple(self.patterns),
+            wiring_placement_restrictions=tuple(self.wiring_placement_restrictions or ()),
+            animated_restrictions=tuple(self.animated_restrictions or ()),
+            component_restrictions=tuple(self.component_restrictions or ()),
+            miscellaneous_restrictions=tuple(self.miscellaneous_restrictions or ()),
+            unresolved=UnresolvedTags.read(self.extra_info),
+            credits=tuple(self.credits),
+            links=tuple(
+                MediaLink(link.url, media_type)
+                for media_type in get_args(MediaTypeLiteral)
+                for link in self.links
+                if link.media_type == media_type
+            ),
+            completion_time=self.completion_time,
+            server_address=self.server_address,
+            server_coordinates=self.server_coordinates,
+            server_command=self.server_command,
+            details=self._details_spec(),
+        )
+
+    def apply_spec(self, spec: BuildSpec) -> None:
+        """Write `spec` onto this build, leaving the fields that already match untouched.
+
+        Untouched links keep their rows. Showcase tags are not part of a spec, and
+        saving resolves the restriction and pattern names into tags again.
+
+        Raises:
+            InvalidBuildError: If the spec is for another category. Change the category first.
+        """
+        if spec.category is not self.category:
+            msg = "The spec is for another category than the build."
+            raise InvalidBuildError(msg, context={"category": spec.category, "build_category": self.category})
+        current = self.spec()
+        for name in (
+            "display_name",
+            "description",
+            "dimensions",
+            "version_spec",
+            "completion_time",
+            "server_address",
+            "server_coordinates",
+            "server_command",
+        ):
+            if getattr(spec, name) != getattr(current, name):
+                setattr(self, name, getattr(spec, name))
+        for name in ("versions", "patterns", "credits", *spec.restrictions):
+            if getattr(spec, name) != getattr(current, name):
+                setattr(self, name, list(getattr(spec, name)))
+        if spec.unresolved != current.unresolved:
+            info = self.extra_info.copy()
+            spec.unresolved.write(info)
+            self.extra_info = info
+        for media_type in get_args(MediaTypeLiteral):
+            urls = [link.url for link in spec.links if link.media_type == media_type]
+            if urls != [link.url for link in current.links if link.media_type == media_type]:
+                self.replace_links(media_type, urls)
+        if spec.details != current.details:
+            self._apply_details(spec.details)
+
+    def _details_spec(self) -> EntranceSpec | ExtenderSpec | None:
+        return None
+
+    def _apply_details(self, details: EntranceSpec | ExtenderSpec | None) -> None:
+        pass
 
     def copy_for_edit(self, *, source_messages: tuple[MessageRef, ...] | None = None) -> Build:
         """Create an unsaved copy for previewing edits, without ORM history.
@@ -506,6 +555,25 @@ class Entrance(Build, kw_only=True):
         """Width, height, and depth in blocks; None means that part is unknown."""
         return self.door_width, self.door_height, self.door_depth
 
+    @override
+    def _details_spec(self) -> EntranceSpec:
+        return EntranceSpec(
+            door_dimensions=self.door_dimensions,
+            normal_opening_time=self.normal_opening_time,
+            normal_closing_time=self.normal_closing_time,
+            visible_opening_time=self.visible_opening_time,
+            visible_closing_time=self.visible_closing_time,
+        )
+
+    @override
+    def _apply_details(self, details: EntranceSpec | ExtenderSpec | None) -> None:
+        assert isinstance(details, EntranceSpec)
+        self.door_width, self.door_height, self.door_depth = details.door_dimensions
+        self.normal_opening_time = details.normal_opening_time
+        self.normal_closing_time = details.normal_closing_time
+        self.visible_opening_time = details.visible_opening_time
+        self.visible_closing_time = details.visible_closing_time
+
 
 class Door(Entrance, kw_only=True):
     """A door build with specific dimensions and timing information."""
@@ -534,6 +602,19 @@ class Door(Entrance, kw_only=True):
     parameterization: Mapped[DoorParameterization | None] = mapped_column(DoorParameterizationJSON(), default=None)
     orientation: Mapped[DoorOrientationLiteral | None] = mapped_column(Text, default=None)
 
+    @override
+    def _details_spec(self) -> DoorSpec:
+        return DoorSpec(
+            **asdict(super()._details_spec()), orientation=self.orientation, parameterization=self.parameterization
+        )
+
+    @override
+    def _apply_details(self, details: EntranceSpec | ExtenderSpec | None) -> None:
+        assert isinstance(details, DoorSpec)
+        super()._apply_details(details)
+        self.orientation = details.orientation
+        self.parameterization = details.parameterization
+
 
 class Extender(Build, kw_only=True):
     """An extender build."""
@@ -557,6 +638,25 @@ class Extender(Build, kw_only=True):
     # Timings are game ticks; None means the timing has not been supplied.
     extension_time: Mapped[int | None] = mapped_column(BigInteger, default=None)
     retraction_time: Mapped[int | None] = mapped_column(BigInteger, default=None)
+
+    @override
+    def _details_spec(self) -> ExtenderSpec:
+        return ExtenderSpec(
+            orientation=self.orientation,
+            extension_length=self.extension_length,
+            extender_type=self.extender_type,
+            extension_time=self.extension_time,
+            retraction_time=self.retraction_time,
+        )
+
+    @override
+    def _apply_details(self, details: EntranceSpec | ExtenderSpec | None) -> None:
+        assert isinstance(details, ExtenderSpec)
+        self.orientation = details.orientation
+        self.extension_length = details.extension_length
+        self.extender_type = details.extender_type
+        self.extension_time = details.extension_time
+        self.retraction_time = details.retraction_time
 
 
 class Utility(Build, kw_only=True):

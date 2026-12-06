@@ -1,16 +1,17 @@
 """A build's editable fields, independent of how they are stored or entered.
 
-Inference, prefill, recalculation and submission all describe a build before it exists, or
-before it is saved. `BuildSpec` is that description, in the stored model's vocabulary and
-encodings. `Build.from_spec` turns a spec into an unsaved model.
+Inference, prefill, recalculation, submission and editing all describe a build before it
+exists, or before a change is saved. `BuildSpec` is that description, in the stored model's
+vocabulary and encodings. `Build.from_spec` turns a spec into an unsaved model, `Build.spec`
+reads one back, and `Build.apply_spec` writes one onto a saved build.
 """
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field, fields, is_dataclass, replace
 from types import NoneType
 from typing import Annotated, Self
 
-from pydantic import Discriminator, Tag, TypeAdapter
+from pydantic import BeforeValidator, Discriminator, PlainSerializer, Tag, TypeAdapter
 
 from squid.core.builds.domain.credits import Credit
 from squid.core.builds.domain.expansion import DoorParameterization
@@ -34,16 +35,22 @@ class MediaLink:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class DoorSpec:
-    """A door's opening, orientation, timings in game ticks, and expansion document."""
+class EntranceSpec:
+    """An entrance's opening and its timings in game ticks."""
 
-    orientation: DoorOrientationLiteral | None = None
-    parameterization: DoorParameterization | None = None
     door_dimensions: Dimensions = UNKNOWN_DIMENSIONS
     normal_opening_time: int | None = None
     normal_closing_time: int | None = None
     visible_opening_time: int | None = None
     visible_closing_time: int | None = None
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class DoorSpec(EntranceSpec):
+    """An entrance that is a door, with its orientation and expansion document."""
+
+    orientation: DoorOrientationLiteral | None = None
+    parameterization: DoorParameterization | None = None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -58,14 +65,28 @@ class ExtenderSpec:
 
 
 def _category_tag(value: object) -> str:
-    # Stored details carry no kind, but only an extender has an extension length.
-    if isinstance(value, ExtenderSpec) or (isinstance(value, dict) and "extension_length" in value):
+    # Stored details carry no kind, but only an extender has an extension length and only a
+    # door has an orientation among the entrance fields.
+    keys = {field.name for field in fields(value)} if is_dataclass(value) else value
+    if not isinstance(keys, set | dict):
+        return "door"
+    if "extension_length" in keys:
         return "extender"
-    return "door"
+    return "door" if "orientation" in keys else "entrance"
 
+
+def _decode_credit(value: object) -> object:
+    return Credit.from_json(value) if isinstance(value, Mapping) else value
+
+
+# Credits use their own JSON, which leaves out the database identities of stored credits.
+type CreditJSON = Annotated[Credit, BeforeValidator(_decode_credit), PlainSerializer(Credit.to_json)]
 
 type CategorySpec = Annotated[
-    Annotated[DoorSpec, Tag("door")] | Annotated[ExtenderSpec, Tag("extender")], Discriminator(_category_tag)
+    Annotated[DoorSpec, Tag("door")]
+    | Annotated[EntranceSpec, Tag("entrance")]
+    | Annotated[ExtenderSpec, Tag("extender")],
+    Discriminator(_category_tag),
 ]
 
 
@@ -75,8 +96,8 @@ class BuildSpec:
 
     `None` and empty tuples mean unknown. `category` is `None` while nobody has decided what
     kind of build it is; `details` can then hold door or extender details that were found
-    anyway. Once a category is set, `details` is that category's spec, or `None` for a
-    category without any.
+    anyway. Once a category is set, `details` is that category's spec, filled in empty when
+    omitted, or `None` for a category without any.
 
     Restriction and pattern lists hold display names. Names that matched no approved tag are
     kept in `unresolved` so they are not lost.
@@ -94,26 +115,44 @@ class BuildSpec:
     component_restrictions: tuple[str, ...] = ()
     miscellaneous_restrictions: tuple[str, ...] = ()
     unresolved: UnresolvedTags = field(default_factory=UnresolvedTags)
-    credits: tuple[Credit, ...] = ()
+    credits: tuple[CreditJSON, ...] = ()
     links: tuple[MediaLink, ...] = ()
     completion_time: str | None = None
+    server_address: str | None = None
+    server_coordinates: str | None = None
+    server_command: str | None = None
     details: CategorySpec | None = None
 
     def __post_init__(self) -> None:
-        if self.category is not None and not isinstance(self.details, _details_type(self.category) or NoneType):
+        if self.category is None:
+            return
+        expected = _details_type(self.category)
+        if self.details is None and expected is not None:
+            object.__setattr__(self, "details", expected())
+        elif type(self.details) is not (expected or NoneType):
             msg = "The build spec does not match the selected category."
             raise InvalidBuildError(msg, context={"category": self.category})
 
     def with_category(self, category: BuildCategory | None) -> Self:
-        """Choose a category, keeping common fields and details that still apply.
+        """Choose a category, keeping common fields and the details both categories share.
 
-        Switching to a category with details starts them empty. An undecided category keeps
+        A door and an entrance share their opening and timings. An undecided category keeps
         whatever details were found.
         """
         details = _details_type(category)
-        if category is None or isinstance(self.details, details or NoneType):
+        if category is None or type(self.details) is (details or NoneType):
             return replace(self, category=category)
-        return replace(self, category=category, details=details() if details is not None else None)
+        if details is None:
+            return replace(self, category=category, details=None)
+        shared = {}
+        if isinstance(self.details, EntranceSpec) and issubclass(details, EntranceSpec):
+            shared = {field.name: getattr(self.details, field.name) for field in fields(EntranceSpec)}
+        return replace(self, category=category, details=details(**shared))
+
+    @property
+    def entrance(self) -> EntranceSpec | None:
+        """The opening and timings of an entrance or a door."""
+        return self.details if isinstance(self.details, EntranceSpec) else None
 
     @property
     def door(self) -> DoorSpec | None:
@@ -142,10 +181,12 @@ class BuildSpec:
         }
 
 
-def _details_type(category: BuildCategory | None) -> type[DoorSpec] | type[ExtenderSpec] | None:
+def _details_type(category: BuildCategory | None) -> type[EntranceSpec] | type[ExtenderSpec] | None:
     match category:
         case BuildCategory.DOOR:
             return DoorSpec
+        case BuildCategory.ENTRANCE:
+            return EntranceSpec
         case BuildCategory.EXTENDER:
             return ExtenderSpec
         case _:
