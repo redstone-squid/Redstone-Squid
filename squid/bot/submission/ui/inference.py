@@ -34,10 +34,18 @@ class InferenceCandidatesScreen(sd.Screen[None, Any, "RedstoneSquid"]):
     opened: str | None = sl.state(None)
     notice: sl.TextLike = sl.state("")
 
-    def __init__(self, services: BotServices, run_id: UUID, candidates: tuple[InferenceCandidate, ...]) -> None:
+    def __init__(
+        self,
+        services: BotServices,
+        run_id: UUID,
+        candidates: tuple[InferenceCandidate, ...],
+        *,
+        awaiting_review: bool = False,
+    ) -> None:
         self.services = services
         self.run_id = run_id
         self.candidates = candidates
+        self.awaiting_review = awaiting_review
 
     @override
     def render(self) -> list[sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]]:
@@ -53,13 +61,12 @@ class InferenceCandidatesScreen(sd.Screen[None, Any, "RedstoneSquid"]):
                 title=sl.heading(tr(t"inference-candidates-heading = Inferred candidates")),
             )
         ]
-        nodes.append(
-            sl.actions(
-                sl.action(tr(t"inference-candidates-retry = Retry retained inference"), self._retry, key="retry"),
-                key="recovery",
-                overflow="menu",
+        recovery = [sl.action(tr(t"inference-candidates-retry = Retry retained inference"), self._retry, key="retry")]
+        if self.awaiting_review:
+            recovery.append(
+                sl.action(tr(t"inference-candidates-reviewed = Mark reviewed"), self._finish_review, key="reviewed")
             )
-        )
+        nodes.append(sl.actions(*recovery, key="recovery", overflow="menu"))
         if not self.candidates:
             nodes.append(
                 sl.note(
@@ -155,6 +162,19 @@ class InferenceCandidatesScreen(sd.Screen[None, Any, "RedstoneSquid"]):
         except SquidError as error:
             self.notice = error.public_text()
 
+    async def _finish_review(self, event: sd.PressEvent[RedstoneSquid]) -> None:
+        actor = await event.context.client.actors.resolve(event.context)
+        try:
+            await self.services.submission_inference.finish_review(self.run_id, context=ActingContext.for_actor(actor))
+        except SquidError as error:
+            self.notice = error.public_text()
+        else:
+            self.awaiting_review = False
+            self.notice = tr(
+                t"inference-candidates-review-finished = Marked reviewed. "
+                t"These candidates leave the staff inbox and expire in a week."
+            )
+
     async def _select(self, event: sl.ChoiceEvent) -> None:
         self.selected = event.selected[0]
         self.category = None
@@ -165,8 +185,8 @@ class InferenceCandidatesScreen(sd.Screen[None, Any, "RedstoneSquid"]):
 
     async def _open(self, event: sd.PressEvent[RedstoneSquid]) -> None:
         actor = await event.context.client.actors.resolve(event.context)
-        candidates = await self.services.submission_inference.get(self.run_id, context=ActingContext.for_actor(actor))
-        current = next((item for item in candidates if str(item.id) == self.selected), None)
+        retained = await self.services.submission_inference.get(self.run_id, context=ActingContext.for_actor(actor))
+        current = next((item for item in retained.candidates if str(item.id) == self.selected), None)
         if current is None:
             return
         try:
@@ -195,5 +215,7 @@ async def reopen_inference(request: AppRequest, run_id: UUID) -> InferenceCandid
     """Recover candidates for the owner or authorized staff."""
     await ensure_account(request, request.client.services.accounts)
     actor = await request.client.actors.resolve(request)
-    candidates = await request.client.services.submission_inference.get(run_id, context=ActingContext.for_actor(actor))
-    return InferenceCandidatesScreen(request.client.services, run_id, candidates)
+    retained = await request.client.services.submission_inference.get(run_id, context=ActingContext.for_actor(actor))
+    return InferenceCandidatesScreen(
+        request.client.services, run_id, retained.candidates, awaiting_review=retained.awaiting_review
+    )

@@ -6,6 +6,7 @@ from uuid import uuid4
 import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from whenever import Instant
 
 from squid.core.builds.application.inference import InferredSpec
 from squid.core.builds.domain import BuildCategory, BuildSpec, DoorSpec
@@ -140,3 +141,45 @@ async def test_completed_empty_run_releases_admission_capacity(
     )
     next_claim_token = next_claim.token
     assert next_claim_token is not None
+
+
+async def test_uncategorized_candidates_wait_for_staff_review(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    sessions = migrated_session_factory
+    owner = await seed_account_and_version(sessions)
+    repository = partial(SqlAlchemyUnitOfWork, sessions)
+    uncategorized, categorized = uuid4(), uuid4()
+    for run, spec in ((uncategorized, BuildSpec()), (categorized, BuildSpec(category=BuildCategory.DOOR))):
+        claim = await transact(
+            repository,
+            lambda uow, run=run: uow.inference_runs.begin(run, owner, {"purpose": "submission"}, capacity=1000),
+            commit=True,
+        )
+        token = claim.token
+        assert token is not None
+        await transact(
+            repository,
+            lambda uow, run=run, token=token, spec=spec: uow.inference_runs.complete(
+                run, token, (InferredSpec(spec, ()),)
+            ),
+            commit=True,
+        )
+
+    assert await transact(repository, lambda uow: uow.inference_runs.list_awaiting_review()) == (uncategorized,)
+    retained = await transact(repository, lambda uow: uow.inference_runs.get(uncategorized))
+    assert retained is not None
+    assert retained.awaiting_review
+    assert set(await transact(repository, lambda uow: uow.inference_runs.list_active(owner))) == {
+        uncategorized,
+        categorized,
+    }
+
+    later = Instant.now().add(days=7, days_assumed_24h_ok=True)
+    await transact(
+        repository, lambda uow: uow.inference_runs.finish_review(uncategorized, expires_at=later), commit=True
+    )
+    assert await transact(repository, lambda uow: uow.inference_runs.list_awaiting_review()) == ()
+    reviewed = await transact(repository, lambda uow: uow.inference_runs.get(uncategorized))
+    assert reviewed is not None
+    assert not reviewed.awaiting_review

@@ -6,6 +6,7 @@ from typing import Literal, Protocol
 from uuid import UUID, uuid5
 
 import anyio
+from whenever import Instant
 
 from squid.core.actors import ActingContext, Actor, application_operation
 from squid.core.artifacts.application import ArtifactStore
@@ -25,6 +26,9 @@ from squid.core.submissions.domain.identity import stable_uuid7
 from squid.core.submissions.domain.source_files import SubmissionSourceFile
 from squid.core.unit_of_work import UnitOfWorkFactory
 from squid.core.worker_context import worker_scope
+
+RUN_RETENTION_DAYS = 7
+"""Days a run is kept for its owner to reopen, unless it waits for staff review."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -48,6 +52,15 @@ class InferenceClaim:
 
 
 @dataclass(frozen=True, slots=True)
+class RetainedCandidates:
+    """A run's candidates, and whether staff still need to choose a category for one of them."""
+
+    owner_account_id: int
+    candidates: tuple[InferenceCandidate, ...]
+    awaiting_review: bool = False
+
+
+@dataclass(frozen=True, slots=True)
 class InferenceStatus:
     """Minimal public progress for one source-message bundle."""
 
@@ -68,12 +81,14 @@ class InferenceRunRepository(Protocol):
         self, run_id: UUID, token: UUID, inferred: tuple[InferredSpec, ...]
     ) -> tuple[InferenceCandidate, ...]: ...
     async def fail(self, run_id: UUID, token: UUID) -> None: ...
-    async def get(self, run_id: UUID) -> tuple[int, tuple[InferenceCandidate, ...]] | None: ...
+    async def get(self, run_id: UUID) -> RetainedCandidates | None: ...
     async def retained(
         self, run_id: UUID
     ) -> tuple[int, dict[str, JSONValue], bool, tuple[InferenceCandidate, ...]] | None: ...
     async def public_status(self, run_id: UUID) -> InferenceStatus | None: ...
-    async def list_active(self, owner: int | None) -> tuple[UUID, ...]: ...
+    async def list_active(self, owner: int) -> tuple[UUID, ...]: ...
+    async def list_awaiting_review(self) -> tuple[UUID, ...]: ...
+    async def finish_review(self, run_id: UUID, *, expires_at: Instant) -> None: ...
     async def expired(self) -> tuple[tuple[UUID, int], ...]: ...
     async def delete_expired(self, run_id: UUID) -> None: ...
 
@@ -222,7 +237,7 @@ class SubmissionInferenceRuns:
                 context=context,
             )
 
-    async def get(self, run_id: UUID, *, context: ActingContext) -> tuple[InferenceCandidate, ...]:
+    async def get(self, run_id: UUID, *, context: ActingContext) -> RetainedCandidates:
         """Reopen retained candidates under the current owner or staff authority."""
         actor = context.effective
         with context.scope():
@@ -230,10 +245,19 @@ class SubmissionInferenceRuns:
                 result = await uow.inference_runs.get(run_id)
                 if result is None:
                     raise NotFoundError
-                owner, candidates = result
-                if actor.linked_account_id != owner:
+                if actor.linked_account_id != result.owner_account_id:
                     await self._require_staff(uow, actor)
-                return candidates
+                return result
+
+    async def finish_review(self, run_id: UUID, *, context: ActingContext) -> None:
+        """Let a reviewed run expire normally, removing it from the staff inbox."""
+        actor = context.effective
+        with context.scope():
+            async with self._uow_factory() as uow:
+                await self._require_staff(uow, actor)
+                expires_at = Instant.now().add(days=RUN_RETENTION_DAYS, days_assumed_24h_ok=True)
+                await uow.inference_runs.finish_review(run_id, expires_at=expires_at)
+                await uow.commit()
 
     async def _require_staff(self, uow: PermissionUnitOfWork, actor: Actor) -> None:
         if self._permissions is None:
@@ -242,7 +266,7 @@ class SubmissionInferenceRuns:
         await self._permissions.require(actor, BUILD_SUBMISSION_EDIT, uow=uow)
 
     async def list_active(self, *, context: ActingContext, inbox: bool = False) -> tuple[UUID, ...]:
-        """List retained runs for the actor, or for all accounts after a staff check."""
+        """List the actor's ten newest retained runs, or every run awaiting staff review after a staff check."""
         actor = context.effective
         with context.scope():
             async with self._uow_factory() as uow:
@@ -250,7 +274,8 @@ class SubmissionInferenceRuns:
                     raise AccountRequiredError
                 if inbox:
                     await self._require_staff(uow, actor)
-                return await uow.inference_runs.list_active(None if inbox else actor.linked_account_id)
+                    return await uow.inference_runs.list_awaiting_review()
+                return await uow.inference_runs.list_active(actor.linked_account_id)
 
     @application_operation
     async def public_status(self, run_id: UUID, *, context: ActingContext) -> InferenceStatus | None:

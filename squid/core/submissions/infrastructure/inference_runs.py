@@ -5,7 +5,7 @@ from typing import override
 from uuid import UUID, uuid4
 
 from pydantic import TypeAdapter
-from sqlalchemy import delete, func, or_, select
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from whenever import Instant
 
@@ -14,10 +14,12 @@ from squid.core.builds.models import Build
 from squid.core.errors import AuthorizationError, ConflictError, JSONValue
 from squid.core.persistence.advisory_locks import AdvisoryLockNamespace, lock_key
 from squid.core.submissions.application.inference_runs import (
+    RUN_RETENTION_DAYS,
     InferenceCandidate,
     InferenceClaim,
     InferenceRunRepository,
     InferenceStatus,
+    RetainedCandidates,
     candidate_id,
     inference_busy,
 )
@@ -53,7 +55,7 @@ class PostgresInferenceRunRepository(InferenceRunRepository):
             # A run ID identifies exact inputs, so a retry cannot replace the prompt.
             if row.owner_account_id != owner:
                 raise AuthorizationError
-            if row.expires_at <= current:
+            if row.expires_at is not None and row.expires_at <= current:
                 message = "This inference run has expired."
                 raise ConflictError(message)
             if row.inputs != inputs:
@@ -78,7 +80,7 @@ class PostgresInferenceRunRepository(InferenceRunRepository):
                 select(func.count())
                 .select_from(SubmissionInferenceRun)
                 .where(
-                    SubmissionInferenceRun.expires_at > func.now(),
+                    SubmissionInferenceRun.unexpired(func.now()),
                     SubmissionInferenceRun.inputs["purpose"].astext.is_distinct_from("recalculation"),
                     or_(
                         SubmissionInferenceRun.state != "completed",
@@ -93,7 +95,7 @@ class PostgresInferenceRunRepository(InferenceRunRepository):
                 owner_account_id=owner,
                 inputs=inputs,
                 state="processing",
-                expires_at=current.add(days=7, days_assumed_24h_ok=True),
+                expires_at=current.add(days=RUN_RETENTION_DAYS, days_assumed_24h_ok=True),
                 claim_token=None,
                 claim_expires_at=None,
             )
@@ -113,6 +115,9 @@ class PostgresInferenceRunRepository(InferenceRunRepository):
             raise inference_busy()
         row.candidates = [_CANDIDATE.dump_python(candidate, mode="json") for candidate in inferred]
         row.state = "completed"
+        if row.inputs.get("purpose") == "submission" and any(candidate.spec.category is None for candidate in inferred):
+            # Staff must choose a category before the candidate can become a draft, so keep it until they have.
+            row.expires_at = None
         row.claim_token = None
         row.claim_expires_at = None
         return _candidates(row)
@@ -133,7 +138,7 @@ class PostgresInferenceRunRepository(InferenceRunRepository):
         session = self._session()
         row = await session.scalar(
             select(SubmissionInferenceRun).where(
-                SubmissionInferenceRun.id == run_id, SubmissionInferenceRun.expires_at > func.now()
+                SubmissionInferenceRun.id == run_id, SubmissionInferenceRun.unexpired(func.now())
             )
         )
         return (
@@ -141,24 +146,28 @@ class PostgresInferenceRunRepository(InferenceRunRepository):
         )
 
     @override
-    async def get(self, run_id: UUID) -> tuple[int, tuple[InferenceCandidate, ...]] | None:
+    async def get(self, run_id: UUID) -> RetainedCandidates | None:
         session = self._session()
         row = await session.scalar(
             select(SubmissionInferenceRun).where(
                 SubmissionInferenceRun.id == run_id,
-                SubmissionInferenceRun.expires_at > func.now(),
+                SubmissionInferenceRun.unexpired(func.now()),
                 SubmissionInferenceRun.inputs["purpose"].astext == "submission",
             )
         )
         if row is None:
             return None
-        return row.owner_account_id, _candidates(row)
+        return RetainedCandidates(row.owner_account_id, _candidates(row), awaiting_review=row.expires_at is None)
 
     @override
     async def public_status(self, run_id: UUID) -> InferenceStatus | None:
         session = self._session()
         row = await session.get(SubmissionInferenceRun, run_id)
-        if row is None or row.inputs.get("purpose") != "submission" or row.expires_at <= Instant.now():
+        if (
+            row is None
+            or row.inputs.get("purpose") != "submission"
+            or (row.expires_at is not None and row.expires_at <= Instant.now())
+        ):
             return None
         bundle = TypeAdapter(BuildInferenceInput).validate_python(row.inputs["bundle"])
         drafts = {
@@ -184,15 +193,30 @@ class PostgresInferenceRunRepository(InferenceRunRepository):
         return InferenceStatus(bundle.channel_id, bundle.server_id, bundle.primary[0].message_id, row.state, states)
 
     @override
-    async def list_active(self, owner: int | None) -> tuple[UUID, ...]:
+    async def list_active(self, owner: int) -> tuple[UUID, ...]:
         session = self._session()
         query = select(SubmissionInferenceRun.id).where(
-            SubmissionInferenceRun.expires_at > func.now(),
+            SubmissionInferenceRun.unexpired(func.now()),
             SubmissionInferenceRun.inputs["purpose"].astext == "submission",
+            SubmissionInferenceRun.owner_account_id == owner,
         )
-        if owner is not None:
-            query = query.where(SubmissionInferenceRun.owner_account_id == owner)
-        return tuple(await session.scalars(query.order_by(SubmissionInferenceRun.expires_at.desc()).limit(10)))
+        order = SubmissionInferenceRun.expires_at.desc().nulls_first()
+        return tuple(await session.scalars(query.order_by(order).limit(10)))
+
+    @override
+    async def list_awaiting_review(self) -> tuple[UUID, ...]:
+        session = self._session()
+        query = select(SubmissionInferenceRun.id).where(SubmissionInferenceRun.expires_at.is_(None))
+        return tuple(await session.scalars(query.order_by(SubmissionInferenceRun.id)))
+
+    @override
+    async def finish_review(self, run_id: UUID, *, expires_at: Instant) -> None:
+        session = self._session()
+        await session.execute(
+            update(SubmissionInferenceRun)
+            .where(SubmissionInferenceRun.id == run_id, SubmissionInferenceRun.expires_at.is_(None))
+            .values(expires_at=expires_at)
+        )
 
     @override
     async def expired(self) -> tuple[tuple[UUID, int], ...]:
@@ -226,7 +250,7 @@ class PostgresInferenceRunRepository(InferenceRunRepository):
                 SubmissionInferenceRun.id == run_id,
                 SubmissionInferenceRun.claim_token == token,
                 SubmissionInferenceRun.claim_expires_at > func.clock_timestamp(),
-                SubmissionInferenceRun.expires_at > func.clock_timestamp(),
+                SubmissionInferenceRun.unexpired(func.clock_timestamp()),
             )
             .with_for_update()
         )
