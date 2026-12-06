@@ -31,7 +31,12 @@ import {
   versionScopeLabel,
 } from "@/locales/vocabulary.gen";
 import { doorOpeningName } from "./door-opening";
-import { recordDetailRoute, type Edition, type RecordScope } from "./records-route";
+import {
+  recordDetailRoute,
+  recordReportRoute,
+  type Edition,
+  type RecordScope,
+} from "./records-route";
 
 /**
  * What every build presentation needs. A build summary, a build detail, and a record holder
@@ -88,17 +93,20 @@ type ScopedRecordLink = RecordLink & { release?: { version_id: number } | null }
  * reading the URL. Only the ID identifies the record; the record page redirects a stale slug or
  * the wrong edition to this path.
  */
-function detailRoute(record: RecordLink) {
-  const slug = record.catalogue_name.inline
+function recordSlug(record: RecordLink) {
+  return record.catalogue_name.inline
     .normalize("NFKD")
     .replaceAll(/\p{M}/gu, "")
     .toLowerCase()
     .replaceAll(/[^a-z0-9]+/g, "-")
     .replaceAll(/^-|-$/g, "");
-  return recordDetailRoute(record.edition, record.record_id, slug);
 }
 
-export const recordPath = (record: RecordLink): string => detailRoute(record).path;
+export const recordDestination = (record: RecordLink) =>
+  recordDetailRoute(record.edition, record.record_id, recordSlug(record));
+
+export const recordReportHref = (record: RecordLink): string =>
+  recordReportRoute(record.edition, record.record_id, recordSlug(record)).href();
 
 /** Open the record at the listing's scope, or at the release the result names. */
 export function recordHref(record: ScopedRecordLink, recordScope?: RecordScope): string {
@@ -106,7 +114,7 @@ export function recordHref(record: ScopedRecordLink, recordScope?: RecordScope):
     recordScope?.edition === record.edition
       ? recordScope
       : { edition: record.edition, scope: String(record.release?.version_id ?? "all_time") };
-  return detailRoute(record).href({}, { recordScope: context });
+  return recordDestination(record).href({}, { recordScope: context });
 }
 
 const editionLabels = {

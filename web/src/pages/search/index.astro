@@ -1,5 +1,5 @@
 ---
-import { readSearchScope } from "@/features/catalogue/search-route";
+import { searchRoute } from "@/features/catalogue/search-route";
 import SearchPage from "@/features/catalogue/SearchPage.svelte";
 import { ApiError } from "@/api-client/api-error";
 import { searchExecute } from "@/generated/sdk.gen";
@@ -9,8 +9,7 @@ import * as m from "@/locales/messages.gen";
 import { load } from "@/server/api";
 import { pageHref, readPageAddress } from "@/server/pagination";
 
-const q = Astro.url.searchParams.get("q")?.trim() ?? "";
-const scope = readSearchScope(Astro.url.searchParams);
+const { q, scope = "all" } = searchRoute.read(Astro.url);
 let results: SearchResultPage | null = null;
 let error: string | undefined;
 if (q !== "") {
@@ -33,7 +32,7 @@ if (q !== "") {
 
 <CatalogueLayout
   title={scope === "builds" ? m.navSearchBuilds() : m.searchTitle()}
-  canonicalPath="/search"
+  canonicalPath={searchRoute.path}
   noindex
 >
   <SearchPage

@@ -1,7 +1,7 @@
 ---
 import RecordReleases from "@/features/catalogue/RecordReleases.svelte";
 import { editionLabel } from "@/features/catalogue/presentation";
-import { readEdition, releasesPath } from "@/features/catalogue/records-route";
+import { readEdition, releasesRoute } from "@/features/catalogue/records-route";
 import { recordsVersions } from "@/generated/sdk.gen";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import * as m from "@/locales/messages.gen";
@@ -20,7 +20,7 @@ const releases = editions.find((each) => each.edition === edition) ?? {
 
 <CatalogueLayout
   title={m.recordsReleasesTitle({ edition: editionLabel(edition) })}
-  canonicalPath={releasesPath(edition)}
+  canonicalPath={releasesRoute(edition).path}
 >
   <RecordReleases url={Astro.url} {releases} />
 </CatalogueLayout>

@@ -2,11 +2,11 @@
 import BuildMedia from "@/features/catalogue/BuildMedia.svelte";
 import RecordDetail from "@/features/catalogue/RecordDetail.svelte";
 import RecordFrontierChart from "@/features/catalogue/RecordFrontierChart.svelte";
-import { buildShareImage, galleryItem, recordPath } from "@/features/catalogue/presentation";
+import { buildShareImage, galleryItem, recordDestination } from "@/features/catalogue/presentation";
 import { recordsGet } from "@/generated/sdk.gen";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import { formatList } from "@/locales/format";
-import { localizePath } from "@/locales/locale";
+import { recordDetail } from "@/features/catalogue/records-route";
 import * as m from "@/locales/messages.gen";
 import { load } from "@/server/api";
 import { uniq } from "es-toolkit";
@@ -16,17 +16,18 @@ import { ApiError } from "@/api-client/api-error";
 const id = Number(/^(\d+)(?:-|$)/.exec(Astro.params.id ?? "")?.[1]);
 if (!Number.isSafeInteger(id) || id < 1) throw new ApiError(404);
 // The scope is all-time unless `version` names a release or an alias such as up_to_date.
-const version = Astro.url.searchParams.get("version") ?? undefined;
+const { version } = recordDetail.read(Astro.url);
 const record = await load(
   recordsGet({ client: Astro.locals.api, path: { record_id: id }, query: { version } }),
 );
-const path = recordPath(record);
+const destination = recordDestination(record);
+const { path } = destination;
 // Names change with rules revisions, so a slug may go stale, and a link may name the wrong
 // edition; send readers to the current path.
 if (`/records/${Astro.params.edition ?? ""}/${Astro.params.id ?? ""}` !== path) {
   return new Response(null, {
     status: 302,
-    headers: { Location: localizePath(`${path}${Astro.url.search}`), "Cache-Control": "no-store" },
+    headers: { Location: destination.from(Astro.url), "Cache-Control": "no-store" },
   });
 }
 const holder = record.holder_builds.length === 1 ? record.holder_builds[0] : undefined;

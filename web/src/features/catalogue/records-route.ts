@@ -5,8 +5,8 @@ import type {
   RecordEditionReleases,
   RecordView,
 } from "@/generated/types.gen";
-import { Route } from "@/navigation/route";
-import { readOpening } from "./door-opening";
+import { integer, oneOf, repeated, scalar, text, trimmedText } from "@/navigation/query";
+import { defineDynamicRoute, defineRoute } from "@/navigation/route";
 
 export type Edition = RecordView["edition"];
 export type RecordScope = { edition: Edition; scope: string };
@@ -18,29 +18,32 @@ declare module "@/navigation/route" {
   }
 }
 
-export const recordsEntry = new Route<{ scope: string }>("/records");
+export const recordsEntry = defineRoute("/records", { scope: text });
 
 /** Missing and malformed scope values use all-time. */
 export const readRecordScope = (value: string | null | undefined): string =>
   /^(?:[a-z][a-z0-9_-]{0,63}|\d{1,5})$/.exec(value ?? "")?.[0] ?? "all_time";
 
-export function recordDetailRoute(edition: Edition, id: number | string, slug = "") {
-  const segment = slug === "" ? String(id) : `${String(id)}-${encodeURIComponent(slug)}`;
-  return new Route<{ version: string }>(`${editionPath(edition)}/${segment}`, ({ recordScope }) =>
-    recordScope?.edition === edition && recordScope.scope !== "all_time"
+export const recordDetail = defineDynamicRoute(
+  "/records/:edition/:id",
+  { version: text },
+  ({ recordScope }, { edition }) =>
+    recordScope?.edition.toLowerCase() === edition && recordScope.scope !== "all_time"
       ? { version: recordScope.scope }
       : {},
-  );
+);
+const recordReport = defineDynamicRoute("/records/:edition/:id/report");
+const releases = defineDynamicRoute("/records/:edition/releases", { page: integer, scope: text });
+
+export function recordDetailRoute(edition: Edition, id: number | string, slug = "") {
+  return recordDetail({
+    edition: edition.toLowerCase(),
+    id: slug === "" ? id : `${id}-${slug}`,
+  });
 }
 
-/** Each edition has its own catalogue under `/records/<edition>`. */
-const EDITIONS = ["Java", "Bedrock"] as const satisfies readonly Edition[];
-
-/** The catalogue of `edition`, unlocalized, such as `/records/java`. */
-export const editionPath = (edition: Edition): string => `/records/${edition.toLowerCase()}`;
-
-/** Every version of `edition` a catalogue lists, for readers whose version picker can't search. */
-export const releasesPath = (edition: Edition): string => `${editionPath(edition)}/releases`;
+export const recordReportRoute = (edition: Edition, id: number, slug: string) =>
+  recordReport({ edition: edition.toLowerCase(), id: slug === "" ? id : `${id}-${slug}` });
 
 /** Offer every release with current standings, each listing the records at that release. */
 export function recordReleaseChoices(url: URL, { edition, releases }: RecordEditionReleases) {
@@ -50,17 +53,21 @@ export function recordReleaseChoices(url: URL, { edition, releases }: RecordEdit
   }));
 }
 
-/**
- * The records `url` lists, in `edition` at `scope`, starting from the first page. Filters
- * carry over between editions too, though a tag one edition lacks lists nothing.
- */
+/** Switch edition or version, keeping filters and starting on the first page. */
 export function scopeHref(url: URL, edition: Edition, scope: string): string {
-  const destination = recordsRoute(edition);
-  const target = new URL(url);
-  target.pathname = destination.path;
-  target.hash = "";
-  target.searchParams.delete("scope");
-  return destination.at(target, { recordScope: { edition, scope } }).update({ page: null });
+  return recordsRoute(edition).from(
+    url,
+    { query: { page: null } },
+    { recordScope: { edition, scope } },
+  );
+}
+
+export const releasesRoute = (edition: Edition) => releases({ edition: edition.toLowerCase() });
+
+export function releasesHref(url: URL, edition: Edition, keepScope: boolean): string {
+  return releasesRoute(edition).from(url, {
+    query: { page: null, scope: keepScope ? undefined : null },
+  });
 }
 
 /** The edition a path segment names, or undefined for any other segment. */
@@ -156,63 +163,58 @@ export function hasFilters(state: RecordsState): boolean {
   );
 }
 
-/** The records listing of one edition. */
-export const recordsRoute = (edition: Edition) =>
-  new Route<{
-    kind: RecordsKind;
-    scope: string;
-    view: RecordsView;
-    criterion: readonly RecordCriterion[];
-    opening: string;
-    door_type: DoorType;
-    sort: RecordCategorySort;
-    pattern: readonly string[];
-    pattern_match: "all";
-    restrictions: "none";
-    restriction: readonly string[];
-    tag: readonly string[];
-    creator: number;
-    page: number;
-  }>(editionPath(edition), ({ recordScope }) =>
-    recordScope?.edition === edition
+const listing = defineDynamicRoute(
+  "/records/:edition",
+  {
+    kind: oneOf(RECORD_KINDS),
+    scope: scalar(readRecordScope),
+    view: oneOf(RECORD_VIEWS),
+    criterion: repeatedCriteria,
+    opening: trimmedText,
+    door_type: oneOf(DOOR_TYPES),
+    sort: oneOf(SORTS),
+    pattern: repeated,
+    pattern_match: oneOf(["all"]),
+    restrictions: oneOf(["none"]),
+    restriction: repeated,
+    tag: repeated,
+    creator: scalar((value) => (/^[1-9]\d{0,8}$/.test(value ?? "") ? Number(value) : undefined)),
+    page: integer,
+  },
+  ({ recordScope }, { edition }) =>
+    recordScope?.edition.toLowerCase() === edition
       ? { scope: recordScope.scope === "all_time" ? null : recordScope.scope }
       : {},
-  );
+);
 
-const pick = <T extends string>(values: readonly T[], value: string | null, fallback: T): T =>
-  values.find((candidate) => candidate === value) ?? fallback;
+function repeatedCriteria(params: URLSearchParams, key: string): readonly RecordCriterion[] {
+  const values = repeated(params, key);
+  return CRITERION_COLUMNS.filter((criterion) => values.includes(criterion));
+}
 
-/**
- * The listing named by the query, falling back to doors in all-time for missing or malformed
- * values. All-time is the default because few builds list their supported versions.
- */
+/** The records listing of one edition. */
+export const recordsRoute = (edition: Edition) => listing({ edition: edition.toLowerCase() });
+
 export function readRecordsState(edition: Edition, params: URLSearchParams): RecordsState {
-  const kind = pick(RECORD_KINDS, params.get("kind"), "door");
-  const view = kind === "all" ? "grid" : pick(RECORD_VIEWS, params.get("view"), "series");
-  const criteria = CRITERION_COLUMNS.filter((criterion) =>
-    params.getAll("criterion").includes(criterion),
-  );
-  const slugs = (key: string) => [...new Set(params.getAll(key).filter((slug) => slug !== ""))];
-  const restrictions = slugs("restriction");
-  const creator = /^[1-9]\d{0,8}$/.exec(params.get("creator") ?? "")?.[0];
+  const query = recordsRoute(edition).read(params);
+  const kind = query.kind ?? "door";
+  const view = kind === "all" ? "grid" : (query.view ?? "series");
+  const restrictions = [...new Set(query.restriction)];
   return {
     edition,
     kind,
-    scope: readRecordScope(params.get("scope")),
+    scope: query.scope,
     view,
-    criteria: view === "series" ? [criteria[0] ?? "smallest"] : criteria,
-    opening: kind === "door" ? readOpening(params) : "",
-    doorType:
-      kind === "door"
-        ? (DOOR_TYPES.find((type) => type === params.get("door_type")) ?? null)
-        : null,
-    sort: pick(SORTS, params.get("sort"), "catalogue"),
-    patterns: slugs("pattern"),
-    patternMatch: params.get("pattern_match") === "all" ? "all" : "any",
-    unrestricted: restrictions.length === 0 && params.get("restrictions") === "none",
+    criteria: view === "series" ? [query.criterion[0] ?? "smallest"] : [...query.criterion],
+    opening: kind === "door" ? query.opening : "",
+    doorType: kind === "door" ? (query.door_type ?? null) : null,
+    sort: query.sort ?? "catalogue",
+    patterns: [...new Set(query.pattern)],
+    patternMatch: query.pattern_match ?? "any",
+    unrestricted: restrictions.length === 0 && query.restrictions === "none",
     restrictions,
-    tags: slugs("tag"),
-    creator: creator === undefined ? null : Number(creator),
+    tags: [...new Set(query.tag)],
+    creator: query.creator ?? null,
   };
 }
 

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { buildName, categoryLabel, recordPath } from "@/features/catalogue/presentation";
+  import { buildName, categoryLabel, recordDestination } from "@/features/catalogue/presentation";
   import type { GroupedReport, ReportGroupView, ReportKind } from "@/generated/types.gen";
   import { localizePath } from "@/locales/locale";
   import * as m from "@/locales/messages.gen";
@@ -31,7 +31,7 @@
     if (record)
       return {
         title: record.catalogue_name.inline,
-        href: localizePath(recordPath(record)),
+        href: recordDestination(record).href(),
         field: "record_id",
         id: record.record_id,
       };

@@ -107,7 +107,7 @@ export function defineDynamicRoute<
     params: PathParams<Pattern>,
   ) => QueryPatch<QueryState<Fields>>,
 ) {
-  return (params: PathParams<Pattern>): QueryRoute<Fields> => {
+  function bind(params: PathParams<Pattern>): QueryRoute<Fields> {
     const path = pattern.replaceAll(/\/:([a-z][a-zA-Z0-9]*)(?=\/|$)/g, (_segment, name: string) => {
       const value = params[name as keyof typeof params];
       if (value === undefined || value === "" || value === "." || value === "..")
@@ -115,7 +115,11 @@ export function defineDynamicRoute<
       return `/${encodeURIComponent(String(value))}`;
     });
     return new QueryRoute(path, fields, project && ((context) => project(context, params)));
-  };
+  }
+  return Object.assign(bind, {
+    read: (source: URL | URLSearchParams) =>
+      readQuery(fields, source instanceof URL ? source.searchParams : source),
+  });
 }
 
 /** A feature binds its declared fields and resolved scope values to the rendered route. */

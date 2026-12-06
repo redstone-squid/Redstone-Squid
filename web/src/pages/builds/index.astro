@@ -1,20 +1,16 @@
 ---
 import BuildFilters from "@/features/catalogue/BuildFilters.svelte";
-import { buildsQuery, readBuildsState } from "@/features/catalogue/builds-route";
+import { buildsQuery, buildsRoute, readBuildsState } from "@/features/catalogue/builds-route";
 import BuildsPage from "@/features/catalogue/BuildsPage.svelte";
 import { ApiError } from "@/api-client/api-error";
 import { buildsList, buildsOpenings, tagsLookup } from "@/generated/sdk.gen";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import * as m from "@/locales/messages.gen";
-import { localizePath } from "@/locales/locale";
 import { load } from "@/server/api";
 import { pageLinks, readPageAddress } from "@/server/pagination";
 
-// Filter forms submit their blank fields; drop them so each view has one address.
-const filled = new URLSearchParams([...Astro.url.searchParams].filter(([, value]) => value !== ""));
-if (filled.size !== Astro.url.searchParams.size) {
-  return Astro.redirect(localizePath(filled.size > 0 ? `/builds?${filled}` : "/builds"), 301);
-}
+const clean = buildsRoute.withoutEmptyFields(Astro.url);
+if (clean !== undefined) return Astro.redirect(clean, 301);
 let state = readBuildsState(Astro.url.searchParams);
 const address = readPageAddress(Astro.url.searchParams);
 const listingFor = () =>

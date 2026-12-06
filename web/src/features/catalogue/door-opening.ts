@@ -1,14 +1,6 @@
 import * as m from "@/locales/messages.gen";
 import { openingShapeLabel } from "@/locales/vocabulary.gen";
 
-/**
- * The opening expression a listing's query names, such as `3x3` or `nx(n+1), n>=3`; empty for
- * any opening. The API parses it and reports mistakes, so it is passed on as typed.
- */
-export function readOpening(params: URLSearchParams): string {
-  return (params.get("opening") ?? "").trim();
-}
-
 /** An exact opening as catalogue names write it: "3×3", or "3×3×2" when deeper than 1. */
 export function doorOpeningName(
   width: number,

@@ -3,15 +3,14 @@ import RecordFilters from "@/features/catalogue/RecordFilters.svelte";
 import RecordScopePicker from "@/features/catalogue/RecordScopePicker.svelte";
 import {
   CRITERION_COLUMNS,
-  editionPath,
   readEdition,
   readRecordsState,
   recordsFilterQuery,
+  recordsRoute,
 } from "@/features/catalogue/records-route";
 import RecordsPage from "@/features/catalogue/RecordsPage.svelte";
 import { recordsCategories, recordsSeries, recordsVersions } from "@/generated/sdk.gen";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
-import { localizePath } from "@/locales/locale";
 import * as m from "@/locales/messages.gen";
 import { load } from "@/server/api";
 import { readPreference, writePreference } from "@/server/cookies";
@@ -20,12 +19,10 @@ import { ApiError } from "@/api-client/api-error";
 
 const edition = readEdition(Astro.params.edition);
 if (edition === undefined) throw new ApiError(404);
-const path = editionPath(edition);
-// Filter forms submit their blank fields; drop them so each view has one address.
-const filled = new URLSearchParams([...Astro.url.searchParams].filter(([, value]) => value !== ""));
-if (filled.size !== Astro.url.searchParams.size) {
-  return Astro.redirect(localizePath(filled.size > 0 ? `${path}?${filled}` : path), 301);
-}
+const route = recordsRoute(edition);
+const path = route.path;
+const clean = route.withoutEmptyFields(Astro.url);
+if (clean !== undefined) return Astro.redirect(clean, 301);
 let state = readRecordsState(edition, Astro.url.searchParams);
 const address = readPageAddress(Astro.url.searchParams);
 const series = (criterion: (typeof state.criteria)[number]) =>

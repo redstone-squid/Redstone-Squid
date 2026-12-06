@@ -4,7 +4,6 @@
   import type { Snippet } from "svelte";
   import type { CatalogueName, FrontierPoint, RecordView, ReleaseRun } from "@/generated/types.gen";
   import { formatList } from "@/locales/format";
-  import { localizePath } from "@/locales/locale";
   import * as m from "@/locales/messages.gen";
   import {
     buildKindLabel,
@@ -39,7 +38,7 @@
     metricValue,
     recordHref,
     recordMeasurements,
-    recordPath,
+    recordReportHref,
     releaseNumber,
     tableLabels,
     timingMethods,
@@ -226,7 +225,7 @@
       {/if}
     {/snippet}
     {#snippet actions()}
-      <Button href={localizePath(`${recordPath(record)}/report`)} icon={Flag}>
+      <Button href={recordReportHref(record)} icon={Flag}>
         {m.recordReport()}
       </Button>
     {/snippet}

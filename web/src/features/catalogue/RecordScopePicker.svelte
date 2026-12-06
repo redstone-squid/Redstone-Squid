@@ -1,12 +1,11 @@
 <script lang="ts">
   import type { RecordEditionReleases } from "@/generated/types.gen";
-  import { localizePath } from "@/locales/locale";
   import * as m from "@/locales/messages.gen";
   import { versionScopeLabel } from "@/locales/vocabulary.gen";
   import Picker from "@/ui/overlays/Picker.svelte";
   import type { PickerItem } from "@/ui/overlays/props";
   import { editionLabel, releaseNumber } from "./presentation";
-  import { recordReleaseChoices, releasesPath, scopeHref, type Edition } from "./records-route";
+  import { recordReleaseChoices, releasesHref, scopeHref, type Edition } from "./records-route";
 
   /**
    * The records page's edition and version in one picker. Each edition lists all time and its
@@ -27,9 +26,6 @@
         current: current && key === scope,
       });
       // The releases page marks this edition's scope, so only that edition keeps it.
-      const kept = new URLSearchParams(
-        [...url.searchParams].filter(([key]) => key !== "page" && (current || key !== "scope")),
-      );
       return {
         label: editionLabel(each),
         href: scopeHref(url, each, "all_time"),
@@ -44,9 +40,7 @@
           ...item(String(release.version_id), releaseNumber(release)),
           href,
         })),
-        restHref: localizePath(
-          kept.size > 0 ? `${releasesPath(each)}?${kept}` : releasesPath(each),
-        ),
+        restHref: releasesHref(url, each, current),
       };
     }),
   );

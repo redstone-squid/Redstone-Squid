@@ -6,7 +6,7 @@ import BuildTable from "@/features/catalogue/BuildTable.svelte";
 import RecordDetail from "@/features/catalogue/RecordDetail.svelte";
 import RecordList from "@/features/catalogue/RecordList.svelte";
 import RecordShowcase from "@/features/catalogue/RecordShowcase.svelte";
-import { buildName, buildShareImage, recordPath } from "@/features/catalogue/presentation";
+import { buildName, buildShareImage, recordDestination } from "@/features/catalogue/presentation";
 import type { RecordCategorySummary } from "@/generated/types.gen";
 import * as m from "@/locales/messages.gen";
 import {
@@ -35,7 +35,7 @@ describe("catalogue", () => {
     ["最小的门", "Bedrock", "/records/bedrock/7"],
   ] as const)("addresses the record named %s under its edition", (inline, edition, path) => {
     const catalogue_name = { formal: { first_line: inline, second_line: null }, inline };
-    expect(recordPath({ record_id: 7, catalogue_name, edition })).toBe(path);
+    expect(recordDestination({ record_id: 7, catalogue_name, edition }).path).toBe(path);
   });
 
   it("announces the review prefix and AI marker on the build link", () => {

@@ -1,6 +1,7 @@
 import type { BuildCategory, BuildKind, BuildListSort } from "@/generated/types.gen";
-import { Route } from "@/navigation/route";
-import { openingSearchClauses, readOpening } from "./door-opening";
+import { integer, oneOf, repeated, trimmedText } from "@/navigation/query";
+import { defineRoute } from "@/navigation/route";
+import { openingSearchClauses } from "./door-opening";
 import { BUILD_KINDS } from "./records-route";
 
 /** Orders the builds page offers, default first. */
@@ -22,13 +23,13 @@ export type BuildsState = {
   sort: BuildSort;
 };
 
-export const buildsRoute = new Route<{
-  kind: BuildKind;
-  opening: string;
-  tag: readonly string[];
-  sort: BuildSort;
-  page: number;
-}>("/builds");
+export const buildsRoute = defineRoute("/builds", {
+  kind: oneOf(BUILD_KINDS),
+  opening: trimmedText,
+  tag: repeated,
+  sort: oneOf(BUILD_SORTS),
+  page: integer,
+});
 
 const CATEGORIES = {
   door: "Door",
@@ -39,12 +40,12 @@ const CATEGORIES = {
 
 /** The listing named by the query: every build, newest first, for missing or unknown values. */
 export function readBuildsState(params: URLSearchParams): BuildsState {
-  const kind = BUILD_KINDS.find((candidate) => candidate === params.get("kind")) ?? null;
+  const query = buildsRoute.read(params);
   return {
-    kind,
-    opening: kind === "door" ? readOpening(params) : "",
-    tags: params.getAll("tag").filter((tag) => tag !== ""),
-    sort: BUILD_SORTS.find((sort) => sort === params.get("sort")) ?? "newest",
+    kind: query.kind ?? null,
+    opening: query.kind === "door" ? query.opening : "",
+    tags: [...query.tag],
+    sort: query.sort ?? "newest",
   };
 }
 
