@@ -125,9 +125,8 @@ artifacts, sponsors and finalization. `NormalizedSubmission` becomes that envelo
 Door timings move to the `*_timing_variants` tables as part of the records-ownership work.
 `DoorFacts` and `ExtenderFacts` keep their timing fields until then.
 
-## Open questions
+## Decisions
 
-- HTTP edit fields use the form's names (`opening_time`, `orientation`). Should the API take
-  `BuildFacts` names instead, which changes `web/` and the generated client?
-- Should pending build edits stored in the old patch JSON be migrated, or cleared when phase 2
-  ships?
+- The HTTP edit API takes `BuildFacts` names. `web/` and the generated client change with it.
+- Phase 2 migrates stored edit snapshots and pending edits to the `BuildFacts` JSON, so history
+  and undo keep working.
