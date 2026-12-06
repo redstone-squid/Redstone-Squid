@@ -38,6 +38,9 @@ class FakeVectorIndex(FakeBuildEditing):
     async def get_by_id(self, build_id: int) -> Build | None:
         return self.build if self.build.id == build_id else None
 
+    async def needs_vector(self, build_id: int) -> bool:
+        return self.build.id == build_id and self.build.embedding is None
+
     async def fill_missing(self, build_id: int, revision: int, embedding: list[float]) -> bool:
         if self.build.revision != revision or self.build.embedding is not None:
             return False

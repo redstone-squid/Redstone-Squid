@@ -13,11 +13,12 @@ from squid.core.persistence.base import Base
 def assert_loaded_detached(entity: Base, *, attributes: Collection[str] | None = None) -> None:
     """Assert that the selected attributes can be read after detachment.
 
-    Defaults to scalar columns; relationships must be named explicitly.
+    Defaults to scalar columns that load with the entity; relationships must be named explicitly.
     """
     state = inspect(entity)
     assert state.detached
-    required = set(state.mapper.column_attrs.keys()) if attributes is None else set(attributes)
+    columns = {key for key, prop in state.mapper.column_attrs.items() if not prop.deferred}
+    required = columns if attributes is None else set(attributes)
     for key in required:
         getattr(entity, key)
 

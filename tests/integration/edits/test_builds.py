@@ -755,7 +755,7 @@ async def test_build_events_and_vector_share_the_content_transaction(
     async with factory() as uow, uow.builds.editing(actor=actor.require_account_id(), source="test"):
         current = await uow.builds.get_by_id(build.id)
         assert current is not None
-        assert current.embedding is not None
+        assert not await uow.build_vectors.needs_vector(build.id)
         current.description = "committed"
         await uow.builds.save(current)
         await uow.commit()
@@ -772,7 +772,7 @@ async def test_build_events_and_vector_share_the_content_transaction(
         assert edited.payload == {"revision": current.revision}
         saved = await uow.builds.get_by_id(build.id)
         assert saved is not None
-        assert saved.embedding is None
+        assert await uow.build_vectors.needs_vector(build.id)
         assert await uow.build_vectors.fill_missing(build.id, saved.revision, vector)
         assert not await uow.build_vectors.fill_missing(build.id, saved.revision, vector)
 

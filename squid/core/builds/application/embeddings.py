@@ -23,6 +23,8 @@ class EmbeddingModel(Protocol):
 class BuildVectorIndex(Protocol):
     """Persist and query build embedding vectors."""
 
+    async def needs_vector(self, build_id: int) -> bool: ...
+
     async def fill_missing(self, build_id: int, revision: int, embedding: list[float]) -> bool: ...
 
     async def find_nearest(self, embedding: list[float]) -> int | None: ...
@@ -44,8 +46,10 @@ class BuildEmbeddingService:
         if not self._model.enabled:
             return
         async with self._uow_factory() as uow:
+            if not await uow.build_vectors.needs_vector(event.aggregate_id):
+                return
             build = await uow.builds.get_by_id(event.aggregate_id)
-            if build is None or build.embedding is not None:
+            if build is None:
                 return
             text = _embedding_text(build)
             revision = build.revision
@@ -57,8 +61,7 @@ class BuildEmbeddingService:
             if await uow.build_vectors.fill_missing(event.aggregate_id, revision, embedding):
                 await uow.commit()
                 return
-            current = await uow.builds.get_by_id(event.aggregate_id)
-            if current is not None and current.embedding is None:
+            if await uow.build_vectors.needs_vector(event.aggregate_id):
                 message = "Build changed while generating its embedding."
                 raise InvalidStateError(message)
 

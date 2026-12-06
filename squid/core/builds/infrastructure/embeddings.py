@@ -92,6 +92,11 @@ class PostgresBuildIndex:
     def __init__(self, session: Callable[[], AsyncSession]) -> None:
         self._session = session
 
+    async def needs_vector(self, build_id: int) -> bool:
+        """Whether the build exists without a vector."""
+        session = self._session()
+        return await session.scalar(select(Build.id).where(Build.id == build_id, Build.embedding.is_(None))) is not None
+
     async def fill_missing(self, build_id: int, revision: int, embedding: list[float]) -> bool:
         """Install a vector only while the same revision still needs one."""
         if len(embedding) != EMBEDDING_DIMENSION:

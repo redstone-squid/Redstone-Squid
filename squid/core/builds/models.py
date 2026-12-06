@@ -162,8 +162,13 @@ class Build(Base, StagedMedia, StagedTags, StagedCredits, kw_only=True):
         default=None,
     )
     version_spec: Mapped[str | None] = mapped_column(Text, default=None)
-    embedding: Mapped[list[float] | None] = mapped_column(VECTOR(EMBEDDING_DIMENSION), default=None)
-    """Application-owned semantic vector stored in the authoritative build row."""
+    embedding: Mapped[list[float] | None] = mapped_column(
+        VECTOR(EMBEDDING_DIMENSION), default=None, compare=False, deferred_raiseload=True
+    )
+    """Application-owned semantic vector stored in the authoritative build row.
+
+    Builds load without it; read and write it through the build vector index.
+    """
     locked_at: Mapped[Instant | None] = mapped_column(InstantUTC(), default=None, compare=False)
     lock_token: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), default=None, compare=False)
     lock_expires_at: Mapped[Instant | None] = mapped_column(InstantUTC(), default=None, compare=False)
