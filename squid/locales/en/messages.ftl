@@ -1942,34 +1942,34 @@ build-duration-game-ticks = { NUMBER($ticks) } gt
 # squid/core/builds/application/durations.py:31
 build-duration-seconds = { NUMBER($seconds, maximumFractionDigits: 2) } s
 
-# squid/core/builds/form/manifest.py:421
+# squid/core/builds/form/manifest.py:446
 build-edit-form-about = About this build
 
-# squid/core/builds/form/manifest.py:660
+# squid/core/builds/form/manifest.py:720
 build-edit-form-command = Command to get there
 
-# squid/core/builds/form/manifest.py:659
+# squid/core/builds/form/manifest.py:719
 build-edit-form-coordinates = Coordinates
 
-# squid/core/builds/form/manifest.py:655
+# squid/core/builds/form/manifest.py:715
 build-edit-form-images = Image links
 
-# squid/core/builds/form/manifest.py:651, squid/core/builds/form/manifest.py:653
+# squid/core/builds/form/manifest.py:711, squid/core/builds/form/manifest.py:713
 build-edit-form-links-location = Links and location
 
-# squid/core/builds/form/manifest.py:624
+# squid/core/builds/form/manifest.py:684
 build-edit-form-one-per-line = One link per line.
 
-# squid/core/builds/form/manifest.py:658
+# squid/core/builds/form/manifest.py:718
 build-edit-form-server = Server address
 
-# squid/core/builds/form/manifest.py:188
+# squid/core/builds/form/manifest.py:213
 build-edit-form-versions = Minecraft versions
 
-# squid/core/builds/form/manifest.py:656
+# squid/core/builds/form/manifest.py:716
 build-edit-form-videos = Video links
 
-# squid/core/builds/form/manifest.py:657
+# squid/core/builds/form/manifest.py:717
 build-edit-form-world-downloads = World download links
 
 # squid/bot/submission/ui/build_edit.py:195
@@ -1999,10 +1999,10 @@ build-edit-search-unavailable = Return to the editor before adding a pattern.
 # squid/bot/submission/ui/build_edit.py:501
 build-edit-submit-for-review = Submit for review
 
-# squid/core/builds/form/manifest.py:353
+# squid/core/builds/form/manifest.py:378
 build-edit-verify-details = I've verified all the build details
 
-# squid/core/builds/form/manifest.py:355
+# squid/core/builds/form/manifest.py:380
 build-edit-verify-details-help = Once this edit is applied, 🤖 will disappear from the title.
 
 # squid/bot/posts/vote_renderer.py:109
@@ -2056,7 +2056,7 @@ build-editor-unlisted = Not in the catalogue: { $names }
 # squid/bot/catalogue/browse.py:743, squid/bot/catalogue/browse.py:939
 build-id-not-visible = No visible build has that ID.
 
-# squid/bot/submission/build_card.py:262
+# squid/bot/submission/build_card.py:269
 build-import-needs-verification = 🤖 A language model imported these build details. Verification is pending.
 
 # squid/core/builds/application/input.py:46
@@ -2244,7 +2244,7 @@ build-versions-waiting = Waiting for confirmation
 # squid/bot/catalogue/build_feedback.py:224
 build-versions-works = Works in: { $works }
 
-# squid/bot/submission/build_card.py:462
+# squid/bot/submission/build_card.py:464
 build-volume-discrepancy = Reported volume differs from the dimensions.
 
 # squid/core/builds/errors.py:116
@@ -2259,7 +2259,7 @@ builds-attribute-immutable = Attribute `{ $name }` is immutable!
 # squid/core/builds/errors.py:12
 builds-build-data-invalid = The build data is invalid.
 
-# squid/core/builds/models.py:258
+# squid/core/builds/models.py:271
 builds-build-instantiated-directly = Build cannot be instantiated directly; construct a category subclass or use from_spec.
 
 # squid/core/builds/errors.py:35
@@ -3871,16 +3871,16 @@ draft-editor-main-schematic = Use as main schematic
 # squid/bot/submission/ui/drafts.py:819
 draft-editor-main-schematic-help = Choose which schematic to use for this build's preview and schematic tools. Select that file below, then choose Use as main schematic.
 
-# squid/bot/submission/ui/sections.py:470, squid/bot/submission/ui/sections.py:575, squid/bot/submission/ui/showcase_tags.py:130
+# squid/bot/submission/ui/sections.py:475, squid/bot/submission/ui/sections.py:580, squid/bot/submission/ui/showcase_tags.py:130
 draft-editor-no = No
 
-# squid/bot/submission/ui/sections.py:438, squid/bot/submission/ui/sections.py:461
+# squid/bot/submission/ui/sections.py:440, squid/bot/submission/ui/sections.py:464
 draft-editor-not-set = *Not set*
 
 # squid/bot/submission/ui/sections.py:250
 draft-editor-nothing-chosen = *Nothing chosen yet.*
 
-# squid/bot/submission/ui/sections.py:621
+# squid/bot/submission/ui/sections.py:626
 draft-editor-one-per-line = One per line
 
 # squid/bot/submission/ui/drafts.py:707
@@ -3904,37 +3904,37 @@ draft-editor-preview-intro = **Preview** · This is the card others will see onc
 # squid/bot/submission/ui/drafts.py:1077
 draft-editor-preview-loading = Drawing the preview…
 
-# squid/bot/submission/ui/sections.py:720
+# squid/bot/submission/ui/sections.py:730
 draft-editor-problem-above-maximum = Too large
 
-# squid/bot/submission/ui/sections.py:718
+# squid/bot/submission/ui/sections.py:728
 draft-editor-problem-below-minimum = Too small
 
-# squid/bot/submission/ui/sections.py:714
+# squid/bot/submission/ui/sections.py:724
 draft-editor-problem-required = Required
 
-# squid/bot/submission/ui/sections.py:716
+# squid/bot/submission/ui/sections.py:726
 draft-editor-problem-required-value = Must be confirmed
 
-# squid/bot/submission/ui/sections.py:726
+# squid/bot/submission/ui/sections.py:736
 draft-editor-problem-too-few-items = Needs more entries
 
-# squid/bot/submission/ui/sections.py:724
+# squid/bot/submission/ui/sections.py:734
 draft-editor-problem-too-long = Too long
 
-# squid/bot/submission/ui/sections.py:728
+# squid/bot/submission/ui/sections.py:738
 draft-editor-problem-too-many-items = Too many entries
 
-# squid/bot/submission/ui/sections.py:722
+# squid/bot/submission/ui/sections.py:732
 draft-editor-problem-too-short = Too short
 
-# squid/bot/submission/ui/sections.py:736
+# squid/bot/submission/ui/sections.py:746
 draft-editor-problem-unknown-field = No longer part of the form
 
-# squid/bot/submission/ui/sections.py:734
+# squid/bot/submission/ui/sections.py:744
 draft-editor-problem-unknown-option = No longer available, choose again
 
-# squid/bot/submission/ui/sections.py:738
+# squid/bot/submission/ui/sections.py:748
 draft-editor-problem-wrong-type = Not a valid value, enter it again
 
 # squid/bot/submission/ui/drafts.py:709
@@ -3961,7 +3961,7 @@ draft-editor-replacement-failed = The replacement could not be added. Try again 
 # squid/bot/submission/ui/drafts.py:913
 draft-editor-replacement-label = New file
 
-# squid/bot/submission/ui/sections.py:436, squid/bot/submission/ui/sections.py:460
+# squid/bot/submission/ui/sections.py:438, squid/bot/submission/ui/sections.py:463
 draft-editor-required = ⚠️ *Required*
 
 # squid/bot/submission/ui/drafts.py:698
@@ -3977,10 +3977,10 @@ draft-editor-section-empty = *Optional. Nothing added yet.*
 # squid/bot/submission/ui/sections.py:205
 draft-editor-section-gone = This section is no longer part of the form.
 
-# squid/bot/submission/ui/sections.py:660
+# squid/bot/submission/ui/sections.py:665
 draft-editor-size-format = Enter the size as width x height x depth, such as 5x7x4. Use ? for a value you don't know.
 
-# squid/bot/submission/ui/sections.py:682
+# squid/bot/submission/ui/sections.py:687
 draft-editor-size-help = Width x height x depth in blocks. Use ? for a value you don't know.
 
 # squid/bot/submission/ui/drafts.py:1121
@@ -4009,7 +4009,7 @@ draft-editor-status-waiting = ⏳ **Submitted. Waiting for your files to finish 
 # squid/bot/submission/ui/drafts.py:720
 draft-editor-submit = Submit draft
 
-# squid/bot/submission/ui/sections.py:730
+# squid/bot/submission/ui/sections.py:740
 draft-editor-tag-edition-conflict = Remove the incompatible tag or change the Minecraft edition.
 
 # squid/bot/submission/ui/drafts.py:1093
@@ -4033,7 +4033,7 @@ draft-editor-use-file = Use this file
 # squid/bot/submission/ui/drafts.py:685
 draft-editor-waiting-hint = This message updates when your files are ready.
 
-# squid/bot/submission/ui/sections.py:470, squid/bot/submission/ui/sections.py:574, squid/bot/submission/ui/showcase_tags.py:129
+# squid/bot/submission/ui/sections.py:475, squid/bot/submission/ui/sections.py:579, squid/bot/submission/ui/showcase_tags.py:129
 draft-editor-yes = Yes
 
 # squid/bot/submission/ui/drafts.py:955
@@ -6458,7 +6458,7 @@ schematics-upload-litematic-schem = Upload a .litematic, .schem, .schematic, .nb
 # squid/core/schematics/application/commands.py:63
 schematics-zoom-positive = Render zoom must be positive.
 
-# squid/core/search/application/fields.py:494
+# squid/core/search/application/fields.py:503
 search-align-increments = { $field_name } must align to increments of { $step }
 
 # squid/bot/catalogue/search/help.py:48
@@ -6689,7 +6689,7 @@ search-reference-tags = `restriction:observerless`, `pattern:"full seamless"`, `
 # squid/bot/catalogue/search/help.py:96
 search-reference-version-scope = `version_scope:` { $scopes }
 
-# squid/core/search/application/fields.py:489
+# squid/core/search/application/fields.py:498
 search-search-numbers-finite = Search numbers must be finite
 
 # squid/core/search/application/services.py:117
@@ -6845,127 +6845,127 @@ starboard-starboard-thresholds-finite = Starboard thresholds must be finite.
 # squid/bot/starboard/cog.py:261, squid/bot/starboard/screen.py:84
 starboard-unknown-role = Deleted role
 
-# squid/core/builds/form/manifest.py:419
+# squid/core/builds/form/manifest.py:444
 submissions-about-submission = About this submission
 
-# squid/core/builds/form/manifest.py:330
+# squid/core/builds/form/manifest.py:355
 submissions-ai-generated-ai = AI-generated or AI-assisted
 
-# squid/core/builds/form/manifest.py:155
+# squid/core/builds/form/manifest.py:157
 submissions-application-forms-build-depth = Build depth
 
-# squid/core/builds/form/manifest.py:154
+# squid/core/builds/form/manifest.py:156
 submissions-application-forms-build-height = Build height
 
-# squid/core/builds/form/manifest.py:399
+# squid/core/builds/form/manifest.py:424
 submissions-application-forms-build-identity = Name and creators
 
-# squid/core/builds/form/manifest.py:153
+# squid/core/builds/form/manifest.py:155
 submissions-application-forms-build-width = Build width
 
-# squid/core/builds/form/manifest.py:750
+# squid/core/builds/form/manifest.py:810
 submissions-application-forms-cc = CC0 1.0
 
-# squid/core/builds/form/manifest.py:751
+# squid/core/builds/form/manifest.py:811
 submissions-application-forms-cc-by = CC BY 4.0
 
-# squid/core/builds/form/manifest.py:528
+# squid/core/builds/form/manifest.py:563
 submissions-application-forms-closing-time = Closing time
 
-# squid/core/builds/form/manifest.py:140
+# squid/core/builds/form/manifest.py:142
 submissions-application-forms-creators = Creators
 
-# squid/core/builds/form/manifest.py:130
+# squid/core/builds/form/manifest.py:132
 submissions-application-forms-description = Description
 
-# squid/core/builds/form/manifest.py:118
+# squid/core/builds/form/manifest.py:120
 submissions-application-forms-display-name = Build name
 
-# squid/core/builds/form/manifest.py:488, squid/core/builds/form/manifest.py:496
+# squid/core/builds/form/manifest.py:519, squid/core/builds/form/manifest.py:527
 submissions-application-forms-door = Door
 
-# squid/core/builds/form/manifest.py:503
+# squid/core/builds/form/manifest.py:534
 submissions-application-forms-door-geometry = Opening size and door type
 
-# squid/bot/submission/ui/category_change.py:163, squid/core/builds/form/manifest.py:482
+# squid/bot/submission/ui/category_change.py:163, squid/core/builds/form/manifest.py:513
 submissions-application-forms-door-orientation = Door type
 
-# squid/core/builds/form/manifest.py:445
+# squid/core/builds/form/manifest.py:476
 submissions-application-forms-entrance = Entrance
 
-# squid/core/builds/form/manifest.py:549
+# squid/core/builds/form/manifest.py:609
 submissions-application-forms-extender = Extender
 
-# squid/core/builds/form/manifest.py:553
+# squid/core/builds/form/manifest.py:613
 submissions-application-forms-extender-movement = Extender size and direction
 
-# squid/bot/submission/ui/category_change.py:205, squid/core/builds/form/manifest.py:578
+# squid/bot/submission/ui/category_change.py:205, squid/core/builds/form/manifest.py:638
 submissions-application-forms-extension-length = Extension length
 
-# squid/core/builds/form/manifest.py:591
+# squid/core/builds/form/manifest.py:651
 submissions-application-forms-extension-time = Extension time
 
-# squid/core/builds/form/manifest.py:564
+# squid/core/builds/form/manifest.py:624
 submissions-application-forms-horizontal = Horizontal
 
-# squid/core/builds/form/manifest.py:672
+# squid/core/builds/form/manifest.py:732
 submissions-application-forms-known-patterns = Patterns
 
-# squid/core/builds/form/manifest.py:224
+# squid/core/builds/form/manifest.py:249
 submissions-application-forms-known-restrictions = Restrictions
 
-# squid/core/builds/form/manifest.py:668
+# squid/core/builds/form/manifest.py:728
 submissions-application-forms-mechanism-patterns = Patterns
 
-# squid/bot/submission/ui/category_change.py:196, squid/core/builds/form/manifest.py:557
+# squid/bot/submission/ui/category_change.py:196, squid/core/builds/form/manifest.py:617
 submissions-application-forms-movement-orientation = Direction
 
-# squid/core/builds/form/manifest.py:470
+# squid/core/builds/form/manifest.py:501
 submissions-application-forms-opening-depth = Opening depth
 
-# squid/core/builds/form/manifest.py:465
+# squid/core/builds/form/manifest.py:496
 submissions-application-forms-opening-height = Opening height
 
-# squid/core/builds/form/manifest.py:522
+# squid/core/builds/form/manifest.py:557
 submissions-application-forms-opening-time = Opening time
 
-# squid/core/builds/form/manifest.py:460
+# squid/core/builds/form/manifest.py:491
 submissions-application-forms-opening-width = Opening width
 
-# squid/core/builds/form/manifest.py:417
+# squid/core/builds/form/manifest.py:442
 submissions-application-forms-origin = About this submission
 
-# squid/core/builds/form/manifest.py:446
+# squid/core/builds/form/manifest.py:477
 submissions-application-forms-other = Other
 
-# squid/core/builds/form/manifest.py:289
+# squid/core/builds/form/manifest.py:314
 submissions-application-forms-public-download = Anyone
 
-# squid/core/builds/form/manifest.py:595
+# squid/core/builds/form/manifest.py:655
 submissions-application-forms-retraction-time = Retraction time
 
-# squid/core/builds/form/manifest.py:286
+# squid/core/builds/form/manifest.py:311
 submissions-application-forms-reviewer-only = Staff reviewers only
 
-# squid/core/builds/form/manifest.py:275
+# squid/core/builds/form/manifest.py:300
 submissions-application-forms-schematic-visibility = Who can download the schematic
 
-# squid/core/builds/form/manifest.py:261
+# squid/core/builds/form/manifest.py:286
 submissions-application-forms-showcase-tags = Tags
 
-# squid/core/builds/form/manifest.py:489
+# squid/core/builds/form/manifest.py:520
 submissions-application-forms-skydoor = Skydoor
 
-# squid/core/builds/form/manifest.py:490
+# squid/core/builds/form/manifest.py:521
 submissions-application-forms-trapdoor = Trapdoor
 
-# squid/core/builds/form/manifest.py:444
+# squid/core/builds/form/manifest.py:475
 submissions-application-forms-utility = Utility
 
-# squid/core/builds/form/manifest.py:572
+# squid/core/builds/form/manifest.py:632
 submissions-application-forms-vertical-downward = Vertical downward
 
-# squid/core/builds/form/manifest.py:568
+# squid/core/builds/form/manifest.py:628
 submissions-application-forms-vertical-upward = Vertical upward
 
 # squid/core/submissions/application/attachments.py:84
@@ -6977,7 +6977,7 @@ submissions-attention-retention-positive = finalization attention retention must
 # squid/core/submissions/domain/drafts.py:130
 submissions-base-revision-negative = base_revision cannot be negative
 
-# squid/core/builds/form/manifest.py:388
+# squid/core/builds/form/manifest.py:413
 submissions-before-submitting = Before you submit
 
 # squid/core/builds/form/fields.py:415
@@ -6986,19 +6986,19 @@ submissions-category-blank-label = category { $category } has a blank label
 # squid/core/builds/form/fields.py:484
 submissions-category-duplicates-common = category { $category_code } duplicates common fields: { $fields }
 
-# squid/core/builds/form/manifest.py:754
+# squid/core/builds/form/manifest.py:814
 submissions-cc-by-nc = CC BY-NC 4.0
 
-# squid/core/builds/form/manifest.py:756
+# squid/core/builds/form/manifest.py:816
 submissions-cc-by-nc-nd = CC BY-NC-ND 4.0
 
-# squid/core/builds/form/manifest.py:755
+# squid/core/builds/form/manifest.py:815
 submissions-cc-by-nc-sa = CC BY-NC-SA 4.0
 
-# squid/core/builds/form/manifest.py:753
+# squid/core/builds/form/manifest.py:813
 submissions-cc-by-nd = CC BY-ND 4.0
 
-# squid/core/builds/form/manifest.py:752
+# squid/core/builds/form/manifest.py:812
 submissions-cc-by-sa = CC BY-SA 4.0
 
 # squid/core/builds/form/fields.py:124
@@ -7013,7 +7013,7 @@ submissions-choice-options-required = choice field { $field_id } requires option
 # squid/core/builds/form/fields.py:133
 submissions-choice-value-type = choice value types must be text, numeric, boolean, or absent
 
-# squid/core/builds/form/manifest.py:277
+# squid/core/builds/form/manifest.py:302
 submissions-choose-explicitly-publication = Nothing is published unless you choose Anyone.
 
 # squid/core/submissions/application/finalization.py:476
@@ -7022,52 +7022,52 @@ submissions-claim-limit = finalization claim limit must be between 1 and { $maxi
 # squid/core/submissions/application/finalization.py:77
 submissions-claimed-finalization-metadata-invalid = claimed submission finalization metadata is invalid
 
-# squid/core/builds/form/manifest.py:472
+# squid/core/builds/form/manifest.py:503
 submissions-clear-opening-depth = Clear opening depth
 
-# squid/core/builds/form/manifest.py:467
+# squid/core/builds/form/manifest.py:498
 submissions-clear-opening-height = Clear opening height
 
-# squid/core/builds/form/manifest.py:462
+# squid/core/builds/form/manifest.py:493
 submissions-clear-opening-width = Clear opening width
 
 # squid/core/submissions/domain/drafts.py:135
 submissions-client-instance-id = client_instance_id has an invalid format
 
-# squid/core/builds/form/manifest.py:542
+# squid/core/builds/form/manifest.py:577
 submissions-closing-reset-time = Closing reset time
 
-# squid/core/builds/form/manifest.py:590
+# squid/core/builds/form/manifest.py:588
 submissions-closing-reset-time-approximate = Closing reset time is approximate
 
-# squid/core/builds/form/manifest.py:588
+# squid/core/builds/form/manifest.py:586
 submissions-closing-time-approximate = Closing time is approximate
 
-# squid/core/builds/form/manifest.py:197
+# squid/core/builds/form/manifest.py:222
 submissions-compatibility-attestation = Confirm the build works in
 
-# squid/core/builds/form/manifest.py:199
+# squid/core/builds/form/manifest.py:224
 submissions-compatibility-attestation-help = Choose a release or a server you know the build works on.
 
-# squid/core/builds/form/manifest.py:321
+# squid/core/builds/form/manifest.py:346
 submissions-completion-date-context = When it was finished
 
-# squid/core/builds/form/manifest.py:114
+# squid/core/builds/form/manifest.py:116
 submissions-credit-minecraft-server = Credit the Minecraft server this submission came from
 
-# squid/core/builds/form/manifest.py:138
+# squid/core/builds/form/manifest.py:140
 submissions-credits = Credits
 
-# squid/core/builds/form/manifest.py:212
+# squid/core/builds/form/manifest.py:237
 submissions-declared-version-compatibility = Works in versions
 
 # squid/core/builds/form/manifest.py:164
 submissions-dimensions-approximate = Dimensions are approximate
 
-# squid/core/builds/form/manifest.py:405
+# squid/core/builds/form/manifest.py:430
 submissions-dimensions-versions = Size and version
 
-# squid/core/builds/form/manifest.py:501
+# squid/core/builds/form/manifest.py:532
 submissions-door-type-opening = Door type and opening
 
 # squid/core/submissions/errors.py:34
@@ -7133,13 +7133,13 @@ submissions-draft-staff-unconfigured = Staff access to submission drafts is not 
 # squid/core/submissions/domain/drafts.py:251
 submissions-draft-transition = draft cannot transition from { $current } to { $next_status }
 
-# squid/core/builds/form/manifest.py:738
+# squid/core/builds/form/manifest.py:798
 submissions-enter-game-ticks = Include a unit: 30gt, 15rt, or 1.5s.
 
-# squid/core/builds/form/manifest.py:161
+# squid/core/builds/form/manifest.py:186
 submissions-exact-source-minecraft = Minecraft version
 
-# squid/core/builds/form/manifest.py:649
+# squid/core/builds/form/manifest.py:709
 submissions-external-links = External links
 
 # squid/core/builds/form/fields.py:310
@@ -7172,7 +7172,7 @@ submissions-finalized-build-identity = finalized build identity is invalid
 # squid/core/builds/form/fields.py:467
 submissions-form-revision-protocol = form revision and protocol bounds must be positive and ordered
 
-# squid/core/builds/form/manifest.py:306
+# squid/core/builds/form/manifest.py:331
 submissions-i-permission-distribute = I have permission to distribute this schematic under the selected license.
 
 # squid/core/submissions/domain/drafts.py:96
@@ -7199,7 +7199,7 @@ submissions-min-length-exceed = min_length cannot exceed max_length
 # squid/core/builds/form/fields.py:191
 submissions-minimum-exceed-maximum = minimum cannot exceed maximum
 
-# squid/core/builds/form/manifest.py:371, squid/core/builds/form/manifest.py:397
+# squid/core/builds/form/manifest.py:396, squid/core/builds/form/manifest.py:422
 submissions-name-and-credits = Name and credits
 
 # squid/core/builds/form/fields.py:196
@@ -7217,13 +7217,13 @@ submissions-normalized-submission-schema = normalized submission schema origin i
 # squid/core/submissions/domain/normalization.py:137
 submissions-not-string-list = validated field { $field_id } is not a string list
 
-# squid/core/builds/form/manifest.py:539
+# squid/core/builds/form/manifest.py:574
 submissions-opening-reset-time = Opening reset time
 
-# squid/core/builds/form/manifest.py:587
+# squid/core/builds/form/manifest.py:585
 submissions-opening-reset-time-approximate = Opening reset time is approximate
 
-# squid/core/builds/form/manifest.py:585
+# squid/core/builds/form/manifest.py:583
 submissions-opening-time-approximate = Opening time is approximate
 
 # squid/core/submissions/domain/drafts.py:152
@@ -7232,13 +7232,13 @@ submissions-operation-ids-unique = operation IDs must be unique within a draft c
 # squid/core/submissions/application/forms.py:48
 submissions-option-revisions-positive = option revisions must be positive
 
-# squid/core/builds/form/manifest.py:510, squid/core/builds/form/manifest.py:588
+# squid/core/builds/form/manifest.py:550, squid/core/builds/form/manifest.py:648
 submissions-optional-default-timing = Timings
 
-# squid/core/builds/form/manifest.py:120
+# squid/core/builds/form/manifest.py:122
 submissions-optional-name-shown = Optional. Shown next to the title generated from the build's details.
 
-# squid/core/builds/form/manifest.py:376
+# squid/core/builds/form/manifest.py:401
 submissions-overall-size = Overall size
 
 # squid/core/submissions/domain/drafts.py:184
@@ -7253,22 +7253,22 @@ submissions-paper-installation-origin-required = Paper drafts require server-der
 # squid/core/submissions/application/drafts.py:127
 submissions-paper-may-retain = Only Paper drafts may retain an installation ID.
 
-# squid/core/builds/form/manifest.py:248
+# squid/core/builds/form/manifest.py:273
 submissions-propose-animation-restrictions = Other animation restrictions
 
-# squid/core/builds/form/manifest.py:252
+# squid/core/builds/form/manifest.py:277
 submissions-propose-component-restrictions = Other component restrictions
 
-# squid/core/builds/form/manifest.py:681
+# squid/core/builds/form/manifest.py:741
 submissions-propose-missing-patterns = Other patterns
 
-# squid/core/builds/form/manifest.py:233
+# squid/core/builds/form/manifest.py:258
 submissions-propose-missing-restrictions = Other restrictions
 
-# squid/core/builds/form/manifest.py:244
+# squid/core/builds/form/manifest.py:269
 submissions-propose-wiring-restrictions = Other wiring restrictions
 
-# squid/core/builds/form/manifest.py:295
+# squid/core/builds/form/manifest.py:320
 submissions-public-schematic-license = Schematic license
 
 # squid/core/submissions/domain/finalization.py:169
@@ -7289,13 +7289,13 @@ submissions-repeatable-field-use = repeatable field { $field_id } must use strin
 # squid/core/builds/form/manifest.py:169
 submissions-reported-volume = Reported volume
 
-# squid/core/builds/form/manifest.py:181
+# squid/core/builds/form/manifest.py:179
 submissions-reported-volume-approximate = Reported volume is approximate
 
 # squid/core/builds/form/manifest.py:171
 submissions-reported-volume-help = Enclosing volume in cubic blocks, if the author gave one.
 
-# squid/core/builds/form/manifest.py:220
+# squid/core/builds/form/manifest.py:245
 submissions-restrictions-tags = Restrictions and tags
 
 # squid/core/submissions/application/finalization.py:457
@@ -7310,16 +7310,16 @@ submissions-schema-id-stable = schema_id must be a stable lowercase identifier
 # squid/core/submissions/domain/drafts.py:187
 submissions-schema-revision-positive = schema_revision must be positive and revision cannot be negative
 
-# squid/core/builds/form/manifest.py:411
+# squid/core/builds/form/manifest.py:436
 submissions-schematic-rights-privacy = Schematic sharing
 
 # squid/core/builds/form/fields.py:394
 submissions-section-blank-title = section { $section_id } has a blank title
 
-# squid/core/builds/form/manifest.py:112
+# squid/core/builds/form/manifest.py:114
 submissions-show-sponsoring-server = Show the sponsoring server on this build
 
-# squid/core/builds/form/manifest.py:164
+# squid/core/builds/form/manifest.py:189
 submissions-source-version-help = The version the schematic or world capture was exported from.
 
 # squid/core/submissions/domain/finalization.py:282
@@ -7337,7 +7337,7 @@ submissions-submission-form-revisions = submission form revisions must be upgrad
 # squid/core/submissions/domain/finalization.py:288
 submissions-submission-retain-sponsor = A submission cannot retain a sponsor projection when attribution was not requested.
 
-# squid/core/builds/form/manifest.py:698
+# squid/core/builds/form/manifest.py:758
 submissions-suggestions-unofficial = Not in the list? Add them here, one per line. Staff review new ones.
 
 # squid/core/builds/form/fields.py:798
@@ -7349,7 +7349,7 @@ submissions-unknown-submission-category = unknown submission category: { $catego
 # squid/core/submissions/domain/drafts.py:102
 submissions-unset-operations-carry = unset operations cannot carry a value
 
-# squid/core/builds/form/manifest.py:87
+# squid/core/builds/form/manifest.py:89
 submissions-unsupported-checked-submission = unsupported checked-in submission form revision
 
 # squid/core/submissions/domain/normalization.py:122
@@ -7358,19 +7358,19 @@ submissions-validated-field-not = validated field { $field_id } is not a boolean
 # squid/core/submissions/domain/finalization.py:197
 submissions-verified-artifact-identifiers = verified artifact identifiers cannot be nil UUIDs
 
-# squid/core/builds/form/manifest.py:381
+# squid/core/builds/form/manifest.py:406
 submissions-versions = Minecraft version
 
-# squid/core/builds/form/manifest.py:531
+# squid/core/builds/form/manifest.py:566
 submissions-visible-closing-time = Visible closing time
 
-# squid/core/builds/form/manifest.py:589
+# squid/core/builds/form/manifest.py:587
 submissions-visible-closing-time-approximate = Visible closing time is approximate
 
-# squid/core/builds/form/manifest.py:525
+# squid/core/builds/form/manifest.py:560
 submissions-visible-opening-time = Visible opening time
 
-# squid/core/builds/form/manifest.py:586
+# squid/core/builds/form/manifest.py:584
 submissions-visible-opening-time-approximate = Visible opening time is approximate
 
 # squid/bot/submission/cog.py:339, squid/bot/submission/cog.py:343, squid/bot/submission/cog.py:347
