@@ -409,3 +409,28 @@ markers = [
   "schematic: requires the optional native schematic engine",
   "render: requires the schematic engine plus a resource pack and a working GPU adapter",
 ]
+
+[tool.ty.environment]
+python-version = "3.15"
+# Like Pyrefly's search-path: resolve workspace members from source rather than site-packages.
+# Keep this list in sync with [tool.uv.workspace] members.
+root = [
+    ".",
+    "packages/squid-reactivity/src",
+    "packages/squid-replication/src",
+    "packages/squid-storage/src",
+    "packages/squid-ui/src",
+    "packages/squid-i18n/src",
+    "packages/squid-ui-discord/src",
+    "packages/squid-ui-slack/src",
+    "packages/squid-ui-html/src",
+    "packages/squid-ui-widgets/src",
+]
+
+[tool.ty.src]
+include = ["squid", "tests", "packages", "app.py"]
+exclude = ["squid/core/persistence/migrations", "scripts/migrations", "docs/plans/**/spikes"]
+
+[tool.ty.analysis]
+# The observability extra is optional; runtime imports already handle ModuleNotFoundError.
+allowed-unresolved-imports = ["opentelemetry", "opentelemetry.**"]
