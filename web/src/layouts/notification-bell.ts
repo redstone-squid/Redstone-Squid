@@ -1,5 +1,3 @@
-import { recentNotificationsRoute } from "@/navigation/notifications";
-
 // Load the newest notifications into the bell's panel each time it opens. The panel works
 // without this: it still leads to the inbox.
 const region = document.querySelector<HTMLElement>('[data-swap="notification-panel"]');
@@ -12,8 +10,8 @@ panel?.addEventListener("toggle", (event) => {
   const request = new AbortController();
   pending = request;
   const back = `${location.pathname}${location.search}`;
-  void import("@/ui/lib/page-swap").then(
-    ({ swapRegion }) =>
+  void Promise.all([import("@/ui/lib/page-swap"), import("@/navigation/notifications")]).then(
+    ([{ swapRegion }, { recentNotificationsRoute }]) =>
       swapRegion(
         recentNotificationsRoute.href({ query: { return: back } }),
         "notification-panel",

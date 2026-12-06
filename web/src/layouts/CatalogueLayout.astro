@@ -91,9 +91,7 @@ const palette = {
             </Button>
             <AccountMenu />
           </Fragment>
-          <Fragment slot="pinned">
-            <NotificationBell />
-          </Fragment>
+          <Fragment slot="pinned">{Astro.locals.session?.user && <NotificationBell />}</Fragment>
         </NavBar>
       </Container>
     </header>
