@@ -28,11 +28,11 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from whenever import Instant
 
+from squid.core.edits.revisions import Revisioned
 from squid.core.errors import ValidationError
 from squid.core.i18n import tr
 from squid.core.messages.models import Message
 from squid.core.persistence.base import Base
-from squid.core.persistence.revisions import Revisioned
 from squid.core.persistence.types import InstantUTC
 from squid.core.starboard.domain.models import StarboardDirection
 

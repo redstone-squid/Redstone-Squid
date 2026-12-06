@@ -45,10 +45,10 @@ from squid.core.accounts.domain import (
 from squid.core.accounts.domain.models import _POSITIVE_DECIMAL, _identity_order
 from squid.core.accounts.domain.privacy import PrivacyNoticeReceipt
 from squid.core.accounts.domain.profiles import ProfileLink
+from squid.core.edits.revisions import Revisioned
 from squid.core.errors import ValidationError
 from squid.core.persistence.base import Base
 from squid.core.persistence.mixins import AuditTimestampsMixin, CreatedAtMixin
-from squid.core.persistence.revisions import Revisioned
 from squid.core.persistence.types import InstantUTC, StrEnumText
 from squid_i18n import md_tr
 

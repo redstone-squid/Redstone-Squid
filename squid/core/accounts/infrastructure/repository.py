@@ -62,11 +62,11 @@ from squid.core.builds.history import HistoryActor
 from squid.core.builds.infrastructure.repository import BuildRepository
 from squid.core.builds.models import Build, BuildCredit
 from squid.core.edits.domain import Revision
+from squid.core.edits.revisions import flush_revision
 from squid.core.errors import ConflictError, ValidationError
 from squid.core.pagination import Page, PageSelector
 from squid.core.persistence.account_merge import AccountMergeContext
 from squid.core.persistence.paging import KeysetOrder
-from squid.core.persistence.revisions import flush_revision
 from squid.core.persistence.types import InstantUTC
 from squid.core.settings.models import DiscordTitlePreference
 

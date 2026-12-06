@@ -8,8 +8,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from squid.core.edits.domain import EditTarget, Revision
+from squid.core.edits.revisions import flush_revision
 from squid.core.messages.models import Message
-from squid.core.persistence.revisions import flush_revision
 from squid.core.scores import round_score
 from squid.core.settings.infrastructure.repository import ensure_server_settings
 from squid.core.starboard.application.ports import EntryKey, EntryState, PendingVote

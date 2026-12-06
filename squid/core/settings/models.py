@@ -16,8 +16,8 @@ from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 from whenever import Instant
 
+from squid.core.edits.revisions import Revisioned
 from squid.core.persistence.base import Base
-from squid.core.persistence.revisions import Revisioned
 from squid.core.persistence.types import InstantUTC
 
 

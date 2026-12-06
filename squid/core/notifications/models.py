@@ -24,6 +24,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.types import TypeDecorator
 from whenever import Instant
 
+from squid.core.edits.revisions import Revisioned
 from squid.core.notifications.domain import (
     NotificationKind,
     RecordSubscriptionFilter,
@@ -33,7 +34,6 @@ from squid.core.notifications.domain import (
 from squid.core.persistence.base import Base
 from squid.core.persistence.mixins import AuditTimestampsMixin, CreatedAtMixin
 from squid.core.persistence.queue_models import DeadLetterColumns, QueueColumns
-from squid.core.persistence.revisions import Revisioned
 from squid.core.persistence.types import InstantUTC, StrEnumText
 
 

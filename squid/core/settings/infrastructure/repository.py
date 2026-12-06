@@ -10,7 +10,7 @@ from sqlalchemy.orm import selectinload
 from squid.core.accounts.models import Account
 from squid.core.catalogue.domain.baseline import BaselineRestriction
 from squid.core.edits.domain import Revision
-from squid.core.persistence.revisions import flush_revision
+from squid.core.edits.revisions import flush_revision
 from squid.core.settings.domain.runtime import RuntimeSettings
 from squid.core.settings.models import DiscordTitlePreference, RuntimeSetting, RuntimeSettingChange, ServerSetting
 from squid.core.tags.models import TagDefinition

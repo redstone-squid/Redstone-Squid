@@ -38,10 +38,10 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column, query_expression, relationship
 from whenever import Instant
 
+from squid.core.edits.revisions import Revisioned
 from squid.core.pagination import Page, PageSelector, collection_page
 from squid.core.persistence.base import Base
 from squid.core.persistence.mixins import AuditTimestampsMixin, CreatedAtMixin, SlugMixin
-from squid.core.persistence.revisions import Revisioned
 from squid.core.persistence.types import InstantUTC, StrEnumText
 from squid.core.tags.domain import (
     RecordOperator,
