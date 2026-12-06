@@ -2256,7 +2256,7 @@ builds-attribute-immutable = Attribute `{ $name }` is immutable!
 # squid/core/builds/errors.py:12
 builds-build-data-invalid = The build data is invalid.
 
-# squid/core/builds/models.py:255
+# squid/core/builds/models.py:260
 builds-build-instantiated-directly = Build cannot be instantiated directly; construct a category subclass or use from_spec.
 
 # squid/core/builds/errors.py:35
@@ -5161,7 +5161,7 @@ notifications-confirmed-summary = { $build } was approved.
 # squid/bot/notification_text.py:25
 notifications-creator-summary = { $build } by a creator you follow was approved.
 
-# squid/core/notifications/application.py:341
+# squid/core/notifications/application.py:346
 notifications-delivery-claim-limit = delivery claim limit must be between 1 and 100
 
 # squid/bot/notifications_view.py:154
@@ -5176,10 +5176,10 @@ notifications-denied-summary = { $build } was rejected.
 # squid/bot/notifications_view.py:195
 notifications-dm-delivery-suspended = Discord rejected a DM, so DMs are suspended until you re-enable them.
 
-# squid/core/notifications/domain.py:471
+# squid/core/notifications/domain.py:461
 notifications-domain-invalid-tag-predicate = invalid tag predicate
 
-# squid/core/notifications/domain.py:406, squid/core/notifications/domain.py:409, squid/core/notifications/domain.py:619
+# squid/core/notifications/domain.py:396, squid/core/notifications/domain.py:399, squid/core/notifications/domain.py:609
 notifications-domain-unsupported = unsupported { $name }: { $value }
 
 # squid/bot/notification_text.py:32
@@ -5188,10 +5188,10 @@ notifications-draft-shared = You were invited to edit a build draft.
 # squid/bot/notification_text.py:29
 notifications-draft-shared-titled = You were invited to edit the build draft **{ $title }**.
 
-# squid/core/notifications/domain.py:343
+# squid/core/notifications/domain.py:333
 notifications-exact-predicate-value-required = exact predicates require a value
 
-# squid/core/notifications/domain.py:568
+# squid/core/notifications/domain.py:558
 notifications-filter-build-kind =
     { $kind ->
         [door] Doors
@@ -5200,7 +5200,7 @@ notifications-filter-build-kind =
        *[utility] Utilities
     }
 
-# squid/core/notifications/domain.py:579
+# squid/core/notifications/domain.py:569
 notifications-filter-criterion =
     { $criterion ->
         [first] First
@@ -5211,16 +5211,16 @@ notifications-filter-criterion =
        *[smallest_fastest] Smallest fastest
     }
 
-# squid/core/notifications/domain.py:365
+# squid/core/notifications/domain.py:355
 notifications-filter-tag-value = { $name }: { $value }
 
-# squid/core/notifications/domain.py:364
+# squid/core/notifications/domain.py:354
 notifications-filter-tagged = Tagged { $name }
 
-# squid/core/notifications/domain.py:362
+# squid/core/notifications/domain.py:352
 notifications-filter-unknown-tag = Tag #{ $tag_id }
 
-# squid/core/notifications/domain.py:594
+# squid/core/notifications/domain.py:584
 notifications-filter-version-scope =
     { $scope ->
         [all_time] All time
@@ -5275,10 +5275,10 @@ notifications-inbox-heading = Recent notifications
 # squid/bot/notifications_view.py:506
 notifications-inbox-help = Select a notification to see details and open its build, or select several to change their read state.
 
-# squid/core/notifications/domain.py:473
+# squid/core/notifications/domain.py:463
 notifications-invalid-exact-tag-value = invalid exact tag value
 
-# squid/core/notifications/domain.py:605, squid/core/notifications/domain.py:610
+# squid/core/notifications/domain.py:595, squid/core/notifications/domain.py:600
 notifications-list-nonempty-strings = { $name } must be a list of non-empty strings
 
 # squid/bot/notifications_cog.py:154
@@ -5305,28 +5305,28 @@ notifications-open-in-discord = Open it in Discord with `/build browse id:{ $bui
 # squid/core/notifications/application.py:275
 notifications-page-size = page_size must be between 1 and 100
 
-# squid/core/notifications/domain.py:493
+# squid/core/notifications/domain.py:483
 notifications-persisted-record-filter = persisted record filter violates the notification contract
 
-# squid/core/notifications/domain.py:478
+# squid/core/notifications/domain.py:468
 notifications-persisted-tag-predicate = persisted tag predicate violates the notification contract
 
-# squid/core/notifications/domain.py:338
+# squid/core/notifications/domain.py:328
 notifications-presence-predicates-include = presence predicates cannot include a value
 
 # squid/bot/notification_text.py:70
 notifications-record-detail = • { $title }
 
-# squid/core/notifications/domain.py:415
+# squid/core/notifications/domain.py:405
 notifications-record-filter-door-sizes = door sizes can only be combined with doors
 
-# squid/core/notifications/domain.py:394
+# squid/core/notifications/domain.py:384
 notifications-record-filter-predicate-limit = a record filter must contain at least one predicate
 
 # squid/bot/notifications_view.py:378
 notifications-record-filter-required = Choose at least one record filter.
 
-# squid/core/notifications/domain.py:419
+# squid/core/notifications/domain.py:409
 notifications-record-filter-single-predicate = record filters may contain only one predicate per tag
 
 # squid/bot/notification_text.py:38
@@ -5358,16 +5358,16 @@ notifications-tab-delivery = Delivery
 # squid/bot/notifications_view.py:79
 notifications-tab-inbox = Inbox
 
-# squid/core/notifications/domain.py:328
+# squid/core/notifications/domain.py:318
 notifications-tag-id-positive = tag_id must be positive
 
-# squid/core/notifications/domain.py:333
+# squid/core/notifications/domain.py:323
 notifications-tag-predicate-operator = tag predicate operator must be 'present' or 'exact'
 
-# squid/core/notifications/domain.py:465
+# squid/core/notifications/domain.py:455
 notifications-tag-predicates-objects = tag predicates must be objects
 
-# squid/core/notifications/domain.py:460
+# squid/core/notifications/domain.py:450
 notifications-tags-list = tags must be a list
 
 # squid/bot/diagnostics/permissions.py:88

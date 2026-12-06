@@ -7456,7 +7456,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/models.py:255"
+      "squid/core/builds/models.py:260"
     ]
   },
   "builds-check-id-action": {
@@ -16916,7 +16916,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/notifications/application.py:341"
+      "squid/core/notifications/application.py:346"
     ]
   },
   "notifications-delivery-heading": {
@@ -16967,7 +16967,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/notifications/domain.py:471"
+      "squid/core/notifications/domain.py:461"
     ]
   },
   "notifications-domain-unsupported": {
@@ -16987,9 +16987,9 @@
       }
     ],
     "locations": [
-      "squid/core/notifications/domain.py:406",
-      "squid/core/notifications/domain.py:409",
-      "squid/core/notifications/domain.py:619"
+      "squid/core/notifications/domain.py:396",
+      "squid/core/notifications/domain.py:399",
+      "squid/core/notifications/domain.py:609"
     ]
   },
   "notifications-draft-shared": {
@@ -17022,7 +17022,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/notifications/domain.py:343"
+      "squid/core/notifications/domain.py:333"
     ]
   },
   "notifications-filter-build-kind": {
@@ -17037,7 +17037,7 @@
       }
     ],
     "locations": [
-      "squid/core/notifications/domain.py:568"
+      "squid/core/notifications/domain.py:558"
     ]
   },
   "notifications-filter-criterion": {
@@ -17052,7 +17052,7 @@
       }
     ],
     "locations": [
-      "squid/core/notifications/domain.py:579"
+      "squid/core/notifications/domain.py:569"
     ]
   },
   "notifications-filter-tag-value": {
@@ -17072,7 +17072,7 @@
       }
     ],
     "locations": [
-      "squid/core/notifications/domain.py:365"
+      "squid/core/notifications/domain.py:355"
     ]
   },
   "notifications-filter-tagged": {
@@ -17087,7 +17087,7 @@
       }
     ],
     "locations": [
-      "squid/core/notifications/domain.py:364"
+      "squid/core/notifications/domain.py:354"
     ]
   },
   "notifications-filter-unknown-tag": {
@@ -17102,7 +17102,7 @@
       }
     ],
     "locations": [
-      "squid/core/notifications/domain.py:362"
+      "squid/core/notifications/domain.py:352"
     ]
   },
   "notifications-filter-version-scope": {
@@ -17117,7 +17117,7 @@
       }
     ],
     "locations": [
-      "squid/core/notifications/domain.py:594"
+      "squid/core/notifications/domain.py:584"
     ]
   },
   "notifications-follow-filter-confirmation": {
@@ -17323,7 +17323,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/notifications/domain.py:473"
+      "squid/core/notifications/domain.py:463"
     ]
   },
   "notifications-list-nonempty-strings": {
@@ -17338,8 +17338,8 @@
       }
     ],
     "locations": [
-      "squid/core/notifications/domain.py:605",
-      "squid/core/notifications/domain.py:610"
+      "squid/core/notifications/domain.py:595",
+      "squid/core/notifications/domain.py:600"
     ]
   },
   "notifications-manage-hint": {
@@ -17439,7 +17439,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/notifications/domain.py:493"
+      "squid/core/notifications/domain.py:483"
     ]
   },
   "notifications-persisted-tag-predicate": {
@@ -17448,7 +17448,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/notifications/domain.py:478"
+      "squid/core/notifications/domain.py:468"
     ]
   },
   "notifications-presence-predicates-include": {
@@ -17457,7 +17457,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/notifications/domain.py:338"
+      "squid/core/notifications/domain.py:328"
     ]
   },
   "notifications-record-detail": {
@@ -17481,7 +17481,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/notifications/domain.py:415"
+      "squid/core/notifications/domain.py:405"
     ]
   },
   "notifications-record-filter-predicate-limit": {
@@ -17490,7 +17490,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/notifications/domain.py:394"
+      "squid/core/notifications/domain.py:384"
     ]
   },
   "notifications-record-filter-required": {
@@ -17508,7 +17508,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/notifications/domain.py:419"
+      "squid/core/notifications/domain.py:409"
     ]
   },
   "notifications-record-summary": {
@@ -17614,7 +17614,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/notifications/domain.py:328"
+      "squid/core/notifications/domain.py:318"
     ]
   },
   "notifications-tag-predicate-operator": {
@@ -17623,7 +17623,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/notifications/domain.py:333"
+      "squid/core/notifications/domain.py:323"
     ]
   },
   "notifications-tag-predicates-objects": {
@@ -17632,7 +17632,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/notifications/domain.py:465"
+      "squid/core/notifications/domain.py:455"
     ]
   },
   "notifications-tags-list": {
@@ -17641,7 +17641,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/notifications/domain.py:460"
+      "squid/core/notifications/domain.py:450"
     ]
   },
   "permission-add-reactions": {
