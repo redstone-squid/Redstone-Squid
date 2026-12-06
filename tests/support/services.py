@@ -11,7 +11,7 @@ stand-in. Construction rejects two kinds of drift that a cast would hide:
 An unconfigured stand-in is an instance of its service type, but any attribute access fails with
 an AssertionError naming the service. A test that reaches a service it did not configure fails at
 that point instead of continuing with a permissive mock. An unconfigured factory field, such as
-`BotServices.vote_cards`, builds unconfigured stand-ins for its product.
+`BotApplication.vote_cards`, builds unconfigured stand-ins for its product.
 """
 
 import inspect
@@ -21,7 +21,7 @@ from typing import Any, NoReturn, cast, get_args, get_origin, get_type_hints
 
 from squid.core.actors import ActingContext
 from squid.core.worker_context import WorkerOperation
-from squid.runtime import BotServices, WorkerServices
+from squid.runtime import BotApplication, WorkerApplication
 
 
 class _Unconfigured:
@@ -128,14 +128,16 @@ def _build[ContainerT](
     return container(**values)
 
 
-def bot_services(**overrides: object) -> BotServices:
-    """Build a `BotServices` from the given doubles, leaving every other service unconfigured.
+def bot_services(**overrides: object) -> BotApplication:
+    """Build a `BotApplication` from the given doubles, leaving every other service unconfigured.
 
     Each double must be an instance of its field's declared type: a subclass of the service or
     an autospec of it.
     """
     return _build(
-        BotServices, {"schematic_summaries": None, "open_topic_bridge": None, "published_build_media": None}, overrides
+        BotApplication,
+        {"schematic_summaries": None, "open_topic_bridge": None, "published_build_media": None},
+        overrides,
     )
 
 
@@ -143,8 +145,8 @@ async def _unconfigured_job(*, context: ActingContext) -> NoReturn:
     raise AssertionError("the test did not configure this worker maintenance job")
 
 
-def worker_services(**overrides: object) -> WorkerServices:
-    """Build a `WorkerServices` from the given doubles, leaving every other capability unconfigured.
+def worker_services(**overrides: object) -> WorkerApplication:
+    """Build a `WorkerApplication` from the given doubles, leaving every other capability unconfigured.
 
     Optional collaborators default to `None`, which is how a worker without them is composed.
     Maintenance callables default to coroutines that fail when awaited.
@@ -164,4 +166,4 @@ def worker_services(**overrides: object) -> WorkerServices:
         "process_submission_schematics": _unconfigured_job,
         "cleanup_submission_inference": _unconfigured_job,
     }
-    return _build(WorkerServices, defaults, overrides)
+    return _build(WorkerApplication, defaults, overrides)

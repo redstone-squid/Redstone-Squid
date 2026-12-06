@@ -1,7 +1,7 @@
 """Construct each process's services and register their cleanup callbacks.
 
 The API, bot, and worker use different service bundles, but many services need
-the same database, permission cache, or external client. _ServiceGraph creates
+the same database, permission cache, or external client. Infrastructure creates
 each dependency on first use and shares it within one bundle. The create_*_runtime
 functions return an ApplicationRuntime that owns the resulting resources.
 
@@ -175,17 +175,18 @@ from squid.core.voting.application.recount import BallotRecounter
 from squid.core.voting.infrastructure.discord_cards import DiscordVoteCards
 from squid.core.work_activity import purge_work_activity
 from squid.discord_rest import RestOnlyClient, rest_client
-from squid.runtime import ApiServices, ApplicationRuntime, BotServices, WorkerServices
+from squid.runtime import ApiApplication, ApplicationRuntime, BotApplication, WorkerApplication
 from squid.worker.queue_health import PostgresQueueHealthMonitor
 
 logger = logging.getLogger(__name__)
 
 
-class _ServiceGraph:
-    """Build each service once per process and register adapter cleanup.
+class Infrastructure:
+    """Build process-wide adapters once and register their cleanup.
 
-    Cached properties let services share dependencies without constructing unused
-    adapters. The caller must close the supplied AsyncExitStack on shutdown.
+    Cached properties let dependents share adapters without constructing unused ones.
+    Services not yet opened per invocation still live here. The caller must close the
+    supplied AsyncExitStack on shutdown.
     """
 
     def __init__(
@@ -694,15 +695,17 @@ class _ServiceGraph:
         )
 
 
-def create_api_services(db: DatabaseEngine, config: RuntimeConfig, resources_stack: AsyncExitStack) -> ApiServices:
-    """Create only capabilities used by the HTTP API."""
-    graph = _ServiceGraph(db, config, resources_stack)
+def create_api_applications(
+    db: DatabaseEngine, config: RuntimeConfig, resources_stack: AsyncExitStack
+) -> Callable[[ActingContext], ApiApplication]:
+    """Return an opener for applications with only the HTTP API's capabilities."""
+    graph = Infrastructure(db, config, resources_stack)
     encryption = config.idempotency_encryption
     if encryption is None:
         msg = "The API runtime requires an idempotency response-encryption keyring."
         raise RuntimeError(msg)
     views = ViewerQueries(graph.uow_factory, graph.permissions)
-    return ApiServices(
+    application = ApiApplication(
         collections=CollectionService(graph.uow_factory),
         catalogue_reports=graph.catalogue_reports,
         catalogue_exports=CatalogueExports(
@@ -759,12 +762,16 @@ def create_api_services(db: DatabaseEngine, config: RuntimeConfig, resources_sta
         versions=graph.version_service,
         votes=graph.votes,
     )
+    # Services are still process-wide; they move into the per-invocation application as they migrate.
+    return lambda _context: application
 
 
-def create_bot_services(db: DatabaseEngine, config: RuntimeConfig, resources_stack: AsyncExitStack) -> BotServices:
-    """Create only capabilities used by Discord gateway features."""
-    graph = _ServiceGraph(db, config, resources_stack)
-    return BotServices(
+def create_bot_applications(
+    db: DatabaseEngine, config: RuntimeConfig, resources_stack: AsyncExitStack
+) -> Callable[[ActingContext], BotApplication]:
+    """Return an opener for applications with only Discord gateway capabilities."""
+    graph = Infrastructure(db, config, resources_stack)
+    application = BotApplication(
         impersonation=ImpersonationService(graph.uow_factory, graph.permissions),
         builds=graph.builds,
         catalogue_reports=graph.catalogue_reports,
@@ -821,13 +828,15 @@ def create_bot_services(db: DatabaseEngine, config: RuntimeConfig, resources_sta
             )
         ),
     )
+    # Services are still process-wide; they move into the per-invocation application as they migrate.
+    return lambda _context: application
 
 
-def create_worker_services(
+def create_worker_applications(
     db: DatabaseEngine, config: RuntimeConfig, resources_stack: AsyncExitStack
-) -> WorkerServices:
-    """Create only capabilities used by background jobs, which serve no request."""
-    graph = _ServiceGraph(db, config, resources_stack)
+) -> Callable[[ActingContext], WorkerApplication]:
+    """Return an opener for applications with only background jobs' capabilities."""
+    graph = Infrastructure(db, config, resources_stack)
     idempotency = IdempotencyService(uow_factory=graph.uow_factory)
 
     async def purge_mutation_outcomes(*, context: ActingContext) -> int:
@@ -851,7 +860,7 @@ def create_worker_services(
         else None
     )
 
-    return WorkerServices(
+    application = WorkerApplication(
         builds=graph.builds,
         error_reports=graph.error_reports,
         artifacts=graph.artifacts,
@@ -884,35 +893,37 @@ def create_worker_services(
         cleanup_submission_inference=graph.submissions.inference.cleanup,
         open_topic_bridge=partial(open_topic_bridge, config.database),
     )
+    # Services are still process-wide; they move into the per-invocation application as they migrate.
+    return lambda _context: application
 
 
-def _create_runtime[ServicesT](
+def _create_runtime[AppT](
     config: RuntimeConfig,
-    service_factory: Callable[[DatabaseEngine, RuntimeConfig, AsyncExitStack], ServicesT],
+    application_factory: Callable[[DatabaseEngine, RuntimeConfig, AsyncExitStack], Callable[[ActingContext], AppT]],
     db: DatabaseEngine | None,
-) -> ApplicationRuntime[ServicesT]:
+) -> ApplicationRuntime[AppT]:
     """Create a runtime that closes its adapters and then its database, including a supplied database."""
     database = db or DatabaseEngine(config.database)
     resources_stack = AsyncExitStack()
     # Registered first so LIFO shutdown keeps the database alive until every adapter
     # that may finish an in-flight write has closed.
     resources_stack.push_async_callback(database.close)
-    services = service_factory(database, config, resources_stack)
-    return ApplicationRuntime(services, resources_stack.aclose, database.ping, database.check_readiness)
+    open_application = application_factory(database, config, resources_stack)
+    return ApplicationRuntime(open_application, resources_stack.aclose, database.ping, database.check_readiness)
 
 
-def create_api_runtime(config: RuntimeConfig, db: DatabaseEngine | None = None) -> ApplicationRuntime[ApiServices]:
+def create_api_runtime(config: RuntimeConfig, db: DatabaseEngine | None = None) -> ApplicationRuntime[ApiApplication]:
     """Create process-owned API infrastructure and services."""
-    return _create_runtime(config, create_api_services, db)
+    return _create_runtime(config, create_api_applications, db)
 
 
-def create_bot_runtime(config: RuntimeConfig, db: DatabaseEngine | None = None) -> ApplicationRuntime[BotServices]:
+def create_bot_runtime(config: RuntimeConfig, db: DatabaseEngine | None = None) -> ApplicationRuntime[BotApplication]:
     """Create process-owned Discord infrastructure and services."""
-    return _create_runtime(config, create_bot_services, db)
+    return _create_runtime(config, create_bot_applications, db)
 
 
 def create_worker_runtime(
     config: RuntimeConfig, db: DatabaseEngine | None = None
-) -> ApplicationRuntime[WorkerServices]:
+) -> ApplicationRuntime[WorkerApplication]:
     """Create process-owned worker infrastructure and services."""
-    return _create_runtime(config, create_worker_services, db)
+    return _create_runtime(config, create_worker_applications, db)

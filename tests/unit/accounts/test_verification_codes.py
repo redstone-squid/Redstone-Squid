@@ -11,7 +11,7 @@ import inspect
 
 import pytest
 
-from squid.bootstrap import _ServiceGraph
+from squid.bootstrap import Infrastructure
 from squid.core.accounts.application.services import generate_verification_code
 from squid.core.accounts.infrastructure.repository import AccountRepository
 
@@ -63,7 +63,7 @@ def test_the_generated_code_covers_ten_digit_bounds(
 
 def test_bootstrap_installs_the_widened_factory() -> None:
     """Check that bootstrap uses the tested generator rather than a separate implementation."""
-    source = inspect.getsource(_ServiceGraph.accounts.func)  # type: ignore[attr-defined]
+    source = inspect.getsource(Infrastructure.accounts.func)  # type: ignore[attr-defined]
 
     assert "generate_verification_code" in source
     assert "900_000" not in source

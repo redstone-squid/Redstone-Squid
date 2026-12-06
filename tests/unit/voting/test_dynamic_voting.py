@@ -34,7 +34,7 @@ from squid.core.voting.domain import (
     validate_thresholds,
 )
 from squid.core.voting.errors import InvalidVoteConfigurationError
-from squid.runtime import BotServices
+from squid.runtime import BotApplication
 from squid_ui.content.text import NEUTRAL, resolve_text
 from tests.support.services import bot_services
 from tests.support.voting import GENERIC_MENU, build_snapshot, poll_snapshot
@@ -436,7 +436,7 @@ async def test_publishing_a_network_poll_unscopes_its_options() -> None:
 
     @dataclass(frozen=True)
     class Bot:
-        services: BotServices
+        services: BotApplication
 
     class PublisherRecorder(DiscordPollPublisher):
         @override

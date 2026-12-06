@@ -26,7 +26,7 @@ from squid.core.permissions.application.ports import PermissionSubject, SubjectR
 from squid.core.permissions.domain import BUILTIN_ROLES_BY_KEY, Effect
 from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_EDIT
 from squid.core.permissions.models import PermissionGrant, PermissionRole, PermissionRoleAssignment
-from squid.runtime import BotServices
+from squid.runtime import BotApplication
 from squid_ui.testing import RecordingResponder, press_event
 from tests.support.grants import grants
 from tests.support.permissions import permission_uow_factory
@@ -82,7 +82,7 @@ class Guild:
 
 
 class Bot:
-    def __init__(self, *, owner_id: int, services: BotServices, guild: Guild) -> None:
+    def __init__(self, *, owner_id: int, services: BotApplication, guild: Guild) -> None:
         self.owner_id = owner_id
         self.owner_ids = None
         self.services = services

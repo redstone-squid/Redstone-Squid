@@ -38,7 +38,7 @@ from squid.core.observability import correlated_log_buffer, correlation_id, corr
 from squid_i18n import localization_scope
 
 if TYPE_CHECKING:
-    from squid.runtime import ApiServices, ApplicationRuntime
+    from squid.runtime import ApiApplication, ApplicationRuntime
 
 logger = logging.getLogger(__name__)
 
@@ -67,7 +67,7 @@ async def _capture(request: Request, error: Exception, request_id: str) -> None:
     storage errors so reporting cannot prevent the HTTP error response.
     """
     try:
-        runtime: ApplicationRuntime[ApiServices] | None = request.app.state.get("runtime")
+        runtime: ApplicationRuntime[ApiApplication] | None = request.app.state.get("runtime")
         if runtime is None:
             return
         reports = runtime.services.error_reports

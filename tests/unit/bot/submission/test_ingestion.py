@@ -29,7 +29,7 @@ from squid.core.submissions.domain import (
 from squid.core.submissions.domain.finalization import FinalizationJobStatus
 from squid.core.submissions.domain.source_files import SubmissionSourceFile
 from squid.core.submissions.errors import DraftCapacityExceededError
-from squid.runtime import BotServices
+from squid.runtime import BotApplication
 from squid_ui.ext.discord.testing import AsyncCallRecorder, MessageHarness
 from tests.support.services import bot_services
 
@@ -83,7 +83,7 @@ class FinalizationRecorder(SubmissionFinalizationService):
 class Harness:
     """Checked services recording inference and finalization, plus ingestion helper boundaries."""
 
-    services: BotServices
+    services: BotApplication
     inference: InferenceRecorder
     finalization: FinalizationRecorder
     materialize: AsyncCallRecorder

@@ -28,7 +28,7 @@ from squid.core.submissions.domain.build_edit import DraftEditResult
 from squid.core.submissions.domain.identity import discord_uuid7
 from squid.core.submissions.domain.source_files import SubmissionSourceFile
 from squid.core.submissions.errors import DraftCapacityExceededError
-from squid.runtime import BotServices
+from squid.runtime import BotApplication
 
 logger = logging.getLogger(__name__)
 
@@ -44,7 +44,7 @@ def message_bundle_run_id(primary: Sequence[discord.Message]) -> UUID:
 async def ingest_message_bundle(
     primary: Sequence[discord.Message],
     preceding: Sequence[discord.Message],
-    services: BotServices,
+    services: BotApplication,
     *,
     model: str,
     reasoning_effort: str | None = None,
@@ -94,7 +94,7 @@ async def ingest_message_bundle(
 
 
 async def admit_candidates(
-    services: BotServices,
+    services: BotApplication,
     candidates: tuple[InferenceCandidate, ...],
     *,
     actor: Actor,

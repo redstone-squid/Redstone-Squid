@@ -57,7 +57,7 @@ from squid.logging_config import configure_bot_logging
 from squid.observability import configure_observability
 from squid.runtime import (
     BackgroundTaskSupervisor,
-    BotServices,
+    BotApplication,
     RuntimeJob,
     start_log_capture,
     start_permission_epoch_watch,
@@ -129,7 +129,7 @@ class RedstoneSquid(Bot):
 
     def __init__(
         self,
-        services: BotServices,
+        services: BotApplication,
         config: BotIdentityConfig = DEFAULT_BOT_IDENTITY,
         *,
         catbox_config: CatboxConfig = DEFAULT_CATBOX_CONFIG,

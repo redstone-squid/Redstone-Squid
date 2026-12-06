@@ -51,8 +51,8 @@ Services drop `context` from every method, and only the parts that use identity 
 Worker-only services accept a `WorkerActor`, replacing `context.require_worker()`.
 `UnitOfWorkFactory` stays a no-argument callable, so test fakes are unchanged.
 
-Each process gets its own application class exposing only that process's capabilities, as
-`ApiServices`, `BotServices` and `WorkerServices` do now. The runtime holds the infrastructure
+Each process gets its own application class exposing only that process's capabilities:
+`ApiApplication`, `BotApplication` and `WorkerApplication`. The runtime holds the infrastructure
 and opens an application per invocation:
 
 - The API's authentication middleware builds the application from the caller and exposes it as a
@@ -101,7 +101,3 @@ Every step leaves the tree passing.
 
 Tests build services directly with an actor and in-memory unit-of-work factories, or build an
 application over fake infrastructure.
-
-## Open questions
-
-- Naming: `Application` or `Invocation`, and the per-process classes (`ApiApplication`, ...).

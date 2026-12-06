@@ -1,8 +1,8 @@
 """Provide application services and manage work that lasts for a process's lifetime.
 
-Each process receives a service bundle for its role: HTTP API, Discord bot, or
-background worker. ApplicationRuntime pairs that bundle with dependency checks
-and resource cleanup. BackgroundTaskSupervisor owns ongoing jobs so shutdown
+Each process opens an application for its role, HTTP API, Discord bot or background
+worker, once per invocation. ApplicationRuntime pairs that opener with dependency
+checks and resource cleanup. BackgroundTaskSupervisor owns ongoing jobs so shutdown
 can cancel them and wait for their cleanup before the process exits.
 """
 
@@ -119,8 +119,8 @@ PERMISSION_EPOCH_JOB = RuntimeJob.PERMISSION_EPOCH
 
 
 @dataclass(frozen=True, slots=True)
-class ApiServices:
-    """Capabilities exposed by the HTTP API process."""
+class ApiApplication:
+    """Capabilities of the HTTP API process, acting for one invocation."""
 
     collections: CollectionService
     catalogue_reports: CatalogueReports
@@ -172,8 +172,8 @@ class ApiServices:
 
 
 @dataclass(frozen=True, slots=True)
-class BotServices:
-    """Capabilities exposed to Discord gateway features."""
+class BotApplication:
+    """Capabilities of Discord gateway features, acting for one invocation."""
 
     builds: BuildService
     catalogue_reports: CatalogueReports
@@ -220,8 +220,8 @@ class BotServices:
 
 
 @dataclass(frozen=True, slots=True)
-class WorkerServices:
-    """Capabilities exposed to background jobs, which serve no request."""
+class WorkerApplication:
+    """Capabilities of background jobs, acting for one worker execution."""
 
     builds: BuildService
     error_reports: ErrorReportService
@@ -255,19 +255,28 @@ class WorkerServices:
     preview_retained_image: WorkerOperation[None] | None = None
 
 
-@dataclass(frozen=True, slots=True)
-class ApplicationRuntime[ServicesT]:
-    """Keep a process's services together with their readiness and cleanup callbacks.
+UNMIGRATED = ActingContext.worker("unmigrated")
+"""Stand-in identity for `ApplicationRuntime.services`; see docs/plans/invocation-scoped-services.md."""
 
-    Composition code creates the services and supplies the callbacks. Use this
-    runtime as an async context manager to close those resources on exit; call
+
+@dataclass(frozen=True, slots=True)
+class ApplicationRuntime[AppT]:
+    """Open a process's application per invocation and own its readiness and cleanup callbacks.
+
+    Composition code supplies `open`, which builds the application acting for one context.
+    Use this runtime as an async context manager to close process resources on exit; call
     ready separately when checking whether the process can serve work.
     """
 
-    services: ServicesT
+    open: Callable[[ActingContext], AppT]
     close_resources: Callable[[], Awaitable[None]]
     keep_database_active: Callable[[], Awaitable[None]]
     check_readiness: Callable[[], Awaitable[None]] | None = None
+
+    @property
+    def services(self) -> AppT:
+        """The application for code not yet opened per invocation; removed once every service migrates."""
+        return self.open(UNMIGRATED)
 
     async def close(self) -> None:
         await self.close_resources()

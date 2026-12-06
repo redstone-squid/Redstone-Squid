@@ -26,7 +26,7 @@ from squid.core.submissions.application.edits import draft_target
 from squid.core.submissions.application.intake import classify_supplied_file
 from squid.core.submissions.domain.intake import IntakeStatus
 from squid.core.submissions.domain.source_files import SubmissionSourceFile
-from squid.runtime import BotServices
+from squid.runtime import BotApplication
 from squid_ui.content.text import TextLike
 from squid_ui.interactions.forms import UploadedFile
 
@@ -35,7 +35,7 @@ logger = logging.getLogger(__name__)
 
 @dataclass(frozen=True, slots=True)
 class DraftUploads:
-    services: BotServices
+    services: BotApplication
     draft_id: UUID
     resolve_actor: Callable[[], Awaitable[Actor]]
     edits: EditController
@@ -91,7 +91,7 @@ class DraftUploads:
 
 
 async def receive_attachments(
-    services: BotServices, draft_id: UUID, actor: Actor, attachments: Sequence[discord.Attachment]
+    services: BotApplication, draft_id: UUID, actor: Actor, attachments: Sequence[discord.Attachment]
 ) -> None:
     """Reserve every source before downloading so an interrupted bundle stays incomplete."""
     for attachment in attachments:
@@ -107,7 +107,7 @@ async def receive_attachments(
 
 
 async def receive_attachment(
-    services: BotServices, draft_id: UUID, actor: Actor, source_id: UUID, attachment: discord.Attachment
+    services: BotApplication, draft_id: UUID, actor: Actor, source_id: UUID, attachment: discord.Attachment
 ) -> None:
     """Receive an already reserved source, skipping it if it is ready.
 
@@ -129,7 +129,7 @@ async def receive_attachment(
 
 
 async def _download_and_register(
-    services: BotServices, draft_id: UUID, actor: Actor, source_id: UUID, attachment: discord.Attachment
+    services: BotApplication, draft_id: UUID, actor: Actor, source_id: UUID, attachment: discord.Attachment
 ) -> None:
     max_bytes = services.submission_intake.max_file_bytes(attachment.filename, attachment.content_type)
     if attachment.size > max_bytes:
@@ -148,7 +148,7 @@ async def _download_and_register(
 
 
 async def register_uploaded_file(
-    services: BotServices, draft_id: UUID, actor: Actor, source_id: UUID, source: UploadedFile
+    services: BotApplication, draft_id: UUID, actor: Actor, source_id: UUID, source: UploadedFile
 ) -> None:
     max_bytes = services.submission_intake.max_file_bytes(source.name, source.media_type)
     if source.size > max_bytes:
@@ -167,7 +167,7 @@ async def register_uploaded_file(
         )
 
 
-async def receive_retained_file(services: BotServices, draft_id: UUID, actor: Actor, source_id: UUID) -> None:
+async def receive_retained_file(services: BotApplication, draft_id: UUID, actor: Actor, source_id: UUID) -> None:
     """Download a retained Discord source after the user assigns it to a draft.
 
     Ready and discarded sources need no work. Download failures are recorded and
@@ -195,7 +195,7 @@ async def receive_retained_file(services: BotServices, draft_id: UUID, actor: Ac
 
 
 async def _download_retained_file(
-    services: BotServices, draft_id: UUID, actor: Actor, source: SubmissionSourceFile
+    services: BotApplication, draft_id: UUID, actor: Actor, source: SubmissionSourceFile
 ) -> None:
     url = urlparse(source.url)
     if url.scheme != "https" or url.hostname not in {"cdn.discordapp.com", "media.discordapp.net"}:

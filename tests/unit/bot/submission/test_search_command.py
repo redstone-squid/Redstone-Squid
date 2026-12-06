@@ -36,7 +36,7 @@ from squid.core.search.domain import (
     SortDirection,
 )
 from squid.core.search.domain.fields import FieldDefinition, FieldType
-from squid.runtime import BotServices
+from squid.runtime import BotApplication
 from squid_i18n import source_text
 from squid_ui.ext.discord.testing import stage
 from tests.support.catalogue import catalogue_name
@@ -81,7 +81,7 @@ class SettingsRecorder(RuntimeSettingsStub):
 
 @dataclass(frozen=True)
 class CogBot:
-    services: BotServices
+    services: BotApplication
 
 
 def _cog(search: RecordingSearch) -> BuildCommands[Any]:

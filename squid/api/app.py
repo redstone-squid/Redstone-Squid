@@ -55,14 +55,14 @@ from squid.core.permissions.domain.catalogue import ACCOUNT_VERIFY_RELAY
 from squid.logging_config import configure_api_logging
 from squid.observability import configure_observability
 from squid.runtime import (
-    ApiServices,
+    ApiApplication,
     ApplicationRuntime,
     BackgroundTaskSupervisor,
     start_log_capture,
     start_permission_epoch_watch,
 )
 
-RuntimeFactory = Callable[[RuntimeConfig], ApplicationRuntime[ApiServices]]
+RuntimeFactory = Callable[[RuntimeConfig], ApplicationRuntime[ApiApplication]]
 ConfigFactory = Callable[[], ApiProcessConfig]
 
 

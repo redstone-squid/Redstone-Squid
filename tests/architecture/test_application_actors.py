@@ -7,7 +7,7 @@ from typing import get_args, get_origin, get_type_hints
 
 from squid.bootstrap.submissions import SubmissionServices
 from squid.core.actors import ActingContext
-from squid.runtime import ApiServices, BotServices, WorkerServices
+from squid.runtime import ApiApplication, BotApplication, WorkerApplication
 
 # These calls establish identity before an invocation or look up other principals.
 IDENTITY_RESOLUTION = {
@@ -81,7 +81,7 @@ CONTEXT_FREE_OPERATIONS = {
 def test_process_application_operations_require_context() -> None:
     exemptions = IDENTITY_RESOLUTION | POLICY_QUERIES | INFRASTRUCTURE
     services = set()
-    for bundle in (ApiServices, BotServices, WorkerServices, SubmissionServices):
+    for bundle in (ApiApplication, BotApplication, WorkerApplication, SubmissionServices):
         types = list(get_type_hints(bundle).values())
         types.extend(
             get_type_hints(prop.func)["return"] for prop in vars(bundle).values() if isinstance(prop, cached_property)

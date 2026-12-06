@@ -16,7 +16,7 @@ from squid.core.builds.application import BuildQueryService
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import Build, OtherBuild
 from squid.core.events import DomainEvent, UnsupportedEventVersionError
-from squid.runtime import BotServices
+from squid.runtime import BotApplication
 from tests.support.services import bot_services
 
 pytestmark = [
@@ -65,7 +65,7 @@ def review_calls(monkeypatch: pytest.MonkeyPatch) -> list[Build]:
 
 @dataclass(frozen=True, slots=True)
 class _Bot:
-    services: BotServices
+    services: BotApplication
 
 
 def _handler(build: Build) -> tuple[PostSubmittedBuildHandler, BuildQueryRecorder]:

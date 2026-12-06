@@ -12,7 +12,7 @@ from tests.support.services import bot_services
 
 async def test_application_runtime_closes_database() -> None:
     close = AsyncCallRecorder()
-    runtime = ApplicationRuntime(bot_services(), close, AsyncCallRecorder())
+    runtime = ApplicationRuntime(lambda _context: bot_services(), close, AsyncCallRecorder())
 
     async with runtime:
         pass
@@ -22,7 +22,7 @@ async def test_application_runtime_closes_database() -> None:
 
 async def test_application_runtime_checks_readiness() -> None:
     readiness = AsyncCallRecorder()
-    runtime = ApplicationRuntime(bot_services(), AsyncCallRecorder(), AsyncCallRecorder(), readiness)
+    runtime = ApplicationRuntime(lambda _context: bot_services(), AsyncCallRecorder(), AsyncCallRecorder(), readiness)
 
     await runtime.ready()
 

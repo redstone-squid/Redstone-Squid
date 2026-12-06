@@ -76,7 +76,7 @@ from squid.core.submissions.domain.finalization import (
 from squid.core.submissions.domain.intake import IntakeStatus
 from squid.core.submissions.domain.schematics import DraftSchematicState
 from squid.core.submissions.errors import DraftAccessDeniedError, DraftNotFoundError
-from squid.runtime import BotServices
+from squid.runtime import BotApplication
 from squid_i18n import NUMBER, Text, md_tr
 from squid_reactivity import Topic, Transaction
 from squid_ui.content.text import TextLike, md
@@ -140,7 +140,7 @@ class DraftWorkspace(sl.Reactive):
 
     def __init__(
         self,
-        services: BotServices,
+        services: BotApplication,
         draft: StoredDraft,
         manifest: FormManifest,
         *,
@@ -534,7 +534,7 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
     @classmethod
     async def load(
         cls,
-        services: BotServices,
+        services: BotApplication,
         draft_id: UUID,
         *,
         changes: Topic,

@@ -26,16 +26,16 @@ from squid.core.suggestions.application import SuggestionService
 from squid.core.tags.application import TagService
 from squid.core.versions.application.services import VersionService
 from squid.core.voting.application import VoteService
-from squid.runtime import ApiServices, ApplicationRuntime
+from squid.runtime import ApiApplication, ApplicationRuntime
 
 
-async def get_services(request: Request) -> ApiServices:
+async def get_services(request: Request) -> ApiApplication:
     """Return application services initialized during API startup."""
-    runtime = cast(ApplicationRuntime[ApiServices], request.app.state.runtime)
+    runtime = cast(ApplicationRuntime[ApiApplication], request.app.state.runtime)
     return runtime.services
 
 
-Services = NamedDependency[SkipValidation[ApiServices]]
+Services = NamedDependency[SkipValidation[ApiApplication]]
 
 
 def get_builds(services: Services) -> BuildService:

@@ -25,7 +25,7 @@ from squid.core.worker_context import WorkerOperation, worker_execution
 from squid.health import ProcessHealthServer
 from squid.logging_config import configure_service_worker_logging
 from squid.observability import configure_observability
-from squid.runtime import BackgroundTaskSupervisor, JobHandle, RuntimeJob, WorkerServices, start_log_capture
+from squid.runtime import BackgroundTaskSupervisor, JobHandle, RuntimeJob, WorkerApplication, start_log_capture
 from squid.worker.events import (
     ApplyBuildVoteOutcomeHandler,
     MaterializeNotificationHandler,
@@ -61,7 +61,7 @@ class DatabaseWorker:
 
     def __init__(
         self,
-        services: WorkerServices,
+        services: WorkerApplication,
         keep_database_active: Callable[[], Awaitable[None]],
         config: WorkerConfig,
         schematic_jobs: SchematicJobRunner,

@@ -6,7 +6,7 @@ import pytest
 
 from squid.core.actors import ActingContext
 from squid.core.diagnostics.application import ErrorReportService
-from squid.runtime import BotServices, WorkerServices
+from squid.runtime import BotApplication, WorkerApplication
 from tests.support.services import bot_services, is_configured, worker_services
 
 
@@ -19,16 +19,16 @@ def test_empty_graphs_leave_services_unconfigured_and_optional_collaborators_abs
     bot = bot_services()
     worker = worker_services()
 
-    assert isinstance(bot, BotServices)
+    assert isinstance(bot, BotApplication)
     assert bot.schematic_summaries is None
     assert bot.open_topic_bridge is None
     assert bot.published_build_media is None
     assert not any(
         is_configured(getattr(bot, field))
-        for field in BotServices.__dataclass_fields__
+        for field in BotApplication.__dataclass_fields__
         if field not in {"schematic_summaries", "open_topic_bridge", "published_build_media"}
     )
-    assert isinstance(worker, WorkerServices)
+    assert isinstance(worker, WorkerApplication)
     assert worker.media_runner is None
 
 
@@ -60,7 +60,7 @@ def test_subclasses_are_accepted_as_configured() -> None:
 
 
 def test_an_unknown_field_is_rejected() -> None:
-    with pytest.raises(TypeError, match=r"BotServices has no fields \['api_keys'\]"):
+    with pytest.raises(TypeError, match=r"BotApplication has no fields \['api_keys'\]"):
         bot_services(api_keys=object())
 
 

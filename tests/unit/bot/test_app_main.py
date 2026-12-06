@@ -76,7 +76,8 @@ async def test_run_bot_starts_log_capture(mocker: MockerFixture) -> None:
         verification=VerificationConfig(code_pepper=SecretStr("test-pepper")),
         diagnostics=DiagnosticsConfig(capture_logged_errors=True, log_capture_queue=16),
     )
-    runtime = ApplicationRuntime(bot_services(), AsyncCallRecorder(), AsyncCallRecorder())
+    application = bot_services()
+    runtime = ApplicationRuntime(lambda _context: application, AsyncCallRecorder(), AsyncCallRecorder())
     bot = ProcessBot()
     mocker.patch.object(bot_app, "create_bot_runtime", return_value=runtime)
     mocker.patch.object(bot_app, "RedstoneSquid", return_value=bot)
@@ -87,7 +88,7 @@ async def test_run_bot_starts_log_capture(mocker: MockerFixture) -> None:
 
     start.assert_called_once_with(
         bot.background_tasks,
-        runtime.services.error_reports,
+        application.error_reports,
         enabled=True,
         capacity=16,
     )

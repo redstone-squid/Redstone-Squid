@@ -62,7 +62,7 @@ from squid.core.voting.domain import (
     VoteSessionSnapshot,
     VoteVisibility,
 )
-from squid.runtime import ApiServices
+from squid.runtime import ApiApplication
 from tests.support.public_builds import BuildQueryFake
 from tests.support.voting import build_snapshot, poll_snapshot
 from tests.unit.api.fakes import MockDatabaseManager, MockPublicRecords, MockSchematics
@@ -304,7 +304,7 @@ def _override(
     exists. The service subclasses retain method-signature checking.
     """
     fake_services = cast(
-        ApiServices,
+        ApiApplication,
         PartialReadServices(
             tags=tags,
             versions=versions,
@@ -317,7 +317,7 @@ def _override(
         ),
     )
 
-    async def provide_services(request: Request) -> ApiServices:
+    async def provide_services(request: Request) -> ApiApplication:
         return fake_services
 
     provider = cast(Provide, app.dependencies["services"])
@@ -387,7 +387,7 @@ def test_media_of_a_build_under_review_reaches_only_those_who_can_see_it(
 
 async def test_submission_carries_the_build_only_while_it_is_the_reviewed_revision(tmp_path: Path) -> None:
     services = cast(
-        ApiServices,
+        ApiApplication,
         PartialReadServices(
             build_queries=ConfirmedBuildFake(),
             schematics=MockSchematics(),

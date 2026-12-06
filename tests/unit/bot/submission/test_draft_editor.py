@@ -80,7 +80,7 @@ from squid.core.submissions.errors import DraftAccessDeniedError
 from squid.core.tags.application import TagService
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
 from squid.core.tags.models import TagDefinition
-from squid.runtime import BotServices
+from squid.runtime import BotApplication
 from squid_reactivity import LocalTopicBus, transaction
 from squid_ui.content.text import source_text
 from squid_ui.ext.discord.modal import build_form_modal
@@ -201,7 +201,9 @@ class Finalization(SubmissionFinalizationService):
         return self.result
 
 
-def setup(category: str = "other", *, revision: int = CURRENT_SUBMISSION_SCHEMA_REVISION) -> tuple[BotServices, Drafts]:
+def setup(
+    category: str = "other", *, revision: int = CURRENT_SUBMISSION_SCHEMA_REVISION
+) -> tuple[BotApplication, Drafts]:
     now = Instant.now()
     draft = StoredDraft(
         snapshot=DraftSnapshot(uuid4(), 7, CURRENT_SUBMISSION_SCHEMA, revision, category),
@@ -223,7 +225,7 @@ def setup(category: str = "other", *, revision: int = CURRENT_SUBMISSION_SCHEMA_
 
 
 async def open_editor(
-    services: BotServices, drafts: Drafts, actor: int = 7, *, render_card: Any = None
+    services: BotApplication, drafts: Drafts, actor: int = 7, *, render_card: Any = None
 ) -> DraftEditorScreen:
     editor = await DraftEditorScreen.load(
         services,
@@ -1022,7 +1024,7 @@ async def test_catalogue_picker_keeps_selection_across_menus() -> None:
         ui.assert_within_limits()
 
 
-def with_accounts(services: BotServices, *discord_ids: tuple[int, int]) -> BotServices:
+def with_accounts(services: BotApplication, *discord_ids: tuple[int, int]) -> BotApplication:
     """Give each account ID a Discord identity so the editors message can mention it."""
     accounts = create_autospec(AccountService, instance=True)
     accounts.get_accounts.return_value = {

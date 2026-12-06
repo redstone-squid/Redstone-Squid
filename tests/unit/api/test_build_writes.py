@@ -19,7 +19,7 @@ from squid.core.builds.form import build_edit_manifest
 from squid.core.builds.models import Build, Door
 from squid.core.edits.domain import RevisionConflictError
 from squid.core.errors import AuthorizationError
-from squid.runtime import ApiServices
+from squid.runtime import ApiApplication
 from tests.support.build_edit_runner import BuildEditRecorder
 from tests.support.litestar import make_request
 from tests.unit.api.fakes import MockPublicRecords, credential_nodes
@@ -62,8 +62,8 @@ class BuildRecorder(BuildService):
         assert build_id == self.runner.build.id
         return self.runner.build
 
-    def services(self) -> ApiServices:
-        return cast(ApiServices, SimpleNamespace(builds=self, edits=self.runner, public_records=MockPublicRecords()))
+    def services(self) -> ApiApplication:
+        return cast(ApiApplication, SimpleNamespace(builds=self, edits=self.runner, public_records=MockPublicRecords()))
 
 
 async def test_build_form_revision_guards_the_next_edit() -> None:

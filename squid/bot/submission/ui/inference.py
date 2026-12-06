@@ -16,7 +16,7 @@ from squid.core.builds.domain import BuildCategory
 from squid.core.errors import SquidError
 from squid.core.submissions.application.inference_runs import InferenceCandidate
 from squid.core.submissions.application.inferred_drafts import materialize_candidate
-from squid.runtime import BotServices
+from squid.runtime import BotApplication
 from squid_i18n import md_tr
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.selectors import select
@@ -36,7 +36,7 @@ class InferenceCandidatesScreen(sd.Screen[None, Any, "RedstoneSquid"]):
 
     def __init__(
         self,
-        services: BotServices,
+        services: BotApplication,
         run_id: UUID,
         candidates: tuple[InferenceCandidate, ...],
         *,

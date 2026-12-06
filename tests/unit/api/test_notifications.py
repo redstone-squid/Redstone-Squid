@@ -47,7 +47,7 @@ from squid.core.notifications.domain import (
 )
 from squid.core.notifications.models import NotificationSubscription
 from squid.core.pagination import FIRST_PAGE, ChronologicalSort, Page, PageSelector
-from squid.runtime import ApiServices
+from squid.runtime import ApiApplication
 from tests.support.catalogue import catalogue_name
 from tests.support.notification_edits import NotificationEditRecorder
 
@@ -129,7 +129,7 @@ async def test_channels_stay_off_until_they_are_explicitly_turned_on() -> None:
             NotificationPreferenceUpdate(),
             notifications,
             ACCOUNT,
-            cast(ApiServices, SimpleNamespace(edits=NotificationEditRecorder(notifications))),
+            cast(ApiApplication, SimpleNamespace(edits=NotificationEditRecorder(notifications))),
             uuid4(),
             '"notification-settings-7-r0"',
             _reservation=None,
@@ -166,7 +166,7 @@ async def test_record_filter_subscription_preserves_presence_and_exact_predicate
             request,
             notifications,
             ACCOUNT,
-            cast(ApiServices, SimpleNamespace(edits=NotificationEditRecorder(notifications))),
+            cast(ApiApplication, SimpleNamespace(edits=NotificationEditRecorder(notifications))),
             uuid4(),
             '"notification-settings-7-r0"',
             _reservation=None,
@@ -196,7 +196,7 @@ async def test_read_and_unread_routes_share_the_resolved_visibility() -> None:
     notifications = NotificationRecorder()
     visibility = InboxVisibility(include_staff=True)
     recorder = NotificationEditRecorder(notifications, visibility)
-    services = cast(ApiServices, SimpleNamespace(edits=recorder))
+    services = cast(ApiApplication, SimpleNamespace(edits=recorder))
     assert (await mark_read.fn(3, services, ACCOUNT, uuid4(), '"inbox-3-r1"', _reservation=None)).status_code == 204
     assert (await mark_unread.fn(3, services, ACCOUNT, uuid4(), '"inbox-3-r2"', _reservation=None)).status_code == 204
     assert [command.expected[0].value for command in recorder.commands] == [1, 2]
@@ -205,7 +205,7 @@ async def test_read_and_unread_routes_share_the_resolved_visibility() -> None:
 
 async def test_notification_writes_accept_latest_state() -> None:
     recorder = NotificationEditRecorder(NotificationRecorder())
-    services = cast(ApiServices, SimpleNamespace(edits=recorder))
+    services = cast(ApiApplication, SimpleNamespace(edits=recorder))
     await mark_read.fn(3, services, ACCOUNT, uuid4(), _reservation=None)
     assert recorder.commands[0].expected[0].value is None
 
@@ -260,7 +260,7 @@ async def test_read_all_marks_unread_items_up_to_the_anchor_at_their_latest_revi
     notifications = NotificationRecorder()
     notifications.unread = (3, 5, 8)
     recorder = NotificationEditRecorder(notifications)
-    services = cast(ApiServices, SimpleNamespace(edits=recorder))
+    services = cast(ApiApplication, SimpleNamespace(edits=recorder))
 
     response = await mark_all_read.fn(notifications, services, ACCOUNT, uuid4(), through_id=5, _reservation=None)
 
@@ -272,7 +272,7 @@ async def test_read_all_marks_unread_items_up_to_the_anchor_at_their_latest_revi
 
 async def test_read_all_with_nothing_unread_makes_no_edit() -> None:
     recorder = NotificationEditRecorder(NotificationRecorder())
-    services = cast(ApiServices, SimpleNamespace(edits=recorder))
+    services = cast(ApiApplication, SimpleNamespace(edits=recorder))
     await mark_all_read.fn(recorder.service, services, ACCOUNT, uuid4(), _reservation=None)
     assert recorder.commands == []
 

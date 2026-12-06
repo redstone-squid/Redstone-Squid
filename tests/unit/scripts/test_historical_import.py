@@ -22,7 +22,7 @@ from squid.core.builds.application import BuildInferenceInput
 from squid.core.builds.application.inference import InferredSpec
 from squid.core.builds.domain import BuildSpec
 from squid.core.submissions.application.inference_runs import InferenceCandidate, InferenceStatus
-from squid.runtime import BotServices
+from squid.runtime import BotApplication
 
 
 def message(identifier: int, author: int = 1, *, bot: bool = False, reply: int | None = None) -> discord.Message:
@@ -55,10 +55,10 @@ class Channel:
             yield item
 
 
-def services(*, consent: bool = True) -> BotServices:
+def services(*, consent: bool = True) -> BotApplication:
     account = Account(id=7, discord_build_indexing_enabled=consent)
     return cast(
-        BotServices,
+        BotApplication,
         SimpleNamespace(
             accounts=SimpleNamespace(
                 get_account_by_identity=AsyncMock(return_value=account),
@@ -182,7 +182,7 @@ async def test_worker_pool_drains_in_flight_work_and_reports_earliest_failure(mo
     calls: list[int] = []
 
     async def process(
-        bundle: importer.MessageBundle, runtime: BotServices, options: importer.ImportOptions
+        bundle: importer.MessageBundle, runtime: BotApplication, options: importer.ImportOptions
     ) -> importer.ImportSummary:
         identifier = bundle.primary[0].id
         calls.append(identifier)
@@ -263,7 +263,7 @@ async def test_resume_keeps_original_grouping_context_and_history_limit(monkeypa
     processed: list[importer.MessageBundle] = []
 
     async def process(
-        bundle: importer.MessageBundle, runtime: BotServices, options: importer.ImportOptions
+        bundle: importer.MessageBundle, runtime: BotApplication, options: importer.ImportOptions
     ) -> importer.ImportSummary:
         processed.append(bundle)
         return importer.ImportSummary(groups=1, processed=1)

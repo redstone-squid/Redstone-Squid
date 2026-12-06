@@ -17,7 +17,7 @@ from squid.bot.app import RedstoneSquid
 from squid.bot.extensions import Extension, ExtensionManager
 from squid.core.permissions.application.services import PermissionService
 from squid.core.settings.application import SettingsService
-from squid.runtime import BotServices
+from squid.runtime import BotApplication
 from tests.support.accounts import InMemoryAccountService
 from tests.support.services import bot_services, is_configured
 from tests.support.settings import FakeSettingsUnitOfWork, settings_state
@@ -61,7 +61,7 @@ class CommandTestBot(RedstoneSquid):
 
 @asynccontextmanager
 async def command_environment(
-    *extensions: Extension, services: BotServices | None = None, development_mode: bool = False
+    *extensions: Extension, services: BotApplication | None = None, development_mode: bool = False
 ) -> AsyncIterator[tuple[RedstoneSquid, simcord.Env]]:
     services = services or bot_services()
     if not is_configured(services.accounts):

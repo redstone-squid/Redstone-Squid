@@ -14,7 +14,7 @@ from squid.core.media.application.jobs import MediaStorageCleanup
 from squid.core.notifications import NotificationService
 from squid.core.schematics.infrastructure.durable import SchematicJobRunner
 from squid.core.schematics.infrastructure.worker import SchematicWorkerPool
-from squid.runtime import BackgroundTaskSupervisor, JobHandle, WorkerServices
+from squid.runtime import BackgroundTaskSupervisor, JobHandle, WorkerApplication
 from squid.worker.app import DatabaseWorker
 from squid.worker.rendering import SchematicPreviewWorker
 from tests.support.services import unconfigured
@@ -22,7 +22,7 @@ from tests.support.services import worker_services as checked_worker_services
 
 
 def make_worker(
-    services: WorkerServices,
+    services: WorkerApplication,
     *,
     config: WorkerConfig | None = None,
     supervisor: BackgroundTaskSupervisor | None = None,
@@ -136,7 +136,7 @@ def worker_services(
     maintenance: MaintenanceRecorder | None = None,
     events: DomainEventService | None = None,
     notifications: NotificationService | None = None,
-) -> WorkerServices:
+) -> WorkerApplication:
     """Build the worker service graph around the stateful services these scheduling tests observe."""
     maintenance = maintenance or MaintenanceRecorder()
     observed: dict[str, object] = {

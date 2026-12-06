@@ -1,7 +1,7 @@
 """Transport-test services that answer from memory without external infrastructure.
 
 Service subclasses retain override signature checking. ``build_services`` constructs a
-real ``ApiServices`` graph so required constructor fields remain checked. Unoverridden
+real ``ApiApplication`` graph so required constructor fields remain checked. Unoverridden
 methods still inherit production behavior; each test must supply the methods its routes use.
 """
 
@@ -124,7 +124,7 @@ from squid.core.tags.models import TagDefinition
 from squid.core.versions.application.services import VersionService
 from squid.core.voting.application import VoteService
 from squid.core.voting.domain.models import VoteSessionSnapshot
-from squid.runtime import ApiServices, ApplicationRuntime
+from squid.runtime import ApiApplication, ApplicationRuntime
 from tests.support.permissions import permission_uow_factory
 from tests.support.public_builds import BuildQueryFake
 from tests.support.settings import RuntimeSettingsStub
@@ -912,13 +912,13 @@ def build_services(
     permission_admin: PermissionAdministrationService | None = None,
     catalogue_stats: CatalogueStatsService | None = None,
     minecraft_installations: InstallationCredentialService | None = None,
-) -> ApiServices:
+) -> ApiApplication:
     """Build the complete API graph with empty stores and injectable service replacements.
 
     The real permission service resolves catalogue defaults; the empty suggestion registry
     rejects unknown sources. Other services use the transport fakes above.
     """
-    return ApiServices(
+    return ApiApplication(
         collections=create_autospec(CollectionService, instance=True),
         catalogue_reports=create_autospec(CatalogueReports, instance=True),
         catalogue_exports=create_autospec(CatalogueExports, instance=True),
@@ -998,5 +998,5 @@ def build_app(
         catalogue_stats=catalogue_stats,
         minecraft_installations=minecraft_installations,
     )
-    runtime = ApplicationRuntime(services, database.close, keep_database_active)
+    runtime = ApplicationRuntime(lambda _context: services, database.close, keep_database_active)
     return create_api_app(lambda _config: runtime, config=config), database

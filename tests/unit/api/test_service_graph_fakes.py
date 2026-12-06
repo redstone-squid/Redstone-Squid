@@ -9,7 +9,7 @@ from typing import get_args, get_type_hints
 
 import pytest
 
-from squid.runtime import ApiServices
+from squid.runtime import ApiApplication
 from tests.unit.api import fakes
 from tests.unit.api.fakes import build_services
 
@@ -48,9 +48,9 @@ def test_double_defines_no_method_production_lacks(name: str, double: type) -> N
 def test_every_double_really_is_the_service_it_replaces() -> None:
     """Populated graph fields must be instances of their declared service types."""
     services = build_services()
-    hints = get_type_hints(ApiServices)
+    hints = get_type_hints(ApiApplication)
     impostors = []
-    for field in ApiServices.__dataclass_fields__:
+    for field in ApiApplication.__dataclass_fields__:
         value = getattr(services, field)
         if value is None:
             continue
@@ -63,5 +63,5 @@ def test_every_double_really_is_the_service_it_replaces() -> None:
 def test_optional_collaborators_are_the_only_ones_left_empty() -> None:
     """Only fields the API itself treats as optional may be `None` in a transport app."""
     services = build_services()
-    empty = {field for field in ApiServices.__dataclass_fields__ if getattr(services, field) is None}
+    empty = {field for field in ApiApplication.__dataclass_fields__ if getattr(services, field) is None}
     assert empty == {"api_keys", "web_auth", "published_build_media"}

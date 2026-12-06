@@ -22,7 +22,7 @@ from squid.core.settings.application import SettingsService
 from squid.core.settings.domain import Setting
 from squid.core.voting.application import VoteService
 from squid.core.voting.domain import PollScope, VoteKind, VoteMessage, VoteSessionSnapshot, VoteStatus
-from squid.runtime import BotServices
+from squid.runtime import BotApplication
 from tests.support.discord import make_layout_bot
 from tests.support.services import bot_services
 from tests.support.voting import DEFAULT_DELETE_LOG_TARGET, build_snapshot, poll_snapshot
@@ -93,7 +93,7 @@ class AccountRecorder(AccountService):
 class Bot:
     guilds: list[Guild]
     channels: dict[int, discord.TextChannel]
-    services: BotServices
+    services: BotApplication
 
     def get_channel(self, channel_id: int) -> discord.TextChannel | None:
         return self.channels.get(channel_id)

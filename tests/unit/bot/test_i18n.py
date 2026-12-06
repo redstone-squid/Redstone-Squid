@@ -16,7 +16,7 @@ from squid.bot.ui import CHROME
 from squid.core.permissions.application.services import PermissionService
 from squid.core.settings.application import SettingsService
 from squid.core.settings.models import ServerSetting
-from squid.runtime import BotServices
+from squid.runtime import BotApplication
 from squid_ui.chrome import Chrome
 from tests.support.services import bot_services
 from tests.support.settings import FakeSettingsUnitOfWork, settings_state
@@ -50,7 +50,7 @@ class InteractionSource:
 
 
 class FakeClient:
-    def __init__(self, services: BotServices) -> None:
+    def __init__(self, services: BotApplication) -> None:
         self.services = services
 
 

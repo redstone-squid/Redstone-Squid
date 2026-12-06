@@ -9,7 +9,7 @@ from squid.bot.ui import tr
 from squid.core.actors import ActingContext
 from squid.core.errors import SquidError
 from squid.core.submissions.application.recalculation_values import RecalculationProposal
-from squid.runtime import BotServices
+from squid.runtime import BotApplication
 from squid_i18n import md_tr
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
@@ -29,13 +29,13 @@ class RecalculationProposalScreen(sd.Screen[None, Any, "RedstoneSquid"]):
     proposal: RecalculationProposal = sl.state()
     notice: sl.TextLike = sl.state("")
 
-    def __init__(self, services: BotServices, proposal: RecalculationProposal, targets: tuple[int, ...]) -> None:
+    def __init__(self, services: BotApplication, proposal: RecalculationProposal, targets: tuple[int, ...]) -> None:
         self.services = services
         self.proposal = proposal
         self.targets = targets
 
     @classmethod
-    async def load(cls, services: BotServices, proposal_id: UUID, request: sd.Request[Any, RedstoneSquid]) -> Self:
+    async def load(cls, services: BotApplication, proposal_id: UUID, request: sd.Request[Any, RedstoneSquid]) -> Self:
         """Reload retained review state and current target choices after restart."""
         actor = await request.client.actors.resolve(request)
         proposal = await services.submission_recalculations.get(proposal_id, context=ActingContext.for_actor(actor))

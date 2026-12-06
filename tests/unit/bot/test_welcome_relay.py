@@ -14,7 +14,7 @@ from squid.core.actors import ActingContext, UserActor
 from squid.core.community.application import WelcomeRelayService
 from squid.core.community.domain import WelcomeRelayPolicy
 from squid.core.settings.domain.runtime import RuntimeSettings
-from squid.runtime import BotServices
+from squid.runtime import BotApplication
 from squid_i18n.text import NEUTRAL, discord_text, resolve_text
 from squid_ui.ext.discord.testing import AsyncCallRecorder
 from tests.support.services import bot_services
@@ -39,7 +39,7 @@ class CommunityConfig:
 
 @dataclass(frozen=True, slots=True)
 class Bot:
-    services: BotServices
+    services: BotApplication
     community_config: CommunityConfig
     owner_server_id: int
     get_or_fetch_messageable_channel: AsyncCallRecorder

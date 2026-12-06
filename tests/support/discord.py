@@ -23,7 +23,7 @@ from squid.core.permissions.application.ports import PermissionUnitOfWork
 from squid.core.permissions.domain import CheckMode, Decision, PermissionCheck, PermissionNode, Reason
 from squid.core.permissions.domain.models import RolePermissionSubject
 from squid.core.suggestions.application import SuggestionService
-from squid.runtime import BotServices
+from squid.runtime import BotApplication
 from squid_reactivity import LocalTopicBus
 from squid_ui.content.text import NEUTRAL, Localization
 from squid_ui.ext.discord.testing import AsyncCallRecorder
@@ -358,12 +358,12 @@ def make_layout_bot(*, routes: MountedRouter[sd.Request[Any, Any]] | None = None
     service when present and NEUTRAL otherwise. Expose the runtime as ui and its manager as
     sessions, matching the attributes application code reads from the bot.
 
-    A supplied `services` must be a real `BotServices`; build it with
+    A supplied `services` must be a real `BotApplication`; build it with
     `tests.support.services.bot_services` so its doubles are checked against production.
     """
     services = attributes.get("services")
-    if services is not None and not isinstance(services, BotServices):
-        raise TypeError(f"services must be a BotServices from bot_services(), got {type(services).__name__}")
+    if services is not None and not isinstance(services, BotApplication):
+        raise TypeError(f"services must be a BotApplication from bot_services(), got {type(services).__name__}")
     bus = attributes.get("topic_bus") or LocalTopicBus()
     client = FakeClient(topic_bus=bus, **{k: v for k, v in attributes.items() if k != "topic_bus"})
 

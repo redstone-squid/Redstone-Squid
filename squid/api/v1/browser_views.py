@@ -27,7 +27,7 @@ from squid.core.submissions.application.reviews import SubmissionDetail
 from squid.core.tags.domain import RecordOperator, TagAuthority, TagSemanticKind, TagValueType
 from squid.core.tags.models import TagDefinition
 from squid.core.versions.domain import Edition
-from squid.runtime import ApiServices
+from squid.runtime import ApiApplication
 
 
 @dataclass(frozen=True)
@@ -95,7 +95,7 @@ class TagDetail(TagSummary):
 
 @dataclass(frozen=True)
 class BrowserViews:
-    services: ApiServices
+    services: ApiApplication
     caller: Caller
 
     @property
