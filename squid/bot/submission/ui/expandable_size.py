@@ -111,8 +111,8 @@ class DoorSizeEditor(SectionEditorScreen):
         advanced = current is not None and ExpandableSize.from_expansion(current) is None
         return (
             *super().render(),
-            sd.v2.panel(
-                sd.v2.text(expandable_size_text(current)),
+            sl.section(
+                sl.paragraph(expandable_size_text(current)),
                 sl.actions(
                     None
                     if advanced
@@ -128,6 +128,7 @@ class DoorSizeEditor(SectionEditorScreen):
                     key="expandable-size-actions",
                     overflow="menu",
                 ),
+                accent=None,
             ),
         )
 
@@ -249,7 +250,7 @@ class AdvancedExpandableSize(sd.Screen[None]):
                 overflow="menu",
             )
         )
-        return (sd.v2.panel(*rows),)
+        return (sl.section(*rows, accent=None),)
 
     async def _description(self, event: sd.PressEvent) -> None:
         current = self.workspace.expansion or DoorParameterization()

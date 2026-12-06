@@ -2,7 +2,6 @@
 
 import dataclasses
 from collections.abc import Mapping
-from typing import cast
 
 import squid_ui as sl
 import squid_ui.ext.discord as sd
@@ -11,7 +10,6 @@ from squid.bot.voting.controls import CHOICE_VERBS, vote_controls
 from squid.bot.voting.poll_display import poll_choices, poll_question
 from squid.core.voting.domain import VoteChoice, VoteOption, Voter, VoteSessionResult, VoteSessionSnapshot, VoteStatus
 from squid_i18n import Text, discord_markup
-from squid_ui.ext.discord import primitives
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 
@@ -65,13 +63,13 @@ def render_build_review(
             "cancelled": "Closed without a decision",
             "pending": "Closed without a decision",
         }[snapshot.result]
-        state.append(sd.v2.text(sl.md(t"### {result_label} · final score {snapshot.net_votes:+g}")))
+        state.append(sl.paragraph(sl.md(t"### {result_label} · final score {snapshot.net_votes:+g}")))
         instructions = None
     else:
         score, instructions = _threshold_progress(snapshot, guild_id)
-        state.append(sd.v2.text(sl.md(t"### Review vote\n{score}")))
+        state.append(sl.paragraph(sl.md(t"### Review vote\n{score}")))
     if submission_url:
-        state.append(sd.v2.text(sl.md(t"[View submission]({submission_url})")))
+        state.append(sl.paragraph(sl.md(t"[View submission]({submission_url})")))
     if instructions is not None:
         # The instructions end the card, just above the reactions they describe.
         state.append(instructions)
@@ -81,9 +79,6 @@ def render_build_review(
         post: sl.LayoutNode[ComponentsV2Target, sd.Request] = dataclasses.replace(
             card, children=(*card.children, *state)
         )
-    elif isinstance(card, primitives.Panel):
-        children = cast(tuple[sl.LayoutNode[ComponentsV2Target, sd.Request], ...], card.children)
-        post = sd.v2.panel(*children, *state, accent=card.accent)
     else:
         # Other node types have no container children to extend.
         post = sl.stack(card, *state)

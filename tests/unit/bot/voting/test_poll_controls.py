@@ -1,5 +1,6 @@
 """The controls an open poll's card carries."""
 
+import squid_ui as sl
 import squid_ui.ext.discord as sd
 from squid.bot.voting.rendering import render_build_review, render_generic_poll
 from squid.core.voting.domain import VoteSessionResult, VoteStatus, VoteVisibility
@@ -27,7 +28,7 @@ def test_a_visible_poll_keeps_reactions_so_it_needs_no_my_vote() -> None:
 
 
 def test_an_open_build_review_offers_my_vote() -> None:
-    payload = render_build_review(sd.v2.panel(sd.v2.text("Build")), build_snapshot(), None)
+    payload = render_build_review(sl.section("Build", accent=None), build_snapshot(), None)
 
     assert _custom_ids(payload) == ["ui:/votes/mine"]
 

@@ -5,6 +5,7 @@ from types import SimpleNamespace
 import discord
 import pytest
 
+import squid_ui as sl
 import squid_ui.ext.discord as sd
 from squid.bot.starboard.render import starboard_layout
 from squid.bot.voting.rendering import render_build_review, render_delete_log, render_generic_poll
@@ -83,7 +84,7 @@ def test_build_review_instructions_keep_custom_emoji_and_authored_markdown() -> 
         )
     )
 
-    rendered = text_displays(render_build_review(sd.v2.panel(sd.v2.text("Build")), snapshot, None))
+    rendered = text_displays(render_build_review(sl.section("Build", accent=None), snapshot, None))
 
     assert "### Review vote" in rendered
     assert "React with <:yes:123> to accept or <a:no:456> to deny." in rendered
@@ -109,7 +110,7 @@ def test_poll_tallies_keep_custom_emoji_and_literal_option_labels() -> None:
 def test_threshold_votes_lead_with_the_net_score_they_close_on() -> None:
     snapshot = build_snapshot(votes={1: 1, 2: 1, 3: -1})
 
-    rendered = text_displays(render_build_review(sd.v2.panel(sd.v2.text("Build")), snapshot, None))
+    rendered = text_displays(render_build_review(sl.section("Build", accent=None), snapshot, None))
 
     assert "**Score +1** · passes at +3" in rendered
     assert "2 accept, 1 deny" in rendered

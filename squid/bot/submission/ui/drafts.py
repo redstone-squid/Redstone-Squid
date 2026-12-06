@@ -739,8 +739,8 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
     def _summary(self, phase: Phase) -> list[Any]:
         """Read-only answers for phases where the draft can no longer be edited."""
         ws = self.workspace
-        children: list[Any] = [sd.v2.text(section_text(ws, section)).truncate() for section in ws.sections]
-        children.append(sd.v2.text(_files_text(ws)).truncate())
+        children: list[Any] = [sl.paragraph(section_text(ws, section)).truncate() for section in ws.sections]
+        children.append(sl.paragraph(_files_text(ws)).truncate())
         if phase is Phase.CREATING:
             children.extend(
                 (
@@ -817,7 +817,7 @@ class FilesEditorScreen(sd.Screen[None]):
         children: list[Any] = [sl.heading(tr(t"draft-editor-files-heading = Files"))]
         if ws.notice:
             children.append(sl.paragraph(t"⚠️ {ws.notice}"))
-        children.append(sd.v2.text(_files_text(ws, heading=False)))
+        children.append(sl.paragraph(_files_text(ws, heading=False)))
         schematic_count = sum(item.kind == "schematic" for item in files)
         if schematic_count > 1:
             children.append(
@@ -985,7 +985,7 @@ class DraftEditorsScreen(sd.Screen[None]):
                     ),
                 ).unbreakable()
                 if manages
-                else sd.v2.text(name)
+                else sl.paragraph(name)
             )
         if manages and len(editors) < MAX_DRAFT_EDITORS:
             children.append(
@@ -1152,7 +1152,7 @@ def _header(ws: DraftWorkspace, phase: Phase) -> Any:
         lines.extend(Text(t"- {_issue_text(issue, labels)}") for issue in issues)
     if ws.notice:
         lines.append(Text(t"⚠️ {ws.notice}"))
-    return sd.v2.text(Text.join("\n", lines)).truncate()
+    return sl.paragraph(Text.join("\n", lines)).truncate()
 
 
 def _files_text(ws: DraftWorkspace, *, heading: bool = True) -> Text:

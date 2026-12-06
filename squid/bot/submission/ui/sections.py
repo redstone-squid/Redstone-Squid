@@ -259,7 +259,7 @@ class SectionEditorScreen(sd.Screen[None]):
         elif chosen is None:
             lines.append(_value_text(self.workspace, field, value))
         header = [
-            sd.v2.text(Text.join("\n", lines)).truncate(),
+            sl.paragraph(Text.join("\n", lines)).truncate(),
             *((chosen,) if chosen is not None and selected else ()),
         ]
         search = sl.form_trigger(

@@ -44,6 +44,6 @@ def starboard_layout(
         footer.append(md_tr(t'bot-starboard-render-reactions = {{ " " }}({count} reactions)'))
     footer.append(Text(t" · {mention(message.channel.id, kind='channel')}"))
     return render_payload(
-        [sd.v2.panel(*preview, sd.v2.footer(Text.join("", footer)), accent=config.colour)],
+        [sl.section(*preview, sl.note(Text.join("", footer)), accent=config.colour)],
         localization=localization_for(locale),
     )

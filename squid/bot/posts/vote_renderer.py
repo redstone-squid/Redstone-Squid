@@ -8,7 +8,6 @@ from typing import TYPE_CHECKING, final, override
 import discord
 
 import squid_ui as sl
-import squid_ui.ext.discord as sd
 from squid.bot.catalogue.build_label import build_label
 from squid.bot.posts.renderer import DesiredPost, PostRenderer
 from squid.bot.submission.build_card import render_build_card
@@ -106,10 +105,10 @@ class VoteSessionRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
                 sl.md(t"**{field.replace('_', ' ').capitalize()}**\n{_vote_value(before)} → {_vote_value(after)}")
                 for field, before, after in target.changes
             ]
-            card = sd.v2.panel(
+            card = sl.section(
                 sl.heading(tr(t"build-edit-vote-title = Proposed build edit")),
-                sd.v2.text(sl.md(t"{build_label(build)}")),
-                sd.v2.text(Text.join("\n", lines[:6])).truncate(),
+                sl.paragraph(sl.md(t"{build_label(build)}")),
+                sl.paragraph(Text.join("\n", lines[:6])).truncate(),
                 sl.download(
                     sl.file(
                         json.dumps(target.changes, indent=2, ensure_ascii=False).encode(),
@@ -118,9 +117,12 @@ class VoteSessionRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
                     label="",
                     key="proposed-changes",
                 ),
+                accent=None,
             )
         elif target.reviewed_revision is not None and target.reviewed_revision != build.revision:
-            card = sd.v2.panel(sl.heading(sl.md(t"Build #{target.build_id} · revision {target.reviewed_revision}")))
+            card = sl.section(
+                sl.heading(sl.md(t"Build #{target.build_id} · revision {target.reviewed_revision}")), accent=None
+            )
         else:
             card = await render_build_card(
                 build,

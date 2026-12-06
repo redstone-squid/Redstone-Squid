@@ -173,7 +173,7 @@ class GiveRedstoner[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
                     [
                         # One persistent panel is shared by the whole channel, so a
                         # requester's locale would be misleading for everyone else.
-                        sd.v2.text("Redstoner role controls"),
+                        sl.paragraph("Redstoner role controls"),
                         sl.actions(
                             sl.routed_action(
                                 "I'm not a redstoner",
@@ -248,7 +248,7 @@ class GiveRedstoner[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
         with localization_scope(localization_for(locale)):
             url = decision.source_message_url
             presentation = render_payload(
-                [sd.v2.text(_role_award_notice(member.id, redstoner_role.id, url))],
+                [sl.paragraph(_role_award_notice(member.id, redstoner_role.id, url))],
                 locale=locale,
             )
         await send_to(
