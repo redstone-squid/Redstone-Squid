@@ -16,6 +16,7 @@ from dataclasses import replace
 from typing import Final
 
 from squid.core.builds.domain import MediaLink
+from squid.core.builds.domain.spec import MAX_REPORTED_VOLUME
 from squid.core.builds.form.fields import (
     CategoryForm,
     ChoiceOption,
@@ -47,7 +48,8 @@ COMPATIBILITY_ATTESTATION_REVISION = 11
 SECTION_ORDER_REVISION = 12
 IMPORT_PROVENANCE_REVISION = 13
 RESET_TIMES_REVISION = 14
-CURRENT_SUBMISSION_SCHEMA_REVISION = RESET_TIMES_REVISION
+MEASUREMENT_PRECISION_REVISION = 15
+CURRENT_SUBMISSION_SCHEMA_REVISION = MEASUREMENT_PRECISION_REVISION
 _CHECKED_IN_REVISIONS = frozenset(range(2, CURRENT_SUBMISSION_SCHEMA_REVISION + 1))
 
 
@@ -155,6 +157,29 @@ def _build_form_manifest(revision: int, *, purpose: FormPurpose) -> FormManifest
             ("capture_depth", tr(t"submissions-application-forms-build-depth = Build depth")),
         )
     )
+    if revision >= MEASUREMENT_PRECISION_REVISION:
+        build_size += (
+            _approximate_field(
+                "dimensions_approximate",
+                tr(t"submissions-dimensions-approximate = Dimensions are approximate"),
+                localize,
+            ),
+            FormField(
+                id="reported_volume",
+                label=localize(tr(t"submissions-reported-volume = Reported volume")),
+                help_text=localize(
+                    tr(t"submissions-reported-volume-help = Enclosing volume in cubic blocks, if the author gave one.")
+                ),
+                control=ControlKind.NUMBER,
+                value_kind=ValueKind.INTEGER,
+                constraints=FieldConstraints(minimum=1, maximum=MAX_REPORTED_VOLUME),
+            ),
+            _approximate_field(
+                "reported_volume_approximate",
+                tr(t"submissions-reported-volume-approximate = Reported volume is approximate"),
+                localize,
+            ),
+        )
     versions = (
         FormField(
             id="source_version",
@@ -437,8 +462,14 @@ def _build_form_manifest(revision: int, *, purpose: FormPurpose) -> FormManifest
                 CategoryForm(
                     code,
                     localize(label),
-                    patterns,
-                    ("build_size", *_SECTIONS_AFTER_BUILD) if revision >= SECTION_ORDER_REVISION else (),
+                    (*patterns, _entrance_timing_section(localize, revision))
+                    if code == "entrance" and revision >= MEASUREMENT_PRECISION_REVISION
+                    else patterns,
+                    ("build_size", "door_timing", *_SECTIONS_AFTER_BUILD)
+                    if code == "entrance" and revision >= MEASUREMENT_PRECISION_REVISION
+                    else ("build_size", *_SECTIONS_AFTER_BUILD)
+                    if revision >= SECTION_ORDER_REVISION
+                    else (),
                 )
                 for code, label in (
                     ("utility", tr(t"submissions-application-forms-utility = Utility")),
@@ -505,15 +536,19 @@ def _door_form(localize: Callable[[Text], str], revision: int) -> CategoryForm:
                 fields=(door_type, *opening) if ordered else (*opening, door_type),
             ),
             _pattern_section(localize),
-            FormSection(
-                id="door_timing",
-                title=localize(tr(t"submissions-optional-default-timing = Timings")),
-                fields=_door_timing_fields(localize, revision),
-            ),
+            _entrance_timing_section(localize, revision),
         ),
         section_order=(DOOR_GEOMETRY_SECTION_ID, "build_size", "door_timing", *_SECTIONS_AFTER_BUILD)
         if ordered
         else (),
+    )
+
+
+def _entrance_timing_section(localize: Callable[[Text], str], revision: int) -> FormSection:
+    return FormSection(
+        id="door_timing",
+        title=localize(tr(t"submissions-optional-default-timing = Timings")),
+        fields=_door_timing_fields(localize, revision),
     )
 
 
@@ -532,14 +567,39 @@ def _door_timing_fields(localize: Callable[[Text], str], revision: int) -> tuple
     )
     if revision < RESET_TIMES_REVISION:
         return opening, visible_opening, closing, visible_closing
-    # Six timings take two modals; ordering them by direction makes each one a whole motion.
-    return (
+    # Ordering by direction keeps each motion together.
+    timings = (
         opening,
         visible_opening,
         _duration_field("opening_reset_time", tr(t"submissions-opening-reset-time = Opening reset time"), localize),
         closing,
         visible_closing,
         _duration_field("closing_reset_time", tr(t"submissions-closing-reset-time = Closing reset time"), localize),
+    )
+
+    if revision < MEASUREMENT_PRECISION_REVISION:
+        return timings
+    labels = (
+        tr(t"submissions-opening-time-approximate = Opening time is approximate"),
+        tr(t"submissions-visible-opening-time-approximate = Visible opening time is approximate"),
+        tr(t"submissions-opening-reset-time-approximate = Opening reset time is approximate"),
+        tr(t"submissions-closing-time-approximate = Closing time is approximate"),
+        tr(t"submissions-visible-closing-time-approximate = Visible closing time is approximate"),
+        tr(t"submissions-closing-reset-time-approximate = Closing reset time is approximate"),
+    )
+    return tuple(
+        field
+        for timing, label in zip(timings, labels, strict=True)
+        for field in (timing, _approximate_field(f"{timing.id}_approximate", label, localize))
+    )
+
+
+def _approximate_field(field_id: str, label: Text, localize: Callable[[Text], str]) -> FormField:
+    return FormField(
+        id=field_id,
+        label=localize(label),
+        control=ControlKind.BOOLEAN,
+        value_kind=ValueKind.BOOLEAN,
     )
 
 

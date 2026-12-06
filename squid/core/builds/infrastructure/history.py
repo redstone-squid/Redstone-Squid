@@ -166,6 +166,9 @@ class BuildHistoryQueries:
                     "width": "capture_width",
                     "height": "capture_height",
                     "depth": "capture_depth",
+                    "dimensions_approximate": "dimensions_approximate",
+                    "reported_volume": "reported_volume",
+                    "reported_volume_approximate": "reported_volume_approximate",
                     "version_spec": "version_compatibility",
                     "category": "category",
                 },
@@ -180,6 +183,14 @@ class BuildHistoryQueries:
                     "normal_closing_time": "closing_time",
                     "visible_opening_time": "visible_opening_time",
                     "visible_closing_time": "visible_closing_time",
+                    "opening_reset_time": "opening_reset_time",
+                    "closing_reset_time": "closing_reset_time",
+                    "normal_opening_time_approximate": "opening_time_approximate",
+                    "normal_closing_time_approximate": "closing_time_approximate",
+                    "visible_opening_time_approximate": "visible_opening_time_approximate",
+                    "visible_closing_time_approximate": "visible_closing_time_approximate",
+                    "opening_reset_time_approximate": "opening_reset_time_approximate",
+                    "closing_reset_time_approximate": "closing_reset_time_approximate",
                 },
             ),
             ("doors", {"orientation": "door_orientation"}),
@@ -195,7 +206,12 @@ class BuildHistoryQueries:
         ):
             values = state.snapshot.get(section)
             if isinstance(values, dict):
-                fields.update({field: values.get(column) for column, field in names.items()})
+                fields.update(
+                    {
+                        field: values.get(column, False) if field.endswith("_approximate") else values.get(column)
+                        for column, field in names.items()
+                    }
+                )
         credits = state.snapshot.get("credits", state.snapshot.get("creators"))
         if isinstance(credits, list):
             fields["credits"] = [credit.get("name") for credit in credits if isinstance(credit, dict)]

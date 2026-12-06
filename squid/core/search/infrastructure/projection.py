@@ -18,7 +18,6 @@ import uuid
 from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass
 from decimal import Decimal
-from math import prod
 
 from sqlalchemy import case, cast, delete, func, select
 from sqlalchemy.dialects.postgresql import TSVECTOR, insert
@@ -467,8 +466,11 @@ class SearchProjectionLoader:
                 if (value := _assignment_value(assignment)) is not None
             ),
         ]
-        if len(dimensions) == 3:
-            values.append(FieldValue("volume", Decimal(prod(dimensions.values()))))
+        volume, _ = build.catalogue_volume
+        if volume is not None:
+            values.append(FieldValue("volume", Decimal(volume)))
+        if build.reported_volume is not None:
+            values.append(FieldValue("reported_volume", Decimal(build.reported_volume)))
         if isinstance(build, Door):
             values.extend(
                 FieldValue(name, Decimal(value))

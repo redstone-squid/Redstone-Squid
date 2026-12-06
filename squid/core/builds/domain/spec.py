@@ -25,6 +25,17 @@ type Dimensions = tuple[int | None, int | None, int | None]
 """Width, height, and depth in blocks; None leaves an individual dimension unknown."""
 
 UNKNOWN_DIMENSIONS: Dimensions = (None, None, None)
+MAX_REPORTED_VOLUME = (1 << 53) - 1
+"""Largest whole volume all form clients can represent exactly."""
+
+ENTRANCE_TIMINGS = (
+    "normal_opening_time",
+    "normal_closing_time",
+    "visible_opening_time",
+    "visible_closing_time",
+    "opening_reset_time",
+    "closing_reset_time",
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -63,6 +74,11 @@ class EntranceSpec:
     visible_closing_time_approximate: bool = False
     opening_reset_time_approximate: bool = False
     closing_reset_time_approximate: bool = False
+
+    def __post_init__(self) -> None:
+        for name in ENTRANCE_TIMINGS:
+            if getattr(self, name) is None:
+                object.__setattr__(self, f"{name}_approximate", False)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -147,6 +163,10 @@ class BuildSpec:
     details: CategorySpec | None = None
 
     def __post_init__(self) -> None:
+        if self.reported_volume is None:
+            object.__setattr__(self, "reported_volume_approximate", False)
+        if self.dimensions == UNKNOWN_DIMENSIONS:
+            object.__setattr__(self, "dimensions_approximate", False)
         if self.category is None:
             return
         expected = _details_type(self.category)

@@ -16,12 +16,14 @@ from squid.core.builds.domain import (
     BuildSpec,
     DoorOrientationLiteral,
     DoorSpec,
+    EntranceSpec,
     ExtenderSpec,
     MediaLink,
     creator_names,
 )
 from squid.core.builds.domain.credits import name_credits, read_credits
-from squid.core.builds.form.manifest import CURRENT_SUBMISSION_SCHEMA_REVISION
+from squid.core.builds.domain.spec import ENTRANCE_TIMINGS
+from squid.core.builds.form.manifest import CURRENT_SUBMISSION_SCHEMA_REVISION, MEASUREMENT_PRECISION_REVISION
 from squid.core.errors import JSONValue
 
 LINK_FIELDS: Mapping[str, Literal["image", "video", "world-download"]] = {
@@ -35,6 +37,9 @@ SPEC_FIELDS: Mapping[str, tuple[str, ...]] = {
     "description": ("description",),
     "credits": ("credits", "creators"),
     "dimensions": ("capture_width", "capture_height", "capture_depth"),
+    "dimensions_approximate": ("dimensions_approximate", "capture_width", "capture_height", "capture_depth"),
+    "reported_volume": ("reported_volume",),
+    "reported_volume_approximate": ("reported_volume_approximate", "reported_volume"),
     "versions": ("versions", "source_version"),
     "version_spec": ("version_compatibility",),
     "completion_time": ("completion",),
@@ -56,10 +61,12 @@ _NUMBERS = {
     "extension_time": "extension_time",
     "retraction_time": "retraction_time",
 }
+_APPROXIMATION_FIELDS = {f"{name}_approximate": f"{_NUMBERS[name]}_approximate" for name in ENTRANCE_TIMINGS}
 DETAIL_FIELDS: Mapping[str, tuple[str, ...]] = {
     "door_dimensions": ("opening_width", "opening_height", "opening_depth"),
     "orientation": ("door_orientation", "movement_orientation"),
     **{name: (field_id,) for name, field_id in _NUMBERS.items()},
+    **{f"{name}_approximate": (f"{_NUMBERS[name]}_approximate", _NUMBERS[name]) for name in ENTRANCE_TIMINGS},
 }
 """The answers behind each field of `BuildSpec.details`."""
 
@@ -87,6 +94,14 @@ def answers_from_spec(spec: BuildSpec, *, revision: int = CURRENT_SUBMISSION_SCH
         "coordinates": spec.server_coordinates,
         "command_to_get_to_build": spec.server_command,
     }
+    if revision >= MEASUREMENT_PRECISION_REVISION:
+        answers |= {
+            "reported_volume": spec.reported_volume,
+            "reported_volume_approximate": spec.reported_volume_approximate or None,
+            "dimensions_approximate": spec.dimensions_approximate or None,
+        }
+        if (entrance := spec.entrance) is not None:
+            answers |= {field_id: getattr(entrance, name) or None for name, field_id in _APPROXIMATION_FIELDS.items()}
     if revision >= 5:
         answers["credits"] = [credit.to_json() for credit in spec.credits]
     else:
@@ -101,6 +116,8 @@ def answers_from_spec(spec: BuildSpec, *, revision: int = CURRENT_SUBMISSION_SCH
             "opening_depth": door.door_dimensions[2],
             "door_orientation": door.orientation.lower() if door.orientation is not None else None,
         }
+    elif (entrance := spec.entrance) is not None:
+        answers |= dict(zip(DETAIL_FIELDS["door_dimensions"], entrance.door_dimensions, strict=True))
     elif (extender := spec.extender) is not None:
         orientation = extender.orientation
         answers["movement_orientation"] = _EXTENDER_DIRECTIONS.get(orientation, orientation) if orientation else None
@@ -137,6 +154,9 @@ def spec_from_answers(category: BuildCategory | None, answers: Mapping[str, JSON
         display_name=text("display_name"),
         description=text("description"),
         dimensions=(integer("capture_width"), integer("capture_height"), integer("capture_depth")),
+        dimensions_approximate=answers.get("dimensions_approximate") is True,
+        reported_volume=integer("reported_volume"),
+        reported_volume_approximate=answers.get("reported_volume_approximate") is True,
         versions=strings("versions") or ((source_version,) if source_version is not None else ()),
         version_spec=text("version_compatibility"),
         credits=tuple(
@@ -160,13 +180,20 @@ def spec_from_answers(category: BuildCategory | None, answers: Mapping[str, JSON
             orientation=cast(DoorOrientationLiteral, orientation.title()) if orientation is not None else None,
             door_dimensions=(integer("opening_width"), integer("opening_height"), integer("opening_depth")),
         )
+    elif isinstance(spec.details, EntranceSpec):
+        details = EntranceSpec(
+            door_dimensions=(integer("opening_width"), integer("opening_height"), integer("opening_depth")),
+        )
     elif isinstance(spec.details, ExtenderSpec):
         details = ExtenderSpec(orientation=_STORED_EXTENDER_DIRECTIONS.get(text("movement_orientation") or ""))
     else:
         return spec
     names = {field.name for field in fields(details)}
-    numbers: dict[str, Any] = {name: integer(field_id) for name, field_id in _NUMBERS.items() if name in names}
-    return replace(spec, details=replace(details, **numbers))
+    values: dict[str, Any] = {name: integer(field_id) for name, field_id in _NUMBERS.items() if name in names}
+    values.update(
+        {name: answers.get(field_id) is True for name, field_id in _APPROXIMATION_FIELDS.items() if name in names}
+    )
+    return replace(spec, details=replace(details, **values))
 
 
 __all__ = ["DETAIL_FIELDS", "LINK_FIELDS", "SPEC_FIELDS", "answers_from_spec", "spec_from_answers"]

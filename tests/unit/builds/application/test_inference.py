@@ -242,7 +242,7 @@ async def test_qualified_timings_and_volume_survive_submission_prefill() -> None
                     inferred(
                         opening_time={"value": "1.05s", "qualifier": "no input delay"},
                         closing_time={"value": "1.35s", "qualifier": "+ 3-gt input delay"},
-                        volume="936 blocks",
+                        volume="about 936 blocks",
                         completion_time="Feb 2, 2020",
                         display_name="Smallest 1.05s Seamless 5x5 Piston Door",
                     )
@@ -263,7 +263,8 @@ async def test_qualified_timings_and_volume_survive_submission_prefill() -> None
     assert prefill.answers["display_name"] == "Smallest 1.05s Seamless 5x5 Piston Door"
     assert "Opening: 1.05s; no input delay" in str(prefill.answers["description"])
     assert "Closing: 1.35s; + 3-gt input delay" in str(prefill.answers["description"])
-    assert "Reported volume: 936 blocks" in str(prefill.answers["description"])
+    assert prefill.answers["reported_volume"] == 936
+    assert prefill.answers["reported_volume_approximate"] is True
     assert not any("936 blocks" in note for note in build.review_notes)
 
 
@@ -387,8 +388,9 @@ async def test_author_notes_reject_comparisons_inferred_from_an_outdated_post() 
     prefill = project_submission(build.spec, build_submission_manifest(), {}, origin=SubmissionOrigin.DISCORD)
 
     assert build.spec.dimensions == (12, 18, 3)
-    assert build.spec.description == "Reported volume: 648 blocks"
-    assert prefill.answers["description"] == "Reported volume: 648 blocks"
+    assert build.spec.reported_volume == 648
+    assert prefill.answers["reported_volume"] == 648
+    assert "description" not in prefill.answers
 
 
 @pytest.mark.parametrize(
@@ -615,6 +617,7 @@ async def test_approximate_minutes_keep_both_ticks_and_the_qualification() -> No
     [build] = await service.infer(source(), model="test", context=ActingContext.direct(AnonymousActor()))
     assert isinstance(build.spec.details, DoorSpec)
     assert build.spec.details.normal_opening_time == 50400
+    assert build.spec.details.normal_opening_time_approximate
     assert build.spec.description is not None
     assert "~42 minutes" in build.spec.description
 

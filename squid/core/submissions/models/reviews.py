@@ -55,7 +55,17 @@ class BuildSubmission(Base, kw_only=True):
             return {}
         details = spec.get("details") if isinstance(spec.get("details"), dict) else {}
         facts = {
-            key: spec.get(key) for key in ("category", "description", "dimensions", "version_spec", "completion_time")
+            key: spec.get(key)
+            for key in (
+                "category",
+                "description",
+                "dimensions",
+                "dimensions_approximate",
+                "reported_volume",
+                "reported_volume_approximate",
+                "version_spec",
+                "completion_time",
+            )
         }
         facts |= {key: value for key, value in details.items() if key != "parameterization"}
         facts["tags"] = self.content.get("tags")
@@ -63,4 +73,8 @@ class BuildSubmission(Base, kw_only=True):
         for key in ("dimensions", "door_dimensions"):
             if isinstance(sides := facts.get(key), list) and len(sides) == 3:
                 facts[key] = dict(zip(("width", "height", "depth"), sides, strict=True))
-        return {key: value for key, value in facts.items() if value is not None}
+        return {
+            key: value
+            for key, value in facts.items()
+            if value is not None and (not key.endswith("_approximate") or value is True)
+        }

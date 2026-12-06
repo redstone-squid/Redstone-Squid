@@ -18,6 +18,7 @@ from sqlalchemy import (
     BigInteger,
     Boolean,
     CheckConstraint,
+    ColumnElement,
     ForeignKey,
     Identity,
     Index,
@@ -25,6 +26,7 @@ from sqlalchemy import (
     SmallInteger,
     Text,
     UniqueConstraint,
+    case,
     desc,
     func,
     select,
@@ -299,6 +301,44 @@ class Build(Base, StagedMedia, StagedTags, StagedCredits, kw_only=True):
     @dimensions.setter
     def dimensions(self, dimensions: tuple[int | None, int | None, int | None]) -> None:
         self.width, self.height, self.depth = dimensions
+
+    @property
+    def calculated_volume(self) -> int | None:
+        if self.width is None or self.height is None or self.depth is None:
+            return None
+        return self.width * self.height * self.depth
+
+    @property
+    def volume_conflict(self) -> bool:
+        calculated = self.calculated_volume
+        return (
+            self.reported_volume is not None
+            and calculated is not None
+            and self.reported_volume != calculated
+            and not self.reported_volume_approximate
+            and not self.dimensions_approximate
+        )
+
+    @property
+    def catalogue_volume(self) -> tuple[int | None, bool]:
+        """Prefer exact measurements, then dimensions when both have the same precision."""
+        calculated = self.calculated_volume
+        if self.reported_volume is not None and (
+            calculated is None or (self.dimensions_approximate and not self.reported_volume_approximate)
+        ):
+            return self.reported_volume, self.reported_volume_approximate
+        return calculated, calculated is not None and self.dimensions_approximate
+
+    @classmethod
+    def catalogue_volume_order(cls) -> ColumnElement[int]:
+        calculated = cls.width.cast(BigInteger) * cls.height * cls.depth
+        return case(
+            (
+                cls.dimensions_approximate & ~cls.reported_volume_approximate,
+                func.coalesce(cls.reported_volume, calculated),
+            ),
+            else_=func.coalesce(calculated, cls.reported_volume),
+        )
 
     @property
     def catalogue_name(self) -> CatalogueName:
@@ -592,16 +632,32 @@ class Entrance(Build, kw_only=True):
     opening_reset_time: Mapped[int | None] = mapped_column(BigInteger, default=None)
     closing_reset_time: Mapped[int | None] = mapped_column(BigInteger, default=None)
     normal_opening_time_approximate: Mapped[bool] = mapped_column(
-        "opening_time_approximate", Boolean, default=False, server_default=text("false")
+        "opening_time_approximate",
+        Boolean,
+        key="normal_opening_time_approximate",
+        default=False,
+        server_default=text("false"),
     )
     normal_closing_time_approximate: Mapped[bool] = mapped_column(
-        "closing_time_approximate", Boolean, default=False, server_default=text("false")
+        "closing_time_approximate",
+        Boolean,
+        key="normal_closing_time_approximate",
+        default=False,
+        server_default=text("false"),
     )
     visible_opening_time_approximate: Mapped[bool] = mapped_column(
-        "opening_visible_time_approximate", Boolean, default=False, server_default=text("false")
+        "opening_visible_time_approximate",
+        Boolean,
+        key="visible_opening_time_approximate",
+        default=False,
+        server_default=text("false"),
     )
     visible_closing_time_approximate: Mapped[bool] = mapped_column(
-        "closing_visible_time_approximate", Boolean, default=False, server_default=text("false")
+        "closing_visible_time_approximate",
+        Boolean,
+        key="visible_closing_time_approximate",
+        default=False,
+        server_default=text("false"),
     )
     opening_reset_time_approximate: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
     closing_reset_time_approximate: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))

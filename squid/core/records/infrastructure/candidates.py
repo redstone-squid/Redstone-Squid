@@ -2,6 +2,7 @@
 
 from collections import defaultdict
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import replace
 from decimal import Decimal
 
 from sqlalchemy import (
@@ -17,7 +18,7 @@ from sqlalchemy.orm import defer, selectinload
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.compatibility import CompatibilityChoice
 from squid.core.builds.domain.expansion_evaluation import NormalizedExpansion
-from squid.core.builds.models import BuildCompatibleVersion, Door, Extender
+from squid.core.builds.models import Build, BuildCompatibleVersion, Door, Extender
 from squid.core.catalogue.domain import TitleTerm
 from squid.core.records.application.candidates import CandidateBuild, CandidateTag
 from squid.core.records.domain import (
@@ -204,9 +205,15 @@ class PostgresRecordCandidateRepository:
         session = self._session()
         if not build_ids:
             return {}
+        # The migration copied submitted timings into "legacy" rows. The entrance now owns
+        # those values and their precision, so only independent measurements take precedence.
         rows = (
-            await session.execute(select(DoorTimingVariant).where(DoorTimingVariant.build_id.in_(build_ids)))
-        ).scalars()
+            await session.scalars(
+                select(DoorTimingVariant).where(
+                    DoorTimingVariant.build_id.in_(build_ids), DoorTimingVariant.label != "legacy"
+                )
+            )
+        ).all()
         grouped: dict[int, list[TimingVariant]] = defaultdict(list)
         for row in rows:
             grouped[row.build_id].append(
@@ -258,6 +265,17 @@ def _editions(build: Door | Extender, versions: frozenset[int], bedrock: frozens
     return frozenset(editions)
 
 
+def _with_build_volume(candidate: Candidate, build: Build) -> Candidate:
+    volume, approximate = build.catalogue_volume
+    if build.volume_conflict:
+        return candidate
+    if volume is not None and not approximate:
+        return replace(candidate, fixed_volume=volume)
+    if not build.dimensions_approximate:
+        return candidate.with_dimensions(*build.dimensions)
+    return candidate
+
+
 def door_candidate(
     door: Door,
     timing: tuple[TimingVariant, ...],
@@ -272,12 +290,12 @@ def door_candidate(
     assert size is not None or (door.door_width is not None and door.door_height is not None)
     fallback_timing = TimingVariant(
         (
-            door.normal_opening_time,
-            door.visible_opening_time,
-            door.normal_closing_time,
-            door.visible_closing_time,
-            door.opening_reset_time,
-            door.closing_reset_time,
+            None if door.normal_opening_time_approximate else door.normal_opening_time,
+            None if door.visible_opening_time_approximate else door.visible_opening_time,
+            None if door.normal_closing_time_approximate else door.normal_closing_time,
+            None if door.visible_closing_time_approximate else door.visible_closing_time,
+            None if door.opening_reset_time_approximate else door.opening_reset_time,
+            None if door.closing_reset_time_approximate else door.closing_reset_time,
         )
     )
     restrictions = _restriction_tags(door.tags)
@@ -293,7 +311,7 @@ def door_candidate(
         timing_variants=(timing or (fallback_timing,)) if door.parameterization is None else (),
     )
     if not has_expansion_tag and door.parameterization is None:
-        candidate = candidate.with_dimensions(door.width, door.height, door.depth)
+        candidate = _with_build_volume(candidate, door)
     return CandidateBuild(
         kind=BuildKind.DOOR,
         candidate=candidate,
@@ -377,7 +395,7 @@ def extender_candidate(
         timing_variants=timing or (fallback_timing,),
     )
     if not is_expandable:
-        candidate = candidate.with_dimensions(extender.width, extender.height, extender.depth)
+        candidate = _with_build_volume(candidate, extender)
     return CandidateBuild(
         kind=BuildKind.EXTENDER,
         candidate=candidate,

@@ -412,6 +412,15 @@ DEFAULT_FIELD_REGISTRY = FieldRegistry(
             group=FieldGroup.SIZE,
             examples=("volume<1000",),
         ),
+        FieldDefinition(
+            "reported_volume",
+            FieldType.NUMBER,
+            supports_range=True,
+            supports_sort=True,
+            scopes=_BUILDS,
+            group=FieldGroup.SIZE,
+            examples=("reported_volume<1000",),
+        ),
         *(_dimension(name, scopes=_BUILDS) for name in ("width", "height", "depth")),
         *(_dimension(name, scopes=CATALOGUE_SCOPES) for name in ("door_width", "door_height", "door_depth")),
         FieldDefinition(

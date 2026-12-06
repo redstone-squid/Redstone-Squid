@@ -20,7 +20,7 @@ from squid.core.builds.domain.compatibility import CompatibilityRun
 from squid.core.builds.domain.edit_policy import BuildEditMode
 from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.history import BuildLastEdit, HistoryActor
-from squid.core.builds.models import Build, Door, Extender
+from squid.core.builds.models import Build, Door, Entrance, Extender
 from squid.core.media.application.build_media import PublishedMediaItem
 from squid.core.records.domain.build_records import BuildTitle
 
@@ -109,22 +109,49 @@ class BuildSponsor(BaseModel):
     website_url: AnyHttpUrl | None
 
 
-class DoorDetails(BaseModel):
-    """Measurements and patterns specific to doors.
-
-    The build summary already includes opening_time and closing_time. This section
-    adds the visible timings and opening dimensions without repeating those fields.
-    """
+class _EntranceMeasurements(BaseModel):
+    """Opening dimensions and additional entrance timings in game ticks."""
 
     model_config = ConfigDict(extra="forbid")
 
-    category: Literal["Door"] = "Door"
-    parameterization: DoorParameterization | None = None
     door_dimensions: PublicBuildDimensions
-    orientation: str | None
-    patterns: list[str]
     visible_opening_time: int | None
     visible_closing_time: int | None
+    opening_reset_time: int | None = None
+    closing_reset_time: int | None = None
+    visible_opening_time_approximate: bool = False
+    visible_closing_time_approximate: bool = False
+    opening_reset_time_approximate: bool = False
+    closing_reset_time_approximate: bool = False
+
+    @classmethod
+    def from_build(cls, build: Entrance) -> _EntranceMeasurements:
+        return cls(
+            door_dimensions=PublicBuildDimensions(
+                width=build.door_width, height=build.door_height, depth=build.door_depth
+            ),
+            visible_opening_time=build.visible_opening_time,
+            visible_closing_time=build.visible_closing_time,
+            opening_reset_time=build.opening_reset_time,
+            closing_reset_time=build.closing_reset_time,
+            visible_opening_time_approximate=build.visible_opening_time_approximate,
+            visible_closing_time_approximate=build.visible_closing_time_approximate,
+            opening_reset_time_approximate=build.opening_reset_time_approximate,
+            closing_reset_time_approximate=build.closing_reset_time_approximate,
+        )
+
+
+class EntranceDetails(_EntranceMeasurements):
+    category: Literal["Entrance"] = "Entrance"
+
+
+class DoorDetails(_EntranceMeasurements):
+    """Patterns and expansion data specific to doors."""
+
+    category: Literal["Door"] = "Door"
+    parameterization: DoorParameterization | None = None
+    orientation: str | None
+    patterns: list[str]
 
 
 class ExtenderDetails(BaseModel):
@@ -146,10 +173,12 @@ class GeneralDetails(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    category: Literal["Utility", "Entrance", "Other"]
+    category: Literal["Utility", "Other"]
 
 
-type BuildDetails = Annotated[DoorDetails | ExtenderDetails | GeneralDetails, Field(discriminator="category")]
+type BuildDetails = Annotated[
+    DoorDetails | EntranceDetails | ExtenderDetails | GeneralDetails, Field(discriminator="category")
+]
 
 
 def _details(build: Build) -> BuildDetails:
@@ -165,14 +194,12 @@ def _details(build: Build) -> BuildDetails:
                 parameterization = parameterization.model_copy(update={"branches": branches})
             return DoorDetails(
                 parameterization=parameterization,
-                door_dimensions=PublicBuildDimensions(
-                    width=build.door_width, height=build.door_height, depth=build.door_depth
-                ),
                 orientation=build.orientation,
                 patterns=list(build.patterns),
-                visible_opening_time=build.visible_opening_time,
-                visible_closing_time=build.visible_closing_time,
+                **_EntranceMeasurements.from_build(build).model_dump(),
             )
+        case Entrance():
+            return EntranceDetails(**_EntranceMeasurements.from_build(build).model_dump())
         case Extender():
             return ExtenderDetails(
                 orientation=build.orientation,
@@ -183,7 +210,7 @@ def _details(build: Build) -> BuildDetails:
                 retraction_time=build.retraction_time,
             )
         case _:
-            return GeneralDetails(category=cast(Literal["Utility", "Entrance", "Other"], build.category.value))
+            return GeneralDetails(category=cast(Literal["Utility", "Other"], build.category.value))
 
 
 @dataclass(frozen=True, slots=True)

@@ -31,7 +31,7 @@ from squid.core.builds.application.durations import TimeUnit
 from squid.core.builds.application.ports import BuildSchematicSummary, BuildSchematicSummaryProvider
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.models import AttachmentFailureInfo, SchematicDuplicateInfo
-from squid.core.builds.models import Build, Door, Extender
+from squid.core.builds.models import Build, Door, Entrance, Extender
 from squid.core.i18n import tr
 from squid.core.media.application.build_media import PublishedBuildMedia
 from squid.core.observability import add_counter
@@ -229,7 +229,12 @@ def build_card(
         sl.note(user_inline_text(build.display_name)) if build.display_name else None,
         restrictions and sl.paragraph(restrictions),
         description and user_markdown_paragraph(description),
-        _field_section("Review warnings", fields, fallbacks, {"⚠ Possible duplicate", "⚠ Attachment issues"}),
+        _field_section(
+            "Review warnings",
+            fields,
+            fallbacks,
+            {"⚠ Possible duplicate", "⚠ Attachment issues", "⚠ Volume discrepancy"},
+        ),
         _attachment_review_action(build),
         _field_section(
             "Size & performance",
@@ -246,6 +251,8 @@ def build_card(
                 "Closing Time",
                 "Visible Opening Time",
                 "Visible Closing Time",
+                "Opening Reset Time",
+                "Closing Reset Time",
                 "Extension Time",
                 "Retraction Time",
             },
@@ -438,59 +445,75 @@ def build_metadata_fields(build: Build) -> dict[str, str]:
     Callers must escape values for their output format. Timings share one unit;
     absent dimensions use question marks.
     """
-    fields = {"Dimensions": f"{build.width or '?'} x {build.height or '?'} x {build.depth or '?'}"}
+    dimension_text = f"{build.width or '?'} x {build.height or '?'} x {build.depth or '?'}"
+    if build.dimensions_approximate:
+        dimension_text = f"≈{dimension_text}"
+    fields: dict[str, str] = {}
+    parameterized = isinstance(build, Door) and build.parameterization is not None
+    if any(axis is not None for axis in build.dimensions) or (not parameterized and build.reported_volume is None):
+        fields["Sample dimensions" if parameterized else "Dimensions"] = dimension_text
+    if (volume := build.calculated_volume) is not None:
+        fields["Sample volume" if parameterized else "Volume"] = (
+            f"{'≈' if build.dimensions_approximate else ''}{volume}"
+        )
+    if build.reported_volume is not None and (
+        build.reported_volume != volume or build.reported_volume_approximate != build.dimensions_approximate
+    ):
+        fields["Reported volume"] = f"{'≈' if build.reported_volume_approximate else ''}{build.reported_volume}"
+    if build.volume_conflict:
+        fields["⚠ Volume discrepancy"] = tr(
+            t"build-volume-discrepancy = Reported volume differs from the dimensions."
+        ).resolve()
 
-    if build.width and build.height and build.depth:
-        fields["Volume"] = str(build.width * build.height * build.depth)
-
-    timings: dict[str, int | None] = {}
-    if isinstance(build, Door):
-        if build.parameterization is not None:
-            measured = fields.pop("Dimensions")
-            if any(axis is not None for axis in build.dimensions):
-                fields["Sample dimensions"] = measured
-            if "Volume" in fields:
-                fields["Sample volume"] = fields.pop("Volume")
-            openings: list[str] = []
-            dimensions: list[str] = []
-            volumes: list[str] = []
-            for index, branch in enumerate(build.parameterization.branches, start=1):
-                label = branch.label or (f"Configuration {index}" if len(build.parameterization.branches) > 1 else "")
-                context = " · ".join(part for part in (label, branch.domain) if part)
-                prefix = f"{context}: " if context else ""
-                opening = (branch.opening_width, branch.opening_height, branch.opening_depth)
-                if any(opening):
-                    opening_axes = (*opening[:2], opening[2]) if opening[2] not in (None, "1") else opening[:2]
-                    openings.append(prefix + " \N{MULTIPLICATION SIGN} ".join(axis or "?" for axis in opening_axes))
-                axes = branch.reported_build_dimensions()
-                if axes is not None:
-                    dimensions.append(
-                        prefix
-                        + " \N{MULTIPLICATION SIGN} ".join(
-                            str(axis or "?") for axis in (axes.width, axes.height, axes.depth)
-                        )
+    if isinstance(build, Door) and build.parameterization is not None:
+        openings: list[str] = []
+        dimensions: list[str] = []
+        volumes: list[str] = []
+        for index, branch in enumerate(build.parameterization.branches, start=1):
+            label = branch.label or (f"Configuration {index}" if len(build.parameterization.branches) > 1 else "")
+            context = " · ".join(part for part in (label, branch.domain) if part)
+            prefix = f"{context}: " if context else ""
+            opening = (branch.opening_width, branch.opening_height, branch.opening_depth)
+            if any(opening):
+                opening_axes = (*opening[:2], opening[2]) if opening[2] not in (None, "1") else opening[:2]
+                openings.append(prefix + " \N{MULTIPLICATION SIGN} ".join(axis or "?" for axis in opening_axes))
+            axes = branch.reported_build_dimensions()
+            if axes is not None:
+                dimensions.append(
+                    prefix
+                    + " \N{MULTIPLICATION SIGN} ".join(
+                        str(axis or "?") for axis in (axes.width, axes.height, axes.depth)
                     )
-                if branch.volume:
-                    volumes.append(prefix + branch.volume)
-            if openings:
-                fields["Opening formulas"] = "\n".join(openings)
-            elif build.parameterization.raw_description:
-                fields["Opening formulas"] = build.parameterization.raw_description
-            if dimensions:
-                fields["Reported dimensions"] = "\n".join(dimensions)
-            if volumes:
-                fields["Reported volume"] = "\n".join(volumes)
-            fields["Expandable Size"] = expandable_size_text(build.parameterization).resolve()
+                )
+            if branch.volume:
+                volumes.append(prefix + branch.volume)
+        if openings:
+            fields["Opening formulas"] = "\n".join(openings)
+        elif build.parameterization.raw_description:
+            fields["Opening formulas"] = build.parameterization.raw_description
+        if dimensions:
+            fields["Reported dimensions"] = "\n".join(dimensions)
+        if volumes:
+            fields["Reported volume"] = "\n".join(filter(None, (fields.get("Reported volume"), *volumes)))
+        fields["Expandable Size"] = expandable_size_text(build.parameterization).resolve()
+    timings: dict[str, tuple[int | None, bool]] = {}
+    if isinstance(build, Entrance):
         timings = {
-            "Opening Time": build.normal_opening_time,
-            "Closing Time": build.normal_closing_time,
-            "Visible Opening Time": build.visible_opening_time,
-            "Visible Closing Time": build.visible_closing_time,
+            "Opening Time": (build.normal_opening_time, build.normal_opening_time_approximate),
+            "Closing Time": (build.normal_closing_time, build.normal_closing_time_approximate),
+            "Visible Opening Time": (build.visible_opening_time, build.visible_opening_time_approximate),
+            "Visible Closing Time": (build.visible_closing_time, build.visible_closing_time_approximate),
+            "Opening Reset Time": (build.opening_reset_time, build.opening_reset_time_approximate),
+            "Closing Reset Time": (build.closing_reset_time, build.closing_reset_time_approximate),
         }
-    if isinstance(build, Extender):
-        timings = {"Extension Time": build.extension_time, "Retraction Time": build.retraction_time}
-    unit = TimeUnit.for_timings(timings.values())
-    fields |= {name: unit.text(ticks).resolve() for name, ticks in timings.items() if ticks}
+    elif isinstance(build, Extender):
+        timings = {"Extension Time": (build.extension_time, False), "Retraction Time": (build.retraction_time, False)}
+    unit = TimeUnit.for_timings(ticks for ticks, _ in timings.values())
+    fields |= {
+        name: f"{'≈' if approximate else ''}{unit.text(ticks).resolve()}"
+        for name, (ticks, approximate) in timings.items()
+        if ticks is not None
+    }
 
     if build.credits:
         fields["Creators"] = ", ".join(

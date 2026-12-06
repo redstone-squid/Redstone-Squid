@@ -430,6 +430,8 @@ def _answer_lines(
         if field.id in grouped:
             continue
         value = answers.get(field.id)
+        if field.id.endswith("_approximate") and field.id not in errors:
+            continue
         label = Text(t"{field.label}: ")
         if is_empty(value):
             if field.required:
@@ -437,7 +439,8 @@ def _answer_lines(
             elif show_empty:
                 lines.append(label + md_tr(t"draft-editor-not-set = *Not set*"))
             continue
-        line = label + _value_text(ws, field, value)
+        approximate = answers.get(f"{field.id}_approximate") is True
+        line = label + ("≈" if approximate else "") + _value_text(ws, field, value)
         if (reason := errors.get(field.id)) is not None:
             line = Text(t"{line} — ⚠️ {problem_text(reason)}")
         lines.append(line)
@@ -460,6 +463,8 @@ def _dimensions_line(
             return label + md_tr(t"draft-editor-required = ⚠️ *Required*")
         return label + md_tr(t"draft-editor-not-set = *Not set*") if show_empty else None
     size = format_dimensions(tuple(value if isinstance(value, int) else None for value in values))
+    if group.key == "capture_size" and answers.get("dimensions_approximate") is True:
+        size = f"≈{size}"
     line = Text(t"{label}{size}")
     return line if reason is None else Text(t"{line} — ⚠️ {problem_text(reason)}")
 
@@ -696,11 +701,16 @@ def modal_chunks(section: FormSection) -> tuple[FormSection, ...]:
         if field.option_source is None and field.value_kind is not ValueKind.CREDIT_LIST
     )
     # Even groups keep related fields together, such as three opening and three closing timings.
-    size = -(-len(typed) // -(-len(typed) // MAX_MODAL_FIELDS)) if typed else MAX_MODAL_FIELDS
+    if not typed:
+        return ()
+    input_count = len(typed) - 2 * len(dimension_groups(typed))
+    if input_count <= MAX_MODAL_FIELDS:
+        return (FormSection(f"{section.id}_0", section.title, typed),)
+    size = -(-len(typed) // -(-len(typed) // MAX_MODAL_FIELDS))
     return tuple(
         FormSection(
             f"{section.id}_{offset // size}",
-            section.title if len(typed) <= MAX_MODAL_FIELDS else f"{section.title} ({offset // size + 1})",
+            f"{section.title} ({offset // size + 1})",
             typed[offset : offset + size],
         )
         for offset in range(0, len(typed), size)

@@ -87,6 +87,7 @@ class BuildListSort(StrEnum):
     UPDATED = "updated"
     FASTEST_OPEN = "fastest_open"
     SMALLEST_VOLUME = "smallest_volume"
+    REPORTED_VOLUME = "reported_volume"
     TITLE = "title"
 
 
@@ -199,6 +200,14 @@ class PublicBuildSummary:
     details_need_verification: bool = False
     record_summary: BuildRecordSummary = BuildRecordSummary()
     credits: tuple[PublicBuildCredit, ...] = ()
+    dimensions_approximate: bool = False
+    reported_volume: int | None = None
+    reported_volume_approximate: bool = False
+    volume: int | None = None
+    volume_approximate: bool = False
+    volume_conflict: bool = False
+    opening_time_approximate: bool = False
+    closing_time_approximate: bool = False
 
     @classmethod
     def from_build(cls, build: Build) -> PublicBuildSummary:
@@ -212,6 +221,7 @@ class PublicBuildSummary:
             msg = "persisted build is missing its identifier"
             raise DataIntegrityError(msg)
         versions = tuple(build.versions if build.effective_version_names is None else build.effective_version_names)
+        volume, approximate = build.catalogue_volume
         return cls(
             id=build.id,
             revision=build.revision,
@@ -222,6 +232,14 @@ class PublicBuildSummary:
             details_need_verification=bool(build.ai_generated),
             category=build.category,
             dimensions=PublicBuildDimensions(width=build.width, height=build.height, depth=build.depth),
+            dimensions_approximate=build.dimensions_approximate,
+            reported_volume=build.reported_volume,
+            reported_volume_approximate=build.reported_volume_approximate,
+            volume=volume,
+            volume_approximate=approximate,
+            volume_conflict=build.volume_conflict,
+            opening_time_approximate=isinstance(build, Entrance) and build.normal_opening_time_approximate,
+            closing_time_approximate=isinstance(build, Entrance) and build.normal_closing_time_approximate,
             creators=tuple(
                 dict.fromkeys(
                     PublicBuildCreator(credit.name, credit.account_id)

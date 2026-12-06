@@ -8,7 +8,8 @@ from uuid import UUID
 from whenever import Instant
 
 from squid.core.builds.application.edit_values import BuildState
-from squid.core.builds.domain import BuildSpec, Dimensions, DoorSpec, UnresolvedTags
+from squid.core.builds.domain import BuildSpec, Dimensions, UnresolvedTags
+from squid.core.builds.domain.spec import ENTRANCE_TIMINGS, UNKNOWN_DIMENSIONS
 from squid.core.builds.models import Build
 from squid.core.errors import JSONValue, ValidationError
 
@@ -72,6 +73,18 @@ class RecalculationProposal:
         spec = replace(
             current,
             dimensions=_fill(found.dimensions, current.dimensions),
+            dimensions_approximate=(
+                found.dimensions_approximate
+                or (current.dimensions_approximate and any(side is None for side in found.dimensions))
+                if found.dimensions != UNKNOWN_DIMENSIONS
+                else current.dimensions_approximate
+            ),
+            reported_volume=_found(found.reported_volume, current.reported_volume),
+            reported_volume_approximate=(
+                found.reported_volume_approximate
+                if found.reported_volume is not None
+                else current.reported_volume_approximate
+            ),
             version_spec=found.version_spec or current.version_spec,
             credits=found.credits or current.credits,
             description=found.description if found.description is not None else current.description,
@@ -81,19 +94,32 @@ class RecalculationProposal:
             ),
             **restrictions,
         )
-        if (door := current.door) is not None:
-            inferred = found.door or DoorSpec()
+        if (entrance := current.entrance) is not None and (inferred := found.entrance) is not None:
+            timings: dict[str, Any] = {}
+            for name in ENTRANCE_TIMINGS:
+                if (value := getattr(inferred, name)) is not None:
+                    timings[name] = value
+                    timings[f"{name}_approximate"] = getattr(inferred, f"{name}_approximate")
+            spec = replace(
+                spec,
+                details=replace(
+                    entrance, door_dimensions=_fill(inferred.door_dimensions, entrance.door_dimensions), **timings
+                ),
+            )
+        if (door := spec.door) is not None:
+            inferred_door = found.door
             spec = replace(
                 spec,
                 patterns=found.patterns or current.patterns,
                 unresolved=replace(spec.unresolved, patterns=() if found.patterns else current.unresolved.patterns),
                 details=replace(
                     door,
-                    door_dimensions=_fill(inferred.door_dimensions, door.door_dimensions),
-                    orientation=_found(inferred.orientation, door.orientation),
-                    parameterization=_found(inferred.parameterization, door.parameterization),
-                    normal_opening_time=_found(inferred.normal_opening_time, door.normal_opening_time),
-                    normal_closing_time=_found(inferred.normal_closing_time, door.normal_closing_time),
+                    orientation=_found(inferred_door.orientation, door.orientation)
+                    if inferred_door
+                    else door.orientation,
+                    parameterization=_found(inferred_door.parameterization, door.parameterization)
+                    if inferred_door
+                    else door.parameterization,
                 ),
             )
         return replace(state, spec=spec)

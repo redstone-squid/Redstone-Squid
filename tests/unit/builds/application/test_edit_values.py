@@ -27,6 +27,25 @@ def test_omitted_fields_stay_and_supplied_nulls_clear() -> None:
     assert build.display_name is None
 
 
+def test_clearing_measurements_clears_their_approximation_flags() -> None:
+    build = Door(
+        width=4,
+        dimensions_approximate=True,
+        reported_volume=96,
+        reported_volume_approximate=True,
+        normal_opening_time=8,
+        normal_opening_time_approximate=True,
+    )
+    _edit(build, {"dimensions": [None, None, None], "reported_volume": None, "details": {"normal_opening_time": None}})
+
+    assert build.dimensions == (None, None, None)
+    assert build.reported_volume is None
+    assert build.normal_opening_time is None
+    assert not build.dimensions_approximate
+    assert not build.reported_volume_approximate
+    assert not build.normal_opening_time_approximate
+
+
 def test_server_directions_are_edited_independently() -> None:
     build = Utility(server_address="old.example", server_coordinates="1 2 3")
     _edit(build, {"server_address": "play.example", "server_command": "/warp"})

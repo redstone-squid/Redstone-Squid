@@ -164,3 +164,24 @@ def test_unknown_restrictions_retain_their_categories_through_normalization() ->
     assert normalized.tags.restriction_proposals == ("Other",)
     old = project_submission(source, build_submission_manifest(revision=6), {}, origin=SubmissionOrigin.DISCORD)
     assert old.answers["restriction_proposals"] == ["Seamless", "Full Sync", "Contained", "Other"]
+
+
+def test_volume_only_submission_keeps_measurement_precision() -> None:
+    source = BuildSpec(
+        category=BuildCategory.DOOR,
+        reported_volume=96,
+        reported_volume_approximate=True,
+        details=DoorSpec(normal_opening_time=8, normal_opening_time_approximate=True, normal_closing_time=12),
+    )
+    manifest = build_submission_manifest()
+    projected = project_submission(source, manifest, {}, origin=SubmissionOrigin.DISCORD)
+    assert projected.unresolved == ()
+    assert projected.answers["reported_volume"] == 96
+    assert projected.answers["opening_time_approximate"] is True
+
+    answers = manifest.apply_defaults("door", projected.answers, origin=SubmissionOrigin.DISCORD)
+    snapshot = DraftSnapshot(uuid4(), 1, manifest.schema_id, manifest.revision, "door", answers=answers)
+    normalized = normalize_submission(
+        snapshot, answers, SubmissionArtifactReadiness(), None, origin=SubmissionOrigin.DISCORD
+    )
+    assert normalized.spec == source

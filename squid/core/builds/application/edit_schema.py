@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from squid.core.builds.domain import Dimensions, DoorOrientationLiteral, MediaLink, ShowcaseTag
 from squid.core.builds.domain.credits import Credit
 from squid.core.builds.domain.expansion import DoorParameterization
-from squid.core.builds.domain.spec import UNKNOWN_DIMENSIONS
+from squid.core.builds.domain.spec import MAX_REPORTED_VOLUME, UNKNOWN_DIMENSIONS
 from squid.core.errors import JSONValue
 
 
@@ -68,7 +68,7 @@ class BuildChanges(_Changes):
     description: str | None = None
     dimensions: Dimensions = UNKNOWN_DIMENSIONS
     dimensions_approximate: bool = False
-    reported_volume: int | None = None
+    reported_volume: int | None = Field(default=None, gt=0, le=MAX_REPORTED_VOLUME)
     reported_volume_approximate: bool = False
     version_spec: str | None = None
     versions: list[str] = Field(default_factory=list)

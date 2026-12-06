@@ -2244,6 +2244,9 @@ build-versions-waiting = Waiting for confirmation
 # squid/bot/catalogue/build_feedback.py:224
 build-versions-works = Works in: { $works }
 
+# squid/bot/submission/build_card.py:462
+build-volume-discrepancy = Reported volume differs from the dimensions.
+
 # squid/core/builds/errors.py:116
 builds-alias-restriction = That alias is already on this restriction.
 
@@ -7034,6 +7037,12 @@ submissions-client-instance-id = client_instance_id has an invalid format
 # squid/core/builds/form/manifest.py:542
 submissions-closing-reset-time = Closing reset time
 
+# squid/core/builds/form/manifest.py:590
+submissions-closing-reset-time-approximate = Closing reset time is approximate
+
+# squid/core/builds/form/manifest.py:588
+submissions-closing-time-approximate = Closing time is approximate
+
 # squid/core/builds/form/manifest.py:197
 submissions-compatibility-attestation = Confirm the build works in
 
@@ -7051,6 +7060,9 @@ submissions-credits = Credits
 
 # squid/core/builds/form/manifest.py:212
 submissions-declared-version-compatibility = Works in versions
+
+# squid/core/builds/form/manifest.py:164
+submissions-dimensions-approximate = Dimensions are approximate
 
 # squid/core/builds/form/manifest.py:405
 submissions-dimensions-versions = Size and version
@@ -7208,6 +7220,12 @@ submissions-not-string-list = validated field { $field_id } is not a string list
 # squid/core/builds/form/manifest.py:539
 submissions-opening-reset-time = Opening reset time
 
+# squid/core/builds/form/manifest.py:587
+submissions-opening-reset-time-approximate = Opening reset time is approximate
+
+# squid/core/builds/form/manifest.py:585
+submissions-opening-time-approximate = Opening time is approximate
+
 # squid/core/submissions/domain/drafts.py:152
 submissions-operation-ids-unique = operation IDs must be unique within a draft change
 
@@ -7267,6 +7285,15 @@ submissions-rejected-preparation-requirement = rejected submission preparation r
 
 # squid/core/builds/form/fields.py:298
 submissions-repeatable-field-use = repeatable field { $field_id } must use string_list values
+
+# squid/core/builds/form/manifest.py:169
+submissions-reported-volume = Reported volume
+
+# squid/core/builds/form/manifest.py:181
+submissions-reported-volume-approximate = Reported volume is approximate
+
+# squid/core/builds/form/manifest.py:171
+submissions-reported-volume-help = Enclosing volume in cubic blocks, if the author gave one.
 
 # squid/core/builds/form/manifest.py:220
 submissions-restrictions-tags = Restrictions and tags
@@ -7337,8 +7364,14 @@ submissions-versions = Minecraft version
 # squid/core/builds/form/manifest.py:531
 submissions-visible-closing-time = Visible closing time
 
+# squid/core/builds/form/manifest.py:589
+submissions-visible-closing-time-approximate = Visible closing time is approximate
+
 # squid/core/builds/form/manifest.py:525
 submissions-visible-opening-time = Visible opening time
+
+# squid/core/builds/form/manifest.py:586
+submissions-visible-opening-time-approximate = Visible opening time is approximate
 
 # squid/bot/submission/cog.py:339, squid/bot/submission/cog.py:343, squid/bot/submission/cog.py:347
 submit-another-attachment-help = Another schematic, image, or video.

@@ -6,7 +6,7 @@ from collections import Counter
 from collections.abc import Awaitable, Sequence
 from dataclasses import dataclass, replace
 from html import escape, unescape
-from typing import Literal, Protocol, cast
+from typing import Any, Literal, Protocol, cast
 from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -25,6 +25,7 @@ from squid.core.builds.domain import (
     parse_time_string,
 )
 from squid.core.builds.domain.credits import Credit, CreditAttribution, CreditKind, CreditRole
+from squid.core.builds.domain.spec import MAX_REPORTED_VOLUME
 from squid.core.concurrency import run_all_awaitables
 from squid.core.errors import ValidationError
 from squid.core.messages.domain import MessageSnapshot
@@ -77,10 +78,17 @@ def _source_excerpt(text: str, source: str) -> str | None:
     return None
 
 
+_APPROXIMATION = re.compile(r"^(?:[~≈]|(?:about|around|roughly|approx(?:imately)?)\b\.?)\s*", re.IGNORECASE)
+_REPORTED_VOLUME = re.compile(
+    r"([0-9]{1,16}|[0-9]{1,3}(?:,[0-9]{3}){1,5})(?:\s*(?:(?:cubic\s+)?blocks?|b[³3]|blocks?[³3]))?",
+    re.IGNORECASE,
+)
+
+
 def _inferred_ticks(value: str | None) -> int | None:
     """Read instant measurements and numeric op/cl shorthand without interpreting other prose."""
     if value is not None:
-        normalized = value.strip().casefold()
+        normalized = _APPROXIMATION.sub("", value.strip().casefold(), count=1)
         if re.fullmatch(
             r"(?:insta|instant|instantly|instantaneous)(?:\s+(?:open|opening|close|closing|extension|retraction))?",
             normalized,
@@ -89,7 +97,8 @@ def _inferred_ticks(value: str | None) -> int | None:
         # Discord titles sometimes attach an edge label to a bare duration in seconds.
         if match := re.fullmatch(r"([~≈]?\s*(?:\d+(?:\.\d+)?|\.\d+))\s*(?:op|cl)", normalized):
             return parse_time_string(match[1])
-    return parse_time_string(value)
+        return parse_time_string(normalized)
+    return None
 
 
 class InferredTiming(BaseModel):
@@ -172,6 +181,9 @@ class InferredBuild(BaseModel):
         description="Current enclosing circuit height, including a trapdoor stated to be 3 high despite a 2x2 opening."
     )
     build_depth: int | None = Field(description="Current enclosing depth, excluding proposed target measurements.")
+    dimensions_approximate: bool = Field(
+        default=False, description="True when any reported enclosing dimension is explicitly approximate."
+    )
     opening_time: InferredTiming | None = Field(
         description=(
             "Full/true opening movement duration; never a reset, input delay, or visible duration. "
@@ -190,6 +202,8 @@ class InferredBuild(BaseModel):
     visible_closing_time: InferredTiming | None = Field(
         description="Explicitly stated visible closing duration, separately from full/true duration."
     )
+    opening_reset_time: InferredTiming | None = Field(default=None, description="Explicit opening reset duration.")
+    closing_reset_time: InferredTiming | None = Field(default=None, description="Explicit closing reset duration.")
     extender_orientation: Literal["Horizontal", "Upward", "Downward"] | None = None
     extension_length: int | None = Field(
         default=None,
@@ -231,7 +245,10 @@ class InferredBuild(BaseModel):
     )
     volume: str | None = Field(
         default=None,
-        description="Reported current volume or size formula, excluding proposed targets; never a restriction.",
+        description=(
+            "Author-reported current bounding-box volume, preserving approximation and units such as ~96 blocks. "
+            "Never calculate from dimensions or use a count of placed blocks. Keep a formula verbatim."
+        ),
     )
     completion_time: str | None = Field(default=None, description="Explicit completion/design date, not a record date.")
     links: list[InferredLink] = Field(default_factory=list)
@@ -620,7 +637,7 @@ class BuildInferenceService:
         }
         spec = spec.with_category(categories[inferred.build_category] if inferred.build_category is not None else None)
         sources = {message.id: " ".join((message.content or "").split()) for message in source_messages}
-        door_values: dict[str, int | None] = {}
+        entrance_values: dict[str, Any] = {}
         extender_values: dict[str, int | None] = {}
         notes: list[str] = []
         for note in inferred.author_notes:
@@ -637,6 +654,8 @@ class BuildInferenceService:
             ("Closing", inferred.closing_time, "normal_closing_time"),
             ("Visible opening", inferred.visible_opening_time, "visible_opening_time"),
             ("Visible closing", inferred.visible_closing_time, "visible_closing_time"),
+            ("Opening reset", inferred.opening_reset_time, "opening_reset_time"),
+            ("Closing reset", inferred.closing_reset_time, "closing_reset_time"),
             ("Extension", inferred.extension_time, "extension_time"),
             ("Retraction", inferred.retraction_time, "retraction_time"),
         ):
@@ -644,12 +663,18 @@ class BuildInferenceService:
                 continue
             parsed = _inferred_ticks(timing.value)
             extender_timing = attribute in {"extension_time", "retraction_time"}
-            (extender_values if extender_timing else door_values)[attribute] = parsed
+            approximate = _APPROXIMATION.match((timing.value or "").strip()) is not None or (
+                _APPROXIMATION.match((timing.qualifier or "").strip()) is not None
+            )
+            if extender_timing:
+                extender_values[attribute] = parsed
+            else:
+                entrance_values[attribute] = parsed
+                entrance_values[f"{attribute}_approximate"] = parsed is not None and approximate
             if parsed is not None:
                 represented_ticks[parsed] += 1
-            approximate = timing.value is not None and re.match(r"\s*[~≈]", timing.value) is not None
-            timing_category = BuildCategory.EXTENDER if extender_timing else BuildCategory.DOOR
-            unrepresented = timing.value is not None and spec.category is not timing_category
+            supported = spec.extender is not None if extender_timing else spec.entrance is not None
+            unrepresented = timing.value is not None and not supported
             if timing.qualifier or approximate or unrepresented or (timing.value is not None and parsed is None):
                 # Keep qualifications and unparseable measurements through form prefill,
                 # including durations without a timing field in the selected category.
@@ -669,10 +694,16 @@ class BuildInferenceService:
                     parameterization=(
                         inferred.door_expansion.to_domain(sources) if inferred.door_expansion is not None else None
                     ),
-                    normal_opening_time=door_values.get("normal_opening_time"),
-                    normal_closing_time=door_values.get("normal_closing_time"),
-                    visible_opening_time=door_values.get("visible_opening_time"),
-                    visible_closing_time=door_values.get("visible_closing_time"),
+                    **entrance_values,
+                ),
+            )
+        elif (entrance := spec.entrance) is not None:
+            spec = replace(
+                spec,
+                details=replace(
+                    entrance,
+                    door_dimensions=(inferred.door_width, inferred.door_height, inferred.door_depth),
+                    **entrance_values,
                 ),
             )
         elif (extender := spec.extender) is not None:
@@ -723,8 +754,14 @@ class BuildInferenceService:
                 # this build and every other candidate in the same model response.
                 logger.warning("Could not resolve inferred version specification %r; retained for review", version_spec)
 
-        if inferred.volume:
-            notes.append(f"Reported volume: {inferred.volume}")
+        raw_volume = (inferred.volume or "").strip()
+        reported_volume_approximate = _APPROXIMATION.match(raw_volume) is not None
+        volume_match = _REPORTED_VOLUME.fullmatch(_APPROXIMATION.sub("", raw_volume, count=1))
+        reported_volume = int(volume_match[1].replace(",", "")) if volume_match is not None else None
+        if reported_volume is not None and not 0 < reported_volume <= MAX_REPORTED_VOLUME:
+            reported_volume = None
+        if raw_volume and reported_volume is None:
+            notes.append(f"Reported volume: {raw_volume}")
         links: list[MediaLink] = []
         for link in inferred.links:
             try:
@@ -750,6 +787,9 @@ class BuildInferenceService:
         spec = replace(
             spec,
             dimensions=(inferred.build_width, inferred.build_height, inferred.build_depth),
+            dimensions_approximate=inferred.dimensions_approximate,
+            reported_volume=reported_volume,
+            reported_volume_approximate=reported_volume_approximate,
             version_spec=version_spec,
             versions=versions,
             display_name=inferred.display_name,

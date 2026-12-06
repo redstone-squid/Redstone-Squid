@@ -41674,6 +41674,25 @@
               null
             ]
           },
+          "dimensions_approximate": {
+            "type": "boolean",
+            "default": false
+          },
+          "reported_volume": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "maximum": 9007199254740991
+          },
+          "reported_volume_approximate": {
+            "type": "boolean",
+            "default": false
+          },
           "version_spec": {
             "oneOf": [
               {
@@ -41932,10 +41951,57 @@
             "type": "array",
             "default": []
           },
+          "dimensions_approximate": {
+            "type": "boolean",
+            "default": false
+          },
+          "reported_volume": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reported_volume_approximate": {
+            "type": "boolean",
+            "default": false
+          },
+          "volume": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "volume_approximate": {
+            "type": "boolean",
+            "default": false
+          },
+          "volume_conflict": {
+            "type": "boolean",
+            "default": false
+          },
+          "opening_time_approximate": {
+            "type": "boolean",
+            "default": false
+          },
+          "closing_time_approximate": {
+            "type": "boolean",
+            "default": false
+          },
           "details": {
             "oneOf": [
               {
                 "$ref": "#/components/schemas/DoorDetails"
+              },
+              {
+                "$ref": "#/components/schemas/EntranceDetails"
               },
               {
                 "$ref": "#/components/schemas/ExtenderDetails"
@@ -42215,6 +42281,7 @@
           "updated",
           "fastest_open",
           "smallest_volume",
+          "reported_volume",
           "title"
         ],
         "title": "BuildListSort",
@@ -42495,6 +42562,24 @@
               null,
               null
             ]
+          },
+          "dimensions_approximate": {
+            "type": "boolean",
+            "default": false
+          },
+          "reported_volume": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reported_volume_approximate": {
+            "type": "boolean",
+            "default": false
           },
           "version_spec": {
             "oneOf": [
@@ -44690,6 +44775,30 @@
               }
             ]
           },
+          "normal_opening_time_approximate": {
+            "type": "boolean",
+            "default": false
+          },
+          "normal_closing_time_approximate": {
+            "type": "boolean",
+            "default": false
+          },
+          "visible_opening_time_approximate": {
+            "type": "boolean",
+            "default": false
+          },
+          "visible_closing_time_approximate": {
+            "type": "boolean",
+            "default": false
+          },
+          "opening_reset_time_approximate": {
+            "type": "boolean",
+            "default": false
+          },
+          "closing_reset_time_approximate": {
+            "type": "boolean",
+            "default": false
+          },
           "orientation": {
             "type": [
               "null",
@@ -44719,39 +44828,8 @@
       },
       "DoorDetails": {
         "properties": {
-          "category": {
-            "type": "string",
-            "const": "Door",
-            "default": "Door"
-          },
-          "parameterization": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/DoorParameterization"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "door_dimensions": {
             "$ref": "#/components/schemas/PublicBuildDimensions"
-          },
-          "orientation": {
-            "oneOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "patterns": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
           },
           "visible_opening_time": {
             "oneOf": [
@@ -44772,6 +44850,73 @@
                 "type": "null"
               }
             ]
+          },
+          "opening_reset_time": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "closing_reset_time": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "visible_opening_time_approximate": {
+            "type": "boolean",
+            "default": false
+          },
+          "visible_closing_time_approximate": {
+            "type": "boolean",
+            "default": false
+          },
+          "opening_reset_time_approximate": {
+            "type": "boolean",
+            "default": false
+          },
+          "closing_reset_time_approximate": {
+            "type": "boolean",
+            "default": false
+          },
+          "category": {
+            "type": "string",
+            "const": "Door",
+            "default": "Door"
+          },
+          "parameterization": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DoorParameterization"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "orientation": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "patterns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           }
         },
         "type": "object",
@@ -45618,6 +45763,30 @@
                 "type": "null"
               }
             ]
+          },
+          "normal_opening_time_approximate": {
+            "type": "boolean",
+            "default": false
+          },
+          "normal_closing_time_approximate": {
+            "type": "boolean",
+            "default": false
+          },
+          "visible_opening_time_approximate": {
+            "type": "boolean",
+            "default": false
+          },
+          "visible_closing_time_approximate": {
+            "type": "boolean",
+            "default": false
+          },
+          "opening_reset_time_approximate": {
+            "type": "boolean",
+            "default": false
+          },
+          "closing_reset_time_approximate": {
+            "type": "boolean",
+            "default": false
           },
           "orientation": {
             "type": [
@@ -46484,11 +46653,110 @@
                 "type": "null"
               }
             ]
+          },
+          "normal_opening_time_approximate": {
+            "type": "boolean",
+            "default": false
+          },
+          "normal_closing_time_approximate": {
+            "type": "boolean",
+            "default": false
+          },
+          "visible_opening_time_approximate": {
+            "type": "boolean",
+            "default": false
+          },
+          "visible_closing_time_approximate": {
+            "type": "boolean",
+            "default": false
+          },
+          "opening_reset_time_approximate": {
+            "type": "boolean",
+            "default": false
+          },
+          "closing_reset_time_approximate": {
+            "type": "boolean",
+            "default": false
           }
         },
         "type": "object",
         "required": [],
         "title": "EntranceChanges"
+      },
+      "EntranceDetails": {
+        "properties": {
+          "door_dimensions": {
+            "$ref": "#/components/schemas/PublicBuildDimensions"
+          },
+          "visible_opening_time": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "visible_closing_time": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "opening_reset_time": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "closing_reset_time": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "visible_opening_time_approximate": {
+            "type": "boolean",
+            "default": false
+          },
+          "visible_closing_time_approximate": {
+            "type": "boolean",
+            "default": false
+          },
+          "opening_reset_time_approximate": {
+            "type": "boolean",
+            "default": false
+          },
+          "closing_reset_time_approximate": {
+            "type": "boolean",
+            "default": false
+          },
+          "category": {
+            "type": "string",
+            "const": "Entrance",
+            "default": "Entrance"
+          }
+        },
+        "type": "object",
+        "required": [
+          "door_dimensions",
+          "visible_closing_time",
+          "visible_opening_time"
+        ],
+        "title": "EntranceDetails"
       },
       "EntranceSpec": {
         "properties": {
@@ -46591,6 +46859,30 @@
                 "type": "null"
               }
             ]
+          },
+          "normal_opening_time_approximate": {
+            "type": "boolean",
+            "default": false
+          },
+          "normal_closing_time_approximate": {
+            "type": "boolean",
+            "default": false
+          },
+          "visible_opening_time_approximate": {
+            "type": "boolean",
+            "default": false
+          },
+          "visible_closing_time_approximate": {
+            "type": "boolean",
+            "default": false
+          },
+          "opening_reset_time_approximate": {
+            "type": "boolean",
+            "default": false
+          },
+          "closing_reset_time_approximate": {
+            "type": "boolean",
+            "default": false
           }
         },
         "type": "object",
@@ -48124,7 +48416,6 @@
             "type": "string",
             "enum": [
               "Utility",
-              "Entrance",
               "Other"
             ]
           }
@@ -52614,6 +52905,50 @@
             },
             "type": "array",
             "default": []
+          },
+          "dimensions_approximate": {
+            "type": "boolean",
+            "default": false
+          },
+          "reported_volume": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reported_volume_approximate": {
+            "type": "boolean",
+            "default": false
+          },
+          "volume": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "volume_approximate": {
+            "type": "boolean",
+            "default": false
+          },
+          "volume_conflict": {
+            "type": "boolean",
+            "default": false
+          },
+          "opening_time_approximate": {
+            "type": "boolean",
+            "default": false
+          },
+          "closing_time_approximate": {
+            "type": "boolean",
+            "default": false
           }
         },
         "type": "object",

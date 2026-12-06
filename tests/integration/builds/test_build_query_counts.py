@@ -1,5 +1,6 @@
 """Build reads batch related data so query cost stays bounded as the page grows."""
 
+from decimal import Decimal
 from functools import partial
 
 import pytest
@@ -8,12 +9,13 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from squid.core.accounts.domain import IdentityProvider
 from squid.core.accounts.models import Account, AccountIdentity, CreatorAlias
-from squid.core.builds.application.queries import BuildAccess, PublicBuildSummary
+from squid.core.builds.application.queries import BuildAccess, BuildListSort, PublicBuildSummary
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.credits import Credit, CreditKind, CreditRole, name_credits
-from squid.core.builds.models import OtherBuild
+from squid.core.builds.models import Door, OtherBuild
 from squid.core.messages.domain import MessageSnapshot
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
+from squid.core.search.infrastructure.projection import SearchProjectionLoader
 from squid.core.versions.infrastructure.catalogue import ReleaseSnapshot
 from squid.core.versions.models import Version
 from tests.support.build_edits import build_edit_session
@@ -209,3 +211,55 @@ async def test_private_provider_identity_does_not_reveal_credit_ownership_on_a_p
     profile = await transact(repository, lambda uow: uow.accounts.get_creator_profile_record(public_id))
     assert profile is not None
     assert profile.aliases == ()
+
+
+async def test_reported_volume_is_projected_and_sorted_independently(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    sessions = migrated_session_factory
+    async with build_edit_session(sessions) as session:
+        account = Account()
+        session.add(account)
+        await session.flush()
+        volume_only = Door(
+            submitter_account_id=account.id,
+            submission_status=BuildStatus.APPROVED,
+            orientation="Door",
+            door_width=2,
+            door_height=2,
+            reported_volume=96,
+            reported_volume_approximate=True,
+            normal_opening_time=8,
+            normal_opening_time_approximate=True,
+        )
+        with_dimensions = OtherBuild(
+            submitter_account_id=account.id,
+            submission_status=BuildStatus.APPROVED,
+            width=4,
+            height=4,
+            depth=5,
+        )
+        session.add_all((volume_only, with_dimensions))
+        await session.flush()
+        reported_id, calculated_id = volume_only.id, with_dimensions.id
+
+    repository = partial(SqlAlchemyUnitOfWork, sessions)
+    statuses = frozenset({BuildStatus.APPROVED})
+    async with repository() as uow:
+        volume = await uow.builds.list_summaries(statuses=statuses, sort=BuildListSort.SMALLEST_VOLUME, page_size=20)
+        reported = await uow.builds.list_summaries(statuses=statuses, sort=BuildListSort.REPORTED_VOLUME, page_size=20)
+
+    assert [item.id for item in volume.items] == [calculated_id, reported_id]
+    assert [item.id for item in reported.items] == [reported_id, calculated_id]
+    summary = reported.items[0]
+    assert summary.dimensions.width is None
+    assert summary.volume == summary.reported_volume == 96
+    assert summary.volume_approximate
+    assert summary.opening_time_approximate
+
+    async with sessions() as session:
+        indexed = await SearchProjectionLoader(session).load("build", str(reported_id))
+        assert indexed is not None
+        values = {value.field: value.value for value in indexed.values}
+        assert values["volume"] == values["reported_volume"] == Decimal(96)
+        assert not {"width", "height", "depth"} & values.keys()

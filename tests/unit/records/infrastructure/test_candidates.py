@@ -45,6 +45,43 @@ def test_physical_depth_is_independent_of_opening_depth(
         assert candidate.minimum_volume == minimum
 
 
+@pytest.mark.parametrize(
+    ("dimensions", "dimensions_approximate", "reported_approximate", "record_volume"),
+    [
+        ((None, None, None), False, False, 96),
+        ((None, None, None), False, True, None),
+        ((4, 4, 5), False, False, None),
+        ((4, 4, 5), True, False, 96),
+        ((4, 4, 5), False, True, 80),
+        ((4, 4, 5), True, True, None),
+    ],
+)
+def test_record_volume_requires_a_comparable_exact_measurement(
+    dimensions: tuple[int | None, int | None, int | None],
+    dimensions_approximate: bool,
+    reported_approximate: bool,
+    record_volume: int | None,
+) -> None:
+    door = Door(
+        id=1,
+        orientation="Door",
+        door_width=2,
+        door_height=2,
+        dimensions_approximate=dimensions_approximate,
+        reported_volume=96,
+        reported_volume_approximate=reported_approximate,
+        normal_opening_time=8,
+        normal_opening_time_approximate=True,
+        normal_closing_time=12,
+    )
+    door.dimensions = dimensions
+
+    source = door_candidate(door, (), versions=frozenset(), bedrock=frozenset())
+
+    assert source.candidate.fixed_volume == record_volume
+    assert source.candidate.timing_variants == (TimingVariant((None, None, 12, None, None, None)),)
+
+
 def test_server_name_does_not_qualify_a_build_for_an_edition() -> None:
     door = Door(id=1, orientation="Door", door_width=2, door_height=2, version_spec="server:bedrock-lab:Java 1.21")
     assert door_candidate(door, (), versions=frozenset(), bedrock=frozenset()).editions == {"Java"}

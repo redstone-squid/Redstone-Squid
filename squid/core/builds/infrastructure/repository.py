@@ -10,7 +10,6 @@ from decimal import Decimal
 from typing import Any, cast
 
 from sqlalchemy import (
-    BigInteger,
     Select,
     String,
     Table,
@@ -171,6 +170,9 @@ def _public_summary_from_selected_row(
         "width": row["width"],
         "height": row["height"],
         "depth": row["depth"],
+        "dimensions_approximate": row["dimensions_approximate"],
+        "reported_volume_approximate": row["reported_volume_approximate"],
+        "reported_volume": row["reported_volume"],
         "tags": list(assignments),
         "patterns": list(title_tags["patterns"]),
         "wiring_placement_restrictions": list(title_tags["wiring-placement"]),
@@ -192,6 +194,8 @@ def _public_summary_from_selected_row(
             door_depth=row["door_depth"],
             normal_opening_time=row["normal_opening_time"],
             normal_closing_time=row["normal_closing_time"],
+            normal_closing_time_approximate=row["normal_closing_time_approximate"],
+            normal_opening_time_approximate=row["normal_opening_time_approximate"],
         )
     if category is BuildCategory.DOOR:
         build = Door(**common, orientation=row["door_orientation"], parameterization=row["door_expansion"])
@@ -308,6 +312,9 @@ class BuildRepository:
                         builds.c.width.label("width"),
                         builds.c.height.label("height"),
                         builds.c.depth.label("depth"),
+                        builds.c.dimensions_approximate.label("dimensions_approximate"),
+                        builds.c.reported_volume_approximate.label("reported_volume_approximate"),
+                        builds.c.reported_volume.label("reported_volume"),
                         builds.c.display_name.label("display_name"),
                         builds.c.version_spec.label("version_spec"),
                         builds.c.submission_time.label("submission_time"),
@@ -322,6 +329,8 @@ class BuildRepository:
                         entrance.c.door_depth.label("door_depth"),
                         entrance.c.normal_opening_time.label("normal_opening_time"),
                         entrance.c.normal_closing_time.label("normal_closing_time"),
+                        entrance.c.normal_closing_time_approximate.label("normal_closing_time_approximate"),
+                        entrance.c.normal_opening_time_approximate.label("normal_opening_time_approximate"),
                         extender.c.orientation.label("extender_orientation"),
                         extender.c.extension_length.label("extension_length"),
                         extender.c.extender_type.label("extender_type"),
@@ -1435,9 +1444,9 @@ def _build_order(sort: BuildListSort) -> KeysetOrder:
             opening = select(entrances.normal_opening_time).where(entrances.build_id == Build.id).scalar_subquery()
             return KeysetOrder(sort, opening, Build.id, descending=False)
         case BuildListSort.SMALLEST_VOLUME:
-            return KeysetOrder(
-                sort, Build.width.cast(BigInteger) * Build.height * Build.depth, Build.id, descending=False
-            )
+            return KeysetOrder(sort, Build.catalogue_volume_order(), Build.id, descending=False)
+        case BuildListSort.REPORTED_VOLUME:
+            return KeysetOrder(sort, Build.reported_volume, Build.id, descending=False)
         case BuildListSort.TITLE:
             indexed = (
                 select(SearchDocument.title)

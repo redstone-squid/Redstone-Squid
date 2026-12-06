@@ -245,7 +245,7 @@ def _historical_build(
             "opening_reset_time",
             "closing_reset_time",
         )
-        variants = history.get("door_timing_variants", ())
+        variants = tuple(row for row in history.get("door_timing_variants") or () if row.get("label") != "legacy")
     elif details := history.get("extenders"):
         build = Extender(**details)
         methods = ("retraction_time", "extension_time", "retraction_reset_time", "extension_reset_time")
@@ -253,6 +253,9 @@ def _historical_build(
     else:
         return None, ()
     build.width, build.height, build.depth = (common.get(key) for key in ("width", "height", "depth"))
+    build.dimensions_approximate = common.get("dimensions_approximate", False)
+    build.reported_volume = common.get("reported_volume")
+    build.reported_volume_approximate = common.get("reported_volume_approximate", False)
     build.extra_info = common.get("extra_info") or {}
     build.completion_at = (
         Instant(datetime.fromisoformat(common["completion_at"])) if common.get("completion_at") else None
