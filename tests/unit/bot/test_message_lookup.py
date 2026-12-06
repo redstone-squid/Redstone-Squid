@@ -15,7 +15,7 @@ from squid.core.actors import ActingContext
 from squid.core.messages.application import MessageService
 from squid_ui.ext.discord.testing import AsyncCallRecorder
 from tests.support.discord import make_layout_bot
-from tests.support.services import bot_services
+from tests.support.services import bot_application
 
 pytestmark = [
     pytest.mark.parametrize("discord_worker_context", ["discord.gateway.message"], indirect=True),
@@ -81,7 +81,7 @@ async def test_fetching_a_stored_message_refreshes_or_tombstones_its_copy(outcom
     async def lookup_message(channel_id: int, message_id: int) -> MessageLookup:
         return lookup
 
-    bot = make_layout_bot(lookup_message=lookup_message, services=bot_services(messages=messages))
+    bot = make_layout_bot(lookup_message=lookup_message, services=bot_application(messages=messages))
 
     result = await RedstoneSquid.fetch_stored_message(cast(Any, bot), 1, 2)
 

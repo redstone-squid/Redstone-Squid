@@ -62,7 +62,7 @@ from squid.core.records.domain import (
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.records.domain.regions.widths import RegionAnalysisStatus, SmallestRegionAnalysis
 from tests.support.catalogue import catalogue_name
-from tests.unit.api.fakes import build_services
+from tests.unit.api.fakes import build_application
 
 _DEPENDENCIES = {
     "caller": Provide(lambda: ANONYMOUS, sync_to_thread=False),
@@ -304,7 +304,7 @@ async def test_record_detail_serializes_the_application_read_model() -> None:
         "/records/{record_id:int}",
         dependencies={
             "records": Provide(lambda: records, sync_to_thread=False),
-            "services": Provide(build_services, sync_to_thread=False),
+            "application": Provide(build_application, sync_to_thread=False),
         },
     )(get_record.fn)
     app = Litestar([handler], dependencies=_DEPENDENCIES)
@@ -394,11 +394,11 @@ async def test_range_lookup_serializes_live_analysis_and_validates_dimensions(st
         (),
         labels=RangeLabels(restrictions=(RangeTag(7, "Width", "width", "at_most", "4"),), version="Java 1.21.5"),
     )
-    services = build_services(range_publication=publications)
+    application = build_application(range_publication=publications)
     handler = post(
         "/records/lookup",
         status_code=200,
-        dependencies={"services": Provide(lambda: services, sync_to_thread=False)},
+        dependencies={"application": Provide(lambda: application, sync_to_thread=False)},
     )(lookup_record.fn)
     app = Litestar([handler], dependencies=_DEPENDENCIES)
     transport = httpx.ASGITransport(app=app)  # type: ignore[bad-argument-type]

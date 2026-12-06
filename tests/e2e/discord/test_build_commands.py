@@ -19,7 +19,7 @@ from tests.e2e.discord.catalogue_services import CatalogueQueries, CatalogueSear
 from tests.e2e.discord.environment import command_environment, displayed_text
 from tests.e2e.discord.workspace_services import staff_member, staff_permissions
 from tests.support.accounts import FakeAccountRepository, InMemoryAccountService
-from tests.support.services import bot_services
+from tests.support.services import bot_application
 from tests.support.settings import RuntimeSettingsStub
 from tests.support.submission_form import Drafts, Finalization, Forms, Intake, Schematics
 
@@ -39,7 +39,7 @@ class EmptyInference(SubmissionInferenceRuns):
 async def submission() -> AsyncIterator[tuple[simcord.Env, simcord.MemberActor, Drafts, FakeAccountRepository]]:
     drafts = Drafts()
     accounts = FakeAccountRepository()
-    services = bot_services(
+    application = bot_application(
         accounts=InMemoryAccountService(accounts),
         schematics=Schematics(),
         submission_forms=Forms(),
@@ -48,7 +48,7 @@ async def submission() -> AsyncIterator[tuple[simcord.Env, simcord.MemberActor, 
         submission_intake=Intake(),
         submission_inference=EmptyInference(),
     )
-    async with command_environment(EXTENSION, services=services) as (_, env):
+    async with command_environment(EXTENSION, application=application) as (_, env):
         author = env.guild.add_member(env.create_user("author"))
         accounts.seed_account(author.id, account_id=7, consent=PrivacyNoticeReceipt.grant_current())
         yield env, author, drafts, accounts
@@ -164,12 +164,12 @@ class EmptyAttachmentQueue(BuildService):
 
 async def test_attachment_reviewer_reaches_end_of_queue_privately() -> None:
     accounts = FakeAccountRepository()
-    services = bot_services(
+    application = bot_application(
         accounts=InMemoryAccountService(accounts),
         permissions=staff_permissions(BUILD_SUBMISSION_EDIT),
         builds=EmptyAttachmentQueue(),
     )
-    async with command_environment(EXTENSION, services=services) as (_, env):
+    async with command_environment(EXTENSION, application=application) as (_, env):
         channel = env.guild.create_text_channel("moderation")
         reviewer = staff_member(env, accounts)
 
@@ -197,13 +197,13 @@ async def test_catalogue_search_uses_the_selected_scope(
     command: str, options: dict[str, str], scope: SearchScope, query: str, title: str
 ) -> None:
     search = CatalogueSearch()
-    services = bot_services(
+    application = bot_application(
         accounts=InMemoryAccountService(),
         permissions=staff_permissions(),
         build_queries=CatalogueQueries(),
         search=search,
     )
-    async with command_environment(EXTENSION, services=services) as (_, env):
+    async with command_environment(EXTENSION, application=application) as (_, env):
         channel = env.guild.create_text_channel("catalogue")
         reader = env.guild.add_member(env.create_user("reader"))
 
@@ -218,14 +218,14 @@ async def test_catalogue_search_uses_the_selected_scope(
 @pytest.mark.parametrize("mention", ["<@{bot_id}>", "<@!{bot_id}>"])
 async def test_mention_searches_builds(mention: str) -> None:
     search = CatalogueSearch()
-    services = bot_services(
+    application = bot_application(
         accounts=InMemoryAccountService(),
         permissions=staff_permissions(),
         build_queries=CatalogueQueries(),
         search=search,
         settings=BuildLogSettings(),
     )
-    async with command_environment(EXTENSION, services=services) as (bot, env):
+    async with command_environment(EXTENSION, application=application) as (bot, env):
         assert bot.user is not None
         channel = env.guild.create_text_channel("catalogue")
         reader = env.guild.add_member(env.create_user("reader"))
@@ -240,13 +240,13 @@ async def test_mention_searches_builds(mention: str) -> None:
 
 
 async def test_browse_by_id_hides_an_unpublished_build_from_a_reader() -> None:
-    services = bot_services(
+    application = bot_application(
         accounts=InMemoryAccountService(),
         permissions=staff_permissions(),
         search=CatalogueSearch(),
         build_queries=CatalogueQueries(),
     )
-    async with command_environment(EXTENSION, services=services) as (_, env):
+    async with command_environment(EXTENSION, application=application) as (_, env):
         channel = env.guild.create_text_channel("catalogue")
         reader = env.guild.add_member(env.create_user("reader"))
 
@@ -264,12 +264,12 @@ class BuildLogSettings(RuntimeSettingsStub):
 
 async def test_scanning_a_message_outside_the_build_log_explains_the_channel_requirement() -> None:
     accounts = FakeAccountRepository()
-    services = bot_services(
+    application = bot_application(
         accounts=InMemoryAccountService(accounts),
         settings=BuildLogSettings(),
         permissions=staff_permissions(BUILD_SUBMISSION_RECALC),
     )
-    async with command_environment(EXTENSION, services=services) as (_, env):
+    async with command_environment(EXTENSION, application=application) as (_, env):
         channel = env.guild.create_text_channel("general")
         author = env.guild.add_member(env.create_user("author"))
         reviewer = staff_member(env, accounts)

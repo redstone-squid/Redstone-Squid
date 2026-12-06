@@ -217,14 +217,17 @@ class MediaEditRecorder(EditRunner):
 
 
 @dataclass(frozen=True, slots=True)
-class DisabledMediaServices:
+class DisabledMediaApplication:
     media_jobs: None
     submission_drafts: FakeDrafts
 
 
 @dataclass(frozen=True, slots=True)
 class DisabledMediaRuntime:
-    services: DisabledMediaServices
+    application: DisabledMediaApplication
+
+    def open(self, context: ActingContext) -> DisabledMediaApplication:
+        return self.application
 
 
 def app_with_fakes(media: FakeMedia, drafts: FakeDrafts) -> Litestar:

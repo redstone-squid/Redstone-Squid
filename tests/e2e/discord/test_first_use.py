@@ -1,14 +1,14 @@
 from tests.e2e.discord.environment import command_environment, displayed_text
 from tests.e2e.discord.workspace_services import WorkspaceInbox, staff_permissions
 from tests.support.accounts import FakeAccountRepository, InMemoryAccountService
-from tests.support.services import bot_services
+from tests.support.services import bot_application
 from tests.support.submission_form import Drafts, Finalization, Forms, Intake, Schematics
 
 
 async def test_first_submission_creates_an_account_and_opens_its_draft() -> None:
     accounts = FakeAccountRepository(next_id=37)
     drafts = Drafts()
-    services = bot_services(
+    application = bot_application(
         accounts=InMemoryAccountService(accounts),
         submission_drafts=drafts,
         submission_forms=Forms(),
@@ -16,7 +16,7 @@ async def test_first_submission_creates_an_account_and_opens_its_draft() -> None
         schematics=Schematics(),
         submission_finalization=Finalization(),
     )
-    async with command_environment("squid.bot.submission.cog", services=services) as (_, env):
+    async with command_environment("squid.bot.submission.cog", application=application) as (_, env):
         channel = env.guild.create_text_channel("submissions")
         alice = env.guild.add_member(env.create_user("Alice"))
 
@@ -33,10 +33,10 @@ async def test_first_submission_creates_an_account_and_opens_its_draft() -> None
 
 async def test_notifications_invite_new_users_to_create_an_account() -> None:
     accounts = FakeAccountRepository(next_id=37)
-    services = bot_services(
+    application = bot_application(
         accounts=InMemoryAccountService(accounts), notifications=WorkspaceInbox(37), permissions=staff_permissions()
     )
-    async with command_environment("squid.bot.notifications_cog", services=services) as (_, env):
+    async with command_environment("squid.bot.notifications_cog", application=application) as (_, env):
         channel = env.guild.create_text_channel("community")
         visitor = env.guild.add_member(env.create_user("visitor"))
 

@@ -95,7 +95,7 @@ class TagDetail(TagSummary):
 
 @dataclass(frozen=True)
 class BrowserViews:
-    services: ApiApplication
+    application: ApiApplication
     caller: Caller
 
     @property
@@ -105,14 +105,14 @@ class BrowserViews:
     async def session(self) -> SessionSnapshot:
         if self.account_id is None:
             return SessionSnapshot(user=None, permissions=(), counts=SessionCounts(0, 0, 0, None), signed_in_at=None)
-        user, counts, permissions = await self.services.viewer_queries.session(context=self.caller.context())
+        user, counts, permissions = await self.application.viewer_queries.session(context=self.caller.context())
         return SessionSnapshot(user, permissions, counts, self.caller.browser_signed_in_at)
 
     async def build(self, build: Build, request: Request) -> BuildDetail:
         """Assemble a build page; the caller must already have checked that the viewer can see `build`."""
-        publication = await self.services.build_queries.publication(build, context=self.caller.context())
-        titles = await self.services.public_records.build_titles(build.id, context=self.caller.context())
-        attachments = await self.services.schematics.list_public_for_build(build.id, context=self.caller.context())
+        publication = await self.application.build_queries.publication(build, context=self.caller.context())
+        titles = await self.application.public_records.build_titles(build.id, context=self.caller.context())
+        attachments = await self.application.schematics.list_public_for_build(build.id, context=self.caller.context())
         primary = next((item for item in attachments if item.is_primary), None)
         summary = (
             SchematicSummary.from_domain(
@@ -134,8 +134,8 @@ class BrowserViews:
             schematics=BuildSchematicOverview(count=len(attachments), primary=summary),
         )
         if self.account_id is not None:
-            follows, ballot = await self.services.viewer_queries.build_state(build, context=self.caller.context())
-            permissions = await self.services.permissions.check(
+            follows, ballot = await self.application.viewer_queries.build_state(build, context=self.caller.context())
+            permissions = await self.application.permissions.check(
                 self.caller.to_actor(), BUILD_SUBMISSION_CREATE, BUILD_SUBMISSION_EDIT, BUILD_SCHEMATIC_DOWNLOAD_PRIVATE
             )
             allowed = permissions.allowed_nodes
@@ -157,7 +157,7 @@ class BrowserViews:
                     ballot=ballot,
                 ),
             )
-        if self.services.published_build_media:
+        if self.application.published_build_media:
             items = await self._gallery(build)
             detail = replace(
                 detail,
@@ -168,13 +168,13 @@ class BrowserViews:
 
     async def _gallery(self, build: GalleryBuild) -> list[PublishedMediaItem]:
         """Return retained uploads and linked media, or only linked media without the media service."""
-        if media := self.services.published_build_media:
+        if media := self.application.published_build_media:
             return await media.gallery(build, context=self.caller.context())
         return PublishedMediaItem.linked(build)
 
     async def submission(self, detail: SubmissionDetail, request: Request) -> SubmissionView:
         """Add the reviewed build page while the reviewed revision is still the build's current one."""
-        build = await self.services.build_queries.get(detail.submission.build_id, context=self.caller.context())
+        build = await self.application.build_queries.get(detail.submission.build_id, context=self.caller.context())
         reviewed = (
             await self.build(build, request) if build is not None and build.revision == detail.review_revision else None
         )
@@ -184,13 +184,13 @@ class BrowserViews:
         """Add the sole holder's gallery and the viewer's follow of the record in the `version` scope."""
         view = RecordView(**{field.name: getattr(detail, field.name) for field in fields(detail) if field.init})
         if len(detail.holder_builds) == 1:
-            holder = await self.services.build_queries.get_public_links(
+            holder = await self.application.build_queries.get_public_links(
                 detail.holder_builds[0].id, context=self.caller.context()
             )
             view = replace(view, holder_media=tuple(BuildMedia.from_item(item) for item in await self._gallery(holder)))
         if self.account_id is None:
             return view
-        sub = await self.services.viewer_queries.subscription(
+        sub = await self.application.viewer_queries.subscription(
             SubscriptionTarget(SubscriptionKind.RECORD, record_id=detail.record_id, record_scope=version),
             context=self.caller.context(),
         )
@@ -200,14 +200,14 @@ class BrowserViews:
         if self.account_id is None:
             return profile
         canonical = profile.canonical_public_id or profile.public_id
-        viewer = await self.services.viewer_queries.creator(canonical, context=self.caller.context())
+        viewer = await self.application.viewer_queries.creator(canonical, context=self.caller.context())
         return replace(profile, viewer=viewer)
 
     async def tag(self, definition: TagDefinition) -> TagDetail:
         detail = TagDetail.model_validate(definition, from_attributes=True)
         if self.account_id is not None:
             record_filter = RecordSubscriptionFilter(tags=(TagPredicate(definition.id),))
-            sub = await self.services.viewer_queries.subscription(
+            sub = await self.application.viewer_queries.subscription(
                 SubscriptionTarget(SubscriptionKind.RECORD_FILTER, record_filter=record_filter),
                 context=self.caller.context(),
             )

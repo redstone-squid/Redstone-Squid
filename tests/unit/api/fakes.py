@@ -899,7 +899,7 @@ async def keep_database_active() -> None:
     """Represent a healthy database keepalive without a mock call boundary."""
 
 
-def build_services(
+def build_application(
     *,
     web_auth: WebSessionService | None = None,
     cli_authorization: CliAuthorizationService | None = None,
@@ -985,7 +985,7 @@ def build_app(
 ) -> tuple[Litestar, MockDatabaseManager]:
     """Build the API app wired to in-memory fakes instead of real infrastructure."""
     database = MockDatabaseManager()
-    services = build_services(
+    application = build_application(
         web_auth=web_auth,
         cli_authorization=cli_authorization,
         idempotency=idempotency,
@@ -998,5 +998,5 @@ def build_app(
         catalogue_stats=catalogue_stats,
         minecraft_installations=minecraft_installations,
     )
-    runtime = ApplicationRuntime(lambda _context: services, database.close, keep_database_active)
+    runtime = ApplicationRuntime(lambda _context: application, database.close, keep_database_active)
     return create_api_app(lambda _config: runtime, config=config), database

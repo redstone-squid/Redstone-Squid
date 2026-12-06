@@ -40,7 +40,7 @@ from squid.runtime import BotApplication
 from squid_i18n import source_text
 from squid_ui.ext.discord.testing import stage
 from tests.support.catalogue import catalogue_name
-from tests.support.services import bot_services
+from tests.support.services import bot_application
 from tests.support.settings import RuntimeSettingsStub
 from tests.unit.bot.catalogue.test_build_browse_state import _screen, submit_search
 
@@ -88,7 +88,9 @@ def _cog(search: RecordingSearch) -> BuildCommands[Any]:
     cog = BuildCommands.__new__(BuildCommands)
     cog.bot = cast(
         Any,
-        CogBot(services=bot_services(settings=SettingsRecorder(), build_queries=BuildQueryRecorder(), search=search)),
+        CogBot(
+            services=bot_application(settings=SettingsRecorder(), build_queries=BuildQueryRecorder(), search=search)
+        ),
     )
     return cog
 

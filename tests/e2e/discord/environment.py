@@ -19,7 +19,7 @@ from squid.core.permissions.application.services import PermissionService
 from squid.core.settings.application import SettingsService
 from squid.runtime import BotApplication
 from tests.support.accounts import InMemoryAccountService
-from tests.support.services import bot_services, is_configured
+from tests.support.services import bot_application, is_configured
 from tests.support.settings import FakeSettingsUnitOfWork, settings_state
 
 # SimCord 4.0.1 uses one deadline for two things: how long a settle may take in wall-clock time, and how far ahead a
@@ -61,18 +61,18 @@ class CommandTestBot(RedstoneSquid):
 
 @asynccontextmanager
 async def command_environment(
-    *extensions: Extension, services: BotApplication | None = None, development_mode: bool = False
+    *extensions: Extension, application: BotApplication | None = None, development_mode: bool = False
 ) -> AsyncIterator[tuple[RedstoneSquid, simcord.Env]]:
-    services = services or bot_services()
-    if not is_configured(services.accounts):
-        services = replace(services, accounts=InMemoryAccountService())
-    if not is_configured(services.settings):
+    application = application or bot_application()
+    if not is_configured(application.accounts):
+        application = replace(application, accounts=InMemoryAccountService())
+    if not is_configured(application.settings):
         settings = SettingsService(
             permissions=create_autospec(PermissionService, instance=True),
             uow_factory=partial(FakeSettingsUnitOfWork, settings_state()),
         )
-        services = replace(services, settings=settings)
-    application = services
+        application = replace(application, settings=settings)
+    application = application
     bot = CommandTestBot(lambda _context: application, development_mode=development_mode)
     bot.extension_manager = ExtensionManager(extensions)
     async with bot.background_tasks.running(), bot.ui.running(), simcord.run(bot, settle_timeout=SETTLE_TIMEOUT) as env:

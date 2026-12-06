@@ -196,17 +196,19 @@ async def test_read_and_unread_routes_share_the_resolved_visibility() -> None:
     notifications = NotificationRecorder()
     visibility = InboxVisibility(include_staff=True)
     recorder = NotificationEditRecorder(notifications, visibility)
-    services = cast(ApiApplication, SimpleNamespace(edits=recorder))
-    assert (await mark_read.fn(3, services, ACCOUNT, uuid4(), '"inbox-3-r1"', _reservation=None)).status_code == 204
-    assert (await mark_unread.fn(3, services, ACCOUNT, uuid4(), '"inbox-3-r2"', _reservation=None)).status_code == 204
+    application = cast(ApiApplication, SimpleNamespace(edits=recorder))
+    assert (await mark_read.fn(3, application, ACCOUNT, uuid4(), '"inbox-3-r1"', _reservation=None)).status_code == 204
+    assert (
+        await mark_unread.fn(3, application, ACCOUNT, uuid4(), '"inbox-3-r2"', _reservation=None)
+    ).status_code == 204
     assert [command.expected[0].value for command in recorder.commands] == [1, 2]
     assert notifications.read_changes == [(7, 3, True, visibility), (7, 3, False, visibility)]
 
 
 async def test_notification_writes_accept_latest_state() -> None:
     recorder = NotificationEditRecorder(NotificationRecorder())
-    services = cast(ApiApplication, SimpleNamespace(edits=recorder))
-    await mark_read.fn(3, services, ACCOUNT, uuid4(), _reservation=None)
+    application = cast(ApiApplication, SimpleNamespace(edits=recorder))
+    await mark_read.fn(3, application, ACCOUNT, uuid4(), _reservation=None)
     assert recorder.commands[0].expected[0].value is None
 
 
@@ -260,9 +262,9 @@ async def test_read_all_marks_unread_items_up_to_the_anchor_at_their_latest_revi
     notifications = NotificationRecorder()
     notifications.unread = (3, 5, 8)
     recorder = NotificationEditRecorder(notifications)
-    services = cast(ApiApplication, SimpleNamespace(edits=recorder))
+    application = cast(ApiApplication, SimpleNamespace(edits=recorder))
 
-    response = await mark_all_read.fn(notifications, services, ACCOUNT, uuid4(), through_id=5, _reservation=None)
+    response = await mark_all_read.fn(notifications, application, ACCOUNT, uuid4(), through_id=5, _reservation=None)
 
     assert response.status_code == 204
     (command,) = recorder.commands
@@ -272,8 +274,8 @@ async def test_read_all_marks_unread_items_up_to_the_anchor_at_their_latest_revi
 
 async def test_read_all_with_nothing_unread_makes_no_edit() -> None:
     recorder = NotificationEditRecorder(NotificationRecorder())
-    services = cast(ApiApplication, SimpleNamespace(edits=recorder))
-    await mark_all_read.fn(recorder.service, services, ACCOUNT, uuid4(), _reservation=None)
+    application = cast(ApiApplication, SimpleNamespace(edits=recorder))
+    await mark_all_read.fn(recorder.service, application, ACCOUNT, uuid4(), _reservation=None)
     assert recorder.commands == []
 
 

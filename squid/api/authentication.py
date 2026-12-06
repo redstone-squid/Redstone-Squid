@@ -7,7 +7,7 @@ from litestar.connection import ASGIConnection
 from litestar.middleware.authentication import AbstractAuthenticationMiddleware, AuthenticationResult
 from litestar.types import Receive, Scope, Send
 
-from squid.api.dependencies import get_services
+from squid.api.dependencies import get_application
 from squid.api.rate_limit import enforce_route_rate_limits
 from squid.api.security import ANONYMOUS, authenticated_caller, current_caller
 from squid.core.actors import current_acting_context, impersonation_use
@@ -38,9 +38,9 @@ class CallerAuthenticationMiddleware(AbstractAuthenticationMiddleware):
         impersonation_use.set(context.effective.audit_reference)
         choice = request.headers.get("Squid-Title-Baseline")
         if request.method == "GET" and choice and choice.isascii() and choice.isdecimal() and len(choice) <= 19:
-            services = await get_services(request)
+            application = await get_application(request)
             # The site has already resolved the viewer's preference. Only published tag
             # metadata is accepted here, never wording or permissions from the header.
-            options = await services.settings.baseline_preferences(context=context, shared=True)
+            options = await application.settings.baseline_preferences(context=context, shared=True)
             display_baseline.set(next((item for item in options.options if item.id == int(choice)), None))
         return AuthenticationResult(user=caller, auth=caller.kind)

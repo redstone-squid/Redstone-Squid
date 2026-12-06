@@ -27,7 +27,7 @@ from squid.core.submissions.application.schematics import DraftSchematicService
 from squid.core.submissions.domain.intake import IntakeStatus
 from squid.core.submissions.domain.source_files import SubmissionSourceFile
 from squid_ui.interactions.forms import UploadedFile
-from tests.support.services import bot_services
+from tests.support.services import bot_application
 
 
 class Intake(SubmissionAttachmentIntake):
@@ -81,12 +81,14 @@ class Attachment:
 
 async def test_reserves_all_files_before_download_and_retains_partial_failure() -> None:
     intake = Intake()
-    services = bot_services(submission_intake=intake)
+    application = bot_application(submission_intake=intake)
     attachments = [
         Attachment(1, intake, fails=True, expected_reservations=2),
         Attachment(2, intake, expected_reservations=2),
     ]
-    await receive_attachments(services, uuid4(), UserActor(account_id=7), cast(list[discord.Attachment], attachments))
+    await receive_attachments(
+        application, uuid4(), UserActor(account_id=7), cast(list[discord.Attachment], attachments)
+    )
     assert [item.status for item in intake.files.values()] == [IntakeStatus.FAILED, IntakeStatus.READY]
     assert intake.registered == [b"file"]
 
@@ -94,9 +96,12 @@ async def test_reserves_all_files_before_download_and_retains_partial_failure() 
 @pytest.mark.parametrize("size", [500 * 1024 * 1024 + 1, 600 * 1024 * 1024])
 async def test_oversized_source_is_retained_without_downloading(size: int) -> None:
     intake = Intake()
-    services = bot_services(submission_intake=intake)
+    application = bot_application(submission_intake=intake)
     await receive_attachments(
-        services, uuid4(), UserActor(account_id=7), cast(list[discord.Attachment], [Attachment(1, intake, size=size)])
+        application,
+        uuid4(),
+        UserActor(account_id=7),
+        cast(list[discord.Attachment], [Attachment(1, intake, size=size)]),
     )
     assert [item.status for item in intake.files.values()] == [IntakeStatus.FAILED]
     assert intake.registered == []
@@ -110,7 +115,10 @@ async def test_download_uses_limit_for_file_type(filename: str) -> None:
         1, intake, filename=filename, content_type="application/octet-stream", size=len(data), data=data
     )
     await receive_attachments(
-        bot_services(submission_intake=intake), uuid4(), UserActor(account_id=7), [cast(discord.Attachment, attachment)]
+        bot_application(submission_intake=intake),
+        uuid4(),
+        UserActor(account_id=7),
+        [cast(discord.Attachment, attachment)],
     )
     expected = IntakeStatus.FAILED if filename.endswith(".schem") else IntakeStatus.READY
     assert [item.status for item in intake.files.values()] == [expected]
@@ -149,7 +157,7 @@ async def test_retained_download_enforces_configured_limit(declared_size: int) -
     with wrapture.timeline(get):
         with pytest.raises(ValidationError, match="limit"):
             await receive_retained_file(
-                bot_services(submission_intake=intake), uuid4(), UserActor(account_id=7), source.id
+                bot_application(submission_intake=intake), uuid4(), UserActor(account_id=7), source.id
             )
         get.events.assert_times(int(declared_size <= 8))
 
@@ -164,7 +172,9 @@ async def test_retained_video_larger_than_schematic_limit_is_registered() -> Non
     intake.files[source.id] = SuppliedAttachment(source.id, source.filename, "video", IntakeStatus.PENDING, source)
     get = wrapture.binding(aiohttp.ClientSession, "get").on_call.returns(cdn_response(data))
     with wrapture.timeline(get):
-        await receive_retained_file(bot_services(submission_intake=intake), uuid4(), UserActor(account_id=7), source.id)
+        await receive_retained_file(
+            bot_application(submission_intake=intake), uuid4(), UserActor(account_id=7), source.id
+        )
         get.events.with_args(url=source.url, allow_redirects=False).assert_once()
 
     assert intake.files[source.id].status is IntakeStatus.READY
@@ -184,6 +194,6 @@ async def test_uploaded_video_larger_than_schematic_limit_is_registered() -> Non
         draft_id, source_id, source.name, source.media_type, context=ActingContext.for_actor(UserActor(account_id=7))
     )
     await register_uploaded_file(
-        bot_services(submission_intake=intake), draft_id, UserActor(account_id=7), source_id, source
+        bot_application(submission_intake=intake), draft_id, UserActor(account_id=7), source_id, source
     )
     assert intake.registered == [data]

@@ -7,7 +7,7 @@ from litestar.di import Provide
 from litestar.params import FromPath, FromQuery, QueryParameter
 
 from squid.api.contract import ANONYMOUS, WEB, contract, transport_only
-from squid.api.dependencies import CurrentCaller, Services, Tags, get_tags
+from squid.api.dependencies import Application, CurrentCaller, Tags, get_tags
 from squid.api.errors import responses
 from squid.api.pagination import CursorParam, ListResponse, OffsetParam, Page, PageSizeParam, resolve_selector
 from squid.api.v1 import tag_proposals
@@ -50,12 +50,12 @@ async def list_tags(
     security=[ANONYMOUS, WEB],
     opt=contract(cli=transport_only()),
 )
-async def get_tag(tag_id: FromPath[int], tags: Tags, caller: CurrentCaller, services: Services) -> TagDetail:
+async def get_tag(tag_id: FromPath[int], tags: Tags, caller: CurrentCaller, application: Application) -> TagDetail:
     """Return one published tag definition."""
     definition = await tags.public_definition(tag_id, context=ActingContext.current())
     if definition is None:
         raise TagNotFoundError(tag_id)
-    return await BrowserViews(services, caller).tag(definition)
+    return await BrowserViews(application, caller).tag(definition)
 
 
 @get(
@@ -67,13 +67,13 @@ async def get_tag(tag_id: FromPath[int], tags: Tags, caller: CurrentCaller, serv
     opt=contract(cli=transport_only()),
 )
 async def look_up_tag(
-    slug: Annotated[str, QueryParameter(min_length=1)], tags: Tags, caller: CurrentCaller, services: Services
+    slug: Annotated[str, QueryParameter(min_length=1)], tags: Tags, caller: CurrentCaller, application: Application
 ) -> TagDetail:
     """Resolve a current or former slug to its published tag."""
     definition = await tags.public_definition(slug, context=ActingContext.current())
     if definition is None:
         raise TagNotFoundError(slug)
-    return await BrowserViews(services, caller).tag(definition)
+    return await BrowserViews(application, caller).tag(definition)
 
 
 router = Router(

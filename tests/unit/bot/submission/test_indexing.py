@@ -26,7 +26,7 @@ from squid.core.settings.domain.runtime import RuntimeSettings
 from squid.core.submissions.errors import DraftCapacityExceededError
 from squid_ui.ext.discord.testing import AsyncCallRecorder, InteractionHarness, MessageHarness
 from tests.support.discord import make_layout_bot
-from tests.support.services import bot_services
+from tests.support.services import bot_application
 
 BUILD_LOG_CHANNEL = 500
 USER_ID = 42
@@ -99,7 +99,7 @@ class StickyRecorder(BuildIndexingStickyMessage):
 
 class InferenceBot:
     def __init__(self, accounts: AccountService) -> None:
-        self.services = bot_services(settings=SettingsRecorder(), accounts=accounts)
+        self.services = bot_application(settings=SettingsRecorder(), accounts=accounts)
         self.community_config = CommunityConfig(build_log_channel_ids={BUILD_LOG_CHANNEL})
         self.inference_model = "gpt-5.6-luna"
         self.inference_reasoning_effort = "low"
@@ -200,7 +200,7 @@ def _make_interaction(accounts: AccountService) -> Any:
     interaction = InteractionHarness(USER_ID, message_id=999)
     source = interaction.source
     source.client = make_layout_bot(
-        services=bot_services(settings=SettingsRecorder(), accounts=accounts),
+        services=bot_application(settings=SettingsRecorder(), accounts=accounts),
     )
     source.guild = None
     source.guild_id = None

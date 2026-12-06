@@ -62,7 +62,7 @@ async def test_public_account_dto_preserves_public_json_and_excludes_unpublished
         dependencies={
             "accounts": Provide(lambda: accounts, sync_to_thread=False),
             "caller": Provide(lambda: ANONYMOUS, sync_to_thread=False),
-            "services": Provide(lambda: None, sync_to_thread=False),
+            "application": Provide(lambda: None, sync_to_thread=False),
         },
     )(get_public_account.fn)
     app = Litestar([handler], plugins=[ApplicationValueSchemaPlugin()], type_encoders={Instant: Instant.format_iso})

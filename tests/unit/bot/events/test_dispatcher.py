@@ -11,7 +11,7 @@ from squid.core.actors import ActingContext
 from squid.core.events import DomainEvent, DomainEventDelivery, DomainEventService, UnsupportedEventVersionError
 from squid.core.events.dispatcher import DomainEventRunner
 from tests.support.discord import make_layout_bot
-from tests.support.services import bot_services
+from tests.support.services import bot_application
 
 
 def _delivery(event_type: str = "build.confirmed", *, schema_version: int = 1) -> DomainEventDelivery:
@@ -160,7 +160,7 @@ async def test_detaching_a_subscription_leaves_other_registrations_active() -> N
         pass
 
     events = EventServiceRecorder()
-    bot: RedstoneSquid = make_layout_bot(services=bot_services(domain_events=events), wait_until_ready=ready)
+    bot: RedstoneSquid = make_layout_bot(services=bot_application(domain_events=events), wait_until_ready=ready)
     cog = DomainEventCog(bot)
     handler = HandlerRecorder()
     delivery = _delivery("vote_session.closed")

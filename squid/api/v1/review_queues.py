@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from whenever import Instant
 
 from squid.api.contract import ANONYMOUS, DEVICE, WEB, WEB_WRITE, contract, transport_only
-from squid.api.dependencies import CurrentCaller, Services
+from squid.api.dependencies import Application, CurrentCaller
 from squid.api.idempotency import reserve_idempotent_before_request
 from squid.api.private_responses import PRIVATE_RESPONSE
 from squid.api.security import requires
@@ -116,13 +116,15 @@ class Resolution(BaseModel):
 
 
 @get("/", operation_id="review_queue_list", security=[WEB, DEVICE], opt=contract(cli=transport_only()))
-async def list_queues(caller: CurrentCaller, services: Services) -> list[QueueLinks]:
+async def list_queues(caller: CurrentCaller, application: Application) -> list[QueueLinks]:
     """List queue operations available to this account and credential."""
     caller.require_account_id()
     result = []
     for queue in REVIEW_QUEUES:
-        pending = queue.pending_path if await caller.allows(services.permissions, queue.read) else None
-        submit = queue.submit_path if queue.submit and await caller.allows(services.permissions, queue.submit) else None
+        pending = queue.pending_path if await caller.allows(application.permissions, queue.read) else None
+        submit = (
+            queue.submit_path if queue.submit and await caller.allows(application.permissions, queue.submit) else None
+        )
         if pending or submit:
             result.append(QueueLinks(key=queue.key, pending_path=pending, submit_path=submit))
     return result
@@ -136,13 +138,13 @@ async def list_queues(caller: CurrentCaller, services: Services) -> list[QueueLi
     opt=contract(cli=transport_only(), scopes=(REPORT_SUBMIT.name,)),
     before_request=reserve_idempotent_before_request,
 )
-async def submit_report(caller: CurrentCaller, services: Services, data: JSONBody[ReportInput]) -> int:
+async def submit_report(caller: CurrentCaller, application: Application, data: JSONBody[ReportInput]) -> int:
     """Report a published build and return the report ID.
 
     Reporting the same build for the same reason again updates your open report. Without a
     sign-in, send `human_proof`; each such report is filed anew.
     """
-    return await services.catalogue_reports.submit(
+    return await application.catalogue_reports.submit(
         data.build_id,
         data.kind,
         note=data.note,
@@ -161,14 +163,14 @@ async def submit_report(caller: CurrentCaller, services: Services, data: JSONBod
     before_request=reserve_idempotent_before_request,
 )
 async def submit_record_report(
-    caller: CurrentCaller, services: Services, record_id: FromPath[int], data: JSONBody[RecordReportInput]
+    caller: CurrentCaller, application: Application, record_id: FromPath[int], data: JSONBody[RecordReportInput]
 ) -> int:
     """Report that another build should hold a record and return the report ID.
 
     Reporting the same record again updates your open report. Without a sign-in, send
     `human_proof`; each such report is filed anew.
     """
-    return await services.catalogue_reports.submit_for_record(
+    return await application.catalogue_reports.submit_for_record(
         record_id, data.note, human_proof=data.human_proof, context=caller.context()
     )
 
@@ -183,11 +185,11 @@ async def submit_record_report(
     status_code=204,
 )
 async def resolve_record_reports(
-    caller: CurrentCaller, services: Services, record_id: FromPath[int], data: JSONBody[Resolution]
+    caller: CurrentCaller, application: Application, record_id: FromPath[int], data: JSONBody[Resolution]
 ) -> None:
     """Close every open report on the record."""
     caller.require_account_id()
-    await services.catalogue_reports.resolve_record(record_id, data.outcome, context=caller.context())
+    await application.catalogue_reports.resolve_record(record_id, data.outcome, context=caller.context())
 
 
 @get(
@@ -199,13 +201,13 @@ async def resolve_record_reports(
 )
 async def open_reports(
     caller: CurrentCaller,
-    services: Services,
+    application: Application,
     offset: Annotated[int, QueryParameter(ge=0)] = 0,
     limit: Annotated[int, QueryParameter(ge=1, le=100)] = 20,
 ) -> list[ReportGroupView]:
     """Page open reports grouped by build or record and kind, oldest first."""
     caller.require_account_id()
-    cases = await services.catalogue_reports.open_cases(offset, limit, context=caller.context())
+    cases = await application.catalogue_reports.open_cases(offset, limit, context=caller.context())
     return [ReportGroupView.from_case(case) for case in cases]
 
 
@@ -215,12 +217,12 @@ async def open_reports(
     security=[WEB, DEVICE],
     opt=contract(cli=transport_only()),
 )
-async def build_reports(caller: CurrentCaller, services: Services, build_id: FromPath[int]) -> list[Report]:
+async def build_reports(caller: CurrentCaller, application: Application, build_id: FromPath[int]) -> list[Report]:
     """Read the open reports on a build you maintain or moderate."""
     caller.require_account_id()
     return [
         Report.model_validate(r)
-        for r in await services.catalogue_reports.open_for_build(build_id, context=caller.context())
+        for r in await application.catalogue_reports.open_for_build(build_id, context=caller.context())
     ]
 
 
@@ -234,7 +236,7 @@ async def build_reports(caller: CurrentCaller, services: Services, build_id: Fro
 )
 async def resolve_reports(
     caller: CurrentCaller,
-    services: Services,
+    application: Application,
     build_id: FromPath[int],
     kind: FromPath[ReportKind],
     data: JSONBody[Resolution],
@@ -244,7 +246,7 @@ async def resolve_reports(
     Maintainers may settle incorrect-data reports on their own builds.
     """
     caller.require_account_id()
-    await services.catalogue_reports.resolve_build(build_id, kind, data.outcome, context=caller.context())
+    await application.catalogue_reports.resolve_build(build_id, kind, data.outcome, context=caller.context())
 
 
 @post(
@@ -257,11 +259,11 @@ async def resolve_reports(
     status_code=204,
 )
 async def take_down(
-    caller: CurrentCaller, services: Services, build_id: FromPath[int], data: JSONBody[TakeDown]
+    caller: CurrentCaller, application: Application, build_id: FromPath[int], data: JSONBody[TakeDown]
 ) -> None:
     """Reject a published build and close every open report on it."""
     caller.require_account_id()
-    await services.catalogue_reports.take_down(build_id, data.feedback, context=caller.context())
+    await application.catalogue_reports.take_down(build_id, data.feedback, context=caller.context())
 
 
 @get(
@@ -273,7 +275,7 @@ async def take_down(
 async def list_items(
     queue_key: FromPath[str],
     caller: CurrentCaller,
-    services: Services,
+    application: Application,
     offset: Annotated[int, QueryParameter(ge=0)] = 0,
     limit: Annotated[int, QueryParameter(ge=1, le=100)] = 20,
 ) -> list[ReviewItem]:
@@ -281,8 +283,8 @@ async def list_items(
     caller.require_account_id()
     for queue in REVIEW_QUEUES:
         if queue.key == queue_key:
-            await caller.require(services.permissions, queue.read)
-            return await queue.items(services, offset, limit, context=caller.context())
+            await caller.require(application.permissions, queue.read)
+            return await queue.items(application, offset, limit, context=caller.context())
     raise NotFoundError
 
 

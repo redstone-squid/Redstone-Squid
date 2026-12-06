@@ -36,7 +36,7 @@ from squid.core.voting.domain import (
 from squid.core.voting.errors import InvalidVoteConfigurationError
 from squid.runtime import BotApplication
 from squid_ui.content.text import NEUTRAL, resolve_text
-from tests.support.services import bot_services
+from tests.support.services import bot_application
 from tests.support.voting import GENERIC_MENU, build_snapshot, poll_snapshot
 
 STAFF = frozenset({VOTE_WEIGHT_STAFF.name})
@@ -446,7 +446,7 @@ async def test_publishing_a_network_poll_unscopes_its_options() -> None:
 
     votes = VoteRecorder()
     channel = Channel(id=200, guild=Guild(id=10))
-    publisher = PublisherRecorder(cast(Any, Bot(services=bot_services(votes=votes))))
+    publisher = PublisherRecorder(cast(Any, Bot(services=bot_application(votes=votes))))
 
     await publisher.create_and_publish(
         context=ActingContext.direct(UserActor(account_id=1)),

@@ -34,7 +34,7 @@ from tests.e2e.discord.community_services import (
 from tests.e2e.discord.environment import allow_idle_reaction_workers, command_environment, displayed_text
 from tests.e2e.discord.workspace_services import staff_permissions
 from tests.support.accounts import FakeAccountRepository, InMemoryAccountService
-from tests.support.services import bot_services
+from tests.support.services import bot_application
 from tests.support.voting import build_snapshot
 
 ADMIN = "squid.bot.admin_cog"
@@ -55,12 +55,12 @@ async def test_archive_then_paste_moves_the_selected_message_with_its_attachment
     first_send_fails: bool,
 ) -> None:
     accounts = FakeAccountRepository()
-    services = bot_services(
+    application = bot_application(
         accounts=InMemoryAccountService(accounts),
         permissions=staff_permissions(MESSAGE_ARCHIVE_CREATE),
         error_reports=OwnerReports(),
     )
-    async with command_environment(ADMIN, services=services) as (bot, env):
+    async with command_environment(ADMIN, application=application) as (bot, env):
         allow_idle_reaction_workers(bot, env, monkeypatch)
         source = env.guild.create_text_channel("source")
         destination = env.guild.create_text_channel("archive")
@@ -109,10 +109,10 @@ async def test_archive_then_paste_moves_the_selected_message_with_its_attachment
 @pytest.mark.parametrize("destination", ["same-channel", "other-user", "other-guild"])
 async def test_archive_selection_only_applies_to_its_owner_and_guild(destination: str) -> None:
     accounts = FakeAccountRepository()
-    services = bot_services(
+    application = bot_application(
         accounts=InMemoryAccountService(accounts), permissions=staff_permissions(MESSAGE_ARCHIVE_CREATE)
     )
-    async with command_environment(ADMIN, services=services) as (_, env):
+    async with command_environment(ADMIN, application=application) as (_, env):
         guild = env.guild
         source = guild.create_text_channel("source")
         moderator = community_moderator(env, accounts)
@@ -147,10 +147,10 @@ async def test_archive_selection_only_applies_to_its_owner_and_guild(destination
 
 async def test_paste_rechecks_source_access_after_a_role_is_removed() -> None:
     accounts = FakeAccountRepository()
-    services = bot_services(
+    application = bot_application(
         accounts=InMemoryAccountService(accounts), permissions=staff_permissions(MESSAGE_ARCHIVE_CREATE)
     )
-    async with command_environment(ADMIN, services=services) as (_, env):
+    async with command_environment(ADMIN, application=application) as (_, env):
         guild = env.guild
         moderator_role = guild.create_role(
             "Moderators", permissions=discord.Permissions(manage_guild=True, manage_messages=True)
@@ -193,12 +193,12 @@ async def test_paste_rechecks_source_access_after_a_role_is_removed() -> None:
 @pytest.mark.parametrize("entry", ["slash", "prefix"])
 async def test_runtime_settings_displays_the_current_value_and_revision(entry: str) -> None:
     accounts = FakeAccountRepository()
-    services = bot_services(
+    application = bot_application(
         accounts=InMemoryAccountService(accounts),
         permissions=staff_permissions(SETTINGS_RUNTIME_VIEW),
         settings=CommunitySettings(),
     )
-    async with command_environment(ADMIN, services=services) as (_, env):
+    async with command_environment(ADMIN, application=application) as (_, env):
         channel = env.guild.create_text_channel("operators")
         moderator = community_moderator(env, accounts)
         if entry == "slash":
@@ -249,8 +249,10 @@ async def test_owner_sync_copies_commands_to_current_guild() -> None:
 
 
 async def test_tags_shows_the_published_library_to_a_visitor() -> None:
-    services = bot_services(accounts=InMemoryAccountService(), permissions=staff_permissions(), tags=PublishedTags())
-    async with command_environment(ADMIN, services=services) as (_, env):
+    application = bot_application(
+        accounts=InMemoryAccountService(), permissions=staff_permissions(), tags=PublishedTags()
+    )
+    async with command_environment(ADMIN, application=application) as (_, env):
         channel = env.guild.create_text_channel("catalogue")
         visitor = env.guild.add_member(env.create_user("visitor"))
         result = await visitor.slash(channel, "tags")
@@ -261,12 +263,12 @@ async def test_tags_shows_the_published_library_to_a_visitor() -> None:
 async def test_redstoner_deploys_a_public_panel_from_the_home_server() -> None:
     accounts = FakeAccountRepository()
     settings = CommunitySettings()
-    services = bot_services(
+    application = bot_application(
         accounts=InMemoryAccountService(accounts),
         settings=settings,
         permissions=staff_permissions(REDSTONER_PANEL_MANAGE),
     )
-    async with command_environment("squid.bot.give_redstoner_cog", services=services) as (bot, env):
+    async with command_environment("squid.bot.give_redstoner_cog", application=application) as (bot, env):
         channel = env.guild.create_text_channel("roles")
         moderator = community_moderator(env, accounts)
         bot.owner_server_id = env.guild.id
@@ -287,12 +289,12 @@ async def test_redstoner_deploys_a_public_panel_from_the_home_server() -> None:
 async def test_starboard_shows_the_selected_guilds_board() -> None:
     accounts = FakeAccountRepository()
     boards = Boards()
-    services = bot_services(
+    application = bot_application(
         accounts=InMemoryAccountService(accounts),
         starboards=boards,
         permissions=staff_permissions(STARBOARD_BOARD_VIEW),
     )
-    async with command_environment(starboard_extension, services=services) as (_, env):
+    async with command_environment(starboard_extension, application=application) as (_, env):
         channel = env.guild.create_text_channel("staff")
         moderator = community_moderator(env, accounts)
         boards.boards[env.guild.id] = (
@@ -307,13 +309,13 @@ async def test_starboard_shows_the_selected_guilds_board() -> None:
 async def test_review_lists_only_the_invoking_guilds_pending_polls() -> None:
     accounts = FakeAccountRepository()
     votes = CommunityVotes()
-    services = bot_services(
+    application = bot_application(
         accounts=InMemoryAccountService(accounts),
         permissions=staff_permissions(VOTE_POLL_RECOUNT),
         votes=votes,
         domain_events=EmptyDomainEvents(),
     )
-    async with command_environment(events_extension, vote_extension, services=services) as (_, env):
+    async with command_environment(events_extension, vote_extension, application=application) as (_, env):
         channel = env.guild.create_text_channel("staff")
         moderator = community_moderator(env, accounts)
         votes.reviews[env.guild.id] = (24, 31)
@@ -325,7 +327,7 @@ async def test_review_lists_only_the_invoking_guilds_pending_polls() -> None:
 
 async def test_question_only_publishes_a_poll_with_default_settings() -> None:
     accounts, votes, messages = FakeAccountRepository(), CommunityVotes(), ObservedMessages()
-    services = bot_services(
+    application = bot_application(
         accounts=InMemoryAccountService(accounts),
         permissions=staff_permissions(),
         votes=votes,
@@ -333,7 +335,7 @@ async def test_question_only_publishes_a_poll_with_default_settings() -> None:
         messages=messages,
         posts=VotePosts(),
     )
-    async with command_environment(events_extension, vote_extension, services=services) as (_, env):
+    async with command_environment(events_extension, vote_extension, application=application) as (_, env):
         channel = env.guild.create_text_channel("voting")
         moderator = community_moderator(env, accounts)
 
@@ -374,13 +376,13 @@ async def test_poll_rejects_bad_arguments_and_unauthorized_network_previews(
     options: dict[str, str | bool], notice: str
 ) -> None:
     accounts, votes = FakeAccountRepository(), CommunityVotes()
-    services = bot_services(
+    application = bot_application(
         accounts=InMemoryAccountService(accounts),
         permissions=staff_permissions(),
         votes=votes,
         domain_events=EmptyDomainEvents(),
     )
-    async with command_environment(events_extension, vote_extension, services=services) as (_, env):
+    async with command_environment(events_extension, vote_extension, application=application) as (_, env):
         channel = env.guild.create_text_channel("voting")
         moderator = community_moderator(env, accounts)
 
@@ -395,13 +397,13 @@ async def test_poll_rejects_bad_arguments_and_unauthorized_network_previews(
 
 async def test_poll_preview_shows_question_and_options_without_posting_a_card() -> None:
     accounts = FakeAccountRepository()
-    services = bot_services(
+    application = bot_application(
         accounts=InMemoryAccountService(accounts),
         permissions=staff_permissions(),
         votes=CommunityVotes(),
         domain_events=EmptyDomainEvents(),
     )
-    async with command_environment(events_extension, vote_extension, services=services) as (_, env):
+    async with command_environment(events_extension, vote_extension, application=application) as (_, env):
         channel = env.guild.create_text_channel("voting")
         moderator = community_moderator(env, accounts)
         result = await moderator.slash(channel, "poll", question="Which door?", choices="Hip, Vault", preview=True)
@@ -418,7 +420,7 @@ async def test_message_deletion_vote_posts_a_public_card_for_the_selected_messag
     votes = CommunityVotes()
     posts = VotePosts()
     messages = ObservedMessages()
-    services = bot_services(
+    application = bot_application(
         accounts=InMemoryAccountService(accounts),
         votes=votes,
         domain_events=EmptyDomainEvents(),
@@ -426,7 +428,7 @@ async def test_message_deletion_vote_posts_a_public_card_for_the_selected_messag
         messages=messages,
         settings=CommunitySettings(),
     )
-    async with command_environment(events_extension, vote_extension, services=services) as (_, env):
+    async with command_environment(events_extension, vote_extension, application=application) as (_, env):
         channel = env.guild.create_text_channel("builds")
         voter = community_moderator(env, accounts)
         builder = env.guild.add_member(env.create_user("builder"))
@@ -446,9 +448,9 @@ async def test_message_deletion_vote_posts_a_public_card_for_the_selected_messag
 @pytest.mark.parametrize("entry", ["link", "menu"])
 async def test_recount_recognizes_the_selected_closed_vote(entry: str) -> None:
     votes = CommunityVotes()
-    services = bot_services(votes=votes, domain_events=EmptyDomainEvents())
+    application = bot_application(votes=votes, domain_events=EmptyDomainEvents())
     async with command_environment(
-        events_extension, vote_extension, starboard_extension, recount_extension, services=services
+        events_extension, vote_extension, starboard_extension, recount_extension, application=application
     ) as (
         _,
         env,
@@ -468,7 +470,7 @@ async def test_recount_recognizes_the_selected_closed_vote(entry: str) -> None:
 
 async def test_owner_error_command_presents_the_reference_saved_with_the_failure() -> None:
     reports = OwnerReports()
-    async with command_environment(ADMIN, "squid.bot.log_cog", services=bot_services(error_reports=reports)) as (
+    async with command_environment(ADMIN, "squid.bot.log_cog", application=bot_application(error_reports=reports)) as (
         bot,
         env,
     ):

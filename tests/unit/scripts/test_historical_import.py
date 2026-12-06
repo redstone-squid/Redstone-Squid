@@ -55,7 +55,7 @@ class Channel:
             yield item
 
 
-def services(*, consent: bool = True) -> BotApplication:
+def application(*, consent: bool = True) -> BotApplication:
     account = Account(id=7, discord_build_indexing_enabled=consent)
     return cast(
         BotApplication,
@@ -100,7 +100,7 @@ async def test_grouping_obeys_reply_gap_and_count_limits() -> None:
 
 
 async def test_dry_run_only_calls_unretained_inference() -> None:
-    runtime = services()
+    runtime = application()
     result = await importer.process_group(
         importer.MessageBundle((message(2),), (message(1, author=8),)),
         runtime,
@@ -121,7 +121,7 @@ async def test_dry_run_only_calls_unretained_inference() -> None:
 
 
 async def test_unconsented_author_is_skipped_before_inference() -> None:
-    runtime = services(consent=False)
+    runtime = application(consent=False)
     result = await importer.process_group(
         importer.MessageBundle((message(1),), ()), runtime, importer.ImportOptions("x")
     )
@@ -132,7 +132,7 @@ async def test_unconsented_author_is_skipped_before_inference() -> None:
 
 async def test_real_import_uses_the_shared_retained_run() -> None:
     bundle = importer.MessageBundle((message(1),), ())
-    runtime = services()
+    runtime = application()
     run_id = importer.message_bundle_run_id(bundle.primary)
     result = await importer.process_group(bundle, runtime, importer.ImportOptions("x", include_images=False))
 
@@ -166,7 +166,7 @@ async def test_real_import_uses_the_shared_retained_run() -> None:
 async def test_existing_builds_do_not_create_new_bundle_identities(
     monkeypatch: pytest.MonkeyPatch, existing: list[bool], skipped: int, failed: int
 ) -> None:
-    runtime = services()
+    runtime = application()
     monkeypatch.setattr(runtime.builds, "list_ids_for_source_message", AsyncMock(side_effect=existing))
     ingest = AsyncMock()
     monkeypatch.setattr(importer, "ingest_message_bundle", ingest)
@@ -197,7 +197,7 @@ async def test_worker_pool_drains_in_flight_work_and_reports_earliest_failure(mo
     channel = Channel([message(i, i) for i in range(1, 21)])
     with pytest.raises(importer.ImportStopped) as stopped:
         await importer.process_channel(
-            cast(discord.TextChannel, channel), services(), importer.ImportOptions("x", concurrency=2)
+            cast(discord.TextChannel, channel), application(), importer.ImportOptions("x", concurrency=2)
         )
     assert calls == [1, 2]
     assert stopped.value.message_id == 1
@@ -223,7 +223,7 @@ def test_invalid_arguments_fail_before_connecting(arguments: list[str]) -> None:
 
 
 async def test_retained_run_resumes_even_when_a_candidate_is_already_saved(monkeypatch: pytest.MonkeyPatch) -> None:
-    runtime = services()
+    runtime = application()
     monkeypatch.setattr(
         runtime.submission_inference,
         "public_status",
@@ -246,7 +246,7 @@ async def test_retained_run_resumes_even_when_a_candidate_is_already_saved(monke
 async def test_credit_exhaustion_stops_before_later_bundles(dry_run: bool) -> None:
     response = httpx2.Response(402, request=httpx2.Request("POST", "https://example.invalid/chat"))
     error = openai.APIStatusError("Insufficient credits", response=response, body={"code": 402})
-    runtime = services()
+    runtime = application()
     infer = cast(AsyncMock, (runtime.build_inference if dry_run else runtime.submission_inference).infer)
     infer.side_effect = error
     channel = Channel([message(i, i) for i in range(1, 10)])
@@ -270,7 +270,7 @@ async def test_resume_keeps_original_grouping_context_and_history_limit(monkeypa
 
     monkeypatch.setattr(importer, "process_group", process)
     options = importer.ImportOptions("x", resume_channel=42, resume_from=3, limit=5)
-    await importer.process_channel(cast(discord.TextChannel, channel), services(), options)
+    await importer.process_channel(cast(discord.TextChannel, channel), application(), options)
     assert [[item.id for item in bundle.primary] for bundle in processed] == [[3, 4], [5]]
     assert [item.id for item in processed[0].preceding] == [1, 2]
     assert channel.history_options["limit"] == 5
@@ -287,7 +287,7 @@ async def test_resume_rejects_missing_or_changed_bundle_boundary(
     with pytest.raises(ValueError, match="Resume message"):
         await importer.process_channel(
             cast(discord.TextChannel, channel),
-            services(),
+            application(),
             importer.ImportOptions("x", resume_channel=42, resume_from=resume_from),
         )
     process.assert_not_awaited()
@@ -310,7 +310,7 @@ async def test_resume_skips_completed_channels_and_continues_to_later_channels(m
     monkeypatch.setattr(importer, "process_channel", process)
 
     result = await importer.run_import(
-        client, services(), [41, 42, 43], importer.ImportOptions("x", resume_channel=42, resume_from=3)
+        client, application(), [41, 42, 43], importer.ImportOptions("x", resume_channel=42, resume_from=3)
     )
 
     assert [call.args[0] for call in fetch.await_args_list] == [42, 43]
@@ -326,7 +326,7 @@ async def test_channel_failure_stops_later_channels(monkeypatch: pytest.MonkeyPa
     monkeypatch.setattr(importer, "process_channel", AsyncMock(side_effect=stopped))
 
     with pytest.raises(importer.ImportStopped):
-        await importer.run_import(client, services(), [42, 43], importer.ImportOptions("x"))
+        await importer.run_import(client, application(), [42, 43], importer.ImportOptions("x"))
 
     fetch.assert_awaited_once_with(42)
 
@@ -339,7 +339,7 @@ def test_resume_log_reports_inclusive_message_and_original_upper_bound(caplog: p
 
 
 async def test_retry_failed_reuses_intake_and_reports_retained_candidates() -> None:
-    runtime = services()
+    runtime = application()
     arguments = importer.parse_args(["--retry-failed"])
     intake = wrapture.binding(importer, "ingest_message_bundle")
     with wrapture.timeline(intake):

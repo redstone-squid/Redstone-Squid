@@ -9,7 +9,7 @@ from litestar.di import Provide
 from litestar.params import QueryParameter
 
 from squid.api.contract import ANONYMOUS, contract, transport_only
-from squid.api.dependencies import BuildQueries, CurrentCaller, Search, Services, get_build_queries, get_search
+from squid.api.dependencies import Application, BuildQueries, CurrentCaller, Search, get_build_queries, get_search
 from squid.api.errors import responses
 from squid.api.exports import FormatParam, export_contract, export_response
 from squid.api.pagination import ListResponse, OffsetParam, PageAnchor, PageSizeParam
@@ -87,7 +87,7 @@ def search_request(
     media_type="application/octet-stream",
 )
 async def export_search(
-    services: Services,
+    application: Application,
     caller: CurrentCaller,
     q: Annotated[str, QueryParameter(max_length=1_000)],
     search_scope: Annotated[SearchScope, QueryParameter(name="scope")] = SearchScope.ALL,
@@ -108,7 +108,7 @@ async def export_search(
     request = search_request(
         q, search_scope, sort, group_by_build, width_min, width_max, opening_time_min, opening_time_max
     )
-    download = await services.catalogue_exports.search(file_format, request, context=caller.context())
+    download = await application.catalogue_exports.search(file_format, request, context=caller.context())
     return export_response("search", download)
 
 

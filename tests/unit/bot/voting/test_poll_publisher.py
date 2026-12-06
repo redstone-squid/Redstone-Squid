@@ -18,7 +18,7 @@ from squid.core.messages.application.services import MessageService
 from squid.core.messages.domain import MessageSnapshot
 from squid.core.voting.application import VoteService
 from squid.core.voting.domain import PollScope, VoteMenu, VoteVisibility
-from tests.support.services import bot_services
+from tests.support.services import bot_application
 from tests.support.voting import GENERIC_MENU
 
 
@@ -63,7 +63,7 @@ class MessageRecorder(MessageService):
 
 class Bot:
     def __init__(self, votes: VoteRecorder, messages: MessageRecorder) -> None:
-        self.services = bot_services(votes=votes, messages=messages)
+        self.services = bot_application(votes=votes, messages=messages)
         self.refresh_calls: list[tuple[str, str]] = []
 
     async def refresh_posts(self, resource_kind: str, resource_key: str) -> None:

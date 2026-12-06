@@ -7,12 +7,12 @@ import anyio
 
 from squid.runtime import ApplicationRuntime, BackgroundTaskSupervisor
 from squid_ui.ext.discord.testing import AsyncCallRecorder
-from tests.support.services import bot_services
+from tests.support.services import bot_application
 
 
 async def test_application_runtime_closes_database() -> None:
     close = AsyncCallRecorder()
-    runtime = ApplicationRuntime(lambda _context: bot_services(), close, AsyncCallRecorder())
+    runtime = ApplicationRuntime(lambda _context: bot_application(), close, AsyncCallRecorder())
 
     async with runtime:
         pass
@@ -22,7 +22,9 @@ async def test_application_runtime_closes_database() -> None:
 
 async def test_application_runtime_checks_readiness() -> None:
     readiness = AsyncCallRecorder()
-    runtime = ApplicationRuntime(lambda _context: bot_services(), AsyncCallRecorder(), AsyncCallRecorder(), readiness)
+    runtime = ApplicationRuntime(
+        lambda _context: bot_application(), AsyncCallRecorder(), AsyncCallRecorder(), readiness
+    )
 
     await runtime.ready()
 

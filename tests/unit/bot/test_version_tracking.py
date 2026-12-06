@@ -14,7 +14,7 @@ from squid.core.settings.domain.runtime import RuntimeSettings
 from squid.core.versions.application import VersionService
 from squid.core.versions.domain import Edition, MinecraftVersion, VersionEntry, parse_version_string
 from tests.support.discord import make_layout_bot
-from tests.support.services import bot_services
+from tests.support.services import bot_application
 from tests.support.settings import RuntimeSettingsStub
 
 
@@ -62,7 +62,7 @@ async def test_version_announcements(
 ) -> None:
     versions = VersionRecorder()
     bot = make_layout_bot(
-        services=bot_services(
+        services=bot_application(
             versions=versions, settings=RuntimeSettingsStub(RuntimeSettings(version_tracker_channel_id=10))
         ),
         owner_server_id=123,
@@ -94,7 +94,7 @@ async def test_storage_errors_propagate() -> None:
     versions = VersionRecorder()
     versions.failure = RuntimeError("storage unavailable")
     bot = make_layout_bot(
-        services=bot_services(
+        services=bot_application(
             versions=versions, settings=RuntimeSettingsStub(RuntimeSettings(version_tracker_channel_id=10))
         ),
         owner_server_id=123,

@@ -16,7 +16,7 @@ from squid.core.voting.application import VoteService
 from squid.core.voting.domain import CastVoteResult, Voter, VoteSelection, VoteSessionSnapshot
 from squid_ui.ext.discord.testing import InteractionHarness, MessageHarness
 from tests.support.discord import make_layout_bot
-from tests.support.services import bot_services
+from tests.support.services import bot_application
 from tests.support.voting import build_snapshot
 
 USER_ID = 42
@@ -63,7 +63,7 @@ async def click(
     member.id = USER_ID
     interaction.user = member
     interaction.client = make_layout_bot(
-        services=bot_services(votes=votes),
+        services=bot_application(votes=votes),
         account_ids=MagicMock(resolve=AsyncMock(return_value=account_id)),
         refresh_posts=AsyncMock(),
     )

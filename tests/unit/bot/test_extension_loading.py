@@ -20,7 +20,7 @@ from squid.bot.submission.cog import BuildCommands
 from squid.core.voting.application import VoteService
 from squid_i18n import Text, source_text
 from tests.support.runtime import SchedulingRecorder
-from tests.support.services import bot_services
+from tests.support.services import bot_application
 
 LOADABLE = (*EXTENSIONS, *(name for name in DEVELOPMENT_EXTENSIONS if name.startswith("squid.")))
 """Every extension this repo owns, development-only ones included.
@@ -47,7 +47,7 @@ async def _loaded_bot(extensions: Sequence[Extension]) -> AsyncIterator[commands
     can no longer see, and the real implementation runs instead.
     """
     before = dict(sys.modules)
-    application = bot_services(votes=RegistrationVotes())
+    application = bot_application(votes=RegistrationVotes())
     bot = RedstoneSquid(lambda _context: application)
     bot.extension_manager = ExtensionManager(extensions)
     bot.background_tasks = SchedulingRecorder()

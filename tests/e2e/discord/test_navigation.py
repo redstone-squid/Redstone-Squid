@@ -23,7 +23,7 @@ from squid.core.submissions.errors import DraftAccessDeniedError, DraftNotFoundE
 from tests.e2e.discord.environment import command_environment, displayed_text
 from tests.e2e.discord.workspace_services import staff_member, staff_permissions
 from tests.support.accounts import FakeAccountRepository, InMemoryAccountService
-from tests.support.services import bot_services
+from tests.support.services import bot_application
 from tests.support.submission_form import Schematics
 
 NAVIGATION = "squid.bot.navigation.cog"
@@ -55,7 +55,7 @@ class SearchFields(SearchService):
 async def test_build_visibility_is_checked_before_opening(status: BuildStatus | None, view_pending: bool) -> None:
     accounts = FakeAccountRepository()
     permissions = staff_permissions(*((BUILD_SUBMISSION_VIEW_PENDING,) if view_pending else ()))
-    services = bot_services(
+    application = bot_application(
         accounts=InMemoryAccountService(accounts),
         permissions=permissions,
         build_queries=BuildQueries(status),
@@ -63,7 +63,7 @@ async def test_build_visibility_is_checked_before_opening(status: BuildStatus | 
         schematics=Schematics(),
         published_build_media=None,
     )
-    async with command_environment(NAVIGATION, services=services) as (bot, env):
+    async with command_environment(NAVIGATION, application=application) as (bot, env):
         bot.ui_router.mount("builds", BuildBrowseScreen.open_detail)
         channel = env.guild.create_text_channel("builds")
         member = staff_member(env, accounts)
@@ -92,8 +92,10 @@ async def test_build_creators_open_only_for_approved_credited_builds(
     status: BuildStatus, credits: list[Credit], opens: bool
 ) -> None:
     accounts = FakeAccountRepository()
-    services = bot_services(accounts=InMemoryAccountService(accounts), build_queries=BuildQueries(status, credits))
-    async with command_environment(NAVIGATION, services=services) as (bot, env):
+    application = bot_application(
+        accounts=InMemoryAccountService(accounts), build_queries=BuildQueries(status, credits)
+    )
+    async with command_environment(NAVIGATION, application=application) as (bot, env):
         bot.ui_router.mount("builds", BuildCreatorsScreen.open)
         channel = env.guild.create_text_channel("builds")
         member = env.guild.add_member(env.create_user("reader"))
@@ -121,8 +123,8 @@ class UnavailableDrafts(SubmissionDraftService):
 @pytest.mark.parametrize("error", [DraftNotFoundError(UUID(int=1)), DraftAccessDeniedError()])
 async def test_draft_access_failure_does_not_open_editor(error: Exception) -> None:
     drafts, accounts = UnavailableDrafts(error), FakeAccountRepository()
-    services = bot_services(accounts=InMemoryAccountService(accounts), submission_drafts=drafts)
-    async with command_environment(NAVIGATION, services=services) as (bot, env):
+    application = bot_application(accounts=InMemoryAccountService(accounts), submission_drafts=drafts)
+    async with command_environment(NAVIGATION, application=application) as (bot, env):
         bot.ui_router.mount("drafts", DraftEditorScreen.open_draft)
         channel = env.guild.create_text_channel("builds")
         member = env.guild.add_member(env.create_user("builder"))
@@ -146,8 +148,8 @@ async def test_draft_access_failure_does_not_open_editor(error: Exception) -> No
     ],
 )
 async def test_account_address_respects_available_tabs(tab: str, expected: str) -> None:
-    services = bot_services(accounts=InMemoryAccountService(), permissions=staff_permissions())
-    async with command_environment(NAVIGATION, services=services) as (bot, env):
+    application = bot_application(accounts=InMemoryAccountService(), permissions=staff_permissions())
+    async with command_environment(NAVIGATION, application=application) as (bot, env):
         bot.ui_router.mount("accounts", AccountWorkspace.open_account)
         channel = env.guild.create_text_channel("community")
         member = env.guild.add_member(env.create_user("builder"))

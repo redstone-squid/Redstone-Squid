@@ -6,7 +6,7 @@ from squid.core.versions.domain import Edition, MinecraftVersion, VersionEntry
 from tests.e2e.discord.environment import command_environment, displayed_text
 from tests.e2e.discord.workspace_services import staff_permissions
 from tests.support.accounts import InMemoryAccountService
-from tests.support.services import bot_services
+from tests.support.services import bot_application
 
 
 class EditionCatalogue(VersionService):
@@ -21,10 +21,10 @@ class EditionCatalogue(VersionService):
 
 
 async def test_versions_browses_a_bedrock_release_from_the_two_edition_catalogue() -> None:
-    services = bot_services(
+    application = bot_application(
         versions=EditionCatalogue(), accounts=InMemoryAccountService(), permissions=staff_permissions()
     )
-    async with command_environment("squid.bot.version_tracking_cog", services=services) as (_, env):
+    async with command_environment("squid.bot.version_tracking_cog", application=application) as (_, env):
         channel = env.guild.create_text_channel("versions")
         member = env.guild.add_member(env.create_user("builder"))
 

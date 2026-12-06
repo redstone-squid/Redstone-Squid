@@ -16,7 +16,7 @@ from squid.core.posts.domain import ResourceKind
 from squid_reactivity import CellAddress, LocalTopicBus, Topic
 from squid_ui.ext.discord import Everyone
 from squid_ui.ext.discord.testing import delivered_to, message_harness
-from tests.support.services import bot_services
+from tests.support.services import bot_application
 
 pytestmark = [
     pytest.mark.parametrize("discord_worker_context", ["discord.posts"], indirect=True),
@@ -102,7 +102,7 @@ async def test_one_resource_publish_refreshes_two_panels_without_second_post_wri
     bot = RedstoneSquid.__new__(RedstoneSquid)
     bot.topic_bus = bus
     bot.topic_publisher = bus
-    application = bot_services(posts=posts)
+    application = bot_application(posts=posts)
     bot._open_application = lambda _context: application
     bot.post_reconciler = reconciler
     source = "after"

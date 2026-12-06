@@ -25,7 +25,7 @@ from squid.core.sponsors import PublicSponsor
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
 from squid.core.tags.models import TagAssignment, TagDefinition
 from tests.support.catalogue import catalogue_name
-from tests.unit.api.fakes import MockBuildQueries, build_services
+from tests.unit.api.fakes import MockBuildQueries, build_application
 
 
 def catalogue_build(build_id: int, **changes: Any) -> Build:
@@ -226,7 +226,7 @@ async def test_record_detail_hydrates_holders_in_record_order() -> None:
     record = published_record(41, 42)
     records = PublicRecordFake(record, [catalogue_build(41), catalogue_build(42)])
 
-    detail = await get_record.fn(record.title_id, records, build_services(), ANONYMOUS)
+    detail = await get_record.fn(record.title_id, records, build_application(), ANONYMOUS)
 
     assert detail.holder_build_ids == (41, 42)
     assert [build.id for build in detail.holder_builds] == [41, 42]
@@ -237,10 +237,12 @@ async def test_record_detail_hydrates_holders_in_record_order() -> None:
 async def test_record_detail_carries_the_gallery_of_a_sole_holder_only() -> None:
     images = ["https://media.example/one.png", "https://media.example/two.png"]
     sole, first, second = (catalogue_build(id, image_urls=images) for id in (41, 42, 43))
-    services = replace(build_services(), build_queries=HolderQueries(sole, first, second))
+    application = replace(build_application(), build_queries=HolderQueries(sole, first, second))
 
-    alone = await get_record.fn(2222, PublicRecordFake(published_record(41), [sole]), services, ANONYMOUS)
-    shared = await get_record.fn(2222, PublicRecordFake(published_record(42, 43), [first, second]), services, ANONYMOUS)
+    alone = await get_record.fn(2222, PublicRecordFake(published_record(41), [sole]), application, ANONYMOUS)
+    shared = await get_record.fn(
+        2222, PublicRecordFake(published_record(42, 43), [first, second]), application, ANONYMOUS
+    )
 
     assert [media.url for media in alone.holder_media] == images
     assert shared.holder_media == ()

@@ -14,7 +14,7 @@ from msgspec import Meta
 from pydantic import BaseModel, Field
 
 from squid.api.contract import DEVICE, WEB, WEB_WRITE, contract, transport_only
-from squid.api.dependencies import CurrentCaller, Services
+from squid.api.dependencies import Application, CurrentCaller
 from squid.api.idempotency import reserve_idempotent_request
 from squid.api.pagination import (
     CursorParam,
@@ -73,8 +73,8 @@ class RecalculationMatchRequest(BaseModel):
     renew: bool = False
 
 
-def recalculation_proposals(services: Services) -> RecalculationProposalService:
-    return services.submission_recalculations
+def recalculation_proposals(application: Application) -> RecalculationProposalService:
+    return application.submission_recalculations
 
 
 Proposals = NamedDependency[SkipValidation[RecalculationProposalService]]

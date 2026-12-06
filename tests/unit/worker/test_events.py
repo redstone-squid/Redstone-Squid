@@ -19,7 +19,7 @@ from squid.worker.events import (
     MaterializeNotificationHandler,
 )
 from tests.support.voting import build_snapshot
-from tests.unit.worker.fakes import SupervisorRecorder, make_worker, worker_services
+from tests.unit.worker.fakes import SupervisorRecorder, make_worker, worker_application
 
 
 class VoteRecorder(VoteService):
@@ -227,7 +227,7 @@ async def test_periodic_poll_materializes_an_event_without_a_listen_wake_hint() 
     notifications = NotificationRecorder()
     supervisor = SupervisorRecorder()
     worker = make_worker(
-        worker_services(events=events, notifications=notifications),
+        worker_application(events=events, notifications=notifications),
         config=WorkerConfig(event_interval_seconds=7),
         supervisor=supervisor,
     )

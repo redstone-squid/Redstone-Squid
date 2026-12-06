@@ -303,7 +303,7 @@ def _override(
     The cast permits a partial graph; it does not verify that a newly reached collaborator
     exists. The service subclasses retain method-signature checking.
     """
-    fake_services = cast(
+    fake_application = cast(
         ApiApplication,
         PartialReadServices(
             tags=tags,
@@ -317,11 +317,11 @@ def _override(
         ),
     )
 
-    async def provide_services(request: Request) -> ApiApplication:
-        return fake_services
+    async def provide_application(request: Request) -> ApiApplication:
+        return fake_application
 
-    provider = cast(Provide, app.dependencies["services"])
-    provider.dependency = provide_services
+    provider = cast(Provide, app.dependencies["application"])
+    provider.dependency = provide_application
 
 
 def test_public_build_links_and_serves_retained_media(
@@ -386,7 +386,7 @@ def test_media_of_a_build_under_review_reaches_only_those_who_can_see_it(
 
 
 async def test_submission_carries_the_build_only_while_it_is_the_reviewed_revision(tmp_path: Path) -> None:
-    services = cast(
+    application = cast(
         ApiApplication,
         PartialReadServices(
             build_queries=ConfirmedBuildFake(),
@@ -394,7 +394,7 @@ async def test_submission_carries_the_build_only_while_it_is_the_reviewed_revisi
             published_build_media=PublishedMediaFake(tmp_path, b"processed image"),
         ),
     )
-    views = BrowserViews(services, Caller(kind="anonymous", subject="anonymous"))
+    views = BrowserViews(application, Caller(kind="anonymous", subject="anonymous"))
     request = Mock(spec=Request)
     summary = SubmissionSummary(
         UUID(int=1),

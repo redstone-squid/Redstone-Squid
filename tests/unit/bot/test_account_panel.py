@@ -48,7 +48,7 @@ from squid_ui.interactions import Visibility
 from squid_ui.testing import RecordingResponder, find, keys, labels, press_event, render_tree, submit_event
 from tests.support.account_edits import AccountEditRecorder
 from tests.support.accounts import FakeAccountRepository, InMemoryAccountService
-from tests.support.services import bot_services
+from tests.support.services import bot_application
 
 ACCOUNT_ID = 42
 AUTHOR_ID = 555
@@ -82,7 +82,7 @@ def _workspace(
 ) -> AccountWorkspace:
     return AccountWorkspace(
         accounts=accounts,
-        notifications=notifications or bot_services().notifications,
+        notifications=notifications or bot_application().notifications,
         edits=AccountEditRecorder(accounts.repository),
         actor=edit_actor,
         **kwargs,

@@ -19,7 +19,7 @@ from squid.core.settings.application import SettingsService
 from squid.core.settings.domain import Setting
 from squid.core.voting.domain import BuildEditVoteTarget, BuildVoteTarget, VoteKind, VoteStatus
 from tests.support.discord import make_layout_bot
-from tests.support.services import bot_services
+from tests.support.services import bot_application
 from tests.support.voting import build_snapshot
 from tests.unit.bot.posts.test_vote_renderer import PostRecorder, VoteRecorder
 
@@ -75,7 +75,7 @@ async def test_review_destinations_follow_the_session(
         guilds=[Guild(10), Guild(20), Guild(30)],
         get_channel=channels.get,
         media_previews=MediaPreviewClient(),
-        services=bot_services(
+        services=bot_application(
             build_queries=BuildQueries(build),
             settings=settings,
             votes=VoteRecorder(snapshot),
@@ -106,7 +106,7 @@ async def test_only_confirmed_builds_reach_build_channels(status: BuildStatus | 
         guilds=[Guild(10), Guild(20), Guild(30)],
         get_channel=channels.get,
         media_previews=MediaPreviewClient(),
-        services=bot_services(build_queries=BuildQueries(build), settings=settings),
+        services=bot_application(build_queries=BuildQueries(build), settings=settings),
     )
 
     posts = await BuildCardRenderer(cast(Any, bot)).desired("7")
@@ -130,7 +130,7 @@ async def test_a_credited_build_post_links_to_its_creators(credited: bool) -> No
         guilds=[Guild(10), Guild(20), Guild(30)],
         get_channel=channels.get,
         media_previews=MediaPreviewClient(),
-        services=bot_services(build_queries=BuildQueries(build), settings=Settings()),
+        services=bot_application(build_queries=BuildQueries(build), settings=Settings()),
     )
 
     posts = await BuildCardRenderer(cast(Any, bot)).desired("7")

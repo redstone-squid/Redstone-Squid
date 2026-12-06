@@ -6,7 +6,7 @@ from pytest_mock import MockerFixture
 from squid.config import SchematicConfig, WorkerConfig
 from squid.core.schematics.infrastructure import worker as worker_module
 from squid.core.schematics.infrastructure.worker import SchematicWorkerPool
-from tests.unit.worker.fakes import SupervisorRecorder, make_worker, worker_services
+from tests.unit.worker.fakes import SupervisorRecorder, make_worker, worker_application
 
 
 async def test_pool_reports_idle_in_flight_and_waiting_counts(mocker: MockerFixture) -> None:
@@ -28,7 +28,7 @@ async def test_worker_samples_pool_health_only_when_a_pool_exists(mocker: Mocker
     supervisor = SupervisorRecorder()
     pool = SchematicWorkerPool(SchematicConfig(workers=1))
     worker = make_worker(
-        worker_services(),
+        worker_application(),
         config=WorkerConfig(maintenance_interval_seconds=11),
         supervisor=supervisor,
         schematic_pool=pool,
@@ -46,7 +46,7 @@ async def test_worker_samples_pool_health_only_when_a_pool_exists(mocker: Mocker
 async def test_worker_skips_pool_health_without_the_native_pool() -> None:
     supervisor = SupervisorRecorder()
     worker = make_worker(
-        worker_services(),
+        worker_application(),
         config=WorkerConfig(),
         supervisor=supervisor,
     )

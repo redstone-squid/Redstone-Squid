@@ -29,7 +29,7 @@ from squid_ui.content.text import NEUTRAL, Localization
 from squid_ui.ext.discord.testing import AsyncCallRecorder
 from squid_ui.ext.discord.testing import InteractionHarness as UIInteractionHarness
 from squid_ui.routing import MountedRouter
-from tests.support.services import bot_services, is_configured
+from tests.support.services import bot_application, is_configured
 
 if TYPE_CHECKING:
     import squid.bot.app
@@ -112,8 +112,8 @@ def make_interaction(
     """
     send_initial = AsyncCallRecorder(result=_InitialResponseResult())
     send_followup = AsyncCallRecorder(result=_FollowupResult())
-    services = bot_services(error_reports=error_reports) if error_reports is not None else None
-    client = make_layout_bot(services=services)
+    application = bot_application(error_reports=error_reports) if error_reports is not None else None
+    client = make_layout_bot(services=application)
     interaction = cast(
         discord.Interaction[discord.Client],
         _InteractionSource(
@@ -223,7 +223,7 @@ def make_autocomplete_interaction(
         return False
 
     client = make_layout_bot(
-        services=bot_services(
+        services=bot_application(
             suggestions=suggestions,
             permissions=_AutocompletePermissions(allowed_nodes),
             accounts=_AutocompleteAccounts(),
@@ -363,16 +363,16 @@ def make_layout_bot(*, routes: MountedRouter[sd.Request[Any, Any]] | None = None
     sessions, matching the attributes application code reads from the bot.
 
     A supplied `services` must be a real `BotApplication`; build it with
-    `tests.support.services.bot_services` so its doubles are checked against production.
+    `tests.support.services.bot_application` so its doubles are checked against production.
     """
-    services = attributes.get("services")
-    if services is not None and not isinstance(services, BotApplication):
-        raise TypeError(f"services must be a BotApplication from bot_services(), got {type(services).__name__}")
+    application = attributes.get("services")
+    if application is not None and not isinstance(application, BotApplication):
+        raise TypeError(f"services must be a BotApplication from bot_application(), got {type(application).__name__}")
     bus = attributes.get("topic_bus") or LocalTopicBus()
     client = FakeClient(topic_bus=bus, **{k: v for k, v in attributes.items() if k != "topic_bus"})
 
     async def resolve(source: sd.contracts.RequestSource) -> Localization:
-        if services is None or not is_configured(services.settings):
+        if application is None or not is_configured(application.settings):
             return NEUTRAL
         return await localization_resolver(source)
 

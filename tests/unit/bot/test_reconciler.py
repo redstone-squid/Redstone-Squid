@@ -24,7 +24,7 @@ from squid.core.sync import (
 from squid.runtime import BackgroundTaskSupervisor
 from squid_reactivity import LocalTopicBus
 from tests.support.delivery_uow import ReconciliationUnitOfWork
-from tests.support.services import bot_services
+from tests.support.services import bot_application
 
 pytestmark = [
     pytest.mark.parametrize("discord_worker_context", ["discord.reconciliation"], indirect=True),
@@ -78,7 +78,7 @@ class ReconciliationHarness:
         self.events: list[object] = []
         self.queue = QueueRecorder(self.events)
         self.post_reconciler = Renderer(self.events)
-        self.services = bot_services(
+        self.services = bot_application(
             discord_reconciliation=DiscordReconciliationService(
                 uow_factory=lambda: ReconciliationUnitOfWork(self.queue)
             )

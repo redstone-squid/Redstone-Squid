@@ -18,11 +18,11 @@ from squid.runtime import BackgroundTaskSupervisor, JobHandle, WorkerApplication
 from squid.worker.app import DatabaseWorker
 from squid.worker.rendering import SchematicPreviewWorker
 from tests.support.services import unconfigured
-from tests.support.services import worker_services as checked_worker_services
+from tests.support.services import worker_application as checked_worker_services
 
 
 def make_worker(
-    services: WorkerApplication,
+    application: WorkerApplication,
     *,
     config: WorkerConfig | None = None,
     supervisor: BackgroundTaskSupervisor | None = None,
@@ -35,7 +35,7 @@ def make_worker(
         pass
 
     return DatabaseWorker(
-        services,
+        application,
         keep_database_active,
         config or WorkerConfig(),
         unconfigured(SchematicJobRunner),
@@ -130,7 +130,7 @@ class SupervisorRecorder(BackgroundTaskSupervisor):
         return next(job for job in self.jobs if job.name == name)
 
 
-def worker_services(
+def worker_application(
     *,
     cleanup: MediaCleanupRecorder | None = None,
     maintenance: MaintenanceRecorder | None = None,

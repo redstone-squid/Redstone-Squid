@@ -11,7 +11,7 @@ from litestar.params import FromPath, FromQuery, JSONBody, SkipValidation
 from pydantic import BaseModel, Field, StringConstraints
 
 from squid.api.contract import DEVICE, WEB, WEB_WRITE, contract, transport_only
-from squid.api.dependencies import CurrentCaller, Services
+from squid.api.dependencies import Application, CurrentCaller
 from squid.api.errors import responses
 from squid.api.idempotency import edit_operation_id, reserve_edit_request, reserve_idempotent_request
 from squid.api.pagination import CursorParam, OffsetParam, Page, PageSizeParam, resolve_selector
@@ -99,7 +99,7 @@ class TagProposalDetail(TagEditResponse):
 )
 @private_response
 async def list_proposals(
-    services: Services,
+    application: Application,
     caller: CurrentCaller,
     status: FromQuery[TagModerationStatus] = TagModerationStatus.PENDING,
     sort: FromQuery[ChronologicalSort] = ChronologicalSort.OLDEST,
@@ -109,7 +109,7 @@ async def list_proposals(
 ) -> Page[TagProposalDetail]:
     """Page showcase proposals in the selected moderation state."""
     caller.require_account_id()
-    page = await services.tags.proposal_page(
+    page = await application.tags.proposal_page(
         status,
         context=caller.context(),
         sort=sort,
@@ -129,7 +129,7 @@ async def list_proposals(
 )
 async def create_proposal(
     data: JSONBody[TagProposalRequest],
-    services: Services,
+    application: Application,
     caller: CurrentCaller,
     _reservation: NamedDependency[SkipValidation[None]],
 ) -> TagEditResponse:
@@ -137,8 +137,8 @@ async def create_proposal(
     caller.require_account_id()
     name, query = normalize_proposal(data.name, data.query_name)
     values = ProposalValues(display_name=name, value_type=data.value_type, edition=data.edition, query_name=query)
-    identity = await services.tags.reserve_identity(context=caller.context())
-    result = await services.edits.execute(
+    identity = await application.tags.reserve_identity(context=caller.context())
+    result = await application.edits.execute(
         EditCommand(PROPOSAL_EDIT, (Revision(tag_target(identity), 0),), values.edit_values()), context=caller.context()
     )
     return TagEditResponse(id=identity, revision=result.outcome.revisions[0].value)
@@ -164,12 +164,12 @@ def moderation_route(action: str, status: TagModerationStatus, permission: Permi
     async def moderate(
         tag_id: FromPath[int],
         data: JSONBody[TagRevisionRequest],
-        services: Services,
+        application: Application,
         caller: CurrentCaller,
         operation_id: NamedDependency[SkipValidation[UUID]],
     ) -> TagEditResponse:
         caller.require_account_id()
-        result = await services.edits.execute(
+        result = await application.edits.execute(
             EditCommand(
                 MODERATION_EDIT,
                 (Revision(tag_target(tag_id), data.revision),),
@@ -200,13 +200,13 @@ archive = moderation_route("archive", TagModerationStatus.ARCHIVED, TAG_PROPOSAL
 async def add_alias(
     tag_id: FromPath[int],
     data: JSONBody[TagAliasRequest],
-    services: Services,
+    application: Application,
     caller: CurrentCaller,
     operation_id: NamedDependency[SkipValidation[UUID]],
 ) -> TagEditResponse:
     """Add an alternate name to an official restriction."""
     caller.require_account_id()
-    result = await services.edits.execute(
+    result = await application.edits.execute(
         EditCommand(
             ALIAS_EDIT,
             (Revision(tag_target(tag_id), data.revision),),

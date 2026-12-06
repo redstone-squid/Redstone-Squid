@@ -22,7 +22,7 @@ from squid.core.notifications.application import NotificationRepository
 from squid.core.notifications.domain import NotificationKind
 from squid.core.permissions.application.services import PermissionService
 from tests.support.delivery_uow import NotificationUnitOfWork
-from tests.support.services import bot_services
+from tests.support.services import bot_application
 
 
 @dataclass
@@ -95,7 +95,7 @@ async def worker(mocker: MockerFixture) -> AsyncIterator[DeliveryWorker]:
         mocker.patch.object(
             client,
             "services",
-            bot_services(
+            bot_application(
                 notifications=NotificationService(
                     permissions=AsyncMock(spec=PermissionService),
                     uow_factory=lambda: NotificationUnitOfWork(cast(NotificationRepository, repository)),

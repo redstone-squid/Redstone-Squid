@@ -62,7 +62,7 @@ class BuildRecorder(BuildService):
         assert build_id == self.runner.build.id
         return self.runner.build
 
-    def services(self) -> ApiApplication:
+    def application(self) -> ApiApplication:
         return cast(ApiApplication, SimpleNamespace(builds=self, edits=self.runner, public_records=MockPublicRecords()))
 
 
@@ -70,16 +70,16 @@ async def test_build_form_revision_guards_the_next_edit() -> None:
     builds = BuildRecorder(result=persisted_build(status=BuildStatus.APPROVED))
     queries = AsyncMock()
     queries.get_public.return_value = builds.runner.build
-    services = AsyncMock()
-    services.submission_forms.edit_manifest.return_value = build_edit_manifest()
-    form = await get_build_form.fn(make_request({"headers": []}), 42, queries, services, ACCOUNT)
+    application = AsyncMock()
+    application.submission_forms.edit_manifest.return_value = build_edit_manifest()
+    form = await get_build_form.fn(make_request({"headers": []}), 42, queries, application, ACCOUNT)
     tag = form.headers["ETag"]
     assert tag == f'"build-42-r{form.content.revision}"'
 
     changes = BuildChanges(description="changed")
-    await edit_build.fn(42, changes, builds.services(), ACCOUNT, uuid4(), tag)
+    await edit_build.fn(42, changes, builds.application(), ACCOUNT, uuid4(), tag)
     with pytest.raises(RevisionConflictError):
-        await edit_build.fn(42, changes, builds.services(), ACCOUNT, uuid4(), tag)
+        await edit_build.fn(42, changes, builds.application(), ACCOUNT, uuid4(), tag)
 
 
 @pytest.mark.asyncio
@@ -90,7 +90,7 @@ async def test_edit_hands_the_authorization_decision_to_the_service() -> None:
     response = await edit_build.fn(
         42,
         BuildChanges(description="changed"),
-        builds.services(),
+        builds.application(),
         ACCOUNT,
         uuid4(),
         '"build-42-r1"',
@@ -110,13 +110,13 @@ async def test_edit_surfaces_the_service_authorization_refusal() -> None:
     builds = BuildRecorder(edit_error=AuthorizationError())
 
     with pytest.raises(AuthorizationError):
-        await edit_build.fn(42, BuildChanges(), builds.services(), ACCOUNT, uuid4(), '"build-42-r1"')
+        await edit_build.fn(42, BuildChanges(), builds.application(), ACCOUNT, uuid4(), '"build-42-r1"')
 
 
 @pytest.mark.asyncio
 async def test_edit_without_if_match_uses_latest_state() -> None:
     builds = BuildRecorder()
-    await edit_build.fn(42, BuildChanges(description="changed"), builds.services(), ACCOUNT, uuid4())
+    await edit_build.fn(42, BuildChanges(description="changed"), builds.application(), ACCOUNT, uuid4())
     assert builds.runner.commands[0].expected[0].value is None
 
 

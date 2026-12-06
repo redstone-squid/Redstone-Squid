@@ -17,7 +17,7 @@ from squid.core.actors import ActingContext
 from squid.core.settings.application import SettingsService
 from squid_ui.ext.discord.testing import AsyncCallRecorder, ContextHarness, InteractionHarness, MessageHarness
 from tests.support.discord import make_layout_bot
-from tests.support.services import bot_services
+from tests.support.services import bot_application
 
 
 @dataclass(frozen=True)
@@ -55,7 +55,7 @@ def make_context(bot: Any, *, slash: bool = False, in_guild: bool = True, dm_rai
 
 
 def make_bot() -> Any:
-    return make_layout_bot(services=bot_services(settings=SettingsRecorder()))
+    return make_layout_bot(services=bot_application(settings=SettingsRecorder()))
 
 
 def _rendered(call: Any) -> str:

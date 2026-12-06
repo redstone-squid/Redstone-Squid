@@ -76,14 +76,14 @@ class CliAuthorizationHttpService(Protocol):
     async def revoke_current_session(self, identity: CliIdentity, *, context: ActingContext) -> bool: ...
 
 
-class CliAuthApiServices(Protocol):
-    """Narrow runtime bundle required by CLI authorization routes."""
+class CliAuthApplication(Protocol):
+    """Narrow application required by CLI authorization routes."""
 
     cli_authorization: CliAuthorizationHttpService | None
 
 
 class _CliAuthRuntime(Protocol):
-    services: CliAuthApiServices
+    services: CliAuthApplication
 
 
 class _CliAuthAppState(Protocol):

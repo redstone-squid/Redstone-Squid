@@ -80,7 +80,7 @@ CONTEXT_FREE_OPERATIONS = {
 
 def test_process_application_operations_require_context() -> None:
     exemptions = IDENTITY_RESOLUTION | POLICY_QUERIES | INFRASTRUCTURE
-    services = set()
+    application = set()
     for bundle in (ApiApplication, BotApplication, WorkerApplication, SubmissionServices):
         types = list(get_type_hints(bundle).values())
         types.extend(
@@ -89,9 +89,9 @@ def test_process_application_operations_require_context() -> None:
         for hint in types:
             for service in get_args(hint) if get_origin(hint) is UnionType else (hint,):
                 if isclass(service) and service.__module__.startswith("squid."):
-                    services.add(service)
+                    application.add(service)
     failures = []
-    for service in services:
+    for service in application:
         for name, operation in getmembers(service, isroutine):
             if (
                 name.startswith("_")

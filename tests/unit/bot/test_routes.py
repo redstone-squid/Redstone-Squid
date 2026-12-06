@@ -11,7 +11,7 @@ from squid.bot.accounts import cog as accounts
 from squid.bot.routes import AppRequest
 from squid_ui.routing import InvalidAddress, MountedRouter
 from tests.support.discord import make_layout_bot
-from tests.support.services import bot_services
+from tests.support.services import bot_application
 
 
 @pytest.mark.parametrize(
@@ -35,7 +35,7 @@ def test_production_actions_are_canonical_addresses(
 
 
 async def test_extension_setup_and_teardown_own_their_addresses() -> None:
-    bot = make_layout_bot(add_cog=AsyncMock(), services=bot_services())
+    bot = make_layout_bot(add_cog=AsyncMock(), services=bot_application())
     router = MountedRouter[AppRequest]()
     bot.ui_router = router
     await accounts.setup(bot)

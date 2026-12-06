@@ -11,7 +11,7 @@ import pytest
 
 from squid.runtime import ApiApplication
 from tests.unit.api import fakes
-from tests.unit.api.fakes import build_services
+from tests.unit.api.fakes import build_application
 
 # An exception to the declared service types requires an explicit entry here.
 UNTYPED_STANDINS: set[str] = set()
@@ -47,11 +47,11 @@ def test_double_defines_no_method_production_lacks(name: str, double: type) -> N
 
 def test_every_double_really_is_the_service_it_replaces() -> None:
     """Populated graph fields must be instances of their declared service types."""
-    services = build_services()
+    application = build_application()
     hints = get_type_hints(ApiApplication)
     impostors = []
     for field in ApiApplication.__dataclass_fields__:
-        value = getattr(services, field)
+        value = getattr(application, field)
         if value is None:
             continue
         declared = [arg for arg in get_args(hints[field]) or (hints[field],) if arg is not type(None)]
@@ -62,6 +62,6 @@ def test_every_double_really_is_the_service_it_replaces() -> None:
 
 def test_optional_collaborators_are_the_only_ones_left_empty() -> None:
     """Only fields the API itself treats as optional may be `None` in a transport app."""
-    services = build_services()
-    empty = {field for field in ApiApplication.__dataclass_fields__ if getattr(services, field) is None}
+    application = build_application()
+    empty = {field for field in ApiApplication.__dataclass_fields__ if getattr(application, field) is None}
     assert empty == {"api_keys", "web_auth", "published_build_media"}

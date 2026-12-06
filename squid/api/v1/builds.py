@@ -16,10 +16,10 @@ from msgspec import Meta
 
 from squid.api.contract import ANONYMOUS, DEVICE, SERVICE, WEB, WEB_WRITE, browser_only, contract, transport_only
 from squid.api.dependencies import (
+    Application,
     BuildQueries,
     CurrentCaller,
     Permissions,
-    Services,
     get_build_queries,
     get_permissions,
 )
@@ -100,7 +100,7 @@ _BUILD_ETAG = re.compile(r'^"build-(?P<build_id>[1-9][0-9]*)-r(?P<revision>[1-9]
 async def edit_build(
     build_id: FromPath[int],
     data: JSONBody[BuildChanges],
-    services: Services,
+    application: Application,
     caller: UserWriter,
     operation_id: NamedDependency[UUID],
     if_match: Annotated[str | None, HeaderParameter(name="If-Match")] = None,
@@ -108,7 +108,7 @@ async def edit_build(
     """Apply a permitted build edit or submit it for review."""
     caller.require_account_id()
     context = caller.context()
-    result = await services.edits.execute(
+    result = await application.edits.execute(
         EditCommand(
             BUILD_EDIT,
             (
@@ -121,10 +121,10 @@ async def edit_build(
         ),
         context=context,
     )
-    build = await services.builds.get(build_id, context=context)
+    build = await application.builds.get(build_id, context=context)
     if build is None:
         raise BuildNotFoundError(build_id)
-    detail = BuildDetail.from_domain(build, await services.public_records.build_titles(build_id, context=context))
+    detail = BuildDetail.from_domain(build, await application.public_records.build_titles(build_id, context=context))
     headers = {"ETag": build_etag(build)}
     if result.outcome.review_vote_id is not None:
         headers["Build-Edit-Vote"] = str(result.outcome.review_vote_id)
@@ -183,7 +183,7 @@ async def build_listing(
     media_type="application/octet-stream",
 )
 async def export_builds(
-    services: Services,
+    application: Application,
     caller: CurrentCaller,
     permissions: Permissions,
     door_opening: DoorOpening,
@@ -214,7 +214,7 @@ async def export_builds(
         submitted_by,
         unattributed=unattributed,
     )
-    download = await services.catalogue_exports.builds(
+    download = await application.catalogue_exports.builds(
         file_format,
         statuses=statuses,
         submitter_account_id=submitter_id,
@@ -239,7 +239,11 @@ async def export_builds(
     opt=contract(cli=transport_only()),
 )
 async def get_build(
-    request: Request, build_id: FromPath[int], build_queries: BuildQueries, services: Services, caller: CurrentCaller
+    request: Request,
+    build_id: FromPath[int],
+    build_queries: BuildQueries,
+    application: Application,
+    caller: CurrentCaller,
 ) -> Response[BuildDetail]:
     """Return one approved public build.
 
@@ -247,7 +251,7 @@ async def get_build(
     not expose unpublished submissions, even to callers who can view them elsewhere.
     """
     build = await build_queries.get_public(build_id, context=caller.context())
-    detail = await BrowserViews(services, caller).build(build, request)
+    detail = await BrowserViews(application, caller).build(build, request)
     return Response(detail, headers={"ETag": build_etag(build)})
 
 
@@ -263,7 +267,7 @@ async def get_build_history(
     request: Request,
     build_id: FromPath[int],
     build_queries: BuildQueries,
-    services: Services,
+    application: Application,
     caller: CurrentCaller,
     sort: FromQuery[ChronologicalSort] = ChronologicalSort.NEWEST,
     cursor: CursorParam = None,
@@ -271,7 +275,7 @@ async def get_build_history(
     page_size: PageSizeParam = 20,
 ) -> Page[PublicBuildRevision]:
     """List published revisions newest first, with changes to public build fields."""
-    manifest = await services.submission_forms.edit_manifest(
+    manifest = await application.submission_forms.edit_manifest(
         locale=locale_for_request(request), context=caller.context()
     )
     labels = {field.id: field.label for category in manifest.categories for field in manifest.fields_for(category.code)}
@@ -295,11 +299,15 @@ async def get_build_history(
     opt=contract(cli=browser_only()),
 )
 async def get_build_form(
-    request: Request, build_id: FromPath[int], build_queries: BuildQueries, services: Services, caller: CurrentCaller
+    request: Request,
+    build_id: FromPath[int],
+    build_queries: BuildQueries,
+    application: Application,
+    caller: CurrentCaller,
 ) -> Response[SavedBuildFormResponse]:
     """Read an approved build in the moderator editor's form vocabulary."""
     build = await build_queries.get_public(build_id, context=caller.context())
-    manifest = await services.submission_forms.edit_manifest(
+    manifest = await application.submission_forms.edit_manifest(
         locale=locale_for_request(request), context=caller.context()
     )
     saved = BuildAnswers.of(build)
@@ -323,9 +331,11 @@ async def get_build_form(
     opt=contract(cli=transport_only()),
     media_type="application/octet-stream",
 )
-async def get_mirrored_image(build_id: FromPath[int], mirror_id: FromPath[UUID], services: Services) -> Response[bytes]:
+async def get_mirrored_image(
+    build_id: FromPath[int], mirror_id: FromPath[UUID], application: Application
+) -> Response[bytes]:
     """Serve the saved image while its build and source link are public."""
-    media = services.published_build_media
+    media = application.published_build_media
     result = await media.mirror_content(build_id, mirror_id, context=ActingContext.current()) if media else None
     if result is None:
         raise BuildNotFoundError(build_id)
@@ -346,11 +356,11 @@ async def get_mirrored_image(build_id: FromPath[int], mirror_id: FromPath[UUID],
 async def get_thumbnail(
     build_id: FromPath[int],
     mirror_id: FromPath[UUID],
-    services: Services,
+    application: Application,
     size: FromQuery[Literal["square", "medium"]] = "square",
 ) -> Response[bytes]:
     """Serve a WebP preview of a public build link."""
-    media = services.published_build_media
+    media = application.published_build_media
     content = (
         await media.thumbnail_content(build_id, mirror_id, medium=size == "medium", context=ActingContext.current())
         if media
@@ -370,11 +380,11 @@ async def get_thumbnail(
 async def get_retained_thumbnail(
     build_id: FromPath[int],
     upload_id: FromPath[UUID],
-    services: Services,
+    application: Application,
     size: FromQuery[Literal["square", "medium"]] = "square",
 ) -> Response[bytes]:
     """Serve a WebP preview of a retained image on an approved build."""
-    media = services.published_build_media
+    media = application.published_build_media
     content = (
         await media.retained_preview_content(
             build_id, upload_id, medium=size == "medium", context=ActingContext.current()
@@ -406,12 +416,12 @@ def _thumbnail_response(build_id: int, content: bytes | None) -> Response[bytes]
 async def get_build_media(
     build_id: FromPath[int],
     upload_id: FromPath[UUID],
-    services: Services,
+    application: Application,
     build_queries: BuildQueries,
     caller: CurrentCaller,
 ) -> File:
     """Serve a retained media output while its build is approved, or to whoever can review it before then."""
-    media = services.published_build_media
+    media = application.published_build_media
     context = caller.context()
     outputs = await media.outputs(build_id, upload_id=upload_id, context=context) if media else []
     if media is not None and not outputs and await build_queries.get_access(build_id, context=context) is not None:
@@ -567,13 +577,13 @@ def _expected_revision(build_id: int, if_match: str | None) -> int:
     opt=contract(cli=transport_only(), scopes=(REPORT_SUBMIT.name,)),
 )
 async def report_compatibility(
-    build_id: FromPath[int], data: JSONBody[CompatibilityReportRequest], services: Services, caller: CurrentCaller
+    build_id: FromPath[int], data: JSONBody[CompatibilityReportRequest], application: Application, caller: CurrentCaller
 ) -> CompatibilityReportResult:
     """Report that a build works or fails on a release.
 
     Maintainers' and moderators' results count at once; other members' wait for confirmation.
     """
-    counted = await services.builds.report_compatibility(
+    counted = await application.builds.report_compatibility(
         build_id, data.version, compatible=data.compatible, context=caller.context()
     )
     return CompatibilityReportResult(counted=counted)
@@ -586,14 +596,16 @@ async def report_compatibility(
     security=[ANONYMOUS, WEB, DEVICE],
     opt=contract(cli=transport_only()),
 )
-async def pending_version_results(build_id: FromPath[int], services: Services, caller: CurrentCaller) -> VersionResults:
+async def pending_version_results(
+    build_id: FromPath[int], application: Application, caller: CurrentCaller
+) -> VersionResults:
     """Members' unconfirmed results on a build, per release."""
     context = caller.context()
-    results = await services.builds.pending_version_results(build_id, context=context)
+    results = await application.builds.pending_version_results(build_id, context=context)
     return VersionResults(
         pending=[PendingVersionResultsView.model_validate(result) for result in results],
         can_decide=caller.account_id is not None
-        and await services.builds.may_settle_version_results(build_id, context=context),
+        and await application.builds.may_settle_version_results(build_id, context=context),
     )
 
 
@@ -607,11 +619,11 @@ async def pending_version_results(build_id: FromPath[int], services: Services, c
     opt=contract(cli=transport_only()),
 )
 async def decide_version_results(
-    build_id: FromPath[int], data: JSONBody[VersionResultDecision], services: Services, caller: CurrentCaller
+    build_id: FromPath[int], data: JSONBody[VersionResultDecision], application: Application, caller: CurrentCaller
 ) -> None:
     """Confirm or reject members' results on a release of a build you maintain or moderate."""
     caller.require_account_id()
-    await services.builds.settle_version_results(
+    await application.builds.settle_version_results(
         build_id, data.version, compatible=data.compatible, context=caller.context()
     )
 

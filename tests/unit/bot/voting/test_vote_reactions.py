@@ -41,7 +41,7 @@ from squid.core.voting.infrastructure.discord_cards import DiscordVoteCards
 from squid.runtime import BackgroundTaskSupervisor
 from squid_ui.ext.discord.testing import MessageHarness
 from tests.support.discord import make_layout_bot, make_reaction_payload
-from tests.support.services import bot_services
+from tests.support.services import bot_application
 from tests.support.voting import GENERIC_MENU, poll_snapshot
 
 if TYPE_CHECKING:
@@ -272,7 +272,7 @@ class ReactionHarness:
         self.votes = Votes(self.trace)
         self.accounts = Accounts()
         self.permissions = Permissions()
-        self.services = bot_services(
+        self.services = bot_application(
             votes=self.votes,
             accounts=self.accounts,
             permissions=self.permissions,

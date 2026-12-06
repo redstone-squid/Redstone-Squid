@@ -40,7 +40,7 @@ from squid_ui.testing import RecordingResponder, submit_event
 from tests.support.discord import make_layout_bot
 from tests.support.edits import bound_revisions
 from tests.support.grants import grants
-from tests.support.services import bot_services
+from tests.support.services import bot_application
 
 GUILD_ID = 7
 EVERYTHING = (SETTINGS_SERVER_VIEW, SETTINGS_SERVER_EDIT, SETTINGS_VOTING_EDIT)
@@ -395,7 +395,7 @@ async def test_diagnostics_rechecks_access_and_refreshes_settings() -> None:
     async def navigate(destination: str) -> None:
         key = next(key for key in message_root.snapshot().handler_keys if key.endswith(destination))
         interaction = interaction_harness(user_id=1)
-        interaction.client = make_layout_bot(services=bot_services())
+        interaction.client = make_layout_bot(services=bot_application())
         await message_root.dispatch(key, interaction, generation=message_root.generation)
 
     settings.stored["Vote"] = 13

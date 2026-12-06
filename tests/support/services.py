@@ -128,7 +128,7 @@ def _build[ContainerT](
     return container(**values)
 
 
-def bot_services(**overrides: object) -> BotApplication:
+def bot_application(**overrides: object) -> BotApplication:
     """Build a `BotApplication` from the given doubles, leaving every other service unconfigured.
 
     Each double must be an instance of its field's declared type: a subclass of the service or
@@ -145,7 +145,7 @@ async def _unconfigured_job(*, context: ActingContext) -> NoReturn:
     raise AssertionError("the test did not configure this worker maintenance job")
 
 
-def worker_services(**overrides: object) -> WorkerApplication:
+def worker_application(**overrides: object) -> WorkerApplication:
     """Build a `WorkerApplication` from the given doubles, leaving every other capability unconfigured.
 
     Optional collaborators default to `None`, which is how a worker without them is composed.

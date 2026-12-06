@@ -29,9 +29,9 @@ from squid.api.contract import (
 )
 from squid.api.dependencies import (
     Accounts,
+    Application,
     CatalogueStatistics,
     CurrentCaller,
-    Services,
     get_accounts,
     get_catalogue_stats,
 )
@@ -200,7 +200,7 @@ async def get_me(accounts: Accounts, caller: UserCaller) -> Response[AccountDeta
     media_type="application/octet-stream",
 )
 async def export_me(
-    services: Services,
+    application: Application,
     caller: UserCaller,
     file_format: FormatParam = ExportFormat.JSON,
 ) -> Response[bytes]:
@@ -210,7 +210,7 @@ async def export_me(
     attachment references. Each download carries its schema version and generation time.
     """
     caller.browser_binding()
-    download = await services.account_exports.download(file_format, context=caller.context())
+    download = await application.account_exports.download(file_format, context=caller.context())
     return export_response("account", download)
 
 
@@ -287,7 +287,7 @@ async def update_profile(
     data: JSONBody[ProfileUpdateRequest],
     accounts: Accounts,
     caller: ManageCaller,
-    services: Services,
+    application: Application,
     operation_id: NamedDependency[SkipValidation[UUID]],
     if_match: Annotated[str | None, HeaderParameter(name="If-Match")] = None,
     *,
@@ -301,7 +301,7 @@ async def update_profile(
     response_headers: dict[str, str] = {}
     if caller.account_id is None:
         raise AuthenticationError
-    await services.edits.execute(
+    await application.edits.execute(
         EditCommand(
             PROFILE_EDIT,
             (expected_revision(account_target(caller.account_id), if_match),),
@@ -375,7 +375,7 @@ async def set_identity_visibility(
     data: JSONBody[IdentityVisibilityRequest],
     accounts: Accounts,
     caller: ManageCaller,
-    services: Services,
+    application: Application,
     operation_id: NamedDependency[SkipValidation[UUID]],
     if_match: Annotated[str | None, HeaderParameter(name="If-Match")] = None,
     *,
@@ -385,7 +385,7 @@ async def set_identity_visibility(
     response_headers: dict[str, str] = {}
     if caller.account_id is None:
         raise AuthenticationError
-    await services.edits.execute(
+    await application.edits.execute(
         EditCommand(
             VISIBILITY_EDIT,
             (expected_revision(account_target(caller.account_id), if_match),),
@@ -420,7 +420,7 @@ async def set_identity_visibility(
 async def unlink_identity(
     identity_id: FromPath[int],
     caller: ManageCaller,
-    services: Services,
+    application: Application,
     operation_id: NamedDependency[SkipValidation[UUID]],
     if_match: Annotated[str | None, HeaderParameter(name="If-Match")] = None,
     *,
@@ -435,7 +435,7 @@ async def unlink_identity(
     if caller.account_id is None:
         raise AuthenticationError
     expected = expected_revision(account_target(caller.account_id), if_match)
-    result = await services.edits.execute(
+    result = await application.edits.execute(
         EditCommand(UNLINK_EDIT, (expected,), EditValues.of({"identity_id": identity_id}), operation_id=operation_id),
         context=caller.context(),
     )
@@ -638,7 +638,7 @@ async def complete_merge_offer(
     opt=contract(cli=transport_only()),
 )
 async def get_public_account(
-    account_id: FromPath[UUID], accounts: Accounts, services: Services, caller: CurrentCaller
+    account_id: FromPath[UUID], accounts: Accounts, application: Application, caller: CurrentCaller
 ) -> PublicCreatorProfile:
     """Return an account's public profile, following account-merge redirects.
 
@@ -648,7 +648,7 @@ async def get_public_account(
     profile = await accounts.get_public_profile(account_id, context=caller.context())
     if profile is None:
         raise AccountNotFoundError(public_id=account_id)
-    return await BrowserViews(services, caller).creator(profile)
+    return await BrowserViews(application, caller).creator(profile)
 
 
 @post(
@@ -721,7 +721,7 @@ async def clear_profile(
     target: TargetAccount,
     accounts: Accounts,
     caller: NamedDependency[SkipValidation[Caller]],
-    services: Services,
+    application: Application,
     operation_id: NamedDependency[SkipValidation[UUID]],
     if_match: Annotated[str | None, HeaderParameter(name="If-Match")] = None,
     *,
@@ -731,7 +731,7 @@ async def clear_profile(
     response_headers: dict[str, str] = {}
     if if_match is None:
         raise RevisionRequiredError
-    await services.edits.execute(
+    await application.edits.execute(
         EditCommand(
             PROFILE_CLEAR,
             (expected_revision(account_target(target), if_match),),
@@ -799,7 +799,7 @@ async def own_credit_claims(
     response_headers={"Cache-Control": "private, no-store"},
 )
 async def credited_builds(
-    services: Services,
+    application: Application,
     caller: CurrentCaller,
     offset: OffsetParam = None,
     sort: FromQuery[ChronologicalSort] = ChronologicalSort.NEWEST,
@@ -810,7 +810,7 @@ async def credited_builds(
     if caller.kind != "account":
         raise AuthenticationError
     return Page.from_domain(
-        await services.viewer_queries.portfolio(
+        await application.viewer_queries.portfolio(
             resolve_selector(offset=offset, cursor=cursor, sort=sort), page_size, context=caller.context()
         )
     )

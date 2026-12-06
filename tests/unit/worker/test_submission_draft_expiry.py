@@ -1,14 +1,14 @@
 """Worker scheduling coverage for synchronized-draft retention."""
 
 from squid.config import WorkerConfig
-from tests.unit.worker.fakes import MaintenanceRecorder, SupervisorRecorder, make_worker, worker_services
+from tests.unit.worker.fakes import MaintenanceRecorder, SupervisorRecorder, make_worker, worker_application
 
 
 async def test_worker_schedules_and_invokes_bounded_draft_expiry() -> None:
     maintenance = MaintenanceRecorder(expiry_result=2)
     supervisor = SupervisorRecorder()
     worker = make_worker(
-        worker_services(maintenance=maintenance),
+        worker_application(maintenance=maintenance),
         config=WorkerConfig(maintenance_interval_seconds=30),
         supervisor=supervisor,
     )

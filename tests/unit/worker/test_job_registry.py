@@ -10,7 +10,7 @@ from squid.core.actors import ActingContext
 from squid.core.media.application.jobs import MediaProcessingJobRunner
 from squid.worker.app import WorkerJobSpec
 from squid.worker.rendering import SchematicPreviewWorker
-from tests.unit.worker.fakes import SupervisorRecorder, make_worker, worker_services
+from tests.unit.worker.fakes import SupervisorRecorder, make_worker, worker_application
 
 
 class MediaRunnerRecorder(MediaProcessingJobRunner):
@@ -36,12 +36,12 @@ class PreviewCleanupRecorder(SchematicPreviewWorker):
 
 @pytest.mark.parametrize("media_enabled", [False, True])
 async def test_worker_scheduling_and_readiness_derive_from_the_same_registry(media_enabled: bool) -> None:
-    services = worker_services()
+    application = worker_application()
     if media_enabled:
-        services = replace(services, media_runner=MediaRunnerRecorder())
+        application = replace(application, media_runner=MediaRunnerRecorder())
     supervisor = SupervisorRecorder()
     worker = make_worker(
-        services,
+        application,
         config=WorkerConfig(media_job_interval_seconds=5, maintenance_interval_seconds=11),
         supervisor=supervisor,
     )
@@ -71,9 +71,9 @@ def test_worker_job_specs_are_frozen_values() -> None:
 
 async def test_media_job_captures_the_runner_registered_at_construction() -> None:
     runner = MediaRunnerRecorder()
-    services = replace(worker_services(), media_runner=runner)
+    application = replace(worker_application(), media_runner=runner)
     worker = make_worker(
-        services,
+        application,
         config=WorkerConfig(media_job_concurrency=3),
     )
     media_job = next(spec for spec in worker.job_specs if spec.name == "media-processing")
@@ -86,7 +86,7 @@ async def test_media_job_captures_the_runner_registered_at_construction() -> Non
 async def test_preview_cleanup_is_registered_with_worker_maintenance() -> None:
     previews = PreviewCleanupRecorder()
     worker = make_worker(
-        worker_services(),
+        worker_application(),
         config=WorkerConfig(maintenance_interval_seconds=11),
         schematic_renders=previews,
     )
@@ -104,7 +104,7 @@ async def test_draft_schematic_processing_runs_independently_of_native_jobs() ->
     async def process(*, context: ActingContext) -> None:
         calls.append("processed")
 
-    worker = make_worker(replace(worker_services(), process_submission_schematics=process))
+    worker = make_worker(replace(worker_application(), process_submission_schematics=process))
     processing = next(spec for spec in worker.job_specs if spec.name == "submission-schematics")
     assert not processing.critical
     assert "schematic-jobs" in {spec.name for spec in worker.job_specs}

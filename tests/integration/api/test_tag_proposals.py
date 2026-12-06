@@ -29,7 +29,7 @@ from squid.core.tags.application.edits import (
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
 from squid.core.tags.models import TagDefinition
 from tests.support.litestar import asgi_transport, route_app
-from tests.unit.api.fakes import build_services
+from tests.unit.api.fakes import build_application
 
 
 async def test_tag_review_and_restriction_alias(
@@ -60,9 +60,11 @@ async def test_tag_review_and_restriction_alias(
             ALIAS_EDIT: TagAliasEdit(permissions),
         },
     )
-    services = replace(build_services(), tags=TagService(uow_factory=factory), edits=edits, permissions=permissions)
+    application = replace(
+        build_application(), tags=TagService(uow_factory=factory), edits=edits, permissions=permissions
+    )
     app = route_app([router], overrides={})
-    app.state.runtime = SimpleNamespace(services=services)
+    app.state.runtime = SimpleNamespace(services=application)
     context = ActingContext.direct(UserActor(account_id=account.id, is_bot_owner=True))
     caller = Caller(kind="account", subject="reviewer", account_id=account.id, nodes=UNBOUNDED, acting_context=context)
     monkeypatch.setattr(security, "authenticated_caller", AsyncMock(return_value=caller))

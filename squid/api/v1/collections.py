@@ -9,7 +9,7 @@ from litestar.params import FromPath, HeaderParameter, JSONBody, QueryParameter,
 from pydantic import BaseModel, Field
 
 from squid.api.contract import ANONYMOUS, DEVICE, WEB, WEB_WRITE, contract, transport_only
-from squid.api.dependencies import CurrentCaller, Services
+from squid.api.dependencies import Application, CurrentCaller
 from squid.api.errors import responses
 from squid.api.idempotency import reserve_idempotent_request
 from squid.api.revisions import EDIT_ETAG, expected_revision, revision_etag
@@ -55,13 +55,13 @@ def precondition(collection_id: UUID, if_match: str | None) -> int | None:
     guards=[requires(ACCOUNT_SELF_READ)],
 )
 async def list_collections(
-    services: Services,
+    application: Application,
     caller: CurrentCaller,
     offset: Annotated[int, QueryParameter(ge=0)] = 0,
     limit: Annotated[int, QueryParameter(ge=1, le=100)] = 50,
 ) -> tuple[CollectionSummary, ...]:
     """List the caller's collections, newest first."""
-    return await services.collections.list_owned(offset, limit, context=caller.context())
+    return await application.collections.list_owned(offset, limit, context=caller.context())
 
 
 @get(
@@ -73,12 +73,12 @@ async def list_collections(
     opt=contract(cli=transport_only()),
 )
 async def get_collection(
-    collection_id: FromPath[UUID], services: Services, caller: CurrentCaller
+    collection_id: FromPath[UUID], application: Application, caller: CurrentCaller
 ) -> Response[CollectionDetail]:
     """Read a public collection or one owned by the caller."""
-    include_private = caller.account_id is not None and await caller.allows(services.permissions, ACCOUNT_SELF_READ)
+    include_private = caller.account_id is not None and await caller.allows(application.permissions, ACCOUNT_SELF_READ)
     return collection_response(
-        await services.collections.get(collection_id, include_private=include_private, context=caller.context())
+        await application.collections.get(collection_id, include_private=include_private, context=caller.context())
     )
 
 
@@ -94,13 +94,13 @@ async def get_collection(
     response_headers=[EDIT_ETAG],
 )
 async def create_collection(
-    services: Services,
+    application: Application,
     caller: CurrentCaller,
     _reservation: NamedDependency[SkipValidation[None]],
     data: JSONBody[CollectionSettings],
 ) -> Response[CollectionSummary]:
     """Create a collection owned by the caller."""
-    return collection_response(await services.collections.create(data, context=caller.context()), 201)
+    return collection_response(await application.collections.create(data, context=caller.context()), 201)
 
 
 @put(
@@ -115,7 +115,7 @@ async def create_collection(
     response_headers=[EDIT_ETAG],
 )
 async def update_collection(
-    services: Services,
+    application: Application,
     caller: CurrentCaller,
     _reservation: NamedDependency[SkipValidation[None]],
     data: JSONBody[CollectionSettings],
@@ -124,7 +124,7 @@ async def update_collection(
 ) -> Response[CollectionDetail]:
     """Replace the collection title and visibility."""
     return collection_response(
-        await services.collections.edit(
+        await application.collections.edit(
             collection_id, precondition(collection_id, if_match), data, context=caller.context()
         )
     )
@@ -142,7 +142,7 @@ async def update_collection(
     response_headers=[EDIT_ETAG],
 )
 async def add_entry(
-    services: Services,
+    application: Application,
     caller: CurrentCaller,
     _reservation: NamedDependency[SkipValidation[None]],
     data: JSONBody[AddEntry],
@@ -151,7 +151,7 @@ async def add_entry(
 ) -> Response[CollectionDetail]:
     """Append one catalogue item."""
     return collection_response(
-        await services.collections.edit(
+        await application.collections.edit(
             collection_id, precondition(collection_id, if_match), data, context=caller.context()
         )
     )
@@ -169,7 +169,7 @@ async def add_entry(
     response_headers=[EDIT_ETAG],
 )
 async def update_note(
-    services: Services,
+    application: Application,
     caller: CurrentCaller,
     _reservation: NamedDependency[SkipValidation[None]],
     data: JSONBody[CollectionEntryNote],
@@ -179,7 +179,7 @@ async def update_note(
 ) -> Response[CollectionDetail]:
     """Replace or clear the note on an entry."""
     return collection_response(
-        await services.collections.edit(
+        await application.collections.edit(
             collection_id,
             precondition(collection_id, if_match),
             EditNote(entry_id, data.note),
@@ -200,7 +200,7 @@ async def update_note(
     response_headers=[EDIT_ETAG],
 )
 async def move_entry(
-    services: Services,
+    application: Application,
     caller: CurrentCaller,
     _reservation: NamedDependency[SkipValidation[None]],
     data: JSONBody[CollectionEntryPosition],
@@ -210,7 +210,7 @@ async def move_entry(
 ) -> Response[CollectionDetail]:
     """Move an entry before another entry or to the end."""
     return collection_response(
-        await services.collections.edit(
+        await application.collections.edit(
             collection_id,
             precondition(collection_id, if_match),
             MoveEntry(entry_id, data.before_entry_id),
@@ -231,7 +231,7 @@ async def move_entry(
     response_headers=[EDIT_ETAG],
 )
 async def remove_entry(
-    services: Services,
+    application: Application,
     caller: CurrentCaller,
     _reservation: NamedDependency[SkipValidation[None]],
     collection_id: FromPath[UUID],
@@ -240,7 +240,7 @@ async def remove_entry(
 ) -> Response[CollectionDetail]:
     """Remove one entry."""
     return collection_response(
-        await services.collections.edit(
+        await application.collections.edit(
             collection_id, precondition(collection_id, if_match), RemoveEntry(entry_id), context=caller.context()
         )
     )
@@ -257,14 +257,14 @@ async def remove_entry(
     dependencies={"_reservation": Provide(reserve_idempotent_request)},
 )
 async def delete_collection(
-    services: Services,
+    application: Application,
     caller: CurrentCaller,
     _reservation: NamedDependency[SkipValidation[None]],
     collection_id: FromPath[UUID],
     if_match: IfMatch = None,
 ) -> None:
     """Delete the collection and its entries."""
-    await services.collections.delete(collection_id, precondition(collection_id, if_match), context=caller.context())
+    await application.collections.delete(collection_id, precondition(collection_id, if_match), context=caller.context())
 
 
 router = Router(

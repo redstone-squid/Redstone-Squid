@@ -28,7 +28,7 @@ from squid.core.submissions.application.inference_runs import SubmissionInferenc
 from squid.core.submissions.domain import DraftSnapshot, DraftStatus
 from tests.e2e.discord.environment import command_environment, displayed_text
 from tests.support.accounts import FakeAccountRepository, InMemoryAccountService
-from tests.support.services import bot_services
+from tests.support.services import bot_application
 from tests.support.submission_form import Finalization, Forms, Intake
 
 EXTENSION = "squid.bot.submission.cog"
@@ -86,10 +86,10 @@ def saved_draft(identifier: int, *, account_id: int = 1, status: DraftStatus = D
 @pytest.mark.parametrize("inbox", [True, False])
 async def test_saved_drafts_preserves_bot_owner_authority(inbox: bool) -> None:
     accounts, drafts, runs = FakeAccountRepository(), DraftListing(), InferenceListing()
-    services = bot_services(
+    application = bot_application(
         accounts=InMemoryAccountService(accounts), submission_drafts=drafts, submission_inference=runs
     )
-    async with command_environment(EXTENSION, services=services) as (bot, env):
+    async with command_environment(EXTENSION, application=application) as (bot, env):
         owner = env.create_user("owner")
         bot.owner_id = owner.id
         accounts.seed_account(owner.id, account_id=1, consent=PrivacyNoticeReceipt.grant_current())
@@ -110,14 +110,14 @@ async def test_saved_drafts_paginate_all_entries(inbox: bool, draft_count: int, 
     drafts = DraftListing(tuple(saved_draft(i + 1) for i in range(draft_count)))
     runs = InferenceListing(tuple(UUID(int=i + 100) for i in range(run_count)))
     accounts = FakeAccountRepository()
-    services = bot_services(
+    application = bot_application(
         accounts=InMemoryAccountService(accounts), submission_drafts=drafts, submission_inference=runs
     )
     expected = {
         *(DraftEditorScreen.open_draft.custom_id(draft_id=draft.snapshot.id) for draft in drafts.drafts),
         *(reopen_inference.custom_id(run_id=run_id) for run_id in runs.runs),
     }
-    async with command_environment(EXTENSION, services=services) as (bot, env):
+    async with command_environment(EXTENSION, application=application) as (bot, env):
         author = env.guild.add_member(env.create_user("author"))
         accounts.seed_account(author.id, account_id=1, consent=PrivacyNoticeReceipt.grant_current())
         bot.owner_id = author.id
@@ -152,7 +152,7 @@ async def test_staff_loses_access_to_an_inbox_draft_after_authority_is_revoked(b
     uow.submission_drafts.list_attention.return_value = Page((draft,), 1, None, None)
     permissions = PermissionService(uow_factory=lambda: uow)
     drafts = SubmissionDraftService(CheckedInFormManifestRegistry(), permissions=permissions, uow_factory=lambda: uow)
-    services = bot_services(
+    application = bot_application(
         accounts=InMemoryAccountService(accounts),
         permissions=permissions,
         submission_drafts=drafts,
@@ -161,7 +161,7 @@ async def test_staff_loses_access_to_an_inbox_draft_after_authority_is_revoked(b
         submission_intake=Intake(),
         submission_finalization=Finalization(),
     )
-    async with command_environment(EXTENSION, services=services) as (bot, env):
+    async with command_environment(EXTENSION, application=application) as (bot, env):
         guild = env.guild
         role = guild.create_role("Draft editors")
         user = env.create_user("reviewer")

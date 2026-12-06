@@ -25,7 +25,7 @@ from squid.core.voting.errors import InvalidVoteConfigurationError
 from squid.worker.events import ApplyBuildVoteOutcomeHandler
 from squid_ui.ext.discord.testing import AsyncCallRecorder, MessageHarness
 from tests.support.discord import make_layout_bot
-from tests.support.services import bot_services
+from tests.support.services import bot_application
 from tests.support.voting import build_snapshot
 
 pytestmark = [
@@ -69,7 +69,7 @@ class BuildsRecorder(BuildService):
 
 
 def _bot(snapshot: VoteSessionSnapshot | None) -> Any:
-    return make_layout_bot(services=bot_services(votes=VotesRecorder(snapshot), builds=BuildsRecorder()))
+    return make_layout_bot(services=bot_application(votes=VotesRecorder(snapshot), builds=BuildsRecorder()))
 
 
 @pytest.mark.parametrize(

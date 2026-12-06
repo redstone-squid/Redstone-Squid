@@ -17,7 +17,7 @@ from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import Build, OtherBuild
 from squid.core.events import DomainEvent, UnsupportedEventVersionError
 from squid.runtime import BotApplication
-from tests.support.services import bot_services
+from tests.support.services import bot_application
 
 pytestmark = [
     pytest.mark.parametrize("discord_worker_context", ["events.discord.build.submitted"], indirect=True),
@@ -70,7 +70,7 @@ class _Bot:
 
 def _handler(build: Build) -> tuple[PostSubmittedBuildHandler, BuildQueryRecorder]:
     queries = BuildQueryRecorder(build)
-    bot = cast(Any, _Bot(bot_services(build_queries=queries)))
+    bot = cast(Any, _Bot(bot_application(build_queries=queries)))
     return PostSubmittedBuildHandler(bot), queries
 
 

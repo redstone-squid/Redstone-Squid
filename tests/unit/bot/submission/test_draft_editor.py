@@ -89,7 +89,7 @@ from squid_ui.interactions.forms import FormValueError
 from squid_ui.testing import find, find_all, labels, texts
 from tests.support.draft_edits import DraftEditRecorder
 from tests.support.edits import bound_revisions
-from tests.support.services import bot_services
+from tests.support.services import bot_application
 
 
 class Drafts(SubmissionDraftService):
@@ -213,7 +213,7 @@ def setup(
         expires_at=now.add(days=7, days_assumed_24h_ok=True),
     )
     drafts = Drafts(draft)
-    services = bot_services(
+    application = bot_application(
         submission_drafts=drafts,
         edits=DraftEditRecorder(drafts),
         submission_forms=Forms(),
@@ -221,14 +221,14 @@ def setup(
         submission_intake=Intake(),
         tags=Tags(),
     )
-    return services, drafts
+    return application, drafts
 
 
 async def open_editor(
-    services: BotApplication, drafts: Drafts, actor: int = 7, *, render_card: Any = None
+    application: BotApplication, drafts: Drafts, actor: int = 7, *, render_card: Any = None
 ) -> DraftEditorScreen:
     editor = await DraftEditorScreen.load(
-        services,
+        application,
         drafts.current.snapshot.id,
         resolve_actor=AsyncMock(return_value=UserActor(account_id=actor)),
         changes=LocalTopicBus().topic("submission_draft", str(drafts.current.snapshot.id)),
@@ -247,11 +247,11 @@ def press() -> Mock:
 
 
 async def test_reopening_reads_saved_answers_and_pinned_manifest() -> None:
-    services, drafts = setup()
-    first = await open_editor(services, drafts)
+    application, drafts = setup()
+    first = await open_editor(application, drafts)
     with transaction() as tx:
         await first.workspace.save_values(tx, {"display_name": "Saved name"})
-    reopened = await open_editor(services, drafts)
+    reopened = await open_editor(application, drafts)
     assert reopened.workspace is not first.workspace
     assert reopened.workspace.draft.snapshot.answers["display_name"] == "Saved name"
     assert reopened.workspace.manifest.revision == reopened.workspace.draft.snapshot.schema_revision
@@ -269,18 +269,18 @@ async def test_reopening_reads_saved_answers_and_pinned_manifest() -> None:
 async def test_staff_authority_survives_open_refresh_save_and_submit(
     actor: Actor, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    services, drafts = setup()
+    application, drafts = setup()
     drafts.required_actor = actor
     resolve_actor = AsyncMock(return_value=actor)
     files = AsyncMock(return_value=())
     status = AsyncMock(return_value=None)
     submit = AsyncMock()
-    monkeypatch.setattr(services.submission_intake, "list", files)
-    monkeypatch.setattr(services.submission_finalization, "status", status)
-    monkeypatch.setattr(services.submission_finalization, "submit", submit)
+    monkeypatch.setattr(application.submission_intake, "list", files)
+    monkeypatch.setattr(application.submission_finalization, "status", status)
+    monkeypatch.setattr(application.submission_finalization, "submit", submit)
     draft_id = drafts.current.snapshot.id
     editor = await DraftEditorScreen.load(
-        services,
+        application,
         draft_id,
         changes=LocalTopicBus().topic("submission_draft", str(draft_id)),
         resolve_actor=resolve_actor,
@@ -314,10 +314,10 @@ async def test_staff_authority_survives_open_refresh_save_and_submit(
 
 
 async def test_undo_resolves_the_current_actor() -> None:
-    services, drafts = setup()
+    application, drafts = setup()
     resolve_actor = AsyncMock(return_value=UserActor(account_id=7))
     editor = await DraftEditorScreen.load(
-        services,
+        application,
         drafts.current.snapshot.id,
         changes=LocalTopicBus().topic("submission_draft", str(drafts.current.snapshot.id)),
         resolve_actor=resolve_actor,
@@ -335,8 +335,8 @@ async def test_undo_resolves_the_current_actor() -> None:
 
 
 async def test_stale_modal_does_not_overwrite_a_newer_edit() -> None:
-    services, drafts = setup()
-    ws = (await open_editor(services, drafts)).workspace
+    application, drafts = setup()
+    ws = (await open_editor(application, drafts)).workspace
     base_revision = ws.draft.snapshot.revision
     with transaction() as tx:
         await ws.save_values(tx, {"display_name": "Newer value"})
@@ -350,8 +350,8 @@ async def test_stale_modal_does_not_overwrite_a_newer_edit() -> None:
 
 
 async def test_discord_drafts_do_not_ask_for_the_exported_version() -> None:
-    services, drafts = setup()
-    ws = (await open_editor(services, drafts)).workspace
+    application, drafts = setup()
+    ws = (await open_editor(application, drafts)).workspace
     manifest_fields = {field.id for field in ws.manifest.fields_for("other")}
     assert {field.id for field in ws.fields} <= manifest_fields
     assert "source_version" not in {field.id for field in ws.fields}
@@ -360,8 +360,8 @@ async def test_discord_drafts_do_not_ask_for_the_exported_version() -> None:
 
 @pytest.mark.parametrize("category", ["door", "extender", "utility", "entrance", "other"])
 async def test_overview_is_one_card_within_discord_limits(category: str) -> None:
-    services, drafts = setup(category)
-    editor = await open_editor(services, drafts, render_card=Mock())
+    application, drafts = setup(category)
+    editor = await open_editor(application, drafts, render_card=Mock())
     root = sd.MessageRoot(editor, access=sd.Owner(7), timeout=None)
     payload = commit_render(root).to_components()
     assert len(payload) == 1
@@ -379,8 +379,8 @@ async def test_overview_is_one_card_within_discord_limits(category: str) -> None
 
 
 async def test_required_fields_are_counted_until_the_draft_is_ready() -> None:
-    services, drafts = setup("door")
-    editor = await open_editor(services, drafts)
+    application, drafts = setup("door")
+    editor = await open_editor(application, drafts)
     text = rendered_text(editor)
     assert "5 required fields are empty" in text
     assert "Opening size: ⚠️ *Required*" in text
@@ -404,8 +404,8 @@ async def test_required_fields_are_counted_until_the_draft_is_ready() -> None:
 
 
 async def test_modal_sections_open_in_place_and_keep_the_overview() -> None:
-    services, drafts = setup(revision=10)
-    editor = await open_editor(services, drafts)
+    application, drafts = setup(revision=10)
+    editor = await open_editor(application, drafts)
     async with stage(editor, owner=object()) as ui:
         first = await ui.press_for_form("edit_dimensions_versions")
         stale = await ui.press_for_form("edit_dimensions_versions")
@@ -425,8 +425,8 @@ async def test_modal_sections_open_in_place_and_keep_the_overview() -> None:
 
 
 async def test_compatibility_prompt_saves_an_exact_release() -> None:
-    services, drafts = setup()
-    editor = await open_editor(services, drafts)
+    application, drafts = setup()
+    editor = await open_editor(application, drafts)
     async with stage(editor, owner=object()) as ui:
         await ui.press("edit_versions")
         (root,) = ui.root._lifetime.roots()
@@ -443,8 +443,8 @@ async def test_compatibility_prompt_saves_an_exact_release() -> None:
 
 
 async def test_a_choice_in_an_editor_message_redraws_the_panel() -> None:
-    services, drafts = setup("door")
-    editor = await open_editor(services, drafts)
+    application, drafts = setup("door")
+    editor = await open_editor(application, drafts)
     panel = sd.MessageRoot(editor, access=sd.Owner(7), timeout=None)
     commit_render(panel)
     child = SectionEditorScreen(editor.workspace, "patterns")
@@ -464,8 +464,8 @@ async def test_a_choice_in_an_editor_message_redraws_the_panel() -> None:
 
 
 async def test_door_size_may_omit_depth_but_not_width() -> None:
-    services, drafts = setup("door")
-    editor = await open_editor(services, drafts)
+    application, drafts = setup("door")
+    editor = await open_editor(application, drafts)
     async with stage(editor, owner=object()) as ui:
         form = await ui.press_for_form("edit_door_geometry")
         await form.submit({"opening_size": "2 x 3", "door_orientation": "door"})
@@ -498,8 +498,8 @@ def test_timings_reject_missing_units_and_nonsense(text: str) -> None:
 
 
 async def test_saved_ticks_show_as_seconds_and_prefill_the_modal_losslessly() -> None:
-    services, drafts = setup("door")
-    editor = await open_editor(services, drafts)
+    application, drafts = setup("door")
+    editor = await open_editor(application, drafts)
     with transaction() as tx:
         await editor.workspace.save_values(tx, {"opening_time": 7})
     assert "Opening time: 0.35s" in rendered_text(editor)
@@ -511,8 +511,8 @@ async def test_saved_ticks_show_as_seconds_and_prefill_the_modal_losslessly() ->
 
 
 async def test_public_visibility_reveals_required_license_and_permission() -> None:
-    services, drafts = setup()
-    ws = (await open_editor(services, drafts)).workspace
+    application, drafts = setup()
+    ws = (await open_editor(application, drafts)).workspace
     rights = ws.section("publishing")
     assert rights is not None
     assert [field.id for field in rights.fields] == ["schematic_visibility"]
@@ -528,10 +528,10 @@ async def test_public_visibility_reveals_required_license_and_permission() -> No
 
 
 async def test_picker_shows_the_current_choice_in_the_second_menu() -> None:
-    services, drafts = setup()
+    application, drafts = setup()
     # Capture clients are still asked for the exported version, which is a catalogue field.
     drafts.current = replace(drafts.current, origin=SubmissionOrigin.FABRIC)
-    editor = await open_editor(services, drafts)
+    editor = await open_editor(application, drafts)
     # The stub catalogue lists Java 1.30 down to 1.1, so 1.2 is in the second menu.
     with transaction() as tx:
         await editor.workspace.save_values(tx, {"source_version": "Java 1.2"})
@@ -549,15 +549,15 @@ async def test_picker_shows_the_current_choice_in_the_second_menu() -> None:
 
 
 async def test_files_are_listed_with_a_status_only_when_they_need_attention() -> None:
-    services, drafts = setup()
-    intake = services.submission_intake
+    application, drafts = setup()
+    intake = application.submission_intake
     assert isinstance(intake, Intake)
     intake.files = (
         SuppliedAttachment(uuid4(), "door.litematic", "schematic", IntakeStatus.READY),
         SuppliedAttachment(uuid4(), "clip.mp4", "video", IntakeStatus.FAILED),
         SuppliedAttachment(uuid4(), "old.png", "image", IntakeStatus.DISCARDED),
     )
-    editor = await open_editor(services, drafts)
+    editor = await open_editor(application, drafts)
     text = rendered_text(editor)
     assert "**door.litematic** · Schematic\n" in text
     assert "**clip.mp4** · Video · ⚠️ Upload failed" in text
@@ -570,8 +570,8 @@ async def test_files_are_listed_with_a_status_only_when_they_need_attention() ->
 
 
 async def test_editor_messages_lock_once_the_draft_is_submitted() -> None:
-    services, drafts = setup("door")
-    editor = await open_editor(services, drafts)
+    application, drafts = setup("door")
+    editor = await open_editor(application, drafts)
     child = SectionEditorScreen(editor.workspace, "patterns")
     drafts.current = replace(drafts.current, snapshot=replace(drafts.current.snapshot, status=DraftStatus.PROCESSING))
     await editor.workspace.reload()
@@ -580,11 +580,11 @@ async def test_editor_messages_lock_once_the_draft_is_submitted() -> None:
 
 
 async def test_door_editor_pages_after_adding_a_schematic() -> None:
-    services, drafts = setup("door")
-    intake = services.submission_intake
+    application, drafts = setup("door")
+    intake = application.submission_intake
     assert isinstance(intake, Intake)
     intake.files = (SuppliedAttachment(uuid4(), "door.litematic", "schematic", IntakeStatus.READY),)
-    editor = await open_editor(services, drafts, render_card=Mock(return_value=sl.paragraph("Preview card")))
+    editor = await open_editor(application, drafts, render_card=Mock(return_value=sl.paragraph("Preview card")))
     with transaction() as tx:
         await editor.workspace.save_values(tx, {"display_name": "Door at spawn"})
 
@@ -607,7 +607,7 @@ async def test_door_editor_pages_after_adding_a_schematic() -> None:
 
 
 async def test_preview_draws_partial_facts_and_updates_as_they_are_filled() -> None:
-    services, drafts = setup("door")
+    application, drafts = setup("door")
     source = MessageSnapshot(id=3, guild_id=1, channel_id=2, content="How the door works")
     drafts.current = replace(drafts.current, source_messages=(source,))
     drawn: list[Build] = []
@@ -616,7 +616,7 @@ async def test_preview_draws_partial_facts_and_updates_as_they_are_filled() -> N
         drawn.append(build)
         return sl.paragraph("card")
 
-    editor = await open_editor(services, drafts, render_card=render_card)
+    editor = await open_editor(application, drafts, render_card=render_card)
     preview = BuildPreviewScreen(editor.workspace)
     await preview.card.reload()
     assert "card" in rendered_text(preview)
@@ -635,10 +635,10 @@ async def test_preview_draws_partial_facts_and_updates_as_they_are_filled() -> N
 
 
 async def test_live_projection_moves_from_creating_to_done() -> None:
-    services, drafts = setup()
-    finalization = services.submission_finalization
+    application, drafts = setup()
+    finalization = application.submission_finalization
     assert isinstance(finalization, Finalization)
-    editor = await open_editor(services, drafts)
+    editor = await open_editor(application, drafts)
     drafts.current = replace(drafts.current, snapshot=replace(drafts.current.snapshot, status=DraftStatus.PROCESSING))
     await editor.workspace.projection.reload()
     assert editor.workspace.phase is Phase.CREATING
@@ -664,7 +664,7 @@ async def test_live_projection_moves_from_creating_to_done() -> None:
 
 
 async def test_needs_changes_lists_issues_the_submitter_can_act_on() -> None:
-    services, drafts = setup()
+    application, drafts = setup()
     drafts.current = replace(
         drafts.current,
         snapshot=replace(drafts.current.snapshot, status=DraftStatus.NEEDS_ATTENTION),
@@ -673,7 +673,7 @@ async def test_needs_changes_lists_issues_the_submitter_can_act_on() -> None:
             SubmissionAttentionIssue("schematic", SubmissionAttentionReason.SCHEMATIC_PRIMARY_REQUIRED),
         ),
     )
-    editor = await open_editor(services, drafts)
+    editor = await open_editor(application, drafts)
     assert editor.workspace.phase is Phase.NEEDS_CHANGES
     text = rendered_text(editor)
     assert "- Credits: Too short" in text
@@ -682,14 +682,14 @@ async def test_needs_changes_lists_issues_the_submitter_can_act_on() -> None:
 
 
 async def test_waiting_for_files_hides_processing_issues_and_submit() -> None:
-    services, drafts = setup()
+    application, drafts = setup()
     drafts.current = replace(
         drafts.current,
         snapshot=replace(drafts.current.snapshot, status=DraftStatus.NEEDS_ATTENTION),
         preparation_issues=(SubmissionAttentionIssue("schematic", SubmissionAttentionReason.SCHEMATIC_PROCESSING),),
         preparation_retry_at=Instant.now(),
     )
-    editor = await open_editor(services, drafts)
+    editor = await open_editor(application, drafts)
     assert editor.workspace.phase is Phase.WAITING_FOR_FILES
     text = rendered_text(editor)
     assert "Waiting for your files" in text
@@ -699,8 +699,8 @@ async def test_waiting_for_files_hides_processing_issues_and_submit() -> None:
 
 
 async def test_pressing_edit_on_a_catalogue_section_opens_a_second_message() -> None:
-    services, drafts = setup("door")
-    editor = await open_editor(services, drafts)
+    application, drafts = setup("door")
+    editor = await open_editor(application, drafts)
     async with sd.testing.stage(editor, owner=object()) as ui:
         harness = await ui.press("edit_patterns")
 
@@ -720,8 +720,8 @@ async def test_pressing_edit_on_a_catalogue_section_opens_a_second_message() -> 
 async def test_changes_made_elsewhere_redraw_the_panel_message() -> None:
     # Editor messages and the finalization worker change the draft without touching the panel,
     # so the panel must be scheduled to redraw rather than wait for its next interaction.
-    services, drafts = setup("door")
-    editor = await open_editor(services, drafts)
+    application, drafts = setup("door")
+    editor = await open_editor(application, drafts)
     async with sd.testing.stage(editor, owner=object()) as ui:
         with transaction() as tx:
             await editor.workspace.save_values(tx, {"display_name": "Changed elsewhere"})
@@ -734,8 +734,8 @@ async def test_changes_made_elsewhere_redraw_the_panel_message() -> None:
 
 
 async def test_opening_another_editor_closes_the_first() -> None:
-    services, drafts = setup("door")
-    editor = await open_editor(services, drafts)
+    application, drafts = setup("door")
+    editor = await open_editor(application, drafts)
     async with sd.testing.stage(editor, owner=object()) as ui:
         await ui.press("edit_patterns")
         (first,) = ui.root._lifetime.roots()
@@ -752,8 +752,8 @@ async def test_opening_another_editor_closes_the_first() -> None:
 
 
 async def test_an_expired_panel_offers_to_reopen_the_draft(monkeypatch: pytest.MonkeyPatch) -> None:
-    services, drafts = setup("door")
-    editor = await open_editor(services, drafts)
+    application, drafts = setup("door")
+    editor = await open_editor(application, drafts)
     monkeypatch.setattr(DraftEditorScreen, "expired", property(lambda self: True))
 
     assert rendered_text(editor) == "This panel has closed. Your answers are saved."
@@ -762,8 +762,8 @@ async def test_an_expired_panel_offers_to_reopen_the_draft(monkeypatch: pytest.M
 
 
 async def test_answer_history_reverses_saved_values_without_reverting_other_fields() -> None:
-    services, drafts = setup()
-    editor = await open_editor(services, drafts)
+    application, drafts = setup()
+    editor = await open_editor(application, drafts)
     with transaction() as tx:
         await editor.workspace.save_values(tx, {"display_name": "Saved name"})
     assert len(editor.workspace.edits.undoable) == 1
@@ -824,17 +824,17 @@ class AttachmentEditRecorder(EditRunner):
 
 @pytest.mark.parametrize("operation", ["add", "replace", "use", "failed-add", "failed-replace"])
 async def test_file_actions_refresh_staff_authority(operation: str) -> None:
-    services, drafts = setup()
+    application, drafts = setup()
     intake, edits = FileActionIntake(), AttachmentEditRecorder(drafts)
     uploads = AsyncMock(spec=DraftAttachmentUploads)
-    services = replace(services, submission_uploads=uploads, submission_intake=intake, edits=edits)
+    application = replace(application, submission_uploads=uploads, submission_intake=intake, edits=edits)
     owner = UserActor(account_id=7)
     staff = UserActor(account_id=99, discord_user_id=123, guild_id=456, discord_role_ids=frozenset({789}))
     resolve_actor = AsyncMock(return_value=owner)
     draft_id = drafts.current.snapshot.id
     ws = (
         await DraftEditorScreen.load(
-            services,
+            application,
             draft_id,
             changes=LocalTopicBus().topic("submission_draft", str(draft_id)),
             resolve_actor=resolve_actor,
@@ -897,8 +897,8 @@ async def test_file_actions_refresh_staff_authority(operation: str) -> None:
 
 
 async def test_catalogue_search_keeps_selections_outside_the_results() -> None:
-    services, drafts = setup()
-    editor = await open_editor(services, drafts)
+    application, drafts = setup()
+    editor = await open_editor(application, drafts)
     ws = editor.workspace
     with transaction() as tx:
         await ws.save_values(tx, {"restrictions": ["funnel"]})
@@ -917,8 +917,8 @@ async def test_catalogue_search_keeps_selections_outside_the_results() -> None:
 
 
 async def test_credit_row_edit_keeps_provider_identity_and_evidence() -> None:
-    services, drafts = setup()
-    editor = await open_editor(services, drafts)
+    application, drafts = setup()
+    editor = await open_editor(application, drafts)
     ws = editor.workspace
     original = Credit(
         name="Old display",
@@ -954,8 +954,8 @@ async def test_credit_reference_form_preserves_existing_evidence(
     subject: str | None,
     username: str | None,
 ) -> None:
-    services, drafts = setup()
-    editor = await open_editor(services, drafts)
+    application, drafts = setup()
+    editor = await open_editor(application, drafts)
     ws = editor.workspace
     existing = Credit(name="Existing", kind=CreditKind.DISCORD, subject="456", attribution=CreditAttribution.CONFIRMED)
     with transaction() as tx:
@@ -978,8 +978,8 @@ async def test_credit_reference_form_preserves_existing_evidence(
 
 
 async def test_credit_editor_pages_and_edits_rows_beyond_the_first_window() -> None:
-    services, drafts = setup()
-    editor = await open_editor(services, drafts)
+    application, drafts = setup()
+    editor = await open_editor(application, drafts)
     ws = editor.workspace
     credits = tuple(Credit(name=f"Builder {i}", kind=CreditKind.NAME) for i in range(7))
     with transaction() as tx:
@@ -1001,8 +1001,8 @@ async def test_credit_editor_pages_and_edits_rows_beyond_the_first_window() -> N
 
 
 async def test_catalogue_picker_keeps_selection_across_menus() -> None:
-    services, drafts = setup()
-    editor = await open_editor(services, drafts)
+    application, drafts = setup()
+    editor = await open_editor(application, drafts)
     ws = editor.workspace
     field = next(field for field in ws.fields if field.id == "restrictions")
     assert field.option_source is not None
@@ -1024,7 +1024,7 @@ async def test_catalogue_picker_keeps_selection_across_menus() -> None:
         ui.assert_within_limits()
 
 
-def with_accounts(services: BotApplication, *discord_ids: tuple[int, int]) -> BotApplication:
+def with_accounts(application: BotApplication, *discord_ids: tuple[int, int]) -> BotApplication:
     """Give each account ID a Discord identity so the editors message can mention it."""
     accounts = create_autospec(AccountService, instance=True)
     accounts.get_accounts.return_value = {
@@ -1034,14 +1034,14 @@ def with_accounts(services: BotApplication, *discord_ids: tuple[int, int]) -> Bo
         for account_id, discord_id in discord_ids
     }
     accounts.get_or_create_identity.return_value = Account(id=9)
-    return dataclasses.replace(services, accounts=accounts)
+    return dataclasses.replace(application, accounts=accounts)
 
 
 async def test_editors_change_answers_but_cannot_submit() -> None:
-    services, drafts = setup()
+    application, drafts = setup()
     drafts.current = replace(drafts.current, editor_account_ids=frozenset({8}))
-    owner = await open_editor(services, drafts)
-    editor = await open_editor(services, drafts, actor=8)
+    owner = await open_editor(application, drafts)
+    editor = await open_editor(application, drafts, actor=8)
 
     assert find(owner.render(), sl.semantic.Action, key="submit")
     assert not find_all(editor.render(), sl.semantic.Action, key="submit")
@@ -1049,9 +1049,9 @@ async def test_editors_change_answers_but_cannot_submit() -> None:
 
 
 async def test_owner_invites_and_removes_editors() -> None:
-    services, drafts = setup()
-    services = with_accounts(services, (7, 111), (9, 333))
-    editor = await open_editor(services, drafts)
+    application, drafts = setup()
+    application = with_accounts(application, (7, 111), (9, 333))
+    editor = await open_editor(application, drafts)
     screen = DraftEditorsScreen(editor.workspace)
 
     await editor.workspace.add_editor(333)
@@ -1066,10 +1066,10 @@ async def test_owner_invites_and_removes_editors() -> None:
 
 
 async def test_an_editor_can_leave_the_draft() -> None:
-    services, drafts = setup()
-    services = with_accounts(services, (7, 111), (8, 222))
+    application, drafts = setup()
+    application = with_accounts(application, (7, 111), (8, 222))
     drafts.current = replace(drafts.current, editor_account_ids=frozenset({8}))
-    editor = await open_editor(services, drafts, actor=8)
+    editor = await open_editor(application, drafts, actor=8)
     screen = DraftEditorsScreen(editor.workspace)
     await screen.load_names()
 

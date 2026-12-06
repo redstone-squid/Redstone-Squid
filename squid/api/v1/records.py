@@ -12,12 +12,12 @@ from pydantic import RootModel
 
 from squid.api.contract import ANONYMOUS, DEVICE, SERVICE, WEB, WEB_WRITE, contract, transport_only
 from squid.api.dependencies import (
+    Application,
     CurrentCaller,
     PublicRecords,
     RangePublications,
     RecordAdministration,
     Records,
-    Services,
     get_public_records,
     get_range_publication,
     get_record_administration,
@@ -138,7 +138,7 @@ def record_filters(
     media_type="application/octet-stream",
 )
 async def export_records(
-    services: Services,
+    application: Application,
     caller: CurrentCaller,
     door_opening: DoorOpening,
     build_kind: FromQuery[list[BuildKind] | None] = None,
@@ -158,7 +158,7 @@ async def export_records(
     file_format: FormatParam = ExportFormat.JSON,
 ) -> Response[bytes]:
     """Download all matching records results in display order."""
-    download = await services.catalogue_exports.records(
+    download = await application.catalogue_exports.records(
         file_format,
         filters=record_filters(
             door_opening,
@@ -194,7 +194,7 @@ async def export_records(
 async def get_record(
     record_id: FromPath[int],
     records: PublicRecords,
-    services: Services,
+    application: Application,
     caller: CurrentCaller,
     version: FromQuery[str] = RecordVersionShortcut.ALL_TIME,
     at: FromQuery[datetime | None] = None,
@@ -211,7 +211,7 @@ async def get_record(
     )
     if detail is None:
         raise RecordNotFoundError(record_id)
-    return await BrowserViews(services, caller).record(detail, version)
+    return await BrowserViews(application, caller).record(detail, version)
 
 
 @get(
@@ -560,12 +560,12 @@ class PublishedRecordLookup(RootModel[DoorPointQuery | DoorRecordQuery]):
     opt=contract(cli=transport_only()),
 )
 async def lookup_record(
-    data: JSONBody[LiveRecordLookup], services: Services, caller: CurrentCaller
+    data: JSONBody[LiveRecordLookup], application: Application, caller: CurrentCaller
 ) -> DoorPointResult | DoorRangeResult:
     """Calculate live door records. Supply an opening for one record or a height and optional width bounds for a range."""
     if isinstance(data.root, DoorPointQuery):
-        return await services.door_record_queries.lookup(data.root, context=caller.context())
-    return await services.range_publication.lookup(data.root, context=caller.context())
+        return await application.door_record_queries.lookup(data.root, context=caller.context())
+    return await application.range_publication.lookup(data.root, context=caller.context())
 
 
 @post(
@@ -577,12 +577,12 @@ async def lookup_record(
     opt=contract(cli=transport_only()),
 )
 async def lookup_published_record(
-    data: JSONBody[PublishedRecordLookup], services: Services, caller: CurrentCaller
+    data: JSONBody[PublishedRecordLookup], application: Application, caller: CurrentCaller
 ) -> DoorRegionPublication | tuple[PointPublication, ...] | None:
     """Read the regional publication, or supply an opening for its published award history, oldest first."""
     if isinstance(data.root, DoorPointQuery):
-        return await services.door_record_queries.history(data.root, context=caller.context())
-    return await services.door_record_queries.current(data.root, context=caller.context())
+        return await application.door_record_queries.history(data.root, context=caller.context())
+    return await application.door_record_queries.current(data.root, context=caller.context())
 
 
 @get(

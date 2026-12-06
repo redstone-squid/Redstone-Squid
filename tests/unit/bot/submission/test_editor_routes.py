@@ -33,7 +33,7 @@ from squid_ui.routing import Endpoint
 from squid_ui.testing import RecordingResponder, press_event
 from tests.support.build_edit_runner import EDIT_OPTIONS
 from tests.support.discord import make_layout_bot
-from tests.support.services import bot_services
+from tests.support.services import bot_application
 
 
 def _interaction(client: Any, *, user_id: int = 7) -> discord.Interaction[Any]:
@@ -122,7 +122,7 @@ class OwnerCheck:
 
 def _bot(build: Any, *, allowed: bool = True, account_id: int | None = 1) -> Any:
     return make_layout_bot(
-        services=bot_services(
+        services=bot_application(
             settings=SettingsRecorder(),
             accounts=AccountRecorder(account_id),
             permissions=PermissionRecorder(allowed),

@@ -19,7 +19,7 @@ from pydantic import BaseModel, ConfigDict
 from whenever import Instant
 
 from squid.api.contract import DEVICE, SERVICE, WEB, WEB_WRITE, contract, transport_only
-from squid.api.dependencies import CurrentCaller, PermissionAdmin, Services, get_permission_admin
+from squid.api.dependencies import Application, CurrentCaller, PermissionAdmin, get_permission_admin
 from squid.api.errors import responses
 from squid.api.idempotency import reserve_idempotent_before_request
 from squid.api.pagination import CursorParam, OffsetParam, Page, PageSizeParam, resolve_selector
@@ -95,7 +95,7 @@ class SubjectQuery:
     @classmethod
     async def filters(
         cls,
-        services: Services,
+        application: Application,
         caller: Caller,
         account_ids: list[UUID] | None,
         role_ids: list[str] | None,
@@ -111,7 +111,7 @@ class SubjectQuery:
                 ),
             )
         accounts = [
-            await services.accounts.resolve_public_id(account_id, context=caller.context())
+            await application.accounts.resolve_public_id(account_id, context=caller.context())
             for account_id in dict.fromkeys(account_ids or ())
         ]
         return PermissionSubjectFilters(
@@ -121,14 +121,14 @@ class SubjectQuery:
     @classmethod
     async def read(
         cls,
-        services: Services,
+        application: Application,
         caller: Caller,
         account_id: UUID | None,
         discord_role_id: str | None,
         guild_id: str | None,
     ) -> Self:
         filters = await cls.filters(
-            services,
+            application,
             caller,
             [account_id] if account_id is not None else None,
             [discord_role_id] if discord_role_id is not None else None,
@@ -157,16 +157,18 @@ def _instant(value: datetime | None) -> Instant | None:
     return None if value is None else Instant(value)
 
 
-async def _subject(services: Services, caller: Caller, subject: SubjectRequest) -> GrantSubject:
+async def _subject(application: Application, caller: Caller, subject: SubjectRequest) -> GrantSubject:
     if isinstance(subject, AccountSubjectRequest):
         return AccountGrantSubject(
-            await services.accounts.resolve_public_id(subject.account_id, context=caller.context())
+            await application.accounts.resolve_public_id(subject.account_id, context=caller.context())
         )
     return ExternalRoleGrantSubject(guild_id=int(subject.guild_id), discord_role_id=int(subject.discord_role_id))
 
 
-async def _accounts(services: Services, caller: Caller, ids: Iterable[int | None]) -> dict[int, UUID]:
-    return await services.accounts.public_ids({value for value in ids if value is not None}, context=caller.context())
+async def _accounts(application: Application, caller: Caller, ids: Iterable[int | None]) -> dict[int, UUID]:
+    return await application.accounts.public_ids(
+        {value for value in ids if value is not None}, context=caller.context()
+    )
 
 
 @get(
@@ -192,7 +194,7 @@ async def list_nodes() -> list[PermissionDomainDetail]:
 )
 async def list_grants(
     admin: PermissionAdmin,
-    services: Services,
+    application: Application,
     caller: CurrentCaller,
     account_id: FromQuery[list[UUID] | None] = None,
     discord_role_id: SnowflakeList = None,
@@ -203,14 +205,14 @@ async def list_grants(
     offset: OffsetParam = None,
 ) -> Page[GrantDetail]:
     """List stored grants, oldest first. Grants are granted and revoked, never edited."""
-    query = await SubjectQuery.filters(services, caller, account_id, discord_role_id, guild_id)
+    query = await SubjectQuery.filters(application, caller, account_id, discord_role_id, guild_id)
     grants = await admin.rules_for(
         context=caller.context(),
         filters=query,
     )
     page = sort.page(grants, selector=resolve_selector(offset=offset, cursor=cursor), page_size=page_size)
     accounts = await _accounts(
-        services,
+        application,
         caller,
         (id_ for grant in page.items for id_ in (grant.subject_account_id, grant.granted_by_account_id)),
     )
@@ -228,14 +230,14 @@ async def list_grants(
     guards=[requires(PERM_GRANT_GUILD)],
 )
 async def create_grant(
-    data: JSONBody[GrantRequest], admin: PermissionAdmin, services: Services, caller: CurrentCaller
+    data: JSONBody[GrantRequest], admin: PermissionAdmin, application: Application, caller: CurrentCaller
 ) -> GrantDetail:
     """Grant, deny or forbid a pattern, replacing any rule for the same subject, pattern and scope.
 
     Actors can grant only what they hold. Forbid is owner-only and needs a reason.
     """
     caller.require_account_id()
-    subject = await _subject(services, caller, data.subject)
+    subject = await _subject(application, caller, data.subject)
     scope = _int(data.scope_guild_id)
     await admin.grant(
         context=caller.context(),
@@ -255,7 +257,7 @@ async def create_grant(
         if grant.pattern == data.pattern and grant.scope_guild_id == scope
     )
     return GrantDetail.of(
-        stored, await _accounts(services, caller, (stored.subject_account_id, stored.granted_by_account_id))
+        stored, await _accounts(application, caller, (stored.subject_account_id, stored.granted_by_account_id))
     )
 
 
@@ -465,7 +467,7 @@ async def remove_role_include(
 )
 async def list_assignments(
     admin: PermissionAdmin,
-    services: Services,
+    application: Application,
     caller: CurrentCaller,
     account_id: FromQuery[list[UUID] | None] = None,
     discord_role_id: SnowflakeList = None,
@@ -476,14 +478,14 @@ async def list_assignments(
     offset: OffsetParam = None,
 ) -> Page[AssignmentDetail]:
     """List role assignments, oldest first. A `guild_id` filter keeps every account assignment."""
-    query = await SubjectQuery.filters(services, caller, account_id, discord_role_id, guild_id)
+    query = await SubjectQuery.filters(application, caller, account_id, discord_role_id, guild_id)
     assignments = await admin.assignments_for(
         context=caller.context(),
         filters=query,
     )
     page = sort.page(assignments, selector=resolve_selector(offset=offset, cursor=cursor), page_size=page_size)
     accounts = await _accounts(
-        services, caller, (id_ for row in page.items for id_ in (row.subject_account_id, row.granted_by_account_id))
+        application, caller, (id_ for row in page.items for id_ in (row.subject_account_id, row.granted_by_account_id))
     )
     return Page[AssignmentDetail].from_domain(page, lambda row: AssignmentDetail.of(row, accounts))
 
@@ -499,11 +501,11 @@ async def list_assignments(
     guards=[requires(ROLE_DEFINITION_MANAGE_GUILD)],
 )
 async def create_assignment(
-    data: JSONBody[AssignmentRequest], admin: PermissionAdmin, services: Services, caller: CurrentCaller
+    data: JSONBody[AssignmentRequest], admin: PermissionAdmin, application: Application, caller: CurrentCaller
 ) -> AssignmentDetail:
     """Give a role below the actor's rank, and only if the actor holds everything it confers."""
     caller.require_account_id()
-    subject = await _subject(services, caller, data.subject)
+    subject = await _subject(application, caller, data.subject)
     role = await admin.role_by_id(data.role_id, context=caller.context())
     scope = _int(data.scope_guild_id)
     await admin.assign(
@@ -523,7 +525,7 @@ async def create_assignment(
         if row.role_id == role.id and row.scope_guild_id == scope
     )
     return AssignmentDetail.of(
-        stored, await _accounts(services, caller, (stored.subject_account_id, stored.granted_by_account_id))
+        stored, await _accounts(application, caller, (stored.subject_account_id, stored.granted_by_account_id))
     )
 
 
@@ -553,7 +555,7 @@ async def delete_assignment(assignment_id: FromPath[int], admin: PermissionAdmin
 )
 async def explain(
     admin: PermissionAdmin,
-    services: Services,
+    application: Application,
     caller: CurrentCaller,
     account_id: AccountQuery = None,
     discord_role_id: DiscordRoleQuery = None,
@@ -566,7 +568,7 @@ async def explain(
     account's member roles in that guild count too, which needs Discord. Callers
     without global authority see only guild-scoped nodes.
     """
-    query = await SubjectQuery.read(services, caller, account_id, discord_role_id, guild_id)
+    query = await SubjectQuery.read(application, caller, account_id, discord_role_id, guild_id)
     decisions = await admin.explain(
         query.subject(), context=caller.context(), guild_id=query.guild_id, nodes=tuple(node or ())
     )
@@ -583,7 +585,7 @@ async def explain(
 )
 async def list_audit(
     admin: PermissionAdmin,
-    services: Services,
+    application: Application,
     caller: CurrentCaller,
     guild_id: SnowflakeList = None,
     page_size: PageSizeParam = 20,
@@ -599,7 +601,7 @@ async def list_audit(
         page_size=page_size,
     )
     accounts = await _accounts(
-        services,
+        application,
         caller,
         (
             id_

@@ -22,7 +22,7 @@ from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanti
 from squid.core.tags.models import TagDefinition
 from tests.support.build_edits import build_edit_session
 from tests.support.litestar import asgi_transport, route_app
-from tests.unit.api.fakes import build_services
+from tests.unit.api.fakes import build_application
 
 
 async def test_mixed_collection_through_rest(
@@ -58,9 +58,9 @@ async def test_mixed_collection_through_rest(
     )
     async with factory() as uow:
         record = (await uow.record_queries.list_published_records(page_size=1)).items[0]
-    services = replace(build_services(), collections=CollectionService(factory))
+    application = replace(build_application(), collections=CollectionService(factory))
     app = route_app([router], overrides={})
-    app.state.runtime = SimpleNamespace(services=services)
+    app.state.runtime = SimpleNamespace(services=application)
     who = AsyncMock(return_value=Caller(kind="account", subject="owner", account_id=owner.id, nodes=UNBOUNDED))
     monkeypatch.setattr(security, "authenticated_caller", who)
     async with httpx.AsyncClient(transport=asgi_transport(app), base_url="http://test") as client:

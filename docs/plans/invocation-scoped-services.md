@@ -17,7 +17,7 @@ built.
 **Infrastructure** lives for the process: configuration, the database engine, HTTP and Discord
 clients, the embedding model, the artifact store, codecs, the schematic worker pool, the media
 processor, the permission rule cache and epoch watcher, and every cache that must outlive a
-request. It holds no identity. It replaces `_ServiceGraph`'s process half.
+request. It holds no identity. It is the process half of what was `_ServiceGraph`.
 
 **Application** lives for one invocation. It is built from infrastructure and an
 `ActingContext`, and builds each service lazily with `cached_property`:

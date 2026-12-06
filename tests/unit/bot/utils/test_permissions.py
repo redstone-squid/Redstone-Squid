@@ -30,7 +30,7 @@ from squid.runtime import BotApplication
 from squid_ui.testing import RecordingResponder, press_event
 from tests.support.grants import grants
 from tests.support.permissions import permission_uow_factory
-from tests.support.services import bot_services
+from tests.support.services import bot_application
 
 BUILTIN_ROWS = tuple(
     PermissionRole(id=index + 1, slug=role.key, guild_id=None, builtin_key=role.key, rank=role.rank, protected=True)
@@ -82,10 +82,10 @@ class Guild:
 
 
 class Bot:
-    def __init__(self, *, owner_id: int, services: BotApplication, guild: Guild) -> None:
+    def __init__(self, *, owner_id: int, application: BotApplication, guild: Guild) -> None:
         self.owner_id = owner_id
         self.owner_ids = None
-        self.services = services
+        self.services = application
         self.account_ids = AccountIdCache()
         self.actors = DiscordActorResolver(cast(RedstoneSquid, self))
         self.guild = guild
@@ -130,11 +130,11 @@ def _bot(
     guild = Guild(guild_id=100, owner_id=2)
     member = _member(member_id, guild) if member_id is not None else None
     guild.member = member
-    services = bot_services(
+    application = bot_application(
         accounts=FakeAccountService(),
         permissions=PermissionService(uow_factory=permission_uow_factory(store or FakePermissionStore())),
     )
-    bot = Bot(owner_id=owner_id, services=services, guild=guild)
+    bot = Bot(owner_id=owner_id, application=application, guild=guild)
     return cast(RedstoneSquid, bot), guild
 
 

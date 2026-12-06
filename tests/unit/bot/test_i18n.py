@@ -18,7 +18,7 @@ from squid.core.settings.application import SettingsService
 from squid.core.settings.models import ServerSetting
 from squid.runtime import BotApplication
 from squid_ui.chrome import Chrome
-from tests.support.services import bot_services
+from tests.support.services import bot_application
 from tests.support.settings import FakeSettingsUnitOfWork, settings_state
 
 
@@ -50,8 +50,8 @@ class InteractionSource:
 
 
 class FakeClient:
-    def __init__(self, services: BotApplication) -> None:
-        self.services = services
+    def __init__(self, application: BotApplication) -> None:
+        self.services = application
 
 
 @dataclass(frozen=True)
@@ -102,7 +102,7 @@ def test_localization_for_builds_the_negotiated_catalogue() -> None:
 @pytest.mark.asyncio
 async def test_localization_resolver_uses_the_installed_bot_settings() -> None:
     service = _settings_service(locale="zh-CN")
-    client = FakeClient(bot_services(settings=service))
+    client = FakeClient(bot_application(settings=service))
     runtime = sd.install(cast(discord.Client, client), sd.Config(localization=localization_resolver))
     context = cast(
         "object",

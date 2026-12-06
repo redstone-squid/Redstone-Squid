@@ -1,14 +1,14 @@
 """Worker scheduling tests for bounded idempotency replay retention."""
 
 from squid.config import WorkerConfig
-from tests.unit.worker.fakes import MaintenanceRecorder, SupervisorRecorder, make_worker, worker_services
+from tests.unit.worker.fakes import MaintenanceRecorder, SupervisorRecorder, make_worker, worker_application
 
 
 async def test_worker_schedules_and_invokes_explicit_idempotency_purge() -> None:
     maintenance = MaintenanceRecorder(purge_result=3)
     supervisor = SupervisorRecorder()
     worker = make_worker(
-        worker_services(maintenance=maintenance),
+        worker_application(maintenance=maintenance),
         config=WorkerConfig(maintenance_interval_seconds=30),
         supervisor=supervisor,
     )

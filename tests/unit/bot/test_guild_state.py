@@ -15,7 +15,7 @@ from squid.core.settings.application import SettingsService
 from squid.core.settings.domain import Setting
 from squid.core.starboard.application import StarboardService
 from tests.support.discord import make_layout_bot
-from tests.support.services import bot_services
+from tests.support.services import bot_application
 
 pytestmark = [
     pytest.mark.parametrize("discord_worker_context", ["discord.gateway.guild"], indirect=True),
@@ -97,7 +97,7 @@ def _cog(
         return object()
 
     bot = make_layout_bot(
-        services=bot_services(settings=settings, starboards=starboards),
+        services=bot_application(settings=settings, starboards=starboards),
         guilds=guilds,
         fetch_channel=fetch_channel,
     )

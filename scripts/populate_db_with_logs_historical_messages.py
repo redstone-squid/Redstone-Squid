@@ -29,7 +29,7 @@ from squid.bot.submission.message_context import assemble_bundle
 from squid.config import load_bot_process_config
 from squid.core.accounts.domain import IdentityProvider
 from squid.core.actors import ActingContext, UserActor
-from squid.runtime import BotServices
+from squid.runtime import BotApplication
 
 logger = logging.getLogger(__name__)
 
@@ -124,7 +124,7 @@ async def iter_bundles(channel: discord.TextChannel, options: ImportOptions) -> 
         yield MessageBundle(tuple(primary), preceding)
 
 
-async def process_group(bundle: MessageBundle, services: BotServices, options: ImportOptions) -> ImportSummary:
+async def process_group(bundle: MessageBundle, application: BotApplication, options: ImportOptions) -> ImportSummary:
     """Check indexing preferences and existing builds before inference; isolate failures per bundle."""
     primary = bundle.primary
     author = UserActor(discord_user_id=primary[0].author.id)
@@ -132,7 +132,7 @@ async def process_group(bundle: MessageBundle, services: BotServices, options: I
     context = ActingContext(operator=worker.operator, effective=author, invocation_id=worker.invocation_id)
     with context.scope():
         try:
-            account = await services.accounts.get_account_by_identity(
+            account = await application.accounts.get_account_by_identity(
                 IdentityProvider.DISCORD, str(primary[0].author.id)
             )
             if (
@@ -141,14 +141,14 @@ async def process_group(bundle: MessageBundle, services: BotServices, options: I
                 or not account.discord_build_indexing_enabled
             ):
                 return ImportSummary(groups=1, skipped_indexing_disabled=1)
-            retained = await services.submission_inference.public_status(
+            retained = await application.submission_inference.public_status(
                 message_bundle_run_id(primary), context=context
             )
             # A saved build may be only one candidate of a retained run. Resume its other
             # candidates before consulting the legacy source-message duplicate guard.
             if retained is None:
                 existing = [
-                    bool(await services.builds.list_ids_for_source_message(message.id, context=worker))
+                    bool(await application.builds.list_ids_for_source_message(message.id, context=worker))
                     for message in primary
                 ]
                 if all(existing):
@@ -162,7 +162,7 @@ async def process_group(bundle: MessageBundle, services: BotServices, options: I
                 inputs = await assemble_bundle(
                     primary, preceding=bundle.preceding, include_images=options.include_images
                 )
-                candidates = await services.build_inference.infer(
+                candidates = await application.build_inference.infer(
                     inputs, model=options.model, reasoning_effort=options.reasoning_effort, context=context
                 )
                 logger.info("Dry run group %s: %r", [message.id for message in primary], candidates)
@@ -170,13 +170,13 @@ async def process_group(bundle: MessageBundle, services: BotServices, options: I
             run_id = await ingest_message_bundle(
                 primary,
                 bundle.preceding,
-                services,
+                application,
                 model=options.model,
                 reasoning_effort=options.reasoning_effort,
                 include_images=options.include_images,
                 retry_failed=options.retry_failed,
             )
-            status = await services.submission_inference.public_status(run_id, context=context)
+            status = await application.submission_inference.public_status(run_id, context=context)
             if status is None:
                 logger.error("The imported inference run %s has no retained status", run_id)
                 return ImportSummary(groups=1, failed=1)
@@ -193,7 +193,9 @@ async def process_group(bundle: MessageBundle, services: BotServices, options: I
             return ImportSummary(groups=1, failed=1)
 
 
-async def process_channel(channel: discord.TextChannel, services: BotServices, options: ImportOptions) -> ImportSummary:
+async def process_channel(
+    channel: discord.TextChannel, application: BotApplication, options: ImportOptions
+) -> ImportSummary:
     """Stop scheduling on failure, drain in-flight groups, and report a safe retry boundary."""
     summary = ImportSummary()
     stopped = asyncio.Event()
@@ -209,7 +211,7 @@ async def process_channel(channel: discord.TextChannel, services: BotServices, o
             async for bundle in queue:
                 if stopped.is_set():
                     continue
-                result = await process_group(bundle, services, options)
+                result = await process_group(bundle, application, options)
                 summary += result
                 if result.failed:
                     message_id = bundle.primary[0].id
@@ -248,7 +250,7 @@ async def process_channel(channel: discord.TextChannel, services: BotServices, o
 
 
 async def run_import(
-    client: discord.Client, services: BotServices, channel_ids: Sequence[int], options: ImportOptions
+    client: discord.Client, application: BotApplication, channel_ids: Sequence[int], options: ImportOptions
 ) -> ImportSummary:
     """Import channels sequentially, starting at the requested resume channel when supplied."""
     summary = ImportSummary()
@@ -264,7 +266,7 @@ async def run_import(
             msg = f"Discord channel {channel_id} is not a text channel."
             raise TypeError(msg)
         try:
-            summary += await process_channel(channel, services, options)
+            summary += await process_channel(channel, application, options)
         except ImportStopped as exc:
             exc.summary = summary + exc.summary
             raise

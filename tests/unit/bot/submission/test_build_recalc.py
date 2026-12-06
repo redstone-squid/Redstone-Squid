@@ -38,7 +38,7 @@ from squid_ui.ext.discord.testing import (
     invoke_context_menu,
 )
 from tests.support.discord import make_layout_bot
-from tests.support.services import bot_services
+from tests.support.services import bot_application
 
 BUILD_LOG_CHANNEL = 500
 
@@ -138,7 +138,7 @@ def _intake(*, allowed: bool = True, indexing_enabled: bool = True) -> Recording
     intake.bot = cast(
         Any,
         make_layout_bot(
-            services=bot_services(
+            services=bot_application(
                 settings=SettingsRecorder(),
                 accounts=AccountRecorder(account),
                 permissions=StubPermissions(allowed=allowed),
@@ -302,7 +302,7 @@ async def test_production_recalculation_retains_candidates_without_submitting(mo
     proposal = RecalculationProposal(uuid4(), run_id, 1, 7, 123, candidate, None, None, {}, {}, now, now.add(hours=1))
     proposals = Proposals(proposal)
     intake = _intake()
-    intake.bot.services = bot_services(submission_inference=inference, submission_recalculations=proposals)
+    intake.bot.services = bot_application(submission_inference=inference, submission_recalculations=proposals)
     intake.bot.inference_model = "test-model"
     intake.bot.inference_reasoning_effort = None
     monkeypatch.setattr(

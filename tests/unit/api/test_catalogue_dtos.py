@@ -47,7 +47,7 @@ async def test_tag_dto_preserves_public_fields_and_decimal_precision() -> None:
                 dependencies={
                     **dependencies,
                     "caller": Provide(lambda: ANONYMOUS, sync_to_thread=False),
-                    "services": Provide(lambda: None, sync_to_thread=False),
+                    "application": Provide(lambda: None, sync_to_thread=False),
                 },
             )(get_tag.fn),
         ]

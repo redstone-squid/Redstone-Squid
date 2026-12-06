@@ -8,7 +8,7 @@ from litestar.di import NamedDependency, Provide
 from litestar.params import HeaderParameter, JSONBody, SkipValidation
 
 from squid.api.contract import DEVICE, MINECRAFT, PAPER, SERVICE, WEB, WEB_WRITE, cli_command, contract, transport_only
-from squid.api.dependencies import Services
+from squid.api.dependencies import Application
 from squid.api.errors import responses
 from squid.api.idempotency import edit_operation_id, reserve_edit_request
 from squid.api.revisions import expected_revision, revision_etag
@@ -40,15 +40,15 @@ EditCaller = NamedDependency[SkipValidation[Caller]]
     status_code=200,
     guards=[requires(SETTINGS_RUNTIME_VIEW)],
 )
-async def get_runtime_settings(services: Services, caller: ViewCaller) -> Response[RuntimeSettingsDetail]:
+async def get_runtime_settings(application: Application, caller: ViewCaller) -> Response[RuntimeSettingsDetail]:
     """Read current global settings, naming each Discord ID.
 
     Discord IDs are decimal strings. A name is null when Discord no longer knows
     the ID; when Discord is unavailable, `names_resolved` is false.
     """
     response_headers: dict[str, str] = {}
-    settings, revision = await services.settings.runtime_snapshot(context=caller.context())
-    names = await services.settings.runtime_names(settings, context=caller.context())
+    settings, revision = await application.settings.runtime_snapshot(context=caller.context())
+    names = await application.settings.runtime_names(settings, context=caller.context())
     response_headers["ETag"] = revision_etag(Revision(RUNTIME_TARGET, revision))
     return Response(
         content=RuntimeSettingsDetail.from_domain(settings, revision=revision, names=names),
@@ -75,7 +75,7 @@ async def get_runtime_settings(services: Services, caller: ViewCaller) -> Respon
 )
 async def update_runtime_settings(
     data: JSONBody[RuntimeSettingsPatch],
-    services: Services,
+    application: Application,
     caller: EditCaller,
     operation_id: NamedDependency[SkipValidation[UUID]],
     if_match: Annotated[str | None, HeaderParameter(name="If-Match")] = None,
@@ -92,16 +92,16 @@ async def update_runtime_settings(
     response_headers: dict[str, str] = {}
     caller.require_account_id()
     version = expected_revision(RUNTIME_TARGET, if_match)
-    result = await services.edits.execute(
+    result = await application.edits.execute(
         EditCommand(RUNTIME_EDIT, (version,), EditValues.of(data.model_dump(exclude_unset=True)), operation_id),
         context=caller.context(),
     )
     if result.receipt is None:
-        settings, revision = await services.settings.runtime_snapshot(context=caller.context(), for_edit=True)
+        settings, revision = await application.settings.runtime_snapshot(context=caller.context(), for_edit=True)
     else:
         settings = RuntimeSettings.model_validate(result.receipt.after.unpack())
         revision = result.outcome.revisions[0].value
-    names = await services.settings.runtime_names(settings, context=caller.context())
+    names = await application.settings.runtime_names(settings, context=caller.context())
     response_headers["ETag"] = revision_etag(Revision(RUNTIME_TARGET, revision))
     return Response(
         content=RuntimeSettingsDetail.from_domain(settings, revision=revision, names=names),
@@ -119,9 +119,9 @@ async def update_runtime_settings(
     status_code=200,
     guards=[requires(SETTINGS_RUNTIME_VIEW)],
 )
-async def list_setting_channels(services: Services, caller: ViewCaller) -> list[DiscordChannelDetail]:
+async def list_setting_channels(application: Application, caller: ViewCaller) -> list[DiscordChannelDetail]:
     """List the owner guild's channels, for picking a channel setting."""
-    return DiscordChannelDetail.listing(await services.settings.owner_guild_channels(context=caller.context()))
+    return DiscordChannelDetail.listing(await application.settings.owner_guild_channels(context=caller.context()))
 
 
 @get(
@@ -133,9 +133,9 @@ async def list_setting_channels(services: Services, caller: ViewCaller) -> list[
     status_code=200,
     guards=[requires(SETTINGS_RUNTIME_VIEW)],
 )
-async def list_setting_roles(services: Services, caller: ViewCaller) -> list[DiscordRoleDetail]:
+async def list_setting_roles(application: Application, caller: ViewCaller) -> list[DiscordRoleDetail]:
     """List the owner guild's roles, highest first, for picking a role setting."""
-    return DiscordRoleDetail.listing(await services.settings.owner_guild_roles(context=caller.context()))
+    return DiscordRoleDetail.listing(await application.settings.owner_guild_roles(context=caller.context()))
 
 
 router = Router(

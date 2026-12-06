@@ -9,7 +9,7 @@ from litestar.di import NamedDependency, Provide
 from litestar.params import FromPath, FromQuery, HeaderParameter, JSONBody, QueryParameter, SkipValidation
 
 from squid.api.contract import WEB, WEB_WRITE, browser_only, contract
-from squid.api.dependencies import Notifications, Services, get_notifications
+from squid.api.dependencies import Application, Notifications, get_notifications
 from squid.api.errors import responses
 from squid.api.idempotency import edit_operation_id, reserve_edit_request
 from squid.api.pagination import (
@@ -87,7 +87,7 @@ async def update_preferences(
     data: JSONBody[NotificationPreferenceUpdate],
     notifications: Notifications,
     caller: UserCaller,
-    services: Services,
+    application: Application,
     operation_id: NamedDependency[SkipValidation[UUID]],
     if_match: Annotated[str | None, HeaderParameter(name="If-Match")] = None,
     *,
@@ -95,7 +95,7 @@ async def update_preferences(
 ) -> Response[NotificationPreferencesDetail]:
     """Update both channels against the notification revision read by the caller."""
     account_id = _account_id(caller)
-    await services.edits.execute(
+    await application.edits.execute(
         EditCommand(
             PREFERENCES_EDIT,
             (expected_revision(notification_target(account_id), if_match),),
@@ -171,7 +171,7 @@ async def create_subscription(
     data: JSONBody[NotificationSubscriptionCreate],
     notifications: Notifications,
     caller: UserCaller,
-    services: Services,
+    application: Application,
     operation_id: NamedDependency[SkipValidation[UUID]],
     if_match: Annotated[str | None, HeaderParameter(name="If-Match")] = None,
     *,
@@ -181,7 +181,7 @@ async def create_subscription(
     account_id = _account_id(caller)
     target = data.to_target()
     values = SubscriptionTargetValues.of(target).model_dump(mode="json")
-    await services.edits.execute(
+    await application.edits.execute(
         EditCommand(
             SUBSCRIPTIONS_EDIT,
             (expected_revision(notification_target(account_id), if_match),),
@@ -216,7 +216,7 @@ async def create_subscription(
 )
 async def delete_subscription(
     subscription_id: FromPath[int],
-    services: Services,
+    application: Application,
     caller: UserCaller,
     operation_id: NamedDependency[SkipValidation[UUID]],
     if_match: Annotated[str | None, HeaderParameter(name="If-Match")] = None,
@@ -224,7 +224,7 @@ async def delete_subscription(
     _reservation: NamedDependency[SkipValidation[None]],
 ) -> Response[None]:
     """Disable one caller-owned subscription, retaining its identity for history."""
-    result = await services.edits.execute(
+    result = await application.edits.execute(
         EditCommand(
             SUBSCRIPTIONS_EDIT,
             (expected_revision(notification_target(_account_id(caller)), if_match),),
@@ -285,7 +285,7 @@ async def list_inbox(
 )
 async def mark_all_read(
     notifications: Notifications,
-    services: Services,
+    application: Application,
     caller: UserCaller,
     operation_id: NamedDependency[SkipValidation[UUID]],
     through_id: Annotated[
@@ -299,7 +299,7 @@ async def mark_all_read(
     _account_id(caller)
     unread = await notifications.unread_ids(context=caller.context(), through_id=through_id)
     if unread:
-        await services.edits.execute(
+        await application.edits.execute(
             EditCommand(
                 INBOX_EDIT,
                 tuple(LatestRevision(inbox_target(notification_id)) for notification_id in unread),
@@ -326,7 +326,7 @@ async def mark_all_read(
 )
 async def mark_read(
     notification_id: FromPath[int],
-    services: Services,
+    application: Application,
     caller: UserCaller,
     operation_id: NamedDependency[SkipValidation[UUID]],
     if_match: Annotated[str | None, HeaderParameter(name="If-Match")] = None,
@@ -335,7 +335,7 @@ async def mark_read(
 ) -> Response[None]:
     """Mark one visible inbox item as read, checking its own revision."""
     _account_id(caller)
-    result = await services.edits.execute(
+    result = await application.edits.execute(
         EditCommand(
             INBOX_EDIT,
             (expected_revision(inbox_target(notification_id), if_match),),
@@ -366,7 +366,7 @@ async def mark_read(
 )
 async def mark_unread(
     notification_id: FromPath[int],
-    services: Services,
+    application: Application,
     caller: UserCaller,
     operation_id: NamedDependency[SkipValidation[UUID]],
     if_match: Annotated[str | None, HeaderParameter(name="If-Match")] = None,
@@ -375,7 +375,7 @@ async def mark_unread(
 ) -> Response[None]:
     """Mark one visible inbox item as unread, checking its own revision."""
     _account_id(caller)
-    result = await services.edits.execute(
+    result = await application.edits.execute(
         EditCommand(
             INBOX_EDIT,
             (expected_revision(inbox_target(notification_id), if_match),),

@@ -24,7 +24,7 @@ from squid.core.voting.application import VoteService
 from squid.core.voting.domain import PollScope, VoteKind, VoteMessage, VoteSessionSnapshot, VoteStatus
 from squid.runtime import BotApplication
 from tests.support.discord import make_layout_bot
-from tests.support.services import bot_services
+from tests.support.services import bot_application
 from tests.support.voting import DEFAULT_DELETE_LOG_TARGET, build_snapshot, poll_snapshot
 
 OWNER_GUILD_ID = 10
@@ -109,7 +109,7 @@ def renderer_for(snapshot: VoteSessionSnapshot, vote_channels: dict[int, int]) -
     bot = Bot(
         guilds=guilds,
         channels=channels,
-        services=bot_services(
+        services=bot_application(
             votes=VoteRecorder(snapshot),
             settings=SettingsRecorder(vote_channels),
             posts=PostRecorder(snapshot),
@@ -180,7 +180,9 @@ async def test_a_deleted_vote_target_is_shown_from_its_stored_copy(monkeypatch: 
         rendered.append(content)
         return object()
 
-    bot = make_layout_bot(fetch_stored_message=fetch_stored_message, services=bot_services(messages=StoredMessages()))
+    bot = make_layout_bot(
+        fetch_stored_message=fetch_stored_message, services=bot_application(messages=StoredMessages())
+    )
     renderer = VoteSessionRenderer(cast(Any, bot))
 
     async def no_channels(snapshot: VoteSessionSnapshot) -> dict[int, int]:

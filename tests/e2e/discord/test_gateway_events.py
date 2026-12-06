@@ -18,7 +18,7 @@ from tests.e2e.discord.community_services import Boards, CommunityVotes, EmptyDo
 from tests.e2e.discord.environment import allow_idle_reaction_workers, command_environment
 from tests.e2e.discord.workspace_services import staff_permissions
 from tests.support.accounts import FakeAccountRepository, InMemoryAccountService
-from tests.support.services import bot_services
+from tests.support.services import bot_application
 from tests.support.voting import poll_snapshot
 
 
@@ -32,8 +32,8 @@ async def test_message_edit_and_delete_reach_tracking_and_starboard(monkeypatch:
     monkeypatch.setattr(messages, "mark_deleted", delete)
     monkeypatch.setattr(boards, "refresh", refresh)
     monkeypatch.setattr(boards, "mark_origin_deleted", delete_origin)
-    services = bot_services(messages=messages, starboards=boards)
-    async with command_environment("squid.bot.messages_cog", starboard_extension, services=services) as (_, env):
+    application = bot_application(messages=messages, starboards=boards)
+    async with command_environment("squid.bot.messages_cog", starboard_extension, application=application) as (_, env):
         channel = env.guild.create_text_channel("builds")
         builder = env.guild.add_member(env.create_user("builder"))
         message = await builder.send(channel, "Original dimensions")
@@ -50,7 +50,7 @@ async def test_message_edit_and_delete_reach_tracking_and_starboard(monkeypatch:
 
 async def test_public_poll_reaction_casts_and_withdraws_a_ballot(monkeypatch: pytest.MonkeyPatch) -> None:
     accounts, votes, posts = FakeAccountRepository(), CommunityVotes(), VotePosts()
-    services = bot_services(
+    application = bot_application(
         accounts=InMemoryAccountService(accounts),
         permissions=staff_permissions(),
         votes=votes,
@@ -58,7 +58,7 @@ async def test_public_poll_reaction_casts_and_withdraws_a_ballot(monkeypatch: py
         messages=ObservedMessages(),
         domain_events=EmptyDomainEvents(),
     )
-    async with command_environment(events_extension, vote_extension, services=services) as (bot, env):
+    async with command_environment(events_extension, vote_extension, application=application) as (bot, env):
         allow_idle_reaction_workers(bot, env, monkeypatch)
         channel = env.guild.create_text_channel("voting")
         author = env.guild.add_member(env.create_user("author"))
@@ -124,7 +124,9 @@ async def test_starboard_reaction_records_and_withdraws_a_vote(monkeypatch: pyte
         boards, "is_relevant_emoji", AsyncCallRecorder(callback=lambda guild_id, emoji, *, context: emoji == "⭐")
     )
     monkeypatch.setattr(posts, "pending_generation", pending)
-    async with command_environment(starboard_extension, services=bot_services(starboards=boards, posts=posts)) as (
+    async with command_environment(
+        starboard_extension, application=bot_application(starboards=boards, posts=posts)
+    ) as (
         bot,
         env,
     ):

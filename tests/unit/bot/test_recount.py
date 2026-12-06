@@ -19,7 +19,7 @@ from squid.core.voting.domain import VoteMessage, VoteSessionSnapshot, VoteStatu
 from squid_ui.content.text import NEUTRAL, resolve_text
 from squid_ui.ext.discord.testing import AsyncCallRecorder, MessageHarness
 from tests.support.discord import make_layout_bot
-from tests.support.services import bot_services
+from tests.support.services import bot_application
 from tests.support.voting import poll_snapshot
 
 pytestmark = [pytest.mark.usefixtures("discord_screen_context")]
@@ -95,7 +95,7 @@ class Harness:
             return MessageHarness(message_id=message_id, channel_id=channel_id, guild_id=GUILD_ID).source
 
         bot = make_layout_bot(
-            services=bot_services(votes=Votes(snapshot), posts=Posts(mirror_of), starboards=Starboards()),
+            services=bot_application(votes=Votes(snapshot), posts=Posts(mirror_of), starboards=Starboards()),
             get_or_fetch_message=get_or_fetch_message,
         )
         # Skip sd.Cog.__init__, which needs a running UI; the command logic reads only these.

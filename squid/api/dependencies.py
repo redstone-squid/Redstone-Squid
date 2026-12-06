@@ -30,109 +30,109 @@ from squid.core.voting.application import VoteService
 from squid.runtime import ApiApplication, ApplicationRuntime
 
 
-async def get_services(request: Request) -> ApiApplication:
+async def get_application(request: Request) -> ApiApplication:
     """Return the application acting for this request's authenticated caller."""
     runtime = cast(ApplicationRuntime[ApiApplication], request.app.state.runtime)
     context = request.state.get("acting_context")
     return runtime.open(context if isinstance(context, ActingContext) else ANONYMOUS.context())
 
 
-Services = NamedDependency[SkipValidation[ApiApplication]]
+Application = NamedDependency[SkipValidation[ApiApplication]]
 
 
-def get_builds(services: Services) -> BuildService:
-    return services.builds
+def get_builds(application: Application) -> BuildService:
+    return application.builds
 
 
-def get_build_queries(services: Services) -> BuildQueryService:
-    return services.build_queries
+def get_build_queries(application: Application) -> BuildQueryService:
+    return application.build_queries
 
 
-def get_records(services: Services) -> RecordService:
-    return services.records
+def get_records(application: Application) -> RecordService:
+    return application.records
 
 
-def get_record_administration(services: Services) -> RecordAdministrationService:
-    return services.record_administration
+def get_record_administration(application: Application) -> RecordAdministrationService:
+    return application.record_administration
 
 
-def get_permission_admin(services: Services) -> PermissionAdministrationService:
-    return services.permission_admin
+def get_permission_admin(application: Application) -> PermissionAdministrationService:
+    return application.permission_admin
 
 
-def get_range_publication(services: Services) -> RangePublicationService:
-    return services.range_publication
+def get_range_publication(application: Application) -> RangePublicationService:
+    return application.range_publication
 
 
-def get_public_records(services: Services) -> PublicRecordQueryService:
-    return services.public_records
+def get_public_records(application: Application) -> PublicRecordQueryService:
+    return application.public_records
 
 
-def get_catalogue_stats(services: Services) -> CatalogueStatsService:
-    return services.catalogue_stats
+def get_catalogue_stats(application: Application) -> CatalogueStatsService:
+    return application.catalogue_stats
 
 
-def get_notifications(services: Services) -> NotificationService:
-    return services.notifications
+def get_notifications(application: Application) -> NotificationService:
+    return application.notifications
 
 
-def get_schematics(services: Services) -> SchematicService:
-    return services.schematics
+def get_schematics(application: Application) -> SchematicService:
+    return application.schematics
 
 
-def get_search(services: Services) -> SearchService:
-    return services.search
+def get_search(application: Application) -> SearchService:
+    return application.search
 
 
-def get_suggestions(services: Services) -> SuggestionService:
-    return services.suggestions
+def get_suggestions(application: Application) -> SuggestionService:
+    return application.suggestions
 
 
-def get_tags(services: Services) -> TagService:
-    return services.tags
+def get_tags(application: Application) -> TagService:
+    return application.tags
 
 
-def get_accounts(services: Services) -> AccountService:
-    return services.accounts
+def get_accounts(application: Application) -> AccountService:
+    return application.accounts
 
 
-def get_versions(services: Services) -> VersionService:
-    return services.versions
+def get_versions(application: Application) -> VersionService:
+    return application.versions
 
 
-def get_votes(services: Services) -> VoteService:
-    return services.votes
+def get_votes(application: Application) -> VoteService:
+    return application.votes
 
 
-def get_web_auth(services: Services) -> WebSessionService | None:
-    return services.web_auth
+def get_web_auth(application: Application) -> WebSessionService | None:
+    return application.web_auth
 
 
-def get_permissions(services: Services) -> PermissionService:
-    return services.permissions
+def get_permissions(application: Application) -> PermissionService:
+    return application.permissions
 
 
-def get_error_reports(services: Services) -> ErrorReportService:
-    return services.error_reports
+def get_error_reports(application: Application) -> ErrorReportService:
+    return application.error_reports
 
 
-def get_minecraft_installations(services: Services) -> InstallationCredentialService:
-    service = services.minecraft_installations
+def get_minecraft_installations(application: Application) -> InstallationCredentialService:
+    service = application.minecraft_installations
     if service is None:
         raise ServiceUnavailableError(resource="minecraft_auth")
     return service
 
 
-def get_minecraft_player_authorization(services: Services) -> PlayerAuthorizationService:
-    service = services.minecraft_player_authorization
+def get_minecraft_player_authorization(application: Application) -> PlayerAuthorizationService:
+    service = application.minecraft_player_authorization
     if service is None:
         raise ServiceUnavailableError(resource="minecraft_auth")
     return service
 
 
-async def get_draft_attachments(services: Services) -> DraftAttachmentService:
+async def get_draft_attachments(application: Application) -> DraftAttachmentService:
     """Return draft attachment services, or raise DraftMediaUnavailableError if media jobs are disabled."""
-    attachments = draft_attachment_service(services.submission_drafts, services.media_jobs)
+    attachments = draft_attachment_service(application.submission_drafts, application.media_jobs)
     if attachments is None:
         raise DraftMediaUnavailableError
     return attachments
@@ -166,6 +166,6 @@ MinecraftPlayerAuthorization = NamedDependency[SkipValidation[PlayerAuthorizatio
 def service_dependencies() -> dict[str, Provide]:
     """Bind the runtime and caller shared by every resource router."""
     return {
-        "services": Provide(get_services),
+        "application": Provide(get_application),
         "caller": Provide(current_caller),
     }

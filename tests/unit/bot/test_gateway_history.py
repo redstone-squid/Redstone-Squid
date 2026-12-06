@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 from squid.bot.app import RedstoneSquid
 from squid.bot.diagnostics.gateway import GatewayHistory
-from tests.support.services import bot_services
+from tests.support.services import bot_application
 
 
 def test_history_retains_recent_events_and_lifetime_counts() -> None:
@@ -19,7 +19,7 @@ def test_history_retains_recent_events_and_lifetime_counts() -> None:
 
 
 async def test_gateway_callbacks_and_default_mentions() -> None:
-    application = bot_services()
+    application = bot_application()
     bot = RedstoneSquid(lambda _context: application)
     assert bot.allowed_mentions is not None
     assert bot.allowed_mentions.to_dict() == {"parse": []}

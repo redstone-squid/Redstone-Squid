@@ -17,7 +17,7 @@ from squid.core.settings.domain.runtime import RuntimeSettings
 from squid.runtime import BotApplication
 from squid_i18n.text import NEUTRAL, discord_text, resolve_text
 from squid_ui.ext.discord.testing import AsyncCallRecorder
-from tests.support.services import bot_services
+from tests.support.services import bot_application
 from tests.support.settings import RuntimeSettingsStub
 
 
@@ -83,7 +83,7 @@ async def test_welcome_relay_forwards_once_in_either_event_order_without_cache_o
             welcome_forward_chance=1,
         )
     )
-    bot = Bot(bot_services(welcome_relay=service, settings=settings), CommunityConfig(20), 1, fetch_channel)
+    bot = Bot(bot_application(welcome_relay=service, settings=settings), CommunityConfig(20), 1, fetch_channel)
     cog = welcome_relay.WelcomeRelay(cast(Any, bot))
     message = cast(
         discord.Message,

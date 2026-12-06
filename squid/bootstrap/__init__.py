@@ -699,68 +699,68 @@ def create_api_applications(
     db: DatabaseEngine, config: RuntimeConfig, resources_stack: AsyncExitStack
 ) -> Callable[[ActingContext], ApiApplication]:
     """Return an opener for applications with only the HTTP API's capabilities."""
-    graph = Infrastructure(db, config, resources_stack)
+    infra = Infrastructure(db, config, resources_stack)
     encryption = config.idempotency_encryption
     if encryption is None:
         msg = "The API runtime requires an idempotency response-encryption keyring."
         raise RuntimeError(msg)
-    views = ViewerQueries(graph.uow_factory, graph.permissions)
+    views = ViewerQueries(infra.uow_factory, infra.permissions)
     application = ApiApplication(
-        collections=CollectionService(graph.uow_factory),
-        catalogue_reports=graph.catalogue_reports,
+        collections=CollectionService(infra.uow_factory),
+        catalogue_reports=infra.catalogue_reports,
         catalogue_exports=CatalogueExports(
-            partial(export_snapshot, db.async_session, graph.unit_of_work), graph.embedding_service, graph.permissions
+            partial(export_snapshot, db.async_session, infra.unit_of_work), infra.embedding_service, infra.permissions
         ),
-        account_exports=AccountExports(partial(export_snapshot, db.async_session, graph.unit_of_work)),
-        impersonation=ImpersonationService(graph.uow_factory, graph.permissions),
+        account_exports=AccountExports(partial(export_snapshot, db.async_session, infra.unit_of_work)),
+        impersonation=ImpersonationService(infra.uow_factory, infra.permissions),
         viewer_queries=views,
         record_previews=RecordPreviews(
-            graph.record_computation,
-            graph.version_service,
-            graph.submissions.drafts,
+            infra.record_computation,
+            infra.version_service,
+            infra.submissions.drafts,
             views,
-            uow_factory=graph.uow_factory,
+            uow_factory=infra.uow_factory,
         ),
-        submission_reviews=SubmissionReviews(views, graph.edits, graph.uow_factory, graph.permissions),
-        settings=graph.settings,
-        edits=graph.edits,
-        builds=graph.builds,
-        error_reports=graph.error_reports,
-        api_keys=graph.api_keys,
-        web_auth=graph.web_auth,
-        cli_authorization=graph.cli_authorization,
-        idempotency=IdempotencyService(uow_factory=graph.uow_factory),
-        notifications=graph.notifications,
-        build_queries=graph.build_queries,
-        permissions=graph.permissions,
-        permission_admin=graph.permission_admin,
-        permission_epoch=graph.permission_epoch,
-        records=graph.records,
+        submission_reviews=SubmissionReviews(views, infra.edits, infra.uow_factory, infra.permissions),
+        settings=infra.settings,
+        edits=infra.edits,
+        builds=infra.builds,
+        error_reports=infra.error_reports,
+        api_keys=infra.api_keys,
+        web_auth=infra.web_auth,
+        cli_authorization=infra.cli_authorization,
+        idempotency=IdempotencyService(uow_factory=infra.uow_factory),
+        notifications=infra.notifications,
+        build_queries=infra.build_queries,
+        permissions=infra.permissions,
+        permission_admin=infra.permission_admin,
+        permission_epoch=infra.permission_epoch,
+        records=infra.records,
         record_administration=RecordAdministrationService(
-            graph.record_computation, graph.permissions, uow_factory=graph.uow_factory
+            infra.record_computation, infra.permissions, uow_factory=infra.uow_factory
         ),
-        public_records=graph.public_records,
-        catalogue_stats=CatalogueStatsService(uow_factory=graph.uow_factory),
-        door_record_queries=DoorRecordQueryService(uow_factory=graph.uow_factory),
-        range_publication=graph.range_publication,
-        schematics=graph.schematics,
-        search=graph.search,
-        tags=graph.tags,
-        submission_forms=graph.submissions.forms,
-        submission_drafts=graph.submissions.drafts,
-        submission_finalization=graph.submissions.finalization,
-        submission_schematics=graph.submissions.draft_schematics,
-        submission_recalculations=graph.submissions.recalculations,
-        submission_intake=graph.submissions.intake,
-        submission_inference=graph.submissions.inference,
-        suggestions=graph.suggestions,
-        media_jobs=graph.media_jobs,
-        published_build_media=graph.published_build_media,
-        minecraft_installations=graph.minecraft_installations,
-        minecraft_player_authorization=graph.minecraft_player_authorization,
-        accounts=graph.accounts,
-        versions=graph.version_service,
-        votes=graph.votes,
+        public_records=infra.public_records,
+        catalogue_stats=CatalogueStatsService(uow_factory=infra.uow_factory),
+        door_record_queries=DoorRecordQueryService(uow_factory=infra.uow_factory),
+        range_publication=infra.range_publication,
+        schematics=infra.schematics,
+        search=infra.search,
+        tags=infra.tags,
+        submission_forms=infra.submissions.forms,
+        submission_drafts=infra.submissions.drafts,
+        submission_finalization=infra.submissions.finalization,
+        submission_schematics=infra.submissions.draft_schematics,
+        submission_recalculations=infra.submissions.recalculations,
+        submission_intake=infra.submissions.intake,
+        submission_inference=infra.submissions.inference,
+        suggestions=infra.suggestions,
+        media_jobs=infra.media_jobs,
+        published_build_media=infra.published_build_media,
+        minecraft_installations=infra.minecraft_installations,
+        minecraft_player_authorization=infra.minecraft_player_authorization,
+        accounts=infra.accounts,
+        versions=infra.version_service,
+        votes=infra.votes,
     )
     # Services are still process-wide; they move into the per-invocation application as they migrate.
     return lambda _context: application
@@ -770,56 +770,56 @@ def create_bot_applications(
     db: DatabaseEngine, config: RuntimeConfig, resources_stack: AsyncExitStack
 ) -> Callable[[ActingContext], BotApplication]:
     """Return an opener for applications with only Discord gateway capabilities."""
-    graph = Infrastructure(db, config, resources_stack)
+    infra = Infrastructure(db, config, resources_stack)
     application = BotApplication(
-        impersonation=ImpersonationService(graph.uow_factory, graph.permissions),
-        builds=graph.builds,
-        catalogue_reports=graph.catalogue_reports,
-        error_reports=graph.error_reports,
-        build_inference=graph.build_inference,
-        submission_forms=graph.submissions.forms,
-        submission_drafts=graph.submissions.drafts,
-        submission_finalization=graph.submissions.finalization,
-        submission_schematics=graph.submissions.draft_schematics,
-        submission_recalculations=graph.submissions.recalculations,
-        submission_intake=graph.submissions.intake,
-        submission_uploads=graph.submissions.uploads,
-        submission_inference=graph.submissions.inference,
-        restrictions=graph.restrictions,
-        build_queries=graph.build_queries,
-        messages=MessageService(uow_factory=graph.uow_factory),
-        posts=PostService(uow_factory=graph.uow_factory),
-        permissions=graph.permissions,
-        permission_admin=graph.permission_admin,
-        permission_epoch=graph.permission_epoch,
-        records=graph.records,
-        public_records=graph.public_records,
+        impersonation=ImpersonationService(infra.uow_factory, infra.permissions),
+        builds=infra.builds,
+        catalogue_reports=infra.catalogue_reports,
+        error_reports=infra.error_reports,
+        build_inference=infra.build_inference,
+        submission_forms=infra.submissions.forms,
+        submission_drafts=infra.submissions.drafts,
+        submission_finalization=infra.submissions.finalization,
+        submission_schematics=infra.submissions.draft_schematics,
+        submission_recalculations=infra.submissions.recalculations,
+        submission_intake=infra.submissions.intake,
+        submission_uploads=infra.submissions.uploads,
+        submission_inference=infra.submissions.inference,
+        restrictions=infra.restrictions,
+        build_queries=infra.build_queries,
+        messages=MessageService(uow_factory=infra.uow_factory),
+        posts=PostService(uow_factory=infra.uow_factory),
+        permissions=infra.permissions,
+        permission_admin=infra.permission_admin,
+        permission_epoch=infra.permission_epoch,
+        records=infra.records,
+        public_records=infra.public_records,
         record_administration=RecordAdministrationService(
-            graph.record_computation, graph.permissions, uow_factory=graph.uow_factory
+            infra.record_computation, infra.permissions, uow_factory=infra.uow_factory
         ),
-        schematics=graph.schematics,
-        published_build_media=graph.published_build_media,
+        schematics=infra.schematics,
+        published_build_media=infra.published_build_media,
         schematic_summaries=SchematicServiceSummaryProvider(
-            graph.schematics,
+            infra.schematics,
             public_base_url=(
-                str(graph.config.schematics.render_public_base_url)
-                if graph.config.schematics.render_public_base_url
+                str(infra.config.schematics.render_public_base_url)
+                if infra.config.schematics.render_public_base_url
                 else None
             ),
         ),
-        search=graph.search,
-        tags=graph.tags,
-        settings=graph.settings,
-        edits=graph.edits,
-        starboards=graph.starboards,
-        suggestions=graph.bot_suggestions,
-        accounts=graph.accounts,
-        versions=graph.version_service,
-        votes=graph.votes,
+        search=infra.search,
+        tags=infra.tags,
+        settings=infra.settings,
+        edits=infra.edits,
+        starboards=infra.starboards,
+        suggestions=infra.bot_suggestions,
+        accounts=infra.accounts,
+        versions=infra.version_service,
+        votes=infra.votes,
         vote_cards=DiscordVoteCards,
-        discord_reconciliation=DiscordReconciliationService(uow_factory=graph.uow_factory),
-        domain_events=DomainEventService(uow_factory=graph.uow_factory),
-        notifications=graph.notifications,
+        discord_reconciliation=DiscordReconciliationService(uow_factory=infra.uow_factory),
+        domain_events=DomainEventService(uow_factory=infra.uow_factory),
+        notifications=infra.notifications,
         open_topic_bridge=partial(open_topic_bridge, config.database),
         welcome_relay=WelcomeRelayService(
             WelcomeRelayPolicy(
@@ -836,61 +836,61 @@ def create_worker_applications(
     db: DatabaseEngine, config: RuntimeConfig, resources_stack: AsyncExitStack
 ) -> Callable[[ActingContext], WorkerApplication]:
     """Return an opener for applications with only background jobs' capabilities."""
-    graph = Infrastructure(db, config, resources_stack)
-    idempotency = IdempotencyService(uow_factory=graph.uow_factory)
+    infra = Infrastructure(db, config, resources_stack)
+    idempotency = IdempotencyService(uow_factory=infra.uow_factory)
 
     async def purge_mutation_outcomes(*, context: ActingContext) -> int:
         removed = await idempotency.purge_expired(context=context)
-        async with graph.uow_factory() as uow:
+        async with infra.uow_factory() as uow:
             await uow.edits.purge_expired(now=Instant.now())
             await uow.commit()
         return removed
 
     media_worker = (
         BuildMediaWorker(
-            graph.media_processing,
+            infra.media_processing,
             str(config.media.public_base_url or config.schematics.render_public_base_url),
-            artifacts=graph.artifacts,
-            read_embeds=graph.discord_rest_client is not None,
-            fetch=BuildImageSourceFetcher(graph.uow_factory, graph.discord_rest_client).fetch_source,
-            previews=graph.media_processor.generate_previews,
-            uow_factory=graph.uow_factory,
+            artifacts=infra.artifacts,
+            read_embeds=infra.discord_rest_client is not None,
+            fetch=BuildImageSourceFetcher(infra.uow_factory, infra.discord_rest_client).fetch_source,
+            previews=infra.media_processor.generate_previews,
+            uow_factory=infra.uow_factory,
         )
-        if graph.media_runner and graph.published_build_media
+        if infra.media_runner and infra.published_build_media
         else None
     )
 
     application = WorkerApplication(
-        builds=graph.builds,
-        error_reports=graph.error_reports,
-        artifacts=graph.artifacts,
-        votes=graph.votes,
-        ballot_recounter=graph.rest_ballot_recounter,
-        range_publication=graph.range_publication,
-        records=graph.record_computation,
-        events=DomainEventService(uow_factory=graph.uow_factory),
+        builds=infra.builds,
+        error_reports=infra.error_reports,
+        artifacts=infra.artifacts,
+        votes=infra.votes,
+        ballot_recounter=infra.rest_ballot_recounter,
+        range_publication=infra.range_publication,
+        records=infra.record_computation,
+        events=DomainEventService(uow_factory=infra.uow_factory),
         event_wake_listener=(
             None if config.database.listener_url is None else DomainEventWakeListener(config.database.listener_url)
         ),
-        notifications=graph.notifications,
-        schematics=graph.schematics,
-        schematic_jobs=graph.schematic_jobs,
-        schematic_renders=SchematicRenderJobService(uow_factory=graph.uow_factory),
+        notifications=infra.notifications,
+        schematics=infra.schematics,
+        schematic_jobs=infra.schematic_jobs,
+        schematic_renders=SchematicRenderJobService(uow_factory=infra.uow_factory),
         mirror_build_image=media_worker.process_links if media_worker else None,
         preview_retained_image=media_worker.process_retained if media_worker else None,
-        media_runner=graph.media_runner,
-        media_cleanup=graph.media_cleanup,
-        submission_finalization=graph.submissions.finalization_worker,
-        index_build_embedding=lambda event: graph.embedding_service.handle(event, context=ActingContext.current()),
-        search_embeddings=graph.search_embeddings,
-        refresh_search_index=partial(refresh_search_index, graph.uow_factory),
+        media_runner=infra.media_runner,
+        media_cleanup=infra.media_cleanup,
+        submission_finalization=infra.submissions.finalization_worker,
+        index_build_embedding=lambda event: infra.embedding_service.handle(event, context=ActingContext.current()),
+        search_embeddings=infra.search_embeddings,
+        refresh_search_index=partial(refresh_search_index, infra.uow_factory),
         record_queue_health=PostgresQueueHealthMonitor(db.async_session).record,
         purge_idempotency=purge_mutation_outcomes,
-        purge_work_activity=partial(purge_work_activity, graph.uow_factory),
-        expire_submission_drafts=graph.submissions.drafts.expire_due,
-        cleanup_submission_schematics=graph.submissions.draft_schematics.cleanup,
-        process_submission_schematics=graph.submissions.draft_schematics.process_pending,
-        cleanup_submission_inference=graph.submissions.inference.cleanup,
+        purge_work_activity=partial(purge_work_activity, infra.uow_factory),
+        expire_submission_drafts=infra.submissions.drafts.expire_due,
+        cleanup_submission_schematics=infra.submissions.draft_schematics.cleanup,
+        process_submission_schematics=infra.submissions.draft_schematics.process_pending,
+        cleanup_submission_inference=infra.submissions.inference.cleanup,
         open_topic_bridge=partial(open_topic_bridge, config.database),
     )
     # Services are still process-wide; they move into the per-invocation application as they migrate.

@@ -9,7 +9,7 @@ from litestar.params import FromPath, JSONBody, SkipValidation
 from whenever import Instant
 
 from squid.api.contract import ANONYMOUS, WEB, WEB_WRITE, browser_only, contract
-from squid.api.dependencies import CurrentCaller, Services
+from squid.api.dependencies import Application, CurrentCaller
 from squid.api.idempotency import IdempotencyKey, reserve_idempotent_request_for
 from squid.api.private_responses import private_response
 from squid.api.security import requires
@@ -21,9 +21,9 @@ from squid.core.permissions.domain.catalogue import ACCOUNT_IMPERSONATE
 
 @get("/session", operation_id="browser_session_get", security=[ANONYMOUS, WEB], opt=contract(cli=browser_only()))
 @private_response
-async def session_snapshot(caller: CurrentCaller, services: Services) -> SessionSnapshot:
+async def session_snapshot(caller: CurrentCaller, application: Application) -> SessionSnapshot:
     """Return user, global permissions and header counts for the current browser."""
-    return await BrowserViews(services, caller).session()
+    return await BrowserViews(application, caller).session()
 
 
 @dataclass
@@ -50,14 +50,14 @@ async def reserve_session_change(
 async def start_impersonation(
     data: JSONBody[StartImpersonation],
     caller: CurrentCaller,
-    services: Services,
+    application: Application,
     *,
     _reservation: NamedDependency[SkipValidation[None]],
 ) -> UUID:
     """Start debugging as an account. Send the returned UUID in Squid-Impersonation-Session."""
     binding = caller.browser_binding()
-    target_id = await services.accounts.resolve_public_id(data.account_id, context=caller.context())
-    session = await services.impersonation.start(binding, target_id, data.reason, context=caller.context())
+    target_id = await application.accounts.resolve_public_id(data.account_id, context=caller.context())
+    session = await application.impersonation.start(binding, target_id, data.reason, context=caller.context())
     return session.id
 
 
@@ -77,11 +77,11 @@ class ImpersonationDetails:
 )
 @private_response
 async def inspect_impersonation(
-    session_id: FromPath[UUID], caller: CurrentCaller, services: Services
+    session_id: FromPath[UUID], caller: CurrentCaller, application: Application
 ) -> ImpersonationDetails:
     """Inspect a session belonging to the current browser login."""
-    session = await services.impersonation.inspect(caller.browser_binding(), session_id, context=caller.context())
-    target = await services.accounts.get_account_by_id(session.target_id)
+    session = await application.impersonation.inspect(caller.browser_binding(), session_id, context=caller.context())
+    target = await application.accounts.get_account_by_id(session.target_id)
     if target is None:
         raise AccountNotFoundError(session.target_id)
     return ImpersonationDetails(target.public_account_id, session.reason, session.expires_at, session.revoked_at)
@@ -97,19 +97,19 @@ async def inspect_impersonation(
 async def stop_impersonation(
     session_id: FromPath[UUID],
     caller: CurrentCaller,
-    services: Services,
+    application: Application,
     *,
     _reservation: NamedDependency[SkipValidation[None]],
 ) -> None:
     """Revoke a debugging session belonging to the current browser login."""
-    await services.impersonation.stop(caller.browser_binding(), session_id, context=caller.context())
+    await application.impersonation.stop(caller.browser_binding(), session_id, context=caller.context())
 
 
 @get("/title-baseline", operation_id="title_baseline_get", security=[ANONYMOUS, WEB], opt=contract(cli=browser_only()))
 @private_response
-async def title_baseline(caller: CurrentCaller, services: Services) -> BaselinePreferences:
+async def title_baseline(caller: CurrentCaller, application: Application) -> BaselinePreferences:
     """Return the available title conventions and the signed-in viewer's saved choice."""
-    return await services.settings.baseline_preferences(context=caller.context())
+    return await application.settings.baseline_preferences(context=caller.context())
 
 
 @dataclass(frozen=True)
@@ -128,11 +128,11 @@ class TitleBaselineChoice:
 async def set_title_baseline(
     data: JSONBody[TitleBaselineChoice],
     caller: CurrentCaller,
-    services: Services,
+    application: Application,
     *,
     _reservation: NamedDependency[SkipValidation[None]],
 ) -> TitleBaselineChoice:
     """Save the selection for this browser account. Null follows the default, zero disables it."""
     caller.browser_binding()
-    await services.settings.save_title_preference(data.selection, context=caller.context())
+    await application.settings.save_title_preference(data.selection, context=caller.context())
     return data

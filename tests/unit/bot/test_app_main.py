@@ -23,7 +23,7 @@ from squid_ui.content.text import Localization, current_localization
 from squid_ui.ext.discord.devtools import DevTools
 from squid_ui.ext.discord.testing import AsyncCallRecorder, ContextHarness, MessageHarness
 from tests.support.runtime import SchedulingRecorder
-from tests.support.services import bot_services
+from tests.support.services import bot_application
 
 
 @dataclass
@@ -76,7 +76,7 @@ async def test_run_bot_starts_log_capture(mocker: MockerFixture) -> None:
         verification=VerificationConfig(code_pepper=SecretStr("test-pepper")),
         diagnostics=DiagnosticsConfig(capture_logged_errors=True, log_capture_queue=16),
     )
-    application = bot_services()
+    application = bot_application()
     runtime = ApplicationRuntime(lambda _context: application, AsyncCallRecorder(), AsyncCallRecorder())
     bot = ProcessBot()
     mocker.patch.object(bot_app, "create_bot_runtime", return_value=runtime)
@@ -224,7 +224,7 @@ async def test_setup_hook_supervises_layout_jobs(mocker: MockerFixture, bridge_e
     bridge = mocker.Mock()
     bridge.run.return_value = bridge_job
     open_bridge = mocker.AsyncMock(return_value=bridge) if bridge_enabled else None
-    application = bot_services(open_topic_bridge=open_bridge)
+    application = bot_application(open_topic_bridge=open_bridge)
     bot.__dict__["_open_application"] = lambda _context: application
     bot.interaction_metrics = cast(Any, UIRuntimeRecorder(metrics_job))
     bot.__dict__["ui"] = UIRuntimeRecorder(layout_job)

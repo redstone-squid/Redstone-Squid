@@ -29,7 +29,7 @@ from litestar.params import (
 from litestar.serialization import encode_json
 
 from squid.api.contract import ANONYMOUS, DEVICE, MINECRAFT, WEB, WEB_WRITE, cli_command, contract, transport_only
-from squid.api.dependencies import Services
+from squid.api.dependencies import Application
 from squid.api.errors import responses
 from squid.api.i18n import locale_for_request
 from squid.api.idempotency import (
@@ -184,8 +184,8 @@ class SubmissionFinalizationCommands(Protocol):
     ) -> ResultPage[FinalizationJobSnapshot]: ...
 
 
-class SubmissionApiServices(Protocol):
-    """Narrow runtime service bundle consumed by this router."""
+class SubmissionApiApplication(Protocol):
+    """Narrow application consumed by this router."""
 
     edits: EditRunner
     submission_forms: SubmissionFormReader
@@ -194,7 +194,7 @@ class SubmissionApiServices(Protocol):
 
 
 class _SubmissionRuntime(Protocol):
-    services: SubmissionApiServices
+    services: SubmissionApiApplication
 
 
 class _SubmissionAppState(Protocol):
@@ -876,11 +876,11 @@ async def delete_draft(
 )
 @private_response
 async def list_draft_editors(
-    draft_id: FromPath[UUID], drafts: Drafts, services: Services, context: SubmissionContext
+    draft_id: FromPath[UUID], drafts: Drafts, application: Application, context: SubmissionContext
 ) -> DraftEditorsResponse:
     """Return the draft's owner and the accounts invited to edit its answers."""
     draft = await drafts.get_accessible(draft_id, context=context)
-    public_ids = await services.accounts.public_ids(draft.account_ids, context=context)
+    public_ids = await application.accounts.public_ids(draft.account_ids, context=context)
     return DraftEditorsResponse.from_domain(draft, public_ids)
 
 
@@ -902,7 +902,7 @@ async def add_draft_editor(
     draft_id: FromPath[UUID],
     data: JSONBody[DraftEditorRequest],
     drafts: Drafts,
-    services: Services,
+    application: Application,
     context: SubmissionContext,
     *,
     _reservation: NamedDependency[SkipValidation[None]],
@@ -912,9 +912,9 @@ async def add_draft_editor(
     Inviting a current editor or the owner changes nothing. Drafts that edit a published build
     cannot be shared.
     """
-    account_id = await services.accounts.resolve_public_id(data.account_id, context=context)
+    account_id = await application.accounts.resolve_public_id(data.account_id, context=context)
     draft = await drafts.add_editor(draft_id, account_id, context=context)
-    public_ids = await services.accounts.public_ids(draft.account_ids, context=context)
+    public_ids = await application.accounts.public_ids(draft.account_ids, context=context)
     return DraftEditorsResponse.from_domain(draft, public_ids)
 
 
@@ -936,15 +936,15 @@ async def remove_draft_editor(
     draft_id: FromPath[UUID],
     account_id: FromPath[UUID],
     drafts: Drafts,
-    services: Services,
+    application: Application,
     context: SubmissionContext,
     *,
     _reservation: NamedDependency[SkipValidation[None]],
 ) -> DraftEditorsResponse:
     """Remove an editor. The owner can remove anyone; an editor can remove only themselves."""
-    target = await services.accounts.resolve_public_id(account_id, context=context)
+    target = await application.accounts.resolve_public_id(account_id, context=context)
     draft = await drafts.remove_editor(draft_id, target, context=context)
-    public_ids = await services.accounts.public_ids(draft.account_ids, context=context)
+    public_ids = await application.accounts.public_ids(draft.account_ids, context=context)
     return DraftEditorsResponse.from_domain(draft, public_ids)
 
 
@@ -965,7 +965,7 @@ async def submission_reader(caller: NamedDependency[SkipValidation[Caller]]) -> 
 )
 @private_response
 async def list_submissions(
-    services: Services,
+    application: Application,
     context: SubmissionContext,
     status: FromQuery[list[SubmissionStatus] | None] = None,
     offset: OffsetParam = None,
@@ -974,7 +974,7 @@ async def list_submissions(
     page_size: PageSizeParam = 20,
 ) -> Page[SubmissionSummary]:
     """List the signed-in account's submissions, newest first."""
-    page = await services.viewer_queries.submissions(
+    page = await application.viewer_queries.submissions(
         resolve_selector(offset=offset, cursor=cursor, sort=sort),
         page_size,
         filters=SubmissionListFilters(tuple(status or ())),
@@ -995,16 +995,16 @@ async def list_submissions(
 async def get_submission(
     submission_id: FromPath[UUID],
     request: Request,
-    services: Services,
+    application: Application,
     caller: SubmissionCaller,
     context: SubmissionContext,
     review_session_id: FromQuery[int | None] = None,
 ) -> SubmissionView:
     """Open one submission as its submitter or an authorized reviewer, with the build under review."""
-    detail = await services.viewer_queries.submission(
+    detail = await application.viewer_queries.submission(
         submission_id, context=context, review_session_id=review_session_id
     )
-    return await BrowserViews(services, caller).submission(detail, request)
+    return await BrowserViews(application, caller).submission(detail, request)
 
 
 @dataclass
@@ -1031,12 +1031,12 @@ class SubmissionDecision:
 async def decide_submission(
     submission_id: FromPath[UUID],
     data: JSONBody[SubmissionDecision],
-    services: Services,
+    application: Application,
     context: SubmissionContext,
     operation_id: NamedDependency[UUID],
 ) -> SubmissionDetail:
     """Apply a review decision to the displayed candidate revision."""
-    return await services.submission_reviews.decide(
+    return await application.submission_reviews.decide(
         submission_id, data.revision, data.decision, data.feedback, operation_id, context=context
     )
 
@@ -1053,10 +1053,10 @@ async def decide_submission(
 )
 @private_response
 async def withdraw_submission(
-    submission_id: FromPath[UUID], services: Services, context: SubmissionContext
+    submission_id: FromPath[UUID], application: Application, context: SubmissionContext
 ) -> SubmissionDetail:
     """Withdraw the caller's pending submission, closing its review vote without a decision."""
-    return await services.submission_reviews.withdraw(submission_id, context=context)
+    return await application.submission_reviews.withdraw(submission_id, context=context)
 
 
 @get(
@@ -1069,10 +1069,10 @@ async def withdraw_submission(
 )
 @private_response
 async def draft_record_preview(
-    draft_id: FromPath[UUID], services: Services, context: SubmissionContext
+    draft_id: FromPath[UUID], application: Application, context: SubmissionContext
 ) -> RecordPreview:
     """Preview records for the saved draft revision."""
-    return await services.record_previews.draft(draft_id, context=context)
+    return await application.record_previews.draft(draft_id, context=context)
 
 
 @get(
@@ -1086,12 +1086,12 @@ async def draft_record_preview(
 @private_response
 async def submission_record_preview(
     submission_id: FromPath[UUID],
-    services: Services,
+    application: Application,
     context: SubmissionContext,
     review_session_id: FromQuery[int | None] = None,
 ) -> RecordPreview:
     """Compare the reviewed revision with the current approved population."""
-    return await services.record_previews.submission(submission_id, review_session_id, context=context)
+    return await application.record_previews.submission(submission_id, review_session_id, context=context)
 
 
 router = Router(
