@@ -57,6 +57,12 @@ class EntranceSpec:
     visible_closing_time: int | None = None
     opening_reset_time: int | None = None
     closing_reset_time: int | None = None
+    normal_opening_time_approximate: bool = False
+    normal_closing_time_approximate: bool = False
+    visible_opening_time_approximate: bool = False
+    visible_closing_time_approximate: bool = False
+    opening_reset_time_approximate: bool = False
+    closing_reset_time_approximate: bool = False
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -121,6 +127,9 @@ class BuildSpec:
     display_name: str | None = None
     description: str | None = None
     dimensions: Dimensions = UNKNOWN_DIMENSIONS
+    dimensions_approximate: bool = False
+    reported_volume: int | None = None
+    reported_volume_approximate: bool = False
     version_spec: str | None = None
     versions: tuple[str, ...] = ()
     patterns: tuple[str, ...] = ()

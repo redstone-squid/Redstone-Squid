@@ -80,6 +80,14 @@ class Build(Base, StagedMedia, StagedTags, StagedCredits, kw_only=True):
         ),
         CheckConstraint("category IN ('Door','Extender','Utility','Entrance','Other')", name="builds_category_check"),
         CheckConstraint("revision > 0", name="builds_revision_positive"),
+        CheckConstraint("reported_volume > 0", name="builds_reported_volume_positive"),
+        CheckConstraint(
+            "NOT reported_volume_approximate OR reported_volume IS NOT NULL", name="builds_reported_volume_precision"
+        ),
+        CheckConstraint(
+            "NOT dimensions_approximate OR coalesce(width, height, depth) IS NOT NULL",
+            name="builds_dimensions_precision",
+        ),
         CheckConstraint("depth > 0", name="submissions_build_depth_check"),
         CheckConstraint("height > 0", name="submissions_build_height_check"),
         CheckConstraint("width > 0", name="submissions_build_width_check"),
@@ -133,6 +141,9 @@ class Build(Base, StagedMedia, StagedTags, StagedCredits, kw_only=True):
     """Declared width in blocks; None means unknown."""
     height: Mapped[int | None] = mapped_column(Integer, default=None)
     depth: Mapped[int | None] = mapped_column(Integer, default=None)
+    dimensions_approximate: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    reported_volume: Mapped[int | None] = mapped_column(BigInteger, default=None)
+    reported_volume_approximate: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
     completion_time: Mapped[str | None] = mapped_column(Text, default=None)
     """Completion date as supplied by the submitter, including partial dates."""
     completion_at: Mapped[Instant | None] = mapped_column(InstantUTC(), default=None)
@@ -371,6 +382,9 @@ class Build(Base, StagedMedia, StagedTags, StagedCredits, kw_only=True):
             display_name=self.display_name,
             description=self.description,
             dimensions=self.dimensions,
+            dimensions_approximate=self.dimensions_approximate,
+            reported_volume=self.reported_volume,
+            reported_volume_approximate=self.reported_volume_approximate,
             version_spec=self.version_spec,
             versions=tuple(self.versions),
             patterns=tuple(self.patterns),
@@ -410,6 +424,9 @@ class Build(Base, StagedMedia, StagedTags, StagedCredits, kw_only=True):
             "display_name",
             "description",
             "dimensions",
+            "dimensions_approximate",
+            "reported_volume",
+            "reported_volume_approximate",
             "version_spec",
             "completion_time",
             "server_address",
@@ -516,6 +533,32 @@ class Entrance(Build, kw_only=True):
     """An entrance build."""
 
     __tablename__ = "entrances"
+    __table_args__ = (
+        CheckConstraint(
+            "NOT opening_time_approximate OR opening_time IS NOT NULL",
+            name="entrances_opening_time_precision",
+        ),
+        CheckConstraint(
+            "NOT closing_time_approximate OR closing_time IS NOT NULL",
+            name="entrances_closing_time_precision",
+        ),
+        CheckConstraint(
+            "NOT opening_visible_time_approximate OR opening_visible_time IS NOT NULL",
+            name="entrances_opening_visible_time_precision",
+        ),
+        CheckConstraint(
+            "NOT closing_visible_time_approximate OR closing_visible_time IS NOT NULL",
+            name="entrances_closing_visible_time_precision",
+        ),
+        CheckConstraint(
+            "NOT opening_reset_time_approximate OR opening_reset_time IS NOT NULL",
+            name="entrances_opening_reset_time_precision",
+        ),
+        CheckConstraint(
+            "NOT closing_reset_time_approximate OR closing_reset_time IS NOT NULL",
+            name="entrances_closing_reset_time_precision",
+        ),
+    )
     __mapper_args__ = {
         "polymorphic_load": "selectin",
         "polymorphic_identity": BuildCategory.ENTRANCE,
@@ -548,6 +591,20 @@ class Entrance(Build, kw_only=True):
 
     opening_reset_time: Mapped[int | None] = mapped_column(BigInteger, default=None)
     closing_reset_time: Mapped[int | None] = mapped_column(BigInteger, default=None)
+    normal_opening_time_approximate: Mapped[bool] = mapped_column(
+        "opening_time_approximate", Boolean, default=False, server_default=text("false")
+    )
+    normal_closing_time_approximate: Mapped[bool] = mapped_column(
+        "closing_time_approximate", Boolean, default=False, server_default=text("false")
+    )
+    visible_opening_time_approximate: Mapped[bool] = mapped_column(
+        "opening_visible_time_approximate", Boolean, default=False, server_default=text("false")
+    )
+    visible_closing_time_approximate: Mapped[bool] = mapped_column(
+        "closing_visible_time_approximate", Boolean, default=False, server_default=text("false")
+    )
+    opening_reset_time_approximate: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    closing_reset_time_approximate: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
 
     @property
     def door_dimensions(self) -> tuple[int | None, int | None, int | None]:
@@ -564,6 +621,12 @@ class Entrance(Build, kw_only=True):
             visible_closing_time=self.visible_closing_time,
             opening_reset_time=self.opening_reset_time,
             closing_reset_time=self.closing_reset_time,
+            normal_opening_time_approximate=self.normal_opening_time_approximate,
+            normal_closing_time_approximate=self.normal_closing_time_approximate,
+            visible_opening_time_approximate=self.visible_opening_time_approximate,
+            visible_closing_time_approximate=self.visible_closing_time_approximate,
+            opening_reset_time_approximate=self.opening_reset_time_approximate,
+            closing_reset_time_approximate=self.closing_reset_time_approximate,
         )
 
     @override
@@ -576,6 +639,12 @@ class Entrance(Build, kw_only=True):
         self.visible_closing_time = details.visible_closing_time
         self.opening_reset_time = details.opening_reset_time
         self.closing_reset_time = details.closing_reset_time
+        self.normal_opening_time_approximate = details.normal_opening_time_approximate
+        self.normal_closing_time_approximate = details.normal_closing_time_approximate
+        self.visible_opening_time_approximate = details.visible_opening_time_approximate
+        self.visible_closing_time_approximate = details.visible_closing_time_approximate
+        self.opening_reset_time_approximate = details.opening_reset_time_approximate
+        self.closing_reset_time_approximate = details.closing_reset_time_approximate
 
 
 class Door(Entrance, kw_only=True):

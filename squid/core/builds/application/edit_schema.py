@@ -31,6 +31,12 @@ class EntranceChanges(_Changes):
     visible_closing_time: int | None = None
     opening_reset_time: int | None = None
     closing_reset_time: int | None = None
+    normal_opening_time_approximate: bool = False
+    normal_closing_time_approximate: bool = False
+    visible_opening_time_approximate: bool = False
+    visible_closing_time_approximate: bool = False
+    opening_reset_time_approximate: bool = False
+    closing_reset_time_approximate: bool = False
 
 
 class DoorChanges(EntranceChanges):
@@ -61,6 +67,9 @@ class BuildChanges(_Changes):
     display_name: str | None = None
     description: str | None = None
     dimensions: Dimensions = UNKNOWN_DIMENSIONS
+    dimensions_approximate: bool = False
+    reported_volume: int | None = None
+    reported_volume_approximate: bool = False
     version_spec: str | None = None
     versions: list[str] = Field(default_factory=list)
     """Canonical version names, such as "Java 1.20.4"."""
