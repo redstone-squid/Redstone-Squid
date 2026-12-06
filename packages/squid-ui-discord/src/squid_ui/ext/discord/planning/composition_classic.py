@@ -42,6 +42,7 @@ from squid_ui.planning.offers import semantic_offers
 from squid_ui.planning.realizations import (
     ActionsRealization,
     ControlRealization,
+    DividerRealization,
     DownloadRealization,
     EntityRealization,
     FieldRealization,
@@ -446,6 +447,8 @@ class ClassicCompositionRules[RenderTargetT]:
                     label = markdown(download.label) or download.asset.name
                     text(f"[{label}]({download.asset.url})" if download.asset.url else label)
                     text(markdown(download.description))
+                case DividerRealization():
+                    text("\n")
                 case FlowRealization():
                     for child in part.children:
                         visit(child, output, embedded=embedded, row=row)

@@ -57,7 +57,7 @@ def render_build_review(
     """
     # The vote state is Never: a review whose tallies were trimmed away is worse than a
     # review whose build description was.
-    state: list[sl.LayoutNode[ComponentsV2Target, sd.Request]] = [sd.v2.separator()]
+    state: list[sl.LayoutNode[ComponentsV2Target, sd.Request]] = [sl.divider().keep_with_next()]
     if snapshot.status == "closed":
         result_label = {
             "approved": "Approved",

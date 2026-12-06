@@ -65,6 +65,7 @@ _MINIMAL: dict[type, Callable[[], semantic.AnyLayoutNode]] = {
     ),
     semantic.Heading: lambda: sl.heading("Heading"),
     semantic.Paragraph: lambda: sl.paragraph("prose"),
+    semantic.Divider: sl.divider,
     semantic.Note: lambda: sl.note("aside note"),
     semantic.List: lambda: sl.bullets("first", "second", key="list"),
     semantic.Fields: lambda: sl.fields(sl.field("Name", "Ada")),

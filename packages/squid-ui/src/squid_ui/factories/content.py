@@ -6,6 +6,7 @@ from squid_i18n import Text, TextLike
 from squid_ui.authoring.adaptations import Importance
 from squid_ui.authoring.semantic import (
     Code,
+    Divider,
     Emphasis,
     Figure,
     Flexibility,
@@ -46,6 +47,11 @@ def status(content: TextLike, *, tone: Tone | Role = Tone.NEUTRAL, emphasis: Emp
     """Show a short outcome such as “Draft saved” or “Review required”."""
     content = Text(content)
     return Status(content, tone, emphasis)
+
+
+def divider() -> Divider:
+    """Separate groups of content."""
+    return Divider()
 
 
 def note(content: TextLike, *, importance: Importance = Importance.LOW) -> Note:

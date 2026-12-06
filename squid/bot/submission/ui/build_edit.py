@@ -393,7 +393,7 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
                 else tr(t"bot-submission-ui-views-edit-build = Edit build")
             ),
             sl.paragraph(description),
-            sd.v2.separator(),
+            sl.divider().keep_with_next(),
             *self.section_overview(self._review_sections() if self.confirming else self._sections()),
         ]
         if (
@@ -412,7 +412,7 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
             )
         children.extend(
             (
-                sd.v2.separator(),
+                sl.divider().keep_with_next(),
                 sl.action_row(*self._actions(), key="build-edit-actions"),
             )
         )

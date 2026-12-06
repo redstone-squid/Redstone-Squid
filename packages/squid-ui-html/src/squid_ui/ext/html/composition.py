@@ -28,6 +28,7 @@ from squid_ui.planning.realizations import (
     ActionsRealization,
     ControlRealization,
     DisclosureRealization,
+    DividerRealization,
     DownloadRealization,
     EntityRealization,
     FieldsRealization,
@@ -455,6 +456,8 @@ class HtmlCompositionRules[RenderTargetT]:
                         (scene.HtmlElement(scene.HtmlTag.FIGCAPTION, visit(part.children[-1])),) if caption else ()
                     )
                     return (scene.HtmlElement(scene.HtmlTag.FIGURE, (*media, *caption_nodes)),)
+                case DividerRealization():
+                    return (scene.HtmlElement(scene.HtmlTag.HR),)
                 case FlowRealization():
                     return tuple(node for child in part.children for node in visit(child))
                 case PanelRealization() as panel:

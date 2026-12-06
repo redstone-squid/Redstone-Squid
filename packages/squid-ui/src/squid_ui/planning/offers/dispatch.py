@@ -52,7 +52,7 @@ from squid_ui.planning.offers.interactions import (
     _navigation_offers,
 )
 from squid_ui.planning.offers.policy import OfferPolicy, Offers, OfferScope
-from squid_ui.planning.realizations import EntityRealization, Realization, SelectRealization
+from squid_ui.planning.realizations import DividerRealization, EntityRealization, Realization, SelectRealization
 from squid_ui.planning.semantic_index import (
     FieldPart,
     ItemBranch,
@@ -158,6 +158,8 @@ def _dispatch[RenderTargetT](
             return _text_block_offers(scope, value)
         case sem.Field():
             return _field_offers(scope, value)
+        case sem.Divider():
+            return (RealizationOffer(occurrence, "divider", DividerRealization()),)
         case sem.Paragraph():
             return _paragraph_offers(scope, value)
         case (

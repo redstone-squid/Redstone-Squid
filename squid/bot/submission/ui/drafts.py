@@ -630,7 +630,7 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
         if not ws.loaded:
             return (sl.status(tr(t"draft-editor-loading = Loading your draft…")),)
         phase = ws.phase
-        children: list[Any] = [_header(ws, phase), sd.v2.separator()]
+        children: list[Any] = [_header(ws, phase), sl.divider().keep_with_next()]
         children.extend(self._overview(phase) if phase in EDITABLE_PHASES else self._summary(phase))
         accent = {
             Phase.EDITING: sl.AccentRole.BRAND,
@@ -680,7 +680,7 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
             )
         children: list[Any] = [
             sl.paginated(*sections, sl.stack(*files).unbreakable(), key="draft-sections", title=""),
-            sd.v2.separator(),
+            sl.divider().keep_with_next(),
         ]
         preview = ws.render_card is not None and sl.action(
             tr(t"draft-editor-preview = Preview"), self._preview, key="preview"
@@ -744,7 +744,7 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
         if phase is Phase.CREATING:
             children.extend(
                 (
-                    sd.v2.separator(),
+                    sl.divider().keep_with_next(),
                     sl.actions(
                         sl.action(tr(t"draft-editor-refresh = Refresh"), self._refresh, key="refresh"),
                         key="draft-creating-actions",
@@ -755,7 +755,7 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
         elif phase is Phase.DONE and ws.result is not None and ws.result.result is not None:
             children.extend(
                 (
-                    sd.v2.separator(),
+                    sl.divider().keep_with_next(),
                     sl.actions(
                         sl.routed_action(
                             tr(t"draft-editor-edit-build = Edit build"),
@@ -864,7 +864,7 @@ class FilesEditorScreen(sd.Screen[None]):
             )
         children.extend(
             (
-                sd.v2.separator(),
+                sl.divider().keep_with_next(),
                 done_row(
                     self._done,
                     sl.action(tr(t"draft-editor-add-files = Add files"), self._add_files, key="add_files"),
@@ -998,7 +998,7 @@ class DraftEditorsScreen(sd.Screen[None]):
             )
         children.extend(
             (
-                sd.v2.separator(),
+                sl.divider().keep_with_next(),
                 done_row(
                     self._done,
                     *(

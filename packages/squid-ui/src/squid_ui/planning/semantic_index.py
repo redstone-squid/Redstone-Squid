@@ -344,6 +344,7 @@ def semantic_graph[RenderTargetT, ContextT](
                 | sem.Paragraph()
                 | sem.Heading()
                 | sem.Note()
+                | sem.Divider()
                 | sem.Code()
                 | sem.Quote()
                 | sem.Status()

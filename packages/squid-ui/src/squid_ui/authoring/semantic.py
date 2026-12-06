@@ -461,6 +461,11 @@ class Table(Adaptable[RenderTarget]):
 
 
 @dataclass(frozen=True, slots=True)
+class Divider(Adaptable[RenderTarget]):
+    """A thematic break between groups of content."""
+
+
+@dataclass(frozen=True, slots=True)
 class Note(Adaptable[RenderTarget]):
     """Small print: an id, a timestamp, a caveat the reader may skip."""
 
@@ -897,6 +902,7 @@ type SemanticNode[RenderTargetT = RenderTarget, ContextT = object] = (
     | Heading
     | Paragraph
     | Note
+    | Divider
     | List
     | Fields
     | Table
@@ -1138,6 +1144,7 @@ __all__ = [
     "Controlled",
     "Details",
     "DisclosureOwnership",
+    "Divider",
     "Document",
     "DocumentLike",
     "Download",

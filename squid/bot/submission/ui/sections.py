@@ -235,7 +235,7 @@ class SectionEditorScreen(sd.Screen[None]):
                         ),
                     ).unbreakable()
                 )
-        children.extend((sd.v2.separator(), done_row(self._done)))
+        children.extend((sl.divider().keep_with_next(), done_row(self._done)))
         return (sl.section(*children, accent=sl.AccentRole.BRAND), *self.workspace.history_controls())
 
     def _picker(self, field: FormField, value: JSONValue, chosen: ShowcaseTagEditor | None = None) -> list[Any]:

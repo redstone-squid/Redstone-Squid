@@ -59,6 +59,7 @@ from squid_ui.planning.realizations import (
     ActionsRealization,
     ClusterRealization,
     ControlRealization,
+    DividerRealization,
     DownloadRealization,
     EntityRealization,
     FieldsRealization,
@@ -183,6 +184,7 @@ class V2CompositionRules[RenderTargetT]:
                 count = 1
             case (
                 ThumbnailRealization()
+                | DividerRealization()
                 | SeparatorRealization()
                 | FileRealization()
                 | ImageRealization()
@@ -642,6 +644,9 @@ class V2CompositionRules[RenderTargetT]:
                     return tuple(
                         node for child in part.children for node in visit(child, in_panel=in_panel, in_accessory=True)
                     )
+                case DividerRealization():
+                    components += 1
+                    return (scene.Separator(),)
                 case FlowRealization():
                     return tuple(node for child in part.children for node in visit(child, in_panel=in_panel))
                 case CardRealization() | ClassicContentRealization():

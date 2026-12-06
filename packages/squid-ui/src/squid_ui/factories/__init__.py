@@ -43,6 +43,7 @@ from squid_ui.factories.containers import (
 )
 from squid_ui.factories.content import (
     code,
+    divider,
     figure,
     heading,
     media,
@@ -95,6 +96,7 @@ __all__ = [
     "columns",
     "context",
     "details",
+    "divider",
     "download",
     "entity_choice",
     "entity_picker",

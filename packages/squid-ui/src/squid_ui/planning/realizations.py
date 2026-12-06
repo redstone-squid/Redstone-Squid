@@ -96,6 +96,11 @@ class FlowRealization:
 
 
 @dataclass(frozen=True, slots=True)
+class DividerRealization:
+    pass
+
+
+@dataclass(frozen=True, slots=True)
 class ClusterRealization(FlowRealization):
     """Ordered children that may appear side by side or wrap."""
 
@@ -247,6 +252,7 @@ type Realization = (
     | EntityRealization
     | TextRealization
     | FlowRealization
+    | DividerRealization
     | PanelRealization
     | TableRealization
     | ImageRealization

@@ -35,6 +35,7 @@ from squid_ui.planning.offers import OfferPolicy, semantic_offers
 from squid_ui.planning.realizations import (
     ActionsRealization,
     ControlRealization,
+    DividerRealization,
     DownloadRealization,
     EntityRealization,
     FieldsRealization,
@@ -505,6 +506,8 @@ class SlackCompositionRules[RenderTargetT, BodyT: scene.SlackBody]:
                         else:
                             texts.append(rendered_notice)
                             emit(scene.SlackSection(scene.SlackText(rendered_notice, scene.SlackTextKind.MARKDOWN)))
+                case DividerRealization():
+                    emit(scene.SlackDivider())
                 case FlowRealization():
                     for child in part.children:
                         visit(child)
