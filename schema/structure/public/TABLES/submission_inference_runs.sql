@@ -3,7 +3,7 @@ CREATE TABLE public.submission_inference_runs (
     owner_account_id integer NOT NULL,
     inputs jsonb NOT NULL,
     state text NOT NULL,
-    expires_at timestamp with time zone NOT NULL,
+    expires_at timestamp with time zone,
     claim_token uuid,
     claim_expires_at timestamp with time zone,
     candidates jsonb NOT NULL,
@@ -11,6 +11,8 @@ CREATE TABLE public.submission_inference_runs (
 );
 
 COMMENT ON TABLE public.submission_inference_runs IS 'Private inference inputs, candidate results, and the current expiring worker claim.';
+
+COMMENT ON COLUMN public.submission_inference_runs.expires_at IS 'Null while a candidate still needs a category from staff.';
 
 ALTER TABLE ONLY public.submission_inference_runs
     ADD CONSTRAINT submission_inference_runs_pkey PRIMARY KEY (id);
