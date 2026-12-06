@@ -144,6 +144,7 @@ class FakeRuns:
         self.record_requests: list[int] = []
         self.gap_rows: tuple[RecordGap, ...] = ()
         self.holder_changes: tuple[RecordHolderChange, ...] = ()
+        self.pending = False
         self.title_gap_rows: tuple[RecordNameDiagnostic, ...] = ()
         self.queued: tuple[RecomputeLease, ...] = ()
         self.completed: tuple[BuildKind, ...] = ()
@@ -891,7 +892,7 @@ def test_holder_change_kind_compares_holders(
 
 
 @pytest.mark.asyncio
-async def test_public_record_query_rejects_unavailable_holder() -> None:
+async def test_public_record_query_rejects_unavailable_holder_without_a_pending_recompute() -> None:
     runs = FakeRuns()
     runs.standings[2222, "all_time"] = _standing(41, 42)
     service = PublicRecordQueryService(
