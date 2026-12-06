@@ -47,7 +47,6 @@ builds-count = { $count ->
     [one] { NUMBER($count) } build
    *[other] { NUMBER($count) } builds
 }
-review-claim-open = Review the claim
 builds-sort = Sort order
 builds-sort-current = Sort: { $order }
 builds-sort-newest = Newest
@@ -1266,8 +1265,6 @@ review-tag-value-none = No value
 review-tag-value-numeric = Number
 review-tag-value-text = Text
 review-tag-value-boolean = Yes or no
-review-tag-reject = Reject tag
-review-tag-reject-hint = Reject { $name }? It won't be offered to members.
 review-tag-approved = Tag approved.
 review-tag-rejected = Tag rejected.
 review-claim-title = { $claimant } claims { $name }
@@ -1285,7 +1282,6 @@ review-claim-reassign = Replace current owners
 review-claim-reassign-hint = Checked credits that belong to someone else move to the claimant. Without this, they stay where they are.
 review-claim-approve = Approve checked credits
 review-claim-reject = Reject claim
-review-claim-reject-hint = None of the credits move.
 review-claim-approved = Claim approved.
 review-claim-rejected = Claim rejected.
 submission-records-explanation = Compared with the builds approved today. New approvals and rule changes can change this.

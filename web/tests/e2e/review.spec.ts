@@ -23,7 +23,6 @@ test("a moderator opens the review queue on the oldest queue with work and takes
   const group = page.getByRole("article").filter({ hasText: m.reportsInvalid({ count: 1 }, "en") });
   await expect(group.getByText("Just a meme")).toBeVisible();
   await expect(group.getByText(/squidder/)).toBeVisible();
-  await group.getByText(m.reportsTakeDown("en"), { exact: true }).first().click();
   await group.getByRole("textbox", { name: m.reportsTakeDownReason("en") }).fill("Not a door");
   await expect(page).toPassAxe();
   await group.getByRole("button", { name: m.reportsTakeDown("en") }).click();

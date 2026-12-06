@@ -560,18 +560,6 @@ export function buildsCount(args: { count: number }, locale: Locale = getLocale(
   }
 }
 
-/** Review the claim */
-export function reviewClaimOpen(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Review the claim";
-    case "zh-CN":
-      return "审核此认领";
-    case "en-XA":
-      return "[" + "Ŕéṽîéŵ ţĥé çļåîɱ" + "·······]";
-  }
-}
-
 /** Sort order */
 export function buildsSort(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -7398,39 +7386,6 @@ export function reviewTagValueBoolean(locale: Locale = getLocale()): string {
   }
 }
 
-/** Reject tag */
-export function reviewTagReject(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Reject tag";
-    case "zh-CN":
-      return "拒绝标签";
-    case "en-XA":
-      return "[" + "Ŕéĵéçţ ţåĝ" + "····]";
-  }
-}
-
-/** Reject { $name }? It won't be offered to members. */
-export function reviewTagRejectHint(
-  args: { name: string | number },
-  locale: Locale = getLocale(),
-): string {
-  switch (locale) {
-    case "en":
-      return "Reject " + formatValue(locale, args.name) + "? It won't be offered to members.";
-    case "zh-CN":
-      return "拒绝“" + formatValue(locale, args.name) + "”？成员将无法使用它。";
-    case "en-XA":
-      return (
-        "[" +
-        "Ŕéĵéçţ " +
-        formatValue(locale, args.name) +
-        "? Îţ ŵöñ'ţ ƀé öƒƒéŕéđ ţö ɱéɱƀéŕš." +
-        "················]"
-      );
-  }
-}
-
 /** Tag approved. */
 export function reviewTagApproved(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -7631,18 +7586,6 @@ export function reviewClaimReject(locale: Locale = getLocale()): string {
       return "拒绝认领";
     case "en-XA":
       return "[" + "Ŕéĵéçţ çļåîɱ" + "·····]";
-  }
-}
-
-/** None of the credits move. */
-export function reviewClaimRejectHint(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "None of the credits move.";
-    case "zh-CN":
-      return "所有署名都不会转移。";
-    case "en-XA":
-      return "[" + "Ñöñé öƒ ţĥé çŕéđîţš ɱöṽé." + "··········]";
   }
 }
 

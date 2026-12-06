@@ -6,7 +6,6 @@
   import Button from "@/ui/actions/Button.svelte";
   import Text from "@/ui/content/Text.svelte";
   import Card from "@/ui/data/Card.svelte";
-  import Disclosure from "@/ui/data/Disclosure.svelte";
   import ListItem from "@/ui/data/ListItem.svelte";
   import List from "@/ui/data/List.svelte";
   import TextareaField from "@/ui/forms/TextareaField.svelte";
@@ -15,8 +14,8 @@
   /**
    * Members' reports, one card per build or record and kind, with what each member said. A
    * decision closes every report in the card. A record's card lists its holders, to compare
-   * with the build members name. Taking a build down sits behind a disclosure with a reason
-   * for its maintainers; the forms post to the page.
+   * with the build members name. Taking a build down sends an optional reason to its
+   * maintainers; the forms post to the page.
    */
   let { groups }: { groups: ReportGroupView[] } = $props();
 
@@ -77,22 +76,16 @@
           <input type="hidden" name="kind" value={group.kind} />
           {#if group.kind === "invalid"}
             <Layout pattern="stack" gap="sm">
-              <Disclosure summary={m.reportsTakeDown()}>
-                <Layout pattern="stack" gap="sm">
-                  <TextareaField
-                    name="reason"
-                    label={m.reportsTakeDownReason()}
-                    hint={m.reportsTakeDownHint()}
-                    maxlength={2000}
-                  />
-                  <Layout pattern="cluster" gap="xs">
-                    <Button type="submit" name="action" value="report-take-down" variant="danger">
-                      {m.reportsTakeDown()}
-                    </Button>
-                  </Layout>
-                </Layout>
-              </Disclosure>
+              <TextareaField
+                name="reason"
+                label={m.reportsTakeDownReason()}
+                hint={m.reportsTakeDownHint()}
+                maxlength={2000}
+              />
               <Layout pattern="cluster" gap="xs">
+                <Button type="submit" name="action" value="report-take-down" variant="danger">
+                  {m.reportsTakeDown()}
+                </Button>
                 <Button type="submit" name="action" value="report-dismissed">
                   {m.reportsDismiss()}
                 </Button>
