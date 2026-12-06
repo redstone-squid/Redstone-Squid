@@ -22,15 +22,20 @@ from squid.core.builds.domain import (
     creator_names,
 )
 from squid.core.builds.domain.credits import name_credits, read_credits
-from squid.core.builds.domain.spec import ENTRANCE_TIMINGS
-from squid.core.builds.form.manifest import CURRENT_SUBMISSION_SCHEMA_REVISION, MEASUREMENT_PRECISION_REVISION
-from squid.core.errors import JSONValue
+from squid.core.builds.domain.spec import ENTRANCE_TIMINGS, LINK_KINDS
+from squid.core.builds.form.manifest import (
+    CURRENT_SUBMISSION_SCHEMA_REVISION,
+    GROUPED_CONTROLS_REVISION,
+    MEASUREMENT_PRECISION_REVISION,
+)
+from squid.core.errors import JSONValue, ValidationError
 
 LINK_FIELDS: Mapping[str, Literal["image", "video", "world-download"]] = {
     "image_urls": "image",
     "video_urls": "video",
     "world_download_urls": "world-download",
 }
+"""Link fields by kind, before revision 16 put every link in `links`."""
 
 SPEC_FIELDS: Mapping[str, tuple[str, ...]] = {
     "display_name": ("display_name",),
@@ -43,7 +48,7 @@ SPEC_FIELDS: Mapping[str, tuple[str, ...]] = {
     "versions": ("versions", "source_version"),
     "version_spec": ("version_compatibility",),
     "completion_time": ("completion",),
-    "links": tuple(LINK_FIELDS),
+    "links": ("links", *LINK_FIELDS),
     "server_address": ("server_ip",),
     "server_coordinates": ("coordinates",),
     "server_command": ("command_to_get_to_build",),
@@ -77,8 +82,8 @@ _STORED_EXTENDER_DIRECTIONS = {answer: stored for stored, answer in _EXTENDER_DI
 def answers_from_spec(spec: BuildSpec, *, revision: int = CURRENT_SUBMISSION_SCHEMA_REVISION) -> dict[str, JSONValue]:
     """Return the spec's non-catalogue fields as answers for a form of `revision`.
 
-    Unknown values are `None`. Revisions before 5 name creators instead of credits, and links
-    arrived in revision 6. `versions` holds every version; a submission instead picks one
+    Unknown values are `None`. Revisions before 5 name creators instead of credits, links
+    arrived in revision 6, and revision 16 lists them in one field. `versions` holds every version; a submission instead picks one
     `source_version` from its catalogue.
     """
     answers: dict[str, JSONValue] = {
@@ -106,7 +111,10 @@ def answers_from_spec(spec: BuildSpec, *, revision: int = CURRENT_SUBMISSION_SCH
         answers["credits"] = [credit.to_json() for credit in spec.credits]
     else:
         answers["creators"] = list(creator_names(spec.credits))
-    if revision >= 6:
+    if revision >= GROUPED_CONTROLS_REVISION:
+        kept = {link.url: link for link in spec.links if link.media_type in LINK_KINDS}
+        answers["links"] = [link.to_json() for link in kept.values()]
+    elif revision >= 6:
         for field_id, media_type in LINK_FIELDS.items():
             answers[field_id] = list(dict.fromkeys(link.url for link in spec.links if link.media_type == media_type))
     if (door := spec.door) is not None:
@@ -148,6 +156,17 @@ def spec_from_answers(category: BuildCategory | None, answers: Mapping[str, JSON
         items = value if isinstance(value, list) else []
         return tuple(item.strip() for item in items if isinstance(item, str) and item.strip())
 
+    def links() -> tuple[MediaLink, ...]:
+        value = answers.get("links")
+        items = value if isinstance(value, list) else []
+        readable: list[MediaLink] = []
+        for item in items:
+            try:
+                readable.extend(MediaLink.read_list([item]))
+            except ValidationError:
+                continue
+        return tuple(readable)
+
     source_version = text("source_version")
     spec = BuildSpec(
         category=category,
@@ -164,9 +183,15 @@ def spec_from_answers(category: BuildCategory | None, answers: Mapping[str, JSON
         ),
         links=tuple(
             {
-                url: MediaLink(url, media_type)
-                for field_id, media_type in LINK_FIELDS.items()
-                for url in strings(field_id)
+                link.url: link
+                for link in (
+                    *(
+                        MediaLink(url, media_type)
+                        for field_id, media_type in LINK_FIELDS.items()
+                        for url in strings(field_id)
+                    ),
+                    *links(),
+                )
             }.values()
         ),
         completion_time=text("completion"),

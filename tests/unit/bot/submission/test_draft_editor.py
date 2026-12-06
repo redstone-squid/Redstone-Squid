@@ -430,7 +430,7 @@ async def test_compatibility_prompt_saves_an_exact_release() -> None:
         (root,) = ui.root._lifetime.roots()
         section = root.component
         assert isinstance(section, SectionEditorScreen)
-        assert "Confirm the build works in" in rendered_text(section)
+        assert "Works in" in rendered_text(section)
         with transaction() as tx:
             await section._select_value(
                 "version_compatibility",
@@ -527,8 +527,8 @@ async def test_public_visibility_reveals_required_license_and_permission() -> No
 
 async def test_picker_shows_the_current_choice_in_the_second_menu() -> None:
     services, drafts = setup()
-    # Web drafts are still asked for the exported version, which is a catalogue field.
-    drafts.current = replace(drafts.current, origin=SubmissionOrigin.WEB)
+    # Capture clients are still asked for the exported version, which is a catalogue field.
+    drafts.current = replace(drafts.current, origin=SubmissionOrigin.FABRIC)
     editor = await open_editor(services, drafts)
     # The stub catalogue lists Java 1.30 down to 1.1, so 1.2 is in the second menu.
     with transaction() as tx:

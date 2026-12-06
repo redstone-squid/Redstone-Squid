@@ -69,6 +69,7 @@ def project_submission(
         # The field became a compatibility choice that only the submitter can make.
         del values["version_compatibility"]
     asked = {field.id for field in manifest.fields_for(category)}
+    for_origin = {field.id for field in manifest.fields_for(category) if origin in field.origins}
     answers: dict[str, JSONValue] = {
         "schematic_visibility": "reviewer_only",
         **{key: value for key, value in values.items() if key in asked and value is not None and value != []},
@@ -91,11 +92,13 @@ def project_submission(
     proposal_fields = {value: key for key, value in RESTRICTION_PROPOSAL_FIELDS.items()}
     for field, name in restrictions.restrictions:
         key = match_choice(name, options.get("approved_restrictions", ()))
+        typed = proposal_fields.get(field, "restriction_proposals")
+        # Since revision 16 only Discord imports keep a proposal's restriction type.
         destination = (
             "restrictions"
             if key is not None
-            else proposal_fields.get(field, "restriction_proposals")
-            if manifest.revision >= 7
+            else typed
+            if manifest.revision >= 7 and typed in for_origin
             else "restriction_proposals"
         )
         current = answers.setdefault(destination, [])

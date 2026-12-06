@@ -22,9 +22,10 @@ from typing import Any, Self, cast
 
 from squid.core.builds.application.edit_values import BuildState
 from squid.core.builds.domain import UnresolvedTags, read_showcase_tags
+from squid.core.builds.domain.spec import LINK_KINDS
 from squid.core.builds.domain.tags import RESTRICTION_FIELDS
 from squid.core.builds.form import ChoiceOption, match_choice
-from squid.core.builds.form.binding import DETAIL_FIELDS, LINK_FIELDS, SPEC_FIELDS, answers_from_spec, spec_from_answers
+from squid.core.builds.form.binding import DETAIL_FIELDS, SPEC_FIELDS, answers_from_spec, spec_from_answers
 from squid.core.builds.models import Build
 from squid.core.errors import JSONValue
 from squid.core.tags.domain import TagSemanticKind
@@ -107,7 +108,7 @@ class BuildAnswers:
             # The form edits only some media types; keep the others.
             fields["links"] = (
                 *edited.links,
-                *(link for link in spec.links if link.media_type not in LINK_FIELDS.values()),
+                *(link for link in spec.links if link.media_type not in LINK_KINDS),
             )
         if changed(("restrictions",)) or unresolved.restrictions != self.unresolved.restrictions:
             # Saving files resolved names under their tag's restriction type itself.

@@ -79,6 +79,22 @@ async def test_suggestions_preserve_player_answers_and_leave_semantic_fields_unk
     assert not {"version_compatibility", "opening_width", "rights_attestation"}.intersection(values)
 
 
+async def test_the_saved_version_prefills_works_in_from_revision_sixteen(
+    inference: SchematicSubmissionInference,
+) -> None:
+    draft = stored_draft()
+    draft = replace(draft, snapshot=replace(draft.snapshot, schema_revision=16))
+    analysis = make_analysis()
+    analysis = replace(analysis, metrics=replace(analysis.metrics, source_data_version=100))
+    result = await inference.suggest(
+        draft, uuid4(), DraftSchematicState.READY, analysis, context=ActingContext.direct(AnonymousActor())
+    )
+    values = {suggestion.field_id: suggestion.value for suggestion in result.suggestions}
+    # Web drafts are not asked for the exported version, only the one the build works in.
+    assert "source_version" not in values
+    assert values["version_compatibility"] == "source-java"
+
+
 async def test_old_analysis_does_not_claim_absent_components(inference: SchematicSubmissionInference) -> None:
     draft = stored_draft()
     draft = replace(draft, snapshot=replace(draft.snapshot, schema_revision=8))

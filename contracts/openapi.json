@@ -43884,7 +43884,8 @@
           "duration",
           "boolean",
           "credits",
-          "showcase_tags"
+          "showcase_tags",
+          "links"
         ],
         "title": "ControlKind",
         "description": "Control types a submission client may render."
@@ -48124,19 +48125,45 @@
               "$ref": "#/components/schemas/SubmissionOrigin"
             },
             "type": "array"
+          },
+          "detail": {
+            "type": "boolean"
+          },
+          "approximate_field": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "proposals_field": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
         "required": [
+          "approximate_field",
           "constraints",
           "control",
           "default",
+          "detail",
           "help_text",
           "id",
           "label",
           "option_source",
           "options",
           "origins",
+          "proposals_field",
           "repeatable",
           "required",
           "required_capability",
@@ -55459,7 +55486,8 @@
                 "duration",
                 "boolean",
                 "credits",
-                "showcase_tags"
+                "showcase_tags",
+                "links"
               ]
             },
             "type": "array"
@@ -60037,7 +60065,8 @@
           "string_list",
           "game_ticks",
           "credit_list",
-          "showcase_tag_list"
+          "showcase_tag_list",
+          "link_list"
         ],
         "title": "ValueKind",
         "description": "Canonical JSON value expected from a field."

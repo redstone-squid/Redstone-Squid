@@ -6,7 +6,7 @@ from uuid import UUID
 
 from squid.core.actors import ActingContext, application_operation
 from squid.core.builds.domain.credits import name_credits
-from squid.core.builds.form import match_choice
+from squid.core.builds.form import GROUPED_CONTROLS_REVISION, match_choice
 from squid.core.errors import JSONValue
 from squid.core.schematics.domain.doors.detection import DoorDetection
 from squid.core.schematics.domain.models import SchematicAnalysis, SchematicMetrics
@@ -150,6 +150,13 @@ class SchematicSubmissionInference:
                             "Declared schematic data version; this does not establish version compatibility.",
                         )
                     )
+                    # Since revision 16 the version it was saved in prefills the one it works in.
+                    if draft.snapshot.schema_revision >= GROUPED_CONTROLS_REVISION:
+                        candidates.append(
+                            SchematicFieldSuggestion(
+                                "version_compatibility", key, "The version the schematic was saved in."
+                            )
+                        )
         if metrics.block_counts is not None and metrics.block_count > 0:
             names = {state.partition("[")[0] for state, count in metrics.block_counts.items() if count > 0}
             absent = [

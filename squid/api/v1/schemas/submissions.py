@@ -169,6 +169,12 @@ class FormFieldResponse(StrictSchema):
     required_capability: str | None
     unit: FieldUnit | None
     origins: list[SubmissionOrigin]
+    detail: bool
+    """Most submitters leave this empty; a client may tuck it behind a "More" disclosure."""
+    approximate_field: StableIdentifier | None
+    """The boolean field marking this measurement approximate, to show inside this control."""
+    proposals_field: StableIdentifier | None
+    """The string list field for names missing from this field's options, to offer in its picker."""
 
     @classmethod
     def from_domain(cls, form_field: FormField) -> FormFieldResponse:
@@ -190,6 +196,9 @@ class FormFieldResponse(StrictSchema):
             required_capability=form_field.required_capability,
             unit=form_field.unit,
             origins=sorted(form_field.origins, key=lambda origin: origin.value),
+            detail=form_field.detail,
+            approximate_field=form_field.approximate_field,
+            proposals_field=form_field.proposals_field,
         )
 
 

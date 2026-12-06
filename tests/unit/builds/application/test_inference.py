@@ -843,7 +843,7 @@ async def test_inference_keeps_valid_links_when_the_model_invents_an_empty_or_ma
     assert build.spec.description == "Reference: https://example.test/video.mp4"
     prefill = project_submission(build.spec, build_submission_manifest(), {}, origin=SubmissionOrigin.DISCORD)
     assert prefill.unresolved == ()
-    assert prefill.answers["video_urls"] == [urls[-1]]
+    assert prefill.answers["links"] == [{"url": urls[-1], "kind": "video"}]
 
 
 @pytest.mark.parametrize(("spec", "expected"), [(None, "Bedrock"), ("1.16+", "Bedrock 1.16+")])

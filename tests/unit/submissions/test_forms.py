@@ -192,7 +192,7 @@ async def test_checked_in_registry_retains_v2_and_serves_v3_vocabulary() -> None
 
     assert revision_two is not None
     assert revision_three is not None
-    assert current.revision == 15
+    assert current.revision == 16
     old_context = next(section for section in revision_two.common_sections if section.id == "submission_context")
     new_context = next(section for section in revision_three.common_sections if section.id == "submission_context")
     assert (
@@ -348,7 +348,7 @@ def test_revision_four_relaxes_sizes_and_hides_the_exported_version_on_discord()
 
 def test_revision_six_adds_optional_media_links_without_changing_pinned_forms() -> None:
     old = {field.id for field in build_submission_manifest(revision=5).fields_for("other")}
-    current = build_submission_manifest()
+    current = build_submission_manifest(revision=15)
     assert {"image_urls", "video_urls", "world_download_urls"}.isdisjoint(old)
     fields = {field.id: field for field in current.fields_for("other")}
     for field_id in ("image_urls", "video_urls", "world_download_urls"):

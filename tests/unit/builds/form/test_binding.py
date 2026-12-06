@@ -36,8 +36,20 @@ def test_door_and_extender_round_trip_through_answers() -> None:
 def test_answers_use_form_names_and_encodings() -> None:
     answers = answers_from_spec(_door())
     assert (answers["door_orientation"], answers["opening_time"], answers["closing_reset_time"]) == ("skydoor", 20, 4)
-    assert answers["image_urls"] == ["https://example.com/a.png"]
+    assert answers["links"] == [{"url": "https://example.com/a.png", "kind": "image"}]
     assert answers.keys() <= {field.id for field in build_edit_manifest().fields_for("door")}
+
+
+def test_revision_fifteen_lists_links_by_kind() -> None:
+    answers = answers_from_spec(_door(), revision=15)
+    assert answers["image_urls"] == ["https://example.com/a.png"]
+    assert "links" not in answers
+    assert spec_from_answers(BuildCategory.DOOR, answers).links == _door().links
+
+
+def test_a_malformed_link_drops_only_itself() -> None:
+    answers = {"links": [{"url": "not a url", "kind": "image"}, {"url": "https://example.com/v", "kind": "video"}]}
+    assert spec_from_answers(None, answers).links == (MediaLink("https://example.com/v", "video"),)
 
 
 def test_older_revisions_name_creators_and_have_no_links() -> None:

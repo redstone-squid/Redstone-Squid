@@ -26,7 +26,7 @@ from squid.bot.submission.parse import format_dimensions, parse_dimensions
 from squid.bot.submission.ui.credits import CreditEditor
 from squid.bot.submission.ui.showcase_tags import ShowcaseTagEditor, read_answer, tags_text
 from squid.core.builds.application.input import parse_build_ticks
-from squid.core.builds.domain import ShowcaseTag
+from squid.core.builds.domain import MediaLink, ShowcaseTag
 from squid.core.builds.domain.compatibility import BuildEditions
 from squid.core.builds.domain.credits import read_credits
 from squid.core.builds.form import ChoiceOption, FormField, FormManifest, FormSection, SubmissionOrigin, ValueKind
@@ -481,6 +481,8 @@ def _value_text(ws: AnswerWorkspace, field: FormField, value: JSONValue) -> Text
     if field.value_kind is ValueKind.SHOWCASE_TAG_LIST:
         options = {option.value: option for option in ws.option_sets.get(field.option_source or "", ())}
         return tags_text(read_answer(value), options)
+    if field.value_kind is ValueKind.LINK_LIST:
+        return md(t"{', '.join(link.url for link in _links(value))}")
     if isinstance(value, list):
         joined = ", ".join(labels.get(str(item), str(item)) for item in value)
         return md(t"{joined}")
@@ -526,6 +528,8 @@ async def present_chunk_form(ws: AnswerWorkspace, chunk: FormSection, event: sd.
                 ]
             elif field.value_kind is ValueKind.STRING_LIST:
                 values[field.id] = [line.strip() for line in str(raw or "").splitlines() if line.strip()]
+            elif field.value_kind is ValueKind.LINK_LIST:
+                values[field.id] = _link_lines(str(raw or ""), answers.get(field.id))
             else:
                 values[field.id] = cast(JSONValue, raw)
         await ws.save_values(event.transaction, values, base_revision=base_revision)
@@ -584,6 +588,17 @@ def _form_entry(field: FormField, value: JSONValue, *, editing: bool = False) ->
             options += (sl.forms.ChoiceOption("__saved__", value[:100], value),)
         return sl.forms.ChoiceField[JSONValue, Any](
             key=field.id, label=label, description=description, required=required, default=value, options=options
+        )
+    if field.value_kind is ValueKind.LINK_LIST:
+        urls = "\n".join(link.url for link in _links(value))
+        return sl.forms.TextAreaField[Any](
+            key=field.id,
+            label=label,
+            description=description,
+            required=required,
+            maximum=4000,
+            default=urls[:4000],
+            placeholder=tr(t"draft-editor-one-per-line = One per line"),
         )
     if field.value_kind is ValueKind.GAME_TICKS:
         return _TicksField(
@@ -761,3 +776,23 @@ def _as_list(value: JSONValue) -> list[str]:
 
 def is_empty(value: JSONValue) -> bool:
     return value is None or value == [] or value == ""
+
+
+def _links(value: JSONValue) -> tuple[MediaLink, ...]:
+    try:
+        return MediaLink.read_list(value or [])
+    except ValidationError:
+        return ()
+
+
+def _link_lines(raw: str, saved: JSONValue) -> list[JSONValue]:
+    """Links typed one per line. A URL already saved keeps its kind; a new one gets a guessed kind.
+
+    A line that is not a web URL is kept, so the form reports it instead of dropping it.
+    """
+    kinds = {link.url: link.media_type for link in _links(saved)}
+    links: list[JSONValue] = []
+    for line in dict.fromkeys(line.strip() for line in raw.splitlines() if line.strip()):
+        kind = kinds.get(line) or MediaLink.guess(line).media_type
+        links.append({"url": line, "kind": kind})
+    return links

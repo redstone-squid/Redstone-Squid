@@ -19,7 +19,7 @@ from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.domain.models import BuildCategory, DoorOrientationLiteral, MediaTypeLiteral
 from squid.core.builds.domain.tags import RestrictionField, UnresolvedTags
 from squid.core.builds.errors import InvalidBuildError
-from squid.core.errors import JSONValue
+from squid.core.errors import JSONValue, ValidationError
 
 type Dimensions = tuple[int | None, int | None, int | None]
 """Width, height, and depth in blocks; None leaves an individual dimension unknown."""
@@ -55,6 +55,50 @@ class MediaLink:
             return parsed.scheme in {"http", "https"} and bool(parsed.hostname)
         except ValueError:
             return False
+
+    @classmethod
+    def guess(cls, url: str) -> Self:
+        """Link `url` as the media its host or file extension suggests, a world download otherwise."""
+        parts = urlsplit(url)
+        host = (parts.hostname or "").removeprefix("www.").removeprefix("m.")
+        path = parts.path.casefold()
+        if host in _VIDEO_HOSTS or path.endswith(_VIDEO_EXTENSIONS):
+            return cls(url, "video")
+        if host in _IMAGE_HOSTS or path.endswith(_IMAGE_EXTENSIONS):
+            return cls(url, "image")
+        return cls(url, "world-download")
+
+    @classmethod
+    def read_list(cls, value: JSONValue) -> tuple[Self, ...]:
+        """Read links answered as `[{"url": ..., "kind": ...}]`, the form's `link_list` values.
+
+        Raises:
+            ValidationError: `value` is not such a list, a URL is not an absolute web URL, or a kind
+                is not one of `LINK_KINDS`.
+        """
+        if not isinstance(value, list):
+            msg = "Links must be a list."
+            raise ValidationError(msg)
+        links: list[Self] = []
+        for item in value:
+            url = item.get("url") if isinstance(item, dict) else None
+            kind = item.get("kind") if isinstance(item, dict) else None
+            if not isinstance(url, str) or not cls.is_web_url(url) or kind not in LINK_KINDS:
+                msg = "Each link needs a web URL and a known kind."
+                raise ValidationError(msg)
+            links.append(cls(url, kind))
+        return tuple(links)
+
+    def to_json(self) -> dict[str, JSONValue]:
+        return {"url": self.url, "kind": self.media_type}
+
+
+LINK_KINDS: tuple[MediaTypeLiteral, ...] = ("image", "video", "world-download")
+"""The kinds of link a submitter can attach; schematics and renders come from uploads."""
+_VIDEO_HOSTS = frozenset({"youtube.com", "youtu.be", "vimeo.com", "bilibili.com", "b23.tv", "streamable.com"})
+_IMAGE_HOSTS = frozenset({"imgur.com", "i.imgur.com", "gyazo.com", "i.gyazo.com"})
+_VIDEO_EXTENSIONS = (".mp4", ".webm", ".mov", ".mkv")
+_IMAGE_EXTENSIONS = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif")
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

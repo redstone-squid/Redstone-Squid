@@ -49,7 +49,8 @@ SECTION_ORDER_REVISION = 12
 IMPORT_PROVENANCE_REVISION = 13
 RESET_TIMES_REVISION = 14
 MEASUREMENT_PRECISION_REVISION = 15
-CURRENT_SUBMISSION_SCHEMA_REVISION = MEASUREMENT_PRECISION_REVISION
+GROUPED_CONTROLS_REVISION = 16
+CURRENT_SUBMISSION_SCHEMA_REVISION = GROUPED_CONTROLS_REVISION
 _CHECKED_IN_REVISIONS = frozenset(range(2, CURRENT_SUBMISSION_SCHEMA_REVISION + 1))
 
 
@@ -110,6 +111,7 @@ _EDIT_ONLY = frozenset({FormPurpose.EDIT})
 def _build_form_manifest(revision: int, *, purpose: FormPurpose) -> FormManifest:
     # The manifest is JSON for web clients, so its text is resolved in the requested locale here.
     localize = Text.resolve
+    grouped = revision >= GROUPED_CONTROLS_REVISION
     sponsor_label = (
         tr(t"submissions-show-sponsoring-server = Show the sponsoring server on this build")
         if revision == 2
@@ -119,7 +121,9 @@ def _build_form_manifest(revision: int, *, purpose: FormPurpose) -> FormManifest
         id="display_name",
         label=localize(tr(t"submissions-application-forms-display-name = Build name")),
         help_text=localize(
-            tr(
+            tr(t"submissions-name-shown = Shown next to the title generated from the build's details.")
+            if grouped
+            else tr(
                 t"submissions-optional-name-shown = Optional. Shown next to the title generated from the build's details."
             )
         ),
@@ -163,7 +167,9 @@ def _build_form_manifest(revision: int, *, purpose: FormPurpose) -> FormManifest
                 "dimensions_approximate",
                 tr(t"submissions-dimensions-approximate = Dimensions are approximate"),
                 localize,
+                detail=grouped,
             ),
+            # Builds imported from posts often state a volume but no schematic bounds.
             FormField(
                 id="reported_volume",
                 label=localize(tr(t"submissions-reported-volume = Reported volume")),
@@ -173,11 +179,14 @@ def _build_form_manifest(revision: int, *, purpose: FormPurpose) -> FormManifest
                 control=ControlKind.NUMBER,
                 value_kind=ValueKind.INTEGER,
                 constraints=FieldConstraints(minimum=1, maximum=MAX_REPORTED_VOLUME),
+                detail=grouped,
+                approximate_field="reported_volume_approximate" if grouped else None,
             ),
             _approximate_field(
                 "reported_volume_approximate",
                 tr(t"submissions-reported-volume-approximate = Reported volume is approximate"),
                 localize,
+                detail=grouped,
             ),
         )
     versions = (
@@ -199,9 +208,12 @@ def _build_form_manifest(revision: int, *, purpose: FormPurpose) -> FormManifest
             required=True,
             option_source="approved_source_versions",
             constraints=FieldConstraints(min_length=1, max_length=80),
-            # Only in-game capture clients know the exported version; Discord submitters are not asked.
+            # Only capture clients know the exported version. Web submitters answer "Works in",
+            # which their schematic's version prefills.
             origins=(
-                frozenset(SubmissionOrigin) - {SubmissionOrigin.DISCORD}
+                frozenset(SubmissionOrigin) - {SubmissionOrigin.DISCORD, SubmissionOrigin.WEB}
+                if grouped
+                else frozenset(SubmissionOrigin) - {SubmissionOrigin.DISCORD}
                 if revision >= 4
                 else frozenset(SubmissionOrigin)
             ),
@@ -219,9 +231,15 @@ def _build_form_manifest(revision: int, *, purpose: FormPurpose) -> FormManifest
         ),
         FormField(
             id="version_compatibility",
-            label=localize(tr(t"submissions-compatibility-attestation = Confirm the build works in")),
+            label=localize(
+                tr(t"submissions-works-in = Works in")
+                if grouped
+                else tr(t"submissions-compatibility-attestation = Confirm the build works in")
+            ),
             help_text=localize(
-                tr(
+                tr(t"submissions-works-in-help = A release you tested it in, or a server it runs on.")
+                if grouped
+                else tr(
                     t"submissions-compatibility-attestation-help = Choose a release or a server you know the build works on."
                 )
             ),
@@ -252,6 +270,7 @@ def _build_form_manifest(revision: int, *, purpose: FormPurpose) -> FormManifest
                 option_source="approved_restrictions",
                 constraints=FieldConstraints(max_length=64, max_items=40),
                 edit_rules=EditRules(constraints=FieldConstraints(max_length=64, max_items=400)),
+                proposals_field="restriction_proposals" if grouped else None,
             ),
             _proposal_field(
                 "restriction_proposals",
@@ -262,7 +281,12 @@ def _build_form_manifest(revision: int, *, purpose: FormPurpose) -> FormManifest
             ),
             *(
                 tuple(
-                    _proposal_field(field_id, label, localize, max_items=40)
+                    # Imports keep the kind their post gave; a new submission proposes a plain
+                    # name and staff decide its kind.
+                    replace(
+                        _proposal_field(field_id, label, localize, max_items=40),
+                        origins=frozenset({SubmissionOrigin.DISCORD}) if grouped else frozenset(SubmissionOrigin),
+                    )
                     for field_id, label in (
                         (
                             "wiring_restriction_proposals",
@@ -448,7 +472,7 @@ def _build_form_manifest(revision: int, *, purpose: FormPurpose) -> FormManifest
             ),
             links,
         )
-    patterns = (_pattern_section(localize),) if revision >= 8 else ()
+    patterns = (_pattern_section(localize, revision),) if revision >= 8 else ()
     return FormManifest(
         schema_id=CURRENT_SUBMISSION_SCHEMA,
         revision=revision,
@@ -535,7 +559,7 @@ def _door_form(localize: Callable[[Text], str], revision: int) -> CategoryForm:
                 ),
                 fields=(door_type, *opening) if ordered else (*opening, door_type),
             ),
-            _pattern_section(localize),
+            _pattern_section(localize, revision),
             _entrance_timing_section(localize, revision),
         ),
         section_order=(DOOR_GEOMETRY_SECTION_ID, "build_size", "door_timing", *_SECTIONS_AFTER_BUILD)
@@ -579,6 +603,16 @@ def _door_timing_fields(localize: Callable[[Text], str], revision: int) -> tuple
 
     if revision < MEASUREMENT_PRECISION_REVISION:
         return timings
+    if revision >= GROUPED_CONTROLS_REVISION:
+        # Most posts give one opening and one closing time; the rest are for specialists.
+        timings = tuple(
+            replace(
+                timing,
+                detail=timing.id not in {"opening_time", "closing_time"},
+                approximate_field=f"{timing.id}_approximate",
+            )
+            for timing in timings
+        )
     labels = (
         tr(t"submissions-opening-time-approximate = Opening time is approximate"),
         tr(t"submissions-visible-opening-time-approximate = Visible opening time is approximate"),
@@ -590,16 +624,24 @@ def _door_timing_fields(localize: Callable[[Text], str], revision: int) -> tuple
     return tuple(
         field
         for timing, label in zip(timings, labels, strict=True)
-        for field in (timing, _approximate_field(f"{timing.id}_approximate", label, localize))
+        for field in (
+            timing,
+            _approximate_field(
+                f"{timing.id}_approximate", label, localize, detail=revision >= GROUPED_CONTROLS_REVISION
+            ),
+        )
     )
 
 
-def _approximate_field(field_id: str, label: Text, localize: Callable[[Text], str]) -> FormField:
+def _approximate_field(
+    field_id: str, label: Text, localize: Callable[[Text], str], *, detail: bool = False
+) -> FormField:
     return FormField(
         id=field_id,
         label=localize(label),
         control=ControlKind.BOOLEAN,
         value_kind=ValueKind.BOOLEAN,
+        detail=detail,
     )
 
 
@@ -642,7 +684,7 @@ def _extender_form(localize: Callable[[Text], str], revision: int) -> CategoryFo
                     ),
                 ),
             ),
-            _pattern_section(localize),
+            _pattern_section(localize, revision),
             FormSection(
                 id="extender_timing",
                 title=localize(tr(t"submissions-optional-default-timing = Timings")),
@@ -703,6 +745,27 @@ def _links_and_location(localize: Callable[[Text], str], revision: int) -> FormS
             purposes=_EDIT_ONLY,
         )
 
+    link_fields = (
+        (
+            FormField(
+                id="links",
+                label=localize(tr(t"submissions-links = Links")),
+                help_text=localize(
+                    tr(t"submissions-links-help = Videos, pictures and world downloads hosted elsewhere.")
+                ),
+                control=ControlKind.LINKS,
+                value_kind=ValueKind.LINK_LIST,
+                constraints=FieldConstraints(max_items=100),
+                required_capability="link_list",
+            ),
+        )
+        if revision >= GROUPED_CONTROLS_REVISION
+        else (
+            links("image_urls", tr(t"build-edit-form-images = Image links")),
+            links("video_urls", tr(t"build-edit-form-videos = Video links")),
+            links("world_download_urls", tr(t"build-edit-form-world-downloads = World download links")),
+        )
+    )
     return FormSection(
         id="links_location",
         title=(
@@ -712,9 +775,7 @@ def _links_and_location(localize: Callable[[Text], str], revision: int) -> FormS
         ),
         edit_title=localize(tr(t"build-edit-form-links-location = Links and location")),
         fields=(
-            links("image_urls", tr(t"build-edit-form-images = Image links")),
-            links("video_urls", tr(t"build-edit-form-videos = Video links")),
-            links("world_download_urls", tr(t"build-edit-form-world-downloads = World download links")),
+            *link_fields,
             text("server_ip", tr(t"build-edit-form-server = Server address"), 500),
             text("coordinates", tr(t"build-edit-form-coordinates = Coordinates"), 500),
             text("command_to_get_to_build", tr(t"build-edit-form-command = Command to get there"), 2_000),
@@ -722,7 +783,7 @@ def _links_and_location(localize: Callable[[Text], str], revision: int) -> FormS
     )
 
 
-def _pattern_section(localize: Callable[[Text], str]) -> FormSection:
+def _pattern_section(localize: Callable[[Text], str], revision: int) -> FormSection:
     return FormSection(
         id="patterns",
         title=localize(tr(t"submissions-application-forms-mechanism-patterns = Patterns")),
@@ -735,6 +796,7 @@ def _pattern_section(localize: Callable[[Text], str]) -> FormSection:
                 option_source="approved_patterns",
                 constraints=FieldConstraints(max_length=64, max_items=20),
                 edit_rules=EditRules(constraints=FieldConstraints(max_length=64, max_items=50)),
+                proposals_field="pattern_proposals" if revision >= GROUPED_CONTROLS_REVISION else None,
             ),
             _proposal_field(
                 "pattern_proposals",

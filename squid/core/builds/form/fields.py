@@ -14,6 +14,7 @@ from typing import Self
 
 from squid.core.builds.domain.credits import read_credits
 from squid.core.builds.domain.showcase import read_showcase_tags
+from squid.core.builds.domain.spec import MediaLink
 from squid.core.errors import JSONValue, ValidationError
 from squid.core.i18n import tr
 from squid.core.validation import (
@@ -78,6 +79,7 @@ class ControlKind(StrEnum):
     BOOLEAN = "boolean"
     CREDITS = "credits"
     SHOWCASE_TAGS = "showcase_tags"
+    LINKS = "links"
 
 
 class ValueKind(StrEnum):
@@ -92,6 +94,8 @@ class ValueKind(StrEnum):
     CREDIT_LIST = "credit_list"
     SHOWCASE_TAG_LIST = "showcase_tag_list"
     """Showcase tags as `{"key": ..., "value": ...}` objects; see `read_showcase_tags`."""
+    LINK_LIST = "link_list"
+    """Links as `{"url": ..., "kind": ...}` objects; see `MediaLink.read_list`."""
 
 
 class FieldUnit(StrEnum):
@@ -266,6 +270,14 @@ class FormField:
     edit_rules: EditRules | None = None
     """Overrides applied in the edit projection."""
     rules: tuple[FieldRule, ...] = ()
+    detail: bool = False
+    """Most submitters leave this empty; a client may tuck it behind a "More" disclosure."""
+    approximate_field: str | None = None
+    """The boolean field that marks this measurement approximate, which a client may show as
+    part of this field's control instead of as its own checkbox."""
+    proposals_field: str | None = None
+    """The string list field for names missing from this field's options, which a client may
+    offer inside this field's picker. Staff review proposed names."""
 
     def __post_init__(self) -> None:
         _require_stable_id(self.id, "field ID")
@@ -293,6 +305,9 @@ class FormField:
                     t"submissions-choice-options-required = choice field {field_id!s} requires options",
                 )
             )
+        for companion in (self.approximate_field, self.proposals_field):
+            if companion is not None:
+                _require_stable_id(companion, "companion field ID")
         if self.repeatable and self.value_kind is not ValueKind.STRING_LIST:
             raise ValidationError(
                 md_tr(
@@ -316,13 +331,21 @@ class FormField:
         """Return whether this field participates for the supplied draft context."""
         return origin in self.origins and (self.visible_when is None or self.visible_when.matches(answers))
 
-    def for_purpose(self, purpose: FormPurpose) -> FormField:
-        """Return this field with the overrides for one form purpose applied."""
+    def for_purpose(self, purpose: FormPurpose, kept: frozenset[str]) -> FormField:
+        """Return this field with the overrides for one form purpose applied.
+
+        `kept` holds the fields of that purpose; companions outside it are dropped.
+        """
+        projected = replace(
+            self,
+            approximate_field=self.approximate_field if self.approximate_field in kept else None,
+            proposals_field=self.proposals_field if self.proposals_field in kept else None,
+        )
         rules = self.edit_rules
         if purpose is not FormPurpose.EDIT or rules is None:
-            return self
+            return projected
         return replace(
-            self,
+            projected,
             required=self.required if rules.required is None else rules.required,
             constraints=self.constraints if rules.constraints is None else rules.constraints,
         )
@@ -348,7 +371,12 @@ class FormField:
                 return TooShort(field=self.id, params=TooShortParams(min_length=constraints.min_length))
             if constraints.max_length is not None and len(value) > constraints.max_length:
                 return TooLong(field=self.id, params=TooLongParams(max_length=constraints.max_length))
-        if self.value_kind in {ValueKind.STRING_LIST, ValueKind.CREDIT_LIST, ValueKind.SHOWCASE_TAG_LIST}:
+        if self.value_kind in {
+            ValueKind.STRING_LIST,
+            ValueKind.CREDIT_LIST,
+            ValueKind.SHOWCASE_TAG_LIST,
+            ValueKind.LINK_LIST,
+        }:
             assert isinstance(value, Sequence) and not isinstance(value, str | bytes)
             if constraints.min_items is not None and len(value) < constraints.min_items:
                 return TooFewItems(field=self.id, params=TooFewItemsParams(min_items=constraints.min_items))
@@ -494,6 +522,15 @@ class FormManifest:
                 raise ValidationError(message)
 
             known_fields = category_ids.union(common_ids)
+            kinds = {item.id: item.value_kind for item in (*common_fields, *category_fields)}
+            for item in (*common_fields, *category_fields):
+                for companion, kind in (
+                    (item.approximate_field, ValueKind.BOOLEAN),
+                    (item.proposals_field, ValueKind.STRING_LIST),
+                ):
+                    if companion is not None and kinds.get(companion) is not kind:
+                        message = f"{category.code}.{item.id} names {companion}, which is not a {kind} field"
+                        raise ValidationError(message)
             for item in (*common_fields, *category_fields):
                 for rule in item.rules:
                     unknown = set(rule.depends_on) - known_fields
@@ -507,10 +544,16 @@ class FormManifest:
         Sections left without fields are dropped, so a submission client never sees an empty
         "Links and location" section.
         """
-        common = _sections_for(self.common_sections, purpose)
+        asked = frozenset(
+            item.id
+            for section in (*self.common_sections, *(s for c in self.categories for s in c.sections))
+            for item in section.fields
+            if purpose in item.purposes
+        )
+        common = _sections_for(self.common_sections, purpose, asked)
         categories: list[CategoryForm] = []
         for category in self.categories:
-            sections = _sections_for(category.sections, purpose)
+            sections = _sections_for(category.sections, purpose, asked)
             kept = {section.id for section in (*common, *sections)}
             order = tuple(section_id for section_id in category.section_order if section_id in kept)
             categories.append(replace(category, sections=sections, section_order=order))
@@ -739,10 +782,12 @@ class FormManifest:
         return {field_id: value for field_id, value in normalized.items() if field_id in visible}
 
 
-def _sections_for(sections: tuple[FormSection, ...], purpose: FormPurpose) -> tuple[FormSection, ...]:
+def _sections_for(
+    sections: tuple[FormSection, ...], purpose: FormPurpose, kept: frozenset[str]
+) -> tuple[FormSection, ...]:
     projected: list[FormSection] = []
     for section in sections:
-        fields = tuple(item.for_purpose(purpose) for item in section.fields if purpose in item.purposes)
+        fields = tuple(item.for_purpose(purpose, kept) for item in section.fields if purpose in item.purposes)
         if not fields:
             continue
         title = section.edit_title if purpose is FormPurpose.EDIT and section.edit_title is not None else section.title
@@ -769,6 +814,12 @@ def _matches_kind(value: JSONValue, kind: ValueKind) -> bool:
         case ValueKind.SHOWCASE_TAG_LIST:
             try:
                 read_showcase_tags(value)
+            except ValidationError:
+                return False
+            return True
+        case ValueKind.LINK_LIST:
+            try:
+                MediaLink.read_list(value)
             except ValidationError:
                 return False
             return True

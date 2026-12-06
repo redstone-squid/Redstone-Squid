@@ -31,7 +31,7 @@ def test_known_labels_become_keys_and_unknown_names_remain_proposals() -> None:
             "approved_restrictions": (ChoiceOption("observerless", "Observerless"),),
             "approved_source_versions": (ChoiceOption("Java 1.21.0", "Java 1.21.0"),),
         },
-        origin=SubmissionOrigin.WEB,
+        origin=SubmissionOrigin.FABRIC,
     )
     assert result.answers["patterns"] == ["regular"]
     assert result.answers["pattern_proposals"] == ["New pattern"]
@@ -68,7 +68,7 @@ def test_compatibility_range_is_not_an_exact_source_version() -> None:
         {
             "approved_source_versions": (ChoiceOption("Java 1.21.0", "Java 1.21.0"),),
         },
-        origin=SubmissionOrigin.WEB,
+        origin=SubmissionOrigin.FABRIC,
     )
     assert "source_version" not in result.answers
     assert "opening_height" not in result.answers
@@ -130,9 +130,13 @@ def test_external_links_are_form_answers_in_revision_six_and_remain_references_o
         ),
     ).with_category(BuildCategory.DOOR)
     result = project_submission(source, build_submission_manifest(), {}, origin=SubmissionOrigin.DISCORD)
-    assert result.answers["image_urls"] == ["https://imgur.com/a/example"]
-    assert result.answers["video_urls"] == ["https://youtu.be/example"]
-    assert result.answers["world_download_urls"] == ["https://example.test/world.zip"]
+    assert result.answers["links"] == [
+        {"url": "https://imgur.com/a/example", "kind": "image"},
+        {"url": "https://youtu.be/example", "kind": "video"},
+        {"url": "https://example.test/world.zip", "kind": "world-download"},
+    ]
+    by_kind = project_submission(source, build_submission_manifest(revision=15), {}, origin=SubmissionOrigin.DISCORD)
+    assert by_kind.answers["image_urls"] == ["https://imgur.com/a/example"]
     old = project_submission(source, build_submission_manifest(revision=5), {}, origin=SubmissionOrigin.DISCORD)
     assert {"image_urls", "video_urls", "world_download_urls"}.isdisjoint(old.answers)
 
