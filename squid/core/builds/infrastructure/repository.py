@@ -89,7 +89,6 @@ from squid.core.messages.models import Message
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector
 from squid.core.persistence.paging import KeysetOrder
 from squid.core.records.infrastructure.reads import build_title_counts, build_titles
-from squid.core.records.models import DoorTimingVariant, ExtenderTimingVariant
 from squid.core.search.models import SearchDocument
 from squid.core.settings.infrastructure.repository import ensure_server_settings
 from squid.core.submissions.models.reviews import BuildSubmission
@@ -892,20 +891,10 @@ class BuildRepository:
         builds = cast(Table, Build.__table__)
         current_type = cast(Table, type(current).__table__)
         target_type = cast(Table, type(target).__table__)
-        # Hold the subtype row against new FK references, then lock any timing
-        # variants before taking the historical snapshot that will retain them.
+        # Hold the subtype row against new FK references before taking the snapshot.
         await session.execute(
             select(current_type.c.build_id).where(current_type.c.build_id == current.id).with_for_update()
         )
-        variant_type = (
-            DoorTimingVariant
-            if isinstance(current, Door)
-            else ExtenderTimingVariant
-            if isinstance(current, Extender)
-            else None
-        )
-        if variant_type is not None:
-            await session.execute(select(variant_type.id).where(variant_type.build_id == current.id).with_for_update())
         await session.execute(select(func.capture_build_edit(current.id)))
         revision = (
             await session.execute(

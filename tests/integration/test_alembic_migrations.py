@@ -4188,3 +4188,64 @@ def test_submission_receipts_carry_the_spec_and_return_on_downgrade(
         assert receipts() == [finalized, {**created, "capture_dimensions": {"width": 3, "height": 4, "depth": None}}]
     finally:
         engine.dispose()
+
+
+def test_door_timings_move_from_variants_onto_the_build(
+    migration_database_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("SQUID_DATABASE_URL", migration_database_url)
+    config = Config(toml_file="pyproject.toml")
+    parent = "c3e8b1a74d06"
+    command.upgrade(config, parent)
+    engine = create_engine(migration_database_url)
+    timings = text("""
+        SELECT opening_time, opening_visible_time, closing_time, closing_visible_time,
+               opening_reset_time, closing_reset_time
+        FROM entrances WHERE build_id = :id
+    """)
+    try:
+        with engine.begin() as connection:
+            _begin_build_edit(connection)
+            account = connection.scalar(text("INSERT INTO accounts DEFAULT VALUES RETURNING id"))
+            build_id = connection.scalar(
+                text(
+                    "INSERT INTO builds (submission_status, category, submitter_account_id, ai_generated) "
+                    "VALUES (1, 'Door', :account, false) RETURNING id"
+                ),
+                {"account": account},
+            )
+            params = {"id": build_id}
+            # The build's edited opening time wins; empty slots fill from default, then legacy.
+            connection.execute(
+                text("INSERT INTO entrances (build_id, door_width, door_height, opening_time) VALUES (:id, 2, 2, 4)"),
+                params,
+            )
+            connection.execute(text("INSERT INTO doors (build_id, orientation) VALUES (:id, 'Door')"), params)
+            connection.execute(
+                text("""
+                INSERT INTO door_timing_variants (build_id, label, opening_time, closing_time, opening_reset_time)
+                VALUES (:id, 'legacy', 9, 9, 9), (:id, 'default', 5, NULL, 1)
+                """),
+                params,
+            )
+            snapshot = connection.scalar(text("SELECT build_history_snapshot_v1(:id)"), params)
+            assert "door_timing_variants" in snapshot
+
+        command.upgrade(config, "98cd9e9d4982")
+        with engine.connect() as connection:
+            assert connection.execute(timings, params).one() == (4, None, 9, None, 1, None)
+            assert "door_timing_variants" not in connection.scalar(
+                text("SELECT build_history_snapshot_v1(:id)"), params
+            )
+            assert connection.scalar(text("SELECT count(*) FROM record_recompute_queue WHERE scope_key = 'door'")) == 1
+
+        command.downgrade(config, parent)
+        with engine.begin() as connection:
+            connection.execute(
+                text("INSERT INTO door_timing_variants (build_id, label, opening_time) VALUES (:id, 'parallel', 3)"),
+                params,
+            )
+        with pytest.raises(DBAPIError, match="Measured timing variants exist"):
+            command.upgrade(config, "98cd9e9d4982")
+    finally:
+        engine.dispose()

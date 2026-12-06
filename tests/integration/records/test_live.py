@@ -23,12 +23,11 @@ from squid.core.door_ranges.infrastructure.analyzer import SubprocessRangeAnalyz
 from squid.core.permissions.application.services import PermissionService
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.records.application.doors.live import DoorRecordLookup, evaluate_door_record
-from squid.core.records.domain import BuildKind, TimingVariant
+from squid.core.records.domain import BuildKind
 from squid.core.records.domain.regions.widths import RegionAnalysisStatus
 from squid.core.records.infrastructure.candidates import PostgresRecordCandidateRepository
 from squid.core.records.models import (
     ComputationRun,
-    DoorTimingVariant,
     RecordDefinition,
     RecordRecomputeQueueItem,
     RulesRevision,
@@ -132,12 +131,12 @@ async def test_lookup_snapshot_does_not_mix_concurrent_measurement_edits(
         session.add(fixed)
         await session.flush()
         build_id = fixed.id
-    original_timings = PostgresRecordCandidateRepository._door_timings
+    original_versions = PostgresRecordCandidateRepository._version_ids
 
-    async def edit_before_timing_read(
+    async def edit_before_version_read(
         self: PostgresRecordCandidateRepository,
         build_ids: tuple[int, ...],
-    ) -> dict[int, tuple[TimingVariant, ...]]:
+    ) -> dict[int, frozenset[int]]:
         session = self._session()
         assert await session.scalar(text("SHOW transaction_isolation")) == "repeatable read"
         assert await session.scalar(text("SHOW transaction_read_only")) == ("off" if publication else "on")
@@ -145,10 +144,10 @@ async def test_lookup_snapshot_does_not_mix_concurrent_measurement_edits(
             build = await editor.get(Door, build_id)
             assert build is not None
             build.width = 20
-            editor.add(DoorTimingVariant(build_id=build_id, label="new", opening_time=1))
-        return await original_timings(self, build_ids)
+            build.normal_opening_time = 1
+        return await original_versions(self, build_ids)
 
-    monkeypatch.setattr(PostgresRecordCandidateRepository, "_door_timings", edit_before_timing_read)
+    monkeypatch.setattr(PostgresRecordCandidateRepository, "_version_ids", edit_before_version_read)
     async with sessions() as session:
         records = PostgresRecordCandidateRepository(lambda: session)
         if publication:
@@ -158,7 +157,7 @@ async def test_lookup_snapshot_does_not_mix_concurrent_measurement_edits(
             sources = await records.list_for_door_widths(3, 1, "Door", None, minimum=6, maximum=6)
     assert sources[0].candidate.fixed_volume == 100
     assert sources[0].candidate.timing_variants[0].values[0] == 10
-    monkeypatch.setattr(PostgresRecordCandidateRepository, "_door_timings", original_timings)
+    monkeypatch.setattr(PostgresRecordCandidateRepository, "_version_ids", original_versions)
     async with sessions() as session:
         sources = await PostgresRecordCandidateRepository(lambda: session).list_for_door_widths(
             3, 1, "Door", None, minimum=6, maximum=6

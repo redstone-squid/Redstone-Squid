@@ -13,18 +13,13 @@ from squid.core.tags.models import (
 )
 
 
-def test_an_extender_without_measured_variants_competes_on_its_own_timings() -> None:
+def test_an_extender_competes_on_its_own_timings() -> None:
     extender = Extender(id=1, orientation="Upward", extension_length=3, extension_time=4, retraction_time=6)
 
-    candidate = extender_candidate(extender, (), versions=frozenset(), bedrock=frozenset())
-    measured = extender_candidate(
-        extender, (TimingVariant((1, 2, None, None)),), versions=frozenset(), bedrock=frozenset()
-    )
+    candidate = extender_candidate(extender, versions=frozenset(), bedrock=frozenset())
 
     assert candidate is not None
-    assert measured is not None
     assert candidate.candidate.timing_variants == (TimingVariant((6, 4, None, None)),)
-    assert measured.candidate.timing_variants == (TimingVariant((1, 2, None, None)),)
 
 
 @pytest.mark.parametrize(
@@ -35,8 +30,8 @@ def test_physical_depth_is_independent_of_opening_depth(
 ) -> None:
     door = Door(id=1, orientation="Door", door_width=3, door_height=3, width=width, height=7, depth=depth)
     extender = Extender(id=2, orientation="Upward", extension_length=3, width=width, height=7, depth=depth)
-    source = door_candidate(door, (), versions=frozenset(), bedrock=frozenset())
-    extension = extender_candidate(extender, (), versions=frozenset(), bedrock=frozenset())
+    source = door_candidate(door, versions=frozenset(), bedrock=frozenset())
+    extension = extender_candidate(extender, versions=frozenset(), bedrock=frozenset())
 
     assert source.door_opening == (3, 3, 1)
     assert extension is not None
@@ -76,7 +71,7 @@ def test_record_volume_requires_a_comparable_exact_measurement(
     )
     door.dimensions = dimensions
 
-    source = door_candidate(door, (), versions=frozenset(), bedrock=frozenset())
+    source = door_candidate(door, versions=frozenset(), bedrock=frozenset())
 
     assert source.candidate.fixed_volume == record_volume
     assert source.candidate.timing_variants == (TimingVariant((None, None, 12, None, None, None)),)
@@ -84,7 +79,7 @@ def test_record_volume_requires_a_comparable_exact_measurement(
 
 def test_server_name_does_not_qualify_a_build_for_an_edition() -> None:
     door = Door(id=1, orientation="Door", door_width=2, door_height=2, version_spec="server:bedrock-lab:Java 1.21")
-    assert door_candidate(door, (), versions=frozenset(), bedrock=frozenset()).editions == {"Java"}
+    assert door_candidate(door, versions=frozenset(), bedrock=frozenset()).editions == {"Java"}
 
 
 def test_expansion_subtype_implies_generic_restriction_without_using_sample_volume() -> None:
@@ -107,8 +102,6 @@ def test_expansion_subtype_implies_generic_restriction_without_using_sample_volu
     door = Door(id=10, door_width=4, door_height=4, orientation="Door", width=6, height=6, depth=2)
     door.tags.append(assignment)
 
-    candidate = door_candidate(
-        door, (), versions=frozenset(), bedrock=frozenset(), expansion_tags={"expandable": generic}
-    )
+    candidate = door_candidate(door, versions=frozenset(), bedrock=frozenset(), expansion_tags={"expandable": generic})
     assert {tag.stable_key for tag in candidate.restrictions} == {"expandable", "infinitely_expandable"}
     assert candidate.candidate.fixed_volume is None

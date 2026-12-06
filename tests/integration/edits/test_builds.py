@@ -48,7 +48,6 @@ from squid.core.permissions.domain.catalogue import (
 )
 from squid.core.permissions.models import PermissionGrant
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
-from squid.core.records.models import DoorTimingVariant
 from squid.core.submissions.application.build_drafts import BuildDraftEditor
 from squid.core.submissions.application.decisions import SubmissionReviews
 from squid.core.submissions.application.drafts import SubmissionDraftService
@@ -95,7 +94,7 @@ async def setup(
     )
 
 
-async def test_moderator_changes_category_in_place_and_archives_old_timing_variants(
+async def test_moderator_changes_category_in_place_and_archives_old_timings(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     sessions = migrated_session_factory
@@ -109,6 +108,7 @@ async def test_moderator_changes_category_in_place_and_archives_old_timing_varia
         width=9,
         door_width=3,
         door_height=4,
+        normal_opening_time=12,
         credits=[Credit(name="Builder")],
         versions=["Java 1.21.0"],
         display_name="Example",
@@ -116,8 +116,6 @@ async def test_moderator_changes_category_in_place_and_archives_old_timing_varia
     async with factory() as uow, uow.builds.editing(actor=account_id, source="test"):
         await uow.builds.save(door)
         await uow.commit()
-    async with sessions.begin() as session:
-        session.add(DoorTimingVariant(build_id=door.id, label="parallel", opening_time=12))
 
     target = build_target(door.id)
     request = EditValues.of({"category": "Extender", "extender": {"extension_length": 5}})
@@ -151,13 +149,10 @@ async def test_moderator_changes_category_in_place_and_archives_old_timing_varia
         assert entry is not None
         assert entry.before is not None
         assert entry.after is not None
-        assert entry.before.payload["doors"] is not None
+        doors = entry.before.payload["doors"]
+        assert isinstance(doors, dict)
+        assert doors["normal_opening_time"] == 12
         assert entry.after.payload["doors"] is None
-        variants = entry.before.payload["door_timing_variants"]
-        assert isinstance(variants, list)
-        assert isinstance(variants[0], dict)
-        assert variants[0]["opening_time"] == 12
-        assert "door_timing_variants" not in entry.after.payload
 
 
 async def test_reclassifying_an_entrance_preserves_shared_measurements(

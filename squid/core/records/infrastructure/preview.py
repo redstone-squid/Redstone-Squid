@@ -23,7 +23,7 @@ from squid.core.builds.models import Build, Door, Extender
 from squid.core.errors import JSONValue
 from squid.core.records.application.computation.snapshots import RecordSnapshot
 from squid.core.records.application.preview import CandidateCache, PreviewInputs, RecordPreview, TitleKey
-from squid.core.records.domain import RecordCriterion, TimingVariant
+from squid.core.records.domain import RecordCriterion
 from squid.core.records.domain.categories import DoorShape, ExtenderShape
 from squid.core.records.domain.models import RecordRelease
 from squid.core.records.infrastructure.candidates import (
@@ -83,7 +83,6 @@ class PostgresPreviewReader:
         # Project onto transient objects. No changes to tags or builds belong in this transaction.
         session.expunge_all()
         changes: dict[str, JSONValue] | None = None
-        timing: tuple[TimingVariant, ...] = ()
         if isinstance(subject, StoredDraft) and subject.edit_source is None:
             build = preview_build(
                 subject.snapshot.category, subject.snapshot.answers, approved, ai_generated=subject.ingested
@@ -113,7 +112,7 @@ class PostgresPreviewReader:
             )
             if not history:
                 return RecordPreview(revision, at, ("review_revision",), ())
-            build, timing = _historical_build(history, definitions)
+            build = _historical_build(history, definitions)
             if build is not None:
                 state = BuildState.of(build)
                 if isinstance(subject, StoredDraft):
@@ -169,7 +168,6 @@ class PostgresPreviewReader:
                 if missing
                 else door_candidate(
                     build,
-                    timing,
                     versions=compatible,
                     bedrock=bedrock,
                     expansion_tags=approved,
@@ -181,7 +179,7 @@ class PostgresPreviewReader:
                 missing.append("movement_orientation")
             if build.extension_length is None:
                 missing.append("extension_length")
-            candidate = None if missing else extender_candidate(build, timing, versions=compatible, bedrock=bedrock)
+            candidate = None if missing else extender_candidate(build, versions=compatible, bedrock=bedrock)
         if candidate is None:
             return RecordPreview(revision, at, tuple(missing), (), name)
         kind = candidate.kind
@@ -228,30 +226,17 @@ class PostgresPreviewReader:
         }
 
 
-def _historical_build(
-    history: dict[str, Any], definitions: dict[int, TagDefinition]
-) -> tuple[Build | None, tuple[TimingVariant, ...]]:
+def _historical_build(history: dict[str, Any], definitions: dict[int, TagDefinition]) -> Build | None:
     common = history["build"]
     if details := history.get("doors"):
         attributes = dict(details)
         if (document := attributes.pop("expansion", None)) is not None:
             attributes["parameterization"] = DoorParameterization.model_validate(document)
         build: Build = Door(**attributes)
-        methods = (
-            "opening_time",
-            "visible_opening_time",
-            "closing_time",
-            "visible_closing_time",
-            "opening_reset_time",
-            "closing_reset_time",
-        )
-        variants = tuple(row for row in history.get("door_timing_variants") or () if row.get("label") != "legacy")
     elif details := history.get("extenders"):
         build = Extender(**details)
-        methods = ("retraction_time", "extension_time", "retraction_reset_time", "extension_reset_time")
-        variants = history.get("extender_timing_variants", ())
     else:
-        return None, ()
+        return None
     build.width, build.height, build.depth = (common.get(key) for key in ("width", "height", "depth"))
     build.dimensions_approximate = common.get("dimensions_approximate", False)
     build.reported_volume = common.get("reported_volume")
@@ -279,4 +264,4 @@ def _historical_build(
         elif definition.semantic_kind == "restriction":
             field_name = RESTRICTION_FIELD_BY_TYPE.get(definition.restriction_type or "", "miscellaneous_restrictions")
             getattr(build, field_name).append(definition.display_name)
-    return build, tuple(TimingVariant(tuple(row.get(method) for method in methods)) for row in variants or ())
+    return build

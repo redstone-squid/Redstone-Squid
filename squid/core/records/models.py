@@ -394,46 +394,6 @@ class RecordRecomputeQueueItem(QueueColumns, Base, kw_only=True):
     )
 
 
-class DoorTimingVariant(Base, kw_only=True):
-    """A measured door timing variant used for lexicographic fastest records."""
-
-    __tablename__ = "door_timing_variants"
-    __table_args__ = (UniqueConstraint("build_id", "label", name="door_timing_variants_build_label_key"),)
-
-    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True, init=False)
-    build_id: Mapped[int] = mapped_column(
-        BigInteger,
-        ForeignKey("doors.build_id", name="door_timing_variants_build_id_fkey", ondelete="CASCADE"),
-        nullable=False,
-    )
-    label: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'default'"))
-    opening_time: Mapped[int | None] = mapped_column(BigInteger, default=None)
-    visible_opening_time: Mapped[int | None] = mapped_column(BigInteger, default=None)
-    closing_time: Mapped[int | None] = mapped_column(BigInteger, default=None)
-    visible_closing_time: Mapped[int | None] = mapped_column(BigInteger, default=None)
-    opening_reset_time: Mapped[int | None] = mapped_column(BigInteger, default=None)
-    closing_reset_time: Mapped[int | None] = mapped_column(BigInteger, default=None)
-
-
-class ExtenderTimingVariant(Base, kw_only=True):
-    """A measured piston-extender timing variant used for fastest records."""
-
-    __tablename__ = "extender_timing_variants"
-    __table_args__ = (UniqueConstraint("build_id", "label", name="extender_timing_variants_build_label_key"),)
-
-    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True, init=False)
-    build_id: Mapped[int] = mapped_column(
-        BigInteger,
-        ForeignKey("extenders.build_id", name="extender_timing_variants_build_id_fkey", ondelete="CASCADE"),
-        nullable=False,
-    )
-    label: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'default'"))
-    retraction_time: Mapped[int | None] = mapped_column(BigInteger, default=None)
-    extension_time: Mapped[int | None] = mapped_column(BigInteger, default=None)
-    retraction_reset_time: Mapped[int | None] = mapped_column(BigInteger, default=None)
-    extension_reset_time: Mapped[int | None] = mapped_column(BigInteger, default=None)
-
-
 class DoorRegionQuery(Base, kw_only=True):
     """The latest check and publication for a door record query across opening sizes."""
 

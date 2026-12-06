@@ -28,11 +28,7 @@ from squid.core.records.domain import (
     ExtenderCategory,
     TimingVariant,
 )
-from squid.core.records.models import (
-    DoorTimingVariant,
-    ExtenderTimingVariant,
-    RecordTagRole,
-)
+from squid.core.records.models import RecordTagRole
 from squid.core.tags.domain.keys import (
     EXPANDABLE,
     EXPANSION_TAGS,
@@ -104,11 +100,9 @@ class PostgresRecordCandidateRepository:
         bedrock = await self.bedrock_version_ids()
         expansion_tags = await self._expansion_tags(session)
         versions = await self._version_ids(tuple(door.id for door in doors))
-        timings = await self._door_timings(tuple(door.id for door in doors if door.parameterization is None))
         return tuple(
             door_candidate(
                 door,
-                timings.get(door.id, ()),
                 versions=versions.get(door.id, frozenset()),
                 bedrock=bedrock,
                 expansion_tags=expansion_tags,
@@ -138,11 +132,9 @@ class PostgresRecordCandidateRepository:
         bedrock = await self.bedrock_version_ids()
         expansion_tags = await self._expansion_tags(session)
         versions = await self._version_ids(tuple(door.id for door in doors))
-        timing_by_build = await self._door_timings(tuple(door.id for door in doors if door.parameterization is None))
         return tuple(
             door_candidate(
                 door,
-                timing_by_build.get(door.id, ()),
                 versions=versions.get(door.id, frozenset()),
                 bedrock=bedrock,
                 expansion_tags=expansion_tags,
@@ -171,14 +163,12 @@ class PostgresRecordCandidateRepository:
         extenders = tuple((await session.execute(statement)).unique().scalars())
         bedrock = await self.bedrock_version_ids()
         versions = await self._version_ids(tuple(extender.id for extender in extenders))
-        timing_by_build = await self._extender_timings(tuple(extender.id for extender in extenders))
         return tuple(
             candidate
             for extender in extenders
             if (
                 candidate := extender_candidate(
                     extender,
-                    timing_by_build.get(extender.id, ()),
                     versions=versions.get(extender.id, frozenset()),
                     bedrock=bedrock,
                 )
@@ -197,62 +187,6 @@ class PostgresRecordCandidateRepository:
         for build_id, version_id in rows:
             grouped[build_id].add(version_id)
         return {build_id: frozenset(ids) for build_id, ids in grouped.items()}
-
-    async def _door_timings(
-        self,
-        build_ids: tuple[int, ...],
-    ) -> dict[int, tuple[TimingVariant, ...]]:
-        session = self._session()
-        if not build_ids:
-            return {}
-        # The migration copied submitted timings into "legacy" rows. The entrance now owns
-        # those values and their precision, so only independent measurements take precedence.
-        rows = (
-            await session.scalars(
-                select(DoorTimingVariant).where(
-                    DoorTimingVariant.build_id.in_(build_ids), DoorTimingVariant.label != "legacy"
-                )
-            )
-        ).all()
-        grouped: dict[int, list[TimingVariant]] = defaultdict(list)
-        for row in rows:
-            grouped[row.build_id].append(
-                TimingVariant(
-                    (
-                        row.opening_time,
-                        row.visible_opening_time,
-                        row.closing_time,
-                        row.visible_closing_time,
-                        row.opening_reset_time,
-                        row.closing_reset_time,
-                    )
-                )
-            )
-        return {build_id: tuple(variants) for build_id, variants in grouped.items()}
-
-    async def _extender_timings(
-        self,
-        build_ids: tuple[int, ...],
-    ) -> dict[int, tuple[TimingVariant, ...]]:
-        session = self._session()
-        if not build_ids:
-            return {}
-        rows = (
-            await session.execute(select(ExtenderTimingVariant).where(ExtenderTimingVariant.build_id.in_(build_ids)))
-        ).scalars()
-        grouped: dict[int, list[TimingVariant]] = defaultdict(list)
-        for row in rows:
-            grouped[row.build_id].append(
-                TimingVariant(
-                    (
-                        row.retraction_time,
-                        row.extension_time,
-                        row.retraction_reset_time,
-                        row.extension_reset_time,
-                    )
-                )
-            )
-        return {build_id: tuple(variants) for build_id, variants in grouped.items()}
 
 
 def _editions(build: Door | Extender, versions: frozenset[int], bedrock: frozenset[int]) -> frozenset[Edition]:
@@ -278,7 +212,6 @@ def _with_build_volume(candidate: Candidate, build: Build) -> Candidate:
 
 def door_candidate(
     door: Door,
-    timing: tuple[TimingVariant, ...],
     *,
     versions: frozenset[int],
     bedrock: frozenset[int],
@@ -288,7 +221,7 @@ def door_candidate(
     # Incomplete builds can be saved, but cannot establish a comparable door category.
     assert door.orientation is not None
     assert size is not None or (door.door_width is not None and door.door_height is not None)
-    fallback_timing = TimingVariant(
+    timing = TimingVariant(
         (
             None if door.normal_opening_time_approximate else door.normal_opening_time,
             None if door.visible_opening_time_approximate else door.visible_opening_time,
@@ -308,7 +241,7 @@ def door_candidate(
         completion_at=door.completion_at.to_stdlib()
         if door.completion_at is not None and door.parameterization is None
         else None,
-        timing_variants=(timing or (fallback_timing,)) if door.parameterization is None else (),
+        timing_variants=(timing,) if door.parameterization is None else (),
     )
     if not has_expansion_tag and door.parameterization is None:
         candidate = _with_build_volume(candidate, door)
@@ -374,15 +307,13 @@ def _with_expansion_restrictions(
 
 def extender_candidate(
     extender: Extender,
-    timing: tuple[TimingVariant, ...],
     *,
     versions: frozenset[int],
     bedrock: frozenset[int],
 ) -> CandidateBuild | None:
     if extender.orientation is None or extender.extension_length is None:
         return None
-    # As for doors, measured variants take precedence over the submitted timing.
-    fallback_timing = TimingVariant((extender.retraction_time, extender.extension_time, None, None))
+    timing = TimingVariant((extender.retraction_time, extender.extension_time, None, None))
     restrictions = _restriction_tags(extender.tags)
     patterns = _pattern_tags(extender.tags)
     is_expandable = any(tag.stable_key == "expandable" and tag.edition is None for tag in restrictions)
@@ -392,7 +323,7 @@ def extender_candidate(
     candidate = Candidate(
         build_id=extender.id,
         completion_at=extender.completion_at.to_stdlib() if extender.completion_at is not None else None,
-        timing_variants=timing or (fallback_timing,),
+        timing_variants=(timing,),
     )
     if not is_expandable:
         candidate = _with_build_volume(candidate, extender)
