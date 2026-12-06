@@ -28,7 +28,7 @@ from squid.core.auth.application.viewer import ViewerQueries
 from squid.core.auth.application.web import WebSessionService
 from squid.core.auth.impersonation import ImpersonationService
 from squid.core.builds.application import BuildQueryService, BuildService
-from squid.core.builds.application.queries import BuildListSort, PublicBuildLinks
+from squid.core.builds.application.queries import BuildListSort, PublicBuildLinks, PublicBuildSummary
 from squid.core.builds.domain import EMPTY_BUILD_FILTERS, BuildListFilters, BuildSpec, Info
 from squid.core.builds.domain.models import BuildStatus
 from squid.core.builds.errors import BuildNotFoundError
@@ -319,6 +319,20 @@ class MockBuildQueries(BuildQueryService):
         page_size: int = 20,
     ) -> Page[Build]:
         return cast(Page[Build], _EMPTY_PAGE)
+
+    @override
+    async def list_summaries(
+        self,
+        *,
+        context: ActingContext,
+        statuses: frozenset[BuildStatus],
+        filters: BuildListFilters = EMPTY_BUILD_FILTERS,
+        submitter_account_id: int | None = None,
+        sort: BuildListSort = BuildListSort.ID,
+        selector: PageSelector = FIRST_PAGE,
+        page_size: int = 20,
+    ) -> Page[PublicBuildSummary]:
+        return cast(Page[PublicBuildSummary], _EMPTY_PAGE)
 
 
 class MockSearch(SearchService):

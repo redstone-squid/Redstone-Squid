@@ -14,6 +14,7 @@ from squid.api.revisions import InvalidRevisionError, expected_revision
 from squid.api.security import ANONYMOUS, UNBOUNDED, Caller
 from squid.api.v1.schemas.settings import RuntimeSettingsDetail, RuntimeSettingsPatch
 from squid.api.v1.settings import update_runtime_settings
+from squid.core.builds.application.queries import PublicBuildSummary
 from squid.core.catalogue.domain.baseline import BaselinePreferences, BaselineRestriction
 from squid.core.edits.domain import EditValues, LatestRevision, Revision
 from squid.core.errors import AuthenticationError
@@ -137,8 +138,13 @@ def test_title_preference_only_changes_the_requested_catalogue_response(monkeypa
     )
     monkeypatch.setattr(
         MockBuildQueries,
-        "list_page",
-        AsyncMock(return_value=Page(items=(indexed_build(),), total=1, next=None, prev=None)),
+        "list_summaries",
+        # Titles take the request's baseline when summarized, so summarize per call.
+        AsyncMock(
+            side_effect=lambda **_: Page(
+                items=(PublicBuildSummary.from_build(indexed_build()),), total=1, next=None, prev=None
+            )
+        ),
     )
     app, _ = build_app()
     with TestClient(app) as client:

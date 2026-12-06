@@ -12,7 +12,6 @@ from squid.api.idempotency import reserve_idempotent_before_request
 from squid.api.pagination import CursorParam, OffsetParam, Page, PageSizeParam, resolve_selector
 from squid.api.security import requires
 from squid.api.v1.schemas.votes import ReviewVoteSummary, VoteSessionDetail, VoteViewer
-from squid.core.builds.application.queries import PublicBuildSummary
 from squid.core.errors import AuthorizationError, ConflictError, ValidationError
 from squid.core.permissions.domain.catalogue import VOTE_POLL_CAST
 from squid.core.voting.domain import (
@@ -82,15 +81,15 @@ async def list_review_votes(
         for session in page.items
         if isinstance(session.target, BuildVoteTarget | BuildEditVoteTarget)
     ]
-    builds = {build.id: build for build in await build_queries.get_many(build_ids, context=caller.context())}
-    submitters = await build_queries.submitters(list(builds.values()), context=caller.context())
+    builds = {build.id: build for build in await build_queries.get_summaries(build_ids, context=caller.context())}
+    submitters = await build_queries.submitters(list(builds), context=caller.context())
 
     def render(session: VoteSessionSnapshot) -> ReviewVoteSummary:
         detail = VoteSessionDetail.from_domain(session, caller_account_id=account_id)
         build = builds.get(detail.build_id) if detail.build_id is not None else None
         return ReviewVoteSummary(
             **dict(detail),
-            build=None if build is None else PublicBuildSummary.from_build(build),
+            build=build,
             submitted_by=None if build is None else submitters.get(build.id),
         )
 

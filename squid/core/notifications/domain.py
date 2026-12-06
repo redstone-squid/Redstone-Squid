@@ -127,16 +127,6 @@ class NotifiedBuild:
     ai_generated: bool | None = None
 
     @classmethod
-    def from_build(cls, build: Build) -> NotifiedBuild:
-        return cls(
-            build.id,
-            build.catalogue_name,
-            build.display_name,
-            PublicBuildStatus.from_status(build.submission_status),
-            bool(build.ai_generated),
-        )
-
-    @classmethod
     def snapshot(cls, build: Build) -> dict[str, object]:
         title = format_build_category(build)
         name = cls(

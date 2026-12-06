@@ -97,12 +97,12 @@ class BuildHistoryQueries:
         )
         return BuildPublication(approved.to_stdlib() if approved else None, submitter, edit, count, vote)
 
-    async def submitters(self, builds: Sequence[Build]) -> dict[int, HistoryActor]:
+    async def submitters(self, build_ids: Sequence[int]) -> dict[int, HistoryActor]:
         rows = await self._session().execute(
             select(Build.id, Account.public_account_id, AccountProfile.display_name)
             .join(Account, Account.id == Build.submitter_account_id)
             .outerjoin(AccountProfile, (AccountProfile.account_id == Account.id) & AccountProfile.hidden.is_(False))
-            .where(Build.id.in_([build.id for build in builds]))
+            .where(Build.id.in_(build_ids))
         )
         return {build_id: HistoryActor(name, public_id) for build_id, public_id, name in rows}
 

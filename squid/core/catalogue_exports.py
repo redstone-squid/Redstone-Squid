@@ -81,7 +81,7 @@ class CatalogueExports:
             async def rows() -> AsyncIterator[dict[str, object]]:
                 selector = FIRST_PAGE
                 while True:
-                    page = await builds.list_page(
+                    page = await builds.list_summaries(
                         statuses=statuses,
                         submitter_account_id=submitter_account_id,
                         filters=filters,
@@ -91,7 +91,7 @@ class CatalogueExports:
                         page_size=100,
                     )
                     for build in page.items:
-                        yield build_row(PublicBuildSummary.from_build(build))
+                        yield build_row(build)
                     if page.next is None:
                         break
                     selector = page.next.selector()

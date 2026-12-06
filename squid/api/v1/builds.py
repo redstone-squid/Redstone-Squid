@@ -511,7 +511,7 @@ async def list_builds(
         submitted_by,
         unattributed=unattributed,
     )
-    page = await build_queries.list_page(
+    page = await build_queries.list_summaries(
         statuses=statuses,
         submitter_account_id=submitter_id,
         filters=filters,
@@ -522,7 +522,7 @@ async def list_builds(
     )
     personal = submitter_id is not None or statuses != {BuildStatus.APPROVED}
     return ListResponse(
-        Page[PublicBuildSummary].from_domain(page, PublicBuildSummary.from_build),
+        Page[PublicBuildSummary].from_domain(page),
         headers={"Cache-Control": "no-store"} if personal else None,
     )
 

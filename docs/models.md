@@ -20,7 +20,8 @@ when to call `await uow.commit()`.
 
 Entities loaded inside a scope are tracked: mapped changes persist at commit without a separate save. Commit is
 explicit and terminal. Leaving without it discards writes, and closing the scope detaches loaded entities. Services
-return entities with the data their callers need already loaded, or return projections. Relationships reject implicit
+return entities with the data their callers need already loaded, or return projections. Load a whole `Build` only to
+change it or show all of it; listings and lookups that display builds read summaries (`list_summaries`, `get_summaries`). Relationships reject implicit
 SQL; cross-context facts such as a build's creators and versions are loaded in batches.
 
 Helpers participating in an existing transaction receive its UoW explicitly. Permission checks within those workflows

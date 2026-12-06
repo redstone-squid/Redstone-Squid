@@ -11,6 +11,7 @@ from squid.api.v1.builds import list_builds
 from squid.api.v1.schemas.builds import BuildStatusFilter
 from squid.core.actors import ActingContext, Actor
 from squid.core.builds.application import BuildListSort, BuildQueryService
+from squid.core.builds.application.queries import PublicBuildSummary
 from squid.core.builds.domain import ANY_DOOR_OPENING, EMPTY_BUILD_FILTERS, BuildListFilters, BuildStatus
 from squid.core.builds.models import Build, Door
 from squid.core.errors import AuthenticationError, AuthorizationError, ValidationError
@@ -48,7 +49,7 @@ class BuildQueryRecorder(BuildQueryService):
         self.calls: list[ListPageCall] = []
 
     @override
-    async def list_page(
+    async def list_summaries(
         self,
         *,
         context: ActingContext,
@@ -58,12 +59,13 @@ class BuildQueryRecorder(BuildQueryService):
         sort: BuildListSort = BuildListSort.ID,
         selector: PageSelector = FIRST_PAGE,
         page_size: int = 20,
-    ) -> Page[Build]:
+    ) -> Page[PublicBuildSummary]:
         self.calls.append(ListPageCall(statuses, submitter_account_id, sort, selector, page_size))
-        if selector.offset or not self.builds:
-            return offset_page(self.builds, offset=selector.offset, page_size=page_size)
-        items = tuple(self.builds[:page_size])
-        last, first = (PageCursor(sort, build.id or 0, build.id or 0) for build in (items[-1], items[0]))
+        summaries = [PublicBuildSummary.from_build(build) for build in self.builds]
+        if selector.offset or not summaries:
+            return offset_page(summaries, offset=selector.offset, page_size=page_size)
+        items = tuple(summaries[:page_size])
+        last, first = (PageCursor(sort, build.id, build.id) for build in (items[-1], items[0]))
         backward = selector.cursor is not None and selector.cursor.backward
         return Page(
             items,

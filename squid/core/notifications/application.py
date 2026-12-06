@@ -8,7 +8,7 @@ from uuid import UUID
 from whenever import Instant
 
 from squid.core.actors import ActingContext, application_operation
-from squid.core.builds.models import Build
+from squid.core.builds.application.queries import ListedBuild
 from squid.core.errors import InvalidStateError
 from squid.core.events import DomainEvent
 from squid.core.i18n import tr
@@ -113,7 +113,7 @@ class Inbox:
 
 
 class NotificationBuildReader(Protocol):
-    async def get_many(self, build_ids: Sequence[int]) -> Sequence[Build]: ...
+    async def get_summaries(self, build_ids: Sequence[int]) -> Sequence[ListedBuild]: ...
 
 
 class NotificationRepository(Protocol):
@@ -283,7 +283,12 @@ class NotificationService:
                 else await uow.notifications.count_inbox(account_id, visibility=visibility, unread_only=True)
             )
             build_ids = sorted({build_id for row in page.items if type(build_id := row.payload.get("build_id")) is int})
-            builds = {build.id: NotifiedBuild.from_build(build) for build in await uow.builds.get_many(build_ids)}
+            builds = {
+                build.id: NotifiedBuild(
+                    build.id, build.catalogue_name, build.author_name, build.status, build.details_need_verification
+                )
+                for build in (listed.summary for listed in await uow.builds.get_summaries(build_ids))
+            }
         entries = tuple(
             InboxEntry(
                 row.id,

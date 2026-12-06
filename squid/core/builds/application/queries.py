@@ -262,6 +262,15 @@ class PublicBuildSummary:
         )
 
 
+@dataclass(frozen=True, slots=True)
+class ListedBuild:
+    """A build summary with the private facts that decide who may see it."""
+
+    summary: PublicBuildSummary
+    submission_status: BuildStatus
+    submitter_account_id: int
+
+
 def _public_preview(build: Build) -> PublicBuildPreview | None:
     return PublishedMediaItem.select_preview(
         PublishedMediaItem.linked(build),
@@ -277,6 +286,8 @@ class BuildQueryRepository(Protocol):
     async def get_by_id(self, build_id: int) -> Build | None: ...
 
     async def get_many(self, build_ids: Sequence[int]) -> list[Build]: ...
+
+    async def get_summaries(self, build_ids: Sequence[int]) -> Sequence[ListedBuild]: ...
 
     async def get_public_mentions(self, build_ids: Sequence[int]) -> Sequence[PublicBuildMention]: ...
 
@@ -294,6 +305,17 @@ class BuildQueryRepository(Protocol):
         selector: PageSelector,
         page_size: int,
     ) -> Page[Build]: ...
+
+    async def list_summaries(
+        self,
+        *,
+        statuses: frozenset[BuildStatus],
+        filters: BuildListFilters,
+        submitter_account_id: int | None,
+        sort: BuildListSort,
+        selector: PageSelector,
+        page_size: int,
+    ) -> Page[PublicBuildSummary]: ...
 
     async def count(
         self,
@@ -314,14 +336,14 @@ class SemanticBuildSearch(Protocol):
     async def find_build_id(self, query: str, *, context: ActingContext) -> int | None: ...
 
 
-async def visible_builds(
-    builds: Sequence[Build],
+async def visible_builds[B: Build | ListedBuild](
+    builds: Sequence[B],
     context: ActingContext,
     permissions: PermissionService | None,
     *,
     editing: bool = False,
     uow: PermissionUnitOfWork | None = None,
-) -> Sequence[Build]:
+) -> Sequence[B]:
     """Include private builds for the submitter, permitted staff, and background processors."""
     actor = context.effective
     if isinstance(actor, WorkerActor):
@@ -387,11 +409,11 @@ class BuildQueryService:
             async with self._uow_factory() as uow:
                 return await uow.build_history.publication(build)
 
-    async def submitters(self, builds: Sequence[Build], *, context: ActingContext) -> dict[int, HistoryActor]:
+    async def submitters(self, build_ids: Sequence[int], *, context: ActingContext) -> dict[int, HistoryActor]:
         """Map build IDs to their submitters' public names; the caller must already see the builds."""
         with context.scope():
             async with self._uow_factory() as uow:
-                return await uow.build_history.submitters(builds)
+                return await uow.build_history.submitters(build_ids)
 
     async def public_history(
         self,
@@ -422,6 +444,13 @@ class BuildQueryService:
             async with self._uow_factory() as uow:
                 rows = await uow.builds.get_many(build_ids)
             return list(await visible_builds(rows, context, self._permissions))
+
+    async def get_summaries(self, build_ids: Sequence[int], *, context: ActingContext) -> list[PublicBuildSummary]:
+        """Summarize the builds the caller may see, in requested order, without loading whole builds."""
+        with context.scope():
+            async with self._uow_factory() as uow:
+                rows = await uow.builds.get_summaries(build_ids)
+            return [row.summary for row in await visible_builds(rows, context, self._permissions)]
 
     async def get_public_mentions(
         self, build_ids: Sequence[int], *, context: ActingContext
@@ -455,15 +484,13 @@ class BuildQueryService:
         selector: PageSelector = FIRST_PAGE,
         page_size: int = 20,
     ) -> Page[Build]:
-        """Return a page filtered by the supplied statuses and optional submitter.
+        """Return a page of whole builds filtered by the supplied statuses and optional submitter.
 
         Unpublished listings require review access unless restricted to the caller's own submissions.
+        Use `list_summaries` unless the caller needs the builds themselves.
         """
         with context.scope():
-            actor = context.effective
-            own_submissions = actor.linked_account_id is not None and submitter_account_id == actor.linked_account_id
-            if statuses != {BuildStatus.APPROVED} and not isinstance(actor, WorkerActor) and not own_submissions:
-                await self._permissions.require(actor, BUILD_SUBMISSION_VIEW_PENDING)
+            await self._require_listing(context, statuses, submitter_account_id)
             async with self._uow_factory() as uow:
                 return await uow.builds.list_page(
                     statuses=statuses,
@@ -473,6 +500,38 @@ class BuildQueryService:
                     selector=selector,
                     page_size=page_size,
                 )
+
+    async def list_summaries(
+        self,
+        *,
+        context: ActingContext,
+        statuses: frozenset[BuildStatus],
+        filters: BuildListFilters = EMPTY_BUILD_FILTERS,
+        submitter_account_id: int | None = None,
+        sort: BuildListSort = BuildListSort.ID,
+        selector: PageSelector = FIRST_PAGE,
+        page_size: int = 20,
+    ) -> Page[PublicBuildSummary]:
+        """Return the page `list_page` would, as summaries."""
+        with context.scope():
+            await self._require_listing(context, statuses, submitter_account_id)
+            async with self._uow_factory() as uow:
+                return await uow.builds.list_summaries(
+                    statuses=statuses,
+                    filters=filters,
+                    submitter_account_id=submitter_account_id,
+                    sort=sort,
+                    selector=selector,
+                    page_size=page_size,
+                )
+
+    async def _require_listing(
+        self, context: ActingContext, statuses: frozenset[BuildStatus], submitter_account_id: int | None
+    ) -> None:
+        actor = context.effective
+        own_submissions = actor.linked_account_id is not None and submitter_account_id == actor.linked_account_id
+        if statuses != {BuildStatus.APPROVED} and not isinstance(actor, WorkerActor) and not own_submissions:
+            await self._permissions.require(actor, BUILD_SUBMISSION_VIEW_PENDING)
 
     async def opening_choices(
         self, filters: BuildListFilters = EMPTY_BUILD_FILTERS, *, context: ActingContext
@@ -494,7 +553,7 @@ class BuildQueryService:
 class PublicHistoryReader(Protocol):
     async def publication(self, build: Build) -> BuildPublication: ...
 
-    async def submitters(self, builds: Sequence[Build]) -> dict[int, HistoryActor]: ...
+    async def submitters(self, build_ids: Sequence[int]) -> dict[int, HistoryActor]: ...
 
     async def public_page(
         self, build_id: int, labels: Mapping[str, str], *, selector: PageSelector, page_size: int

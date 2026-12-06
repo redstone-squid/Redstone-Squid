@@ -30,7 +30,6 @@ from squid.api.v1.schemas.search import (
 )
 from squid.core.actors import ActingContext
 from squid.core.builds.application import BuildQueryService, PublicBuildSummary
-from squid.core.builds.domain import BuildStatus
 from squid.core.errors import DataIntegrityError, ValidationError
 from squid.core.exports import ExportFormat
 from squid.core.pagination import InvalidPageCursorError
@@ -282,13 +281,7 @@ async def hydrate_builds(
     hit_ids = [build_hit_id(hit.source_id) for hit in hits if hit.resource_kind == "build"]
     if not hit_ids:
         return {}
-    builds = await build_queries.get_many(hit_ids, context=context)
-    # ORM identity columns may still be None before flush.
-    summaries = {
-        build.id: PublicBuildSummary.from_build(build)
-        for build in builds
-        if build.submission_status is BuildStatus.APPROVED and build.id is not None  # pyright: ignore[reportUnnecessaryComparison]
-    }
+    summaries = {build.id: build for build in await build_queries.get_public_summaries(hit_ids, context=context)}
     missing = [identifier for identifier in hit_ids if identifier not in summaries]
     if missing:
         logger.warning("Search projection referenced missing builds", extra={"build_ids": missing})

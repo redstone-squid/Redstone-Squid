@@ -20,6 +20,7 @@ from sqlalchemy import (
     literal,
     select,
     text,
+    true,
     update,
 )
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -40,6 +41,7 @@ from squid.core.builds.application.queries import (
     CreatorRecord,
     CreatorStats,
     CreatorYear,
+    ListedBuild,
     PublicBuildMention,
     PublicBuildPreview,
     PublicBuildSummary,
@@ -252,17 +254,19 @@ class BuildRepository:
         by_id = {build.id: build for build in await self._loader.load_many(session, rows)}
         return [by_id[build_id] for build_id in build_ids if build_id in by_id]
 
+    async def get_summaries(self, build_ids: Sequence[int]) -> Sequence[ListedBuild]:
+        """Summarize builds of any status in requested order, repeating duplicate IDs and omitting missing rows."""
+        by_id = await self._summaries(build_ids, approved_only=False)
+        return tuple(by_id[build_id] for build_id in build_ids if build_id in by_id)
+
     async def get_public_summaries(self, build_ids: Sequence[int]) -> Sequence[PublicBuildSummary]:
         """Return selected public fields for approved builds in requested order.
 
-        This is deliberately not implemented through ``get_many``: record details do not need
-        submitter identities, source messages, moderation notes, embeddings, or attachment
-        evidence, so those aggregate-only facts never cross this read boundary.
+        Unlike `get_many`, this never loads facts that only the aggregate needs, such as submitter
+        identities, source messages, moderation notes, embeddings, or attachment evidence.
         """
-        by_id = await self._public_display_summaries(build_ids)
-        for build_id, (held, former) in (await build_title_counts(self._session(), tuple(by_id))).items():
-            by_id[build_id] = replace(by_id[build_id], record_summary=BuildRecordSummary(held, former))
-        return tuple(by_id[build_id] for build_id in build_ids if build_id in by_id)
+        by_id = await self._summaries(build_ids, approved_only=True)
+        return tuple(by_id[build_id].summary for build_id in build_ids if build_id in by_id)
 
     async def get_public_links(self, build_id: int) -> Sequence[BuildLink]:
         builds = Build.__table__
@@ -275,10 +279,12 @@ class BuildRepository:
         ).all()
 
     async def get_public_mentions(self, build_ids: Sequence[int]) -> Sequence[PublicBuildMention]:
-        by_id = await self._public_display_summaries(build_ids)
-        return tuple(PublicBuildMention.from_summary(by_id[id]) for id in build_ids if id in by_id)
+        by_id = await self._summaries(build_ids, approved_only=True, record_counts=False)
+        return tuple(PublicBuildMention.from_summary(by_id[id].summary) for id in build_ids if id in by_id)
 
-    async def _public_display_summaries(self, build_ids: Sequence[int]) -> dict[int, PublicBuildSummary]:
+    async def _summaries(
+        self, build_ids: Sequence[int], *, approved_only: bool, record_counts: bool = True
+    ) -> dict[int, ListedBuild]:
         if not build_ids:
             return {}
         # Core tables keep the joins explicit: subtype ORM columns resolve to their own table, so an ORM
@@ -295,6 +301,7 @@ class BuildRepository:
                         builds.c.id.label("id"),
                         builds.c.revision.label("revision"),
                         builds.c.submission_status.label("submission_status"),
+                        builds.c.submitter_account_id.label("submitter_account_id"),
                         builds.c.category.label("category"),
                         builds.c.width.label("width"),
                         builds.c.height.label("height"),
@@ -321,18 +328,21 @@ class BuildRepository:
                     .outerjoin(entrance, entrance.c.build_id == builds.c.id)
                     .outerjoin(door, door.c.build_id == builds.c.id)
                     .outerjoin(extender, extender.c.build_id == builds.c.id)
-                    .where(builds.c.id.in_(build_ids), builds.c.submission_status == BuildStatus.APPROVED)
+                    .where(
+                        builds.c.id.in_(build_ids),
+                        builds.c.submission_status == BuildStatus.APPROVED if approved_only else true(),
+                    )
                 )
             )
             .mappings()
             .all()
         )
-        public_ids = tuple(row["id"] for row in rows)
-        if not public_ids:
+        found_ids = tuple(row["id"] for row in rows)
+        if not found_ids:
             return {}
 
         credits: dict[int, list[Credit]] = defaultdict(list)
-        for credit, _, public_account_id in await session.execute(BuildLoader.credit_rows(public_ids)):
+        for credit, _, public_account_id in await session.execute(BuildLoader.credit_rows(found_ids)):
             credits[credit.build_id].append(credit.to_credit(public_account_id))
 
         versions: dict[int, list[str]] = defaultdict(list)
@@ -345,8 +355,15 @@ class BuildRepository:
                 Version.patch_number,
             )
             .join(Version, Version.id == BuildCompatibleVersion.version_id)
-            .where(BuildCompatibleVersion.build_id.in_(public_ids))
-            .order_by(BuildCompatibleVersion.build_id, BuildCompatibleVersion.version_id)
+            .where(BuildCompatibleVersion.build_id.in_(found_ids))
+            # BuildLoader's order, so summaries match those copied from whole builds.
+            .order_by(
+                BuildCompatibleVersion.build_id,
+                Version.edition,
+                Version.major_version,
+                Version.minor_version,
+                Version.patch_number,
+            )
         ):
             versions[build_id].append(f"{edition} {major}.{minor}.{patch}")
 
@@ -361,7 +378,7 @@ class BuildRepository:
                 BuildLink.medium_url,
             )
             .where(
-                BuildLink.build_id.in_(public_ids),
+                BuildLink.build_id.in_(found_ids),
                 BuildLink.media_type.in_(("render", "image")),
             )
             .order_by(BuildLink.build_id, BuildLink.url)
@@ -388,7 +405,7 @@ class BuildRepository:
             select(TagAssignment)
             .options(*assignment_display_options())
             .join(TagDefinition, TagDefinition.id == TagAssignment.tag_id)
-            .where(TagAssignment.build_id.in_(public_ids))
+            .where(TagAssignment.build_id.in_(found_ids))
             .order_by(
                 TagAssignment.build_id,
                 TagAssignment.display_order.nulls_last(),
@@ -414,19 +431,29 @@ class BuildRepository:
             elif tag_row.semantic_kind == TagSemanticKind.RESTRICTION and tag_row.restriction_type is not None:
                 title_tags[assignment.build_id][tag_row.restriction_type].append(tag_row.display_name)
 
-        previews = await self._loader.retained_previews(session, public_ids)
+        # Only approved builds show retained previews or records.
+        approved = [row["id"] for row in rows if row["submission_status"] == BuildStatus.APPROVED]
+        previews = await self._loader.retained_previews(session, approved)
         catalogue = (await ReleaseSnapshot.load(session)).catalogue
+        records = await build_title_counts(session, approved) if record_counts else {}
         return {
-            row["id"]: _public_summary_from_selected_row(
-                cast(Mapping[str, Any], row),
-                retained_preview=previews.get(row["id"]),
-                credits=credits[row["id"]],
-                versions=versions[row["id"]],
-                catalogue=catalogue,
-                links=links[row["id"]],
-                tags=public_tags[row["id"]],
-                title_tags=title_tags[row["id"]],
-                assignments=assignments[row["id"]],
+            row["id"]: ListedBuild(
+                replace(
+                    _public_summary_from_selected_row(
+                        cast(Mapping[str, Any], row),
+                        retained_preview=previews.get(row["id"]),
+                        credits=credits[row["id"]],
+                        versions=versions[row["id"]],
+                        catalogue=catalogue,
+                        links=links[row["id"]],
+                        tags=public_tags[row["id"]],
+                        title_tags=title_tags[row["id"]],
+                        assignments=assignments[row["id"]],
+                    ),
+                    record_summary=BuildRecordSummary(*records.get(row["id"], (0, 0))),
+                ),
+                BuildStatus(row["submission_status"]),
+                row["submitter_account_id"],
             )
             for row in rows
         }
@@ -471,6 +498,31 @@ class BuildRepository:
             total=await self.count(statuses=statuses, filters=filters, submitter_account_id=submitter_account_id),
         )
         return replace(page, items=tuple(await self._loader.load_many(session, list(page.items))))
+
+    async def list_summaries(
+        self,
+        *,
+        statuses: frozenset[BuildStatus],
+        filters: BuildListFilters = EMPTY_BUILD_FILTERS,
+        submitter_account_id: int | None = None,
+        sort: BuildListSort = BuildListSort.ID,
+        selector: PageSelector = FIRST_PAGE,
+        page_size: int,
+    ) -> Page[PublicBuildSummary]:
+        """Summarize the page `list_page` would load."""
+        listing = filter_build_listing(
+            select(Build.id), statuses=statuses, submitter_account_id=submitter_account_id, filters=filters
+        )
+        page = await _build_order(sort).page(
+            self._session(),
+            listing,
+            selector,
+            page_size=page_size,
+            total=await self.count(statuses=statuses, filters=filters, submitter_account_id=submitter_account_id),
+        )
+        by_id = await self._summaries(page.items, approved_only=False)
+        # A build deleted since the page query is left out.
+        return replace(page, items=tuple(by_id[id].summary for id in page.items if id in by_id))
 
     async def count(
         self,

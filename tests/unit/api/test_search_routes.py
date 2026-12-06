@@ -10,6 +10,7 @@ from squid.api.v1.schemas.search import BuildSearchResult, MetadataSearchResult,
 from squid.api.v1.search import build_hit_id, search, suggest_terms
 from squid.core.actors import ActingContext
 from squid.core.builds.application import BuildQueryService
+from squid.core.builds.application.queries import PublicBuildSummary
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import Build, Door
 from squid.core.errors import DataIntegrityError
@@ -57,9 +58,11 @@ class BuildQueryFake(BuildQueryService):
         self.requested: list[tuple[int, ...]] = []
 
     @override
-    async def get_many(self, build_ids: Sequence[int], *, context: ActingContext) -> list[Build]:
+    async def get_public_summaries(
+        self, build_ids: Sequence[int], *, context: ActingContext
+    ) -> Sequence[PublicBuildSummary]:
         self.requested.append(tuple(build_ids))
-        return self.builds
+        return [PublicBuildSummary.from_build(b) for b in self.builds if b.submission_status is BuildStatus.APPROVED]
 
 
 def indexed_build(build_id: int = 42) -> Build:

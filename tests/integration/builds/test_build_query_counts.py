@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from squid.core.accounts.domain import IdentityProvider
 from squid.core.accounts.models import Account, AccountIdentity, CreatorAlias
+from squid.core.builds.application.queries import PublicBuildSummary
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.credits import Credit, CreditKind, CreditRole, name_credits
 from squid.core.builds.models import OtherBuild
@@ -84,6 +85,23 @@ async def test_list_page_query_count_does_not_grow_with_the_page(
     assert len(page.items) == count
     # One more query counts the page's total.
     assert len(statements) == _EXPECTED_PAGE_QUERIES + 1, "\n".join(statements)
+
+
+async def test_list_summaries_match_whole_builds_for_fewer_queries(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    """A summary page reads what summarizing each whole build would, without the aggregate's loads."""
+    await _seed(migrated_session_factory, 5)
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    statuses = frozenset({BuildStatus.PENDING})
+    builds = await transact(repository, lambda uow: uow.builds.list_page(statuses=statuses, page_size=3))
+
+    with record_queries(migrated_session_factory) as statements:
+        page = await transact(repository, lambda uow: uow.builds.list_summaries(statuses=statuses, page_size=3))
+
+    assert page.items == tuple(PublicBuildSummary.from_build(build) for build in builds.items)
+    assert (page.total, page.next) == (builds.total, builds.next)
+    assert len(statements) < _EXPECTED_PAGE_QUERIES + 1, "\n".join(statements)
 
 
 async def test_get_many_batches_cross_context_loads(

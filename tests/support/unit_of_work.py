@@ -7,8 +7,8 @@ from dataclasses import dataclass, field, fields, is_dataclass
 from types import TracebackType
 from typing import Self, override
 
+from squid.core.builds.application.queries import ListedBuild
 from squid.core.builds.history import BuildEditActor, HistoryOperation
-from squid.core.builds.models import Build
 from squid.core.unit_of_work import EventFact, UnitOfWork, UnitOfWorkFactory
 
 
@@ -41,7 +41,7 @@ class FakeBuildEditing:
     ) -> nullcontext[None]:
         return nullcontext()
 
-    async def get_many(self, build_ids: Sequence[int]) -> Sequence[Build]:
+    async def get_summaries(self, build_ids: Sequence[int]) -> Sequence[ListedBuild]:
         return ()
 
 
