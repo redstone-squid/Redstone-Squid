@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from whenever import Instant
 
 from squid.core.accounts.models import Account
+from squid.core.builds.application.queries import BuildRecordSummary
 from squid.core.events.models import DomainEvent
 from squid.core.notifications.domain import NotificationMessage, SubscriptionKind
 from squid.core.notifications.models import InboxNotification, NotificationProfile, NotificationSubscription
@@ -305,7 +306,9 @@ async def test_build_titles_list_each_title_once_with_its_scopes(
         builds = await build_titles(session, [5, 7, 9])
         counts = await build_title_counts(session, [5, 7, 9])
 
-    assert counts == {build: (len(titles.held), len(titles.former)) for build, titles in builds.items()}
+    assert counts == {
+        build: BuildRecordSummary(len(titles.held), len(titles.former)) for build, titles in builds.items()
+    }
     (held,) = builds[7].held
     assert held.catalogue_name.inline == "Smallest door"
     assert (held.all_time, held.aliases, held.since) == (True, ("up_to_date",), start)

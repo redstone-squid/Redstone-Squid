@@ -30,8 +30,6 @@ from squid.core.media.application.build_media import PublishedMediaItem
 from squid.core.media.domain.models import VIDEO_CONTENT_TYPES
 from squid.core.messages.domain import MessageRef
 from squid.core.messages.models import Message
-from squid.core.records.domain.build_records import BuildRecords
-from squid.core.records.infrastructure.reads import build_titles
 from squid.core.sponsors import PublicSponsor
 from squid.core.tags.domain import TagSemanticKind
 from squid.core.versions.domain import ReleaseCatalogue
@@ -122,11 +120,9 @@ class BuildLoader:
             return []
         values = await self._load_cross_context(session, sql_builds)
         approved = [build.id for build in sql_builds if build.submission_status is BuildStatus.APPROVED]
-        records = await build_titles(session, approved)
         previews = await self.retained_previews(session, approved)
         for build in sql_builds:
             build.retained_preview = previews.get(build.id)
-            build.published_records = records.get(build.id, BuildRecords())
         return [self._populate(sql_build, values) for sql_build in sql_builds]
 
     @staticmethod

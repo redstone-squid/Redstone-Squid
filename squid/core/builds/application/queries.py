@@ -1,7 +1,7 @@
 """Application queries for builds, shared by the bot, the API, and the worker."""
 
-from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from collections.abc import Collection, Mapping, Sequence
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from decimal import Decimal
 from enum import StrEnum
@@ -40,13 +40,6 @@ class CreatorYear:
     count: int
 
 
-@dataclass(frozen=True, slots=True)
-class CreatorRecord:
-    id: int
-    catalogue_name: CatalogueName
-    edition: Edition
-
-
 COLLABORATORS_SHOWN = 6
 """How many collaborators a creator summary lists."""
 
@@ -65,11 +58,11 @@ class CreatorCollaborator:
 
 
 @dataclass(frozen=True, slots=True)
-class CreatorStats:
-    build_count: int
+class CreatorBuilds:
+    """The approved builds in a creator's catalogue listing, by year and collaborator."""
+
+    build_ids: tuple[int, ...]
     builds_by_year: tuple[CreatorYear, ...]
-    records_held: tuple[CreatorRecord, ...]
-    records_ever: int
     collaborators: tuple[CreatorCollaborator, ...]
     """The people sharing the most builds, most first, then by name."""
 
@@ -226,7 +219,6 @@ class PublicBuildSummary:
             id=build.id,
             revision=build.revision,
             catalogue_name=build.catalogue_name,
-            record_summary=BuildRecordSummary(len(build.published_records.held), len(build.published_records.former)),
             author_name=build.display_name,
             status=PublicBuildStatus.from_status(build.submission_status),
             details_need_verification=bool(build.ai_generated),
@@ -318,7 +310,7 @@ def _public_preview(build: Build) -> PublicBuildPreview | None:
 class BuildQueryRepository(Protocol):
     """Build persistence queries required by search workflows."""
 
-    async def creator_stats(self, filters: BuildListFilters) -> CreatorStats: ...
+    async def creator_builds(self, filters: BuildListFilters) -> CreatorBuilds: ...
 
     async def get_by_id(self, build_id: int) -> Build | None: ...
 
@@ -433,12 +425,6 @@ class BuildQueryService:
         rows = await self.get_many((build_id,), context=context)
         return rows[0] if rows else None
 
-    async def creator_stats(self, filters: BuildListFilters, *, context: ActingContext) -> CreatorStats:
-        """Summarize the approved builds in a creator's catalogue listing."""
-        with context.scope():
-            async with self._uow_factory() as uow:
-                return await uow.builds.creator_stats(filters)
-
     async def require_public(self, build_id: int, *, context: ActingContext) -> None:
         """Raise BuildNotFoundError unless the build is approved, as `get_public` would, without loading it."""
         with context.scope():
@@ -507,7 +493,9 @@ class BuildQueryService:
         with context.scope():
             async with self._uow_factory() as uow:
                 rows = await uow.builds.get_summaries(build_ids)
-            return [row.summary for row in await visible_builds(rows, context, self._permissions)]
+                summaries = await self._with_record_counts(uow, [row.summary for row in rows])
+            visible = {row.id for row in await visible_builds(rows, context, self._permissions)}
+            return [summary for summary in summaries if summary.id in visible]
 
     async def get_public_mentions(
         self, build_ids: Sequence[int], *, context: ActingContext
@@ -522,7 +510,7 @@ class BuildQueryService:
         """Return confirmed public summaries in requested order, omitting unavailable IDs."""
         with context.scope():
             async with self._uow_factory() as uow:
-                return await uow.builds.get_public_summaries(build_ids)
+                return await self._with_record_counts(uow, await uow.builds.get_public_summaries(build_ids))
 
     async def get_public_links(self, build_id: int, *, context: ActingContext) -> PublicBuildLinks:
         """Return the links of an approved build; any other build has none."""
@@ -573,7 +561,7 @@ class BuildQueryService:
         with context.scope():
             await self._require_listing(context, statuses, submitter_account_id)
             async with self._uow_factory() as uow:
-                return await uow.builds.list_summaries(
+                page = await uow.builds.list_summaries(
                     statuses=statuses,
                     filters=filters,
                     submitter_account_id=submitter_account_id,
@@ -581,6 +569,7 @@ class BuildQueryService:
                     selector=selector,
                     page_size=page_size,
                 )
+                return replace(page, items=tuple(await self._with_record_counts(uow, page.items)))
 
     async def list_entries(
         self,
@@ -609,6 +598,13 @@ class BuildQueryService:
                     selector=selector,
                     page_size=page_size,
                 )
+
+    @staticmethod
+    async def _with_record_counts(
+        uow: BuildQueryUnitOfWork, summaries: Sequence[PublicBuildSummary]
+    ) -> list[PublicBuildSummary]:
+        counts = await uow.record_queries.build_title_counts([summary.id for summary in summaries])
+        return [replace(summary, record_summary=counts.get(summary.id, BuildRecordSummary())) for summary in summaries]
 
     async def _require_listing(
         self, context: ActingContext, statuses: frozenset[BuildStatus], submitter_account_id: int | None
@@ -645,9 +641,18 @@ class PublicHistoryReader(Protocol):
     ) -> Page[PublicBuildRevision]: ...
 
 
+class BuildTitleCounts(Protocol):
+    async def build_title_counts(self, build_ids: Collection[int]) -> Mapping[int, BuildRecordSummary]:
+        """Count the record titles each approved build holds and formerly held."""
+        ...
+
+
 class BuildQueryUnitOfWork(UnitOfWork, Protocol):
     @property
     def build_history(self) -> PublicHistoryReader: ...
+
+    @property
+    def record_queries(self) -> BuildTitleCounts: ...
 
     @property
     def builds(self) -> BuildQueryRepository: ...

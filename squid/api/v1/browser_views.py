@@ -111,6 +111,7 @@ class BrowserViews:
     async def build(self, build: Build, request: Request) -> BuildDetail:
         """Assemble a build page; the caller must already have checked that the viewer can see `build`."""
         publication = await self.services.build_queries.publication(build, context=self.caller.context())
+        titles = await self.services.public_records.build_titles(build.id, context=self.caller.context())
         attachments = await self.services.schematics.list_public_for_build(build.id, context=self.caller.context())
         primary = next((item for item in attachments if item.is_primary), None)
         summary = (
@@ -124,7 +125,7 @@ class BrowserViews:
             else None
         )
         detail = replace(
-            BuildDetail.from_domain(build),
+            BuildDetail.from_domain(build, titles),
             approved_at=publication.approved_at,
             submitted_by=publication.submitted_by,
             last_edited=publication.last_edited,

@@ -1,13 +1,13 @@
 """Ports used by record application services."""
 
 import uuid
-from collections.abc import Hashable, Mapping, Sequence
+from collections.abc import Collection, Hashable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol
 
 from squid.core.actors import ActingContext
-from squid.core.builds.application.queries import PublicBuildMention, PublicBuildSummary
+from squid.core.builds.application.queries import BuildRecordSummary, PublicBuildMention, PublicBuildSummary
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.pagination import Page, PageSelector
 from squid.core.records.application.candidates import CandidateBuild
@@ -29,6 +29,7 @@ from squid.core.records.application.read_models import (
 )
 from squid.core.records.application.standings import TitleStanding
 from squid.core.records.domain import BuildKind, CandidateGap, FormattedTitle, RecordCriterion
+from squid.core.records.domain.build_records import BuildRecords
 from squid.core.records.domain.categories import CategoryIdentity, ScopedCategory
 from squid.core.records.domain.frontier import FrontierResolution
 from squid.core.records.domain.models import RecomputeTarget
@@ -188,6 +189,14 @@ class RecordQueryRepository(Protocol):
 
     async def refresh_pending(self, kind: BuildKind) -> bool:
         """Whether the kind has queued work that could still change its records."""
+        ...
+
+    async def build_titles(self, build_ids: Collection[int]) -> Mapping[int, BuildRecords]:
+        """Return the titles each approved build holds, ties or held; builds with none are left out."""
+        ...
+
+    async def build_title_counts(self, build_ids: Collection[int]) -> Mapping[int, BuildRecordSummary]:
+        """Count the titles each build holds and formerly held, as `build_titles` groups them."""
         ...
 
     async def list_published_records(

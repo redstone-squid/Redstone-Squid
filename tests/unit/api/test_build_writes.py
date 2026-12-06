@@ -22,7 +22,7 @@ from squid.core.errors import AuthorizationError
 from squid.runtime import ApiServices
 from tests.support.build_edit_runner import BuildEditRecorder
 from tests.support.litestar import make_request
-from tests.unit.api.fakes import credential_nodes
+from tests.unit.api.fakes import MockPublicRecords, credential_nodes
 
 ACCOUNT = Caller(
     kind="account",
@@ -63,7 +63,7 @@ class BuildRecorder(BuildService):
         return self.runner.build
 
     def services(self) -> ApiServices:
-        return cast(ApiServices, SimpleNamespace(builds=self, edits=self.runner))
+        return cast(ApiServices, SimpleNamespace(builds=self, edits=self.runner, public_records=MockPublicRecords()))
 
 
 async def test_build_form_revision_guards_the_next_edit() -> None:

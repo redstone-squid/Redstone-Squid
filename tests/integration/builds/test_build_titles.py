@@ -1,0 +1,70 @@
+"""Build screens pair builds with the record titles records publishes for them."""
+
+from functools import partial
+
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from squid.core.accounts.models import Account
+from squid.core.actors import ActingContext, AnonymousActor
+from squid.core.builds.application.queries import BuildQueryService, BuildRecordSummary
+from squid.core.builds.domain import BuildListFilters, BuildStatus
+from squid.core.builds.models import Door
+from squid.core.catalogue.application import CatalogueStatsService
+from squid.core.permissions.application import PermissionService
+from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
+from squid.core.records.application import PublicRecordQueryService, RecordComputationService
+from squid.core.records.domain import BuildKind
+from squid.core.records.domain.build_records import BuildRecords
+from tests.support.build_edits import build_edit_session
+
+
+class NoSemanticSearch:
+    async def find_build_id(self, query: str, *, context: ActingContext) -> int | None:
+        return None
+
+
+async def test_summaries_details_and_creator_stats_show_titles_of_approved_builds(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    sessions = migrated_session_factory
+    async with build_edit_session(sessions) as session:
+        account = Account()
+        session.add(account)
+        await session.flush()
+        door = Door(
+            submitter_account_id=account.id,
+            submission_status=BuildStatus.APPROVED,
+            orientation="Door",
+            door_width=2,
+            door_height=2,
+            width=4,
+            height=4,
+            depth=4,
+            normal_opening_time=10,
+        )
+        session.add(door)
+        await session.flush()
+        door_id = door.id
+    factory = partial(SqlAlchemyUnitOfWork, sessions)
+    context = ActingContext.direct(AnonymousActor())
+    await RecordComputationService(uow_factory=factory).rebuild(kinds=(BuildKind.DOOR,), context=context)
+    builds = BuildQueryService(NoSemanticSearch(), PermissionService(uow_factory=factory), uow_factory=factory)
+    records = PublicRecordQueryService(builds, uow_factory=factory)
+    statistics = CatalogueStatsService(uow_factory=factory)
+
+    titles = await records.build_titles(door_id, context=context)
+    assert titles.held
+    (summary,) = await builds.get_public_summaries((door_id,), context=context)
+    assert summary.record_summary == BuildRecordSummary(len(titles.held), 0)
+    page = await builds.list_summaries(statuses=frozenset({BuildStatus.APPROVED}), context=context)
+    assert [item.record_summary for item in page.items] == [summary.record_summary]
+    stats = await statistics.creator_stats(BuildListFilters(), context=context)
+    assert stats.build_count == 1
+    assert {record.id for record in stats.records_held} == {title.record_id for title in titles.held}
+
+    # Withdrawing a build keeps its published outcomes but hides its titles.
+    async with build_edit_session(sessions) as session:
+        withdrawn = await session.get(Door, door_id)
+        assert withdrawn is not None
+        withdrawn.submission_status = BuildStatus.REJECTED
+    assert await records.build_titles(door_id, context=context) == BuildRecords()

@@ -89,6 +89,7 @@ from squid.core.records.application.read_models import (
     RecordListSort,
 )
 from squid.core.records.domain import BuildKind
+from squid.core.records.domain.build_records import BuildRecords
 from squid.core.reports.application import CatalogueReports
 from squid.core.schematics.application import SchematicService
 from squid.core.schematics.application.attachments import AttachmentListSort, PublicSchematicDownload, StoredSchematic
@@ -602,6 +603,10 @@ class MockCatalogueStats(CatalogueStatsService):
 class MockPublicRecords(PublicRecordQueryService):
     def __init__(self) -> None:
         """Publish no records."""
+
+    @override
+    async def build_titles(self, build_id: int, *, context: ActingContext) -> BuildRecords:
+        return BuildRecords()
 
     @override
     async def get(

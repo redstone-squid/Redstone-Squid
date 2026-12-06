@@ -1,6 +1,6 @@
 """Public build representations."""
 
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, fields, replace
 from datetime import datetime
 from enum import StrEnum
 from typing import Annotated, Literal, Self, cast
@@ -14,7 +14,7 @@ from pydantic import AnyHttpUrl, BaseModel, ConfigDict, Field
 from squid.api.v1.schemas.schematics import SchematicSummary
 from squid.core.auth.application.viewer import ViewerBallot
 from squid.core.builds.application.edit_schema import BuildChanges as BuildChanges
-from squid.core.builds.application.queries import PublicBuildDimensions, PublicBuildSummary
+from squid.core.builds.application.queries import BuildRecordSummary, PublicBuildDimensions, PublicBuildSummary
 from squid.core.builds.domain import BuildStatus, DoorOpeningFilter
 from squid.core.builds.domain.compatibility import CompatibilityRun
 from squid.core.builds.domain.edit_policy import BuildEditMode
@@ -22,7 +22,7 @@ from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.history import BuildLastEdit, HistoryActor
 from squid.core.builds.models import Build, Door, Entrance, Extender
 from squid.core.media.application.build_media import PublishedMediaItem
-from squid.core.records.domain.build_records import BuildTitle
+from squid.core.records.domain.build_records import BuildRecords, BuildTitle
 
 
 class BuildStatusFilter(StrEnum):
@@ -290,17 +290,20 @@ class BuildDetail(PublicBuildSummary):
     compatibility_evidence: tuple[CompatibilityRun, ...] = ()
 
     @classmethod
-    def from_domain(cls, build: Build, /) -> Self:
+    def from_domain(cls, build: Build, titles: BuildRecords, /) -> Self:
         """Render public detail without raw extra_info or account identifiers."""
-        summary = PublicBuildSummary.from_build(build)
+        summary = replace(
+            PublicBuildSummary.from_build(build),
+            record_summary=BuildRecordSummary(len(titles.held), len(titles.former)),
+        )
         return cls(
             **{field.name: getattr(summary, field.name) for field in fields(summary)},
             details=_details(build),
             compatibility_evidence=CompatibilityRun.group(build.compatibility_evidence, build.release_catalogue),
             submitted_at=summary.created_at,
-            records_held=build.published_records.held,
-            records_former=build.published_records.former,
-            records_tied=build.published_records.tied,
+            records_held=titles.held,
+            records_former=titles.former,
+            records_tied=titles.tied,
             restrictions={name: list(values or ()) for name, values in build.restrictions.items()},
             description=build.description,
             media=[BuildMedia.from_item(item) for item in PublishedMediaItem.linked(build)],

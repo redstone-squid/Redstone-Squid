@@ -37,10 +37,8 @@ from squid.core.builds.application.queries import (
     COLLABORATORS_SHOWN,
     BuildAccess,
     BuildListSort,
-    BuildRecordSummary,
+    CreatorBuilds,
     CreatorCollaborator,
-    CreatorRecord,
-    CreatorStats,
     CreatorYear,
     ListedBuild,
     PublicBuildMention,
@@ -88,7 +86,6 @@ from squid.core.messages.domain import MessageSnapshot, snowflake_timestamp_ms
 from squid.core.messages.models import Message
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector
 from squid.core.persistence.paging import KeysetOrder
-from squid.core.records.infrastructure.reads import build_title_counts, build_titles
 from squid.core.search.models import SearchDocument
 from squid.core.settings.infrastructure.repository import ensure_server_settings
 from squid.core.submissions.models.reviews import BuildSubmission
@@ -284,12 +281,10 @@ class BuildRepository:
         ).all()
 
     async def get_public_mentions(self, build_ids: Sequence[int]) -> Sequence[PublicBuildMention]:
-        by_id = await self._summaries(build_ids, approved_only=True, record_counts=False)
+        by_id = await self._summaries(build_ids, approved_only=True)
         return tuple(PublicBuildMention.from_summary(by_id[id].summary) for id in build_ids if id in by_id)
 
-    async def _summaries(
-        self, build_ids: Sequence[int], *, approved_only: bool, record_counts: bool = True
-    ) -> dict[int, ListedBuild]:
+    async def _summaries(self, build_ids: Sequence[int], *, approved_only: bool) -> dict[int, ListedBuild]:
         if not build_ids:
             return {}
         # Core tables keep the joins explicit: subtype ORM columns resolve to their own table, so an ORM
@@ -444,26 +439,22 @@ class BuildRepository:
             elif tag_row.semantic_kind == TagSemanticKind.RESTRICTION and tag_row.restriction_type is not None:
                 title_tags[assignment.build_id][tag_row.restriction_type].append(tag_row.display_name)
 
-        # Only approved builds show retained previews or records.
+        # Only approved builds show retained previews.
         approved = [row["id"] for row in rows if row["submission_status"] == BuildStatus.APPROVED]
         previews = await self._loader.retained_previews(session, approved)
         catalogue = (await ReleaseSnapshot.load(session)).catalogue
-        records = await build_title_counts(session, approved) if record_counts else {}
         return {
             row["id"]: ListedBuild(
-                replace(
-                    _public_summary_from_selected_row(
-                        cast(Mapping[str, Any], row),
-                        retained_preview=previews.get(row["id"]),
-                        credits=credits[row["id"]],
-                        versions=versions[row["id"]],
-                        catalogue=catalogue,
-                        links=links[row["id"]],
-                        tags=public_tags[row["id"]],
-                        title_tags=title_tags[row["id"]],
-                        assignments=assignments[row["id"]],
-                    ),
-                    record_summary=BuildRecordSummary(*records.get(row["id"], (0, 0))),
+                _public_summary_from_selected_row(
+                    cast(Mapping[str, Any], row),
+                    retained_preview=previews.get(row["id"]),
+                    credits=credits[row["id"]],
+                    versions=versions[row["id"]],
+                    catalogue=catalogue,
+                    links=links[row["id"]],
+                    tags=public_tags[row["id"]],
+                    title_tags=title_tags[row["id"]],
+                    assignments=assignments[row["id"]],
                 ),
                 BuildStatus(row["submission_status"]),
                 row["submitter_account_id"],
@@ -598,7 +589,7 @@ class BuildRepository:
         )
         return await count_opening_choices(self._session(), rows.subquery())
 
-    async def creator_stats(self, filters: BuildListFilters) -> CreatorStats:
+    async def creator_builds(self, filters: BuildListFilters) -> CreatorBuilds:
         session = self._session()
         query = filter_build_listing(
             select(Build.id),
@@ -613,17 +604,9 @@ class BuildRepository:
             ids.append(build_id)
             if year is not None:
                 years[int(year)] += 1
-        held = {}
-        ever = set()
-        for records in (await build_titles(session, ids)).values():
-            for record in records.held:
-                held[record.record_id] = CreatorRecord(record.record_id, record.catalogue_name, record.edition)
-            ever.update(record.record_id for record in records.former)
-        return CreatorStats(
-            len(ids),
+        return CreatorBuilds(
+            tuple(ids),
             tuple(CreatorYear(year, count) for year, count in sorted(years.items())),
-            tuple(sorted(held.values(), key=lambda record: (record.catalogue_name.inline, record.id))),
-            len(ever | held.keys()),
             await self._collaborators(session, ids, filters),
         )
 

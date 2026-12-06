@@ -492,15 +492,15 @@ async def test_approval_and_claims_attribute_only_selected_credits(
     name_filter = BuildListFilters(creator_name_ids=(claimed.credits[0].name_id,))
     account_filter = BuildListFilters(public_account_ids=(claimed.credits[0].account_id,))
     async with factory() as uow:
-        stats = await uow.builds.creator_stats(name_filter)
-        assert stats.build_count == 2
+        stats = await uow.builds.creator_builds(name_filter)
+        assert len(stats.build_ids) == 2
         assert sum(year.count for year in stats.builds_by_year) == 2
-        assert (await uow.builds.creator_stats(account_filter)).build_count == 1
+        assert len((await uow.builds.creator_builds(account_filter)).build_ids) == 1
         await uow.accounts.upsert_profile(account_id, ProfileUpdate(hidden=True).validated())
         await uow.commit()
     async with factory() as uow:
-        assert (await uow.builds.creator_stats(account_filter)).build_count == 0
-        assert (await uow.builds.creator_stats(name_filter)).build_count == 2
+        assert not (await uow.builds.creator_builds(account_filter)).build_ids
+        assert len((await uow.builds.creator_builds(name_filter)).build_ids) == 2
         assert list(await uow.suggestions.creators("Shared", limit=5)) == ["Shared"]
         assert not await uow.suggestions.creator_profiles("Shared", limit=5)
         hidden = await uow.builds.get_by_id(first.id)
@@ -527,10 +527,10 @@ async def test_creator_stats_rank_collaborators_by_shared_builds(
         await transact(factory, lambda uow, build=build: uow.builds.approve(build), commit=True)
 
     async with factory() as uow:
-        by_account = await uow.builds.creator_stats(BuildListFilters(public_account_ids=(public_id,)))
+        by_account = await uow.builds.creator_builds(BuildListFilters(public_account_ids=(public_id,)))
         lead_alias = await uow.accounts.get_alias_by_name("Lead")
         assert lead_alias is not None
-        by_name = await uow.builds.creator_stats(BuildListFilters(creator_name_ids=(lead_alias.id,)))
+        by_name = await uow.builds.creator_builds(BuildListFilters(creator_name_ids=(lead_alias.id,)))
     # "partner" folds into Partner's alias, so the third build counts once for them.
     expected = (
         CreatorCollaborator("Partner", None, 3),

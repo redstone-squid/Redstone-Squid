@@ -1,7 +1,7 @@
 """Public tags, versions, creator profiles, schematic previews, and voting-session reads."""
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from hashlib import sha256
 from pathlib import Path
@@ -30,15 +30,17 @@ from squid.core.accounts.models import CreatorAlias
 from squid.core.actors import ActingContext
 from squid.core.artifacts.infrastructure import LocalArtifactStore
 from squid.core.builds.application import BuildQueryService
-from squid.core.builds.application.queries import CreatorStats, PublicBuildMention
+from squid.core.builds.application.queries import CreatorBuilds, PublicBuildMention
 from squid.core.builds.domain import BuildListFilters, BuildStatus
 from squid.core.builds.domain.credits import CreditRole
 from squid.core.builds.history import BuildPublication
 from squid.core.builds.models import Build, Door
+from squid.core.catalogue.application import CatalogueStatsService, CreatorStats
 from squid.core.catalogue.domain.titles import CatalogueName, FormalHeading
 from squid.core.media.application.build_media import PublishedBuildMedia
 from squid.core.media.domain.jobs import MediaArtifactRole
 from squid.core.media.models import MediaArtifactRecord
+from squid.core.records.application import PublicRecordQueryService
 from squid.core.schematics.application import RenderedSchematic, RenderRequest, RenderSkipReason, SchematicService
 from squid.core.schematics.bootstrap import create_schematic_service
 from squid.core.schematics.errors import SchematicNotFoundError, SchematicRenderRefusedError
@@ -63,7 +65,7 @@ from squid.core.voting.domain import (
 from squid.runtime import ApiServices
 from tests.support.public_builds import BuildQueryFake
 from tests.support.voting import build_snapshot, poll_snapshot
-from tests.unit.api.fakes import MockDatabaseManager, MockSchematics
+from tests.unit.api.fakes import MockDatabaseManager, MockPublicRecords, MockSchematics
 
 CREATOR_PUBLIC_ID = UUID("22222222-2222-2222-2222-222222222222")
 RENDER_RECIPE_HASH = "b" * 64
@@ -144,13 +146,18 @@ class CreditedNameAccountsFake(AccountFake):
         )
 
 
-class CreditedNameBuildsFake(BuildQueryService):
+class CreditedNameStatsFake(CatalogueStatsService):
     def __init__(self) -> None:
         pass
 
     @override
     async def creator_stats(self, filters: BuildListFilters, *, context: ActingContext) -> CreatorStats:
-        return CreatorStats(1, (), (), 0, ())
+        return CreatorStats.of(CreatorBuilds((1,), (), ()), ())
+
+
+class CreditedNameBuildsFake(BuildQueryService):
+    def __init__(self) -> None:
+        pass
 
     @override
     async def get_public_mentions(
@@ -268,6 +275,8 @@ class VoteFake(VoteService):
 
 @dataclass(frozen=True, slots=True)
 class PartialReadServices:
+    public_records: PublicRecordQueryService = field(default_factory=MockPublicRecords)
+    catalogue_stats: CatalogueStatsService | None = None
     tags: TagService | None = None
     versions: VersionService | None = None
     accounts: AccountService | None = None
@@ -284,6 +293,7 @@ def _override(
     versions: VersionService | None = None,
     accounts: AccountService | None = None,
     build_queries: BuildQueryService | None = None,
+    catalogue_stats: CatalogueStatsService | None = None,
     schematics: SchematicService | None = None,
     votes: VoteService | None = None,
     published_build_media: PublishedBuildMedia | None = None,
@@ -300,6 +310,7 @@ def _override(
             versions=versions,
             accounts=accounts,
             build_queries=build_queries,
+            catalogue_stats=catalogue_stats,
             schematics=schematics,
             votes=votes,
             published_build_media=published_build_media,
@@ -476,7 +487,12 @@ def test_credited_name_offers_only_public_unlinked_credits(
     app_factory: tuple[Litestar, MockDatabaseManager],
 ) -> None:
     app, _database = app_factory
-    _override(app, accounts=CreditedNameAccountsFake(), build_queries=CreditedNameBuildsFake())
+    _override(
+        app,
+        accounts=CreditedNameAccountsFake(),
+        build_queries=CreditedNameBuildsFake(),
+        catalogue_stats=CreditedNameStatsFake(),
+    )
 
     with TestClient(app) as client:
         response = client.get("/v1/creator-aliases/summary", params={"name": "builder"})

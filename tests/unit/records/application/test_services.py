@@ -1,4 +1,4 @@
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import replace
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -11,6 +11,7 @@ import pytest
 
 from squid.core.actors import ActingContext, AnonymousActor, UserActor
 from squid.core.builds.application.queries import (
+    BuildRecordSummary,
     PublicBuildDimensions,
     PublicBuildMention,
     PublicBuildStatus,
@@ -77,6 +78,7 @@ from squid.core.records.domain import (
     RecordVersionShortcut,
     TimingVariant,
 )
+from squid.core.records.domain.build_records import BuildRecords
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape, ScopedCategory
 from squid.core.records.domain.models import RecomputeTarget, RecordTagRole
 from squid.core.records.domain.regions.openings import DoorRegionResult, DoorWinningRegion
@@ -223,6 +225,12 @@ class FakeRuns:
                 for scope in filters.version_scopes
             )
         ]
+
+    async def build_titles(self, build_ids: Collection[int]) -> dict[int, BuildRecords]:
+        return {}
+
+    async def build_title_counts(self, build_ids: Collection[int]) -> dict[int, BuildRecordSummary]:
+        return {}
 
     async def list_published_records(
         self,

@@ -36,6 +36,7 @@ from squid.core.records.domain import (
     RecordCriterion,
     RecordVersionShortcut,
 )
+from squid.core.records.domain.build_records import BuildRecords
 from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.regions.openings import DoorWinningRegion
 from squid.core.unit_of_work import UnitOfWorkFactory
@@ -55,6 +56,12 @@ class PublicRecordQueryService:
         self._choices: OrderedDict[tuple[RecordListFilters, Hashable], tuple[float, RecordCategoryChoices]] = (
             OrderedDict()
         )
+
+    async def build_titles(self, build_id: int, *, context: ActingContext) -> BuildRecords:
+        """Return the titles a build holds, ties or held; a build that is not approved has none."""
+        async with self._uow_factory() as uow:
+            titles = await uow.record_queries.build_titles((build_id,))
+        return titles.get(build_id, BuildRecords())
 
     async def releases(self, *, context: ActingContext) -> tuple[RecordEditionReleases, ...]:
         async with self._uow_factory() as uow:

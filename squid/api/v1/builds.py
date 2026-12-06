@@ -124,11 +124,12 @@ async def edit_build(
     build = await services.builds.get(build_id, context=context)
     if build is None:
         raise BuildNotFoundError(build_id)
+    detail = BuildDetail.from_domain(build, await services.public_records.build_titles(build_id, context=context))
     headers = {"ETag": build_etag(build)}
     if result.outcome.review_vote_id is not None:
         headers["Build-Edit-Vote"] = str(result.outcome.review_vote_id)
-        return Response(BuildDetail.from_domain(build), status_code=202, headers=headers)
-    return Response(BuildDetail.from_domain(build), headers=headers)
+        return Response(detail, status_code=202, headers=headers)
+    return Response(detail, headers=headers)
 
 
 async def build_listing(

@@ -19,6 +19,7 @@ from squid.core.records.application import PublicRecordQueryService
 from squid.core.records.application.read_models import PublicRecordDetail
 from squid.core.records.application.standings import StandingHolder, StandingOutcome, TitleStanding
 from squid.core.records.domain import RecordCriterion
+from squid.core.records.domain.build_records import BuildRecords
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.sponsors import PublicSponsor
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
@@ -184,7 +185,8 @@ def test_build_detail_inherits_card_fields_without_duplicate_constructor_values(
             42,
             render_urls=["https://media.example/render.png"],
             description="A compact door.",
-        )
+        ),
+        BuildRecords(),
     )
 
     assert detail.preview is not None
@@ -205,7 +207,8 @@ def test_build_detail_exposes_only_the_immutable_public_sponsor_projection() -> 
                 description="A public profile",
                 website_url="https://example.test/server",
             ),
-        )
+        ),
+        BuildRecords(),
     )
 
     assert detail.sponsor is not None
@@ -249,13 +252,15 @@ def test_build_detail_links_the_first_source_message_posted_in_a_server() -> Non
         source_messages=(MessageRef(1, channel_id=10), MessageRef(2, channel_id=20, guild_id=200)),
     )
 
-    assert BuildDetail.from_domain(build).original_message_url == "https://discord.com/channels/200/20/2"
-    assert BuildDetail.from_domain(catalogue_build(43)).original_message_url is None
+    assert (
+        BuildDetail.from_domain(build, BuildRecords()).original_message_url == "https://discord.com/channels/200/20/2"
+    )
+    assert BuildDetail.from_domain(catalogue_build(43), BuildRecords()).original_message_url is None
 
 
 def test_detail_details_are_keyed_by_the_build_category() -> None:
     """Category-specific facts arrive under a member matching the category."""
-    door = BuildDetail.from_domain(catalogue_build(1))
+    door = BuildDetail.from_domain(catalogue_build(1), BuildRecords())
     assert isinstance(door.details, DoorDetails)
     assert door.details.category == "Door"
     assert door.details.door_dimensions.width == 2
@@ -269,12 +274,15 @@ def test_detail_details_are_keyed_by_the_build_category() -> None:
             submission_status=BuildStatus.APPROVED,
             orientation="Upward",
             extension_length=6,
-        )
+        ),
+        BuildRecords(),
     )
     assert isinstance(extender.details, ExtenderDetails)
     assert extender.details.category == "Extender"
     assert extender.details.extension_length == 6
 
-    utility = BuildDetail.from_domain(Utility(id=3, submitter_account_id=1, submission_status=BuildStatus.APPROVED))
+    utility = BuildDetail.from_domain(
+        Utility(id=3, submitter_account_id=1, submission_status=BuildStatus.APPROVED), BuildRecords()
+    )
     assert isinstance(utility.details, GeneralDetails)
     assert utility.details.category == "Utility"

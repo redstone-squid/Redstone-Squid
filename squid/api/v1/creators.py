@@ -9,7 +9,15 @@ from litestar.di import NamedDependency, Provide
 from litestar.params import FromPath, FromQuery, JSONBody, QueryParameter, SkipValidation
 
 from squid.api.contract import ANONYMOUS, DEVICE, WEB, WEB_WRITE, contract, transport_only
-from squid.api.dependencies import Accounts, BuildQueries, CurrentCaller, get_accounts, get_build_queries
+from squid.api.dependencies import (
+    Accounts,
+    BuildQueries,
+    CatalogueStatistics,
+    CurrentCaller,
+    get_accounts,
+    get_build_queries,
+    get_catalogue_stats,
+)
 from squid.api.errors import responses
 from squid.api.idempotency import reserve_idempotent_request
 from squid.api.pagination import CursorParam, OffsetParam, Page, PageSizeParam, resolve_selector
@@ -21,9 +29,9 @@ from squid.api.v1.schemas.creators import (
     CreditClaimReview,
 )
 from squid.core.accounts.errors import CreatorAliasNotFoundError
-from squid.core.builds.application.queries import CreatorStats
 from squid.core.builds.domain import BuildListFilters
 from squid.core.builds.domain.credits import CreditRole
+from squid.core.catalogue.application import CreatorStats
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.pagination import ChronologicalSort
 from squid.core.permissions.domain.catalogue import (
@@ -122,6 +130,7 @@ async def creator_name_summary(
     name: Annotated[str, QueryParameter(min_length=1, max_length=255)],
     accounts: Accounts,
     build_queries: BuildQueries,
+    statistics: CatalogueStatistics,
     caller: CurrentCaller,
 ) -> CreditedNameSummary:
     """Summarize the approved builds crediting this name, who owns those credits, and what the caller has claimed."""
@@ -129,7 +138,7 @@ async def creator_name_summary(
     if alias is None:
         raise CreatorAliasNotFoundError(name)
     context = caller.context()
-    stats = await build_queries.creator_stats(BuildListFilters(creator_name_ids=(alias.id,)), context=context)
+    stats = await statistics.creator_stats(BuildListFilters(creator_name_ids=(alias.id,)), context=context)
     ownership = await accounts.credit_ownership(alias.id, context=context)
     builds = {
         mention.build_id: CreditedBuild(mention.build_id, mention.catalogue_name)
@@ -267,6 +276,7 @@ router = Router(
     dependencies={
         "accounts": Provide(get_accounts, sync_to_thread=False),
         "build_queries": Provide(get_build_queries, sync_to_thread=False),
+        "statistics": Provide(get_catalogue_stats, sync_to_thread=False),
     },
     path="/creator-aliases",
     tags=["creators"],

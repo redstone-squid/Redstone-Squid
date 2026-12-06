@@ -505,6 +505,15 @@ def test_core_features_are_independent_of_process_entry_points() -> None:
     )
 
 
+def test_builds_do_not_depend_on_records() -> None:
+    (
+        archrule("records compute from builds, so builds never read records")
+        .match("squid.core.builds*")
+        .should_not_import("squid.core.records*")
+        .check("squid", only_direct_imports=True)
+    )
+
+
 def test_exception_model_imports_no_transport() -> None:
     (
         archrule("application exceptions stay independent from transport adapters")

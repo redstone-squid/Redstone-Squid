@@ -1,7 +1,7 @@
 """Public queries over published record standings."""
 
 from collections import defaultdict
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import replace
 from datetime import datetime
 from typing import Any, cast, get_args
@@ -30,16 +30,18 @@ from sqlalchemy.sql.selectable import ScalarSelect
 from whenever import Instant
 
 from squid.core.accounts.models import CreatorAlias
+from squid.core.builds.application.queries import BuildRecordSummary
 from squid.core.builds.domain import (
     ANY_DOOR_OPENING,
     DOOR_ORIENTATION_NAMES,
     FLIPPABLE_ORIENTATIONS,
+    BuildStatus,
     DoorOpeningFilter,
     RestrictionTypeLiteral,
 )
 from squid.core.builds.domain.opening_filter import suggested_openings
 from squid.core.builds.infrastructure.listing import door_opening_conditions
-from squid.core.builds.models import BuildCredit
+from squid.core.builds.models import Build, BuildCredit
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector, offset_page
 from squid.core.persistence.paging import KeysetOrder
 from squid.core.records.application.metrics import holder_metrics
@@ -60,8 +62,10 @@ from squid.core.records.application.read_models import (
 )
 from squid.core.records.application.standings import RecordStatus, StandingOutcome, TitleStanding
 from squid.core.records.domain import BuildKind, RecordCriterion, RecordVersionShortcut
+from squid.core.records.domain.build_records import BuildRecords
 from squid.core.records.domain.categories import DoorShape
 from squid.core.records.domain.models import RELEASE_KEY, RecordRelease
+from squid.core.records.infrastructure import reads
 from squid.core.records.infrastructure.reads import (
     current_rows,
     describe_standings,
@@ -148,6 +152,19 @@ class PostgresRecordQueries:
 
     async def refresh_pending(self, kind: BuildKind) -> bool:
         return bool(await self._session().scalar(select(exists().where(RecordRecomputeQueueItem.build_kind == kind))))
+
+    async def build_titles(self, build_ids: Collection[int]) -> dict[int, BuildRecords]:
+        return await reads.build_titles(self._session(), await self._approved(build_ids))
+
+    async def build_title_counts(self, build_ids: Collection[int]) -> dict[int, BuildRecordSummary]:
+        return await reads.build_title_counts(self._session(), await self._approved(build_ids))
+
+    async def _approved(self, build_ids: Collection[int]) -> list[int]:
+        # A build withdrawn after holding a title keeps its outcomes but shows no titles.
+        if not build_ids:
+            return []
+        approved = select(Build.id).where(Build.id.in_(build_ids), Build.submission_status == BuildStatus.APPROVED)
+        return list(await self._session().scalars(approved))
 
     async def list_published_records(
         self,

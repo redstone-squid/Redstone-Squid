@@ -27,7 +27,14 @@ from squid.api.contract import (
     contract,
     transport_only,
 )
-from squid.api.dependencies import Accounts, BuildQueries, CurrentCaller, Services, get_accounts, get_build_queries
+from squid.api.dependencies import (
+    Accounts,
+    CatalogueStatistics,
+    CurrentCaller,
+    Services,
+    get_accounts,
+    get_catalogue_stats,
+)
 from squid.api.errors import responses
 from squid.api.exports import FormatParam, export_contract, export_response
 from squid.api.idempotency import edit_operation_id, reserve_edit_request, reserve_idempotent_request
@@ -67,8 +74,8 @@ from squid.core.accounts.domain import (
     PublicCreatorProfile,
 )
 from squid.core.accounts.errors import AccountIdentityNotFoundError, AccountNotFoundError
-from squid.core.builds.application.queries import CreatorStats
 from squid.core.builds.domain import BuildListFilters
+from squid.core.catalogue.application import CreatorStats
 from squid.core.edits.domain import EditCommand, EditValues, Revision
 from squid.core.errors import AuthenticationError
 from squid.core.exports import ExportFormat
@@ -748,16 +755,14 @@ async def clear_profile(
     responses=responses(404, 503),
     security=[ANONYMOUS],
     opt=contract(cli=transport_only()),
-    dependencies={"build_queries": Provide(get_build_queries, sync_to_thread=False)},
+    dependencies={"statistics": Provide(get_catalogue_stats, sync_to_thread=False)},
 )
 async def account_creator_stats(
-    account_id: FromPath[UUID], accounts: Accounts, build_queries: BuildQueries, caller: CurrentCaller
+    account_id: FromPath[UUID], accounts: Accounts, statistics: CatalogueStatistics, caller: CurrentCaller
 ) -> CreatorStats:
     """Summarize the builds publicly attributed to an account, following merge redirects."""
     await accounts.resolve_public_id(account_id, context=caller.context())
-    return await build_queries.creator_stats(
-        BuildListFilters(public_account_ids=(account_id,)), context=caller.context()
-    )
+    return await statistics.creator_stats(BuildListFilters(public_account_ids=(account_id,)), context=caller.context())
 
 
 @get(

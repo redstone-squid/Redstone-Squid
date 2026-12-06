@@ -30,6 +30,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased, selectinload
 from whenever import Instant
 
+from squid.core.builds.application.queries import BuildRecordSummary
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.errors import DataIntegrityError
 from squid.core.records.application.metrics import RecordMetric, holder_metrics
@@ -67,8 +68,6 @@ __all__ = [
     "TimelineCurrent",
     "TimelineOutcomeBuild",
     "TimelineTitle",
-    "build_title_counts",
-    "build_titles",
     "current_rows",
     "describe_standings",
     "in_scope",
@@ -444,7 +443,7 @@ async def _standings(session: AsyncSession, build_ids: Collection[int]) -> dict[
     return held
 
 
-async def build_title_counts(session: AsyncSession, build_ids: Collection[int]) -> dict[int, tuple[int, int]]:
+async def build_title_counts(session: AsyncSession, build_ids: Collection[int]) -> dict[int, BuildRecordSummary]:
     """Count the titles each build holds and formerly held, grouped as `build_titles` groups them."""
     if not build_ids:
         return {}
@@ -456,15 +455,15 @@ async def build_title_counts(session: AsyncSession, build_ids: Collection[int]) 
             .distinct()
         )
     )
-    counts: dict[int, tuple[int, int]] = {}
+    counts: dict[int, BuildRecordSummary] = {}
     for (build_id, title_id, tied), standing in held.items():
         if tied or title_id not in named:
             continue
-        current, former = counts.get(build_id, (0, 0))
+        summary = counts.get(build_id, BuildRecordSummary())
         if standing.all_time or standing.releases:
-            counts[build_id] = current + 1, former
+            counts[build_id] = replace(summary, held_count=summary.held_count + 1)
         else:
-            counts[build_id] = current, former + 1
+            counts[build_id] = replace(summary, former_count=summary.former_count + 1)
     return counts
 
 

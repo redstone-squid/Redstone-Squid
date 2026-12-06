@@ -105,8 +105,7 @@ the binding; its stored payload (schema 2) holds the spec as JSON.
    `Build`, the submission copies of the orientation enums are gone, and
    `docs/new-build-attribute.md` names only the spec, the model and the binding.
 
-Timings stay on the spec; `docs/plans/build-timings.md` drops the variant tables that records
-still prefer over them.
+Timings stay on the spec, and records read them from the build.
 
 ## Decisions
 
