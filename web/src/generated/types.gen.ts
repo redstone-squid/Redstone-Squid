@@ -268,6 +268,9 @@ export type BuildChanges = {
         number | null,
         number | null
     ];
+    dimensions_approximate?: boolean;
+    reported_volume?: number | null;
+    reported_volume_approximate?: boolean;
     version_spec?: string | null;
     versions?: Array<string>;
     patterns?: Array<string>;
@@ -309,7 +312,15 @@ export type BuildDetail = {
     details_need_verification?: boolean;
     record_summary?: BuildRecordSummary;
     credits?: Array<PublicBuildCredit>;
-    details: DoorDetails | ExtenderDetails | GeneralDetails;
+    dimensions_approximate?: boolean;
+    reported_volume?: number | null;
+    reported_volume_approximate?: boolean;
+    volume?: number | null;
+    volume_approximate?: boolean;
+    volume_conflict?: boolean;
+    opening_time_approximate?: boolean;
+    closing_time_approximate?: boolean;
+    details: DoorDetails | EntranceDetails | ExtenderDetails | GeneralDetails;
     restrictions: {
         [key: string]: Array<string>;
     };
@@ -378,7 +389,7 @@ export type BuildLinks = {
  * never moves a row, which makes it the order for full traversal.
  *
  */
-export type BuildListSort = 'id' | 'newest' | 'oldest' | 'updated' | 'fastest_open' | 'smallest_volume' | 'title';
+export type BuildListSort = 'id' | 'newest' | 'oldest' | 'updated' | 'fastest_open' | 'smallest_volume' | 'reported_volume' | 'title';
 
 /**
  * BuildMedia
@@ -444,6 +455,9 @@ export type BuildSpec = {
         number | null,
         number | null
     ];
+    dimensions_approximate?: boolean;
+    reported_volume?: number | null;
+    reported_volume_approximate?: boolean;
     version_spec?: string | null;
     versions?: Array<string>;
     patterns?: Array<string>;
@@ -1135,6 +1149,12 @@ export type DoorChanges = {
     visible_closing_time?: number | null;
     opening_reset_time?: number | null;
     closing_reset_time?: number | null;
+    normal_opening_time_approximate?: boolean;
+    normal_closing_time_approximate?: boolean;
+    visible_opening_time_approximate?: boolean;
+    visible_closing_time_approximate?: boolean;
+    opening_reset_time_approximate?: boolean;
+    closing_reset_time_approximate?: boolean;
     orientation?: 'Door' | 'Skydoor' | 'Trapdoor' | null;
     parameterization?: DoorParameterization | null;
 };
@@ -1143,13 +1163,19 @@ export type DoorChanges = {
  * DoorDetails
  */
 export type DoorDetails = {
-    category?: 'Door';
-    parameterization?: DoorParameterization | null;
     door_dimensions: PublicBuildDimensions;
-    orientation: string | null;
-    patterns: Array<string>;
     visible_opening_time: number | null;
     visible_closing_time: number | null;
+    opening_reset_time?: number | null;
+    closing_reset_time?: number | null;
+    visible_opening_time_approximate?: boolean;
+    visible_closing_time_approximate?: boolean;
+    opening_reset_time_approximate?: boolean;
+    closing_reset_time_approximate?: boolean;
+    category?: 'Door';
+    parameterization?: DoorParameterization | null;
+    orientation: string | null;
+    patterns: Array<string>;
 };
 
 /**
@@ -1361,6 +1387,12 @@ export type DoorSpec = {
     visible_closing_time?: number | null;
     opening_reset_time?: number | null;
     closing_reset_time?: number | null;
+    normal_opening_time_approximate?: boolean;
+    normal_closing_time_approximate?: boolean;
+    visible_opening_time_approximate?: boolean;
+    visible_closing_time_approximate?: boolean;
+    opening_reset_time_approximate?: boolean;
+    closing_reset_time_approximate?: boolean;
     orientation?: 'Door' | 'Skydoor' | 'Trapdoor' | null;
     parameterization?: DoorParameterization | null;
 };
@@ -1644,6 +1676,28 @@ export type EntranceChanges = {
     visible_closing_time?: number | null;
     opening_reset_time?: number | null;
     closing_reset_time?: number | null;
+    normal_opening_time_approximate?: boolean;
+    normal_closing_time_approximate?: boolean;
+    visible_opening_time_approximate?: boolean;
+    visible_closing_time_approximate?: boolean;
+    opening_reset_time_approximate?: boolean;
+    closing_reset_time_approximate?: boolean;
+};
+
+/**
+ * EntranceDetails
+ */
+export type EntranceDetails = {
+    door_dimensions: PublicBuildDimensions;
+    visible_opening_time: number | null;
+    visible_closing_time: number | null;
+    opening_reset_time?: number | null;
+    closing_reset_time?: number | null;
+    visible_opening_time_approximate?: boolean;
+    visible_closing_time_approximate?: boolean;
+    opening_reset_time_approximate?: boolean;
+    closing_reset_time_approximate?: boolean;
+    category?: 'Entrance';
 };
 
 /**
@@ -1661,6 +1715,12 @@ export type EntranceSpec = {
     visible_closing_time?: number | null;
     opening_reset_time?: number | null;
     closing_reset_time?: number | null;
+    normal_opening_time_approximate?: boolean;
+    normal_closing_time_approximate?: boolean;
+    visible_opening_time_approximate?: boolean;
+    visible_closing_time_approximate?: boolean;
+    opening_reset_time_approximate?: boolean;
+    closing_reset_time_approximate?: boolean;
 };
 
 /**
@@ -2047,7 +2107,7 @@ export type FrontierResolution = {
  * GeneralDetails
  */
 export type GeneralDetails = {
-    category: 'Utility' | 'Entrance' | 'Other';
+    category: 'Utility' | 'Other';
 };
 
 /**
@@ -3272,6 +3332,14 @@ export type PublicBuildSummary = {
     details_need_verification?: boolean;
     record_summary?: BuildRecordSummary;
     credits?: Array<PublicBuildCredit>;
+    dimensions_approximate?: boolean;
+    reported_volume?: number | null;
+    reported_volume_approximate?: boolean;
+    volume?: number | null;
+    volume_approximate?: boolean;
+    volume_conflict?: boolean;
+    opening_time_approximate?: boolean;
+    closing_time_approximate?: boolean;
 };
 
 /**

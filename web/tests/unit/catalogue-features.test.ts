@@ -320,6 +320,25 @@ describe("catalogue", () => {
   });
 });
 
+it("shows a reported estimate when a build has no enclosing dimensions", () => {
+  const { door } = buildDetailScenarios();
+  render(BuildDetailPage, {
+    build: {
+      ...door,
+      dimensions: { width: null, height: null, depth: null },
+      reported_volume: 96,
+      reported_volume_approximate: true,
+      opening_time: 8,
+      opening_time_approximate: true,
+    },
+  });
+
+  expect(screen.getByText(m.buildReportedVolume())).toBeVisible();
+  expect(screen.getByText(m.buildApproximateMeasurement({ value: "96 blocks" }))).toBeVisible();
+  expect(screen.getByText(m.buildApproximateMeasurement({ value: "8 gt" }))).toBeVisible();
+  expect(screen.queryByText(m.buildDimensions())).toBeNull();
+});
+
 it("shows each family's physical dimensions independently of the sample and door opening", () => {
   const { door } = buildDetailScenarios();
   if (door.details.category !== "Door") throw new Error("Expected door fixture");

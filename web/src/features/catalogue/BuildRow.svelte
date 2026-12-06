@@ -9,7 +9,7 @@
   import ListItem from "@/ui/data/ListItem.svelte";
   import BuildPreview from "./BuildPreview.svelte";
   import CreatorLinks from "./CreatorLinks.svelte";
-  import { buildHref, buildSize } from "./presentation";
+  import { buildHref, buildSize, catalogueVolume, measurement } from "./presentation";
 
   /**
    * A build as one row of a `List`: thumbnail, title, linked creators, and its size and
@@ -22,11 +22,20 @@
     density?: "comfortable" | "compact";
   };
   let { build, missingFacts = [], density = "comfortable" }: Props = $props();
+  const volume = $derived(catalogueVolume(build));
   const facts = $derived([
-    buildSize(build.dimensions),
+    ...(Object.values(build.dimensions).some((axis) => axis !== null)
+      ? [measurement(buildSize(build.dimensions), build.dimensions_approximate)]
+      : volume === null
+        ? []
+        : [volume]),
     ...(build.opening_time === null
       ? []
-      : [m.buildOpensIn({ time: durationText(build.opening_time) })]),
+      : [
+          m.buildOpensIn({
+            time: measurement(durationText(build.opening_time), build.opening_time_approximate),
+          }),
+        ]),
   ]);
 </script>
 

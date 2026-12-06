@@ -32,6 +32,7 @@
     buildVolume,
     categoryLabel,
     galleryItem,
+    measurement,
     openingFormula,
     timing,
   } from "./presentation";
@@ -60,25 +61,51 @@
   const details = $derived(build.details);
   const timings = $derived.by(() => {
     const items = [
-      { label: m.buildOpening(), value: build.opening_time },
-      { label: m.buildClosing(), value: build.closing_time },
+      {
+        label: m.buildOpening(),
+        value: build.opening_time,
+        approximate: build.opening_time_approximate,
+      },
+      {
+        label: m.buildClosing(),
+        value: build.closing_time,
+        approximate: build.closing_time_approximate,
+      },
     ];
     if ("visible_opening_time" in details) {
       items.push(
-        { label: m.buildVisibleOpening(), value: details.visible_opening_time },
-        { label: m.buildVisibleClosing(), value: details.visible_closing_time },
+        {
+          label: m.buildVisibleOpening(),
+          value: details.visible_opening_time,
+          approximate: details.visible_opening_time_approximate,
+        },
+        {
+          label: m.buildVisibleClosing(),
+          value: details.visible_closing_time,
+          approximate: details.visible_closing_time_approximate,
+        },
+        {
+          label: m.buildOpeningReset(),
+          value: details.opening_reset_time ?? null,
+          approximate: details.opening_reset_time_approximate,
+        },
+        {
+          label: m.buildClosingReset(),
+          value: details.closing_reset_time ?? null,
+          approximate: details.closing_reset_time_approximate,
+        },
       );
     }
     if ("extension_time" in details) {
       items.push(
-        { label: m.buildExtension(), value: details.extension_time },
-        { label: m.buildRetraction(), value: details.retraction_time },
+        { label: m.buildExtension(), value: details.extension_time, approximate: false },
+        { label: m.buildRetraction(), value: details.retraction_time, approximate: false },
       );
     }
     const unit = timeUnit(items.map((item) => item.value));
     return items
       .filter((item) => item.value !== null)
-      .map((item) => ({ label: item.label, value: timing(item.value, unit) }));
+      .map((item) => ({ label: item.label, value: timing(item.value, unit, item.approximate) }));
   });
   const parameterization = $derived(
     "parameterization" in details ? details.parameterization : null,
@@ -87,11 +114,11 @@
   const volume = $derived(buildVolume(build.dimensions));
   const headline = $derived([
     ...timings,
-    ...(!parameterization || Object.values(build.dimensions).some((axis) => axis !== null)
+    ...(Object.values(build.dimensions).some((axis) => axis !== null)
       ? [
           {
             label: parameterization ? m.buildSampleDimensions() : m.buildDimensions(),
-            value: buildSize(build.dimensions),
+            value: measurement(buildSize(build.dimensions), build.dimensions_approximate),
           },
         ]
       : []),
@@ -100,7 +127,20 @@
       : [
           {
             label: parameterization ? m.buildSampleVolume() : m.catalogueVolume(),
-            value: m.buildBlocks({ count: volume }),
+            value: measurement(m.buildBlocks({ count: volume }), build.dimensions_approximate),
+          },
+        ]),
+    ...(build.reported_volume == null ||
+    (build.reported_volume === volume &&
+      build.reported_volume_approximate === build.dimensions_approximate)
+      ? []
+      : [
+          {
+            label: m.buildReportedVolume(),
+            value: measurement(
+              m.buildBlocks({ count: build.reported_volume }),
+              build.reported_volume_approximate,
+            ),
           },
         ]),
   ]);
@@ -223,6 +263,9 @@
       {/if}
     </div>
     <Layout pattern="stack" gap="lg">
+      {#if build.volume_conflict}
+        <Text size="sm" tone="warning">{m.buildVolumeDiscrepancy()}</Text>
+      {/if}
       <StatGroup layout="inline" items={headline} />
       {#each branches as branch, index (index)}
         {@const opening = openingFormula(branch)}

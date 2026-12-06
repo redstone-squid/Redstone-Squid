@@ -16,7 +16,8 @@
     buildName,
     buildSize,
     buildVersions,
-    buildVolume,
+    catalogueVolume,
+    measurement,
     tableLabels,
     timing,
     valueText,
@@ -55,8 +56,10 @@
     closing: timeUnit(builds.map((build) => build.closing_time)),
   });
   const timings = $derived({
-    opening: (build: PublicBuildSummary) => timing(build.opening_time, units.opening),
-    closing: (build: PublicBuildSummary) => timing(build.closing_time, units.closing),
+    opening: (build: PublicBuildSummary) =>
+      timing(build.opening_time, units.opening, build.opening_time_approximate),
+    closing: (build: PublicBuildSummary) =>
+      timing(build.closing_time, units.closing, build.closing_time_approximate),
   });
 
   const columns: DataTableColumn<PublicBuildSummary>[] = [
@@ -71,17 +74,14 @@
     {
       id: "size",
       header: m.buildDimensions(),
-      value: (build) => buildSize(build.dimensions),
+      value: (build) => measurement(buildSize(build.dimensions), build.dimensions_approximate),
       numeric: true,
       hideable: true,
     },
     {
       id: "volume",
       header: m.catalogueVolume(),
-      value: (build) => {
-        const volume = buildVolume(build.dimensions);
-        return volume === null ? m.buildTimingUnknown() : m.buildBlocks({ count: volume });
-      },
+      value: (build) => catalogueVolume(build) ?? m.buildTimingUnknown(),
       numeric: true,
       sortKey: "volume",
       hideable: true,

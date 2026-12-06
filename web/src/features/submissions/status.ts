@@ -25,6 +25,11 @@ const FIELD_LABELS: Record<string, () => string> = {
   creators: m.buildCreators,
   dimensions: m.buildDimensions,
   door_dimensions: m.buildDoorSize,
+  reported_volume: m.buildReportedVolume,
+  normal_opening_time: m.buildOpening,
+  normal_closing_time: m.buildClosing,
+  opening_reset_time: m.buildOpeningReset,
+  closing_reset_time: m.buildClosingReset,
   opening_time: m.buildOpening,
   closing_time: m.buildClosing,
   visible_opening_time: m.buildVisibleOpening,
@@ -50,6 +55,8 @@ function display(key: string, value: unknown): string | null {
   if (value == null) return null;
   if (typeof value === "boolean") return value ? m.commonYes() : m.commonNo();
   if (typeof value === "number" && key.endsWith("_time")) return durationText(value);
+  if (typeof value === "number" && key === "reported_volume")
+    return m.buildBlocks({ count: value });
   if (typeof value === "string" || typeof value === "number") return String(value);
   if (isRecord(value) && ["width", "height", "depth"].every((side) => side in value)) {
     const side = (name: string) => {
@@ -78,10 +85,21 @@ export function factRows(
   parent = "",
 ): { key: string; term: string; value: string }[] {
   return Object.entries(facts).flatMap(([key, value]) => {
+    if (key.endsWith("_approximate") && facts[key.slice(0, -"_approximate".length)] != null)
+      return [];
     const term = parent === "" ? fieldLabel(key) : `${parent} · ${fieldLabel(key)}`;
     const shown = display(key, value);
     if (shown !== null)
-      return [{ key: parent === "" ? key : `${parent}.${key}`, term, value: shown }];
+      return [
+        {
+          key: parent === "" ? key : `${parent}.${key}`,
+          term,
+          value:
+            facts[`${key}_approximate`] === true
+              ? m.buildApproximateMeasurement({ value: shown })
+              : shown,
+        },
+      ];
     return isRecord(value) ? factRows(value, term) : [];
   });
 }

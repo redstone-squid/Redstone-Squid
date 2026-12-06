@@ -58,6 +58,7 @@
     newest: m.buildsSortNewest,
     fastest_open: m.buildsSortFastest,
     smallest_volume: m.buildsSortSmallest,
+    reported_volume: m.buildsSortReportedVolume,
     updated: m.buildsSortUpdated,
   } satisfies Record<BuildSort, () => string>;
   const sort = $derived({

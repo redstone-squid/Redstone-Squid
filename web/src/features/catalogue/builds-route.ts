@@ -9,6 +9,7 @@ export const BUILD_SORTS = [
   "newest",
   "fastest_open",
   "smallest_volume",
+  "reported_volume",
   "updated",
 ] as const satisfies readonly BuildListSort[];
 export type BuildSort = (typeof BUILD_SORTS)[number];

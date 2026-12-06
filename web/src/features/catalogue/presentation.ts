@@ -274,6 +274,17 @@ export function buildVolume({ width, height, depth }: PublicBuildDimensions): nu
   return width === null || height === null || depth === null ? null : width * height * depth;
 }
 
+/** The volume used for catalogue sorting, including volume-only builds. */
+export function catalogueVolume(build: PublicBuildSummary): string | null {
+  const volume = build.volume === undefined ? buildVolume(build.dimensions) : build.volume;
+  return volume === null
+    ? null
+    : measurement(m.buildBlocks({ count: volume }), build.volume_approximate);
+}
+
+export const measurement = (value: string, approximate?: boolean): string =>
+  approximate ? m.buildApproximateMeasurement({ value }) : value;
+
 export const categoryLabel = (category: BuildCategory): string =>
   category === "Other"
     ? m.buildCategoryOther()
@@ -284,11 +295,15 @@ export const categoryLabel = (category: BuildCategory): string =>
  * when it is missing. `unit` defaults to the one that suits this timing alone; pass the
  * unit of the group it is shown in.
  */
-export function timing(ticks: number | null, unit = timeUnit([ticks])): TimeText | string {
+export function timing(
+  ticks: number | null,
+  unit = timeUnit([ticks]),
+  approximate?: boolean,
+): TimeText | string {
   if (ticks === null) return m.buildTimingUnknown();
   const seconds = ticks / TICKS_PER_SECOND;
   return {
-    label: durationText(ticks, unit),
+    label: measurement(durationText(ticks, unit), approximate),
     title:
       unit === "seconds" ? m.buildSecondsInTicks({ ticks }) : m.buildTicksInSeconds({ seconds }),
     datetime: `PT${seconds}S`,
