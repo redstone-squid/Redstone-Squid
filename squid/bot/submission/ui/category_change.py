@@ -83,15 +83,14 @@ class BuildCategoryEditor(sd.Screen[int]):
             )
             return (sd.v2.panel(*nodes),)
         nodes.append(
-            sd.v2.select(
+            sl.choices(
                 *(
-                    sd.v2.option(
-                        category.value, category.value, default=change is not None and change.category is category
-                    )
+                    sl.choice(category.value, key=category.value)
                     for category in BuildCategory
                     if category is not self.build.category
                 ),
-                on_select=self._choose,
+                on_change=self._choose,
+                selection=(change.category.value,) if change is not None else (),
                 key="category",
                 placeholder=tr(t"build-category-choose = Choose the new category"),
             )
@@ -144,8 +143,8 @@ class BuildCategoryEditor(sd.Screen[int]):
             nodes.append(sl.actions(*controls, key="category-actions", overflow="menu"))
         return (sd.v2.panel(*nodes),)
 
-    async def _choose(self, event: sd.SelectionEvent) -> None:
-        category = BuildCategory(event.values[0])
+    async def _choose(self, event: sl.ChoiceEvent) -> None:
+        category = BuildCategory(event.selected[0])
         if category is not self.build.category and (self.change is None or self.change.category is not category):
             self.change = BuildCategoryChange(category=category)
 

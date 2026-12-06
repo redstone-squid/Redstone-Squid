@@ -829,9 +829,10 @@ class FilesEditorScreen(sd.Screen[None]):
             )
         if files:
             children.append(
-                sd.v2.select(
-                    *(sd.v2.option(item.filename[:100], str(item.id), default=item is selected) for item in files),
-                    on_select=self._select_file,
+                sl.choices(
+                    *(sl.choice(item.filename[:100], key=str(item.id)) for item in files),
+                    on_change=self._select_file,
+                    selection=(str(selected.id),) if selected is not None else (),
                     key="file",
                     placeholder=tr(t"draft-editor-choose-file = Choose a file to manage…"),
                 )
@@ -878,8 +879,8 @@ class FilesEditorScreen(sd.Screen[None]):
             return UUID(cast(str, self.selected_file))
         return None
 
-    async def _select_file(self, event: sd.SelectionEvent) -> None:
-        self.selected_file = event.values[0] if event.values else None
+    async def _select_file(self, event: sl.ChoiceEvent) -> None:
+        self.selected_file = event.selected[0] if event.selected else None
 
     async def _add_files(self, event: sd.PressEvent) -> None:
         await present_add_files(self.workspace, event)

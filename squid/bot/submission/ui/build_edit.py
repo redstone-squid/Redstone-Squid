@@ -402,12 +402,12 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
             and (names := (*ws.unresolved.restriction_names(), *ws.unresolved.patterns))
         ):
             children.append(
-                sd.v2.select(
-                    *(sd.v2.option(name[:100], name) for name in dict.fromkeys(names[:_MAX_SELECT_OPTIONS])),
-                    on_select=self._remove_unlisted,
+                sl.choices(
+                    *(sl.choice(name[:100], key=name) for name in dict.fromkeys(names[:_MAX_SELECT_OPTIONS])),
+                    on_change=self._remove_unlisted,
                     key="remove_unlisted",
                     placeholder=tr(t"build-editor-remove-unlisted = Remove names not in the catalogue…"),
-                    max_values=min(len(set(names)), _MAX_SELECT_OPTIONS),
+                    maximum=min(len(set(names)), _MAX_SELECT_OPTIONS),
                 )
             )
         children.extend(
@@ -539,9 +539,9 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
             return
         await super()._edit_section(section_id, event)
 
-    async def _remove_unlisted(self, event: sd.SelectionEvent) -> None:
+    async def _remove_unlisted(self, event: sl.ChoiceEvent) -> None:
         if await self._may_event(event):
-            self.workspace.remove_unresolved(event.transaction, event.values)
+            self.workspace.remove_unresolved(event.transaction, event.selected)
 
     async def _search_patterns(self, event: sd.PressEvent[RedstoneSquid]) -> None:
         if not await self._may_event(event) or self.confirming or self.conflict:

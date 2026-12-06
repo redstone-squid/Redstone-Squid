@@ -237,6 +237,7 @@ def choices[ContextT = object](
     minimum: int = 1,
     maximum: int = 1,
     flexibility: Flexibility = Flexibility.NORMAL,
+    placeholder: TextLike | None = None,
 ) -> Choices[ContextT]:
     """Offer named options, such as sort order. Targets usually show a select menu.
 
@@ -258,6 +259,7 @@ def choices[ContextT = object](
         maximum,
         flexibility,
         rows=rows,
+        placeholder=Text(placeholder) if placeholder is not None else None,
     )
 
 

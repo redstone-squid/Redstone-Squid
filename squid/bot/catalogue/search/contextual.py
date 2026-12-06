@@ -238,12 +238,12 @@ class _SearchResults(sd.Screen[Suggestion]):
     def render(self) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request], ...]:
         return (
             sl.heading(self.title),
-            sd.v2.select(
+            sl.choices(
                 *(
-                    sd.v2.option(match.label[:CHOICE_NAME_LIMIT], str(index))
+                    sl.choice(match.label[:CHOICE_NAME_LIMIT], key=str(index))
                     for index, match in enumerate(self.matches)
                 ),
-                on_select=self._pick,
+                on_change=self._pick,
                 key="match",
                 placeholder=tr(t"contextual-search-pick = Select a match to add it"),
             ),
@@ -254,8 +254,8 @@ class _SearchResults(sd.Screen[Suggestion]):
             ),
         )
 
-    async def _pick(self, event: sd.SelectionEvent) -> None:
-        self.complete(event, self.matches[int(event.values[0])])
+    async def _pick(self, event: sl.ChoiceEvent) -> None:
+        self.complete(event, self.matches[int(event.selected[0])])
 
     async def _cancel(self, event: sd.PressEvent) -> None:
         self.cancel(event)

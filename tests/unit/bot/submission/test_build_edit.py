@@ -426,7 +426,7 @@ async def test_picking_showcase_tags_keeps_the_values_of_tags_that_stay() -> Non
     assert "speed: 1.5" in _payload(child)
 
     with transaction() as tx:
-        event = Mock(spec=sd.SelectionEvent, transaction=tx, values=("compact",))
+        event = Mock(spec=sl.ChoiceEvent, transaction=tx, selected=("compact",))
         await child._select_value("showcase_tags", event, visible=("compact",))
 
     assert screen.workspace.answers["showcase_tags"] == [{"key": "speed", "value": "1.5"}, {"key": "compact"}]
@@ -481,12 +481,12 @@ async def test_a_showcase_only_editor_sets_tag_values_checks_them_and_undoes_the
     workspace = screen.workspace
     child = _showcase_editor(screen, _VALUED_TAGS)
     with transaction() as tx:
-        event = Mock(spec=sd.SelectionEvent, transaction=tx, values=("compact", "speed"))
+        event = Mock(spec=sl.ChoiceEvent, transaction=tx, selected=("compact", "speed"))
         await child._select_value("showcase_tags", event, visible=("compact", "speed", "lit"))
     assert "Speed: ⚠️ *Needs a value*" in _payload(child)
     assert "Speed: ⚠️ *Needs a value*" in rendered(screen)
 
-    press = Mock(spec=sd.SelectionEvent, values=("speed",), present_form=AsyncMock())
+    press = Mock(spec=sl.ChoiceEvent, selected=("speed",), present_form=AsyncMock())
     await child.showcase_tags["showcase_tags"]._open_value_form(press)
     form = press.present_form.call_args
     spec: sl.forms.FormSpec[Any] = form.args[0]
@@ -507,7 +507,7 @@ async def test_a_boolean_tag_value_is_chosen_as_yes_or_no() -> None:
     screen = editor(_door(), showcase_only=True)
     child = _showcase_editor(screen, _VALUED_TAGS)
     assert screen.workspace.prefill({"showcase_tags": [{"key": "lit"}]}) is None
-    press = Mock(spec=sd.SelectionEvent, values=("lit",), present_form=AsyncMock())
+    press = Mock(spec=sl.ChoiceEvent, selected=("lit",), present_form=AsyncMock())
 
     await child.showcase_tags["showcase_tags"]._open_value_form(press)
 

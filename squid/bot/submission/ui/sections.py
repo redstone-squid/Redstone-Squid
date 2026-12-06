@@ -285,21 +285,21 @@ class SectionEditorScreen(sd.Screen[None]):
             shown = options[start : start + PICKER_PAGE_SIZE]
             visible = tuple(option.value for option in shown)
             windows.append(
-                sd.v2.select(
+                sl.choices(
                     *(
-                        sd.v2.option(
+                        sl.choice(
                             option.label[:100],
-                            option.value,
-                            default=option.value in selected,
+                            key=option.value,
                             description=option.edition,
                         )
                         for option in shown
                     ),
-                    on_select=partial(self._select_value, field.id, visible=visible),
+                    on_change=partial(self._select_value, field.id, visible=visible),
+                    selection=tuple(value for value in visible if value in selected),
                     key=f"pick_{field.id}_{start}",
                     placeholder=tr(t"draft-editor-choose = Choose…"),
-                    min_values=1 if field.required and not multiple else 0,
-                    max_values=len(shown) if multiple else 1,
+                    minimum=1 if field.required and not multiple else 0,
+                    maximum=len(shown) if multiple else 1,
                 )
             )
         first = next((index for index, option in enumerate(options) if option.value in selected), 0)
@@ -347,7 +347,7 @@ class SectionEditorScreen(sd.Screen[None]):
         if chunk is not None:
             await present_chunk_form(self.workspace, chunk, event)
 
-    async def _select_value(self, field_id: str, event: sd.SelectionEvent, *, visible: tuple[str, ...]) -> None:
+    async def _select_value(self, field_id: str, event: sl.ChoiceEvent, *, visible: tuple[str, ...]) -> None:
         ws = self.workspace
         field = next(field for field in ws.fields if field.id == field_id)
         value: JSONValue
@@ -355,14 +355,14 @@ class SectionEditorScreen(sd.Screen[None]):
             # Picking only chooses keys; keep the values of tags that stay chosen.
             stored = {tag.key: tag for tag in read_answer(ws.stored_answers.get(field.id))}
             retained = [tag for key, tag in stored.items() if key not in visible]
-            picked = [stored.get(key, ShowcaseTag(key)) for key in event.values]
+            picked = [stored.get(key, ShowcaseTag(key)) for key in event.selected]
             value = [tag.to_json() for tag in (*retained, *picked)]
         elif field.value_kind is ValueKind.STRING_LIST:
             # A select menu reports only its own options. Keep choices made in other menus.
             retained = [item for item in _as_list(ws.stored_answers.get(field.id)) if item not in visible]
-            value = [*retained, *event.values]
+            value = [*retained, *event.selected]
         else:
-            value = event.values[0] if event.values else None
+            value = event.selected[0] if event.selected else None
         await ws.save_values(event.transaction, {field.id: value})
 
     async def _done(self, event: sd.PressEvent) -> None:

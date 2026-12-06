@@ -79,26 +79,26 @@ class ShowcaseTagEditor(sl.Component[ComponentsV2Target, sd.Request]):
             # paged picker. It holds 25 options, so tags that still need a value come first.
             shown = sorted(valued, key=lambda tag: tag.value is not None)[:_MAX_SELECT_OPTIONS]
             nodes.append(
-                sd.v2.select(
+                sl.choices(
                     *(
-                        sd.v2.option(
+                        sl.choice(
                             options[tag.key].label[:100],
-                            tag.key,
+                            key=tag.key,
                             description=tr(t"showcase-tags-needs-value-short = Needs a value")
                             if tag.value is None
                             else tag.value[:100],
                         )
                         for tag in shown
                     ),
-                    on_select=self._open_value_form,
+                    on_change=self._open_value_form,
                     key=f"values_{self.field.id}",
                     placeholder=tr(t"showcase-tags-set-value = Set a tag's value…"),
                 )
             )
         return tuple(nodes)
 
-    async def _open_value_form(self, event: sd.SelectionEvent) -> None:
-        key = event.values[0]
+    async def _open_value_form(self, event: sl.ChoiceEvent) -> None:
+        key = event.selected[0]
         tags = read_answer(self.workspace.answers.get(self.field.id))
         tag = next((tag for tag in tags if tag.key == key), None)
         option = self.options.get(key)

@@ -174,11 +174,11 @@ class CreditEditor(sl.Component[ComponentsV2Target, sd.Request]):
         )
         if self.matches and revision == self.match_revision:
             nodes.append(
-                sd.v2.select(
+                sl.choices(
                     *(
-                        sd.v2.option(
+                        sl.choice(
                             label[:100],
-                            str(index),
+                            key=str(index),
                             description=(
                                 f"Public profile · {match.proposed_account_id}"
                                 if match.proposed_account_id
@@ -187,15 +187,15 @@ class CreditEditor(sl.Component[ComponentsV2Target, sd.Request]):
                         )
                         for index, (match, label) in enumerate(self.matches)
                     ),
-                    on_select=self._pick,
+                    on_change=self._pick,
                     key="credit-match",
                     placeholder=tr(t"credits-select = Select a name or public profile"),
                 )
             )
         return tuple(nodes)
 
-    async def _pick(self, event: sd.SelectionEvent) -> None:
-        credit, _ = self.matches[int(event.values[0])]
+    async def _pick(self, event: sl.ChoiceEvent) -> None:
+        credit, _ = self.matches[int(event.selected[0])]
         credits = tuple(read_credits(self.workspace.answers.get(self.field_id, [])))
         await self._save(event.transaction, (*credits, credit), self.match_revision)
         self.matches = ()

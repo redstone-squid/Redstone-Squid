@@ -245,9 +245,9 @@ class BuildVersionsScreen(sd.Screen[None, Any, RedstoneSquid]):
             return tuple(nodes)
         if self.may_decide and self.pending:
             nodes.append(
-                sd.v2.select(
-                    *(sd.v2.option(result.version, result.version) for result in self.pending[:25]),
-                    on_select=self._choose,
+                sl.choices(
+                    *(sl.choice(result.version, key=result.version) for result in self.pending[:25]),
+                    on_change=self._choose,
                     key="decide",
                     placeholder=tr(t"build-versions-choose = Confirm or reject results for a release"),
                 )
@@ -317,8 +317,8 @@ class BuildVersionsScreen(sd.Screen[None, Any, RedstoneSquid]):
             ),
         )
 
-    async def _choose(self, event: sd.SelectionEvent) -> None:
-        self.deciding = event.values[0]
+    async def _choose(self, event: sl.ChoiceEvent) -> None:
+        self.deciding = event.selected[0]
         self.notice = None
 
     async def _cancel(self, _event: sl.PressEvent) -> None:

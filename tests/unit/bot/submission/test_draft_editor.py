@@ -435,7 +435,7 @@ async def test_compatibility_prompt_saves_an_exact_release() -> None:
         with transaction() as tx:
             await section._select_value(
                 "version_compatibility",
-                Mock(spec=sd.SelectionEvent, transaction=tx, values=("Java 1.21.0",)),
+                Mock(spec=sl.ChoiceEvent, transaction=tx, selected=("Java 1.21.0",)),
                 visible=("Java 1.21.0",),
             )
     assert drafts.current.snapshot.answers["version_compatibility"] == "Java 1.21.0"
@@ -453,7 +453,7 @@ async def test_a_choice_in_an_editor_message_redraws_the_panel() -> None:
 
     with transaction() as tx:
         await child._select_value(
-            "patterns", Mock(spec=sd.SelectionEvent, transaction=tx, values=("full_lamp",)), visible=("full_lamp",)
+            "patterns", Mock(spec=sl.ChoiceEvent, transaction=tx, selected=("full_lamp",)), visible=("full_lamp",)
         )
 
     # The save went through the shared workspace, so the panel's message is scheduled to redraw.
@@ -562,7 +562,7 @@ async def test_files_are_listed_with_a_status_only_when_they_need_attention() ->
     assert "old" not in text
 
     files = FilesEditorScreen(editor.workspace)
-    await files._select_file(Mock(spec=sd.SelectionEvent, values=(str(intake.files[0].id),)))
+    await files._select_file(Mock(spec=sl.ChoiceEvent, selected=(str(intake.files[0].id),)))
     assert {"Replace", "Remove", "Add files", "Done"} <= set(labels(files.render()))
     assert "Use as main schematic" not in labels(files.render())
 
@@ -904,12 +904,12 @@ async def test_catalogue_search_keeps_selections_outside_the_results() -> None:
     with transaction() as tx:
         await child._search_options("restrictions", Mock(spec=sl.SubmitEvent, values={"query": "lamp"}))
         await child._select_value(
-            "restrictions", Mock(spec=sd.SelectionEvent, transaction=tx, values=("full_lamp",)), visible=("full_lamp",)
+            "restrictions", Mock(spec=sl.ChoiceEvent, transaction=tx, selected=("full_lamp",)), visible=("full_lamp",)
         )
     assert ws.stored_answers["restrictions"] == ["funnel", "full_lamp"]
     with transaction() as tx:
         await child._select_value(
-            "restrictions", Mock(spec=sd.SelectionEvent, transaction=tx, values=()), visible=("full_lamp",)
+            "restrictions", Mock(spec=sl.ChoiceEvent, transaction=tx, selected=()), visible=("full_lamp",)
         )
     assert ws.stored_answers["restrictions"] == ["funnel"]
 
