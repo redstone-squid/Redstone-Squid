@@ -30,6 +30,7 @@
   import Link from "@/ui/content/Link.svelte";
   import Text from "@/ui/content/Text.svelte";
   import Diff from "@/ui/data/Diff.svelte";
+  import Disclosure from "@/ui/data/Disclosure.svelte";
   import Badge from "@/ui/feedback/Badge.svelte";
   import Notice from "@/ui/feedback/Notice.svelte";
   import Progress from "@/ui/feedback/Progress.svelte";
@@ -50,6 +51,7 @@
     FILES_ANCHOR,
     SUBMIT_ANCHOR,
     fieldAnchor,
+    readStrings,
     sectionAnchor,
     type DraftField as Field,
     type FieldValue,
@@ -121,10 +123,18 @@
   const readonly = $derived(!draft.viewer.can_edit || submitting);
   const values = $derived(snapshot.values);
   const visible = (field: Field) => form.visible(field, values);
+  // Companions render inside their owner's control, and details go under "More details".
   const sections = $derived(
     form.sections
-      .map((section) => ({ ...section, fields: section.fields.filter(visible) }))
-      .filter((section) => section.fields.length > 0),
+      .map((section) => {
+        const fields = section.fields.filter((field) => visible(field) && !form.companion(field));
+        return {
+          ...section,
+          fields: fields.filter((field) => !field.detail),
+          details: fields.filter((field) => field.detail),
+        };
+      })
+      .filter((section) => section.fields.length + section.details.length > 0),
   );
   const issues = $derived(
     uniqBy([...snapshot.issues, ...attemptIssues], (issue) => `${issue.field_id}:${issue.reason}`),
@@ -153,13 +163,13 @@
     uniqBy(
       [
         ...[...local].map(([id, message]) => ({
-          fieldId: fieldAnchor(id),
+          fieldId: form.anchor(id),
           field: form.field(id),
           message,
           missing: false,
         })),
         ...missing.map((field) => ({
-          fieldId: fieldAnchor(field.id),
+          fieldId: form.anchor(field.id),
           field,
           message: m.draftIssueRequired(),
           missing: true,
@@ -222,6 +232,30 @@
       when,
     );
   }
+
+  function approximate(field: Field) {
+    const flag = form.companionOf(field.approximate_field);
+    return (
+      flag && {
+        checked: form.value(flag, values) === true,
+        onchange: (checked: boolean) => editField(flag, checked || null, "now"),
+      }
+    );
+  }
+
+  function proposals(field: Field) {
+    const names = form.companionOf(field.proposals_field);
+    return (
+      names && {
+        names: readStrings(form.value(names, values)),
+        onchange: (next: string[]) => editField(names, next.length > 0 ? next : null, "now"),
+      }
+    );
+  }
+
+  /** Whether a detail field holds an answer or a problem, so its disclosure starts open. */
+  const noticed = (field: Field) =>
+    form.display(field, form.value(field, values)) !== null || fieldError(field) !== undefined;
 
   function setLocalError(field: Field, message: string | null): void {
     if (message === null) local.delete(field.id);
@@ -534,51 +568,12 @@
       {#each sections as section (section.id)}
         <Section id={sectionAnchor(section.id)} title={section.title} surface>
           <Layout pattern="stack">
-            {#each rows(section.fields) as row (row[0]?.id)}
-              <Layout pattern={row.length > 1 ? "cluster" : "stack"} align="start" gap="md">
-                {#each row as field (field.id)}
-                  {@const conflict = snapshot.conflicts.get(field.id)}
-                  <div
-                    id={fieldAnchor(field.id)}
-                    tabindex="-1"
-                    onfocusout={() => void sync.flush()}
-                  >
-                    <Layout pattern="stack" gap="xs">
-                      <DraftField
-                        {form}
-                        {field}
-                        value={form.value(field, values)}
-                        error={fieldError(field)}
-                        disabled={readonly}
-                        onedit={(value, when) => editField(field, value, when)}
-                        onerror={(message) => setLocalError(field, message)}
-                      />
-                      {#if conflict}
-                        <Notice tone="warning" title={m.draftConflictTitle()}>
-                          <Text>
-                            {m.draftConflictTheirs({
-                              value: form.display(field, conflict.theirs) ?? m.draftEmpty(),
-                            })}
-                          </Text>
-                          {#snippet actions()}
-                            <Button size="sm" onclick={() => sync.resolve(field.id, "mine")}>
-                              {m.draftConflictMine()}
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="quiet"
-                              onclick={() => sync.resolve(field.id, "theirs")}
-                            >
-                              {m.draftConflictUseTheirs()}
-                            </Button>
-                          {/snippet}
-                        </Notice>
-                      {/if}
-                    </Layout>
-                  </div>
-                {/each}
-              </Layout>
-            {/each}
+            {@render fieldRows(section.fields)}
+            {#if section.details.length > 0}
+              <Disclosure summary={m.draftMoreDetails()} open={section.details.some(noticed)}>
+                <Layout pattern="stack">{@render fieldRows(section.details)}</Layout>
+              </Disclosure>
+            {/if}
           </Layout>
         </Section>
       {/each}
@@ -608,3 +603,49 @@
     </Layout>
   </SplitLayout>
 </Layout>
+
+{#snippet fieldRows(fields: Field[])}
+  {#each rows(fields) as row (row[0]?.id)}
+    <Layout pattern={row.length > 1 ? "cluster" : "stack"} align="start" gap="md">
+      {#each row as field (field.id)}
+        {@const conflict = snapshot.conflicts.get(field.id)}
+        <div id={fieldAnchor(field.id)} tabindex="-1" onfocusout={() => void sync.flush()}>
+          <Layout pattern="stack" gap="xs">
+            <DraftField
+              {form}
+              {field}
+              value={form.value(field, values)}
+              error={fieldError(field)}
+              disabled={readonly}
+              onedit={(value, when) => editField(field, value, when)}
+              onerror={(message) => setLocalError(field, message)}
+              approximate={approximate(field)}
+              proposals={proposals(field)}
+            />
+            {#if conflict}
+              <Notice tone="warning" title={m.draftConflictTitle()}>
+                <Text>
+                  {m.draftConflictTheirs({
+                    value: form.display(field, conflict.theirs) ?? m.draftEmpty(),
+                  })}
+                </Text>
+                {#snippet actions()}
+                  <Button size="sm" onclick={() => sync.resolve(field.id, "mine")}>
+                    {m.draftConflictMine()}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="quiet"
+                    onclick={() => sync.resolve(field.id, "theirs")}
+                  >
+                    {m.draftConflictUseTheirs()}
+                  </Button>
+                {/snippet}
+              </Notice>
+            {/if}
+          </Layout>
+        </div>
+      {/each}
+    </Layout>
+  {/each}
+{/snippet}

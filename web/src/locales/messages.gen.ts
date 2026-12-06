@@ -12306,6 +12306,202 @@ export function draftCreditRemoved(
   }
 }
 
+/** Address */
+export function draftLinkAddress(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Address";
+    case "zh-CN":
+      return "地址";
+    case "en-XA":
+      return "[" + "Åđđŕéšš" + "···]";
+  }
+}
+
+/** What it is */
+export function draftLinkKind(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "What it is";
+    case "zh-CN":
+      return "类型";
+    case "en-XA":
+      return "[" + "Ŵĥåţ îţ îš" + "····]";
+  }
+}
+
+/** Video */
+export function draftLinkVideo(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Video";
+    case "zh-CN":
+      return "视频";
+    case "en-XA":
+      return "[" + "Ṽîđéö" + "··]";
+  }
+}
+
+/** Picture */
+export function draftLinkImage(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Picture";
+    case "zh-CN":
+      return "图片";
+    case "en-XA":
+      return "[" + "Þîçţûŕé" + "···]";
+  }
+}
+
+/** World download */
+export function draftLinkWorld(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "World download";
+    case "zh-CN":
+      return "存档下载";
+    case "en-XA":
+      return "[" + "Ŵöŕļđ đöŵñļöåđ" + "······]";
+  }
+}
+
+/** Add a link */
+export function draftLinkAdd(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Add a link";
+    case "zh-CN":
+      return "添加链接";
+    case "en-XA":
+      return "[" + "Åđđ å ļîñķ" + "····]";
+  }
+}
+
+/** Link { $n } */
+export function draftLinkRow(args: { n: string | number }, locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Link " + formatValue(locale, args.n);
+    case "zh-CN":
+      return "链接 " + formatValue(locale, args.n);
+    case "en-XA":
+      return "[" + "Ļîñķ " + formatValue(locale, args.n) + "··]";
+  }
+}
+
+/** Remove { $row } */
+export function draftLinkRemove(
+  args: { row: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Remove " + formatValue(locale, args.row);
+    case "zh-CN":
+      return "移除" + formatValue(locale, args.row);
+    case "en-XA":
+      return "[" + "Ŕéɱöṽé " + formatValue(locale, args.row) + "···]";
+  }
+}
+
+/** Link { $n } removed */
+export function draftLinkRemoved(
+  args: { n: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Link " + formatValue(locale, args.n) + " removed";
+    case "zh-CN":
+      return "已移除链接 " + formatValue(locale, args.n);
+    case "en-XA":
+      return "[" + "Ļîñķ " + formatValue(locale, args.n) + " ŕéɱöṽéđ" + "······]";
+  }
+}
+
+/** Enter a full web address, starting with https://. */
+export function draftLinkInvalid(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Enter a full web address, starting with https://.";
+    case "zh-CN":
+      return "请输入以 https:// 开头的完整网址。";
+    case "en-XA":
+      return "[" + "Éñţéŕ å ƒûļļ ŵéƀ åđđŕéšš, šţåŕţîñĝ ŵîţĥ ĥţţþš://." + "····················]";
+  }
+}
+
+/** Approximate */
+export function draftApproximate(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Approximate";
+    case "zh-CN":
+      return "近似值";
+    case "en-XA":
+      return "[" + "Åþþŕöẋîɱåţé" + "·····]";
+  }
+}
+
+/** { $name } (proposed) */
+export function draftProposed(
+  args: { name: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return formatValue(locale, args.name) + " (proposed)";
+    case "zh-CN":
+      return formatValue(locale, args.name) + "（提议）";
+    case "en-XA":
+      return "[" + formatValue(locale, args.name) + " (þŕöþöšéđ)" + "·····]";
+  }
+}
+
+/** Propose “{ $name }” */
+export function draftPropose(
+  args: { name: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Propose “" + formatValue(locale, args.name) + "”";
+    case "zh-CN":
+      return "提议“" + formatValue(locale, args.name) + "”";
+    case "en-XA":
+      return "[" + "Þŕöþöšé “" + formatValue(locale, args.name) + "”" + "····]";
+  }
+}
+
+/** Not in the list? Type its name to propose it. Staff review new names. */
+export function draftProposalsHint(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Not in the list? Type its name to propose it. Staff review new names.";
+    case "zh-CN":
+      return "列表里没有？输入名称即可提议，新名称由管理员审核。";
+    case "en-XA":
+      return (
+        "[" +
+        "Ñöţ îñ ţĥé ļîšţ? Ţýþé îţš ñåɱé ţö þŕöþöšé îţ. Šţåƒƒ ŕéṽîéŵ ñéŵ ñåɱéš." +
+        "····························]"
+      );
+  }
+}
+
+/** More details */
+export function draftMoreDetails(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "More details";
+    case "zh-CN":
+      return "更多细节";
+    case "en-XA":
+      return "[" + "Ṁöŕé đéţåîļš" + "·····]";
+  }
+}
+
 /** { $tag }: { $value } */
 export function draftTagValue(
   args: { tag: string | number; value: string | number },

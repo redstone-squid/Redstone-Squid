@@ -276,6 +276,7 @@ function field(
     boolean: "boolean",
     credits: "credit_list",
     showcase_tags: "showcase_tag_list",
+    links: "link_list",
   } as const satisfies Record<FormFieldResponse["control"], FormFieldResponse["value_kind"]>;
   return {
     id,
@@ -293,6 +294,9 @@ function field(
     required_capability: null,
     unit: null,
     origins: ["discord", "web", "cli", "paper", "fabric"],
+    detail: false,
+    approximate_field: null,
+    proposals_field: null,
     ...overrides,
   };
 }
@@ -303,6 +307,16 @@ const blocks = (id: string, label: string, required: boolean) =>
     unit: "blocks",
     constraints: constraints({ minimum: 1, maximum: 512 }),
   });
+
+const timing = (id: string, label: string, detail: boolean) =>
+  field(id, label, "duration", {
+    unit: "game_ticks",
+    constraints: constraints({ minimum: 0 }),
+    detail,
+    approximate_field: `${id}_approximate`,
+  });
+
+const approximately = (id: string, label: string) => field(id, label, "boolean", { detail: true });
 
 /** A door form like the server's, trimmed to one field of each kind. */
 export function doorManifest(): FormManifestResponse {
@@ -343,9 +357,34 @@ export function doorManifest(): FormManifestResponse {
         id: "versions",
         title: "Minecraft version",
         fields: [
-          field("version_compatibility", "Confirm the build works in", "choice", {
+          field("version_compatibility", "Works in", "choice", {
             required: true,
+            help_text: "A release you tested it in, or a server it runs on.",
             option_source: "build_compatibility_versions",
+          }),
+        ],
+      },
+      {
+        id: "tags",
+        title: "Restrictions and tags",
+        fields: [
+          field("restrictions", "Restrictions", "multi_choice", {
+            option_source: "approved_restrictions",
+            proposals_field: "restriction_proposals",
+          }),
+          field("restriction_proposals", "Other restrictions", "text", {
+            value_kind: "string_list",
+            repeatable: true,
+          }),
+        ],
+      },
+      {
+        id: "links_location",
+        title: "External links",
+        fields: [
+          field("links", "Links", "links", {
+            help_text: "Videos, pictures and world downloads hosted elsewhere.",
+            constraints: constraints({ max_items: 100 }),
           }),
         ],
       },
@@ -385,7 +424,9 @@ export function doorManifest(): FormManifestResponse {
           "build_size",
           "door_timing",
           "versions",
+          "tags",
           "identity",
+          "links_location",
           "publishing",
         ],
         sections: [
@@ -409,14 +450,15 @@ export function doorManifest(): FormManifestResponse {
             id: "door_timing",
             title: "Timings",
             fields: [
-              field("opening_time", "Opening time", "duration", {
-                unit: "game_ticks",
-                constraints: constraints({ minimum: 0 }),
-              }),
-              field("closing_time", "Closing time", "duration", {
-                unit: "game_ticks",
-                constraints: constraints({ minimum: 0 }),
-              }),
+              timing("opening_time", "Opening time", false),
+              approximately("opening_time_approximate", "Opening time is approximate"),
+              timing("closing_time", "Closing time", false),
+              approximately("closing_time_approximate", "Closing time is approximate"),
+              timing("visible_opening_time", "Visible opening time", true),
+              approximately(
+                "visible_opening_time_approximate",
+                "Visible opening time is approximate",
+              ),
             ],
           },
         ],
@@ -440,6 +482,10 @@ function storedDraft(overrides: Partial<StoredDraftResponse> = {}): StoredDraftR
       opening_height: 2,
       door_orientation: "door",
       opening_time: 8,
+      opening_time_approximate: true,
+      restrictions: ["observerless"],
+      restriction_proposals: ["Seamless"],
+      links: [{ url: "https://youtu.be/example", kind: "video" }],
     },
     origin: "web",
     created_at: "2026-11-30T12:00:00Z",
@@ -466,6 +512,10 @@ export function draftEditorScenarios() {
     build_compatibility_versions: [
       { value: "java-1.21.4", label: "Java 1.21.4", value_type: null },
       { value: "java-1.20.6", label: "Java 1.20.6", value_type: null },
+    ],
+    approved_restrictions: [
+      { value: "slimeless", label: "Slimeless", value_type: null },
+      { value: "observerless", label: "Observerless", value_type: null },
     ],
   };
   const files = draftAttachmentScenarios().uploaded;

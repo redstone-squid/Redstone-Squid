@@ -861,7 +861,7 @@ export type CompatibilityRun = {
  *
  * Control types a submission client may render.
  */
-export type ControlKind = 'text' | 'number' | 'choice' | 'multi_choice' | 'duration' | 'boolean' | 'credits' | 'showcase_tags';
+export type ControlKind = 'text' | 'number' | 'choice' | 'multi_choice' | 'duration' | 'boolean' | 'credits' | 'showcase_tags' | 'links';
 
 /**
  * CreatorAliasDetail
@@ -2018,6 +2018,9 @@ export type FormFieldResponse = {
     required_capability: string | null;
     unit: FieldUnit | null;
     origins: Array<SubmissionOrigin>;
+    detail: boolean;
+    approximate_field: string | null;
+    proposals_field: string | null;
 };
 
 /**
@@ -4027,7 +4030,7 @@ export type ReleaseRun = {
  * RendererCapabilities
  */
 export type RendererCapabilities = {
-    controls: Array<'text' | 'number' | 'choice' | 'multi_choice' | 'duration' | 'boolean' | 'credits' | 'showcase_tags'>;
+    controls: Array<'text' | 'number' | 'choice' | 'multi_choice' | 'duration' | 'boolean' | 'credits' | 'showcase_tags' | 'links'>;
     capability_identifiers: Array<string>;
 };
 
@@ -5378,7 +5381,7 @@ export type ValidationProblemDetail = {
  *
  * Canonical JSON value expected from a field.
  */
-export type ValueKind = 'string' | 'integer' | 'number' | 'boolean' | 'string_list' | 'game_ticks' | 'credit_list' | 'showcase_tag_list';
+export type ValueKind = 'string' | 'integer' | 'number' | 'boolean' | 'string_list' | 'game_ticks' | 'credit_list' | 'showcase_tag_list' | 'link_list';
 
 /**
  * ValueType

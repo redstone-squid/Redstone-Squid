@@ -23,7 +23,12 @@ export type OptionSets = Record<string, ChoiceOptionResponse[]>;
  * What this site's editor can render, sent when it creates a draft. The server refuses a
  * draft whose required fields need a capability the client lacks.
  */
-export const WEB_CAPABILITIES = ["typed_credits", "repeatable_text", "showcase_tag_values"];
+export const WEB_CAPABILITIES = [
+  "typed_credits",
+  "repeatable_text",
+  "showcase_tag_values",
+  "link_list",
+];
 
 /** Lists this long or shorter show every option at once; longer ones become a combobox. */
 const INLINE_OPTIONS = 7;
@@ -44,6 +49,52 @@ export function readCredits(value: FieldValue): Credit[] {
       ? [{ ...item, name: item.name, role: typeof item.role === "string" ? item.role : "creator" }]
       : [],
   );
+}
+
+/** The kinds of link a submitter can attach. */
+export const LINK_KINDS = ["video", "image", "world-download"] as const;
+export type LinkKind = (typeof LINK_KINDS)[number];
+/** One link as the draft stores it. */
+export type DraftLink = { url: string; kind: LinkKind };
+
+/** Read links from an answer, dropping anything that is not one. */
+export function readLinks(value: FieldValue): DraftLink[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item) =>
+    record(item) &&
+    typeof item.url === "string" &&
+    (LINK_KINDS as readonly unknown[]).includes(item.kind)
+      ? [{ url: item.url, kind: item.kind as LinkKind }]
+      : [],
+  );
+}
+
+/** Whether `url` is an absolute HTTP(S) address, as the server requires of links. */
+export function isWebUrl(url: string): boolean {
+  if (/\s/.test(url) || !URL.canParse(url)) return false;
+  const { protocol, hostname } = new URL(url);
+  return (protocol === "http:" || protocol === "https:") && hostname !== "";
+}
+
+// Mirrors `MediaLink.guess` on the server, which Discord submissions rely on.
+const VIDEO_HOSTS = new Set([
+  "youtube.com",
+  "youtu.be",
+  "vimeo.com",
+  "bilibili.com",
+  "b23.tv",
+  "streamable.com",
+]);
+const IMAGE_HOSTS = new Set(["imgur.com", "i.imgur.com", "gyazo.com", "i.gyazo.com"]);
+/** The kind a link's host or file extension suggests; a world download when neither does. */
+export function guessLinkKind(url: string): LinkKind {
+  if (!isWebUrl(url)) return "world-download";
+  const { hostname, pathname } = new URL(url);
+  const host = hostname.replace(/^(?:www|m)\./, "");
+  const path = pathname.toLowerCase();
+  if (VIDEO_HOSTS.has(host) || /\.(?:mp4|webm|mov|mkv)$/.test(path)) return "video";
+  if (IMAGE_HOSTS.has(host) || /\.(?:png|jpe?g|gif|webp|avif)$/.test(path)) return "image";
+  return "world-download";
 }
 
 /** Read showcase tags from an answer, dropping anything that is not one. */
@@ -69,6 +120,8 @@ export function readStrings(value: FieldValue): string[] {
 export class DraftForm {
   readonly sections: readonly FormSectionResponse[];
   readonly #fields: ReadonlyMap<string, DraftField>;
+  /** Companion fields by ID, each with the field whose control shows it. */
+  readonly #owners: ReadonlyMap<string, DraftField>;
   readonly #options: OptionSets;
 
   /**
@@ -99,7 +152,31 @@ export class DraftForm {
       }))
       .filter((section) => section.fields.length > 0);
     this.#fields = new Map(this.sections.flatMap((s) => s.fields.map((f) => [f.id, f] as const)));
+    this.#owners = new Map(
+      this.#fields
+        .values()
+        .flatMap((owner) =>
+          [owner.approximate_field, owner.proposals_field].flatMap((id) =>
+            id !== null && this.#fields.has(id) ? [[id, owner] as const] : [],
+          ),
+        ),
+    );
     this.#options = options;
+  }
+
+  /** Whether `field` is shown inside another field's control rather than on its own. */
+  companion(field: DraftField): boolean {
+    return this.#owners.has(field.id);
+  }
+
+  /** The companion field `id` names, when the form has it. */
+  companionOf(id: string | null): DraftField | undefined {
+    return id === null ? undefined : this.#fields.get(id);
+  }
+
+  /** The anchor of the control that shows `fieldId`: its own, or its owner's. */
+  anchor(fieldId: string): string {
+    return fieldAnchor(this.#owners.get(fieldId)?.id ?? fieldId);
   }
 
   field(id: string): DraftField | undefined {
@@ -163,7 +240,7 @@ export class DraftForm {
 
   /** Where an issue sends the user: its field, the files section, or the submit panel. */
   target(issue: SubmissionAttentionIssueResponse): string {
-    if (this.#fields.has(issue.field_id)) return fieldAnchor(issue.field_id);
+    if (this.#fields.has(issue.field_id)) return this.anchor(issue.field_id);
     return issue.reason.startsWith("schematic_") || issue.reason.startsWith("media_")
       ? FILES_ANCHOR
       : SUBMIT_ANCHOR;
@@ -183,6 +260,10 @@ export class DraftForm {
           m.draftCredit({ name: credit.name, role: roleLabel(credit.role) }),
         ),
       );
+    if (field.control === "links") {
+      const urls = readLinks(value).map((link) => link.url);
+      return urls.length > 0 ? urls.join("\n") : null;
+    }
     if (field.control === "showcase_tags")
       return formatList(
         readTags(value).map((tag) =>

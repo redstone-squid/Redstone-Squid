@@ -37,8 +37,9 @@
     labels: {
       add: string;
       remove: (rowLabel: string) => string;
-      moveUp: (rowLabel: string) => string;
-      moveDown: (rowLabel: string) => string;
+      /** Needed with `reorderable`. */
+      moveUp?: (rowLabel: string) => string;
+      moveDown?: (rowLabel: string) => string;
       rowLabel: (n: number) => string;
       removed: (n: number) => string;
     };
@@ -152,7 +153,7 @@
                 variant="quiet"
                 iconOnly
                 icon={ArrowUp}
-                label={labels.moveUp(rowLabel)}
+                label={labels.moveUp?.(rowLabel) ?? ""}
                 disabled={index === 0}
                 data-move=""
                 onclick={() => move(index, -1)}
@@ -162,7 +163,7 @@
                 variant="quiet"
                 iconOnly
                 icon={ArrowDown}
-                label={labels.moveDown(rowLabel)}
+                label={labels.moveDown?.(rowLabel) ?? ""}
                 disabled={index === items.length - 1}
                 data-move=""
                 onclick={() => move(index, 1)}

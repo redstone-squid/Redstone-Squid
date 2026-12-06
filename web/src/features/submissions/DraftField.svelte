@@ -9,6 +9,7 @@
   import TextField from "@/ui/forms/TextField.svelte";
   import UnitField from "@/ui/forms/UnitField.svelte";
   import CreditsField from "./CreditsField.svelte";
+  import LinksField from "./LinksField.svelte";
   import { readStrings, type DraftField, type DraftForm, type FieldValue } from "./draft-form";
   import ShowcaseTagsField from "./ShowcaseTagsField.svelte";
 
@@ -16,6 +17,9 @@
    * One manifest field as the control that suits its `control` and `value_kind`. Edits go out
    * through `onedit` (null clears the answer) once they parse and fit the field's bounds;
    * until then the typed text stays here and `onerror` reports why it is not saved.
+   *
+   * Companion fields render inside this control: `approximate` as a checkbox under a
+   * measurement, and `proposals` as new names typed into a picker.
    */
   type Props = {
     form: DraftForm;
@@ -26,21 +30,54 @@
     disabled?: boolean;
     onedit: (value: FieldValue | null, when: "idle" | "now") => void;
     onerror: (message: string | null) => void;
+    approximate?: { checked: boolean; onchange: (checked: boolean) => void };
+    proposals?: { names: string[]; onchange: (names: string[]) => void };
   };
-  let { form, field, value, error, disabled = false, onedit, onerror }: Props = $props();
+  let {
+    form,
+    field,
+    value,
+    error,
+    disabled = false,
+    onedit,
+    onerror,
+    approximate,
+    proposals,
+  }: Props = $props();
 
   let local = $state<string | null>(null);
   const shown = $derived(local ?? error ?? undefined);
-  const hint = $derived(field.control === "duration" ? undefined : (field.help_text ?? undefined));
+  const hint = $derived(
+    proposals
+      ? m.draftProposalsHint()
+      : field.control === "duration"
+        ? undefined
+        : (field.help_text ?? undefined),
+  );
   // Most fields are optional, so the few required ones carry the mark.
   const detail = $derived(field.required ? m.draftRequired() : undefined);
-  const options = $derived(form.options(field).map(({ value, label }) => ({ value, label })));
+  const catalogue = $derived(form.options(field).map(({ value, label }) => ({ value, label })));
+  // Proposed names sit beside catalogue keys in one picker and are split apart on change.
+  const options = $derived([
+    ...catalogue,
+    ...(proposals?.names ?? []).map((name) => ({ value: name, label: m.draftProposed({ name }) })),
+  ]);
+  function pick(next: string | string[]): void {
+    if (!proposals || !Array.isArray(next)) return commit(next, "now");
+    const known = new Set(catalogue.map((option) => option.value));
+    commit(
+      next.filter((item) => known.has(item)),
+      "now",
+    );
+    proposals.onchange(next.filter((item) => !known.has(item)));
+  }
   const comboboxLabels = {
     toggle: m.draftShowOptions(),
     noResults: m.draftNoOptions(),
     loading: m.draftLoadingOptions(),
     error: m.draftOptionsFailed(),
     remove: (label: string) => m.draftRemoveOption({ label }),
+    create: (name: string) => m.draftPropose({ name }),
   };
 
   /** Send `next` unless it breaks the field's bounds, and report the outcome either way. */
@@ -160,12 +197,25 @@
     {options}
     {disabled}
     labels={comboboxLabels}
+    allowCreate={proposals !== undefined}
     value={field.control === "multi_choice"
-      ? readStrings(value)
+      ? [...readStrings(value), ...(proposals?.names ?? [])]
       : typeof value === "string"
         ? value
         : ""}
-    onchange={(next) => commit(next, "now")}
+    onchange={pick}
+  />
+{:else if field.control === "links"}
+  <LinksField
+    label={field.label}
+    {detail}
+    {hint}
+    error={shown}
+    {disabled}
+    {value}
+    max={field.constraints.max_items ?? undefined}
+    onedit={(next) => commit(next, "idle")}
+    onerror={(message) => (message === null ? undefined : invalid(message))}
   />
 {:else if field.control === "duration"}
   <UnitField
@@ -230,5 +280,13 @@
     {disabled}
     value={text}
     oninput={(event) => typed(event.currentTarget.value)}
+  />
+{/if}
+{#if approximate}
+  <CheckField
+    label={m.draftApproximate()}
+    {disabled}
+    checked={approximate.checked}
+    onchange={(event) => approximate.onchange(event.currentTarget.checked)}
   />
 {/if}
