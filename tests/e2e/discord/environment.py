@@ -45,7 +45,9 @@ async def command_environment(
         services = replace(services, settings=settings)
     bot = CommandTestBot(services, development_mode=development_mode)
     bot.extension_manager = ExtensionManager(extensions)
-    async with bot.background_tasks.running(), bot.ui.running(), simcord.run(bot) as env:
+    # The settle timeout is wall-clock time and only catches hangs. Parallel test workers can
+    # starve the loop for longer than SimCord's 5s default without anything being stuck.
+    async with bot.background_tasks.running(), bot.ui.running(), simcord.run(bot, settle_timeout=30) as env:
         try:
             await bot.tree.sync()
             env.create_guild()
