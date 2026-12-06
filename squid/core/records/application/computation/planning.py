@@ -6,15 +6,12 @@ from dataclasses import dataclass, replace
 
 from squid.core.catalogue.domain.titles import TitleSection, TitleToken
 from squid.core.errors import DataIntegrityError
+from squid.core.records.application.candidates import CandidateBuild, CandidateTag
 from squid.core.records.application.computation.affected import ScopeCategories, Threshold
 from squid.core.records.application.computation.progress import record_rebuild_checkpoint
+from squid.core.records.application.computation.results import CategoryCandidates
 from squid.core.records.application.computation.snapshots import RecordSnapshot
 from squid.core.records.application.doors.categories import family_at_category
-from squid.core.records.application.models import (
-    CandidateBuild,
-    CandidateTag,
-    CategoryCandidates,
-)
 from squid.core.records.application.restrictions import (
     matching_restrictions,
     observed_thresholds,

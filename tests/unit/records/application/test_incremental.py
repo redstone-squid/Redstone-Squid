@@ -18,16 +18,11 @@ from hypothesis import strategies as st
 
 from squid.core.builds.domain.expansion import DoorParameterization, ExpansionBranch, ExpansionParameter
 from squid.core.records.application import RecordComputationService
-from squid.core.records.application.computation.snapshots import RecordSnapshot
-from squid.core.records.application.models import (
-    CandidateBuild,
-    CandidateTag,
-    ComputationBatch,
-    PriorPublication,
-    ScopedCategory,
-)
+from squid.core.records.application.candidates import CandidateBuild, CandidateTag
+from squid.core.records.application.computation.batch import ComputationBatch
+from squid.core.records.application.computation.snapshots import PriorPublication, RecordSnapshot
 from squid.core.records.domain import BuildKind, Candidate, DoorCategory, RecordCriterion, TimingVariant
-from squid.core.records.domain.categories import CategoryIdentity, DoorShape
+from squid.core.records.domain.categories import CategoryIdentity, DoorShape, ScopedCategory
 from squid.core.records.domain.models import RecordTagRole
 
 _PIN = 2

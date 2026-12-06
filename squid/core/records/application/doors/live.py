@@ -18,7 +18,7 @@ from squid.core.builds.domain import DOOR_ORIENTATION_NAMES, DoorOrientationLite
 from squid.core.builds.domain.expansion_evaluation import (
     PointStatus,
 )
-from squid.core.records.application.models import CandidateBuild
+from squid.core.records.application.candidates import CandidateBuild
 from squid.core.records.application.restrictions import matching_restrictions
 from squid.core.records.domain import (
     RecordCriterion,

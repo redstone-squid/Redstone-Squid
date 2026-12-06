@@ -17,8 +17,8 @@ from squid.core.errors import AuthenticationError, NotFoundError, ValidationErro
 from squid.core.i18n import tr
 from squid.core.permissions.application import PermissionService
 from squid.core.permissions.domain.catalogue import REPORT_LIST, REPORT_RESOLVE, REPORT_SUBMIT
-from squid.core.records.application.models import PublicRecordDetail
 from squid.core.records.application.queries import PublicRecordQueryService
+from squid.core.records.application.read_models import PublicRecordDetail
 from squid.core.records.errors import RecordNotFoundError
 from squid.core.reports.domain import ReportKind, ReportStatus
 from squid.core.reports.models import CatalogueReport, ReportGroup

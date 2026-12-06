@@ -4,10 +4,11 @@ from unittest.mock import Mock
 
 from squid.core.builds.domain.expansion import ExpansionParameter
 from squid.core.records.application import RecordComputationService
+from squid.core.records.application.candidates import CandidateBuild
 from squid.core.records.application.computation.release_history import ReleasePeriod
 from squid.core.records.application.computation.snapshots import RecordSnapshot
 from squid.core.records.application.measurements import metric_snapshot
-from squid.core.records.application.models import CandidateBuild, StandingHolder
+from squid.core.records.application.standings import StandingHolder
 from squid.core.records.domain import BuildKind, Candidate, DoorCategory, RecordCriterion
 from tests.unit.records.application.test_live import branch, family, fixed
 

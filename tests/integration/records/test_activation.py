@@ -16,14 +16,14 @@ from whenever import Instant
 from squid.core.builds.domain import BuildCategory
 from squid.core.events.models import DomainEvent
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
-from squid.core.records.application.models import (
-    CandidateTag,
+from squid.core.records.application.candidates import CandidateTag
+from squid.core.records.application.computation.batch import ComputationBatch
+from squid.core.records.application.computation.results import (
     CategoryCandidates,
-    ComputationBatch,
     ComputedRecordResult,
     HolderHistoryEntry,
-    PriorPublication,
 )
+from squid.core.records.application.computation.snapshots import PriorPublication
 from squid.core.records.domain import (
     BuildKind,
     Candidate,

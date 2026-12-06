@@ -80,14 +80,14 @@ from squid.core.records.application import PublicRecordQueryService, RecordAdmin
 from squid.core.records.application.doors.queries import DoorRecordQueryService
 from squid.core.records.application.doors.range_publication import RangePublicationService
 from squid.core.records.application.doors.range_snapshots import RangePublication
-from squid.core.records.application.models import (
+from squid.core.records.application.preview import RecordPreviews
+from squid.core.records.application.read_models import (
     ALL_RECORDS,
     PublicRecordDetail,
     PublicRecordSummary,
     RecordListFilters,
     RecordListSort,
 )
-from squid.core.records.application.preview import RecordPreviews
 from squid.core.records.domain import BuildKind
 from squid.core.reports.application import CatalogueReports
 from squid.core.schematics.application import SchematicService

@@ -6,7 +6,7 @@ from datetime import datetime
 from itertools import groupby
 
 from squid.core.builds.domain.expansion_evaluation import PointStatus
-from squid.core.records.application.models import HolderHistoryEntry
+from squid.core.records.application.computation.results import HolderHistoryEntry
 from squid.core.records.domain.door_evidence import LiveDoorRecord
 from squid.core.records.domain.frontier import FrontierPeriod, reconstruct_frontier_history
 from squid.core.records.domain.models import DOOR_TIMING_METHODS, Candidate, ConfigurationCandidate, RecordCriterion

@@ -6,7 +6,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from squid.core.pagination import PageSelector
 from squid.core.records.application.measurements import fixed_metric_snapshot
-from squid.core.records.application.models import RecordListFilters, RecordStatus
+from squid.core.records.application.read_models import RecordListFilters
+from squid.core.records.application.standings import RecordStatus
 from squid.core.records.domain import (
     BuildKind,
     Candidate,

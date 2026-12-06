@@ -55,35 +55,28 @@ from squid.core.events.infrastructure.repository import publish_domain_event
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector, offset_page
 from squid.core.persistence.paging import KeysetOrder
 from squid.core.persistence.queue import ClaimedRowQueue, QueueSpec
+from squid.core.records.application.computation.batch import ComputationBatch, RebuildSummary
 from squid.core.records.application.computation.progress import record_rebuild_checkpoint
+from squid.core.records.application.computation.snapshots import PriorPublication
+from squid.core.records.application.inspection import RecomputeItem, RecordDrift, RecordGap, RecordNameDiagnostic
 from squid.core.records.application.metrics import holder_metrics
-from squid.core.records.application.models import (
+from squid.core.records.application.ports import RecomputeLease, StoredRecord
+from squid.core.records.application.read_models import (
     ALL_RECORDS,
-    ComputationBatch,
     DoorOpeningSize,
     GroupedStanding,
-    PriorPublication,
-    RebuildSummary,
-    RecomputeItem,
     RecordCategoryChoices,
     RecordCategorySort,
     RecordCriterionTab,
-    RecordDrift,
     RecordEditionReleases,
     RecordFilterOption,
-    RecordGap,
     RecordHolderChange,
     RecordListFilters,
     RecordListSort,
-    RecordNameDiagnostic,
     RecordReleaseAlias,
-    RecordStatus,
     ReleaseRun,
-    ScopedCategory,
-    StandingOutcome,
-    TitleStanding,
 )
-from squid.core.records.application.ports import RecomputeLease, StoredRecord
+from squid.core.records.application.standings import RecordStatus, StandingOutcome, TitleStanding
 from squid.core.records.domain import (
     BuildKind,
     CandidateGap,
@@ -92,7 +85,7 @@ from squid.core.records.domain import (
     RecordFact,
     RecordVersionShortcut,
 )
-from squid.core.records.domain.categories import CategoryIdentity, DoorShape
+from squid.core.records.domain.categories import CategoryIdentity, DoorShape, ScopedCategory
 from squid.core.records.domain.events import RecordChangeKind, RecordRunPublished
 from squid.core.records.domain.frontier import FrontierResolution
 from squid.core.records.domain.models import RELEASE_KEY, RecomputeTarget, RecordRelease

@@ -36,13 +36,9 @@ from squid.core.permissions.domain.catalogue import (
     RECORD_ENTRY_INSPECT,
 )
 from squid.core.records.application import PublicRecordQueryService, RecordService
-from squid.core.records.application.models import (
-    PublicRecordSummary,
-    RecordGap,
-    RecordListFilters,
-    RecordNameDiagnostic,
-    RecordStatus,
-)
+from squid.core.records.application.inspection import RecordGap, RecordNameDiagnostic
+from squid.core.records.application.read_models import PublicRecordSummary, RecordListFilters
+from squid.core.records.application.standings import RecordStatus
 from squid.core.records.domain import BuildKind, RecordCriterion, RecordFact, RecordVersionShortcut
 from squid.core.records.domain.models import RecordRelease
 from squid.core.schematics.application import SchematicService

@@ -22,7 +22,8 @@ categories that come out unchanged.
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
-from squid.core.records.application.models import CategoryCandidates, PriorPublication
+from squid.core.records.application.computation.results import CategoryCandidates
+from squid.core.records.application.computation.snapshots import PriorPublication
 from squid.core.records.domain.categories import CategoryIdentity
 
 type Threshold = tuple[int, str]

@@ -7,10 +7,13 @@ from datetime import UTC, datetime
 import anyio
 
 from squid.core.actors import ActingContext, application_operation
+from squid.core.records.application.candidates import CandidateBuild
+from squid.core.records.application.computation.batch import ComputationBatch, QueueProcessSummary, RebuildSummary
 from squid.core.records.application.computation.frontier import compute_frontier_record
 from squid.core.records.application.computation.planning import RecordPlanner
 from squid.core.records.application.computation.progress import monitor_record_rebuild, record_rebuild_checkpoint
 from squid.core.records.application.computation.release_history import ReleaseHistory
+from squid.core.records.application.computation.results import CategoryCandidates, ComputedRecordResult
 from squid.core.records.application.computation.snapshots import RecordSnapshot
 from squid.core.records.application.doors.categories import door_category_lookup
 from squid.core.records.application.doors.live import (
@@ -20,17 +23,7 @@ from squid.core.records.application.doors.live import (
 )
 from squid.core.records.application.doors.region_computation import compute_door_regions
 from squid.core.records.application.history import DoorHolderHistory, reconstruct_history
-from squid.core.records.application.models import (
-    CandidateBuild,
-    CategoryCandidates,
-    ComputationBatch,
-    ComputedRecordResult,
-    QueueProcessSummary,
-    RebuildSummary,
-    RecomputeTarget,
-    RecordInspection,
-    ScopedCategory,
-)
+from squid.core.records.application.inspection import RecordInspection
 from squid.core.records.application.ports import (
     RecomputeLease,
     RecordUnitOfWork,
@@ -44,9 +37,9 @@ from squid.core.records.domain import (
     RulesTitleFormatter,
     TitleFormatter,
 )
-from squid.core.records.domain.categories import CategoryIdentity
+from squid.core.records.domain.categories import CategoryIdentity, ScopedCategory
 from squid.core.records.domain.door_evidence import DoorParameterizationSource, DoorRecordEvidence
-from squid.core.records.domain.models import RecordRelease
+from squid.core.records.domain.models import RecomputeTarget, RecordRelease
 from squid.core.records.domain.resolution import resolve_record
 from squid.core.records.domain.rules import record_criteria, timing_methods
 from squid.core.unit_of_work import UnitOfWorkFactory

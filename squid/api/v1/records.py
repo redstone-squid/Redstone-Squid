@@ -53,22 +53,20 @@ from squid.core.records.application.doors.region_publications import (
     DoorRegionPublication,
     PointPublication,
 )
-from squid.core.records.application.models import (
+from squid.core.records.application.inspection import RecomputeItem, RecordDrift, RecordInspection
+from squid.core.records.application.read_models import (
     PublicRecordSummary,
-    RecomputeItem,
     RecordCategoryChoices,
     RecordCategorySort,
     RecordCategorySummary,
-    RecordDrift,
     RecordEditionReleases,
     RecordHolderChange,
-    RecordInspection,
     RecordListFilters,
     RecordListSort,
     RecordReleaseAlias,
     RecordSeries,
-    RecordStatus,
 )
+from squid.core.records.application.standings import RecordStatus
 from squid.core.records.domain import BuildKind, RecordCriterion, RecordVersionShortcut
 from squid.core.records.errors import RecordNotFoundError
 from squid.core.versions.domain import Edition

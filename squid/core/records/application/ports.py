@@ -10,34 +10,29 @@ from squid.core.actors import ActingContext
 from squid.core.builds.application.queries import PublicBuildMention, PublicBuildSummary
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.pagination import Page, PageSelector
+from squid.core.records.application.candidates import CandidateBuild
+from squid.core.records.application.computation.batch import ComputationBatch, RebuildSummary
+from squid.core.records.application.computation.snapshots import PriorPublication
 from squid.core.records.application.doors.range_analysis import DoorRangeAnalysis, DoorRangeQuery
 from squid.core.records.application.doors.region_publications import DoorRegionReader
-from squid.core.records.application.models import (
-    CandidateBuild,
-    ComputationBatch,
+from squid.core.records.application.inspection import RecomputeItem, RecordDrift, RecordGap, RecordNameDiagnostic
+from squid.core.records.application.read_models import (
     GroupedStanding,
-    PriorPublication,
-    RebuildSummary,
-    RecomputeItem,
-    RecomputeTarget,
     RecordCategoryChoices,
     RecordCategorySort,
     RecordCriterionTab,
-    RecordDrift,
     RecordEditionReleases,
-    RecordGap,
     RecordHolderChange,
     RecordListFilters,
     RecordListSort,
-    RecordNameDiagnostic,
     RecordReleaseAlias,
     ReleaseRun,
-    ScopedCategory,
-    TitleStanding,
 )
+from squid.core.records.application.standings import TitleStanding
 from squid.core.records.domain import BuildKind, CandidateGap, FormattedTitle, RecordCriterion
-from squid.core.records.domain.categories import CategoryIdentity
+from squid.core.records.domain.categories import CategoryIdentity, ScopedCategory
 from squid.core.records.domain.frontier import FrontierResolution
+from squid.core.records.domain.models import RecomputeTarget
 from squid.core.unit_of_work import UnitOfWork
 from squid.core.versions.domain import Edition
 

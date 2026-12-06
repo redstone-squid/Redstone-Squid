@@ -12,7 +12,11 @@ from squid.core.errors import DataIntegrityError
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector
 from squid.core.records.application.doors.live import DoorRecordQuery
 from squid.core.records.application.doors.range_analysis import DoorRangeQuery
-from squid.core.records.application.models import (
+from squid.core.records.application.ports import (
+    PublicRecordUnitOfWork,
+    RecordBuildReader,
+)
+from squid.core.records.application.read_models import (
     ALL_RECORDS,
     OpeningRegions,
     PublicRecordDetail,
@@ -25,10 +29,6 @@ from squid.core.records.application.models import (
     RecordListFilters,
     RecordListSort,
     RecordSeries,
-)
-from squid.core.records.application.ports import (
-    PublicRecordUnitOfWork,
-    RecordBuildReader,
 )
 from squid.core.records.domain import (
     BuildKind,

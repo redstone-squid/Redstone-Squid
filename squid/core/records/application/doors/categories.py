@@ -7,8 +7,8 @@ from pydantic import ValidationError
 from squid.core.builds.domain.expansion_evaluation import (
     PointStatus,
 )
+from squid.core.records.application.candidates import CandidateBuild
 from squid.core.records.application.doors.live import DoorRecordLookup
-from squid.core.records.application.models import CandidateBuild
 from squid.core.records.domain import RecordCriterion
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 

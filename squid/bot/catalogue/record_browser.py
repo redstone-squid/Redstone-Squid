@@ -14,7 +14,7 @@ from squid.core.actors import ActingContext
 from squid.core.notifications.domain import SubscriptionKind, SubscriptionTarget
 from squid.core.pagination import PageSelector
 from squid.core.records.application import PublicRecordQueryService
-from squid.core.records.application.models import PublicRecordSummary, RecordListFilters, RecordListSort
+from squid.core.records.application.read_models import PublicRecordSummary, RecordListFilters, RecordListSort
 from squid.core.records.domain.models import RecordVersionShortcut
 from squid_i18n import Text, md_tr
 from squid_ui.ext.discord.target_types import ComponentsV2Target

@@ -21,7 +21,7 @@ from squid.core.exports import ExportFormat
 from squid.core.notifications.domain import SubscriptionKind
 from squid.core.notifications.models import NotificationSubscription
 from squid.core.persistence.unit_of_work import export_snapshot
-from squid.core.records.application.models import ALL_RECORDS, RecordListSort
+from squid.core.records.application.read_models import ALL_RECORDS, RecordListSort
 from squid.core.search.domain import SearchRequest, SearchScope
 from squid.core.submissions.models.reviews import BuildSubmission
 from tests.support.build_edits import build_edit_session

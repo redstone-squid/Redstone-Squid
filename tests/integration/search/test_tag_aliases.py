@@ -17,7 +17,7 @@ from squid.core.builds.domain import BuildListFilters, BuildStatus
 from squid.core.builds.models import Door, OtherBuild
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.records.application.computation.release_history import ReleasePeriod
-from squid.core.records.application.models import StandingOutcome
+from squid.core.records.application.standings import StandingOutcome
 from squid.core.records.domain import BuildKind, RecordCriterion
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape, ExtenderShape
 from squid.core.records.infrastructure.release_timelines import replace_release_timelines

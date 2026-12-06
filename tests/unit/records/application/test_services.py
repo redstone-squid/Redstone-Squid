@@ -35,7 +35,9 @@ from squid.core.records.application import (
     RecordService,
     queries,
 )
-from squid.core.records.application.computation.snapshots import RecordSnapshot
+from squid.core.records.application.candidates import CandidateBuild, CandidateTag
+from squid.core.records.application.computation.batch import ComputationBatch, RebuildSummary
+from squid.core.records.application.computation.snapshots import PriorPublication, RecordSnapshot
 from squid.core.records.application.doors.live import DoorRecordLookup, DoorRecordQuery
 from squid.core.records.application.doors.range_analysis import (
     DoorRangeAnalysis,
@@ -46,36 +48,23 @@ from squid.core.records.application.doors.range_analysis import (
 from squid.core.records.application.doors.range_ports import RangePublicationRepository, RangePublicationUnitOfWork
 from squid.core.records.application.doors.range_publication import RangePublicationService
 from squid.core.records.application.doors.region_publications import DoorRegionAttempt, DoorRegionPublication
-from squid.core.records.application.models import (
+from squid.core.records.application.inspection import RecomputeItem, RecordDrift, RecordGap, RecordNameDiagnostic
+from squid.core.records.application.ports import DoorRangeAnalyzer, RecomputeLease, StoredRecord
+from squid.core.records.application.read_models import (
     ALL_RECORDS,
-    CandidateBuild,
-    CandidateTag,
-    ComputationBatch,
     GroupedStanding,
-    PriorPublication,
-    RebuildSummary,
-    RecomputeItem,
-    RecomputeTarget,
     RecordCategoryChoices,
     RecordCategorySort,
     RecordCriterionTab,
-    RecordDrift,
     RecordEditionReleases,
-    RecordGap,
     RecordHolderChange,
     RecordHolderChangeKind,
-    RecordHolderPeriod,
     RecordListFilters,
     RecordListSort,
-    RecordNameDiagnostic,
     RecordReleaseAlias,
     ReleaseRun,
-    ScopedCategory,
-    StandingHolder,
-    StandingOutcome,
-    TitleStanding,
 )
-from squid.core.records.application.ports import DoorRangeAnalyzer, RecomputeLease, StoredRecord
+from squid.core.records.application.standings import RecordHolderPeriod, StandingHolder, StandingOutcome, TitleStanding
 from squid.core.records.domain import (
     BuildKind,
     Candidate,
@@ -87,8 +76,8 @@ from squid.core.records.domain import (
     RecordVersionShortcut,
     TimingVariant,
 )
-from squid.core.records.domain.categories import CategoryIdentity, DoorShape
-from squid.core.records.domain.models import RecordTagRole
+from squid.core.records.domain.categories import CategoryIdentity, DoorShape, ScopedCategory
+from squid.core.records.domain.models import RecomputeTarget, RecordTagRole
 from squid.core.records.domain.regions.openings import DoorRegionResult, DoorWinningRegion
 from squid.core.records.domain.regions.widths import RegionAnalysisStatus
 from squid.core.records.errors import NoMatchingRecordCategoryError

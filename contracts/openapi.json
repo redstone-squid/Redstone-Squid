@@ -21633,7 +21633,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Page_squid.core.records.application.models.PublicRecordSummary_"
+                  "$ref": "#/components/schemas/Page_squid.core.records.application.read_models.PublicRecordSummary_"
                 }
               }
             }
@@ -25169,7 +25169,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Page_squid.core.records.application.models.RecomputeItem_"
+                  "$ref": "#/components/schemas/Page_squid.core.records.application.inspection.RecomputeItem_"
                 }
               }
             }
@@ -25381,7 +25381,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Page_squid.core.records.application.models.RecordDrift_"
+                  "$ref": "#/components/schemas/Page_squid.core.records.application.inspection.RecordDrift_"
                 }
               }
             }
@@ -50868,48 +50868,7 @@
         ],
         "title": "Page[RangeRegistration]"
       },
-      "Page_squid.core.records.application.models.PublicRecordSummary_": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/PublicRecordSummary"
-            },
-            "type": "array"
-          },
-          "total": {
-            "type": "integer"
-          },
-          "next": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/PageAnchor"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "prev": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/PageAnchor"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "type": "object",
-        "required": [
-          "items",
-          "next",
-          "prev",
-          "total"
-        ],
-        "title": "Page[PublicRecordSummary]"
-      },
-      "Page_squid.core.records.application.models.RecomputeItem_": {
+      "Page_squid.core.records.application.inspection.RecomputeItem_": {
         "properties": {
           "items": {
             "items": {
@@ -50950,7 +50909,7 @@
         ],
         "title": "Page[RecomputeItem]"
       },
-      "Page_squid.core.records.application.models.RecordDrift_": {
+      "Page_squid.core.records.application.inspection.RecordDrift_": {
         "properties": {
           "items": {
             "items": {
@@ -50990,6 +50949,47 @@
           "total"
         ],
         "title": "Page[RecordDrift]"
+      },
+      "Page_squid.core.records.application.read_models.PublicRecordSummary_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PublicRecordSummary"
+            },
+            "type": "array"
+          },
+          "total": {
+            "type": "integer"
+          },
+          "next": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PageAnchor"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "prev": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PageAnchor"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "next",
+          "prev",
+          "total"
+        ],
+        "title": "Page[PublicRecordSummary]"
       },
       "Page_squid.core.submissions.application.reviews.CreditedBuild_": {
         "properties": {

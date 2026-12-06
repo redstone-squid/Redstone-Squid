@@ -13,7 +13,7 @@ from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.records.application import RecordComputationService
 from squid.core.records.application.doors.live import DoorRecordQuery
 from squid.core.records.application.doors.queries import DoorPointQuery, DoorRecordQueryService
-from squid.core.records.application.models import RecordListFilters
+from squid.core.records.application.read_models import RecordListFilters
 from squid.core.tags.models import TagAuthority, TagDefinition, TagModerationStatus, TagSemanticKind, TagValueType
 from tests.support.build_edits import build_edit_session
 

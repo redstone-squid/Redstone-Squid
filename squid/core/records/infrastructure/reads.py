@@ -33,13 +33,8 @@ from whenever import Instant
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.errors import DataIntegrityError
 from squid.core.records.application.metrics import holder_metrics
-from squid.core.records.application.models import (
-    RecordCriterionTab,
-    RecordHolderPeriod,
-    ReleaseRun,
-    StandingOutcome,
-    TitleStanding,
-)
+from squid.core.records.application.read_models import RecordCriterionTab, ReleaseRun
+from squid.core.records.application.standings import RecordHolderPeriod, StandingOutcome, TitleStanding
 from squid.core.records.domain import RecordCriterion, RecordVersionShortcut
 from squid.core.records.domain.build_records import BuildRecords, BuildTitle
 from squid.core.records.domain.categories import CategoryIdentity

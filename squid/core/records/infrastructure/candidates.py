@@ -19,10 +19,7 @@ from squid.core.builds.domain.compatibility import CompatibilityChoice
 from squid.core.builds.domain.expansion_evaluation import NormalizedExpansion
 from squid.core.builds.models import Door, Extender
 from squid.core.catalogue.domain import TitleTerm
-from squid.core.records.application.models import (
-    CandidateBuild,
-    CandidateTag,
-)
+from squid.core.records.application.candidates import CandidateBuild, CandidateTag
 from squid.core.records.domain import (
     BuildKind,
     Candidate,

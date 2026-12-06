@@ -23,9 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from squid.core.records.application.computation.progress import record_rebuild_checkpoint
 from squid.core.records.application.computation.release_history import ReleasePeriod
-from squid.core.records.application.models import (
-    StandingOutcome,
-)
+from squid.core.records.application.standings import StandingOutcome
 from squid.core.records.domain import BuildKind, RecordCriterion
 from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.events import FrontierGain, RecordChange, RecordChangeKind

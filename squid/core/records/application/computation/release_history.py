@@ -7,9 +7,10 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime
 from itertools import pairwise
 
+from squid.core.records.application.computation.results import ComputedRecordResult
 from squid.core.records.application.history import DoorHolderPeriod
 from squid.core.records.application.measurements import metric_snapshot
-from squid.core.records.application.models import ComputedRecordResult, StandingHolder, StandingOutcome
+from squid.core.records.application.standings import StandingHolder, StandingOutcome
 from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.frontier import FrontierPoint, FrontierResolution
 from squid.core.records.domain.models import RecordCriterion

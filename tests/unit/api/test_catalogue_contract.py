@@ -16,12 +16,8 @@ from squid.core.builds.domain import BuildStatus, MediaTypeLiteral
 from squid.core.builds.models import Build, Door, Extender, Utility
 from squid.core.messages.domain.models import MessageRef
 from squid.core.records.application import PublicRecordQueryService
-from squid.core.records.application.models import (
-    PublicRecordDetail,
-    StandingHolder,
-    StandingOutcome,
-    TitleStanding,
-)
+from squid.core.records.application.read_models import PublicRecordDetail
+from squid.core.records.application.standings import StandingHolder, StandingOutcome, TitleStanding
 from squid.core.records.domain import RecordCriterion
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.sponsors import PublicSponsor

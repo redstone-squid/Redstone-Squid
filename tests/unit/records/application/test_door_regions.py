@@ -13,9 +13,9 @@ from squid.core.builds.domain.expansion import (
     ExpansionParameter,
 )
 from squid.core.builds.domain.openings import Opening
+from squid.core.records.application.candidates import CandidateBuild
 from squid.core.records.application.doors.live import DoorRecordLookup, evaluate_door_record
 from squid.core.records.application.doors.opening_regions import DoorRegionResult, analyze_door_regions
-from squid.core.records.application.models import CandidateBuild
 from squid.core.records.domain.regions.widths import RegionAnalysisStatus, RegionLimits
 from tests.unit.records.application.test_live import NOW, fixed
 

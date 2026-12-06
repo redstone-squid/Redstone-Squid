@@ -18,7 +18,7 @@ from squid.core.accounts.domain import IdentityProvider
 from squid.core.actors import ActingContext
 from squid.core.builds.models import Build
 from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_RECLASSIFY, REPORT_LIST, REPORT_RESOLVE
-from squid.core.records.application.models import PublicRecordDetail
+from squid.core.records.application.read_models import PublicRecordDetail
 from squid.core.reports.application import CatalogueReports, ReportCase
 from squid.core.reports.domain import ReportKind, ReportStatus
 from squid.core.reports.models import CatalogueReport, ReportGroup

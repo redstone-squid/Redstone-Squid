@@ -1,12 +1,27 @@
 """Concrete computation inputs detached from database sessions."""
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 
-from squid.core.records.application.models import CandidateBuild, PriorPublication, ScopedCategory
-from squid.core.records.domain.categories import CategoryIdentity
+from squid.core.records.application.candidates import CandidateBuild
+from squid.core.records.application.doors.live import DoorRecordQuery
+from squid.core.records.domain.categories import CategoryIdentity, ScopedCategory
 from squid.core.records.domain.models import BuildKind
 from squid.core.versions.domain import Edition
+
+
+@dataclass(frozen=True, slots=True)
+class PriorPublication:
+    """What is published now, as far as working out an affected set needs.
+
+    `live` holds every category with a current result. `memberships` holds, for
+    each build the batch changes, the live categories it was a member of.
+    """
+
+    live: frozenset[ScopedCategory] = frozenset()
+    memberships: Mapping[int, frozenset[ScopedCategory]] = field(default_factory=dict)
+    region_queries: tuple[DoorRecordQuery, ...] = ()
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

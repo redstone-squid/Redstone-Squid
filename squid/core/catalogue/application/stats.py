@@ -5,7 +5,7 @@ from typing import Protocol
 
 from squid.core.actors import ActingContext, application_operation
 from squid.core.builds.domain import BuildStatus
-from squid.core.records.application.models import ALL_RECORDS, RecordListFilters
+from squid.core.records.application.read_models import ALL_RECORDS, RecordListFilters
 from squid.core.unit_of_work import UnitOfWork, UnitOfWorkFactory
 
 

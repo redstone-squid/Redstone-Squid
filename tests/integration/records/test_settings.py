@@ -15,15 +15,11 @@ from squid.core.errors import ConflictError, NotFoundError
 from squid.core.permissions.application.services import PermissionService
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.records.application import RecordComputationService
+from squid.core.records.application.candidates import CandidateBuild
+from squid.core.records.application.computation.batch import ComputationBatch
 from squid.core.records.application.doors.range_analysis import DoorRangeAnalysis, DoorRangeQuery, analyze_door_widths
 from squid.core.records.application.doors.range_publication import RangePublicationService
-from squid.core.records.application.models import (
-    CandidateBuild,
-    ComputationBatch,
-    RecordEditionReleases,
-    RecordListFilters,
-    RecordReleaseAlias,
-)
+from squid.core.records.application.read_models import RecordEditionReleases, RecordListFilters, RecordReleaseAlias
 from squid.core.records.domain import BuildKind, RecordCriterion
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.records.domain.models import RecordRelease

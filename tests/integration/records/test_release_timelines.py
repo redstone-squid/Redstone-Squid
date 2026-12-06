@@ -16,7 +16,7 @@ from squid.core.notifications.domain import NotificationMessage, SubscriptionKin
 from squid.core.notifications.models import InboxNotification, NotificationProfile, NotificationSubscription
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.records.application.computation.release_history import ReleasePeriod
-from squid.core.records.application.models import StandingHolder, StandingOutcome
+from squid.core.records.application.standings import StandingHolder, StandingOutcome
 from squid.core.records.domain import BuildKind, RecordCriterion, RecordRelease
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape, ExtenderShape
 from squid.core.records.domain.events import RecordChange, RecordChangeKind, RecordRunPublished

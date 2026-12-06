@@ -4,7 +4,7 @@ from collections.abc import Sequence
 from itertools import zip_longest
 from typing import cast
 
-from squid.core.records.application.models import ComputedRecordResult
+from squid.core.records.application.computation.results import ComputedRecordResult
 from squid.core.records.domain import Candidate, RecordCriterion, reduce_timing_variants
 
 

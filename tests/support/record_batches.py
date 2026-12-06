@@ -2,8 +2,9 @@
 
 from dataclasses import replace
 
+from squid.core.records.application.computation.batch import ComputationBatch
 from squid.core.records.application.computation.release_history import ReleaseHistory
-from squid.core.records.application.models import ComputationBatch, ComputedRecordResult
+from squid.core.records.application.computation.results import ComputedRecordResult
 
 
 def batch_with_records(batch: ComputationBatch, records: tuple[ComputedRecordResult, ...]) -> ComputationBatch:

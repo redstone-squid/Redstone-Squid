@@ -3,7 +3,7 @@
 from collections.abc import Sequence
 
 from squid.core.builds.domain.expansion_evaluation import PointStatus
-from squid.core.records.application.models import CategoryCandidates, ComputedRecordResult, FrontierEntrant
+from squid.core.records.application.computation.results import CategoryCandidates, ComputedRecordResult, FrontierEntrant
 from squid.core.records.domain import RecordCriterion, TitleFormatter
 from squid.core.records.domain.credit import BuildCredit
 from squid.core.records.domain.door_evidence import DoorRecordEvidence

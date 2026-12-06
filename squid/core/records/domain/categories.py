@@ -79,3 +79,7 @@ class CategoryIdentity:
         if baseline is not None and baseline.applies(self.kind):
             return baseline.display(name, present=baseline.id in self.restriction_ids, criterion=criterion)
         return name
+
+
+type ScopedCategory = tuple[int | None, CategoryIdentity]
+"""A category within one version scope; a null version means all versions."""

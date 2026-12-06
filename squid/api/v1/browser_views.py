@@ -22,7 +22,7 @@ from squid.core.permissions.domain.catalogue import (
     BUILD_SUBMISSION_CREATE,
     BUILD_SUBMISSION_EDIT,
 )
-from squid.core.records.application.models import PublicRecordDetail, RecordViewer
+from squid.core.records.application.read_models import PublicRecordDetail, RecordViewer
 from squid.core.submissions.application.reviews import SubmissionDetail
 from squid.core.tags.domain import RecordOperator, TagAuthority, TagSemanticKind, TagValueType
 from squid.core.tags.models import TagDefinition

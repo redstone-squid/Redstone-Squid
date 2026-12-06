@@ -16,14 +16,14 @@ from squid.core.pagination import PageSelector
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.records.application import RecordComputationService
 from squid.core.records.application.metrics import MetricUnit, RecordMetric
-from squid.core.records.application.models import (
+from squid.core.records.application.read_models import (
     DoorOpeningSize,
     RecordFilterOption,
     RecordHolderChangeKind,
     RecordListFilters,
     RecordListSort,
-    RecordStatus,
 )
+from squid.core.records.application.standings import RecordStatus
 from squid.core.records.domain import BuildKind, RecordCriterion, RecordVersionShortcut
 from squid.core.records.domain.categories import DoorShape
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType

@@ -9,9 +9,9 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict
 
 from squid.core.builds.domain.expansion import DoorParameterization
+from squid.core.records.application.candidates import CandidateBuild
 from squid.core.records.application.doors.range_analysis import DoorRangeAnalysis, DoorRangeQuery, RangeLabels
 from squid.core.records.application.metrics import RecordHolderSummary
-from squid.core.records.application.models import CandidateBuild
 from squid.core.records.domain.models import BuildKind, Candidate
 
 RANGE_CALCULATOR_VERSION = "door-ranges-4"

@@ -36,9 +36,9 @@ from squid.core.builds.domain.expansion_math import (
     substitute_formula,
 )
 from squid.core.builds.domain.openings import OpeningGrid
+from squid.core.records.application.candidates import CandidateBuild
 from squid.core.records.application.doors.live import DoorRecordCategory, LookupDimension
 from squid.core.records.application.metrics import RecordHolderSummary
-from squid.core.records.application.models import CandidateBuild
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.records.domain.models import RecordCriterion
 from squid.core.records.domain.regions.math import (

@@ -1,0 +1,152 @@
+"""Approved builds and the tag facts records compare them by."""
+
+from collections.abc import Iterator
+from dataclasses import dataclass, replace
+from decimal import Decimal
+
+from squid.core.builds.domain.expansion import DoorParameterization
+from squid.core.builds.domain.expansion_evaluation import ExpansionDiagnostic, NormalizedExpansion, PointStatus
+from squid.core.catalogue.domain.titles import TitleTag
+from squid.core.records.domain import BuildKind, Candidate, DoorCategory, ExtenderCategory
+from squid.core.records.domain.door_evidence import LiveDoorConfiguration
+from squid.core.records.domain.models import RecordTagRole
+from squid.core.tags.domain.keys import EXPANDABLE, EXPANSION_TAGS
+from squid.core.versions.domain import Edition
+
+
+@dataclass(frozen=True, slots=True)
+class CandidateTag:
+    """A tag value and the category threshold a candidate can satisfy.
+
+    `assigned_value` is the build's actual value. `category_value` overrides it
+    for category titles: a build three blocks wide can enter an at-most-four-wide
+    category while keeping its measured width of three.
+    """
+
+    id: int
+    kind: RecordTagRole
+    name: str
+    restriction_type: str | None = None
+    stable_key: str | None = None
+    value_type: str = "none"
+    assigned_value: Decimal | str | bool | None = None
+    category_value: Decimal | str | bool | None = None
+    record_operator: str | None = None
+    render_template: str = "{name}"
+    display_unit: str | None = None
+    display_scale: Decimal = Decimal(1)
+    translations: tuple[tuple[str, str], ...] = ()
+    title_rank: int | None = None
+    edition: Edition | None = None
+
+    @property
+    def category_name(self) -> str:
+        """Render the category threshold represented by this tag."""
+        value = self.category_value if self.category_value is not None else self.assigned_value
+        if value is None:
+            return self.name
+        if isinstance(value, Decimal):
+            value *= self.display_scale
+        rendered_value = _render_scalar(value)
+        unit = self.display_unit or ""
+        return self.render_template.format(name=self.name, value=rendered_value, unit=unit).strip()
+
+    def title_tag(self) -> TitleTag:
+        """This tag as a category title term, worded by its category threshold."""
+        return TitleTag(
+            self.category_name,
+            self.id,
+            self.stable_key or "",
+            self.title_rank,
+            tuple((locale, replace(self, name=label).category_name) for locale, label in self.translations),
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class CandidateBuild:
+    """An approved build plus the facts needed to derive its categories."""
+
+    kind: BuildKind
+    candidate: Candidate
+    version_ids: frozenset[int]
+    restrictions: tuple[CandidateTag, ...]
+    types: tuple[CandidateTag, ...]
+    door: DoorCategory | None = None
+    extender: ExtenderCategory | None = None
+    parameterization: DoorParameterization | None = None
+    door_opening: tuple[int, int, int] | None = None
+    editions: frozenset[Edition] = frozenset({"Java"})
+
+    def configurations_at(self, opening: tuple[int, int, int], *, first_id: int = 0) -> Iterator[LiveDoorConfiguration]:
+        """Yield point evidence with consecutive IDs, including unresolved branch claims."""
+        build = self.candidate
+        if self.parameterization is None:
+            if self.door_opening == opening:
+                yield LiveDoorConfiguration(
+                    first_id,
+                    build.build_id,
+                    None,
+                    PointStatus.SUPPORTED,
+                    volume=build.fixed_volume,
+                    minimum_volume=build.minimum_volume,
+                    timing_variants=tuple(variant.values for variant in build.timing_variants),
+                    completion_at=build.completion_at,
+                )
+            return
+
+        point = NormalizedExpansion.from_source(self.parameterization).evaluate(opening)
+        if not point.configurations:
+            yield LiveDoorConfiguration(
+                first_id, build.build_id, None, PointStatus.UNMAPPED, diagnostics=point.diagnostics
+            )
+        for id_, configuration in enumerate(point.configurations, first_id):
+            branch = self.parameterization.branches[configuration.branch_index]
+            date = min((c.completed_at for c in branch.completions if c.opening == opening), default=None)
+            diagnostics = point.diagnostics + configuration.diagnostics
+            if date is None:
+                diagnostics += (
+                    ExpansionDiagnostic(
+                        f"branches[{configuration.branch_index}].completion_time",
+                        "unverified_completion",
+                        "No verified completion date for this configuration.",
+                    ),
+                )
+            yield LiveDoorConfiguration(
+                id_,
+                build.build_id,
+                configuration.branch_index,
+                configuration.status,
+                parameters=configuration.parameters,
+                volume=configuration.volume,
+                timing_variants=configuration.timing_variants,
+                completion_at=date,
+                diagnostics=diagnostics,
+            )
+
+    def for_edition(self, edition: Edition) -> CandidateBuild:
+        """Keep only the tag predicates and pattern names available in this edition."""
+        restrictions = tuple(tag for tag in self.restrictions if tag.edition in (None, edition))
+        types = tuple(tag for tag in self.types if tag.edition in (None, edition))
+        candidate = self.candidate
+        expansion_keys = EXPANSION_TAGS if self.kind is BuildKind.DOOR else {EXPANDABLE}
+        if any(tag.stable_key in expansion_keys and tag.edition == edition for tag in restrictions):
+            candidate = replace(candidate, fixed_volume=None, minimum_volume=None)
+        if types == self.types and restrictions == self.restrictions and candidate == self.candidate:
+            return self
+        names = tuple(tag.title_tag() for tag in types)
+        return replace(
+            self,
+            types=types,
+            restrictions=restrictions,
+            candidate=candidate,
+            door=replace(self.door, types=names) if self.door and types != self.types else self.door,
+            extender=replace(self.extender, types=names) if self.extender and types != self.types else self.extender,
+        )
+
+
+def _render_scalar(value: Decimal | str | bool) -> str:
+    if isinstance(value, Decimal):
+        return format(value.normalize(), "f")
+    if isinstance(value, bool):
+        return str(value).lower()
+    return value

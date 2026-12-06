@@ -11,6 +11,7 @@ import anyio
 from squid.core.actors import ActingContext, application_operation
 from squid.core.builds.domain.expansion_evaluation import PointStatus
 from squid.core.errors import ServiceUnavailableError
+from squid.core.records.application.candidates import CandidateBuild
 from squid.core.records.application.doors.live import (
     DoorOpeningCoordinates,
     DoorRecordLookup,
@@ -23,7 +24,6 @@ from squid.core.records.application.doors.region_publications import (
     PointPublication,
 )
 from squid.core.records.application.history import DoorHolderHistory
-from squid.core.records.application.models import CandidateBuild
 from squid.core.records.application.ports import RecordUnitOfWork
 from squid.core.records.domain import BuildKind, RecordCriterion, RecordFact, RecordVersionShortcut
 from squid.core.records.domain.door_evidence import LiveDoorRecord

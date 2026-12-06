@@ -2822,19 +2822,9 @@ export type PageSquidCoreRecordsApplicationDoorsRangeSnapshotsRangeRegistration 
 };
 
 /**
- * Page[PublicRecordSummary]
- */
-export type PageSquidCoreRecordsApplicationModelsPublicRecordSummary = {
-    items: Array<PublicRecordSummary>;
-    total: number;
-    next: PageAnchor | null;
-    prev: PageAnchor | null;
-};
-
-/**
  * Page[RecomputeItem]
  */
-export type PageSquidCoreRecordsApplicationModelsRecomputeItem = {
+export type PageSquidCoreRecordsApplicationInspectionRecomputeItem = {
     items: Array<RecomputeItem>;
     total: number;
     next: PageAnchor | null;
@@ -2844,8 +2834,18 @@ export type PageSquidCoreRecordsApplicationModelsRecomputeItem = {
 /**
  * Page[RecordDrift]
  */
-export type PageSquidCoreRecordsApplicationModelsRecordDrift = {
+export type PageSquidCoreRecordsApplicationInspectionRecordDrift = {
     items: Array<RecordDrift>;
+    total: number;
+    next: PageAnchor | null;
+    prev: PageAnchor | null;
+};
+
+/**
+ * Page[PublicRecordSummary]
+ */
+export type PageSquidCoreRecordsApplicationReadModelsPublicRecordSummary = {
+    items: Array<PublicRecordSummary>;
     total: number;
     next: PageAnchor | null;
     prev: PageAnchor | null;
@@ -11978,7 +11978,7 @@ export type RecordsListResponses = {
     /**
      * Request fulfilled, document follows
      */
-    200: PageSquidCoreRecordsApplicationModelsPublicRecordSummary;
+    200: PageSquidCoreRecordsApplicationReadModelsPublicRecordSummary;
 };
 
 export type RecordsListResponse = RecordsListResponses[keyof RecordsListResponses];
@@ -12885,7 +12885,7 @@ export type RecordsRecomputeQueueResponses = {
     /**
      * Request fulfilled, document follows
      */
-    200: PageSquidCoreRecordsApplicationModelsRecomputeItem;
+    200: PageSquidCoreRecordsApplicationInspectionRecomputeItem;
 };
 
 export type RecordsRecomputeQueueResponse = RecordsRecomputeQueueResponses[keyof RecordsRecomputeQueueResponses];
@@ -12944,7 +12944,7 @@ export type RecordsDriftResponses = {
     /**
      * Request fulfilled, document follows
      */
-    200: PageSquidCoreRecordsApplicationModelsRecordDrift;
+    200: PageSquidCoreRecordsApplicationInspectionRecordDrift;
 };
 
 export type RecordsDriftResponse = RecordsDriftResponses[keyof RecordsDriftResponses];

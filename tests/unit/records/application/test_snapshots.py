@@ -4,9 +4,9 @@ from decimal import Decimal
 from unittest.mock import Mock
 
 from squid.core.records.application import RecordComputationService
+from squid.core.records.application.candidates import CandidateBuild, CandidateTag
 from squid.core.records.application.computation.snapshots import RecordSnapshot
 from squid.core.records.application.doors.queries import DoorPointQuery, DoorPointResult
-from squid.core.records.application.models import CandidateBuild, CandidateTag
 from squid.core.records.domain import BuildKind, Candidate, DoorCategory, ExtenderCategory, RecordCriterion
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.records.domain.models import DOOR_TIMING_METHODS, RecordTagRole, TimingVariant

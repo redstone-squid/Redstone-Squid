@@ -39,7 +39,7 @@ from squid.core.records.application.doors.range_ports import RangeListFilters
 from squid.core.records.application.doors.range_publication import RangePublicationService
 from squid.core.records.application.doors.range_snapshots import RangeAttempt, RangePublication, RangeRegistration
 from squid.core.records.application.metrics import MetricUnit, RecordMetric
-from squid.core.records.application.models import (
+from squid.core.records.application.read_models import (
     GroupedStanding,
     PublicRecordDetail,
     PublicRecordSummary,
@@ -50,11 +50,8 @@ from squid.core.records.application.models import (
     RecordHolderChange,
     RecordListFilters,
     RecordListSort,
-    RecordStatus,
-    StandingHolder,
-    StandingOutcome,
-    TitleStanding,
 )
+from squid.core.records.application.standings import RecordStatus, StandingHolder, StandingOutcome, TitleStanding
 from squid.core.records.domain import (
     BuildKind,
     CandidateGap,

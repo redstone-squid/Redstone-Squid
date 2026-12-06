@@ -8,21 +8,21 @@ from squid.core.pagination import FIRST_PAGE, Page, PageSelector
 from squid.core.permissions.application.services import PermissionService
 from squid.core.permissions.domain.catalogue import RECORD_ENTRY_INSPECT, RECORD_ENTRY_REBUILD
 from squid.core.records.application.computation import RecordComputationService
-from squid.core.records.application.models import (
-    RebuildSummary,
+from squid.core.records.application.computation.batch import RebuildSummary
+from squid.core.records.application.inspection import (
     RecomputeItem,
-    RecomputeTarget,
     RecordDrift,
     RecordGap,
     RecordInspection,
     RecordNameDiagnostic,
-    RecordReleaseAlias,
 )
 from squid.core.records.application.ports import (
     RecordUnitOfWork,
 )
+from squid.core.records.application.read_models import RecordReleaseAlias
 from squid.core.records.domain import BuildKind, RecordVersionShortcut
 from squid.core.records.domain.categories import CategoryIdentity
+from squid.core.records.domain.models import RecomputeTarget
 from squid.core.records.errors import NoMatchingRecordCategoryError, RecordNotFoundError
 from squid.core.unit_of_work import UnitOfWorkFactory
 from squid.core.versions.domain import Edition

@@ -15,10 +15,10 @@ from squid.core.builds.domain.expansion import (
     ExpansionBuildDimensions,
     ExpansionParameter,
 )
+from squid.core.records.application.candidates import CandidateBuild
 from squid.core.records.application.doors.live import DoorRecordLookup, evaluate_door_record
 from squid.core.records.application.doors.range_analysis import DoorRangeAnalysis, DoorRangeQuery, analyze_door_widths
 from squid.core.records.application.doors.range_snapshots import RangeSource
-from squid.core.records.application.models import CandidateBuild
 from squid.core.records.domain import BuildKind, Candidate, CandidateGap, RecordFact
 from squid.core.records.domain.regions.widths import RegionAnalysisStatus, RegionLimits
 

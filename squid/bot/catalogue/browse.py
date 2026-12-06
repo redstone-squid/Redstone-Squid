@@ -47,7 +47,7 @@ from squid.core.permissions.domain.catalogue import (
     RECORD_ENTRY_REBUILD,
 )
 from squid.core.records.application import PublicRecordQueryService
-from squid.core.records.application.models import PublicRecordSummary
+from squid.core.records.application.read_models import PublicRecordSummary
 from squid.core.records.domain import RecordCriterion, RecordVersionShortcut
 from squid.core.schematics.application import SchematicService
 from squid.core.search.application import SearchService

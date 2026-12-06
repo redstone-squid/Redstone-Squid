@@ -11,9 +11,9 @@ import anyio
 from pydantic import ValidationError
 
 from squid.core.errors import ServiceUnavailableError
+from squid.core.records.application.candidates import CandidateBuild
 from squid.core.records.application.doors.range_analysis import DoorRangeAnalysis, DoorRangeQuery
 from squid.core.records.application.doors.range_snapshots import RangeSource
-from squid.core.records.application.models import CandidateBuild
 from squid.core.records.domain.regions.widths import DEFAULT_REGION_LIMITS, RegionAnalysisStatus
 from squid.core.records.infrastructure.doors.range_limits import DEFAULT_PROCESS_LIMITS, RangeProcessLimits
 from squid.core.records.infrastructure.doors.range_wire import RANGE_RESULT, RangeWorkerRequest, failed_analysis

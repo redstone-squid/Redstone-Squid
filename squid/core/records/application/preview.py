@@ -11,13 +11,11 @@ from squid.core.actors import ActingContext, application_operation
 from squid.core.builds.application.queries import BuildQueryRepository
 from squid.core.builds.domain.models import PublicBuildStatus
 from squid.core.catalogue.domain.titles import CatalogueName
+from squid.core.records.application.candidates import CandidateBuild
+from squid.core.records.application.computation.results import ComputedRecordResult
 from squid.core.records.application.computation.snapshots import RecordSnapshot
 from squid.core.records.application.measurements import metric_snapshot
 from squid.core.records.application.metrics import snapshot_values
-from squid.core.records.application.models import (
-    CandidateBuild,
-    ComputedRecordResult,
-)
 from squid.core.records.domain import BuildKind, CandidateGap, RecordCriterion, RecordFact
 from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.frontier import FrontierPoint

@@ -9,7 +9,7 @@ from squid.bot.catalogue.rows import DETAIL_INDENT
 from squid.bot.ui import tr
 from squid.core.catalogue.domain import FormalHeading
 from squid.core.records.application.metrics import RecordMetric
-from squid.core.records.application.models import PublicRecordSummary
+from squid.core.records.application.read_models import PublicRecordSummary
 from squid.core.records.domain.models import BuildKind, RecordCriterion, RecordVersionShortcut
 from squid.core.search.application.results import RecordSearchHit
 from squid.core.vocabulary import BUILD_KINDS, VERSION_SCOPES
