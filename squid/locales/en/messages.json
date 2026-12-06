@@ -7447,7 +7447,7 @@
       }
     ],
     "locations": [
-      "squid/core/builds/domain/models.py:198"
+      "squid/core/builds/domain/models.py:197"
     ]
   },
   "builds-build-data-invalid": {
@@ -7465,7 +7465,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/models.py:271"
+      "squid/core/builds/models.py:278"
     ]
   },
   "builds-check-id-action": {
@@ -7588,7 +7588,7 @@
       }
     ],
     "locations": [
-      "squid/core/builds/domain/models.py:222"
+      "squid/core/builds/domain/models.py:221"
     ]
   },
   "builds-restriction-does-not-exist": {
@@ -23842,7 +23842,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/domain/finalization.py:303"
+      "squid/core/submissions/domain/finalization.py:287"
     ]
   },
   "submissions-form-revision-protocol": {
@@ -23890,7 +23890,7 @@
       }
     ],
     "locations": [
-      "squid/core/submissions/domain/finalization.py:132"
+      "squid/core/submissions/domain/finalization.py:116"
     ]
   },
   "submissions-json-contain-too": {
@@ -23914,7 +23914,7 @@
       }
     ],
     "locations": [
-      "squid/core/submissions/domain/finalization.py:327"
+      "squid/core/submissions/domain/finalization.py:311"
     ]
   },
   "submissions-keys-unique": {
@@ -23929,7 +23929,7 @@
       }
     ],
     "locations": [
-      "squid/core/submissions/domain/finalization.py:324"
+      "squid/core/submissions/domain/finalization.py:308"
     ]
   },
   "submissions-min-items-exceed": {
@@ -23990,7 +23990,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/domain/finalization.py:200"
+      "squid/core/submissions/domain/finalization.py:184"
     ]
   },
   "submissions-normalized-submission-origin": {
@@ -23999,7 +23999,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/domain/finalization.py:264"
+      "squid/core/submissions/domain/finalization.py:248"
     ]
   },
   "submissions-normalized-submission-schema": {
@@ -24008,7 +24008,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/domain/finalization.py:267"
+      "squid/core/submissions/domain/finalization.py:251"
     ]
   },
   "submissions-not-string-list": {
@@ -24114,7 +24114,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/domain/finalization.py:273"
+      "squid/core/submissions/domain/finalization.py:257"
     ]
   },
   "submissions-paper-installation-origin-required": {
@@ -24195,7 +24195,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/domain/finalization.py:169"
+      "squid/core/submissions/domain/finalization.py:153"
     ]
   },
   "submissions-ready-schematic-assessment": {
@@ -24204,7 +24204,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/domain/finalization.py:215"
+      "squid/core/submissions/domain/finalization.py:199"
     ]
   },
   "submissions-rejected-build-submission": {
@@ -24213,7 +24213,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/domain/finalization.py:315"
+      "squid/core/submissions/domain/finalization.py:299"
     ]
   },
   "submissions-rejected-preparation-requirement": {
@@ -24291,7 +24291,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/domain/finalization.py:175"
+      "squid/core/submissions/domain/finalization.py:159"
     ]
   },
   "submissions-schema-id-stable": {
@@ -24360,7 +24360,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/domain/finalization.py:282"
+      "squid/core/submissions/domain/finalization.py:266"
     ]
   },
   "submissions-staged-attachment-unavailable": {
@@ -24402,7 +24402,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/domain/finalization.py:288"
+      "squid/core/submissions/domain/finalization.py:272"
     ]
   },
   "submissions-suggestions-unofficial": {
@@ -24483,7 +24483,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/submissions/domain/finalization.py:197"
+      "squid/core/submissions/domain/finalization.py:181"
     ]
   },
   "submissions-versions": {

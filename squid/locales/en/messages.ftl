@@ -2253,13 +2253,13 @@ builds-alias-restriction = That alias is already on this restriction.
 # squid/core/builds/errors.py:133
 builds-alias-used = That alias is already used by another restriction.
 
-# squid/core/builds/domain/models.py:198
+# squid/core/builds/domain/models.py:197
 builds-attribute-immutable = Attribute `{ $name }` is immutable!
 
 # squid/core/builds/errors.py:12
 builds-build-data-invalid = The build data is invalid.
 
-# squid/core/builds/models.py:271
+# squid/core/builds/models.py:278
 builds-build-instantiated-directly = Build cannot be instantiated directly; construct a category subclass or use from_spec.
 
 # squid/core/builds/errors.py:35
@@ -2298,7 +2298,7 @@ builds-errors-wait-for-the-other-edit-to-finish = Wait for the other edit to fin
 # squid/core/builds/errors.py:68
 builds-if-match-build = An If-Match build revision is required for this operation.
 
-# squid/core/builds/domain/models.py:222
+# squid/core/builds/domain/models.py:221
 builds-not-dataclass = { $class_name } is not a dataclass
 
 # squid/core/builds/errors.py:106
@@ -7166,7 +7166,7 @@ submissions-finalization-job-missing = processing draft has no active finalizati
 # squid/core/submissions/application/finalization.py:296
 submissions-finalization-result-missing = submitted draft has no retained finalization result
 
-# squid/core/submissions/domain/finalization.py:303
+# squid/core/submissions/domain/finalization.py:287
 submissions-finalized-build-identity = finalized build identity is invalid
 
 # squid/core/builds/form/fields.py:467
@@ -7178,16 +7178,16 @@ submissions-i-permission-distribute = I have permission to distribute this schem
 # squid/core/submissions/domain/drafts.py:96
 submissions-invalid-draft-field-id = invalid draft field ID: { $field_id }
 
-# squid/core/submissions/domain/finalization.py:132
+# squid/core/submissions/domain/finalization.py:116
 submissions-invalid-submission-attention = invalid submission attention field ID: { $field_id }
 
 # squid/core/submissions/domain/drafts.py:273
 submissions-json-contain-too = draft JSON values contain too many nodes
 
-# squid/core/submissions/domain/finalization.py:327
+# squid/core/submissions/domain/finalization.py:311
 submissions-keys-stable-lowercase = { $label } keys must be stable lowercase identifiers
 
-# squid/core/submissions/domain/finalization.py:324
+# squid/core/submissions/domain/finalization.py:308
 submissions-keys-unique = { $label } keys must be unique
 
 # squid/core/builds/form/fields.py:201
@@ -7205,13 +7205,13 @@ submissions-name-and-credits = Name and credits
 # squid/core/builds/form/fields.py:196
 submissions-negative = { $name } cannot be negative
 
-# squid/core/submissions/domain/finalization.py:200
+# squid/core/submissions/domain/finalization.py:184
 submissions-normalized-media-upload = normalized media upload identifiers must be unique
 
-# squid/core/submissions/domain/finalization.py:264
+# squid/core/submissions/domain/finalization.py:248
 submissions-normalized-submission-origin = normalized submission origin is invalid
 
-# squid/core/submissions/domain/finalization.py:267
+# squid/core/submissions/domain/finalization.py:251
 submissions-normalized-submission-schema = normalized submission schema origin is invalid
 
 # squid/core/submissions/domain/normalization.py:137
@@ -7244,7 +7244,7 @@ submissions-overall-size = Overall size
 # squid/core/submissions/domain/drafts.py:184
 submissions-owner-account-id = owner_account_id must be positive
 
-# squid/core/submissions/domain/finalization.py:273
+# squid/core/submissions/domain/finalization.py:257
 submissions-paper-installation-only = Only Paper submissions may retain an installation ID.
 
 # squid/core/submissions/application/drafts.py:390
@@ -7271,13 +7271,13 @@ submissions-propose-wiring-restrictions = Other wiring restrictions
 # squid/core/builds/form/manifest.py:320
 submissions-public-schematic-license = Schematic license
 
-# squid/core/submissions/domain/finalization.py:169
+# squid/core/submissions/domain/finalization.py:153
 submissions-public-schematic-rights-required = public schematics require a license and rights attestation
 
-# squid/core/submissions/domain/finalization.py:215
+# squid/core/submissions/domain/finalization.py:199
 submissions-ready-schematic-assessment = only a ready schematic assessment may expose an artifact ID
 
-# squid/core/submissions/domain/finalization.py:315
+# squid/core/submissions/domain/finalization.py:299
 submissions-rejected-build-submission = rejected build submission requires at least one issue
 
 # squid/core/submissions/application/preparation.py:47
@@ -7301,7 +7301,7 @@ submissions-restrictions-tags = Restrictions and tags
 # squid/core/submissions/application/finalization.py:457
 submissions-retry-retention-limits = finalization retry and retention limits must be positive
 
-# squid/core/submissions/domain/finalization.py:175
+# squid/core/submissions/domain/finalization.py:159
 submissions-reviewer-schematics-carry = reviewer-only schematics cannot carry a public distribution grant
 
 # squid/core/builds/form/fields.py:464
@@ -7322,7 +7322,7 @@ submissions-show-sponsoring-server = Show the sponsoring server on this build
 # squid/core/builds/form/manifest.py:189
 submissions-source-version-help = The version the schematic or world capture was exported from.
 
-# squid/core/submissions/domain/finalization.py:282
+# squid/core/submissions/domain/finalization.py:266
 submissions-sponsor-installation-match-required = Sponsor attribution requires a matching Paper installation projection.
 
 # squid/core/submissions/application/attachments.py:107
@@ -7334,7 +7334,7 @@ submissions-state-edited = drafts in { $current_status } state cannot be edited
 # squid/core/submissions/application/drafts.py:272
 submissions-submission-form-revisions = submission form revisions must be upgraded one checked-in revision at a time
 
-# squid/core/submissions/domain/finalization.py:288
+# squid/core/submissions/domain/finalization.py:272
 submissions-submission-retain-sponsor = A submission cannot retain a sponsor projection when attribution was not requested.
 
 # squid/core/builds/form/manifest.py:758
@@ -7355,7 +7355,7 @@ submissions-unsupported-checked-submission = unsupported checked-in submission f
 # squid/core/submissions/domain/normalization.py:122
 submissions-validated-field-not = validated field { $field_id } is not a boolean
 
-# squid/core/submissions/domain/finalization.py:197
+# squid/core/submissions/domain/finalization.py:181
 submissions-verified-artifact-identifiers = verified artifact identifiers cannot be nil UUIDs
 
 # squid/core/builds/form/manifest.py:406
