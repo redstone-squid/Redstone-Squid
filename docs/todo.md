@@ -17,9 +17,9 @@
   - `FASTEST SMALLEST`
   - `SMALLEST FASTEST`
 - [ ] Add calculators and typed categories for entrances and utilities.
-- [ ] Add piston-extender create/update submission persistence; record computation and read/search mapping are supported.
-  - Then settle the door and extender timing representations (the deferred last phase of the
-    schema audit): keep the `*_timing_variants` tables and write them, or drop them.
+- [x] Add piston-extender create/update submission persistence.
+- [ ] Keep door and extender timings on the build and drop the `*_timing_variants` tables.
+  - See `docs/plans/build-timings.md`. Edited timings of doors submitted before July do not reach records until then.
 - [x] Implement the fixed-size Door Rules title formatter.
   - Includes trapdoor rewrites, animated restrictions, named layouts, canonical aliases, and conflict diagnostics.
 - [x] Add algebraic and minimal expandable-size title forms.
