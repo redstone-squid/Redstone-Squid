@@ -30,6 +30,10 @@ happen.
 - Domain events stay for facts a consumer must see once each, in order, such as a submission
   needing review. They do not replace the derived-data queues.
 - Python code does not enqueue derived-data work that a trigger already covers.
+- Notifications already follow this split. The `core` event consumer turns events into inbox
+  rows and queues one `notification_deliveries` row per DM. DMs stay a queue: one event fans out
+  to many recipients, and each DM retries, dead-letters and survives account merges on its own,
+  which one delivery per event and consumer cannot do.
 
 ## Phases
 
@@ -40,9 +44,6 @@ happen.
    the trigger for its source table, or record why it cannot be there.
 3. **Shared claiming.** Move the five self-locking queues onto `ClaimedRowQueue` where their
    lifecycle matches (claim, complete or fail by token). Finalization keeps its own retry
-   rules, but should share claiming and fencing.
-
-## Open question
-
-Whether notifications should be domain events rather than a queue. Decide when notifications
-next change.
+   rules, but should share claiming and fencing. Notification deliveries pass the DM profile and
+   Discord identity checks as `where` conditions, fence on the merge generation too, and load
+   the recipient after claiming.
