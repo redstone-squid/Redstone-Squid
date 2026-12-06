@@ -102,7 +102,8 @@ async def test_one_resource_publish_refreshes_two_panels_without_second_post_wri
     bot = RedstoneSquid.__new__(RedstoneSquid)
     bot.topic_bus = bus
     bot.topic_publisher = bus
-    bot.services = bot_services(posts=posts)
+    application = bot_services(posts=posts)
+    bot._open_application = lambda _context: application
     bot.post_reconciler = reconciler
     source = "after"
 

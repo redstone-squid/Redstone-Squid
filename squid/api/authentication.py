@@ -33,6 +33,7 @@ class CallerAuthenticationMiddleware(AbstractAuthenticationMiddleware):
             await enforce_route_rate_limits(request, await authenticated_caller(request))
         caller = await current_caller(request)
         context = caller.context()
+        request.state.acting_context = context
         current_acting_context.set(context)
         impersonation_use.set(context.effective.audit_reference)
         choice = request.headers.get("Squid-Title-Baseline")

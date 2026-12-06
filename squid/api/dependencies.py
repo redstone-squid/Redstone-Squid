@@ -6,8 +6,9 @@ from litestar import Request
 from litestar.di import NamedDependency, Provide
 from litestar.params import SkipValidation
 
-from squid.api.security import Caller, current_caller
+from squid.api.security import ANONYMOUS, Caller, current_caller
 from squid.core.accounts.application import AccountService
+from squid.core.actors import ActingContext
 from squid.core.auth.application.web import WebSessionService
 from squid.core.builds.application import BuildQueryService, BuildService
 from squid.core.catalogue.application import CatalogueStatsService
@@ -30,9 +31,10 @@ from squid.runtime import ApiApplication, ApplicationRuntime
 
 
 async def get_services(request: Request) -> ApiApplication:
-    """Return application services initialized during API startup."""
+    """Return the application acting for this request's authenticated caller."""
     runtime = cast(ApplicationRuntime[ApiApplication], request.app.state.runtime)
-    return runtime.services
+    context = request.state.get("acting_context")
+    return runtime.open(context if isinstance(context, ActingContext) else ANONYMOUS.context())
 
 
 Services = NamedDependency[SkipValidation[ApiApplication]]

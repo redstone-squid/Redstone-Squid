@@ -72,7 +72,8 @@ async def command_environment(
             uow_factory=partial(FakeSettingsUnitOfWork, settings_state()),
         )
         services = replace(services, settings=settings)
-    bot = CommandTestBot(services, development_mode=development_mode)
+    application = services
+    bot = CommandTestBot(lambda _context: application, development_mode=development_mode)
     bot.extension_manager = ExtensionManager(extensions)
     async with bot.background_tasks.running(), bot.ui.running(), simcord.run(bot, settle_timeout=SETTLE_TIMEOUT) as env:
         try:

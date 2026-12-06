@@ -16,7 +16,7 @@ from squid.bot.members import DiscordMembers
 from squid.bot.ui import HOST_DEFAULTS
 from squid.bot.utils.autocomplete import BotInteraction
 from squid.core.accounts.application import AccountService
-from squid.core.actors import Actor
+from squid.core.actors import ActingContext, Actor
 from squid.core.diagnostics.application import ErrorReportService
 from squid.core.permissions.application import PermissionService
 from squid.core.permissions.application.ports import PermissionUnitOfWork
@@ -342,6 +342,10 @@ class FakeClient:
 
     def __init__(self, **attributes: Any) -> None:
         self.__dict__.update(attributes)
+
+    def open(self, context: ActingContext) -> Any:
+        """Return the supplied `services` for any acting context, as a bot opens its application."""
+        return self.__dict__["services"]
 
     @override
     def __repr__(self) -> str:

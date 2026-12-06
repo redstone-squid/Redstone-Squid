@@ -56,6 +56,7 @@ from squid.health import ProcessHealthServer
 from squid.logging_config import configure_bot_logging
 from squid.observability import configure_observability
 from squid.runtime import (
+    UNMIGRATED,
     BackgroundTaskSupervisor,
     BotApplication,
     RuntimeJob,
@@ -129,7 +130,7 @@ class RedstoneSquid(Bot):
 
     def __init__(
         self,
-        services: BotApplication,
+        open_application: Callable[[ActingContext], BotApplication],
         config: BotIdentityConfig = DEFAULT_BOT_IDENTITY,
         *,
         catbox_config: CatboxConfig = DEFAULT_CATBOX_CONFIG,
@@ -139,7 +140,7 @@ class RedstoneSquid(Bot):
         inference_reasoning_effort: str = "low",
         development_mode: bool = False,
     ):
-        self.services = services
+        self._open_application = open_application
         self.build_config = build_config
         self.notification_site_url = (
             None
@@ -252,6 +253,15 @@ class RedstoneSquid(Bot):
         if subscription is not None:
             subscription.detach()
         return await super().remove_cog(name, guild=guild, guilds=guilds)
+
+    def open(self, context: ActingContext) -> BotApplication:
+        """Open the application acting for one invocation."""
+        return self._open_application(context)
+
+    @property
+    def services(self) -> BotApplication:
+        """The application for code not yet opened per invocation; removed once every service migrates."""
+        return self.open(UNMIGRATED)
 
     @override
     def dispatch(self, event_name: str, /, *args: Any, **kwargs: Any) -> None:
@@ -522,7 +532,7 @@ async def _run_bot(
     """Run the configured Discord process until the gateway client stops."""
     async with create_bot_runtime(config.runtime) as runtime:
         bot = RedstoneSquid(
-            runtime.services,
+            runtime.open,
             config=identity_config,
             catbox_config=config.catbox,
             build_config=config.build,

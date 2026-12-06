@@ -19,7 +19,8 @@ def test_history_retains_recent_events_and_lifetime_counts() -> None:
 
 
 async def test_gateway_callbacks_and_default_mentions() -> None:
-    bot = RedstoneSquid(bot_services())
+    application = bot_services()
+    bot = RedstoneSquid(lambda _context: application)
     assert bot.allowed_mentions is not None
     assert bot.allowed_mentions.to_dict() == {"parse": []}
     with patch("discord.Client.before_identify_hook") as identify:

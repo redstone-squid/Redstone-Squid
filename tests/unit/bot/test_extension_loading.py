@@ -47,7 +47,8 @@ async def _loaded_bot(extensions: Sequence[Extension]) -> AsyncIterator[commands
     can no longer see, and the real implementation runs instead.
     """
     before = dict(sys.modules)
-    bot = RedstoneSquid(bot_services(votes=RegistrationVotes()))
+    application = bot_services(votes=RegistrationVotes())
+    bot = RedstoneSquid(lambda _context: application)
     bot.extension_manager = ExtensionManager(extensions)
     bot.background_tasks = SchedulingRecorder()
     try:

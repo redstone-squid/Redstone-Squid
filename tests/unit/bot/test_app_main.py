@@ -224,7 +224,8 @@ async def test_setup_hook_supervises_layout_jobs(mocker: MockerFixture, bridge_e
     bridge = mocker.Mock()
     bridge.run.return_value = bridge_job
     open_bridge = mocker.AsyncMock(return_value=bridge) if bridge_enabled else None
-    bot.__dict__["services"] = bot_services(open_topic_bridge=open_bridge)
+    application = bot_services(open_topic_bridge=open_bridge)
+    bot.__dict__["_open_application"] = lambda _context: application
     bot.interaction_metrics = cast(Any, UIRuntimeRecorder(metrics_job))
     bot.__dict__["ui"] = UIRuntimeRecorder(layout_job)
     mocker.patch.object(bot_app, "start_permission_epoch_watch")
