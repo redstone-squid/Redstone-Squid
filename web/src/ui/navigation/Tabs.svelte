@@ -35,7 +35,7 @@
   }: Props & { value?: string } = $props();
 
   const tabClass = cn(
-    "flex min-h-control shrink-0 cursor-pointer items-center gap-2 border-b-2 border-transparent px-3 text-sm font-semibold whitespace-nowrap text-fg-muted no-underline hover:not-aria-disabled:text-fg",
+    "flex min-h-control shrink-0 cursor-pointer items-center gap-2 border-b-2 border-transparent px-3 text-sm font-medium whitespace-nowrap text-fg-muted no-underline hover:not-aria-disabled:text-fg",
     "current:border-accent current:forced-highlight current:text-fg",
     "aria-selected:border-accent aria-selected:forced-highlight aria-selected:text-fg",
     "disabled:cursor-not-allowed disabled:opacity-60 aria-disabled:cursor-not-allowed aria-disabled:opacity-60",

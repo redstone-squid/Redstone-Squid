@@ -84,7 +84,7 @@
     <span class="text-sm text-fg-muted">{labels.drop}</span>
     <span
       class={cn(
-        "inline-flex min-h-control-sm items-center rounded-sm border px-3 text-sm font-semibold",
+        "inline-flex min-h-control-sm items-center rounded-sm border px-3 text-sm font-medium",
         disabled ? "border-line text-fg-muted" : "border-line-strong bg-surface text-fg",
       )}
       aria-hidden="true">{labels.browse}</span

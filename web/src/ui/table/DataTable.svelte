@@ -246,7 +246,7 @@
                   <a
                     href={sortLink(column.sortKey)}
                     class={cn(
-                      "flex min-h-control-sm items-center gap-1.5 rounded-xs no-underline hover:text-fg",
+                      "relative flex min-h-control-sm items-center gap-1.5 rounded-xs no-underline hover:text-fg pointer-coarse:hit-area",
                       pad,
                       sorted && "text-fg",
                       (column.numeric === true || column.align === "end") && "flex-row-reverse",
@@ -307,7 +307,7 @@
                             aria-expanded={expanded}
                             aria-controls={expanded ? subRows : undefined}
                             onclick={(event) => toggle(event, row.id)}
-                            class="-my-1 grid size-control-sm shrink-0 place-items-center rounded-sm text-fg-muted hover:bg-surface-raised hover:text-fg"
+                            class="relative -my-1 grid size-control-sm shrink-0 place-items-center rounded-sm text-fg-muted hover:bg-surface-raised hover:text-fg pointer-coarse:hit-area"
                           >
                             <ChevronRight
                               class={cn(

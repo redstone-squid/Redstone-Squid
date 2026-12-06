@@ -227,7 +227,7 @@
           data-disabled={disabled === true ? "" : undefined}
         >
           {#each values as item (item)}
-            <Chip size="sm" removeLabel={labels.remove(labelOf(item))} onRemove={() => remove(item)}
+            <Chip size="xs" removeLabel={labels.remove(labelOf(item))} onRemove={() => remove(item)}
               >{labelOf(item)}</Chip
             >
           {/each}

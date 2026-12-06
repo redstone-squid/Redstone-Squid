@@ -300,7 +300,7 @@
         <Layout as="ul" pattern="cluster" gap="xs" aria-label={m.buildTags()}>
           {#each build.tags as tag (tag.key)}
             <li>
-              <Chip size="sm">
+              <Chip size="xs">
                 {tag.value === null || typeof tag.value === "boolean"
                   ? tag.name
                   : m.buildTagValue({

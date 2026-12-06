@@ -88,6 +88,14 @@ sans face (`numeric` for tabular figures); monospace is only for `Code`. A badge
 state. Give every other fact a place by its role (eyebrow, `DescriptionList`, the detail page)
 and keep `MetaList` for two or three facts of one kind.
 
+Controls share one size scale, named alike on each: `md` (44px, the touch target) for forms
+and a page's main actions, `sm` (36px) for toolbars, the header and controls beside text, and
+`xs` (28px, `Button` and `Chip`) for actions repeated on list rows. Below `md`, a control
+standing alone adds `pointer-coarse:hit-area` to keep the touch target; rows stacked in a list
+grow with `pointer-coarse:min-h-control` instead, and a compound control such as a chip's
+remove button keeps its drawn size, since a hit area there would cover its neighbour. Filled
+actions are semibold; other controls are medium, so they stay quieter than headings.
+
 Layouts are fluid rather than tuned to a few screen sizes: `Layout` grids and wrapping rows,
 `minmax(0, 1fr)` tracks, and `clamp()` gutters and panel padding (`px-gutter`, `p-panel`).
 When a component must change shape, it queries its own width: `@container` on its root and

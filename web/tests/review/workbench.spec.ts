@@ -231,5 +231,8 @@ test("searches a picker and steps through its links using the keyboard", async (
 
 test("shows image fallbacks after hydration", async ({ page }) => {
   await page.goto("/design-system/data");
-  await expect(page.getByText("Preview could not be loaded")).toBeVisible();
+  const fallback = page.getByText("Preview could not be loaded");
+  // The image loads lazily, so it fails, and shows its fallback, only once scrolled near.
+  await fallback.evaluate((element) => element.scrollIntoView());
+  await expect(fallback).toBeVisible();
 });

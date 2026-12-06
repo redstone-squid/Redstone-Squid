@@ -100,7 +100,7 @@
   }
 
   const itemClass = cn(
-    "flex min-h-control-sm w-full items-center gap-3 rounded-xs px-3 py-2 text-start text-fg no-underline",
+    "flex min-h-control-sm w-full items-center gap-3 rounded-xs px-3 py-2 text-start text-fg no-underline pointer-coarse:min-h-control",
     "hover:bg-surface-muted focus-visible:bg-surface-muted focus-visible:outline-none",
     "current:forced-highlight current:bg-surface-muted",
   );

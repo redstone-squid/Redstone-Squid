@@ -8,7 +8,7 @@
    * A tag people interact with: a link (`href`), a toggle (`pressed` with `onclick`), or a
    * static token. A removable chip renders a separate remove control named `removeLabel`
    * (such as "Remove width ≥ 5"), as a link when `removeHref` is given so it works without
-   * JavaScript, otherwise as a button calling `onRemove`. `size="sm"` is for chips inside a
+   * JavaScript, otherwise as a button calling `onRemove`. `size="xs"` is for chips inside a
    * field's box, which must fit the box's height; its remove target stays above 24px.
    */
   type Props = {
@@ -17,7 +17,7 @@
     onclick?: () => void;
     icon?: LucideIcon;
     tone?: "neutral" | "accent";
-    size?: "sm" | "md";
+    size?: "xs" | "sm";
     removeLabel?: string;
     removeHref?: string;
     onRemove?: () => void;
@@ -30,7 +30,7 @@
     onclick,
     icon: Glyph,
     tone = "neutral",
-    size = "md",
+    size = "sm",
     removeLabel,
     removeHref,
     onRemove,
@@ -50,16 +50,17 @@
   const body = $derived(
     cn(
       "inline-flex min-w-0 items-center gap-1.5 no-underline",
-      size === "sm" ? "min-h-7 px-2" : "min-h-control-sm px-2.5",
+      size === "xs" ? "min-h-7 px-2" : "min-h-control-sm px-2.5",
     ),
   );
   const remover = $derived(
     cn(
       "grid shrink-0 place-items-center rounded-xs hover:bg-surface-muted",
-      size === "sm" ? "size-7" : "size-control-sm",
+      size === "xs" ? "size-7" : "size-control-sm",
     ),
   );
-  const interactive = "cursor-pointer rounded-xs hover:bg-surface-muted";
+  const interactive =
+    "relative cursor-pointer rounded-xs hover:bg-surface-muted pointer-coarse:hit-area";
 </script>
 
 {#snippet label()}

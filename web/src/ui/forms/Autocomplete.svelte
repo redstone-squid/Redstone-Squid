@@ -21,7 +21,8 @@
    * form), and Escape closes the list. Nothing loads while an input method is composing. The
    * number of suggestions is announced politely. Without JavaScript it is a plain input.
    * `clearable` adds a button named `clearLabel` that empties a single-line field, and `icon`
-   * shows a decorative glyph before its text, placed as in `TextField`.
+   * shows a decorative glyph before its text, placed as in `TextField`. `size` is as in
+   * `TextField` and applies to a single-line field.
    */
   type Props = Omit<FieldMessages, "width"> & {
     name: string;
@@ -40,6 +41,7 @@
     clearable?: boolean;
     clearLabel?: string;
     icon?: LucideIcon;
+    size?: "md" | "sm";
     class?: string;
   };
   let {
@@ -57,6 +59,7 @@
     clearable = false,
     clearLabel,
     icon: Glyph,
+    size = "md",
     ...frame
   }: Props = $props();
   const fieldId = $props.id();
@@ -194,9 +197,10 @@
           {...attributes}
           class={cn(
             inputClass,
-            "min-h-control w-full",
+            "w-full",
+            size === "sm" ? "min-h-control-sm py-1.5" : "min-h-control",
             Glyph ? "ps-10" : "ps-3",
-            clearable ? "pe-control" : "pe-3",
+            clearable ? (size === "sm" ? "pe-control-sm" : "pe-control") : "pe-3",
           )}
           bind:value
           bind:this={input}
@@ -207,7 +211,10 @@
         >{/if}
       {#if showClear}<button
           type="button"
-          class="absolute inset-y-0 end-0 grid w-control cursor-pointer place-items-center text-fg-muted hover:text-fg focus-visible:-outline-offset-3"
+          class={cn(
+            "absolute inset-y-0 end-0 grid cursor-pointer place-items-center text-fg-muted hover:text-fg focus-visible:-outline-offset-3",
+            size === "sm" ? "w-control-sm" : "w-control",
+          )}
           aria-label={clearLabel}
           onclick={clear}><X class="size-4" aria-hidden="true" /></button
         >{/if}

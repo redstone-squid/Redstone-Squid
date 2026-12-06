@@ -41,12 +41,12 @@
     type="button"
     popovertarget={id}
     class={cn(
-      "flex min-h-control-sm min-w-0 cursor-pointer items-center gap-1.5 rounded-full ps-3 hover:text-fg",
+      "relative flex min-h-control-sm min-w-0 cursor-pointer items-center gap-1.5 rounded-full ps-3 hover:text-fg pointer-coarse:hit-area",
       "focus-visible:outline-3 focus-visible:outline-focus",
       clearable ? "pe-1" : "pe-2.5",
     )}
   >
-    <span class="font-semibold whitespace-nowrap">{label}</span>
+    <span class="font-medium whitespace-nowrap">{label}</span>
     {#if value !== undefined}
       <span class={cn("truncate", active ? "text-fg" : "text-fg-muted")}>{value}</span>
     {/if}

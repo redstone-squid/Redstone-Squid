@@ -31,7 +31,7 @@
       <li class="flex grow bg-surface">
         <a
           href={item.href}
-          class="group flex min-h-control-sm grow items-start gap-2 px-3 py-2 text-sm font-semibold text-fg no-underline transition-colors duration-fast ease-standard hover:bg-surface-muted focus-visible:-outline-offset-3"
+          class="group flex min-h-control-sm grow items-start gap-2 px-3 py-2 text-sm font-semibold text-fg no-underline transition-colors duration-fast ease-standard hover:bg-surface-muted focus-visible:-outline-offset-3 pointer-coarse:min-h-control"
         >
           {#if item.icon}
             <!-- Top-aligned on the first line; the padding makes one line exactly the control height. -->

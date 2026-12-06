@@ -13,7 +13,7 @@
    * URL and it works without JavaScript. `hidden` keeps other query parameters, such as the
    * scope and view, across a new search. `suggestions` turns the field into an
    * `Autocomplete`. `compact` hides the field label visually and uses an icon-only submit
-   * button; for a plain input the field is small and the button sits inside its border.
+   * button, and makes the field small; for a plain input the button sits inside its border.
    * Once hydrated, a button named `clearLabel` empties the field without submitting the form.
    * `error`, such as the server rejecting the query's syntax, shows under the whole form so the
    * submit button stays level with the field; only the plain field is marked invalid by it.
@@ -85,6 +85,7 @@
         clearable
         {clearLabel}
         icon={compact ? undefined : Search}
+        size={compact ? "sm" : "md"}
       />
     {:else}
       <TextField
@@ -110,7 +111,7 @@
       />
     {/if}
     {#if compact && suggestions}
-      <Button type="submit" icon={Search} iconOnly label={submitLabel} />
+      <Button type="submit" icon={Search} iconOnly label={submitLabel} size="sm" />
     {:else if !compact}
       <Button type="submit" variant="primary">{submitLabel}</Button>
     {/if}

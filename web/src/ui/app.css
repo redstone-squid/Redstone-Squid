@@ -145,10 +145,11 @@
 
 /*
  * Grows the clickable area to the touch target without changing how the element looks or
- * takes up space. Neighbours closer than the overlap lose part of their edge to it.
+ * takes up space. The element must be positioned (`relative` or `absolute`); setting that here
+ * would override a caller's `absolute`. Neighbours closer than the overlap lose part of their
+ * edge to it.
  */
 @utility hit-area {
-  position: relative;
   &::after {
     content: "";
     position: absolute;
