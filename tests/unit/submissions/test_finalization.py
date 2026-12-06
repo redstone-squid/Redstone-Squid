@@ -31,14 +31,11 @@ from squid.core.submissions.application import (
 from squid.core.submissions.domain import (
     BuildSubmissionRejected,
     BuildSubmissionResult,
-    DoorSubmissionDetails,
     DraftChange,
     DraftSnapshot,
     DraftStatus,
-    ExtenderSubmissionDetails,
     FinalizationJobStatus,
     FinalizedBuild,
-    GeneralSubmissionDetails,
     NormalizedSubmission,
     SchematicArtifactState,
     SubmissionArtifactReadiness,
@@ -49,7 +46,6 @@ from squid.core.submissions.domain import (
 from squid.core.submissions.domain.build_edit import DraftEditResult
 from squid.core.submissions.errors import DraftAccessDeniedError
 from squid.core.submissions.infrastructure.finalization_payloads import (
-    LEGACY_TAGS_FIELD,
     decode_submission,
     encode_submission,
 )
@@ -385,10 +381,10 @@ async def test_web_can_omit_schematic_and_enqueues_typed_payload() -> None:
     assert jobs.enqueued is not None
     assert jobs.enqueued.source_draft_id == DRAFT_ID
     assert jobs.enqueued.owner_account_id == 7
-    assert jobs.enqueued.display_name == "Compact vault"
+    assert jobs.enqueued.spec.display_name == "Compact vault"
     assert not jobs.enqueued.ai_generated
     assert jobs.enqueued.category is SubmissionCategory.OTHER
-    assert isinstance(jobs.enqueued.details, GeneralSubmissionDetails)
+    assert jobs.enqueued.spec.details is None
     assert jobs.enqueued.tags.restriction_keys == ("locational",)
 
 
@@ -443,7 +439,7 @@ async def test_paper_sponsor_request_snapshots_only_resolved_public_profile() ->
     assert jobs.enqueued is not None
     assert jobs.enqueued.source_installation_id == INSTALLATION_ID
     assert jobs.enqueued.sponsor == sponsor
-    assert encode_submission(jobs.enqueued)["payload_schema"] == 1
+    assert encode_submission(jobs.enqueued)["payload_schema"] == 2
 
 
 @pytest.mark.asyncio
@@ -460,7 +456,7 @@ async def test_non_attributed_paper_payload_stays_schema_two_and_retains_new_ori
     assert jobs.enqueued is not None
     encoded = encode_submission(jobs.enqueued)
     decoded = decode_submission(encoded)
-    assert encoded["payload_schema"] == 1
+    assert encoded["payload_schema"] == 2
     assert decoded.source_installation_id == INSTALLATION_ID
     assert decoded.sponsor_attribution is False
 
@@ -529,10 +525,11 @@ async def test_door_dimensions_patterns_and_timings_are_typed() -> None:
     )
 
     assert jobs.enqueued is not None
-    assert isinstance(jobs.enqueued.details, DoorSubmissionDetails)
-    assert jobs.enqueued.details.opening.width == 2
-    assert jobs.enqueued.details.pattern_keys == ("seamless",)
-    assert jobs.enqueued.details.timing.visible_closing == 5
+    door = jobs.enqueued.spec.door
+    assert door is not None
+    assert door.door_dimensions[0] == 2
+    assert jobs.enqueued.tags.pattern_keys == ("seamless",)
+    assert door.visible_closing_time == 5
 
 
 @pytest.mark.asyncio
@@ -552,15 +549,16 @@ async def test_extender_movement_patterns_and_timings_are_typed() -> None:
     )
 
     assert jobs.enqueued is not None
-    assert isinstance(jobs.enqueued.details, ExtenderSubmissionDetails)
-    assert jobs.enqueued.details.extension_length == 12
-    assert jobs.enqueued.details.pattern_keys == ("double_extender",)
-    assert jobs.enqueued.details.timing.retraction == 7
+    extender = jobs.enqueued.spec.extender
+    assert extender is not None
+    assert extender.extension_length == 12
+    assert jobs.enqueued.tags.pattern_keys == ("double_extender",)
+    assert extender.retraction_time == 7
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("category", ["utility", "entrance", "other"])
-async def test_general_categories_share_an_explicit_empty_details_value(category: str) -> None:
+async def test_general_categories_keep_only_their_category_details(category: str) -> None:
     _, jobs = await _submit(
         SubmissionOrigin.WEB,
         SubmissionArtifactReadiness(),
@@ -569,7 +567,8 @@ async def test_general_categories_share_an_explicit_empty_details_value(category
 
     assert jobs.enqueued is not None
     assert jobs.enqueued.category.value == category
-    assert isinstance(jobs.enqueued.details, GeneralSubmissionDetails)
+    assert jobs.enqueued.spec.door is None
+    assert jobs.enqueued.spec.extender is None
 
 
 @pytest.mark.asyncio
@@ -628,7 +627,7 @@ async def _payload() -> NormalizedSubmission:
 @pytest.mark.asyncio
 async def test_legacy_sponsor_request_is_refused_instead_of_silently_dropped() -> None:
     encoded = encode_submission(await _payload())
-    encoded["payload_schema"] = 2
+    encoded["payload_schema"] = 1
     encoded["sponsor_attribution"] = True
 
     with pytest.raises(DataIntegrityError, match="persisted normalized submission payload is invalid"):
@@ -636,11 +635,11 @@ async def test_legacy_sponsor_request_is_refused_instead_of_silently_dropped() -
 
 
 @pytest.mark.asyncio
-async def test_schema_one_round_trip() -> None:
+async def test_schema_two_round_trip() -> None:
     payload = await _payload()
     encoded = encode_submission(payload)
 
-    assert encoded["payload_schema"] == 1
+    assert encoded["payload_schema"] == 2
     assert encoded["sponsor_attribution"] is False
     assert encoded["source_installation_id"] is None
     assert encoded["sponsor"] is None
@@ -821,7 +820,7 @@ async def test_only_ingested_drafts_may_omit_metadata(category: str, ingested: b
         assert jobs.enqueued is not None
         assert jobs.enqueued.ai_generated is True
         assert jobs.enqueued.creators == ()
-        assert jobs.enqueued.source_version is None
+        assert jobs.enqueued.spec.versions == ()
         assert decode_submission(encode_submission(jobs.enqueued)) == jobs.enqueued
     else:
         assert result.status is DraftStatus.NEEDS_ATTENTION
@@ -872,14 +871,6 @@ async def test_ingested_expansion_reaches_the_durable_finalization_payload() -> 
     )
     await service.submit(DRAFT_ID, context=ActingContext.for_actor(UserActor(account_id=7)), locale="en", now=NOW)
     assert jobs.enqueued is not None
-    assert isinstance(jobs.enqueued.details, DoorSubmissionDetails)
-    assert jobs.enqueued.details.expansion == document
-    assert encode_submission(jobs.enqueued)["payload_schema"] == 1
-
-
-async def test_finalization_payload_reads_original_tag_key() -> None:
-    payload = await _payload()
-    encoded = encode_submission(payload)
-    encoded[LEGACY_TAGS_FIELD] = encoded.pop("tags")
-
-    assert decode_submission(encoded) == payload
+    assert jobs.enqueued.spec.door is not None
+    assert jobs.enqueued.spec.door.parameterization == document
+    assert encode_submission(jobs.enqueued)["payload_schema"] == 2

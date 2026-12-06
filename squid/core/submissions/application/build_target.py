@@ -3,18 +3,13 @@
 from collections.abc import Mapping, Sequence
 from contextlib import suppress
 from dataclasses import dataclass, replace
-from typing import Protocol, Self, cast
+from typing import Protocol, Self
 from uuid import UUID
 
 from squid.core.actors import ActingContext, application_operation
 from squid.core.builds.domain import (
-    BuildCategory,
     BuildSpec,
     BuildStatus,
-    DoorOrientationLiteral,
-    DoorSpec,
-    ExtenderSpec,
-    MediaLink,
     RestrictionField,
     ShowcaseTag,
     UnresolvedTags,
@@ -29,9 +24,6 @@ from squid.core.builds.models import Build
 from squid.core.errors import InvalidStateError, JSONValue, ValidationError
 from squid.core.submissions.domain.finalization import (
     BuildSubmissionRejected,
-    DoorSubmissionDetails,
-    ExtenderOrientation,
-    ExtenderSubmissionDetails,
     NormalizedSubmission,
     SubmissionAttentionIssue,
     SubmissionAttentionReason,
@@ -41,19 +33,6 @@ from squid.core.tags.domain import TagModerationStatus, TagSemanticKind, coerce_
 from squid.core.tags.models import TagAssignment, TagDefinition
 from squid.core.versions.domain import VersionEntry
 from squid.core.versions.errors import InvalidVersionError
-
-_CATEGORY_MAP = {
-    SubmissionCategory.DOOR: BuildCategory.DOOR,
-    SubmissionCategory.EXTENDER: BuildCategory.EXTENDER,
-    SubmissionCategory.UTILITY: BuildCategory.UTILITY,
-    SubmissionCategory.ENTRANCE: BuildCategory.ENTRANCE,
-    SubmissionCategory.OTHER: BuildCategory.OTHER,
-}
-_EXTENDER_ORIENTATION = {
-    ExtenderOrientation.HORIZONTAL: "Horizontal",
-    ExtenderOrientation.VERTICAL_UP: "Upward",
-    ExtenderOrientation.VERTICAL_DOWN: "Downward",
-}
 
 
 class SubmissionBuildCommands(Protocol):
@@ -116,8 +95,8 @@ class SubmissionBuildPreparation:
             if existing.submitter_account_id != submission.owner_account_id or existing.sponsor != submission.sponsor:
                 return _target_rejected()
             return existing
-        if submission.source_version is not None:
-            rejection = await self._validate_source_version(submission.source_version)
+        if submission.spec.versions:
+            rejection = await self._validate_source_version(submission.spec.versions[0])
             if rejection is not None:
                 return rejection
         resolved = await self._resolve_tags(submission)
@@ -125,7 +104,7 @@ class SubmissionBuildPreparation:
             return resolved
         build = _to_build(submission, *resolved)
         if submission.schema_revision >= COMPATIBILITY_ATTESTATION_REVISION:
-            choice = submission.version_compatibility
+            choice = submission.spec.version_spec
             if choice is None:
                 return BuildSubmissionRejected(
                     (SubmissionAttentionIssue("version_compatibility", SubmissionAttentionReason.REQUIRED),)
@@ -138,19 +117,19 @@ class SubmissionBuildPreparation:
             build.version_spec = selected.version
             build.compatibility_attestation = selected
             build.versions = [] if selected.server_only else [selected.version]
-        elif submission.version_compatibility:
+        elif submission.spec.version_spec:
             # Keep an unparseable claim as editable text without guessing
             # compatible releases or refusing an otherwise usable build.
             with suppress(ValueError, InvalidVersionError):
                 build.versions = list(
-                    dict.fromkeys(await self._versions.resolve_spec(submission.version_compatibility, context=context))
+                    dict.fromkeys(await self._versions.resolve_spec(submission.spec.version_spec, context=context))
                 )
         try:
             return await self._builds.prepare_for_account(
                 build,
                 submitter_account_id=submission.owner_account_id,
                 source_submission_draft_id=submission.source_draft_id,
-                display_name=submission.display_name,
+                display_name=submission.spec.display_name,
                 ai_generated=submission.ai_generated,
                 context=context,
             )
@@ -181,12 +160,12 @@ class SubmissionBuildPreparation:
             for definition in await self._tags.public_definitions(context=ActingContext.current())
             if definition.moderation_status is TagModerationStatus.APPROVED
         }
-        editions = BuildEditions.from_compatibility(submission.version_compatibility)
+        editions = BuildEditions.from_compatibility(submission.spec.version_spec)
         requested: dict[str, tuple[tuple[str, ...], TagSemanticKind]] = {
             "restrictions": (submission.tags.restriction_keys, TagSemanticKind.RESTRICTION),
             "showcase_tags": (tuple(tag.key for tag in submission.tags.showcase_tags), TagSemanticKind.SHOWCASE),
         }
-        requested["patterns"] = (submission.details.pattern_keys, TagSemanticKind.PATTERN)
+        requested["patterns"] = (submission.tags.pattern_keys, TagSemanticKind.PATTERN)
 
         issues: list[SubmissionAttentionIssue] = []
         selected: dict[str, TagDefinition] = {}
@@ -220,7 +199,7 @@ class SubmissionBuildPreparation:
                 )
             except ValidationError:
                 issues.append(SubmissionAttentionIssue("showcase_tags", SubmissionAttentionReason.WRONG_TYPE))
-        if submission.display_name is not None and len(submission.display_name.strip()) > 120:
+        if submission.spec.display_name is not None and len(submission.spec.display_name) > 120:
             issues.append(SubmissionAttentionIssue("display_name", SubmissionAttentionReason.TOO_LONG))
         if issues:
             return BuildSubmissionRejected(tuple(dict.fromkeys(issues)))
@@ -281,61 +260,17 @@ class _ResolvedTags:
 def _to_build(
     submission: NormalizedSubmission, definitions: Mapping[str, TagDefinition], showcase: list[TagAssignment]
 ) -> Build:
-    tags = _ResolvedTags.resolve(
-        submission.tags.restriction_keys, submission.details.pattern_keys, definitions, showcase
-    )
-    spec = BuildSpec(
-        display_name=submission.display_name,
-        description=submission.description,
-        dimensions=(
-            submission.capture_dimensions.width,
-            submission.capture_dimensions.height,
-            submission.capture_dimensions.depth,
-        ),
-        version_spec=submission.version_compatibility,
-        versions=(submission.source_version,) if submission.source_version is not None else (),
+    tags = _ResolvedTags.resolve(submission.tags.restriction_keys, submission.tags.pattern_keys, definitions, showcase)
+    spec = replace(
+        submission.spec,
         unresolved=UnresolvedTags().add(
             restrictions=[
                 *submission.tags.restriction_proposal_fields,
                 *(("miscellaneous_restrictions", name) for name in submission.tags.restriction_proposals),
             ],
-            patterns=submission.details.pattern_proposals,
+            patterns=submission.tags.pattern_proposals,
         ),
-        credits=submission.credits,
-        links=tuple(MediaLink(link.url, link.media_type) for link in submission.links),
-        completion_time=submission.completion,
     )
-    spec = spec.with_category(_CATEGORY_MAP[submission.category])
-    details = submission.details
-    if isinstance(details, DoorSubmissionDetails) and spec.door is not None:
-        spec = replace(
-            spec,
-            details=DoorSpec(
-                orientation=(
-                    cast(DoorOrientationLiteral, details.orientation.value.title())
-                    if details.orientation is not None
-                    else None
-                ),
-                parameterization=details.expansion,
-                door_dimensions=(details.opening.width, details.opening.height, details.opening.depth),
-                normal_opening_time=details.timing.opening,
-                visible_opening_time=details.timing.visible_opening,
-                normal_closing_time=details.timing.closing,
-                visible_closing_time=details.timing.visible_closing,
-                opening_reset_time=details.timing.opening_reset,
-                closing_reset_time=details.timing.closing_reset,
-            ),
-        )
-    elif isinstance(details, ExtenderSubmissionDetails) and spec.extender is not None:
-        spec = replace(
-            spec,
-            details=ExtenderSpec(
-                orientation=_EXTENDER_ORIENTATION[details.orientation] if details.orientation is not None else None,
-                extension_length=details.extension_length,
-                extension_time=details.timing.extension,
-                retraction_time=details.timing.retraction,
-            ),
-        )
     return Build.from_spec(
         tags.apply(spec),
         sponsor=submission.sponsor,
@@ -349,21 +284,6 @@ def _target_rejected() -> BuildSubmissionRejected:
 
 
 def _source_submission(submission: NormalizedSubmission) -> dict[str, JSONValue]:
-    timing: dict[str, JSONValue] = {}
-    if isinstance(submission.details, DoorSubmissionDetails):
-        timing = {
-            "opening": submission.details.timing.opening,
-            "visible_opening": submission.details.timing.visible_opening,
-            "closing": submission.details.timing.closing,
-            "visible_closing": submission.details.timing.visible_closing,
-            "opening_reset": submission.details.timing.opening_reset,
-            "closing_reset": submission.details.timing.closing_reset,
-        }
-    elif isinstance(submission.details, ExtenderSubmissionDetails):
-        timing = {
-            "extension": submission.details.timing.extension,
-            "retraction": submission.details.timing.retraction,
-        }
     return {
         "source_draft_id": str(submission.source_draft_id),
         "owner_account_id": submission.owner_account_id,
@@ -375,7 +295,6 @@ def _source_submission(submission: NormalizedSubmission) -> dict[str, JSONValue]
             str(submission.source_installation_id) if submission.source_installation_id is not None else None
         ),
         "sponsor": _sponsor_attribution(submission),
-        "timing": timing,
         "schematic_policy": {
             "visibility": submission.schematic_policy.visibility.value,
             "license": (
@@ -452,7 +371,7 @@ def preview_build(
         _preview_showcase(answers.get("showcase_tags"), definitions),
     )
     spec = replace(
-        spec_from_answers(_CATEGORY_MAP[SubmissionCategory(category)], answers),
+        spec_from_answers(SubmissionCategory(category).build_category, answers),
         unresolved=UnresolvedTags().add(
             restrictions=[("miscellaneous_restrictions", name) for name in keys("restriction_proposals")],
             patterns=keys("pattern_proposals"),

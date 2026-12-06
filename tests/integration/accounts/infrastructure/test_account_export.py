@@ -46,7 +46,7 @@ async def test_download_membership_and_file_formats(migrated_session_factory: as
         )
         submission = await session.scalar(select(BuildSubmission).where(BuildSubmission.build_id == first.build_id))
         assert submission is not None
-        submission.content = {"description": "Submitted value", "private_installation": "sensitive"}
+        submission.content = {"spec": {"description": "Submitted value"}, "private_installation": "sensitive"}
 
     snapshots = partial(export_snapshot, sessions)
     accounts = AccountExports(snapshots)

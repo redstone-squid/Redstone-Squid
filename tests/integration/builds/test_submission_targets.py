@@ -21,7 +21,7 @@ from squid.core.builds.application import BuildService
 from squid.core.builds.application.locks import BuildLockService
 from squid.core.builds.application.restrictions import RestrictionService
 from squid.core.builds.application.tag_service import BuildTagService
-from squid.core.builds.domain import BuildCategory, BuildListFilters, BuildStatus
+from squid.core.builds.domain import BuildCategory, BuildListFilters, BuildStatus, DoorSpec, ExtenderSpec, MediaLink
 from squid.core.builds.domain.compatibility import CompatibilityChoice, PendingVersionResults
 from squid.core.builds.domain.credits import Credit, CreditKind, CreditRole
 from squid.core.builds.errors import InvalidBuildError
@@ -55,25 +55,17 @@ from squid.core.submissions.application.build_target import SubmissionBuildPrepa
 from squid.core.submissions.application.commit import BuildSubmissionExecutor
 from squid.core.submissions.domain import (
     BuildSubmissionRejected,
-    DoorOrientation,
-    DoorSubmissionDetails,
-    DoorTiming,
     DraftSnapshot,
     DraftStatus,
-    ExtenderOrientation,
-    ExtenderSubmissionDetails,
-    ExtenderTiming,
     FinalizationJobStatus,
     FinalizedBuild,
     NormalizedSubmission,
     SubmissionAttentionIssue,
     SubmissionAttentionReason,
     SubmissionCategory,
-    SubmissionDimensions,
     SubmissionTags,
 )
 from squid.core.submissions.domain.events import DraftEditorAdded
-from squid.core.submissions.domain.links import SubmissionLink
 from squid.core.submissions.infrastructure.finalization_repository import (
     PostgresFinalizationJobRepository,
 )
@@ -906,14 +898,14 @@ async def test_account_merge_rewrites_pending_payloads_and_fences_claimed_work(
     completed_job = jobs[claimed_draft_id]
     assert pending_job.status == FinalizationJobStatus.PENDING.value
     assert pending_job.payload is not None
-    assert pending_job.payload["payload_schema"] == 1
+    assert pending_job.payload["payload_schema"] == 2
     assert pending_job.payload["owner_account_id"] == survivor.id
     assert pending_job.payload_sha256 == submission_payload_digest(pending_job.payload)
     assert original_inputs[pending_job.id].payload["owner_account_id"] == absorbed.id
     assert original_inputs[pending_job.id].payload_sha256 != pending_job.payload_sha256
     assert completed_job.status == FinalizationJobStatus.COMPLETED.value
     assert completed_job.payload is not None
-    assert completed_job.payload["payload_schema"] == 1
+    assert completed_job.payload["payload_schema"] == 2
     assert completed_job.payload["owner_account_id"] == survivor.id
     assert completed_job.payload_sha256 == submission_payload_digest(completed_job.payload)
     assert original_inputs[completed_job.id].payload["owner_account_id"] == absorbed.id
@@ -1140,14 +1132,18 @@ async def test_imported_door_with_unknown_facts_commits_and_reloads(
         BuildTagService(uow_factory=factory),
         uow_factory=factory,
     )
+    payload = normalized_submission(owner, uuid.UUID(int=555), "Java 1.21.0")
     payload = replace(
-        normalized_submission(owner, uuid.UUID(int=555), "Java 1.21.0"),
-        category=SubmissionCategory.DOOR,
+        payload,
         origin=SubmissionOrigin.DISCORD,
-        credits=(),
-        capture_dimensions=SubmissionDimensions(None, None, None),
-        source_version=None,
-        details=DoorSubmissionDetails(SubmissionDimensions(None, 3, None), None),
+        spec=replace(
+            payload.spec,
+            category=BuildCategory.DOOR,
+            credits=(),
+            dimensions=(None, None, None),
+            versions=(),
+            details=DoorSpec(door_dimensions=(None, 3, None)),
+        ),
     )
 
     result = await _execute_submission(
@@ -1176,16 +1172,25 @@ async def test_external_links_and_separate_timings_survive_durable_finalization(
         BuildTagService(uow_factory=factory),
         uow_factory=factory,
     )
+    payload = normalized_submission(owner, uuid.uuid4(), "Java 1.21.0")
     payload = replace(
-        normalized_submission(owner, uuid.uuid4(), "Java 1.21.0"),
-        category=SubmissionCategory.DOOR,
+        payload,
         schema_revision=6,
-        links=(
-            SubmissionLink("https://imgur.com/a/example", "image"),
-            SubmissionLink("https://youtu.be/example", "video"),
-        ),
-        details=DoorSubmissionDetails(
-            SubmissionDimensions(4, 4, 1), DoorOrientation.DOOR, timing=DoorTiming(50400, 25, 27, 25)
+        spec=replace(
+            payload.spec,
+            category=BuildCategory.DOOR,
+            links=(
+                MediaLink("https://imgur.com/a/example", "image"),
+                MediaLink("https://youtu.be/example", "video"),
+            ),
+            details=DoorSpec(
+                door_dimensions=(4, 4, 1),
+                orientation="Door",
+                normal_opening_time=50400,
+                visible_opening_time=25,
+                normal_closing_time=27,
+                visible_closing_time=25,
+            ),
         ),
     )
     result = await _execute_submission(
@@ -1204,7 +1209,7 @@ async def test_external_links_and_separate_timings_survive_durable_finalization(
         )
         assert record is not None
         assert record.payload is not None
-        assert record.payload["payload_schema"] == 1
+        assert record.payload["payload_schema"] == 2
 
 
 @pytest.mark.parametrize("category", [SubmissionCategory.DOOR, SubmissionCategory.EXTENDER])
@@ -1222,26 +1227,28 @@ async def test_ingested_versions_and_restriction_categories_survive_durable_fina
         BuildTagService(uow_factory=factory),
         uow_factory=factory,
     )
+    payload = normalized_submission(owner, uuid.uuid4(), "Java 1.21.0")
     payload = replace(
-        normalized_submission(owner, uuid.uuid4(), "Java 1.21.0"),
-        category=category,
+        payload,
+        spec=replace(
+            payload.spec,
+            category=category.build_category,
+            versions=(),
+            version_spec="Java 1.21+",
+            details=(
+                DoorSpec(door_dimensions=(None, 3, None), parameterization=expansion_document())
+                if category is SubmissionCategory.DOOR
+                else ExtenderSpec(orientation="Upward", extension_length=2, extension_time=0, retraction_time=5)
+            ),
+        ),
         origin=SubmissionOrigin.DISCORD,
         schema_revision=7,
-        source_version=None,
-        version_compatibility="Java 1.21+",
         tags=SubmissionTags(
             restriction_proposal_fields=(
                 ("wiring_placement_restrictions", "Unlisted wiring"),
                 ("animated_restrictions", "Unlisted animation"),
                 ("component_restrictions", "Unlisted component"),
             ),
-        ),
-        details=(
-            DoorSubmissionDetails(SubmissionDimensions(None, 3, None), None, expansion=expansion_document())
-            if category is SubmissionCategory.DOOR
-            else ExtenderSubmissionDetails(
-                ExtenderOrientation.VERTICAL_UP, 2, timing=ExtenderTiming(extension=0, retraction=5)
-            )
         ),
     )
     result = await _execute_submission(
@@ -1271,7 +1278,7 @@ async def test_ingested_versions_and_restriction_categories_survive_durable_fina
         )
         assert record is not None
         assert record.payload is not None
-        assert record.payload["payload_schema"] == 1
+        assert record.payload["payload_schema"] == 2
 
 
 async def test_version_lookup_handles_empty_duplicate_and_missing_names(

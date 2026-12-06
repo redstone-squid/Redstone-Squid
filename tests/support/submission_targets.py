@@ -6,17 +6,14 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from squid.core.accounts.models import Account
-from squid.core.builds.domain import BuildCategory, BuildStatus
+from squid.core.builds.domain import BuildCategory, BuildSpec, BuildStatus
 from squid.core.builds.domain.credits import name_credits
 from squid.core.builds.form import SubmissionOrigin
 from squid.core.builds.models import BUILD_CLASS_BY_CATEGORY, Build, Door, Extender
 from squid.core.sponsors import PublicSponsor
 from squid.core.submissions.domain import (
-    GeneralSubmissionDetails,
     NormalizedSubmission,
     SchematicRightsPolicy,
-    SubmissionCategory,
-    SubmissionDimensions,
     SubmissionSchematicVisibility,
     SubmissionTags,
     VerifiedSubmissionArtifacts,
@@ -78,22 +75,20 @@ def normalized_submission(account_id: int, draft_id: UUID, source_version: str) 
         origin=SubmissionOrigin.WEB,
         schema_id="build_submission.v1",
         schema_revision=1,
-        category=SubmissionCategory.OTHER,
-        display_name="Version integrity test",
-        description=None,
-        credits=tuple(name_credits(["Builder"], legacy=True)),
-        capture_dimensions=SubmissionDimensions(3, 4, 5),
-        source_version=source_version,
-        version_compatibility=None,
+        spec=BuildSpec(
+            category=BuildCategory.OTHER,
+            display_name="Version integrity test",
+            credits=tuple(name_credits(["Builder"], legacy=True)),
+            dimensions=(3, 4, 5),
+            versions=(source_version,),
+        ),
         tags=SubmissionTags(),
         schematic_policy=SchematicRightsPolicy(
             visibility=SubmissionSchematicVisibility.REVIEWER_ONLY,
             license=None,
             rights_attested=False,
         ),
-        completion=None,
         ai_generated=False,
         sponsor_attribution=False,
         artifacts=VerifiedSubmissionArtifacts(),
-        details=GeneralSubmissionDetails(),
     )

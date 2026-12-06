@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 from whenever import Instant
 
 from squid.core.accounts.models import Account
+from squid.core.builds.domain import BuildCategory, BuildSpec
 from squid.core.builds.domain.credits import name_credits
 from squid.core.builds.form import SubmissionOrigin
 from squid.core.errors import DataIntegrityError
@@ -37,20 +38,16 @@ from squid.core.submissions.domain import (
     FieldOperationKind,
     FinalizationJobStatus,
     FinalizedBuild,
-    GeneralSubmissionDetails,
     NormalizedSubmission,
     SchematicRightsPolicy,
     SubmissionAttentionIssue,
     SubmissionAttentionReason,
-    SubmissionCategory,
-    SubmissionDimensions,
     SubmissionSchematicVisibility,
     SubmissionTags,
     VerifiedSubmissionArtifacts,
 )
 from squid.core.submissions.errors import DraftArtifactsChangedError, DraftNotFoundError, DraftStateConflictError
 from squid.core.submissions.infrastructure.finalization_payloads import (
-    LEGACY_TAGS_FIELD,
     decode_submission,
     encode_submission,
 )
@@ -146,24 +143,22 @@ def _payload(draft: StoredDraft, *media_upload_ids: UUID) -> NormalizedSubmissio
         origin=draft.origin,
         schema_id=draft.snapshot.schema_id,
         schema_revision=draft.snapshot.schema_revision,
-        category=SubmissionCategory.OTHER,
-        display_name="Test build",
-        description=None,
-        credits=tuple(name_credits(["Builder"], legacy=True)),
-        capture_dimensions=SubmissionDimensions(3, 4, 5),
-        source_version="26.1.2",
-        version_compatibility=None,
+        spec=BuildSpec(
+            category=BuildCategory.OTHER,
+            display_name="Test build",
+            credits=tuple(name_credits(["Builder"], legacy=True)),
+            dimensions=(3, 4, 5),
+            versions=("26.1.2",),
+        ),
         tags=SubmissionTags(restriction_keys=("locational",)),
         schematic_policy=SchematicRightsPolicy(
             visibility=SubmissionSchematicVisibility.REVIEWER_ONLY,
             license=None,
             rights_attested=False,
         ),
-        completion=None,
         ai_generated=False,
         sponsor_attribution=False,
         artifacts=VerifiedSubmissionArtifacts(normalized_media_upload_ids=media_upload_ids),
-        details=GeneralSubmissionDetails(),
     )
 
 
@@ -475,7 +470,7 @@ async def test_retry_retains_failed_payload_and_rejects_its_stale_completion(
         repository,
         lambda uow: uow.finalization_jobs.enqueue(
             repaired,
-            replace(payload, description="corrected"),
+            replace(payload, spec=replace(payload.spec, description="corrected")),
             actor_account_id=repaired.snapshot.owner_account_id,
             now=NOW,
             expires_at=expiry,
@@ -525,8 +520,8 @@ async def test_retry_retains_failed_payload_and_rejects_its_stale_completion(
         assert previous.status is FinalizationJobStatus.NEEDS_ATTENTION
         assert previous.payload is not None
         assert current.payload is not None
-        assert previous.payload["description"] == payload.description
-        assert current.payload["description"] == "corrected"
+        assert decode_submission(previous.payload).spec.description == payload.spec.description
+        assert decode_submission(current.payload).spec.description == "corrected"
         assert previous_input.payload == previous.payload
         assert current_input.payload == current.payload
         assert previous_input.payload_sha256 == first.input_sha256
@@ -734,14 +729,18 @@ async def test_schema_reset_rewrites_both_payloads_and_digests_atomically(
 ) -> None:
     repository = partial(SqlAlchemyUnitOfWork, async_session_factory)
     normalized = _payload(stored_draft)
-    current = encode_submission(normalized)
-    current[LEGACY_TAGS_FIELD] = current.pop("tags")
+    # This reset produced schema 1, which the next migration turns into today's payloads.
+    spec_migration = runpy.run_path(
+        "squid/core/persistence/migrations/versions/2026_12_06_0500-e7c2a9d41f36_submission_payloads_carry_specs.py"
+    )
+    current = spec_migration["_restore"](encode_submission(normalized))
+    current["taxonomy"] = current.pop("tags")
     legacy = copy.deepcopy(current)
     legacy.update(payload_schema=2, creators=["Builder"])
     legacy.pop("credits")
     legacy.pop("links")
     legacy["details"] = {"kind": "general"}
-    tags = legacy[LEGACY_TAGS_FIELD]
+    tags = legacy["taxonomy"]
     assert isinstance(tags, dict)
     tags.pop("restriction_proposal_fields")
     job = await transact(
@@ -804,7 +803,7 @@ async def test_schema_reset_rewrites_both_payloads_and_digests_atomically(
         else:
             assert retained.payload == original.payload == current
             assert retained.payload_sha256 == original.payload_sha256 == submission_payload_digest(current)
-            assert decode_submission(original.payload) == normalized
+            assert decode_submission(spec_migration["_rewrite"](original.payload)) == normalized
 
     if not corrupt_input:
         async with async_session_factory.begin() as session:

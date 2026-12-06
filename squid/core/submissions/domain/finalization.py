@@ -1,18 +1,17 @@
 """Canonical values passed from synchronized drafts into build creation."""
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from enum import StrEnum
+from typing import cast
 from uuid import UUID
 
-from squid.core.builds.domain import RESTRICTION_FIELDS, RestrictionField, ShowcaseTag
-from squid.core.builds.domain.credits import Credit, creator_names
-from squid.core.builds.domain.expansion import DoorParameterization
+from squid.core.builds.domain import RESTRICTION_FIELDS, BuildCategory, BuildSpec, RestrictionField, ShowcaseTag
+from squid.core.builds.domain.credits import creator_names
 from squid.core.builds.form import SubmissionOrigin
 from squid.core.errors import ValidationError
 from squid.core.i18n import tr
 from squid.core.sponsors import PublicSponsor
-from squid.core.submissions.domain.links import SubmissionLink
 from squid_i18n import md_tr
 
 _STABLE_KEY = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
@@ -31,6 +30,10 @@ class SubmissionCategory(StrEnum):
     UTILITY = "utility"
     ENTRANCE = "entrance"
     OTHER = "other"
+
+    @property
+    def build_category(self) -> BuildCategory:
+        return BuildCategory(self.value.title())
 
 
 class DoorOrientation(StrEnum):
@@ -133,24 +136,6 @@ class SubmissionAttentionIssue:
 
 
 @dataclass(frozen=True, slots=True)
-class SubmissionDimensions:
-    """A width, height, and depth in blocks; None means the submitter did not give that part.
-
-    Form revisions and ingestion policy decide which parts may be omitted.
-    Parts that are given must be positive.
-    """
-
-    width: int | None
-    height: int | None
-    depth: int | None
-
-    def __post_init__(self) -> None:
-        if any(part is not None and part < 1 for part in (self.width, self.height, self.depth)):
-            msg = tr(t"submissions-submission-dimensions-positive = submission dimensions must be positive")
-            raise ValidationError(msg)
-
-
-@dataclass(frozen=True, slots=True)
 class SubmissionTags:
     """Approved stable keys, showcase tags with their raw values, and unapproved free-text proposals."""
 
@@ -158,9 +143,12 @@ class SubmissionTags:
     restriction_proposals: tuple[str, ...] = ()
     showcase_tags: tuple[ShowcaseTag, ...] = ()
     restriction_proposal_fields: tuple[tuple[RestrictionField, str], ...] = ()
+    pattern_keys: tuple[str, ...] = ()
+    pattern_proposals: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         _require_stable_keys(self.restriction_keys, "restriction")
+        _require_stable_keys(self.pattern_keys, "pattern")
         _require_stable_keys(tuple(tag.key for tag in self.showcase_tags), "showcase tag")
         if any(field not in RESTRICTION_FIELDS or not name.strip() for field, name in self.restriction_proposal_fields):
             msg = "Restriction proposals need a known field and a nonblank name."
@@ -237,91 +225,10 @@ class SubmissionArtifactReadiness:
 
 
 @dataclass(frozen=True, slots=True)
-class DoorTiming:
-    """Optional default door timings in game ticks."""
-
-    opening: int | None = None
-    visible_opening: int | None = None
-    closing: int | None = None
-    visible_closing: int | None = None
-    opening_reset: int | None = None
-    closing_reset: int | None = None
-
-    def __post_init__(self) -> None:
-        _require_nonnegative_optional(
-            (
-                self.opening,
-                self.visible_opening,
-                self.closing,
-                self.visible_closing,
-                self.opening_reset,
-                self.closing_reset,
-            )
-        )
-
-
-@dataclass(frozen=True, slots=True)
-class ExtenderTiming:
-    """Optional default extender timings in game ticks."""
-
-    extension: int | None = None
-    retraction: int | None = None
-
-    def __post_init__(self) -> None:
-        _require_nonnegative_optional((self.extension, self.retraction))
-
-
-@dataclass(frozen=True, slots=True)
-class DoorSubmissionDetails:
-    """Normalized door facts; any opening dimension or orientation may be unknown."""
-
-    opening: SubmissionDimensions
-    orientation: DoorOrientation | None
-    pattern_keys: tuple[str, ...] = ()
-    pattern_proposals: tuple[str, ...] = ()
-    expansion: DoorParameterization | None = None
-    timing: DoorTiming = field(default_factory=DoorTiming)
-
-    def __post_init__(self) -> None:
-        _require_stable_keys(self.pattern_keys, "pattern")
-
-
-@dataclass(frozen=True, slots=True)
-class ExtenderSubmissionDetails:
-    """Normalized fields specific to an extender submission."""
-
-    orientation: ExtenderOrientation | None
-    extension_length: int | None
-    pattern_keys: tuple[str, ...] = ()
-    pattern_proposals: tuple[str, ...] = ()
-    timing: ExtenderTiming = field(default_factory=ExtenderTiming)
-
-    def __post_init__(self) -> None:
-        if self.extension_length is not None and self.extension_length < 1:
-            msg = tr(t"submissions-extender-length-positive = extender length must be positive")
-            raise ValidationError(msg)
-        _require_stable_keys(self.pattern_keys, "pattern")
-
-
-@dataclass(frozen=True, slots=True)
-class GeneralSubmissionDetails:
-    """Pattern facts for utility, entrance, and uncategorized submissions."""
-
-    pattern_keys: tuple[str, ...] = ()
-    pattern_proposals: tuple[str, ...] = ()
-
-    def __post_init__(self) -> None:
-        _require_stable_keys(self.pattern_keys, "pattern")
-
-
-type SubmissionCategoryDetails = DoorSubmissionDetails | ExtenderSubmissionDetails | GeneralSubmissionDetails
-
-
-@dataclass(frozen=True, slots=True)
 class NormalizedSubmission:
     """Prepared submission retained as the input to a finalization attempt.
 
-    It combines typed form answers with verified attachment references and
+    It combines the submitted build with verified attachment references and
     sponsor details. Workers use this snapshot when creating the build, so
     retries do not reinterpret the client's original answers.
     """
@@ -331,30 +238,26 @@ class NormalizedSubmission:
     origin: SubmissionOrigin
     schema_id: str
     schema_revision: int
-    category: SubmissionCategory
-    display_name: str | None
-    description: str | None
-    capture_dimensions: SubmissionDimensions
-    source_version: str | None
-    """The capture's Minecraft export version, when known."""
-    version_compatibility: str | None
+    spec: BuildSpec
+    """The submitted build. Its restrictions and patterns are in `tags` as catalogue keys,
+    `versions` holds the capture's export version when known, and `version_spec` the
+    compatibility answer."""
     tags: SubmissionTags
     schematic_policy: SchematicRightsPolicy
-    completion: str | None
     ai_generated: bool
     sponsor_attribution: bool
     artifacts: VerifiedSubmissionArtifacts
-    details: SubmissionCategoryDetails
     source_installation_id: UUID | None = None
     sponsor: PublicSponsor | None = None
 
-    credits: tuple[Credit, ...] = ()
-    links: tuple[SubmissionLink, ...] = ()
+    @property
+    def category(self) -> SubmissionCategory:
+        return SubmissionCategory(cast(BuildCategory, self.spec.category).value.lower())
 
     @property
     def creators(self) -> tuple[str, ...]:
         """The legacy name-only view of primary contribution credits."""
-        return tuple(creator_names(self.credits))
+        return tuple(creator_names(self.spec.credits))
 
     def __post_init__(self) -> None:
         if self.source_draft_id.int == 0 or self.owner_account_id < 1:
@@ -363,25 +266,9 @@ class NormalizedSubmission:
         if self.schema_revision < 1 or not self.schema_id:
             msg = tr(t"submissions-normalized-submission-schema = normalized submission schema origin is invalid")
             raise ValidationError(msg)
-        if self.source_version == "":
-            msg = tr(t"submissions-normalized-source-version-blank = normalized source versions cannot be blank")
+        if self.spec.category is None:
+            msg = "A normalized submission needs a category."
             raise ValidationError(msg)
-        compatible = (
-            (self.category is SubmissionCategory.DOOR and isinstance(self.details, DoorSubmissionDetails))
-            or (self.category is SubmissionCategory.EXTENDER and isinstance(self.details, ExtenderSubmissionDetails))
-            or (
-                self.category in {SubmissionCategory.UTILITY, SubmissionCategory.ENTRANCE, SubmissionCategory.OTHER}
-                and isinstance(self.details, GeneralSubmissionDetails)
-            )
-        )
-        if not compatible:
-            category = self.category.value
-            raise ValidationError(
-                md_tr(
-                    t"submissions-submission-incompatible-category = {category} "
-                    t"submission has incompatible category details",
-                )
-            )
         if self.origin is not SubmissionOrigin.PAPER and self.source_installation_id is not None:
             msg = tr(t"submissions-paper-installation-only = Only Paper submissions may retain an installation ID.")
             raise ValidationError(msg)
@@ -441,9 +328,3 @@ def _require_stable_keys(values: tuple[str, ...], label: str) -> None:
                 t"submissions-keys-stable-lowercase = {label} keys must be stable lowercase identifiers",
             )
         )
-
-
-def _require_nonnegative_optional(values: tuple[int | None, ...]) -> None:
-    if any(value is not None and value < 0 for value in values):
-        msg = tr(t"submissions-submission-timings-negative = submission timings cannot be negative")
-        raise ValidationError(msg)

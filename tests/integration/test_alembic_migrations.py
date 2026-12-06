@@ -1,6 +1,7 @@
 """Integration coverage for the portable Alembic migration chain."""
 
 import json
+import runpy
 from collections.abc import Iterator
 from io import StringIO
 from uuid import uuid4
@@ -19,7 +20,8 @@ from sqlalchemy.exc import DBAPIError
 from testcontainers.postgres import PostgresContainer
 
 from squid.core.builds.application.inference import InferredSpec
-from squid.core.builds.domain import BuildSpec, DoorSpec, ExtenderSpec
+from squid.core.builds.domain import BuildCategory, BuildSpec, DoorSpec, ExtenderSpec
+from squid.core.builds.form import SubmissionOrigin
 from squid.core.persistence.alembic_entities import current_entities
 from squid.core.persistence.migration_history import (
     HISTORY_TABLE,
@@ -29,6 +31,14 @@ from squid.core.persistence.migration_history import (
     script_digest,
 )
 from squid.core.schematics.domain.models import SCHEMATIC_FILE_SCHEMA_MAX_BYTES
+from squid.core.submissions.domain import (
+    NormalizedSubmission,
+    SchematicRightsPolicy,
+    SubmissionSchematicVisibility,
+    SubmissionTags,
+    VerifiedSubmissionArtifacts,
+)
+from squid.core.submissions.infrastructure.finalization_payloads import encode_submission
 from squid.core.submissions.payload_integrity import submission_payload_digest
 from squid.worker.queue_health import QUEUE_HEALTH_STATEMENT
 
@@ -50,6 +60,7 @@ QUEUE_CLAIM_CHECK_REVISION = "f3c6b9e4a1d7"
 CANONICAL_TAG_KEYS_REVISION = "b2d47e9a6c13"
 BUILD_SPEC_PAYLOADS_REVISION = "c9e1f47a2b85"
 BUILD_EDIT_SPEC_NAMES_REVISION = "d4a8b3c61e07"
+SUBMISSION_SPEC_PAYLOAD_REVISION = "e7c2a9d41f36"
 
 pytestmark = pytest.mark.filterwarnings("ignore:Expression #.* detected to include an operator clause:UserWarning")
 """Autogenerate cannot compare an index expression carrying an operator class.
@@ -1316,7 +1327,8 @@ def test_sponsor_migration_refuses_unresolved_legacy_attribution(
             connection.execute(
                 text("DELETE FROM submission_finalization_jobs WHERE draft_id = :draft_id"), {"draft_id": draft_id}
             )
-        command.upgrade(config, "head")
+        # The check lasted until submission payloads took a spec, which reused schema 2.
+        command.upgrade(config, f"{SUBMISSION_SPEC_PAYLOAD_REVISION}-1")
 
         with (
             pytest.raises(DBAPIError, match="submission_finalization_jobs_legacy_sponsor_forbidden"),
@@ -4098,5 +4110,81 @@ def test_pending_build_edits_take_spec_names_and_return_on_downgrade(
             ["image_urls", ["https://example.test/old.png"], ["https://example.test/new.png"]],
             ["unresolved_tags", {}, {"unknown_patterns": ["Spiral"]}],
         ]
+    finally:
+        engine.dispose()
+
+
+def test_submission_receipts_carry_the_spec_and_return_on_downgrade(
+    migration_database_url: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A finalized receipt becomes exactly what the encoder writes today; a trigger receipt keeps its facts."""
+    monkeypatch.setenv("SQUID_DATABASE_URL", migration_database_url)
+    config = Config(toml_file="pyproject.toml")
+    command.upgrade(config, f"{SUBMISSION_SPEC_PAYLOAD_REVISION}-1")
+    migration = runpy.run_path(
+        "squid/core/persistence/migrations/versions/2026_12_06_0500-e7c2a9d41f36_submission_payloads_carry_specs.py"
+    )
+    submission = NormalizedSubmission(
+        source_draft_id=uuid4(),
+        owner_account_id=1,
+        origin=SubmissionOrigin.DISCORD,
+        schema_id="build_submission.v1",
+        schema_revision=14,
+        spec=BuildSpec(
+            category=BuildCategory.DOOR,
+            display_name="Vault",
+            dimensions=(9, 8, None),
+            versions=("Java 1.21.0",),
+            details=DoorSpec(
+                door_dimensions=(3, 3, 1), orientation="Skydoor", normal_opening_time=20, closing_reset_time=4
+            ),
+        ),
+        tags=SubmissionTags(restriction_keys=("seamless",), pattern_keys=("regular",), pattern_proposals=("Spiral",)),
+        schematic_policy=SchematicRightsPolicy(
+            SubmissionSchematicVisibility.REVIEWER_ONLY, license=None, rights_attested=False
+        ),
+        ai_generated=False,
+        sponsor_attribution=False,
+        artifacts=VerifiedSubmissionArtifacts(),
+    )
+    current = encode_submission(submission)
+    finalized = migration["_restore"](current)
+    created = {"category": "Other", "display_name": "Imported", "capture_dimensions": {"width": 3, "height": 4}}
+    engine = create_engine(migration_database_url)
+    try:
+        with engine.begin() as connection:
+            _begin_build_edit(connection)
+            account = connection.execute(text("INSERT INTO accounts DEFAULT VALUES RETURNING id")).scalar_one()
+            builds = [_insert_build(connection, account) for _ in range(2)]
+            for build_id, content in zip(builds, (finalized, created), strict=True):
+                connection.execute(
+                    text(
+                        "INSERT INTO build_submissions (build_id, submitter_account_id, content)"
+                        " VALUES (:b, :a, CAST(:content AS jsonb))"
+                        " ON CONFLICT (build_id) WHERE edit_vote_id IS NULL DO UPDATE SET content = EXCLUDED.content"
+                    ),
+                    {"b": build_id, "a": account, "content": json.dumps(content)},
+                )
+
+        def receipts() -> list[dict]:
+            with engine.connect() as connection:
+                return [
+                    connection.execute(
+                        text("SELECT content FROM build_submissions WHERE build_id = :b AND edit_vote_id IS NULL"),
+                        {"b": build_id},
+                    ).scalar_one()
+                    for build_id in builds
+                ]
+
+        command.upgrade(config, SUBMISSION_SPEC_PAYLOAD_REVISION)
+        upgraded, spec_only = receipts()
+        assert upgraded == current
+        assert spec_only["spec"]["display_name"] == "Imported"
+        assert spec_only["spec"]["dimensions"] == [3, 4, None]
+        assert BuildSpec.from_json(spec_only["spec"]).category is BuildCategory.OTHER
+
+        command.downgrade(config, f"{SUBMISSION_SPEC_PAYLOAD_REVISION}-1")
+        assert receipts() == [finalized, {**created, "capture_dimensions": {"width": 3, "height": 4, "depth": None}}]
     finally:
         engine.dispose()

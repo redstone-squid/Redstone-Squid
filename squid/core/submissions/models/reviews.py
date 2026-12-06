@@ -50,13 +50,17 @@ class BuildSubmission(Base, kw_only=True):
                 if isinstance(patch, dict)
                 else {}
             )
-        fields = (
-            "category",
-            "description",
-            "details",
-            "capture_dimensions",
-            "version_compatibility",
-            "tags",
-            "completion",
-        )
-        return {key: self.content[key] for key in fields if key in self.content}
+        spec = self.content.get("spec")
+        if not isinstance(spec, dict):
+            return {}
+        details = spec.get("details") if isinstance(spec.get("details"), dict) else {}
+        facts = {
+            key: spec.get(key) for key in ("category", "description", "dimensions", "version_spec", "completion_time")
+        }
+        facts |= {key: value for key, value in details.items() if key != "parameterization"}
+        facts["tags"] = self.content.get("tags")
+        # Sizes read better as named sides than as a bare list.
+        for key in ("dimensions", "door_dimensions"):
+            if isinstance(sides := facts.get(key), list) and len(sides) == 3:
+                facts[key] = dict(zip(("width", "height", "depth"), sides, strict=True))
+        return {key: value for key, value in facts.items() if value is not None}

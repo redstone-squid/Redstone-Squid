@@ -48,7 +48,7 @@ async def test_browser_reads_and_links_are_scoped_to_the_account(
             build_id=123,
             submitter_account_id=owner.id,
             finalization_job_id=owner.public_account_id,
-            content={"description": "Original description", "owner_account_id": owner.id},
+            content={"spec": {"description": "Original description"}, "owner_account_id": owner.id},
         )
         session.add(submission)
         subscription = NotificationSubscription(

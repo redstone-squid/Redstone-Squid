@@ -114,12 +114,13 @@ def spec_from_answers(category: BuildCategory | None, answers: Mapping[str, JSON
     """Return a spec of `category` from the non-catalogue answers.
 
     Accepts incomplete drafts: a missing, blank or wrongly typed answer becomes an unknown value.
+    Text is stripped.
     Credits come from `credits`, or from `creators` in forms before revision 5.
     """
 
     def text(field_id: str) -> str | None:
         value = answers.get(field_id)
-        return value if isinstance(value, str) and value.strip() else None
+        return value.strip() or None if isinstance(value, str) else None
 
     def integer(field_id: str) -> int | None:
         value = answers.get(field_id)

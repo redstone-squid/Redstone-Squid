@@ -11,13 +11,6 @@ from squid.core.persistence.base import Base
 from squid.core.persistence.types import InstantUTC, StrEnumText
 from squid.core.submissions.domain import FinalizationJobStatus
 
-_LEGACY_SPONSOR_FORBIDDEN_SQL = """
-payload IS NULL OR NOT (
-    payload ->> 'payload_schema' = '2'
-    AND payload ->> 'sponsor_attribution' = 'true'
-)
-"""
-
 _FINALIZATION_STATE_SHAPE_SQL = """
 (
     status = 'pending'
@@ -99,10 +92,6 @@ class SubmissionFinalizationJob(Base, kw_only=True):
         CheckConstraint(
             "payload_sha256 IS NULL OR payload_sha256 ~ '^[0-9a-f]{64}$'",
             name="submission_finalization_jobs_payload_sha256_check",
-        ),
-        CheckConstraint(
-            _LEGACY_SPONSOR_FORBIDDEN_SQL,
-            name="submission_finalization_jobs_legacy_sponsor_forbidden",
         ),
         CheckConstraint(
             "status IN ('pending', 'claimed', 'needs_attention', 'completed', 'dead')",

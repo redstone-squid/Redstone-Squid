@@ -1,6 +1,6 @@
 # One typed representation of a build's editable fields
 
-Phases 1 and 2 are done; phase 3 is done apart from the finalization payload.
+Phases 1 to 3 are done.
 
 ## Problem
 
@@ -82,7 +82,9 @@ catalogues turn keys into names. Editing (`BuildAnswers` in `builds/application/
 prefill and the draft preview use the binding.
 
 Submissions keeps what is specific to submitting: drafts, intake, schematic rights, artifacts,
-sponsors, finalization, and the service that serves the form and its options.
+sponsors, finalization, and the service that serves the form and its options. A
+`NormalizedSubmission` is that envelope, the submitted tag keys, and a `BuildSpec` read through
+the binding; its stored payload (schema 2) holds the spec as JSON.
 
 ## Phases
 
@@ -96,12 +98,9 @@ sponsors, finalization, and the service that serves the form and its options.
    `EntranceSpec`, so their opening and timings survive category changes. Pending build-edit
    votes were migrated. Recalculation snapshots now hold whole state documents; proposals
    made before the change need renewing before approval.
-3. **Form.** Done, apart from the payload. The engine, manifest and binding are in `builds/form`, and
-   builds imports submissions only in its repository, to join submission receipts.
-   `NormalizedSubmission` still carries typed door and extender details, mapped from answers by
-   `normalize_submission` and to a spec by `SubmissionBuildPreparation`. Replacing them with a
-   `BuildSpec` changes the stored finalization payload: queued jobs and their idempotency digests,
-   and the submission receipts owners can read, so it needs a data migration.
+3. **Form.** Done. The engine, manifest and binding are in `builds/form`, and builds imports
+   submissions only in its repository, to join submission receipts. Finalization payloads,
+   their immutable inputs and submission receipts were migrated to carry the spec.
 4. **Cleanup.** Move the `StagedMedia`, `StagedTags` and `StagedCredits` mixins onto the model,
    whose local imports of `builds.models` remain from when `BuildInput` shared them. Drop
    the submission copies of `DoorOrientation` and `ExtenderOrientation`. Shorten

@@ -10,38 +10,29 @@ from uuid import UUID
 import pytest
 
 from squid.core.actors import ActingContext, AnonymousActor
-from squid.core.builds.domain import BuildCategory, BuildSpec, BuildStatus, ShowcaseTag, UnresolvedTags
+from squid.core.builds.domain import BuildCategory, BuildSpec, BuildStatus, MediaLink, ShowcaseTag, UnresolvedTags
 from squid.core.builds.domain.credits import Credit, CreditAttribution, CreditKind, CreditRole, name_credits
 from squid.core.builds.domain.tags import RestrictionField
 from squid.core.builds.errors import InvalidBuildError
 from squid.core.builds.form import ChoiceOption, SubmissionOrigin, build_submission_manifest
 from squid.core.builds.models import Build, Door, Extender
-from squid.core.errors import DataIntegrityError, JSONValue, ValidationError
+from squid.core.errors import DataIntegrityError, JSONValue
 from squid.core.sponsors import PublicSponsor
 from squid.core.submissions.application.build_target import SubmissionBuildPreparation, preview_build
 from squid.core.submissions.application.prefill import project_submission
 from squid.core.submissions.domain import (
     BuildSubmissionRejected,
-    DoorOrientation,
-    DoorSubmissionDetails,
-    DoorTiming,
     DraftSnapshot,
-    ExtenderOrientation,
-    ExtenderSubmissionDetails,
-    ExtenderTiming,
-    GeneralSubmissionDetails,
     NormalizedSubmission,
     SchematicRightsPolicy,
     SubmissionArtifactReadiness,
     SubmissionAttentionIssue,
     SubmissionAttentionReason,
     SubmissionCategory,
-    SubmissionDimensions,
     SubmissionSchematicVisibility,
     SubmissionTags,
     VerifiedSubmissionArtifacts,
 )
-from squid.core.submissions.domain.links import SubmissionLink
 from squid.core.submissions.domain.normalization import normalize_submission
 from squid.core.submissions.infrastructure.finalization_payloads import decode_submission, encode_submission
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
@@ -136,38 +127,47 @@ def _definition(
 
 
 def _submission(category: SubmissionCategory) -> NormalizedSubmission:
-    details: DoorSubmissionDetails | ExtenderSubmissionDetails | GeneralSubmissionDetails
-    if category is SubmissionCategory.DOOR:
-        details = DoorSubmissionDetails(SubmissionDimensions(2, 3, 1), DoorOrientation.DOOR)
-    elif category is SubmissionCategory.EXTENDER:
-        details = ExtenderSubmissionDetails(ExtenderOrientation.HORIZONTAL, 2)
-    else:
-        details = GeneralSubmissionDetails()
+    spec = BuildSpec(
+        category=category.build_category,
+        display_name="Workshop prototype",
+        description="A synchronized submission",
+        credits=tuple(name_credits(["Builder"], legacy=True)),
+        dimensions=(8, 9, 10),
+        versions=("Java 26.1.2",),
+        version_spec=">=26.1",
+        completion_time="August 2026",
+    )
+    if spec.door is not None:
+        spec = replace(spec, details=replace(spec.door, door_dimensions=(2, 3, 1), orientation="Door"))
+    elif spec.extender is not None:
+        spec = replace(spec, details=replace(spec.extender, orientation="Horizontal", extension_length=2))
     return NormalizedSubmission(
         source_draft_id=DRAFT_ID,
         owner_account_id=17,
         origin=SubmissionOrigin.WEB,
         schema_id="redstone_squid.submission",
         schema_revision=2,
-        category=category,
-        display_name="Workshop prototype",
-        description="A synchronized submission",
-        credits=tuple(name_credits(["Builder"], legacy=True)),
-        capture_dimensions=SubmissionDimensions(8, 9, 10),
-        source_version="Java 26.1.2",
-        version_compatibility=">=26.1",
+        spec=spec,
         tags=SubmissionTags(),
         schematic_policy=SchematicRightsPolicy(
             visibility=SubmissionSchematicVisibility.REVIEWER_ONLY,
             license=None,
             rights_attested=False,
         ),
-        completion="August 2026",
         ai_generated=False,
         sponsor_attribution=False,
         artifacts=VerifiedSubmissionArtifacts(),
-        details=details,
     )
+
+
+def _with(
+    submission: NormalizedSubmission, *, details: dict[str, object] | None = None, **spec: object
+) -> NormalizedSubmission:
+    """`submission` with some spec fields, and some fields of its details, replaced."""
+    changed = replace(submission.spec, **spec)  # type: ignore[arg-type]
+    if details:
+        changed = replace(changed, details=replace(changed.details, **details))  # type: ignore[arg-type]
+    return replace(submission, spec=changed)
 
 
 @pytest.mark.parametrize(
@@ -234,7 +234,7 @@ async def test_general_patterns_survive_prefill_durable_payload_and_build(catego
         origin=SubmissionOrigin.DISCORD,
     )
     payload = encode_submission(normalized)
-    assert payload["payload_schema"] == 1
+    assert payload["payload_schema"] == 2
     restored = decode_submission(payload)
     assert restored == normalized
 
@@ -250,22 +250,18 @@ async def test_general_patterns_survive_prefill_durable_payload_and_build(catego
     assert preview.extra_info.get("unknown_patterns") == ["Spiral Staircase"]
 
 
-def test_empty_general_patterns_use_the_current_payload_shape() -> None:
-    submission = _submission(SubmissionCategory.ENTRANCE)
+@pytest.mark.parametrize("category", list(SubmissionCategory))
+def test_payload_carries_the_spec_and_round_trips(category: SubmissionCategory) -> None:
+    submission = replace(_submission(category), tags=SubmissionTags(pattern_proposals=("Spiral Staircase",)))
     payload = encode_submission(submission)
-    assert payload["payload_schema"] == 1
-    assert payload["details"] == {"kind": "general", "pattern_keys": [], "pattern_proposals": []}
-    assert "general_pattern_keys" not in payload
+    assert payload["payload_schema"] == 2
+    assert payload["spec"] == submission.spec.to_json()
     assert decode_submission(payload) == submission
 
 
-def test_general_pattern_payload_cannot_be_attached_to_a_door() -> None:
-    submission = replace(
-        _submission(SubmissionCategory.ENTRANCE),
-        details=GeneralSubmissionDetails(pattern_proposals=("Spiral Staircase",)),
-    )
-    payload = encode_submission(submission)
-    payload["category"] = "door"
+def test_payload_details_must_match_the_spec_category() -> None:
+    payload = encode_submission(_submission(SubmissionCategory.ENTRANCE))
+    payload["spec"] = {**cast(dict, payload["spec"]), "category": "Extender"}
 
     with pytest.raises(DataIntegrityError, match="persisted normalized submission"):
         decode_submission(payload)
@@ -283,15 +279,22 @@ async def test_adapter_preserves_tags_timings_rights_and_opaque_artifact_origin(
             showcase_tags=(ShowcaseTag(showcase.stable_key),),
         ),
         artifacts=VerifiedSubmissionArtifacts((MEDIA_ID,), SCHEMATIC_ID),
-        details=DoorSubmissionDetails(
-            SubmissionDimensions(3, 4, 2),
-            DoorOrientation.TRAPDOOR,
-            pattern_keys=(pattern.stable_key,),
-            pattern_proposals=("Hexagonal",),
-            timing=DoorTiming(
-                opening=4, visible_opening=3, closing=6, visible_closing=5, opening_reset=8, closing_reset=9
-            ),
+    )
+    submission = replace(
+        _with(
+            submission,
+            details={
+                "door_dimensions": (3, 4, 2),
+                "orientation": "Trapdoor",
+                "normal_opening_time": 4,
+                "visible_opening_time": 3,
+                "normal_closing_time": 6,
+                "visible_closing_time": 5,
+                "opening_reset_time": 8,
+                "closing_reset_time": 9,
+            },
         ),
+        tags=replace(submission.tags, pattern_keys=(pattern.stable_key,), pattern_proposals=("Hexagonal",)),
     )
     builds = FakeBuilds()
 
@@ -389,22 +392,6 @@ def test_normalization_reads_showcase_tags_of_either_form_revision(revision: int
     assert normalized.tags.showcase_tags == (ShowcaseTag("compact"), expected)
 
 
-def test_a_payload_queued_with_bare_showcase_keys_still_loads() -> None:
-    submission = replace(
-        _submission(SubmissionCategory.OTHER),
-        tags=SubmissionTags(showcase_tags=(ShowcaseTag("compact"), ShowcaseTag("speed", "2"))),
-    )
-    payload = encode_submission(submission)
-    tags = cast(dict[str, object], payload["tags"])
-    assert tags["showcase_tags"] == [{"key": "compact", "value": None}, {"key": "speed", "value": "2"}]
-    assert "showcase_tag_keys" not in tags
-
-    del tags["showcase_tags"]
-    tags["showcase_tag_keys"] = ["compact"]
-
-    assert decode_submission(payload).tags.showcase_tags == (ShowcaseTag("compact"),)
-
-
 async def test_adapter_persists_the_verified_public_sponsor_snapshot() -> None:
     sponsor = PublicSponsor(
         INSTALLATION_ID,
@@ -465,14 +452,10 @@ async def test_retry_rejects_a_sponsor_snapshot_that_differs_from_the_existing_b
     )
 
 
-async def test_extender_timing_is_stored_on_the_extender_and_in_origin() -> None:
-    submission = replace(
+async def test_extender_timing_is_stored_on_the_extender() -> None:
+    submission = _with(
         _submission(SubmissionCategory.EXTENDER),
-        details=ExtenderSubmissionDetails(
-            ExtenderOrientation.VERTICAL_UP,
-            5,
-            timing=ExtenderTiming(extension=7, retraction=9),
-        ),
+        details={"orientation": "Upward", "extension_length": 5, "extension_time": 7, "retraction_time": 9},
     )
     builds = FakeBuilds()
 
@@ -485,9 +468,6 @@ async def test_extender_timing_is_stored_on_the_extender_and_in_origin() -> None
     assert build.orientation == "Upward"
     assert build.extension_length == 5
     assert (build.extension_time, build.retraction_time) == (7, 9)
-    origin = cast(Mapping[str, object], build.extra_info).get("source_submission")
-    assert isinstance(origin, Mapping)
-    assert origin["timing"] == {"extension": 7, "retraction": 9}
 
 
 async def test_retries_delegate_the_source_draft_key_and_return_the_existing_build() -> None:
@@ -507,14 +487,7 @@ async def test_retries_delegate_the_source_draft_key_and_return_the_existing_bui
 
 async def test_retry_returns_existing_build_after_a_tags_option_is_retired() -> None:
     pattern = _definition("regular", TagSemanticKind.PATTERN)
-    submission = replace(
-        _submission(SubmissionCategory.DOOR),
-        details=DoorSubmissionDetails(
-            SubmissionDimensions(2, 3, 1),
-            DoorOrientation.DOOR,
-            pattern_keys=(pattern.stable_key,),
-        ),
-    )
+    submission = replace(_submission(SubmissionCategory.DOOR), tags=SubmissionTags(pattern_keys=(pattern.stable_key,)))
     builds = FakeBuilds()
     tags = FakeTags((pattern,))
     versions = FakeVersions()
@@ -533,7 +506,7 @@ async def test_retry_returns_existing_build_after_a_tags_option_is_retired() -> 
 
 async def test_unknown_source_version_is_actionable_and_never_delegated_to_persistence() -> None:
     builds = FakeBuilds()
-    submission = replace(_submission(SubmissionCategory.OTHER), source_version="Java 26.1.20")
+    submission = _with(_submission(SubmissionCategory.OTHER), versions=("Java 26.1.20",))
 
     result = await SubmissionBuildPreparation(builds, FakeTags(), FakeVersions()).prepare(
         submission, context=ActingContext.direct(AnonymousActor())
@@ -549,18 +522,11 @@ async def test_unknown_source_version_is_actionable_and_never_delegated_to_persi
     ("submission", "expected_issue"),
     [
         (
-            replace(
-                _submission(SubmissionCategory.DOOR),
-                details=DoorSubmissionDetails(
-                    SubmissionDimensions(2, 3, 1),
-                    DoorOrientation.DOOR,
-                    pattern_keys=("missing_pattern",),
-                ),
-            ),
+            replace(_submission(SubmissionCategory.DOOR), tags=SubmissionTags(pattern_keys=("missing_pattern",))),
             SubmissionAttentionIssue("patterns", SubmissionAttentionReason.UNKNOWN_OPTION),
         ),
         (
-            replace(_submission(SubmissionCategory.OTHER), display_name="x" * 121),
+            _with(_submission(SubmissionCategory.OTHER), display_name="x" * 121),
             SubmissionAttentionIssue("display_name", SubmissionAttentionReason.TOO_LONG),
         ),
     ],
@@ -596,12 +562,14 @@ async def test_structured_build_rejection_becomes_target_attention() -> None:
 async def test_a_door_without_depth_build_size_or_exported_version_still_becomes_a_build() -> None:
     # Form revision 4 leaves these optional; the payload codec and adapter must carry the gaps through.
     submission = replace(
-        _submission(SubmissionCategory.DOOR),
+        _with(
+            _submission(SubmissionCategory.DOOR),
+            dimensions=(None, None, None),
+            versions=(),
+            details={"door_dimensions": (2, 3, None)},
+        ),
         schema_revision=4,
         origin=SubmissionOrigin.DISCORD,
-        capture_dimensions=SubmissionDimensions(None, None, None),
-        source_version=None,
-        details=DoorSubmissionDetails(SubmissionDimensions(2, 3, None), DoorOrientation.DOOR),
     )
     assert decode_submission(encode_submission(submission)) == submission
     builds = FakeBuilds()
@@ -614,11 +582,6 @@ async def test_a_door_without_depth_build_size_or_exported_version_still_becomes
     assert result.versions == []
     assert (result.width, result.height, result.depth) == (None, None, None)
     assert (result.door_width, result.door_height, result.door_depth) == (2, 3, None)
-
-
-def test_submission_dimensions_reject_parts_below_one() -> None:
-    with pytest.raises(ValidationError):
-        SubmissionDimensions(2, 0, None)
 
 
 def test_preview_build_accepts_partial_answers_and_maps_known_tags() -> None:
@@ -673,17 +636,16 @@ def test_preview_accepts_unknown_title_facts() -> None:
 
 @pytest.mark.parametrize("category", [SubmissionCategory.DOOR, SubmissionCategory.EXTENDER])
 async def test_unknown_metadata_survives_payload_build_and_title(category: SubmissionCategory) -> None:
-    details = (
-        DoorSubmissionDetails(SubmissionDimensions(None, None, None), None)
-        if category is SubmissionCategory.DOOR
-        else ExtenderSubmissionDetails(None, None)
-    )
-    submission = replace(
+    submission = _with(
         _submission(category),
         credits=(),
-        source_version=None,
-        capture_dimensions=SubmissionDimensions(None, None, None),
-        details=details,
+        versions=(),
+        dimensions=(None, None, None),
+        details=(
+            {"door_dimensions": (None, None, None), "orientation": None}
+            if category is SubmissionCategory.DOOR
+            else {"orientation": None, "extension_length": None}
+        ),
     )
     restored = decode_submission(encode_submission(submission))
     assert restored == submission
@@ -711,12 +673,9 @@ async def test_typed_credits_survive_durable_payload_and_build_preparation() -> 
         Credit(name="Alex", kind=CreditKind.MINECRAFT_JAVA, username="Alex", role=CreditRole.LAYOUT),
         Credit(name="Alex", role=CreditRole.CONTRIBUTOR),
     )
-    submission = replace(_submission(SubmissionCategory.OTHER), credits=credits)
-    encoded = encode_submission(submission)
-    assert encoded["payload_schema"] == 1
-    assert "creators" not in encoded
-    decoded = decode_submission(encoded)
-    assert decoded.credits == credits
+    submission = _with(_submission(SubmissionCategory.OTHER), credits=credits)
+    decoded = decode_submission(encode_submission(submission))
+    assert decoded.spec.credits == credits
     build = await SubmissionBuildPreparation(FakeBuilds(), FakeTags(), FakeVersions()).prepare(
         decoded, context=ActingContext.direct(AnonymousActor())
     )
@@ -727,21 +686,25 @@ async def test_typed_credits_survive_durable_payload_and_build_preparation() -> 
 
 async def test_external_links_survive_payload_and_build_preparation_without_becoming_uploads() -> None:
     links = (
-        SubmissionLink("https://imgur.com/a/example", "image"),
-        SubmissionLink("https://youtu.be/example", "video"),
-        SubmissionLink("https://example.test/world.zip", "world-download"),
+        MediaLink("https://imgur.com/a/example", "image"),
+        MediaLink("https://youtu.be/example", "video"),
+        MediaLink("https://example.test/world.zip", "world-download"),
     )
-    submission = replace(
+    submission = _with(
         _submission(SubmissionCategory.DOOR),
         links=links,
-        details=DoorSubmissionDetails(
-            SubmissionDimensions(4, 4, 1), DoorOrientation.DOOR, timing=DoorTiming(27, 25, 27, 25, 30, 31)
-        ),
+        details={
+            "door_dimensions": (4, 4, 1),
+            "normal_opening_time": 27,
+            "visible_opening_time": 25,
+            "normal_closing_time": 27,
+            "visible_closing_time": 25,
+            "opening_reset_time": 30,
+            "closing_reset_time": 31,
+        },
     )
-    encoded = encode_submission(submission)
-    assert encoded["payload_schema"] == 1
-    restored = decode_submission(encoded)
-    assert restored.links == links
+    restored = decode_submission(encode_submission(submission))
+    assert restored.spec.links == links
     assert restored.artifacts == VerifiedSubmissionArtifacts()
     build = await SubmissionBuildPreparation(FakeBuilds(), FakeTags(), FakeVersions()).prepare(
         restored, context=ActingContext.direct(AnonymousActor())
@@ -754,16 +717,13 @@ async def test_external_links_survive_payload_and_build_preparation_without_beco
 
 
 @pytest.mark.parametrize("url", ["javascript:alert(1)", "file:///app/world.zip", "/relative.zip", "https://host/a b"])
-def test_external_link_payloads_reject_non_web_references(url: str) -> None:
-    with pytest.raises(ValidationError, match="absolute HTTP"):
-        SubmissionLink(url, "image")
+def test_link_urls_must_be_absolute_web_references(url: str) -> None:
+    assert not MediaLink.is_web_url(url)
 
 
 async def test_expansion_survives_finalization_payload_and_build_preparation() -> None:
     document = expansion_document()
-    submission = _submission(SubmissionCategory.DOOR)
-    assert isinstance(submission.details, DoorSubmissionDetails)
-    submission = replace(submission, details=replace(submission.details, expansion=document))
+    submission = _with(_submission(SubmissionCategory.DOOR), details={"parameterization": document})
     decoded = decode_submission(encode_submission(submission))
     assert decoded == submission
     build = await SubmissionBuildPreparation(FakeBuilds(), FakeTags(), FakeVersions()).prepare(
@@ -777,10 +737,8 @@ async def test_discord_compatibility_survives_durable_payload_without_a_capture_
     versions = FakeVersions((MinecraftVersion("Java", 1, 16, 0), MinecraftVersion("Java", 1, 16, 1)))
     versions.resolve_spec = AsyncMock(return_value=["Java 1.16.0", "Java 1.16.1", "Java 1.16.0"])
     submission = replace(
-        _submission(SubmissionCategory.DOOR),
+        _with(_submission(SubmissionCategory.DOOR), versions=(), version_spec="Java 1.16+"),
         origin=SubmissionOrigin.DISCORD,
-        source_version=None,
-        version_compatibility="Java 1.16+",
     )
     restored = decode_submission(encode_submission(submission))
     result = await SubmissionBuildPreparation(FakeBuilds(), FakeTags(), versions).prepare(
@@ -795,9 +753,7 @@ async def test_discord_compatibility_survives_durable_payload_without_a_capture_
 async def test_unparseable_compatibility_keeps_the_claim_without_failing_the_build(error: Exception) -> None:
     versions = FakeVersions()
     versions.resolve_spec = AsyncMock(side_effect=error)
-    submission = replace(
-        _submission(SubmissionCategory.DOOR), source_version=None, version_compatibility="Java unknown"
-    )
+    submission = _with(_submission(SubmissionCategory.DOOR), versions=(), version_spec="Java unknown")
     result = await SubmissionBuildPreparation(FakeBuilds(), FakeTags(), versions).prepare(
         submission, context=ActingContext.direct(AnonymousActor())
     )
@@ -816,9 +772,7 @@ async def test_restriction_categories_survive_durable_payload_and_preparation() 
         _submission(SubmissionCategory.DOOR),
         tags=SubmissionTags(restriction_proposals=("Unclassified",), restriction_proposal_fields=grouped),
     )
-    payload = encode_submission(submission)
-    assert payload["payload_schema"] == 1
-    restored = decode_submission(payload)
+    restored = decode_submission(encode_submission(submission))
     assert restored == submission
     build = await SubmissionBuildPreparation(FakeBuilds(), FakeTags(), FakeVersions()).prepare(
         restored, context=ActingContext.direct(AnonymousActor())
@@ -836,9 +790,8 @@ async def test_incompatible_showcase_tag_identifies_the_field() -> None:
     tag = _definition("compact", TagSemanticKind.SHOWCASE)
     tag.edition = "Bedrock"
     submission = replace(
-        _submission(SubmissionCategory.OTHER),
+        _with(_submission(SubmissionCategory.OTHER), version_spec="server-only:test:Java 1.21.0"),
         tags=SubmissionTags(showcase_tags=(ShowcaseTag("compact"),)),
-        version_compatibility="server-only:test:Java 1.21.0",
     )
     result = await SubmissionBuildPreparation(FakeBuilds(), FakeTags((tag,)), FakeVersions()).prepare(
         submission, context=ActingContext.direct(AnonymousActor())
