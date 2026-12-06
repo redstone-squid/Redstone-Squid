@@ -7465,7 +7465,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/models.py:278"
+      "squid/core/builds/models.py:276"
     ]
   },
   "builds-check-id-action": {
