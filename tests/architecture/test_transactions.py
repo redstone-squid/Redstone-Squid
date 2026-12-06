@@ -1,8 +1,15 @@
 """Application scopes own business transactions across all repositories."""
 
 import ast
+import importlib
+import inspect
+import pkgutil
+import typing
 from pathlib import Path
 
+import squid.core
+from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
+from squid.core.unit_of_work import UnitOfWork
 from tests.support.source_tree import source_tree
 
 UNIT_OF_WORK_MODULES = {Path("squid/core/persistence/unit_of_work.py"), Path("squid/bootstrap/unit_of_work.py")}
@@ -58,3 +65,81 @@ def test_sql_adapters_leave_commit_and_rollback_to_the_unit_of_work() -> None:
             )
         )
     assert not violations, f"Transaction completion belongs to the application UoW: {violations}"
+
+
+# Authorization reads, edit receipts, events, idempotency and attribution join most transactions.
+SHARED_PACKAGES = {"permissions", "edits", "events", "idempotency", "persistence"}
+
+CROSS_PACKAGE_TRANSACTIONS = {
+    "accounts.application.ports.AccountUnitOfWork": (
+        "Merges, deletion and alias claims rewrite build credits in the same edit as the account."
+    ),
+    "auth.application.ports.ImpersonationUnitOfWork": "Reads the account being impersonated.",
+    "auth.application.ports.WebSessionUnitOfWork": "Signing in creates or links the account with its session.",
+    "builds.application.edits.BuildFieldsUnitOfWork": (
+        "An edit that needs a vote reads runtime settings and opens the vote with the edit."
+    ),
+    "builds.application.queries.BuildQueryUnitOfWork": "Reads record titles beside the builds that hold them.",
+    "catalogue.application.stats.CatalogueStatsUnitOfWork": "Reads build and record counts from one snapshot.",
+    "catalogue_exports.CatalogueExportUnitOfWork": "Reads builds, records and search from one export snapshot.",
+    "door_ranges.application.ports.RangePublicationUnitOfWork": (
+        "Publishes ranges from the record candidates and rules they were computed from."
+    ),
+    "minecraft_auth.application.ports.MinecraftAuthorizationUnitOfWork": "Reads the account's verified Java identity.",
+    "notifications.application.NotificationUnitOfWork": "Reads build summaries for notification text.",
+    "records.application.ports.PublicRecordUnitOfWork": "Reads registered door ranges beside records.",
+    "records.application.preview.PreviewUnitOfWork": "Reads build summaries for record previews.",
+    "reports.application.CatalogueReportUnitOfWork": "Reads the reporting accounts.",
+    "schematics.application.preview_storage.PreviewUnitOfWork": "A generated preview is an attributed build edit.",
+    "schematics.application.storage.SchematicStorageUnitOfWork": "Attaching a schematic is an attributed build edit.",
+    "settings.application.ports.GuildSettingsUnitOfWork": "Guild settings include vote emoji and role weights.",
+    "submissions.application.build_drafts.BuildDraftUnitOfWork": "Rebasing a draft locks the build it edits.",
+    "submissions.application.commit.SubmissionCommitUnitOfWork": "Approval saves the build and finishes the draft.",
+    "submissions.application.decisions.WithdrawalUnitOfWork": "Withdrawal rejects the build and closes its vote.",
+    "submissions.application.recalculation.RevisionUnitOfWork": "Accepting a proposal saves the build with it.",
+    "tags.application.edits.TagAliasUnitOfWork": "An alias edit replaces the build restriction alias with it.",
+    "versions.application.ports.VersionUnitOfWork": (
+        "Build history snapshots include version labels, so version changes are build edits."
+    ),
+}
+"""Unit-of-work protocols that first combine repositories of several packages, and why."""
+
+
+def _repository_packages(protocol: type) -> frozenset[str]:
+    """Name the non-shared packages whose repositories a unit-of-work protocol exposes."""
+    if UnitOfWork not in protocol.__mro__ or not getattr(protocol, "_is_protocol", False):
+        return frozenset()
+    packages = set()
+    for name in typing.get_protocol_members(protocol) - typing.get_protocol_members(UnitOfWork):
+        build = inspect.getattr_static(SqlAlchemyUnitOfWork, name).func
+        packages.add(typing.get_type_hints(build)["return"].__module__.split(".")[2])
+    return frozenset(packages - SHARED_PACKAGES)
+
+
+def _unit_of_work_protocols() -> set[type]:
+    for info in pkgutil.walk_packages(squid.core.__path__, "squid.core."):
+        if ".migrations" not in info.name:
+            importlib.import_module(info.name)
+    found: set[type] = set()
+    pending = [UnitOfWork]
+    while pending:
+        for subclass in pending.pop().__subclasses__():
+            if subclass not in found and getattr(subclass, "_is_protocol", False):
+                found.add(subclass)
+                pending.append(subclass)
+    return found
+
+
+def test_cross_package_transactions_are_listed() -> None:
+    combining = set()
+    for protocol in _unit_of_work_protocols():
+        packages = _repository_packages(protocol)
+        # A protocol that adds no package to one of its bases repeats that base's combination.
+        if len(packages) > 1 and not any(_repository_packages(base) == packages for base in protocol.__bases__):
+            combining.add(f"{protocol.__module__.removeprefix('squid.core.')}.{protocol.__qualname__}")
+    assert combining == CROSS_PACKAGE_TRANSACTIONS.keys(), (
+        "the set of unit-of-work protocols spanning packages changed; give a new one a reason in "
+        "CROSS_PACKAGE_TRANSACTIONS, or move the write to a queue or domain event (docs/plans/"
+        f"change-propagation.md). new: {sorted(combining - CROSS_PACKAGE_TRANSACTIONS.keys())}, "
+        f"gone: {sorted(CROSS_PACKAGE_TRANSACTIONS.keys() - combining)}"
+    )
