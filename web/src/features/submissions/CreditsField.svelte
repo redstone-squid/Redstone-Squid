@@ -12,6 +12,7 @@
    */
   type Props = {
     label: string;
+    detail?: string;
     hint?: string;
     error?: string;
     disabled?: boolean;
@@ -19,7 +20,7 @@
     max?: number;
     onedit: (credits: Credit[]) => void;
   };
-  let { label, hint, error, disabled = false, value, max, onedit }: Props = $props();
+  let { label, detail, hint, error, disabled = false, value, max, onedit }: Props = $props();
 
   type Row = { name: string; role: string; original?: Credit };
   const rows = (credits: Credit[]): Row[] =>
@@ -43,6 +44,7 @@
 
 <ListField
   {label}
+  {detail}
   {hint}
   {error}
   bind:items={() => items, (next) => ((items = next), changed())}

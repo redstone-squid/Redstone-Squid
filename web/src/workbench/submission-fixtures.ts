@@ -196,7 +196,7 @@ export function previewScenarios(): Record<"outcomes" | "missingFacts", RecordPr
     missingFacts: {
       revision: null,
       evaluated_at,
-      missing_fields: ["opening_time", "dimensions"],
+      missing_fields: ["opening_time", "capture_width"],
       records: [
         previewed(m.storyFastestFlushDoor(), "undecided", {
           missing: [

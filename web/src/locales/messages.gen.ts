@@ -10689,38 +10689,51 @@ export function submissionRecordsMissingFields(
   }
 }
 
-/** This build needs: { $fact } */
+/** Add { $fact } to decide this record. */
 export function submissionRecordsMissingThis(
   args: { fact: string | number },
   locale: Locale = getLocale(),
 ): string {
   switch (locale) {
     case "en":
-      return "This build needs: " + formatValue(locale, args.fact);
+      return "Add " + formatValue(locale, args.fact) + " to decide this record.";
     case "zh-CN":
-      return "此作品缺少：" + formatValue(locale, args.fact);
+      return "补充" + formatValue(locale, args.fact) + "后即可判定此纪录。";
     case "en-XA":
-      return "[" + "Ţĥîš ƀûîļđ ñééđš: " + formatValue(locale, args.fact) + "········]";
+      return (
+        "[" + "Åđđ " + formatValue(locale, args.fact) + " ţö đéçîđé ţĥîš ŕéçöŕđ." + "···········]"
+      );
   }
 }
 
-/** { $build } needs: { $fact } */
+/** { $build } has no { $fact }, so this can't be decided yet. */
 export function submissionRecordsMissingOther(
   args: { build: string | number; fact: string | number },
   locale: Locale = getLocale(),
 ): string {
   switch (locale) {
     case "en":
-      return formatValue(locale, args.build) + " needs: " + formatValue(locale, args.fact);
+      return (
+        formatValue(locale, args.build) +
+        " has no " +
+        formatValue(locale, args.fact) +
+        ", so this can't be decided yet."
+      );
     case "zh-CN":
-      return formatValue(locale, args.build) + " 缺少：" + formatValue(locale, args.fact);
+      return (
+        formatValue(locale, args.build) +
+        " 缺少" +
+        formatValue(locale, args.fact) +
+        "，暂时无法判定。"
+      );
     case "en-XA":
       return (
         "[" +
         formatValue(locale, args.build) +
-        " ñééđš: " +
+        " ĥåš ñö " +
         formatValue(locale, args.fact) +
-        "····]"
+        ", šö ţĥîš çåñ'ţ ƀé đéçîđéđ ýéţ." +
+        "················]"
       );
   }
 }
@@ -11648,15 +11661,15 @@ export function draftCancel(locale: Locale = getLocale()): string {
   }
 }
 
-/** optional */
-export function draftOptional(locale: Locale = getLocale()): string {
+/** required */
+export function draftRequired(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "optional";
+      return "required";
     case "zh-CN":
-      return "可选";
+      return "必填";
     case "en-XA":
-      return "[" + "öþţîöñåļ" + "····]";
+      return "[" + "ŕéǫûîŕéđ" + "····]";
   }
 }
 

@@ -32,7 +32,8 @@
   let local = $state<string | null>(null);
   const shown = $derived(local ?? error ?? undefined);
   const hint = $derived(field.control === "duration" ? undefined : (field.help_text ?? undefined));
-  const detail = $derived(field.required ? undefined : m.draftOptional());
+  // Most fields are optional, so the few required ones carry the mark.
+  const detail = $derived(field.required ? m.draftRequired() : undefined);
   const options = $derived(form.options(field).map(({ value, label }) => ({ value, label })));
   const comboboxLabels = {
     toggle: m.draftShowOptions(),
@@ -181,6 +182,7 @@
 {:else if field.control === "credits"}
   <CreditsField
     label={field.label}
+    {detail}
     {hint}
     error={shown}
     {disabled}

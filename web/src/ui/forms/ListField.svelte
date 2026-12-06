@@ -24,6 +24,8 @@
    */
   type Props = {
     label: string;
+    /** Short text after the label, such as "required", as `FieldFrame` shows it. */
+    detail?: string;
     hint?: string;
     error?: string | null;
     items: T[];
@@ -44,6 +46,7 @@
   };
   let {
     label,
+    detail,
     hint,
     error,
     items = $bindable(),
@@ -117,7 +120,10 @@
   class={cn("grid min-w-0 gap-3 text-sm", className)}
 >
   <div class="grid gap-1.5">
-    <p id={`${id}-label`} class={labelClass}>{label}</p>
+    <p id={`${id}-label`} class={labelClass}>
+      {label}{#if detail !== undefined}<span class="ms-1 font-normal text-fg-muted">({detail})</span
+        >{/if}
+    </p>
     {#if hint !== undefined}<p id={`${id}-hint`} class={fieldMessageClass}>{hint}</p>{/if}
   </div>
   {#if items.length > 0}
@@ -130,11 +136,17 @@
           class="grid min-w-0 gap-3 rounded-md border border-line bg-surface p-4 @md:grid-cols-[1fr_auto]"
         >
           <fieldset class="grid min-w-0 gap-4">
-            <legend class="mb-3 text-xs font-semibold text-fg-muted">{rowLabel}</legend>
+            <!-- A lone row needs no number or ordering, only its fields. -->
+            <legend
+              class={cn(
+                "mb-3 text-xs font-semibold text-fg-muted",
+                items.length === 1 && "sr-only",
+              )}>{rowLabel}</legend
+            >
             {@render row(item, index, rowLabel)}
           </fieldset>
           <div class="flex items-start gap-1 @max-md:justify-end">
-            {#if reorderable}
+            {#if reorderable && items.length > 1}
               <Button
                 size="sm"
                 variant="quiet"

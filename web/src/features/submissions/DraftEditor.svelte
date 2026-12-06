@@ -61,7 +61,8 @@
   /**
    * The draft editor: the schematic and media, then the form's sections in the manifest's
    * order, with autosave. A panel beside the form (after it on narrow screens) counts required
-   * answers, links to what still blocks submitting, and holds the submit button. An edit draft
+   * answers, links to what still blocks submitting, holds the submit button, and shows the
+   * record preview. An edit draft
    * (`edit` set) shows its changes to the build instead of files and records. `records` is the
    * server-rendered record preview, a `data-swap="records"` region that is fetched again from
    * `recordsUrl` after each save, along with the title generated from the saved answers.
@@ -449,65 +450,69 @@
 
   <SplitLayout sidebarLabel={m.draftSubmitTitle()} side="end" sticky collapse="stack-below">
     {#snippet sidebar()}
-      <Section id={SUBMIT_ANCHOR} title={m.draftSubmitTitle()} surface>
-        <Layout pattern="stack">
-          {#if snapshot.progress && required.required > 0}
-            <Progress
-              kind="meter"
-              label={m.draftRequiredProgress({
-                filled: required.filled,
-                required: required.required,
-              })}
-              value={required.filled}
-              max={required.required}
-              tone={required.filled === required.required ? "success" : "accent"}
-            />
-          {/if}
-          {#if attempted}
-            {#key summaryKey}
-              <ErrorSummary title={m.draftBlockersTitle()} errors={blockers} />
-            {/key}
-          {/if}
-          {#if !attempted || blockers.length === 0}
-            {#if blockers.length > 0}
-              <Layout pattern="stack" gap="xs">
-                <Text weight="semibold">{m.draftChecklistTitle()}</Text>
-                <Layout as="ul" pattern="stack" gap="2xs" aria-label={m.draftChecklistTitle()}>
-                  {#each blockers as blocker (`${blocker.fieldId}:${blocker.message}`)}
-                    <li>
-                      <Link href={`#${blocker.fieldId}`}
-                        >{blocker.checklist ?? blocker.message}</Link
-                      >
-                    </li>
-                  {/each}
-                </Layout>
-              </Layout>
-            {:else}
-              <Text tone="muted">{m.draftChecklistDone()}</Text>
+      <Layout pattern="stack" gap="xl">
+        <Section id={SUBMIT_ANCHOR} title={m.draftSubmitTitle()} surface>
+          <Layout pattern="stack">
+            {#if snapshot.progress && required.required > 0}
+              <Progress
+                kind="meter"
+                label={m.draftRequiredProgress({
+                  filled: required.filled,
+                  required: required.required,
+                })}
+                value={required.filled}
+                max={required.required}
+                tone={required.filled === required.required ? "success" : "accent"}
+              />
             {/if}
-          {/if}
-          {#if stale}
-            <Notice tone="warning" role="alert" title={m.draftStaleTitle()}>
-              {m.draftStaleBody()}
-              {#snippet actions()}
-                <Button size="sm" onclick={() => void rebase()}>{m.draftStaleRebase()}</Button>
-              {/snippet}
-            </Notice>
-          {/if}
-          {#if failure}<Notice tone="danger" role="alert">{failure}</Notice>{/if}
-          {#if owner && draft.viewer.can_edit}
-            <FormActions note={reviewNote ?? m.draftSubmitNote()}>
-              {#snippet primary()}
-                <Button variant="primary" pending={submitting} onclick={() => void submit()}>
-                  {primaryLabel}
-                </Button>
-              {/snippet}
-            </FormActions>
-          {:else if draft.viewer.can_edit}
-            <Text tone="muted">{m.draftOwnerSubmits()}</Text>
-          {/if}
-        </Layout>
-      </Section>
+            {#if attempted}
+              {#key summaryKey}
+                <ErrorSummary title={m.draftBlockersTitle()} errors={blockers} />
+              {/key}
+            {/if}
+            {#if !attempted || blockers.length === 0}
+              {#if blockers.length > 0}
+                <Layout pattern="stack" gap="xs">
+                  <Text weight="semibold">{m.draftChecklistTitle()}</Text>
+                  <Layout as="ul" pattern="stack" gap="2xs" aria-label={m.draftChecklistTitle()}>
+                    {#each blockers as blocker (`${blocker.fieldId}:${blocker.message}`)}
+                      <li>
+                        <Link href={`#${blocker.fieldId}`}
+                          >{blocker.checklist ?? blocker.message}</Link
+                        >
+                      </li>
+                    {/each}
+                  </Layout>
+                </Layout>
+              {:else}
+                <Text tone="muted">{m.draftChecklistDone()}</Text>
+              {/if}
+            {/if}
+            {#if stale}
+              <Notice tone="warning" role="alert" title={m.draftStaleTitle()}>
+                {m.draftStaleBody()}
+                {#snippet actions()}
+                  <Button size="sm" onclick={() => void rebase()}>{m.draftStaleRebase()}</Button>
+                {/snippet}
+              </Notice>
+            {/if}
+            {#if failure}<Notice tone="danger" role="alert">{failure}</Notice>{/if}
+            {#if owner && draft.viewer.can_edit}
+              <FormActions note={reviewNote ?? m.draftSubmitNote()}>
+                {#snippet primary()}
+                  <Button variant="primary" pending={submitting} onclick={() => void submit()}>
+                    {primaryLabel}
+                  </Button>
+                {/snippet}
+              </FormActions>
+            {:else if draft.viewer.can_edit}
+              <Text tone="muted">{m.draftOwnerSubmits()}</Text>
+            {/if}
+          </Layout>
+        </Section>
+        <!-- Records sit beside the form so each answer's effect is visible while editing. -->
+        {#if !edit}{@render records?.()}{/if}
+      </Layout>
     {/snippet}
     <Layout pattern="stack" gap="xl">
       {#if files}
@@ -596,8 +601,6 @@
             <Text tone="muted">{m.draftNoChanges()}</Text>
           {/if}
         </Section>
-      {:else}
-        {@render records?.()}
       {/if}
     </Layout>
   </SplitLayout>
