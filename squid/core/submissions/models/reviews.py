@@ -53,7 +53,7 @@ class BuildSubmission(Base, kw_only=True):
         spec = self.content.get("spec")
         if not isinstance(spec, dict):
             return {}
-        details = spec.get("details") if isinstance(spec.get("details"), dict) else {}
+        details = details if isinstance(details := spec.get("details"), dict) else {}
         facts = {
             key: spec.get(key)
             for key in (
