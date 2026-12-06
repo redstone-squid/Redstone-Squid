@@ -49,14 +49,14 @@ class BuildSpec:
     dimensions: Dimensions = (None, None, None)
     versions: tuple[str, ...] = ()
     version_spec: str | None = None
-    restrictions: Restrictions = Restrictions()   # names by restriction field, plus unresolved names
+    restrictions: Restrictions = Restrictions()  # names by restriction field, plus unresolved names
     patterns: tuple[str, ...] = ()
     showcase_tags: tuple[ShowcaseTag, ...] = ()
     credits: tuple[Credit, ...] = ()
     links: tuple[Link, ...] = ()
     completion_time: str | None = None
     server: ServerLocation = ServerLocation()
-    details: DoorSpec | ExtenderSpec | None = None   # must match category
+    details: DoorSpec | ExtenderSpec | None = None  # must match category
 ```
 
 `category` can be `None` because inference and recalculation collect fields before anyone
@@ -65,9 +65,9 @@ knows what kind of build it is; `Build.from_spec` rejects that.
 The model converts in both directions, so construction lives in one place:
 
 ```python
-build = Build.from_spec(spec)       # used by submission and draft preview construction
-spec = build.spec()                  # replaces build_values, answers_from_build's reads, recalculation_values
-build.apply(spec)                    # writes only the fields that differ from build.spec()
+build = Build.from_spec(spec)  # used by submission and draft preview construction
+spec = build.spec()  # replaces build_values, answers_from_build's reads, recalculation_values
+build.apply(spec)  # writes only the fields that differ from build.spec()
 ```
 
 ### Edits are two specs
@@ -78,7 +78,7 @@ current build, so it can produce a complete `after`:
 ```python
 before = build.spec()
 after = replace(before, description="Faster", details=replace(before.details, opening_time=12))
-changes = before.changes_to(after)   # field names that differ, for review, auth and history
+changes = before.changes_to(after)  # field names that differ, for review, auth and history
 ```
 
 This replaces `BuildEditPatch`, its 38-field `combine`, `from_attributes` and the `UNSET`
@@ -94,8 +94,8 @@ The generic form engine (`FormManifest`, `FormField`, visibility and validation 
 `BuildSpec` move to `squid/core/builds/form`:
 
 ```python
-answers = BUILD_FORM.answers(spec, catalogue)             # spec to answers, catalogue keys for tag names
-spec = BUILD_FORM.spec(category, answers, catalogue)      # answers to spec, unknown names kept as unresolved
+answers = BUILD_FORM.answers(spec, catalogue)  # spec to answers, catalogue keys for tag names
+spec = BUILD_FORM.spec(category, answers, catalogue)  # answers to spec, unknown names kept as unresolved
 ```
 
 The binding replaces `answers_from_build`, `patch_from_answers`, the field mapping in
