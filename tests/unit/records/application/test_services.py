@@ -169,7 +169,7 @@ class FakeRuns:
         return ()
 
     async def refresh_pending(self, kind: BuildKind) -> bool:
-        return False
+        return self.pending
 
     async def catalogue_releases(self, kind: BuildKind) -> dict[int, str]:
         return {} if self.current_version_id is None else {self.current_version_id: "Java 1.21.7"}
@@ -906,6 +906,22 @@ async def test_public_record_query_rejects_unavailable_holder_without_a_pending_
         "record_id": 2222,
         "unavailable_holder_build_ids": [42],
     }
+
+
+@pytest.mark.asyncio
+async def test_public_record_query_hides_an_unavailable_holder_while_a_recompute_is_pending() -> None:
+    runs = FakeRuns()
+    runs.pending = True
+    runs.standings[2222, "all_time"] = _standing(41, 42)
+    service = PublicRecordQueryService(
+        FakePublicBuilds((_public_build(41),)), uow_factory=lambda: RecordQueryScope(runs)
+    )
+
+    detail = await service.get(2222, context=ActingContext.direct(AnonymousActor()))
+
+    assert detail is not None
+    assert [build.id for build in detail.holder_builds] == [41]
+    assert detail.refresh_pending
 
 
 @pytest.mark.asyncio

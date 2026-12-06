@@ -217,8 +217,9 @@ class PublicRecordQueryService:
 
         `version` is `all_time`, a version ID or an alias name. Read as current, the
         detail also has the title's release runs and, for a smallest door, its opening
-        regions. Raise `DataIntegrityError` when a current holder is unavailable in the
-        public catalogue or the title has no name.
+        regions. A current holder that left the public catalogue is left out while a
+        recompute is pending, as after a take-down. Raise `DataIntegrityError` when one is
+        missing with no recompute pending, or when the title has no name.
         """
         current = at is None and as_published_at is None
         async with self._uow_factory() as uow:
@@ -260,7 +261,7 @@ class PublicRecordQueryService:
         )
         by_id = {build.id: build for build in await self._builds.get_public_summaries(named_ids, context=context)}
         unavailable_ids = [build_id for build_id in outcome.holder_build_ids if build_id not in by_id]
-        if unavailable_ids and current:
+        if unavailable_ids and current and not pending:
             msg = "A published record references holder builds that are unavailable to the public catalogue."
             raise DataIntegrityError(
                 msg,
