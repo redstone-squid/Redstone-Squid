@@ -31,14 +31,24 @@ class Application:
 
     @cached_property
     def builds(self) -> BuildService:
-        return BuildService(self.context, self.uow, locks=self.infra.build_locks, tags=self.tags, ...)
+        return BuildService(self.context.effective, self.uow, locks=self.infra.build_locks, tags=self.tags, ...)
 
     def acting_as(self, context: ActingContext) -> Application:
         return Application(self.infra, context)
 ```
 
-Services take the context in their constructor and drop it from every method. The unit of work
-takes it too, so it binds work attribution and counts impersonated commits from its own context.
+Services drop `context` from every method, and only the parts that use identity receive it:
+
+- The unit of work takes the full `ActingContext`. It binds work attribution and counts
+  impersonated commits, so it is the only reader of the operator, session and invocation ID.
+- Services that authorize or act on the caller's behalf take `actor: Actor`, the effective
+  principal. Today about 220 of the context reads are `context.effective`.
+- Services that do not care who calls, such as versions, tag lookups and storage, take only their
+  bound unit-of-work factory. About half of today's services only forward the context.
+- The few impersonation and audit operations that compare operator and effective identity take
+  the context explicitly.
+
+Worker-only services accept a `WorkerActor`, replacing `context.require_worker()`.
 `UnitOfWorkFactory` stays a no-argument callable, so test fakes are unchanged.
 
 Each process gets its own application class exposing only that process's capabilities, as
@@ -78,8 +88,8 @@ Every step leaves the tree passing.
    classes. At first they expose the existing singletons, so edges can switch to
    `runtime.open(context)` while behaviour stays the same.
 3. **Migrate services from the leaves up:** versions, tags, restrictions and permissions first,
-   then builds, submissions and the rest. Each migrated service takes `context` and a bound
-   unit-of-work factory in its constructor, loses its method `context` parameters and its
+   then builds, submissions and the rest. Each migrated service takes its actor, if it needs one,
+   and a bound unit-of-work factory in its constructor, loses its method `context` parameters and its
    decorators, and is built by the application. An unmigrated singleton that depends on a
    migrated service receives `Callable[[ActingContext], Service]` until it migrates itself.
 4. **Edges.** Replace `services.x.method(..., context=c)` with `app.x.method(...)`, and every
@@ -89,11 +99,9 @@ Every step leaves the tree passing.
    `test_process_application_operations_require_context` with tests that core never reads
    `current_acting_context` and that application services hold no process state.
 
-Tests build services directly with a context and in-memory unit-of-work factories, or build an
+Tests build services directly with an actor and in-memory unit-of-work factories, or build an
 application over fake infrastructure.
 
 ## Open questions
 
 - Naming: `Application` or `Invocation`, and the per-process classes (`ApiApplication`, ...).
-- Whether services should depend on the full `ActingContext` or a narrower view. Most read only
-  `effective`; attribution needs the rest.
