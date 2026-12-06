@@ -46,7 +46,6 @@ from squid.core.submissions.domain.finalization import (
 from squid_i18n import Text, md_tr
 from squid_reactivity import Transaction
 from squid_ui.content.text import TextLike, md
-from squid_ui.ext.discord.primitives import SelectMenu
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.interactions import PressHandler
 from squid_ui.pages import InitialPage
@@ -325,7 +324,7 @@ class SectionEditorScreen(sd.Screen[None]):
                 key=f"picker_{field.id}",
                 title="",
                 page=InitialPage(
-                    anchor=sl.element_ref(SelectMenu, f"pick_{field.id}_{first_window}"),
+                    anchor=sl.element_ref(sl.semantic.Choices, f"pick_{field.id}_{first_window}"),
                 ),
                 footer=(sl.context(selection_hint, key=f"hint_{field.id}"),) if multiple else (),
             ),
@@ -343,7 +342,7 @@ class SectionEditorScreen(sd.Screen[None]):
 
     async def _search_options(self, field_id: str, event: sd.SubmitEvent) -> None:
         self.picker_queries = {**self.picker_queries, field_id: str(event.values.get("query") or "")}
-        event.reveal(sl.element_ref(SelectMenu, f"pick_{field_id}_0"))
+        event.reveal(sl.element_ref(sl.semantic.Choices, f"pick_{field_id}_0"))
 
     async def _edit_form(self, chunk_id: str, event: sd.PressEvent) -> None:
         section = self.workspace.section(self.section_id)
