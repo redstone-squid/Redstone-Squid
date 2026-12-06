@@ -13,7 +13,6 @@ from squid.core.pagination import Page, PageSelector
 from squid.core.records.application.candidates import CandidateBuild
 from squid.core.records.application.computation.batch import ComputationBatch, RebuildSummary
 from squid.core.records.application.computation.snapshots import PriorPublication
-from squid.core.records.application.doors.range_analysis import DoorRangeAnalysis, DoorRangeQuery
 from squid.core.records.application.doors.region_publications import DoorRegionReader
 from squid.core.records.application.inspection import RecomputeItem, RecordDrift, RecordGap, RecordNameDiagnostic
 from squid.core.records.application.read_models import (
@@ -99,12 +98,6 @@ class RecordCandidateRepository(Protocol):
         opening and still require domain analysis before competing.
         """
         ...
-
-
-class DoorRangeAnalyzer(Protocol):
-    """Run admitted arithmetic outside the caller's database transaction."""
-
-    async def analyze(self, sources: Sequence[CandidateBuild], query: DoorRangeQuery) -> DoorRangeAnalysis: ...
 
 
 class PublicBuildSummaryReader(Protocol):
@@ -238,8 +231,24 @@ class RecordDiagnosticsRepository(Protocol):
     async def list_drift(self, *, selector: PageSelector, page_size: int) -> Page[RecordDrift]: ...
 
 
+class RangeCoverage(Protocol):
+    """A registered door range query, as far as a record page links to it."""
+
+    @property
+    def edition(self) -> Edition: ...
+
+    def covers(
+        self, identity: CategoryIdentity, version_id: int | None, *, current_version_id: int | None = None
+    ) -> bool:
+        """Whether the query includes this door category at `version_id`.
+
+        `current_version_id` is the edition's up-to-date release, for queries that follow it.
+        """
+        ...
+
+
 class DoorRangeRegistry(Protocol):
-    async def list_registered(self) -> Sequence[tuple[int, DoorRangeQuery]]:
+    async def list_registered(self) -> Sequence[tuple[int, RangeCoverage]]:
         """Return every registered door range query with its ID, oldest first."""
         ...
 
@@ -252,7 +261,7 @@ class PublicRecordUnitOfWork(UnitOfWork, Protocol):
     def record_queries(self) -> RecordQueryRepository: ...
 
     @property
-    def record_ranges(self) -> DoorRangeRegistry: ...
+    def door_ranges(self) -> DoorRangeRegistry: ...
 
     @property
     def record_regions(self) -> DoorRegionReader: ...

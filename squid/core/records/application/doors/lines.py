@@ -1,7 +1,7 @@
-"""Translate stored family facts into exact smallest-record width regions.
+"""Exact smallest-door regions along one line of openings.
 
-Fixing opening height and depth turns each affine inverse parameter mapping into
-one polynomial in width, even for XYZ families. We partition wherever opening
+Along an affine line of openings, each affine inverse parameter mapping becomes
+one polynomial in the line's parameter, even for XYZ families. We partition wherever opening
 consistency, bounds, progressions, or domain predicates can change, then consult
 the point evaluator for membership. Unknown membership blocks the whole query;
 known exclusions do not. Documents and branches that omit an opening expression
@@ -10,15 +10,15 @@ Source record claims and sample metrics never compete.
 """
 
 from collections.abc import Sequence
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, replace
 from datetime import datetime
 from fractions import Fraction
 from itertools import pairwise
 from math import lcm
-from typing import Literal, Self
 
-from pydantic import AliasChoices, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict
 
+from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.domain.expansion_evaluation import (
     ExpansionDiagnostic,
     NormalizedBranch,
@@ -35,12 +35,8 @@ from squid.core.builds.domain.expansion_math import (
     scale_formula,
     substitute_formula,
 )
-from squid.core.builds.domain.openings import OpeningGrid
 from squid.core.records.application.candidates import CandidateBuild
-from squid.core.records.application.doors.live import DoorRecordCategory, LookupDimension
-from squid.core.records.application.metrics import RecordHolderSummary
-from squid.core.records.domain.categories import CategoryIdentity, DoorShape
-from squid.core.records.domain.models import RecordCriterion
+from squid.core.records.domain.models import BuildKind, Candidate
 from squid.core.records.domain.regions.math import (
     ArithmeticBudget,
     RegionArithmeticError,
@@ -51,7 +47,6 @@ from squid.core.records.domain.regions.math import (
 )
 from squid.core.records.domain.regions.openings import OpeningLine
 from squid.core.records.domain.regions.widths import (
-    DEFAULT_REGION_LIMITS,
     IntegerProgression,
     RegionAnalysisStatus,
     RegionLimits,
@@ -60,64 +55,43 @@ from squid.core.records.domain.regions.widths import (
     smallest_record_regions,
 )
 
-_VARIABLES = ("width",)
 
+class DoorSource(BaseModel):
+    """Arithmetic facts after tag filtering, independent of later build edits."""
 
-class DoorRangeQuery(DoorRecordCategory):
-    """A smallest-record query varying width at fixed opening height and depth.
+    model_config = ConfigDict(extra="forbid", frozen=True)
 
-    Set version_id to fix the Minecraft version, or follow_current_version to
-    resolve the shared pin on each refresh. Leave both unset to include all versions.
-    """
+    build_id: int
+    completion_at: datetime | None
+    volume: int | None
+    minimum_volume: int | None = None
+    opening: tuple[int, int, int] | None
+    expansion: DoorParameterization | None
 
-    follow_current_version: bool = False
-    axis: Literal["width"] = "width"
-    criterion: Literal[RecordCriterion.SMALLEST] = Field(
-        default=RecordCriterion.SMALLEST, validation_alias=AliasChoices("criterion", "base_title")
-    )
-    height: LookupDimension
-    depth: LookupDimension = 1
-    minimum: LookupDimension = 1
-    maximum: LookupDimension | None = None
-
-    @field_validator("height", "depth", "minimum", "maximum", mode="before")
     @classmethod
-    def validate_dimensions(cls, value: object) -> object:
-        if value is not None and type(value) is not int:
-            msg = "Opening dimensions and bounds must be integers."
-            raise ValueError(msg)
-        return value
-
-    @property
-    def domain(self) -> OpeningGrid:
-        """The requested openings, with width varying and height and depth fixed."""
-        return OpeningLine((0, self.height, self.depth), (1, 0, 0)).grid(self.minimum, self.maximum)
-
-    def covers(
-        self, identity: CategoryIdentity, version_id: int | None, *, current_version_id: int | None = None
-    ) -> bool:
-        """Whether this query includes the opening at the record's concrete release."""
-        if self.follow_current_version and current_version_id is None:
-            return False
-        if not isinstance(identity.shape, DoorShape) or identity.shape.opening is None:
-            return False
-        width, height, depth = identity.shape.opening
-        effective_version = current_version_id if self.follow_current_version else self.version_id
-        return (
-            effective_version == version_id
-            and self.domain.contains((width, height, depth))
-            and self.identity_for_opening((width, height, depth)) == identity
+    def from_candidate(cls, source: CandidateBuild) -> DoorSource:
+        return cls(
+            build_id=source.candidate.build_id,
+            completion_at=source.candidate.completion_at,
+            volume=source.candidate.fixed_volume,
+            minimum_volume=source.candidate.minimum_volume,
+            opening=source.door_opening,
+            expansion=source.parameterization,
         )
 
-    @model_validator(mode="after")
-    def validate_width_bounds(self) -> Self:
-        if self.follow_current_version and self.version_id is not None:
-            msg = "Choose a fixed version or follow current, not both."
-            raise ValueError(msg)
-        if self.maximum is not None and self.maximum < self.minimum:
-            msg = "The maximum width cannot be smaller than the minimum width."
-            raise ValueError(msg)
-        return self
+    def to_candidate(self) -> CandidateBuild:
+        return CandidateBuild(
+            BuildKind.DOOR,
+            Candidate(self.build_id, self.completion_at, self.volume, minimum_volume=self.minimum_volume),
+            frozenset(),
+            (),
+            (),
+            parameterization=self.expansion,
+            door_opening=self.opening,
+        )
+
+
+_VARIABLES = ("width",)
 
 
 @dataclass(frozen=True, slots=True)
@@ -131,62 +105,9 @@ class DoorRegionConfiguration:
 
 
 @dataclass(frozen=True, slots=True)
-class DoorRangeAnalysis:
+class DoorLineAnalysis:
     analysis: SmallestRegionAnalysis
     configurations: tuple[DoorRegionConfiguration, ...]
-
-
-@dataclass(frozen=True, slots=True)
-class RangeTag:
-    """A tag a range query names; `operator` and `value` are set for a restriction threshold."""
-
-    id: int
-    name: str
-    slug: str
-    operator: str | None = None
-    value: str | None = None
-
-
-@dataclass(frozen=True, slots=True)
-class RangeLabels:
-    """Names for the tags and version a range query refers to by ID; deleted tags are left out."""
-
-    types: tuple[RangeTag, ...] = ()
-    restrictions: tuple[RangeTag, ...] = ()
-    version: str | None = None
-
-
-@dataclass(frozen=True, slots=True)
-class DoorRangeResult:
-    """A live analysis of approved facts, without a persistent record identity.
-
-    `holders` summarizes every public build that holds a region.
-    """
-
-    query: DoorRangeQuery
-    evaluated_at: datetime
-    analysis: SmallestRegionAnalysis
-    configurations: tuple[DoorRegionConfiguration, ...]
-    labels: RangeLabels = field(default_factory=RangeLabels, kw_only=True)
-    holders: tuple[RecordHolderSummary, ...] = field(default=(), kw_only=True)
-
-
-def analyze_door_widths(
-    sources: Sequence[CandidateBuild],
-    *,
-    height: int,
-    depth: int = 1,
-    minimum: int = 1,
-    maximum: int | None = None,
-    limits: RegionLimits = DEFAULT_REGION_LIMITS,
-) -> DoorRangeAnalysis:
-    """Analyze candidates already filtered by orientation, tags and version.
-
-    Families may vary along multiple axes; this query varies opening width only.
-    Fixed candidates require typed door_opening dimensions. Failure returns no
-    partial awards and includes the configuration responsible when identifiable.
-    """
-    return analyze_door_line(sources, OpeningLine((0, height, depth), (1, 0, 0)), minimum, maximum, limits)
 
 
 def analyze_door_line(
@@ -197,7 +118,7 @@ def analyze_door_line(
     limits: RegionLimits,
     *,
     budget: ArithmeticBudget | None = None,
-) -> DoorRangeAnalysis:
+) -> DoorLineAnalysis:
     """Prove all changes in eligibility and rank along one affine opening line."""
     configurations: list[DoorRegionConfiguration] = []
     budget = budget if budget is not None else ArithmeticBudget(limits.arithmetic_steps)
@@ -215,7 +136,7 @@ def analyze_door_line(
         analysis = SmallestRegionAnalysis(RegionAnalysisStatus.LIMIT_EXCEEDED, diagnostic=str(error))
     except RegionArithmeticError as error:
         analysis = SmallestRegionAnalysis(RegionAnalysisStatus.UNSUPPORTED, diagnostic=str(error))
-    return DoorRangeAnalysis(analysis, tuple(configurations))
+    return DoorLineAnalysis(analysis, tuple(configurations))
 
 
 def _translate_sources(

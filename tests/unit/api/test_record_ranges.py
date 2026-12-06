@@ -6,17 +6,17 @@ import pytest
 from litestar.testing import TestClient
 
 from squid.api.security import ANONYMOUS, Caller
-from squid.core.idempotency import IdempotencyService
-from squid.core.records.application.doors.range_analysis import DoorRangeQuery, analyze_door_widths
-from squid.core.records.application.doors.range_points import (
+from squid.core.door_ranges.application.analysis import DoorRangeQuery, analyze_door_widths
+from squid.core.door_ranges.application.points import (
     PublishedDoorPoint,
 )
-from squid.core.records.application.doors.range_publication import RangePublicationService
-from squid.core.records.application.doors.range_snapshots import RangePublication
+from squid.core.door_ranges.application.publication import RangePublicationService
+from squid.core.door_ranges.application.snapshots import RangePublication
+from squid.core.idempotency import IdempotencyService
 from tests.unit.api.fakes import TEST_CONFIG, TEST_SYNERGY_SECRET, build_app
 from tests.unit.api.test_idempotency import MemoryIdempotencyRepository, MemoryIdempotencyUnitOfWork
+from tests.unit.door_ranges.test_points import publication
 from tests.unit.records.application.test_expansion_regions import family
-from tests.unit.records.application.test_published_points import publication
 
 CONFIG = TEST_CONFIG.model_copy(
     update={"api": TEST_CONFIG.api.model_copy(update={"secret_nodes": ["record.entry.rebuild"]})}

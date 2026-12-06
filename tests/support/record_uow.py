@@ -3,8 +3,8 @@
 from collections.abc import Sequence
 from typing import Protocol
 
+from squid.core.door_ranges.application.analysis import DoorRangeQuery
 from squid.core.records.application.doors.live import DoorRecordQuery
-from squid.core.records.application.doors.range_analysis import DoorRangeQuery
 from squid.core.records.application.doors.region_publications import (
     DoorRegionPublication,
     DoorRegionReader,
@@ -62,7 +62,7 @@ class RecordQueryScope(PublishingFakeUnitOfWork[RecordStore]):
         regions: Sequence[DoorRegionPublication] = (),
     ) -> None:
         super().__init__(state)
-        self.record_ranges: DoorRangeRegistry = FakeDoorRangeRegistry(ranges)
+        self.door_ranges: DoorRangeRegistry = FakeDoorRangeRegistry(ranges)
         self.record_regions: DoorRegionReader = FakeDoorRegionReader(regions)
 
     @property

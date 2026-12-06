@@ -13,33 +13,33 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 from whenever import Instant
 
-from squid.core.errors import InvalidStateError
-from squid.core.pagination import Page, PageSelector
-from squid.core.persistence.paging import KeysetOrder
-from squid.core.persistence.queue import ClaimedRowQueue, QueueSpec
-from squid.core.records.application.doors.live import DoorRecordCategory
-from squid.core.records.application.doors.range_analysis import DoorRangeAnalysis, DoorRangeQuery, RangeLabels, RangeTag
-from squid.core.records.application.doors.range_ports import RangeListFilters, RangeRefreshClaim
-from squid.core.records.application.doors.range_snapshots import (
+from squid.core.door_ranges.application.analysis import DoorRangeQuery, RangeLabels, RangeTag
+from squid.core.door_ranges.application.ports import RangeListFilters, RangeRefreshClaim
+from squid.core.door_ranges.application.snapshots import (
     RangeAttempt,
     RangePublication,
     RangeRegistration,
     RangeSnapshotDocument,
     canonical_range_query,
 )
-from squid.core.records.domain.regions.widths import RegionAnalysisStatus
-from squid.core.records.models import (
+from squid.core.door_ranges.models import (
     DoorRangeRecomputeQueueItem,
     DoorRangeRegistration,
     DoorRangeRun,
     DoorRangeSnapshot,
-    RecordVersionAlias,
-    RulesRevision,
 )
+from squid.core.errors import InvalidStateError
+from squid.core.pagination import Page, PageSelector
+from squid.core.persistence.paging import KeysetOrder
+from squid.core.persistence.queue import ClaimedRowQueue, QueueSpec
+from squid.core.records.application.doors.lines import DoorLineAnalysis
+from squid.core.records.application.doors.live import DoorRecordCategory
+from squid.core.records.domain.regions.widths import RegionAnalysisStatus
+from squid.core.records.models import RecordVersionAlias, RulesRevision
 from squid.core.tags.models import TagDefinition
 from squid.core.versions.models import Version
 
-_RESULT = TypeAdapter(DoorRangeAnalysis)
+_RESULT = TypeAdapter(DoorLineAnalysis)
 
 
 RANGE_RECOMPUTE_QUEUE_SPEC = QueueSpec(
@@ -162,7 +162,7 @@ class PostgresRangePublicationRepository:
         snapshot = await self._session().get(DoorRangeSnapshot, run_id)
         return None if snapshot is None else RangeSnapshotDocument.model_validate(snapshot.document)
 
-    async def finish(self, run_id: int, result: DoorRangeAnalysis | None, *, error: str | None = None) -> None:
+    async def finish(self, run_id: int, result: DoorLineAnalysis | None, *, error: str | None = None) -> None:
         session = self._session()
         await session.execute(
             select(func.pg_advisory_xact_lock(func.hashtextextended("record-rules-revision-activation", 0)))

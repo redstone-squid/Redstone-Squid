@@ -42,6 +42,8 @@ from squid.core.cli_auth.errors import InvalidCliEnrollmentError
 from squid.core.cli_auth.models import CliDevice, CliDeviceEnrollment
 from squid.core.collections.service import CollectionService
 from squid.core.diagnostics.application import ErrorReportService
+from squid.core.door_ranges.application.publication import RangePublicationService
+from squid.core.door_ranges.application.snapshots import RangePublication
 from squid.core.edits.application import EditRunner
 from squid.core.edits.domain import EditCommand, EditResult
 from squid.core.errors import NotFoundError
@@ -78,8 +80,6 @@ from squid.core.permissions.application.ports import PermissionSubject
 from squid.core.permissions.domain import Pattern
 from squid.core.records.application import PublicRecordQueryService, RecordAdministrationService, RecordService
 from squid.core.records.application.doors.queries import DoorRecordQueryService
-from squid.core.records.application.doors.range_publication import RangePublicationService
-from squid.core.records.application.doors.range_snapshots import RangePublication
 from squid.core.records.application.preview import RecordPreviews
 from squid.core.records.application.read_models import (
     ALL_RECORDS,

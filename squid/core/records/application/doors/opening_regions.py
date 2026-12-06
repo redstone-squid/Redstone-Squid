@@ -29,8 +29,8 @@ from squid.core.builds.domain.expansion_math import (
 )
 from squid.core.builds.domain.openings import Opening, OpeningCondition, OpeningGrid, OpeningStep
 from squid.core.records.application.candidates import CandidateBuild
+from squid.core.records.application.doors.lines import analyze_door_line
 from squid.core.records.application.doors.live import DoorRecordLookup, evaluate_door_record
-from squid.core.records.application.doors.range_analysis import analyze_door_line
 from squid.core.records.domain.regions.math import (
     ArithmeticBudget,
     RegionArithmeticError,

@@ -39,16 +39,16 @@ from squid.api.security import requires
 from squid.api.v1.browser_views import BrowserViews, RecordView
 from squid.api.v1.schemas.builds import DoorOpening, door_opening_filter
 from squid.core.builds.domain import DoorOpeningFilter, DoorOrientationLiteral
+from squid.core.door_ranges.application.analysis import DoorRangeQuery, DoorRangeResult
+from squid.core.door_ranges.application.points import PublishedDoorPoint
+from squid.core.door_ranges.application.ports import RangeListFilters
+from squid.core.door_ranges.application.snapshots import RangePublication, RangeRegistration
 from squid.core.errors import ValidationError
 from squid.core.exports import ExportFormat
 from squid.core.pagination import ChronologicalSort, PageSelector
 from squid.core.permissions.domain.catalogue import RECORD_ENTRY_INSPECT, RECORD_ENTRY_REBUILD
 from squid.core.records.application.doors.live import DoorRecordQuery
 from squid.core.records.application.doors.queries import DoorPointQuery, DoorPointResult
-from squid.core.records.application.doors.range_analysis import DoorRangeQuery, DoorRangeResult
-from squid.core.records.application.doors.range_points import PublishedDoorPoint
-from squid.core.records.application.doors.range_ports import RangeListFilters
-from squid.core.records.application.doors.range_snapshots import RangePublication, RangeRegistration
 from squid.core.records.application.doors.region_publications import (
     DoorRegionPublication,
     PointPublication,

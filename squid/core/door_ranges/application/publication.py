@@ -9,23 +9,19 @@ from datetime import UTC, datetime
 import anyio
 
 from squid.core.actors import ActingContext, application_operation
+from squid.core.door_ranges.application.analysis import DoorRangeQuery, DoorRangeResult
+from squid.core.door_ranges.application.points import (
+    PublishedDoorPoint,
+)
+from squid.core.door_ranges.application.ports import DoorRangeAnalyzer, RangeListFilters, RangePublicationUnitOfWork
+from squid.core.door_ranges.application.snapshots import RangePublication, RangeRegistration, RangeSnapshotDocument
 from squid.core.errors import ServiceUnavailableError
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector
 from squid.core.permissions.application.services import PermissionService
 from squid.core.permissions.domain.catalogue import RECORD_ENTRY_REBUILD
-from squid.core.records.application.doors.range_analysis import DoorRangeQuery, DoorRangeResult
-from squid.core.records.application.doors.range_points import (
-    PublishedDoorPoint,
-)
-from squid.core.records.application.doors.range_ports import RangeListFilters, RangePublicationUnitOfWork
-from squid.core.records.application.doors.range_snapshots import (
-    RangePublication,
-    RangeRegistration,
-    RangeSnapshotDocument,
-    RangeSource,
-)
+from squid.core.records.application.doors.lines import DoorSource
 from squid.core.records.application.metrics import RecordHolderSummary
-from squid.core.records.application.ports import DoorRangeAnalyzer, PublicBuildSummaryReader
+from squid.core.records.application.ports import PublicBuildSummaryReader
 from squid.core.records.domain.regions.widths import DEFAULT_REGION_LIMITS, RegionAnalysisStatus
 from squid.core.unit_of_work import UnitOfWorkFactory
 from squid.core.worker_context import worker_execution, worker_scope
@@ -96,7 +92,7 @@ class RangePublicationService:
             self._live_limiter.release()
         holder_ids = (id for region in result.analysis.regions for id in region.resolution.holder_ids)
         async with self._uow_factory() as uow:
-            (labels,) = await uow.record_ranges.labels(((request, request.version_id),))
+            (labels,) = await uow.door_ranges.labels(((request, request.version_id),))
         return DoorRangeResult(
             request,
             datetime.now(UTC),
@@ -117,13 +113,13 @@ class RangePublicationService:
     ) -> Page[RangeRegistration]:
         """Return registered queries newest first, with their labels."""
         async with self._uow_factory() as uow:
-            page = await uow.record_ranges.list_registrations(filters, selector=selector, page_size=page_size)
+            page = await uow.door_ranges.list_registrations(filters, selector=selector, page_size=page_size)
             # Following the pin names the version it currently resolves to.
             pins = {
                 edition: await uow.record_settings.active_current_version_id(edition)
                 for edition in {item.query.edition for item in page.items if item.query.follow_current_version}
             }
-            labels = await uow.record_ranges.labels(
+            labels = await uow.door_ranges.labels(
                 tuple(
                     (
                         item.query,
@@ -144,7 +140,7 @@ class RangePublicationService:
         with context.scope():
             await self._permissions.require(context.effective, RECORD_ENTRY_REBUILD)
             async with self._uow_factory() as uow:
-                query_id = await uow.record_ranges.register(query)
+                query_id = await uow.door_ranges.register(query)
                 await uow.commit()
         return query_id
 
@@ -153,7 +149,7 @@ class RangePublicationService:
         with context.scope():
             await self._permissions.require(context.effective, RECORD_ENTRY_REBUILD)
             async with self._uow_factory() as uow:
-                found = await uow.record_ranges.request_refresh(query_id)
+                found = await uow.door_ranges.request_refresh(query_id)
                 await uow.commit()
         return found
 
@@ -161,10 +157,10 @@ class RangePublicationService:
     async def get(self, query_id: int, *, context: ActingContext) -> RangePublication | None:
         """Read publication metadata and saved results without consulting live builds."""
         async with self._uow_factory() as uow:
-            publication = await uow.record_ranges.get(query_id)
+            publication = await uow.door_ranges.get(query_id)
             if publication is None:
                 return None
-            (labels,) = await uow.record_ranges.labels(((publication.query, publication.version_id),))
+            (labels,) = await uow.door_ranges.labels(((publication.query, publication.version_id),))
         holders = await self._holders(publication.holder_ids, context=context)
         return replace(publication, labels=labels, holders=holders)
 
@@ -185,7 +181,7 @@ class RangePublicationService:
             succeeded = failed = 0
             for _ in range(limit):
                 async with self._uow_factory() as uow:
-                    claim = await uow.record_ranges.claim_refresh()
+                    claim = await uow.door_ranges.claim_refresh()
                     await uow.commit()
                 if claim is None:
                     break
@@ -203,10 +199,10 @@ class RangePublicationService:
                         error = type(exc).__name__
                     async with self._uow_factory() as uow:
                         if error is None:
-                            await uow.record_ranges.complete_refresh(claim)
+                            await uow.door_ranges.complete_refresh(claim)
                             succeeded += 1
                         else:
-                            await uow.record_ranges.fail_refresh(claim, error)
+                            await uow.door_ranges.fail_refresh(claim, error)
                             failed += 1
                         await uow.commit()
             return succeeded, failed
@@ -217,13 +213,13 @@ class RangePublicationService:
         async with self._limiter:
             async with self._uow_factory() as uow:
                 revision = await uow.record_settings.active_rules_revision_id()
-                query_id = await uow.record_ranges.register(query)
+                query_id = await uow.door_ranges.register(query)
                 version_id = (
                     await uow.record_settings.active_current_version_id(query.edition)
                     if query.follow_current_version
                     else query.version_id
                 )
-                attempt = await uow.record_ranges.begin(query_id, revision)
+                attempt = await uow.door_ranges.begin(query_id, revision)
                 await uow.commit()
             try:
                 if query.follow_current_version and version_id is None:
@@ -248,21 +244,21 @@ class RangePublicationService:
                     return await self._published(query_id)
                 snapshot = RangeSnapshotDocument(
                     query=query,
-                    sources=tuple(RangeSource.from_candidate(s) for s in candidates),
+                    sources=tuple(DoorSource.from_candidate(s) for s in candidates),
                     captured_at=captured_at,
                     resolved_version_id=version_id,
                 )
                 async with self._uow_factory() as uow:
-                    await uow.record_ranges.save_snapshot(attempt.id, snapshot)
+                    await uow.door_ranges.save_snapshot(attempt.id, snapshot)
                     await uow.commit()
                 # Decode the saved document so arithmetic uses exactly the persisted
                 # representation, including its schema's date and numeric semantics.
                 async with self._uow_factory() as uow:
-                    saved = await uow.record_ranges.get_snapshot(attempt.id)
+                    saved = await uow.door_ranges.get_snapshot(attempt.id)
                 assert saved is not None
                 result = await self._analyzer.analyze(tuple(s.to_candidate() for s in saved.sources), saved.query)
                 async with self._uow_factory() as uow:
-                    await uow.record_ranges.finish(attempt.id, result)
+                    await uow.door_ranges.finish(attempt.id, result)
                     await uow.commit()
             except anyio.get_cancelled_exc_class():
                 await self._fail(attempt.id, "cancelled")
@@ -283,5 +279,5 @@ class RangePublicationService:
         # will expire and the next worker reserves a new generation.
         with anyio.move_on_after(5, shield=True), suppress(Exception):
             async with self._uow_factory() as uow:
-                await uow.record_ranges.finish(run_id, None, error=reason)
+                await uow.door_ranges.finish(run_id, None, error=reason)
                 await uow.commit()

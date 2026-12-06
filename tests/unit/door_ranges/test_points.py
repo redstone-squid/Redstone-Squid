@@ -5,20 +5,21 @@ from datetime import UTC, datetime
 
 import pytest
 
-from squid.core.errors import DataIntegrityError, ValidationError
-from squid.core.records.application.doors.range_analysis import DoorRangeAnalysis, DoorRangeQuery, analyze_door_widths
-from squid.core.records.application.doors.range_points import (
+from squid.core.door_ranges.application.analysis import DoorRangeQuery, analyze_door_widths
+from squid.core.door_ranges.application.points import (
     PublishedDoorPoint,
     PublishedPointStatus,
 )
-from squid.core.records.application.doors.range_snapshots import RangeAttempt, RangePublication
+from squid.core.door_ranges.application.snapshots import RangeAttempt, RangePublication
+from squid.core.errors import DataIntegrityError, ValidationError
+from squid.core.records.application.doors.lines import DoorLineAnalysis
 from squid.core.records.domain.regions.widths import RegionAnalysisStatus, SmallestRegionAnalysis
 from tests.unit.records.application.test_expansion_regions import branch, family, fixed, parameter
 
 NOW = datetime(2026, 11, 14, tzinfo=UTC)
 
 
-def publication(result: DoorRangeAnalysis, *, minimum: int = 1, maximum: int | None = None) -> RangePublication:
+def publication(result: DoorLineAnalysis, *, minimum: int = 1, maximum: int | None = None) -> RangePublication:
     attempt = RangeAttempt(
         id=11,
         query_id=7,
@@ -69,7 +70,7 @@ def test_pending_failed_and_out_of_bounds_are_not_no_candidate_results() -> None
         id=12,
         generation=2,
         is_active=False,
-        result=DoorRangeAnalysis(SmallestRegionAnalysis(RegionAnalysisStatus.TIMED_OUT), ()),
+        result=DoorLineAnalysis(SmallestRegionAnalysis(RegionAnalysisStatus.TIMED_OUT), ()),
     )
     point = PublishedDoorPoint.from_publication(replace(state, latest=failure), 6)
     assert point.status is PublishedPointStatus.PUBLISHED

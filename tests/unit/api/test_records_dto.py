@@ -26,18 +26,18 @@ from squid.api.v1.schemas.builds import door_opening_filter
 from squid.core.builds.application import PublicBuildDimensions, PublicBuildPreview, PublicBuildSummary, PublicBuildTag
 from squid.core.builds.application.queries import PublicBuildCreator, PublicBuildStatus
 from squid.core.builds.domain import BuildCategory, DoorOpeningFilter
-from squid.core.pagination import Page, PageAnchor, PageCursor, PageSelector
-from squid.core.records.application import PublicRecordQueryService
-from squid.core.records.application.doors.range_analysis import (
+from squid.core.door_ranges.application.analysis import (
     DoorRangeQuery,
     DoorRangeResult,
     RangeLabels,
     RangeTag,
     analyze_door_widths,
 )
-from squid.core.records.application.doors.range_ports import RangeListFilters
-from squid.core.records.application.doors.range_publication import RangePublicationService
-from squid.core.records.application.doors.range_snapshots import RangeAttempt, RangePublication, RangeRegistration
+from squid.core.door_ranges.application.ports import RangeListFilters
+from squid.core.door_ranges.application.publication import RangePublicationService
+from squid.core.door_ranges.application.snapshots import RangeAttempt, RangePublication, RangeRegistration
+from squid.core.pagination import Page, PageAnchor, PageCursor, PageSelector
+from squid.core.records.application import PublicRecordQueryService
 from squid.core.records.application.metrics import MetricUnit, RecordMetric
 from squid.core.records.application.read_models import (
     GroupedStanding,

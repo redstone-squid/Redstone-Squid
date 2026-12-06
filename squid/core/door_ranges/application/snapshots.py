@@ -8,49 +8,12 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
-from squid.core.builds.domain.expansion import DoorParameterization
-from squid.core.records.application.candidates import CandidateBuild
-from squid.core.records.application.doors.range_analysis import DoorRangeAnalysis, DoorRangeQuery, RangeLabels
+from squid.core.door_ranges.application.analysis import DoorRangeQuery, RangeLabels
+from squid.core.records.application.doors.lines import DoorLineAnalysis, DoorSource
 from squid.core.records.application.metrics import RecordHolderSummary
-from squid.core.records.domain.models import BuildKind, Candidate
 
 RANGE_CALCULATOR_VERSION = "door-ranges-4"
 RANGE_ARITHMETIC_VERSION = "rational-polynomial-1"
-
-
-class RangeSource(BaseModel):
-    """Arithmetic facts after tag filtering, independent of later build edits."""
-
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    build_id: int
-    completion_at: datetime | None
-    volume: int | None
-    minimum_volume: int | None = None
-    opening: tuple[int, int, int] | None
-    expansion: DoorParameterization | None
-
-    @classmethod
-    def from_candidate(cls, source: CandidateBuild) -> RangeSource:
-        return cls(
-            build_id=source.candidate.build_id,
-            completion_at=source.candidate.completion_at,
-            volume=source.candidate.fixed_volume,
-            minimum_volume=source.candidate.minimum_volume,
-            opening=source.door_opening,
-            expansion=source.parameterization,
-        )
-
-    def to_candidate(self) -> CandidateBuild:
-        return CandidateBuild(
-            BuildKind.DOOR,
-            Candidate(self.build_id, self.completion_at, self.volume, minimum_volume=self.minimum_volume),
-            frozenset(),
-            (),
-            (),
-            parameterization=self.expansion,
-            door_opening=self.opening,
-        )
 
 
 def canonical_range_query(query: DoorRangeQuery) -> str:
@@ -76,7 +39,7 @@ class RangeSnapshotDocument(BaseModel):
     calculator_version: str = RANGE_CALCULATOR_VERSION
     arithmetic_version: str = RANGE_ARITHMETIC_VERSION
     query: DoorRangeQuery
-    sources: tuple[RangeSource, ...]
+    sources: tuple[DoorSource, ...]
     captured_at: datetime
     resolved_version_id: int | None = None
 
@@ -107,7 +70,7 @@ class RangeAttempt:
     started_at: datetime
     completed_at: datetime | None
     is_active: bool
-    result: DoorRangeAnalysis | None
+    result: DoorLineAnalysis | None
     error: str | None
     snapshot_hash: str | None
     captured_at: datetime | None

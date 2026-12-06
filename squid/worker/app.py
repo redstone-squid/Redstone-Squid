@@ -330,7 +330,7 @@ class DatabaseWorker:
         await self._services.records.queue_backstop(context=context)
 
     async def _process_record_ranges(self, *, context: ActingContext) -> None:
-        with trace_span("squid.worker.record_ranges", {"squid.surface": TraceSurface.BACKGROUND_LOOP}):
+        with trace_span("squid.worker.door_ranges", {"squid.surface": TraceSurface.BACKGROUND_LOOP}):
             await self._services.range_publication.process_queue(context=context)
 
     async def _close_due_votes(self, *, context: ActingContext) -> None:

@@ -25,6 +25,14 @@ from squid.core.builds.domain.expansion import (
 )
 from squid.core.builds.domain.expansion_evaluation import PointStatus
 from squid.core.builds.domain.openings import OpeningGrid
+from squid.core.door_ranges.application.analysis import DoorRangeQuery, RangeLabels, analyze_door_widths
+from squid.core.door_ranges.application.ports import (
+    DoorRangeAnalyzer,
+    RangePublicationRepository,
+    RangePublicationUnitOfWork,
+)
+from squid.core.door_ranges.application.publication import RangePublicationService
+from squid.core.door_ranges.infrastructure.analyzer import SubprocessRangeAnalyzer
 from squid.core.errors import DataIntegrityError, ServiceUnavailableError
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector, offset_page
 from squid.core.permissions.application.services import PermissionService
@@ -38,18 +46,11 @@ from squid.core.records.application import (
 from squid.core.records.application.candidates import CandidateBuild, CandidateTag
 from squid.core.records.application.computation.batch import ComputationBatch, RebuildSummary
 from squid.core.records.application.computation.snapshots import PriorPublication, RecordSnapshot
+from squid.core.records.application.doors.lines import DoorLineAnalysis
 from squid.core.records.application.doors.live import DoorRecordLookup, DoorRecordQuery
-from squid.core.records.application.doors.range_analysis import (
-    DoorRangeAnalysis,
-    DoorRangeQuery,
-    RangeLabels,
-    analyze_door_widths,
-)
-from squid.core.records.application.doors.range_ports import RangePublicationRepository, RangePublicationUnitOfWork
-from squid.core.records.application.doors.range_publication import RangePublicationService
 from squid.core.records.application.doors.region_publications import DoorRegionAttempt, DoorRegionPublication
 from squid.core.records.application.inspection import RecomputeItem, RecordDrift, RecordGap, RecordNameDiagnostic
-from squid.core.records.application.ports import DoorRangeAnalyzer, RecomputeLease, StoredRecord
+from squid.core.records.application.ports import RecomputeLease, StoredRecord
 from squid.core.records.application.read_models import (
     ALL_RECORDS,
     GroupedStanding,
@@ -81,7 +82,6 @@ from squid.core.records.domain.models import RecomputeTarget, RecordTagRole
 from squid.core.records.domain.regions.openings import DoorRegionResult, DoorWinningRegion
 from squid.core.records.domain.regions.widths import RegionAnalysisStatus
 from squid.core.records.errors import NoMatchingRecordCategoryError
-from squid.core.records.infrastructure.doors.range_analyzer import SubprocessRangeAnalyzer
 from tests.support.catalogue import catalogue_name
 from tests.support.record_uow import RecordQueryScope, RecordScope, RecordStore
 
@@ -1070,7 +1070,7 @@ class RangeScope[CandidatesT](RecordScope[CandidatesT]):
         super().__init__(candidates, runs)
         ranges = create_autospec(RangePublicationRepository, instance=True)
         ranges.labels.return_value = (RangeLabels(),)
-        self.record_ranges = ranges
+        self.door_ranges = ranges
 
 
 def _range_service(
@@ -1128,7 +1128,7 @@ async def test_range_admission_precedes_loading_and_releases_on_cancellation() -
     analyzer = create_autospec(DoorRangeAnalyzer, instance=True)
     started = anyio.Event()
 
-    async def blocked(sources: Sequence[CandidateBuild], query: DoorRangeQuery) -> DoorRangeAnalysis:
+    async def blocked(sources: Sequence[CandidateBuild], query: DoorRangeQuery) -> DoorLineAnalysis:
         started.set()
         await anyio.sleep_forever()
         raise AssertionError("Cancelled analysis returned")

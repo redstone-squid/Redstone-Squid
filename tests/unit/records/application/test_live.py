@@ -15,9 +15,9 @@ from squid.core.builds.domain.expansion import (
     ExpansionTiming,
 )
 from squid.core.builds.domain.expansion_evaluation import PointStatus
+from squid.core.door_ranges.application.analysis import analyze_door_widths
 from squid.core.records.application.candidates import CandidateBuild
 from squid.core.records.application.doors.live import DoorRecordLookup, LiveDoorRecord, evaluate_door_record
-from squid.core.records.application.doors.range_analysis import analyze_door_widths
 from squid.core.records.application.history import DoorHolderHistory
 from squid.core.records.domain import BuildKind, Candidate, RecordCriterion, TimingVariant
 from squid.core.records.domain.credit import BuildCredit

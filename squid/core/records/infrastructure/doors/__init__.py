@@ -1,1 +1,1 @@
-"""Persistence and isolated workers for door ranges and opening regions."""
+"""Publication of door record regions across opening sizes."""

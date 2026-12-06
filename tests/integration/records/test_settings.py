@@ -11,20 +11,22 @@ from squid.core.accounts.models import Account
 from squid.core.actors import ActingContext, AnonymousActor, UserActor
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import BuildVersion, Door
+from squid.core.door_ranges.application.analysis import DoorRangeQuery, analyze_door_widths
+from squid.core.door_ranges.application.publication import RangePublicationService
+from squid.core.door_ranges.infrastructure.analyzer import SubprocessRangeAnalyzer
+from squid.core.door_ranges.models import DoorRangeRecomputeQueueItem
 from squid.core.errors import ConflictError, NotFoundError
 from squid.core.permissions.application.services import PermissionService
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.records.application import RecordComputationService
 from squid.core.records.application.candidates import CandidateBuild
 from squid.core.records.application.computation.batch import ComputationBatch
-from squid.core.records.application.doors.range_analysis import DoorRangeAnalysis, DoorRangeQuery, analyze_door_widths
-from squid.core.records.application.doors.range_publication import RangePublicationService
+from squid.core.records.application.doors.lines import DoorLineAnalysis
 from squid.core.records.application.read_models import RecordEditionReleases, RecordListFilters, RecordReleaseAlias
 from squid.core.records.domain import BuildKind, RecordCriterion
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.records.domain.models import RecordRelease
-from squid.core.records.infrastructure.doors.range_analyzer import SubprocessRangeAnalyzer
-from squid.core.records.models import DoorRangeRecomputeQueueItem, RecordRecomputeQueueItem, RecordVersionAlias
+from squid.core.records.models import RecordRecomputeQueueItem, RecordVersionAlias
 from squid.core.search.application import SearchQueryParser
 from squid.core.search.infrastructure.compiler import compile_query
 from squid.core.search.infrastructure.projection import SearchProjectionWorker
@@ -50,7 +52,7 @@ async def test_pin_invalidates_both_kinds_and_is_not_changed_by_fixed_publicatio
 
     async with factory() as uow:
         revision = await uow.record_settings.active_rules_revision_id()
-        query_id = await uow.record_ranges.register(DoorRangeQuery(height=3))
+        query_id = await uow.door_ranges.register(DoorRangeQuery(height=3))
         await uow.record_settings.refresh_current_version()
         leases = [await uow.record_queue.claim(limit=10)]
         await uow.commit()
@@ -102,7 +104,7 @@ async def test_current_ranges_follow_the_pin_without_changing_fixed_queries(
     class PinChangingAnalyzer:
         changed = False
 
-        async def analyze(self, sources: Sequence[CandidateBuild], query: DoorRangeQuery) -> DoorRangeAnalysis:
+        async def analyze(self, sources: Sequence[CandidateBuild], query: DoorRangeQuery) -> DoorLineAnalysis:
             if query.follow_current_version and not self.changed:
                 async with sessions.begin() as session:
                     session.add(second)

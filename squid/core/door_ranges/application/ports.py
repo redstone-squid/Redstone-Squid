@@ -5,15 +5,17 @@ from dataclasses import dataclass
 from typing import Protocol
 from uuid import UUID
 
-from squid.core.pagination import Page, PageSelector
-from squid.core.records.application.doors.live import DoorRecordCategory
-from squid.core.records.application.doors.range_analysis import DoorRangeAnalysis, DoorRangeQuery, RangeLabels
-from squid.core.records.application.doors.range_snapshots import (
+from squid.core.door_ranges.application.analysis import DoorRangeQuery, RangeLabels
+from squid.core.door_ranges.application.snapshots import (
     RangeAttempt,
     RangePublication,
     RangeRegistration,
     RangeSnapshotDocument,
 )
+from squid.core.pagination import Page, PageSelector
+from squid.core.records.application.candidates import CandidateBuild
+from squid.core.records.application.doors.lines import DoorLineAnalysis
+from squid.core.records.application.doors.live import DoorRecordCategory
 from squid.core.records.application.ports import RecordUnitOfWork
 
 
@@ -29,6 +31,12 @@ class RangeRefreshClaim:
     query_id: int
     token: UUID
     query: DoorRangeQuery
+
+
+class DoorRangeAnalyzer(Protocol):
+    """Run admitted arithmetic outside the caller's database transaction."""
+
+    async def analyze(self, sources: Sequence[CandidateBuild], query: DoorRangeQuery) -> DoorLineAnalysis: ...
 
 
 class RangePublicationRepository(Protocol):
@@ -50,7 +58,7 @@ class RangePublicationRepository(Protocol):
 
     async def get_snapshot(self, run_id: int) -> RangeSnapshotDocument | None: ...
 
-    async def finish(self, run_id: int, result: DoorRangeAnalysis | None, *, error: str | None = None) -> None:
+    async def finish(self, run_id: int, result: DoorLineAnalysis | None, *, error: str | None = None) -> None:
         """Complete once, activating exact results only for the latest generation."""
         ...
 
@@ -69,4 +77,4 @@ class RangePublicationRepository(Protocol):
 
 class RangePublicationUnitOfWork(RecordUnitOfWork, Protocol):
     @property
-    def record_ranges(self) -> RangePublicationRepository: ...
+    def door_ranges(self) -> RangePublicationRepository: ...

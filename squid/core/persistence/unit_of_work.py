@@ -30,6 +30,7 @@ from squid.core.builds.infrastructure.tags import PostgresBuildTags
 from squid.core.cli_auth.repository import PostgresCliAuthorizationRepository
 from squid.core.collections.infrastructure.repository import PostgresCollectionRepository
 from squid.core.diagnostics.infrastructure.repository import PostgresErrorReportRepository
+from squid.core.door_ranges.infrastructure.repository import PostgresRangePublicationRepository
 from squid.core.edits.domain import ConcurrentEditError
 from squid.core.edits.infrastructure import PostgresEditRepository
 from squid.core.errors import DatabaseUnavailableError, InvalidStateError, ServiceUnavailableError
@@ -49,7 +50,6 @@ from squid.core.persistence.provenance import PostgresWorkActivityRepository, bi
 from squid.core.posts.infrastructure.repository import PostRepository
 from squid.core.records.infrastructure.candidates import PostgresRecordCandidateRepository
 from squid.core.records.infrastructure.diagnostics import PostgresRecordDiagnostics
-from squid.core.records.infrastructure.doors.range_publications import PostgresRangePublicationRepository
 from squid.core.records.infrastructure.doors.region_publications import PostgresDoorRecordRegions
 from squid.core.records.infrastructure.preview import PostgresPreviewReader
 from squid.core.records.infrastructure.publication import PostgresRecordPublication
@@ -121,7 +121,7 @@ class SqlAlchemyUnitOfWork:
         self._record_queries = PostgresRecordQueries(self._active_session)
         self._record_diagnostics = PostgresRecordDiagnostics(self._active_session)
         self._record_candidates = PostgresRecordCandidateRepository(self._active_session)
-        self._record_ranges = PostgresRangePublicationRepository(self._active_session)
+        self._door_ranges = PostgresRangePublicationRepository(self._active_session)
         self._idempotency = PostgresIdempotencyRepository(self._active_session, idempotency_cipher)
         self._builds = BuildRepository(self._active_session, media_base_url=media_base_url)
         self._build_history = BuildHistoryQueries(self._active_session)
@@ -319,9 +319,9 @@ class SqlAlchemyUnitOfWork:
         return self._record_previews
 
     @property
-    def record_ranges(self) -> PostgresRangePublicationRepository:
+    def door_ranges(self) -> PostgresRangePublicationRepository:
         self._active_session()
-        return self._record_ranges
+        return self._door_ranges
 
     @property
     def record_candidates(self) -> PostgresRecordCandidateRepository:

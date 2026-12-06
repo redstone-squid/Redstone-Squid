@@ -23880,7 +23880,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Page_squid.core.records.application.doors.range_snapshots.RangeRegistration_"
+                  "$ref": "#/components/schemas/Page_squid.core.door_ranges.application.snapshots.RangeRegistration_"
                 }
               }
             }
@@ -44819,6 +44819,25 @@
         ],
         "title": "DoorHolderPeriod"
       },
+      "DoorLineAnalysis": {
+        "properties": {
+          "analysis": {
+            "$ref": "#/components/schemas/SmallestRegionAnalysis"
+          },
+          "configurations": {
+            "items": {
+              "$ref": "#/components/schemas/DoorRegionConfiguration"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object",
+        "required": [
+          "analysis",
+          "configurations"
+        ],
+        "title": "DoorLineAnalysis"
+      },
       "DoorOpeningSize": {
         "properties": {
           "width": {
@@ -45142,25 +45161,6 @@
           "unresolved_membership_ids"
         ],
         "title": "DoorPointResult"
-      },
-      "DoorRangeAnalysis": {
-        "properties": {
-          "analysis": {
-            "$ref": "#/components/schemas/SmallestRegionAnalysis"
-          },
-          "configurations": {
-            "items": {
-              "$ref": "#/components/schemas/DoorRegionConfiguration"
-            },
-            "type": "array"
-          }
-        },
-        "type": "object",
-        "required": [
-          "analysis",
-          "configurations"
-        ],
-        "title": "DoorRangeAnalysis"
       },
       "DoorRangeQuery": {
         "properties": {
@@ -50827,7 +50827,7 @@
         ],
         "title": "Page[PublicBuildRevision]"
       },
-      "Page_squid.core.records.application.doors.range_snapshots.RangeRegistration_": {
+      "Page_squid.core.door_ranges.application.snapshots.RangeRegistration_": {
         "properties": {
           "items": {
             "items": {
@@ -52915,7 +52915,7 @@
           "result": {
             "oneOf": [
               {
-                "$ref": "#/components/schemas/DoorRangeAnalysis"
+                "$ref": "#/components/schemas/DoorLineAnalysis"
               },
               {
                 "type": "null"

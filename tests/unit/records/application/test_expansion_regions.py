@@ -15,10 +15,10 @@ from squid.core.builds.domain.expansion import (
     ExpansionBuildDimensions,
     ExpansionParameter,
 )
+from squid.core.door_ranges.application.analysis import DoorRangeQuery, analyze_door_widths
 from squid.core.records.application.candidates import CandidateBuild
+from squid.core.records.application.doors.lines import DoorLineAnalysis, DoorSource
 from squid.core.records.application.doors.live import DoorRecordLookup, evaluate_door_record
-from squid.core.records.application.doors.range_analysis import DoorRangeAnalysis, DoorRangeQuery, analyze_door_widths
-from squid.core.records.application.doors.range_snapshots import RangeSource
 from squid.core.records.domain import BuildKind, Candidate, CandidateGap, RecordFact
 from squid.core.records.domain.regions.widths import RegionAnalysisStatus, RegionLimits
 
@@ -69,7 +69,7 @@ def fixed(width: int, *, height: int = 3, depth: int = 1, volume: int = 1) -> Ca
 
 def assert_points(
     sources: Sequence[CandidateBuild],
-    result: DoorRangeAnalysis,
+    result: DoorLineAnalysis,
     *,
     height: int = 3,
     depth: int = 1,
@@ -287,7 +287,7 @@ def test_current_range_cannot_also_pin_a_fixed_version() -> None:
 
 def test_missing_depth_survives_range_capture_and_matches_live_contenders() -> None:
     door = replace(fixed(3), candidate=Candidate(10, NOW).with_dimensions(1, 7, None))
-    sources = [family(), RangeSource.from_candidate(door).to_candidate()]
+    sources = [family(), DoorSource.from_candidate(door).to_candidate()]
     result = analyze_door_widths(sources, height=3)
     assert_points(sources, result, widths=[2, 3, 4])
     at_three = next(region for region in result.analysis.regions if region.domain.contains(3))

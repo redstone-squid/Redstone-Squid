@@ -8,6 +8,7 @@ from squid.core.builds import models as build_models
 from squid.core.cli_auth import models as cli_auth_models
 from squid.core.collections import models as collection_models
 from squid.core.diagnostics import models as diagnostic_models
+from squid.core.door_ranges import models as door_range_models
 from squid.core.edits import models as edit_models
 from squid.core.events import models as event_models
 from squid.core.idempotency import models as idempotency_models
@@ -45,6 +46,7 @@ __all__ = [
     "cli_auth_models",
     "collection_models",
     "diagnostic_models",
+    "door_range_models",
     "edit_models",
     "event_models",
     "idempotency_models",

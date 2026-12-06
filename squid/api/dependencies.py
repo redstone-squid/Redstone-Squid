@@ -12,13 +12,13 @@ from squid.core.auth.application.web import WebSessionService
 from squid.core.builds.application import BuildQueryService, BuildService
 from squid.core.catalogue.application import CatalogueStatsService
 from squid.core.diagnostics.application import ErrorReportService
+from squid.core.door_ranges.application.publication import RangePublicationService
 from squid.core.errors import ServiceUnavailableError
 from squid.core.media.errors import DraftMediaUnavailableError
 from squid.core.minecraft_auth.application import InstallationCredentialService, PlayerAuthorizationService
 from squid.core.notifications import NotificationService
 from squid.core.permissions.application import PermissionAdministrationService, PermissionService
 from squid.core.records.application import PublicRecordQueryService, RecordAdministrationService, RecordService
-from squid.core.records.application.doors.range_publication import RangePublicationService
 from squid.core.schematics.application import SchematicService
 from squid.core.search.application import SearchService
 from squid.core.submissions.application import DraftAttachmentService, draft_attachment_service

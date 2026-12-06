@@ -63,6 +63,8 @@ from squid.core.collections.service import CollectionService
 from squid.core.community.application import WelcomeRelayService
 from squid.core.community.domain import WelcomeRelayPolicy
 from squid.core.diagnostics.application import ErrorReportService
+from squid.core.door_ranges.application.publication import RangePublicationService
+from squid.core.door_ranges.infrastructure.analyzer import SubprocessRangeAnalyzer
 from squid.core.edits.application import EditExecutor
 from squid.core.events.application import DomainEventService
 from squid.core.events.infrastructure.listener import DomainEventWakeListener
@@ -127,9 +129,7 @@ from squid.core.records.application import (
     RecordService,
 )
 from squid.core.records.application.doors.queries import DoorRecordQueryService
-from squid.core.records.application.doors.range_publication import RangePublicationService
 from squid.core.records.application.preview import RecordPreviews
-from squid.core.records.infrastructure.doors.range_analyzer import SubprocessRangeAnalyzer
 from squid.core.reports.application import CatalogueReports
 from squid.core.schematics.application import SchematicJobService, SchematicRenderJobService, SchematicService
 from squid.core.schematics.bootstrap import create_schematic_service

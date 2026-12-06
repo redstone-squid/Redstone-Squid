@@ -4,10 +4,11 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
 
+from squid.core.door_ranges.application.analysis import DoorRangeQuery
+from squid.core.door_ranges.application.snapshots import RangeAttempt, RangePublication
 from squid.core.errors import DataIntegrityError, ValidationError
 from squid.core.i18n import tr
-from squid.core.records.application.doors.range_analysis import DoorRangeQuery, DoorRegionConfiguration
-from squid.core.records.application.doors.range_snapshots import RangeAttempt, RangePublication
+from squid.core.records.application.doors.lines import DoorRegionConfiguration
 from squid.core.records.domain.regions.widths import RegionAnalysisStatus, SmallestRecordRegion
 
 

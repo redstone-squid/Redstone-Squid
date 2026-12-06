@@ -10,13 +10,13 @@ from subprocess import DEVNULL
 import anyio
 from pydantic import ValidationError
 
+from squid.core.door_ranges.application.analysis import DoorRangeQuery
+from squid.core.door_ranges.infrastructure.limits import DEFAULT_PROCESS_LIMITS, RangeProcessLimits
+from squid.core.door_ranges.infrastructure.wire import RANGE_RESULT, RangeWorkerRequest, failed_analysis
 from squid.core.errors import ServiceUnavailableError
 from squid.core.records.application.candidates import CandidateBuild
-from squid.core.records.application.doors.range_analysis import DoorRangeAnalysis, DoorRangeQuery
-from squid.core.records.application.doors.range_snapshots import RangeSource
+from squid.core.records.application.doors.lines import DoorLineAnalysis, DoorSource
 from squid.core.records.domain.regions.widths import DEFAULT_REGION_LIMITS, RegionAnalysisStatus
-from squid.core.records.infrastructure.doors.range_limits import DEFAULT_PROCESS_LIMITS, RangeProcessLimits
-from squid.core.records.infrastructure.doors.range_wire import RANGE_RESULT, RangeWorkerRequest, failed_analysis
 
 
 class SubprocessRangeAnalyzer:
@@ -35,7 +35,7 @@ class SubprocessRangeAnalyzer:
         return (
             sys.executable,
             "-m",
-            "squid.core.records.infrastructure.doors.range_worker",
+            "squid.core.door_ranges.infrastructure.worker",
             "--memory",
             str(limits.memory_bytes),
             "--cpu",
@@ -46,11 +46,11 @@ class SubprocessRangeAnalyzer:
             str(limits.output_bytes),
         )
 
-    async def analyze(self, sources: Sequence[CandidateBuild], query: DoorRangeQuery) -> DoorRangeAnalysis:
+    async def analyze(self, sources: Sequence[CandidateBuild], query: DoorRangeQuery) -> DoorLineAnalysis:
         if len(sources) > DEFAULT_REGION_LIMITS.candidates:
             return failed_analysis(RegionAnalysisStatus.LIMIT_EXCEEDED, "Too many source builds for range analysis.")
         payload = (
-            RangeWorkerRequest(query=query, sources=tuple(RangeSource.from_candidate(s) for s in sources))
+            RangeWorkerRequest(query=query, sources=tuple(DoorSource.from_candidate(s) for s in sources))
             .model_dump_json()
             .encode()
         )

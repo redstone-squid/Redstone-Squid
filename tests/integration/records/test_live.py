@@ -17,15 +17,15 @@ from squid.core.builds.domain.expansion import (
     ExpansionTiming,
 )
 from squid.core.builds.models import BuildVersion, Door, Extender
+from squid.core.door_ranges.application.analysis import DoorRangeQuery
+from squid.core.door_ranges.application.publication import RangePublicationService
+from squid.core.door_ranges.infrastructure.analyzer import SubprocessRangeAnalyzer
 from squid.core.permissions.application.services import PermissionService
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.records.application.doors.live import DoorRecordLookup, evaluate_door_record
-from squid.core.records.application.doors.range_analysis import DoorRangeQuery
-from squid.core.records.application.doors.range_publication import RangePublicationService
 from squid.core.records.domain import BuildKind, TimingVariant
 from squid.core.records.domain.regions.widths import RegionAnalysisStatus
 from squid.core.records.infrastructure.candidates import PostgresRecordCandidateRepository
-from squid.core.records.infrastructure.doors.range_analyzer import SubprocessRangeAnalyzer
 from squid.core.records.models import (
     ComputationRun,
     DoorTimingVariant,

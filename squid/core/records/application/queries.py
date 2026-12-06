@@ -1,19 +1,20 @@
 """Public catalogue queries for published and retired records."""
 
 from collections import OrderedDict
-from collections.abc import Hashable, Sequence
-from dataclasses import replace
+from collections.abc import Hashable, Mapping, Sequence
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from time import monotonic
+from typing import Self
 
 from squid.core.actors import ActingContext
 from squid.core.builds.application.queries import PublicBuildMention
 from squid.core.errors import DataIntegrityError
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector
 from squid.core.records.application.doors.live import DoorRecordQuery
-from squid.core.records.application.doors.range_analysis import DoorRangeQuery
 from squid.core.records.application.ports import (
     PublicRecordUnitOfWork,
+    RangeCoverage,
     RecordBuildReader,
 )
 from squid.core.records.application.read_models import (
@@ -38,6 +39,7 @@ from squid.core.records.domain import (
 from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.regions.openings import DoorWinningRegion
 from squid.core.unit_of_work import UnitOfWorkFactory
+from squid.core.versions.domain import Edition
 
 # Tag and credit edits change choices without a publication, so a cached answer still expires.
 CHOICES_TTL_SECONDS = 300.0
@@ -99,7 +101,7 @@ class PublicRecordQueryService:
             )
             criteria = await uow.record_queries.record_criteria(filters=filters)
             door = any(records[0].standing.build_kind is BuildKind.DOOR for records in page.items)
-            ranges = await _registered_ranges(uow) if door else ()
+            ranges = await _RegisteredRanges.load(uow) if door else _RegisteredRanges()
         holder_ids = tuple(
             dict.fromkeys(
                 build_id
@@ -114,7 +116,7 @@ class PublicRecordQueryService:
         items = tuple(
             replace(
                 RecordCategorySummary.of(records, mentions),
-                range_query_id=_covering_range(ranges, records[0].standing.category, records[0].standing.version_id),
+                range_query_id=ranges.covering(records[0].standing.category, records[0].standing.version_id),
             )
             for records in page.items
         )
@@ -228,7 +230,7 @@ class PublicRecordQueryService:
             runs = await uow.record_queries.list_release_runs(record_id) if current else ()
             criteria = await uow.record_queries.list_title_criteria(record_id)
             pending = await uow.record_queries.refresh_pending(standing.build_kind)
-            ranges = await _registered_ranges(uow) if standing.build_kind is BuildKind.DOOR else ()
+            ranges = await _RegisteredRanges.load(uow) if standing.build_kind is BuildKind.DOOR else _RegisteredRanges()
             regions: tuple[DoorWinningRegion, ...] = ()
             identity = standing.category
             # Regions are compared at one release, so only that scope shows them.
@@ -279,32 +281,33 @@ class PublicRecordQueryService:
             criteria=criteria,
             changed_at=standing.changed_at,
             refresh_pending=pending,
-            range_query_id=_covering_range(ranges, standing.category, standing.version_id),
+            range_query_id=ranges.covering(standing.category, standing.version_id),
             opening_regions=OpeningRegions(regions, region_builds) if region_builds else None,
         )
 
 
-async def _registered_ranges(uow: PublicRecordUnitOfWork) -> tuple[tuple[int, DoorRangeQuery], ...]:
-    """Resolve moving range queries before matching them to a catalogue release."""
-    queries = await uow.record_ranges.list_registered()
-    pins = {
-        edition: await uow.record_settings.active_current_version_id(edition)
-        for edition in {query.edition for _, query in queries if query.follow_current_version}
-    }
-    return tuple(
-        (query_id, query.model_copy(update={"version_id": pins[query.edition], "follow_current_version": False}))
-        if query.follow_current_version
-        else (query_id, query)
-        for query_id, query in queries
-        if not query.follow_current_version or pins[query.edition] is not None
-    )
+@dataclass(frozen=True, slots=True)
+class _RegisteredRanges:
+    """Registered door range queries and each edition's up-to-date release."""
 
+    ranges: Sequence[tuple[int, RangeCoverage]] = ()
+    current: Mapping[Edition, int | None] = field(default_factory=dict)
 
-def _covering_range(
-    ranges: Sequence[tuple[int, DoorRangeQuery]], category: CategoryIdentity, version_id: int | None
-) -> int | None:
-    """Return the newest registered range query whose widths include a door record's opening."""
-    return max(
-        (query_id for query_id, query in ranges if query.covers(category, version_id)),
-        default=None,
-    )
+    @classmethod
+    async def load(cls, uow: PublicRecordUnitOfWork) -> Self:
+        ranges = await uow.door_ranges.list_registered()
+        editions = {coverage.edition for _, coverage in ranges}
+        return cls(
+            ranges, {edition: await uow.record_settings.active_current_version_id(edition) for edition in editions}
+        )
+
+    def covering(self, category: CategoryIdentity, version_id: int | None) -> int | None:
+        """Return the newest registered range query whose widths include a door record's opening."""
+        return max(
+            (
+                query_id
+                for query_id, coverage in self.ranges
+                if coverage.covers(category, version_id, current_version_id=self.current[coverage.edition])
+            ),
+            default=None,
+        )

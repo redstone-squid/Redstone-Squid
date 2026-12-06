@@ -7,9 +7,9 @@ from datetime import datetime
 from squid.core.records.application.candidates import CandidateBuild
 from squid.core.records.application.computation.progress import record_rebuild_checkpoint
 from squid.core.records.application.computation.snapshots import RecordSnapshot
+from squid.core.records.application.doors.lines import DoorSource
 from squid.core.records.application.doors.live import DoorRecordQuery
 from squid.core.records.application.doors.opening_regions import DoorRegionResult, analyze_door_regions
-from squid.core.records.application.doors.range_snapshots import RangeSource
 from squid.core.records.application.restrictions import (
     observed_thresholds,
     restriction_choice_groups,
@@ -25,7 +25,7 @@ class ComputedDoorRegions:
     query: DoorRecordQuery
     version_id: int | None
     captured_at: datetime
-    sources: tuple[RangeSource, ...]
+    sources: tuple[DoorSource, ...]
     result: DoorRegionResult
 
 
@@ -73,7 +73,7 @@ def compute_door_regions(
 
         # Different restriction combinations often have exactly the same entrants.
         # Reuse the proof and immutable evidence within this edition/version snapshot.
-        analyzed: dict[tuple[int, ...], tuple[DoorRegionResult, tuple[RangeSource, ...]]] = {}
+        analyzed: dict[tuple[int, ...], tuple[DoorRegionResult, tuple[DoorSource, ...]]] = {}
         for key in sorted(queries):
             record_rebuild_checkpoint("computing door regions")
             query = queries[key]
@@ -83,7 +83,7 @@ def compute_door_regions(
             ordered = sorted(entrants, key=lambda s: s.candidate.build_id)
             ids = tuple(s.candidate.build_id for s in ordered)
             if ids not in analyzed:
-                analyzed[ids] = analyze_door_regions(ordered), tuple(RangeSource.from_candidate(s) for s in ordered)
+                analyzed[ids] = analyze_door_regions(ordered), tuple(DoorSource.from_candidate(s) for s in ordered)
             result, evidence = analyzed[ids]
             computations.append(ComputedDoorRegions(query, version_id, snapshot.captured_at, evidence, result))
     return tuple(computations)

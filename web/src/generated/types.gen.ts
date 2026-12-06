@@ -1155,6 +1155,14 @@ export type DoorHolderPeriod = {
 };
 
 /**
+ * DoorLineAnalysis
+ */
+export type DoorLineAnalysis = {
+    analysis: SmallestRegionAnalysis;
+    configurations: Array<DoorRegionConfiguration>;
+};
+
+/**
  * DoorOpeningSize
  */
 export type DoorOpeningSize = {
@@ -1224,14 +1232,6 @@ export type DoorPointResult = {
     history: DoorHolderHistory;
     unresolved_membership_ids: Array<number>;
     missing_primary_metric_ids: Array<number>;
-};
-
-/**
- * DoorRangeAnalysis
- */
-export type DoorRangeAnalysis = {
-    analysis: SmallestRegionAnalysis;
-    configurations: Array<DoorRegionConfiguration>;
 };
 
 /**
@@ -2814,7 +2814,7 @@ export type PageSquidCoreBuildsHistoryPublicBuildRevision = {
 /**
  * Page[RangeRegistration]
  */
-export type PageSquidCoreRecordsApplicationDoorsRangeSnapshotsRangeRegistration = {
+export type PageSquidCoreDoorRangesApplicationSnapshotsRangeRegistration = {
     items: Array<RangeRegistration>;
     total: number;
     next: PageAnchor | null;
@@ -3333,7 +3333,7 @@ export type RangeAttempt = {
     started_at: string;
     completed_at: string | null;
     is_active: boolean;
-    result: DoorRangeAnalysis | null;
+    result: DoorLineAnalysis | null;
     error: string | null;
     snapshot_hash: string | null;
     captured_at: string | null;
@@ -12470,7 +12470,7 @@ export type RecordsListDoorRangesResponses = {
     /**
      * Request fulfilled, document follows
      */
-    200: PageSquidCoreRecordsApplicationDoorsRangeSnapshotsRangeRegistration;
+    200: PageSquidCoreDoorRangesApplicationSnapshotsRangeRegistration;
 };
 
 export type RecordsListDoorRangesResponse = RecordsListDoorRangesResponses[keyof RecordsListDoorRangesResponses];

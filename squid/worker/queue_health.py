@@ -12,10 +12,10 @@ from sqlalchemy import Select, extract, func, literal, select, union_all
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from squid.core.actors import ActingContext
+from squid.core.door_ranges.infrastructure.repository import RANGE_RECOMPUTE_QUEUE_SPEC
 from squid.core.events.infrastructure.repository import DOMAIN_EVENT_DELIVERY_SPEC
 from squid.core.observability import record_gauge
 from squid.core.persistence.queue import VISIBILITY_TIMEOUT, ClaimedRowQueue, QueueSpec
-from squid.core.records.infrastructure.doors.range_publications import RANGE_RECOMPUTE_QUEUE_SPEC
 from squid.core.records.infrastructure.queue import RECORD_RECOMPUTE_QUEUE_SPEC
 from squid.core.records.models import RecordRecomputeQueueItem
 from squid.core.schematics.infrastructure.jobs import SCHEMATIC_JOB_SPEC

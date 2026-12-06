@@ -72,7 +72,7 @@ causes an individual catalogue record to exist.
    into each title's timeline.
    For door edits or a full rebuild, it also [compares doors across opening sizes](../squid/core/records/application/doors/region_computation.py).
    Publication and acknowledgement of the claim share a transaction.
-4. [Registered width ranges](../squid/core/records/application/doors/range_publication.py) have a separate worker. Enqueuing door work also
+4. [Registered width ranges](../squid/core/door_ranges/application/publication.py) have a separate worker. Enqueuing door work also
    queues every registered range through [a database trigger](../squid/core/persistence/postgres_entities/functions/enqueue_registered_door_ranges.sql). Each
    refresh captures its own inputs and can finish independently of the catalogue.
 

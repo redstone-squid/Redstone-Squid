@@ -15,28 +15,24 @@ from squid.core.accounts.models import Account
 from squid.core.actors import ActingContext, AnonymousActor, UserActor
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import Door
+from squid.core.door_ranges.application.analysis import DoorRangeQuery, RangeTag, analyze_door_widths
+from squid.core.door_ranges.application.ports import DoorRangeAnalyzer, RangeListFilters
+from squid.core.door_ranges.application.publication import RangePublicationService
+from squid.core.door_ranges.application.snapshots import RangeSnapshotDocument
+from squid.core.door_ranges.infrastructure.analyzer import SubprocessRangeAnalyzer
+from squid.core.door_ranges.infrastructure.wire import failed_analysis
+from squid.core.door_ranges.models import DoorRangeRecomputeQueueItem, DoorRangeSnapshot
 from squid.core.errors import InvalidStateError
 from squid.core.permissions.application.services import PermissionService
 from squid.core.permissions.errors import PermissionDeniedError
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.records.application import RecordComputationService
 from squid.core.records.application.candidates import CandidateBuild
-from squid.core.records.application.doors.range_analysis import (
-    DoorRangeAnalysis,
-    DoorRangeQuery,
-    RangeTag,
-    analyze_door_widths,
-)
-from squid.core.records.application.doors.range_ports import RangeListFilters
-from squid.core.records.application.doors.range_publication import RangePublicationService
-from squid.core.records.application.doors.range_snapshots import RangeSnapshotDocument, RangeSource
-from squid.core.records.application.ports import DoorRangeAnalyzer
+from squid.core.records.application.doors.lines import DoorLineAnalysis, DoorSource
 from squid.core.records.application.read_models import RecordListFilters
 from squid.core.records.domain import BuildKind, RecordCriterion, RecordVersionShortcut
 from squid.core.records.domain.regions.widths import RegionAnalysisStatus
-from squid.core.records.infrastructure.doors.range_analyzer import SubprocessRangeAnalyzer
-from squid.core.records.infrastructure.doors.range_wire import failed_analysis
-from squid.core.records.models import DoorRangeRecomputeQueueItem, DoorRangeSnapshot, RulesRevision
+from squid.core.records.models import RulesRevision
 from squid.core.tags.domain.models import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
 from squid.core.tags.models import TagDefinition
 from tests.support.build_edits import build_edit_session
@@ -53,33 +49,33 @@ async def test_snapshots_are_immutable_and_old_workers_cannot_replace_newer_atte
     query = DoorRangeQuery(height=3)
     sources = (family(branch(volume="10n")),)
     document = RangeSnapshotDocument(
-        query=query, sources=tuple(RangeSource.from_candidate(s) for s in sources), captured_at=datetime.now(UTC)
+        query=query, sources=tuple(DoorSource.from_candidate(s) for s in sources), captured_at=datetime.now(UTC)
     )
     result = analyze_door_widths(sources, height=3)
     async with factory() as uow:
         revision = await uow.record_settings.active_rules_revision_id()
-        query_id = await uow.record_ranges.register(query)
-        assert await uow.record_ranges.register(query) == query_id
-        first = await uow.record_ranges.begin(query_id, revision)
-        await uow.record_ranges.save_snapshot(first.id, document)
+        query_id = await uow.door_ranges.register(query)
+        assert await uow.door_ranges.register(query) == query_id
+        first = await uow.door_ranges.begin(query_id, revision)
+        await uow.door_ranges.save_snapshot(first.id, document)
         await uow.commit()
     async with factory() as uow:
-        await uow.record_ranges.finish(first.id, result)
+        await uow.door_ranges.finish(first.id, result)
         await uow.commit()
     async with factory() as uow:
-        older = await uow.record_ranges.begin(query_id, revision)
-        newer = await uow.record_ranges.begin(query_id, revision)
-        await uow.record_ranges.save_snapshot(older.id, document)
-        await uow.record_ranges.save_snapshot(newer.id, document)
+        older = await uow.door_ranges.begin(query_id, revision)
+        newer = await uow.door_ranges.begin(query_id, revision)
+        await uow.door_ranges.save_snapshot(older.id, document)
+        await uow.door_ranges.save_snapshot(newer.id, document)
         await uow.commit()
     async with factory() as uow:
-        await uow.record_ranges.finish(newer.id, failed_analysis(RegionAnalysisStatus.TIMED_OUT, "timeout"))
+        await uow.door_ranges.finish(newer.id, failed_analysis(RegionAnalysisStatus.TIMED_OUT, "timeout"))
         await uow.commit()
     async with factory() as uow:
-        await uow.record_ranges.finish(older.id, result)
+        await uow.door_ranges.finish(older.id, result)
         await uow.commit()
     async with factory() as uow:
-        publication = await uow.record_ranges.get(query_id)
+        publication = await uow.door_ranges.get(query_id)
         assert publication is not None
         assert publication.active is not None
         assert publication.latest is not None
@@ -88,9 +84,9 @@ async def test_snapshots_are_immutable_and_old_workers_cannot_replace_newer_atte
         assert publication.latest.result is not None
         assert publication.latest.result.analysis.status is RegionAnalysisStatus.TIMED_OUT
         assert publication.active.snapshot_hash == document.digest()
-        assert await uow.record_ranges.get_snapshot(first.id) == document
+        assert await uow.door_ranges.get_snapshot(first.id) == document
         with pytest.raises(InvalidStateError):
-            await uow.record_ranges.finish(first.id, result)
+            await uow.door_ranges.finish(first.id, result)
     for statement in (
         update(DoorRangeSnapshot).where(DoorRangeSnapshot.run_id == first.id).values(content_hash="changed"),
         delete(DoorRangeSnapshot).where(DoorRangeSnapshot.run_id == first.id),
@@ -102,28 +98,28 @@ async def test_snapshots_are_immutable_and_old_workers_cannot_replace_newer_atte
     # Changed source evidence and results become visible in one commit.
     replacement_sources = (family(branch(volume="20n")),)
     replacement_document = document.model_copy(
-        update={"sources": tuple(RangeSource.from_candidate(s) for s in replacement_sources)}
+        update={"sources": tuple(DoorSource.from_candidate(s) for s in replacement_sources)}
     )
     replacement_result = analyze_door_widths(replacement_sources, height=3)
     async with factory() as uow:
-        replacement = await uow.record_ranges.begin(query_id, revision)
-        await uow.record_ranges.save_snapshot(replacement.id, replacement_document)
+        replacement = await uow.door_ranges.begin(query_id, revision)
+        await uow.door_ranges.save_snapshot(replacement.id, replacement_document)
         await uow.commit()
     async with factory() as writer:
-        await writer.record_ranges.finish(replacement.id, replacement_result)
+        await writer.door_ranges.finish(replacement.id, replacement_result)
         async with factory() as reader:
-            before_commit = await reader.record_ranges.get(query_id)
+            before_commit = await reader.door_ranges.get(query_id)
             assert before_commit is not None
             assert before_commit.active is not None
             assert before_commit.active.id == first.id
         await writer.commit()
     async with factory() as reader:
-        published = await reader.record_ranges.get(query_id)
+        published = await reader.door_ranges.get(query_id)
         assert published is not None
         assert published.active is not None
         assert published.active.id == replacement.id
         assert published.active.result == replacement_result
-        snapshots = await reader.record_ranges.get_snapshot(first.id)
+        snapshots = await reader.door_ranges.get_snapshot(first.id)
         assert snapshots == document
 
 
@@ -134,17 +130,17 @@ async def test_failed_attempt_without_snapshot_does_not_publish(
     query = DoorRangeQuery(height=3)
     async with factory() as uow:
         revision = await uow.record_settings.active_rules_revision_id()
-        query_id = await uow.record_ranges.register(query)
-        attempt = await uow.record_ranges.begin(query_id, revision)
+        query_id = await uow.door_ranges.register(query)
+        attempt = await uow.door_ranges.begin(query_id, revision)
         await uow.commit()
     async with factory() as uow:
         with pytest.raises(InvalidStateError, match="snapshot"):
-            await uow.record_ranges.finish(attempt.id, analyze_door_widths((), height=3))
+            await uow.door_ranges.finish(attempt.id, analyze_door_widths((), height=3))
     async with factory() as uow:
-        await uow.record_ranges.finish(attempt.id, None, error="worker unavailable")
+        await uow.door_ranges.finish(attempt.id, None, error="worker unavailable")
         await uow.commit()
     async with factory() as uow:
-        publication = await uow.record_ranges.get(query_id)
+        publication = await uow.door_ranges.get(query_id)
         assert publication is not None
         assert publication.active is None
         assert publication.latest is not None
@@ -189,7 +185,7 @@ async def test_publication_uses_saved_inputs_despite_live_edits_and_queue_refres
     class EditingAnalyzer:
         edited = False
 
-        async def analyze(self, sources: Sequence[CandidateBuild], query: DoorRangeQuery) -> DoorRangeAnalysis:
+        async def analyze(self, sources: Sequence[CandidateBuild], query: DoorRangeQuery) -> DoorLineAnalysis:
             # The saved snapshot is visible before computation starts. Editing a
             # source now must only affect the next attempt.
             async with sessions() as session:
@@ -219,7 +215,7 @@ async def test_publication_uses_saved_inputs_despite_live_edits_and_queue_refres
     assert point.publication is not None
     assert point.publication.id == first_run_id
     async with factory() as uow:
-        saved = await uow.record_ranges.get_snapshot(first_run_id)
+        saved = await uow.door_ranges.get_snapshot(first_run_id)
         assert saved is not None
         assert saved.sources[0].expansion is not None
         assert saved.sources[0].expansion.branches[0].volume == "10n"
@@ -235,8 +231,8 @@ async def test_publication_uses_saved_inputs_despite_live_edits_and_queue_refres
     assert point.publication is not None
     assert point.publication.id == refreshed.active.id
     async with factory() as uow:
-        old = await uow.record_ranges.get_snapshot(first_run_id)
-        new = await uow.record_ranges.get_snapshot(refreshed.active.id)
+        old = await uow.door_ranges.get_snapshot(first_run_id)
+        new = await uow.door_ranges.get_snapshot(refreshed.active.id)
         assert old == saved
         assert new is not None
         assert new.sources[0].expansion is not None
@@ -260,7 +256,7 @@ async def test_cancelled_publication_records_failure_and_preserves_previous_resu
     assert first.active is not None
     started = anyio.Event()
 
-    async def block(sources: Sequence[CandidateBuild], query: DoorRangeQuery) -> DoorRangeAnalysis:
+    async def block(sources: Sequence[CandidateBuild], query: DoorRangeQuery) -> DoorLineAnalysis:
         started.set()
         await anyio.sleep_forever()
         raise AssertionError("Cancelled analysis returned")
@@ -293,9 +289,9 @@ async def test_new_rules_revision_prevents_old_attempt_activation(
     query = DoorRangeQuery(height=3)
     async with factory() as uow:
         revision = await uow.record_settings.active_rules_revision_id()
-        query_id = await uow.record_ranges.register(query)
-        attempt = await uow.record_ranges.begin(query_id, revision)
-        await uow.record_ranges.save_snapshot(
+        query_id = await uow.door_ranges.register(query)
+        attempt = await uow.door_ranges.begin(query_id, revision)
+        await uow.door_ranges.save_snapshot(
             attempt.id, RangeSnapshotDocument(query=query, sources=(), captured_at=datetime.now(UTC))
         )
         await uow.commit()
@@ -303,10 +299,10 @@ async def test_new_rules_revision_prevents_old_attempt_activation(
         await session.execute(update(RulesRevision).where(RulesRevision.id == revision).values(activated_at=None))
         await session.commit()
     async with factory() as uow:
-        await uow.record_ranges.finish(attempt.id, analyze_door_widths((), height=3))
+        await uow.door_ranges.finish(attempt.id, analyze_door_widths((), height=3))
         await uow.commit()
     async with factory() as uow:
-        state = await uow.record_ranges.get(query_id)
+        state = await uow.door_ranges.get(query_id)
         assert state is not None
         assert state.active is None
         assert state.latest is not None
@@ -331,10 +327,10 @@ async def test_registration_deduplicates_and_refresh_preserves_new_queue_work(
     with pytest.raises(PermissionDeniedError):
         await publisher.register(query, context=ActingContext.direct(AnonymousActor()))
     async with factory() as uow:
-        assert not await uow.record_ranges.list_registered()
+        assert not await uow.door_ranges.list_registered()
     query_id = await publisher.register(query, context=ADMIN)
     async with factory() as uow:
-        lease = await uow.record_ranges.claim_refresh()
+        lease = await uow.door_ranges.claim_refresh()
         assert lease is not None
         await uow.commit()
     reordered = query.model_copy(update={"restriction_values": tuple(reversed(query.restriction_values))})
@@ -345,10 +341,10 @@ async def test_registration_deduplicates_and_refresh_preserves_new_queue_work(
     assert not await publisher.request_refresh(query_id + 999, context=ADMIN)
     assert await publisher.request_refresh(query_id, context=ADMIN)
     async with factory() as uow:
-        await uow.record_ranges.complete_refresh(lease)
+        await uow.door_ranges.complete_refresh(lease)
         await uow.commit()
     async with factory() as uow:
-        replacement = await uow.record_ranges.claim_refresh()
+        replacement = await uow.door_ranges.claim_refresh()
         assert replacement is not None
         assert replacement.token != lease.token
         await uow.commit()
@@ -369,7 +365,7 @@ async def test_refresh_attempts_every_query_before_reporting_a_failure(
     broken = await publisher.register(DoorRangeQuery(height=3), context=ADMIN)
     healthy = await publisher.register(DoorRangeQuery(height=4), context=ADMIN)
 
-    async def analyze(sources: Sequence[CandidateBuild], query: DoorRangeQuery) -> DoorRangeAnalysis:
+    async def analyze(sources: Sequence[CandidateBuild], query: DoorRangeQuery) -> DoorLineAnalysis:
         if query.height == 3:
             raise RuntimeError("worker unavailable")
         return analyze_door_widths((), height=query.height)
