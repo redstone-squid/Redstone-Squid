@@ -18,7 +18,6 @@ from squid.core.submissions.application.inference_runs import InferenceCandidate
 from squid.core.submissions.application.inferred_drafts import materialize_candidate
 from squid.runtime import BotServices
 from squid_i18n import md_tr
-from squid_ui.ext.discord import primitives
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.selectors import select
 
@@ -124,17 +123,18 @@ class InferenceCandidatesScreen(sd.Screen[None, Any, "RedstoneSquid"]):
         nodes.append(sl.context(visible_details, key="candidate-details"))
         if self.opened:
             nodes.append(
-                primitives.Section(
-                    (
-                        primitives.Text(
-                            tr(t"inference-candidates-saved = Draft saved. Open it to review facts and supplied files.")
-                        ),
+                sl.cluster(
+                    sl.paragraph(
+                        tr(t"inference-candidates-saved = Draft saved. Open it to review facts and supplied files.")
                     ),
-                    primitives.RoutedButton(
-                        tr(t"inference-candidates-open-draft = Open draft"),
-                        DraftEditorScreen.open_draft.custom_id(draft_id=UUID(self.opened)),
+                    sl.action_row(
+                        sl.routed_action(
+                            tr(t"inference-candidates-open-draft = Open draft"),
+                            DraftEditorScreen.open_draft.custom_id(draft_id=UUID(self.opened)),
+                            key="open-draft",
+                        )
                     ),
-                )
+                ).unbreakable()
             )
         return nodes
 

@@ -23,7 +23,6 @@ from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_RECALC
 from squid.core.submissions.domain.identity import discord_uuid7
 from squid.core.submissions.errors import DraftCapacityExceededError
 from squid_i18n import md_tr
-from squid_ui.ext.discord import primitives
 
 if TYPE_CHECKING:
     import squid.bot.app
@@ -170,11 +169,15 @@ class BuildMessageIntake[BotT: squid.bot.app.RedstoneSquid]:
         if not proposals:
             return text_node("No build candidates were inferred. Existing builds were preserved.")
         return tuple(
-            primitives.Section(
-                (primitives.Text(f"Recalculation candidate {index + 1}: review and choose its target build."),),
-                primitives.RoutedButton(
-                    "Review changes", build_controls.reopen_revision.custom_id(proposal_id=proposal.id)
+            sl.cluster(
+                sl.paragraph(f"Recalculation candidate {index + 1}: review and choose its target build."),
+                sl.action_row(
+                    sl.routed_action(
+                        "Review changes",
+                        build_controls.reopen_revision.custom_id(proposal_id=proposal.id),
+                        key=f"review-{proposal.id}",
+                    )
                 ),
-            )
+            ).unbreakable()
             for index, proposal in enumerate(proposals)
         )
