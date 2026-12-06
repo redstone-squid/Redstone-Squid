@@ -1,10 +1,11 @@
-"""The close control attached to generic poll cards.
+"""The controls that end vote cards: My vote on anonymous cards and Close poll on polls.
 
-The message containing the clicked control identifies the poll. Closing uses the
-session's close authorization and reads an existing account without creating one.
-The shared card label is fixed; personal replies use the caller's locale.
+The message containing the clicked control identifies the session. Both read an
+existing account without creating one. The shared card labels are fixed; personal
+replies use the caller's locale.
 """
 
+from dataclasses import replace
 from typing import TYPE_CHECKING, Any, cast
 
 import discord
@@ -14,9 +15,10 @@ import squid_ui.ext.discord as sd
 from squid.bot.routes import AppRequest, AppRoutes
 from squid.bot.ui import text_node
 from squid.bot.voting.actors import describe_rejection, resolve_actor
-from squid.core.actors import ActingContext, Actor
+from squid.core.actors import ActingContext, Actor, UserActor
 from squid.core.i18n import tr
-from squid.core.voting.domain import VoteRejection, VoteSessionSnapshot
+from squid.core.voting.domain import VoteChoice, Voter, VoteRejection, VoteSelection, VoteSessionSnapshot
+from squid_i18n import md_tr
 
 router = AppRoutes()
 
@@ -27,17 +29,100 @@ if TYPE_CHECKING:
 
 
 polls = router.group("/polls")
+votes = router.group("/votes")
+
+CHOICE_VERBS = {
+    "build": {VoteChoice.APPROVE: "accept", VoteChoice.DENY: "deny"},
+    "build_edit": {VoteChoice.APPROVE: "accept", VoteChoice.DENY: "deny"},
+    "delete_log": {VoteChoice.APPROVE: "delete", VoteChoice.DENY: "keep"},
+}
+"""What approving and denying mean on each kind of threshold vote, as cards word them."""
 
 
-def poll_controls() -> sl.semantic.Actions:
-    """The control row an open poll's card ends with."""
-    return sl.actions(
-        sl.routed_action(
-            tr(t"bot-voting-controls-close-poll = Close poll"), close_poll.custom_id(), key="close", tone=sl.Tone.DANGER
-        ),
-        key="poll.controls",
-        overflow="menu",
+def vote_controls(snapshot: VoteSessionSnapshot) -> tuple[sl.semantic.Actions, ...]:
+    """The control row an open vote card ends with, or nothing when it has none.
+
+    Anonymous cards remove each reaction once counted, so My vote is the only place a
+    voter can see or withdraw their ballot. Visible polls keep reactions and skip it.
+    """
+    controls = []
+    if snapshot.is_open and snapshot.is_anonymous:
+        controls.append(sl.routed_action(tr(t"vote-controls-mine = My vote"), my_vote.custom_id(), key="mine"))
+    if snapshot.is_open and snapshot.poll is not None:
+        controls.append(
+            sl.routed_action(
+                tr(t"bot-voting-controls-close-poll = Close poll"),
+                close_poll.custom_id(),
+                key="close",
+                tone=sl.Tone.DANGER,
+            )
+        )
+    return (sl.actions(*controls, key="vote.controls", overflow="menu"),) if controls else ()
+
+
+def option_name(snapshot: VoteSessionSnapshot, option_id: str) -> str:
+    """How cards name an option: its label, or what choosing it does on a threshold vote."""
+    option = snapshot.menu.option(option_id)
+    if option is None:
+        return option_id
+    return option.label or CHOICE_VERBS.get(snapshot.kind, {}).get(option.choice, option.id)
+
+
+@votes.route("/mine")
+async def my_vote(request: AppRequest) -> None:
+    """Privately show the caller's ballot on the clicked card, with a way to withdraw it."""
+    snapshot = await _clicked_session(request)
+    if snapshot is None:
+        return
+    ballot = await _ballot(request, snapshot)
+    if ballot is None:
+        return
+    _, selection = ballot
+    if selection is None:
+        await request.respond(
+            text_node(tr(t"vote-mine-none = You have not voted on this. React to the card to vote.")),
+            audience="personal",
+        )
+        return
+    emoji = sl.emoji_text(selection.emoji) if selection.emoji else ""
+    choice = option_name(snapshot, selection.option_id)
+    withdraw = sl.routed_action(
+        tr(t"vote-mine-withdraw = Withdraw vote"),
+        withdraw_vote.custom_id(vote_session_id=snapshot.id),
+        key="withdraw",
+        tone=sl.Tone.DANGER,
     )
+    await request.respond(
+        sl.stack(
+            sl.paragraph(md_tr(t"vote-mine-cast = You voted {emoji} **{choice}**.")),
+            sl.note(tr(t"vote-mine-change = React with another option to change your vote.")),
+            sl.actions(withdraw, key="actions", overflow="menu"),
+        ),
+        audience="personal",
+    )
+
+
+@votes.route("/{vote_session_id}/withdraw")
+async def withdraw_vote(request: AppRequest, vote_session_id: int) -> None:
+    """Remove the caller's ballot from an open session and update its cards."""
+    bot = request.client
+    snapshot = await bot.services.votes.get_session(vote_session_id, context=ActingContext.current())
+    if snapshot is None:
+        await _refuse(request, VoteRejection.NOT_FOUND)
+        return
+    ballot = await _ballot(request, snapshot)
+    if ballot is None:
+        return
+    actor, selection = ballot
+    if selection is None:
+        await request.respond(text_node(tr(t"vote-mine-withdrawn = Your vote was withdrawn.")), audience="personal")
+        return
+    result = await bot.services.votes.clear_vote(snapshot.id, context=ActingContext.for_actor(actor))
+    if result.rejection is not None:
+        await _refuse(request, result.rejection)
+        return
+    await bot.refresh_posts("vote_session", str(snapshot.id))
+    await request.respond(text_node(tr(t"vote-mine-withdrawn = Your vote was withdrawn.")), audience="personal")
 
 
 @polls.route("/close")
@@ -100,3 +185,38 @@ async def _refuse(request: sd.Request[Any, Any], rejection: VoteRejection) -> No
         text_node(describe_rejection(rejection)),
         audience="personal",
     )
+
+
+async def _clicked_session(request: AppRequest) -> VoteSessionSnapshot | None:
+    """The session whose card holds the clicked control, or None once the click is refused."""
+    interaction = request.interaction
+    assert interaction is not None
+    message = interaction.message
+    snapshot = (
+        None
+        if message is None
+        else await request.client.services.votes.get_session_for_message(message.id, context=ActingContext.current())
+    )
+    if snapshot is None:
+        await _refuse(request, VoteRejection.NOT_FOUND)
+    return snapshot
+
+
+async def _ballot(request: AppRequest, snapshot: VoteSessionSnapshot) -> tuple[UserActor, VoteSelection | None] | None:
+    """The caller as a voter and their ballot, or None once a caller outside a guild is refused."""
+    member = request.user
+    if not isinstance(member, discord.Member):
+        await _refuse(request, VoteRejection.WRONG_GUILD)
+        return None
+    bot = request.client
+    account_id = await bot.account_ids.resolve(bot.services.accounts, member.id)
+    actor = await resolve_actor(bot, member, account_id=account_id)
+    selection = snapshot.selection_for(Voter.of(actor))
+    if selection is None and account_id is not None:
+        # A ballot cast before the account existed stays under the Discord ID until the
+        # account votes in the session, so that voter is the one to withdraw.
+        discord_actor = replace(actor, account_id=None)
+        selection = snapshot.selection_for(Voter.of(discord_actor))
+        if selection is not None:
+            actor = discord_actor
+    return actor, selection

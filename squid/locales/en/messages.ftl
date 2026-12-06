@@ -1675,10 +1675,10 @@ bot-voting-actors-that-vote-is-already-closed = That vote is already closed.
 # squid/bot/voting/actors.py:27
 bot-voting-actors-you-do-not-have-a-trusted-role = You do not have a trusted role.
 
-# squid/bot/voting/controls.py:36
+# squid/bot/voting/controls.py:54
 bot-voting-controls-close-poll = Close poll
 
-# squid/bot/voting/controls.py:69
+# squid/bot/voting/controls.py:151
 bot-voting-controls-poll-closed = Poll closed.
 
 # squid/bot/voting/poll_wizard.py:494
@@ -5757,7 +5757,7 @@ poll-command-visibility = Who can see votes and when results are shown.
 # squid/bot/voting/cog.py:127
 poll-command-visibility-name = visibility
 
-# squid/bot/voting/controls.py:66
+# squid/bot/voting/controls.py:148
 poll-final-count-pending = The final count is pending.
 
 # squid/bot/voting/poll_wizard.py:450
@@ -8114,11 +8114,29 @@ vocabulary-version-scope-all-time = All time
 # squid/core/vocabulary.py:40
 vocabulary-version-scope-up-to-date = Current version
 
+# squid/bot/voting/controls.py:50
+vote-controls-mine = My vote
+
 # squid/bot/voting/cog.py:340
 vote-message-guild-mismatch = The message is not from this guild.
 
 # squid/bot/voting/actors.py:25
 vote-message-not-open = That message is not an open vote.
+
+# squid/bot/voting/controls.py:94
+vote-mine-cast = You voted { $emoji } **{ $choice }**.
+
+# squid/bot/voting/controls.py:95
+vote-mine-change = React with another option to change your vote.
+
+# squid/bot/voting/controls.py:80
+vote-mine-none = You have not voted on this. React to the card to vote.
+
+# squid/bot/voting/controls.py:87
+vote-mine-withdraw = Withdraw vote
+
+# squid/bot/voting/controls.py:115, squid/bot/voting/controls.py:122
+vote-mine-withdrawn = Your vote was withdrawn.
 
 # squid/bot/voting/actors.py:30
 vote-option-unavailable = That option is not available on this vote.

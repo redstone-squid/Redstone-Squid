@@ -116,7 +116,7 @@ def test_hidden_poll_suppresses_live_totals_and_reports_tie_at_close() -> None:
 
     assert not hidden.shows_tallies
     assert closed.shows_tallies
-    assert "vote " not in poll_text(hidden)
+    assert "%" not in poll_text(hidden)
     assert "Tie: One, Two" in poll_text(closed)
 
 

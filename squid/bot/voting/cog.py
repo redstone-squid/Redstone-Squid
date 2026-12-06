@@ -17,7 +17,7 @@ from squid.bot.events.spec import DomainEventSubscriptions
 from squid.bot.events.spec import extension as domain_events_extension
 from squid.bot.ui import error_node, info_node, text_node
 from squid.bot.voting.actors import resolve_actor
-from squid.bot.voting.controls import close_poll
+from squid.bot.voting.controls import close_poll, my_vote, withdraw_vote
 from squid.bot.voting.event_handlers import DeleteVotedMessageHandler, PostSubmittedBuildHandler
 from squid.bot.voting.members import VoterMemberSync
 from squid.bot.voting.poll_wizard import (
@@ -378,7 +378,7 @@ async def setup(bot: squid.bot.app.RedstoneSquid) -> None:
     cog = VoteCog(bot, ctx.require(domain_events_extension))
     await bot.add_cog(cog)
     ctx.publish(VotingExports(recount=cog.reactions))
-    bot.ui_router.mount(__name__, close_poll)
+    bot.ui_router.mount(__name__, close_poll, my_vote, withdraw_vote)
 
 
 async def teardown(bot: squid.bot.app.RedstoneSquid) -> None:

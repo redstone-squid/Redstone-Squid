@@ -7,7 +7,7 @@ from typing import cast
 import squid_ui as sl
 import squid_ui.ext.discord as sd
 from squid.bot.ui import render_payload
-from squid.bot.voting.controls import poll_controls
+from squid.bot.voting.controls import CHOICE_VERBS, vote_controls
 from squid.bot.voting.poll_display import poll_choices, poll_question
 from squid.core.voting.domain import VoteChoice, VoteOption, Voter, VoteSessionResult, VoteSessionSnapshot, VoteStatus
 from squid_i18n import Text, discord_markup
@@ -39,7 +39,7 @@ def _rows(snapshot: VoteSessionSnapshot, guild_id: int | None) -> list[tuple[Vot
     ]
 
 
-ANONYMOUS_REACTIONS = "Your reaction is removed once counted. React with another option to change your vote."
+ANONYMOUS_REACTIONS = "Your reaction is removed once counted. Use My vote to check or withdraw it."
 """Explains why an anonymous vote's reaction vanishes, so voters do not assume it failed."""
 
 
@@ -68,7 +68,7 @@ def render_build_review(
         state.append(sd.v2.text(sl.md(t"### {result_label} · final score {snapshot.net_votes:+g}")))
         instructions = None
     else:
-        score, instructions = _threshold_progress(snapshot, "accept", "deny", guild_id)
+        score, instructions = _threshold_progress(snapshot, guild_id)
         state.append(sd.v2.text(sl.md(t"### Review vote\n{score}")))
     if submission_url:
         state.append(sd.v2.text(sl.md(t"[View submission]({submission_url})")))
@@ -87,12 +87,10 @@ def render_build_review(
     else:
         # Other node types have no container children to extend.
         post = sl.stack(card, *state)
-    return render_payload([post])
+    return render_payload([post, *vote_controls(snapshot)])
 
 
-def _threshold_progress(
-    snapshot: VoteSessionSnapshot, approve_verb: str, deny_verb: str, guild_id: int | None = None
-) -> tuple[Text, sl.semantic.Note]:
+def _threshold_progress(snapshot: VoteSessionSnapshot, guild_id: int | None = None) -> tuple[Text, sl.semantic.Note]:
     """Describe an open threshold vote: its net score and where it closes, then how to vote.
 
     The session closes on the net score, so the card leads with that rather than with
@@ -101,6 +99,10 @@ def _threshold_progress(
     # Threshold kinds always carry both thresholds; only generic polls leave them unset.
     assert snapshot.pass_threshold is not None
     assert snapshot.fail_threshold is not None
+    approve_verb, deny_verb = (
+        CHOICE_VERBS[snapshot.kind][VoteChoice.APPROVE],
+        CHOICE_VERBS[snapshot.kind][VoteChoice.DENY],
+    )
     approve = sl.emoji_text(primary_emoji(snapshot, VoteChoice.APPROVE, guild_id))
     deny = sl.emoji_text(primary_emoji(snapshot, VoteChoice.DENY, guild_id))
     score = sl.md(
@@ -127,7 +129,7 @@ def render_delete_log(snapshot: VoteSessionSnapshot, target_content: str) -> sd.
     match snapshot.result if snapshot.status is VoteStatus.CLOSED else VoteSessionResult.PENDING:
         case VoteSessionResult.PENDING:
             title = "Delete this log?"
-            score, instructions = _threshold_progress(snapshot, "delete", "keep")
+            score, instructions = _threshold_progress(snapshot)
             state = (sl.paragraph(score), instructions)
             accent_colour = sl.Tone.WARNING
         case result:
@@ -137,7 +139,8 @@ def render_delete_log(snapshot: VoteSessionSnapshot, target_content: str) -> sd.
             }.get(result, ("Deletion vote closed without a decision", sl.Tone.NEUTRAL))
             state = (sl.paragraph(sl.md(t"**Final score {snapshot.net_votes:+g}**")),)
     # Only the logged message may shrink: a card without its tally cannot be voted on.
-    return render_payload([sl.section(sl.paragraph(body).truncate(), *state, title=title, accent=accent_colour)])
+    card = sl.section(sl.paragraph(body).truncate(), *state, title=title, accent=accent_colour)
+    return render_payload([card, *vote_controls(snapshot)])
 
 
 def render_generic_poll(
@@ -153,7 +156,7 @@ def render_generic_poll(
     poll = snapshot.poll
     assert poll is not None
     card = sl.section(*_poll_body(snapshot, voter_discord_ids), title=poll_question(poll.question))
-    return render_payload([card, poll_controls()] if snapshot.is_open else [card])
+    return render_payload([card, *vote_controls(snapshot)])
 
 
 def _poll_body(

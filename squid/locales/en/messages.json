@@ -5552,7 +5552,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/voting/controls.py:36"
+      "squid/bot/voting/controls.py:54"
     ]
   },
   "bot-voting-controls-poll-closed": {
@@ -5561,7 +5561,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/voting/controls.py:69"
+      "squid/bot/voting/controls.py:151"
     ]
   },
   "bot-voting-poll-wizard-cancel": {
@@ -18863,7 +18863,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/voting/controls.py:66"
+      "squid/bot/voting/controls.py:148"
     ]
   },
   "poll-history-edit": {
@@ -27059,6 +27059,15 @@
       "squid/core/vocabulary.py:40"
     ]
   },
+  "vote-controls-mine": {
+    "fingerprint": "6fa22d7ed8051d7d71b096b269589e41183351c0b9e4fc3607234d154315f691",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/voting/controls.py:50"
+    ]
+  },
   "vote-message-guild-mismatch": {
     "fingerprint": "d7e7335e53568f9afb8586c01ba18b17c6a8bbfeb2299c159d31f184ff81a4ff",
     "attributes": [],
@@ -27075,6 +27084,63 @@
     "arguments": [],
     "locations": [
       "squid/bot/voting/actors.py:25"
+    ]
+  },
+  "vote-mine-cast": {
+    "fingerprint": "2ec3b3e463b025c68a228e7c9da7b56a8cc4f3f89371bd7f0b81ed4665467730",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [
+      {
+        "name": "emoji",
+        "function": null,
+        "options": []
+      },
+      {
+        "name": "choice",
+        "function": null,
+        "options": []
+      }
+    ],
+    "locations": [
+      "squid/bot/voting/controls.py:94"
+    ]
+  },
+  "vote-mine-change": {
+    "fingerprint": "3b3f669e73189df1fee1a00b37c7118a3fb8027b0ad1ce5da096fd763f6ec45f",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/voting/controls.py:95"
+    ]
+  },
+  "vote-mine-none": {
+    "fingerprint": "ee9bf2d0d9351823b68ea176b7d03331420c3e9da53f92413fb48420bd275663",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/voting/controls.py:80"
+    ]
+  },
+  "vote-mine-withdraw": {
+    "fingerprint": "dbe945458956653a20990d7da87d5e53c06e018c02f77c8a9f5a3e73c33c5d4a",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/voting/controls.py:87"
+    ]
+  },
+  "vote-mine-withdrawn": {
+    "fingerprint": "0a7ccc497decd27b2f6e7c504f9d36050e79817d50f6ccd66e6075cf597fdeb1",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/voting/controls.py:115",
+      "squid/bot/voting/controls.py:122"
     ]
   },
   "vote-option-unavailable": {
