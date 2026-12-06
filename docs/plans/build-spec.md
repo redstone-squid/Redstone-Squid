@@ -1,6 +1,6 @@
 # One typed representation of a build's editable fields
 
-Phases 1 and 2 are done.
+Phases 1 and 2 are done; phase 3 is done apart from the finalization payload.
 
 ## Problem
 
@@ -67,24 +67,22 @@ inferred spec into the build's (found values win) and gets the new state directl
 
 ### The build form belongs to builds
 
-The generic form engine (`FormManifest`, `FormField`, visibility and validation rules, now in
-`submissions/domain/forms.py`) does not depend on builds or submissions; it moves to
-`squid/core/forms`. The build manifest and one binding between its field IDs and
-`BuildSpec` move to `squid/core/builds/form`:
+The form engine (`builds/form/fields.py`) and the authored manifest (`builds/form/manifest.py`) live
+in builds. The engine checks credit and showcase values, so it is the build form's engine rather
+than a generic one. `builds/form/binding.py` pairs form fields with spec fields:
 
 ```python
-answers = BUILD_FORM.answers(spec, catalogue)  # spec to answers, catalogue keys for tag names
-spec = BUILD_FORM.spec(category, answers, catalogue)  # answers to spec, unknown names kept as unresolved
+answers = answers_from_spec(spec, revision=manifest.revision)
+spec = spec_from_answers(category, answers)
 ```
 
-The binding replaces `answers_from_build`, `patch_from_answers`, the field mapping in
-`project_submission`, and `preview_build`. It handles pinned revisions whose field IDs differ, such as
-`creators` before revision 5.
+It handles pinned revisions whose field IDs differ, such as `creators` before revision 5.
+Catalogue fields (restrictions, patterns, proposals and showcase tags) stay with callers, whose
+catalogues turn keys into names. Editing (`BuildAnswers` in `builds/application/edit_answers.py`),
+prefill and the draft preview use the binding.
 
-Submissions keeps what is specific to submitting: drafts, intake, schematic rights,
-artifacts, sponsors and finalization. `NormalizedSubmission` becomes that envelope plus a
-`BuildSpec`, and `SubmissionBuildPreparation` resolves tag keys and calls
-`Build.from_spec`. Builds stops importing submissions.
+Submissions keeps what is specific to submitting: drafts, intake, schematic rights, artifacts,
+sponsors, finalization, and the service that serves the form and its options.
 
 ## Phases
 
@@ -98,8 +96,12 @@ artifacts, sponsors and finalization. `NormalizedSubmission` becomes that envelo
    `EntranceSpec`, so their opening and timings survive category changes. Pending build-edit
    votes were migrated. Recalculation snapshots now hold whole state documents; proposals
    made before the change need renewing before approval.
-3. **Form.** Move the engine to `squid/core/forms` and the manifest and binding to
-   `builds/form`. Delete the per-feature answer mappings and the builds-to-submissions imports.
+3. **Form.** Done, apart from the payload. The engine, manifest and binding are in `builds/form`, and
+   builds imports submissions only in its repository, to join submission receipts.
+   `NormalizedSubmission` still carries typed door and extender details, mapped from answers by
+   `normalize_submission` and to a spec by `SubmissionBuildPreparation`. Replacing them with a
+   `BuildSpec` changes the stored finalization payload: queued jobs and their idempotency digests,
+   and the submission receipts owners can read, so it needs a data migration.
 4. **Cleanup.** Move the `StagedMedia`, `StagedTags` and `StagedCredits` mixins onto the model,
    whose local imports of `builds.models` remain from when `BuildInput` shared them. Drop
    the submission copies of `DoorOrientation` and `ExtenderOrientation`. Shorten
