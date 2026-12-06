@@ -15,10 +15,9 @@ BEGIN
         INTO target_revision, decided_status FROM public.build_history_states WHERE id = NEW.after_state_id;
         IF NEW.operation = 'create' THEN
             INSERT INTO public.build_submissions (build_id, submitter_account_id, content)
-            SELECT b.id, b.submitter_account_id, jsonb_strip_nulls(jsonb_build_object(
-                'display_name', b.display_name, 'description', b.description, 'category', b.category,
-                'version_compatibility', b.version_spec, 'capture_dimensions',
-                jsonb_build_object('width', b.width, 'height', b.height, 'depth', b.depth)))
+            SELECT b.id, b.submitter_account_id, jsonb_build_object('spec', jsonb_build_object(
+                'category', b.category, 'display_name', b.display_name, 'description', b.description,
+                'version_spec', b.version_spec, 'dimensions', jsonb_build_array(b.width, b.height, b.depth)))
             FROM public.builds b WHERE b.id = NEW.build_id AND b.submitter_account_id IS NOT NULL
             ON CONFLICT (build_id) WHERE edit_vote_id IS NULL DO NOTHING;
         END IF;

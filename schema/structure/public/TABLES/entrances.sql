@@ -8,7 +8,19 @@ CREATE TABLE public.entrances (
     opening_visible_time bigint,
     closing_visible_time bigint,
     opening_reset_time bigint,
-    closing_reset_time bigint
+    closing_reset_time bigint,
+    opening_time_approximate boolean DEFAULT false NOT NULL,
+    closing_time_approximate boolean DEFAULT false NOT NULL,
+    opening_visible_time_approximate boolean DEFAULT false NOT NULL,
+    closing_visible_time_approximate boolean DEFAULT false NOT NULL,
+    opening_reset_time_approximate boolean DEFAULT false NOT NULL,
+    closing_reset_time_approximate boolean DEFAULT false NOT NULL,
+    CONSTRAINT entrances_closing_reset_time_precision CHECK (((NOT closing_reset_time_approximate) OR (closing_reset_time IS NOT NULL))),
+    CONSTRAINT entrances_closing_time_precision CHECK (((NOT closing_time_approximate) OR (closing_time IS NOT NULL))),
+    CONSTRAINT entrances_closing_visible_time_precision CHECK (((NOT closing_visible_time_approximate) OR (closing_visible_time IS NOT NULL))),
+    CONSTRAINT entrances_opening_reset_time_precision CHECK (((NOT opening_reset_time_approximate) OR (opening_reset_time IS NOT NULL))),
+    CONSTRAINT entrances_opening_time_precision CHECK (((NOT opening_time_approximate) OR (opening_time IS NOT NULL))),
+    CONSTRAINT entrances_opening_visible_time_precision CHECK (((NOT opening_visible_time_approximate) OR (opening_visible_time IS NOT NULL)))
 );
 
 COMMENT ON TABLE public.entrances IS 'An entrance build.';

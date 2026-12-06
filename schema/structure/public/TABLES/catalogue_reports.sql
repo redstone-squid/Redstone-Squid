@@ -17,7 +17,7 @@ CREATE TABLE public.catalogue_reports (
     CONSTRAINT catalogue_reports_subject_check CHECK ((((kind = 'better_build'::text) = (record_id IS NOT NULL)) AND ((build_id IS NULL) = (record_id IS NOT NULL))))
 );
 
-COMMENT ON TABLE public.catalogue_reports IS 'A member''s report that a published build is wrong or that another build should hold a record, retained after review.';
+COMMENT ON TABLE public.catalogue_reports IS 'A visitor''s report that a published build is wrong or that another build should hold a record, retained after review.';
 
 COMMENT ON COLUMN public.catalogue_reports.category IS 'The category the reporter thinks the build belongs in.';
 
