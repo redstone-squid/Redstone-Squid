@@ -4423,7 +4423,7 @@
       }
     ],
     "locations": [
-      "squid/bot/catalogue/search/results.py:777"
+      "squid/bot/catalogue/search/results.py:775"
     ]
   },
   "bot-submission-search-view-creator": {
@@ -4432,7 +4432,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/search/results.py:604"
+      "squid/bot/catalogue/search/results.py:602"
     ]
   },
   "bot-submission-search-view-kind": {
@@ -4447,7 +4447,7 @@
       }
     ],
     "locations": [
-      "squid/bot/catalogue/search/results.py:811"
+      "squid/bot/catalogue/search/results.py:809"
     ]
   },
   "bot-submission-search-view-metrics": {
@@ -4467,7 +4467,7 @@
       }
     ],
     "locations": [
-      "squid/bot/catalogue/search/results.py:788"
+      "squid/bot/catalogue/search/results.py:786"
     ]
   },
   "bot-submission-search-view-pattern": {
@@ -4476,7 +4476,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/search/results.py:600"
+      "squid/bot/catalogue/search/results.py:598"
     ]
   },
   "bot-submission-search-view-restriction": {
@@ -4485,7 +4485,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/search/results.py:598"
+      "squid/bot/catalogue/search/results.py:596"
     ]
   },
   "bot-submission-search-view-retry": {
@@ -4495,7 +4495,7 @@
     "arguments": [],
     "locations": [
       "squid/bot/catalogue/search/results.py:231",
-      "squid/bot/catalogue/search/results.py:438"
+      "squid/bot/catalogue/search/results.py:436"
     ]
   },
   "bot-submission-search-view-search-results": {
@@ -4504,7 +4504,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/search/results.py:411"
+      "squid/bot/catalogue/search/results.py:409"
     ]
   },
   "bot-submission-search-view-showcase-tag": {
@@ -4513,7 +4513,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/search/results.py:602"
+      "squid/bot/catalogue/search/results.py:600"
     ]
   },
   "bot-submission-search-view-status": {
@@ -4528,7 +4528,7 @@
       }
     ],
     "locations": [
-      "squid/bot/catalogue/search/results.py:800"
+      "squid/bot/catalogue/search/results.py:798"
     ]
   },
   "bot-submission-search-view-tag": {
@@ -4537,7 +4537,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/search/results.py:608"
+      "squid/bot/catalogue/search/results.py:606"
     ]
   },
   "bot-submission-search-view-tags": {
@@ -4557,7 +4557,7 @@
       }
     ],
     "locations": [
-      "squid/bot/catalogue/search/results.py:820"
+      "squid/bot/catalogue/search/results.py:818"
     ]
   },
   "bot-submission-search-view-value": {
@@ -4577,7 +4577,7 @@
       }
     ],
     "locations": [
-      "squid/bot/catalogue/search/results.py:828"
+      "squid/bot/catalogue/search/results.py:826"
     ]
   },
   "bot-submission-search-view-version": {
@@ -4586,7 +4586,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/search/results.py:606"
+      "squid/bot/catalogue/search/results.py:604"
     ]
   },
   "bot-submission-search-view-view-build": {
@@ -7085,7 +7085,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/search/results.py:437"
+      "squid/bot/catalogue/search/results.py:435"
     ]
   },
   "build-search-loading": {
@@ -7094,7 +7094,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/search/results.py:436"
+      "squid/bot/catalogue/search/results.py:434"
     ]
   },
   "build-search-matching-mode-help": {
@@ -7112,7 +7112,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/search/results.py:567"
+      "squid/bot/catalogue/search/results.py:565"
     ]
   },
   "build-search-query-help": {
@@ -19383,7 +19383,7 @@
     "arguments": [],
     "locations": [
       "squid/bot/catalogue/record_browser.py:111",
-      "squid/bot/catalogue/search/results.py:414"
+      "squid/bot/catalogue/search/results.py:412"
     ]
   },
   "record-browser-all": {
@@ -21444,7 +21444,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/search/results.py:668"
+      "squid/bot/catalogue/search/results.py:666"
     ]
   },
   "search-duplicate-search-field": {
@@ -21755,7 +21755,7 @@
       }
     ],
     "locations": [
-      "squid/bot/catalogue/search/results.py:560"
+      "squid/bot/catalogue/search/results.py:558"
     ]
   },
   "search-grouped-build-details": {
@@ -21797,7 +21797,7 @@
       }
     ],
     "locations": [
-      "squid/bot/catalogue/search/results.py:760"
+      "squid/bot/catalogue/search/results.py:758"
     ]
   },
   "search-grouped-records": {
@@ -21821,7 +21821,7 @@
       }
     ],
     "locations": [
-      "squid/bot/catalogue/search/results.py:562"
+      "squid/bot/catalogue/search/results.py:560"
     ]
   },
   "search-grouped-tied-holders": {
@@ -21848,7 +21848,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/search/results.py:657"
+      "squid/bot/catalogue/search/results.py:655"
     ]
   },
   "search-query-incompatible-scope": {
@@ -21872,7 +21872,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/catalogue/search/results.py:565"
+      "squid/bot/catalogue/search/results.py:563"
     ]
   },
   "search-reference-and": {
