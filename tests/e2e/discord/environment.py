@@ -1,14 +1,17 @@
+import importlib.metadata
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from dataclasses import replace
 from functools import partial
-from typing import override
+from typing import Any, override
 from unittest.mock import create_autospec
 
 import discord
 import pytest
 import simcord
 from discord.ext import commands
+from simcord import _settlement
+from simcord._runtime import _CallbackRecord as CallbackRecord
 
 from squid.bot.app import RedstoneSquid
 from squid.bot.extensions import Extension, ExtensionManager
@@ -18,6 +21,32 @@ from squid.runtime import BotServices
 from tests.support.accounts import InMemoryAccountService
 from tests.support.services import bot_services, is_configured
 from tests.support.settings import FakeSettingsUnitOfWork, settings_state
+
+# SimCord 4.0.1 uses one deadline for two things: how long a settle may take in wall-clock time, and how far ahead a
+# sleeping task or timer still counts as pending work. Parallel test workers can starve the loop past the default
+# 5s without anything being stuck, but a later horizon makes settles wait in real time for poll and view timers.
+# Every environment gets SETTLE_TIMEOUT, and the patched checks look only IDLE_HORIZON ahead.
+# TODO(simcord#): remove once SimCord can configure the two separately.
+if importlib.metadata.version("simcord") != "4.0.1":
+    msg = "Check that the SimCord settle patch in tests/e2e/discord/environment.py still applies."
+    raise RuntimeError(msg)
+SETTLE_TIMEOUT = 30.0
+IDLE_HORIZON = 5.0
+_sleep_beyond_deadline = _settlement._sleep_waiter_beyond_deadline
+_callback_beyond_deadline = _settlement._callback_is_parked
+
+
+# The replacements keep SimCord's parameter names, `self` included, so they match its signatures.
+def _sleep_beyond_horizon(self: _settlement._SettlementState, waiter: Any, deadline: float) -> bool:
+    return _sleep_beyond_deadline(self, waiter, deadline - SETTLE_TIMEOUT + IDLE_HORIZON)
+
+
+def _callback_beyond_horizon(self: _settlement._SettlementState, record: CallbackRecord, deadline: float) -> bool:
+    return _callback_beyond_deadline(self, record, deadline - SETTLE_TIMEOUT + IDLE_HORIZON)
+
+
+_settlement._sleep_waiter_beyond_deadline = _sleep_beyond_horizon
+_settlement._callback_is_parked = _callback_beyond_horizon
 
 
 class CommandTestBot(RedstoneSquid):
@@ -45,7 +74,7 @@ async def command_environment(
         services = replace(services, settings=settings)
     bot = CommandTestBot(services, development_mode=development_mode)
     bot.extension_manager = ExtensionManager(extensions)
-    async with bot.background_tasks.running(), bot.ui.running(), simcord.run(bot) as env:
+    async with bot.background_tasks.running(), bot.ui.running(), simcord.run(bot, settle_timeout=SETTLE_TIMEOUT) as env:
         try:
             await bot.tree.sync()
             env.create_guild()

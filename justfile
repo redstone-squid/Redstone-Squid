@@ -98,10 +98,9 @@ db-check:
 db-revision name:
     uv run alembic revision --autogenerate -m "{{name}}"
 
-# Parallel, except the Discord e2e tests: SimCord's settle deadline is wall-clock time.
+# Unit, architecture, e2e and package tests run across all cores; integration tests stay serial.
 test:
-    uv run --locked pytest -n auto --ignore=tests/e2e
-    uv run --locked pytest tests/e2e
+    uv run --locked pytest -n auto
 
 test-integration:
     uv run --locked pytest tests/integration
