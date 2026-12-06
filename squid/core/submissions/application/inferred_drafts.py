@@ -1,10 +1,9 @@
 """Convert retained inference candidates into the shared editable submission form."""
 
-from dataclasses import replace
 from uuid import uuid4
 
 from squid.core.actors import ActingContext, Actor
-from squid.core.builds.domain import BuildCategory, DoorDraftDetails
+from squid.core.builds.domain import BuildCategory
 from squid.core.errors import ValidationError
 from squid.core.submissions.application.drafts import StoredDraft, SubmissionDraftService
 from squid.core.submissions.application.forms import SubmissionFormService
@@ -32,16 +31,16 @@ async def materialize_candidate(
     Existing edits are preserved. If inference did not identify a category, the
     caller must choose one before the draft can be created.
     """
-    if candidate.facts.category is not None and category not in {None, candidate.facts.category}:
+    if candidate.spec.category is not None and category not in {None, candidate.spec.category}:
         message = "The candidate already has a category; its identity cannot be reused for a different category."
         raise ValidationError(message)
-    selected = candidate.facts.category or category
+    selected = candidate.spec.category or category
     if selected is None:
         message = "Choose a category before opening this candidate as a draft."
         raise ValidationError(message)
     context = ActingContext.for_actor(actor)
     with context.scope():
-        source = replace(candidate.facts, category=selected)
+        source = candidate.spec.with_category(selected)
         prefill = await prefill_submission(source, forms, origin=SubmissionOrigin.DISCORD)
         assert prefill.category is not None
         manifest = await forms.manifest(locale=None, context=context)
@@ -51,10 +50,8 @@ async def materialize_candidate(
             category=prefill.category,
             origin=SubmissionOrigin.DISCORD,
             inferred=True,
-            door_expansion=source.details.door_expansion
-            if selected is BuildCategory.DOOR and isinstance(source.details, DoorDraftDetails)
-            else None,
-            source_messages=source.source_messages,
+            door_expansion=source.door.parameterization if source.door is not None else None,
+            source_messages=candidate.source_messages,
             source_files=candidate.source_files,
             source_issues=prefill.unresolved,
             inference_run_id=candidate.run_id,

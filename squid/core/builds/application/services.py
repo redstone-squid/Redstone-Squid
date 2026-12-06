@@ -17,7 +17,7 @@ from squid.core.builds.application.ports import (
 from squid.core.builds.application.queries import visible_builds
 from squid.core.builds.application.restrictions import RestrictionReader
 from squid.core.builds.application.tags import BuildTagResolver, apply_build_tags, replace_showcase_tags
-from squid.core.builds.domain import BuildInput, BuildStatus, RestrictionTypeLiteral, sort_restrictions
+from squid.core.builds.domain import BuildStatus, RestrictionTypeLiteral, sort_restrictions
 from squid.core.builds.domain.compatibility import BuildEditions, PendingVersionResults
 from squid.core.builds.domain.edit_policy import BuildEditDecision, decide_build_edit
 from squid.core.builds.errors import BuildEditValidationError, BuildNotFoundError, BuildRevisionMismatchError
@@ -134,15 +134,6 @@ class BuildService:
         """Ask the lock manager to reclaim expired leases."""
         with worker_scope(context):
             await self._locks.clean_stale(older_than=older_than)
-
-    @application_operation
-    async def classify_restrictions[BuildT: (Build, BuildInput)](
-        self, build: BuildT, restrictions: Sequence[str], *, context: ActingContext
-    ) -> BuildT:
-        """Replace a build's restrictions using repository-owned metadata."""
-        definitions = await self._restrictions.fetch_all_restrictions()
-        build.classify_restrictions(restrictions, {definition.name: definition.type for definition in definitions})
-        return build
 
     @application_operation
     async def sort_restrictions(

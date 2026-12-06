@@ -4,13 +4,13 @@ import pytest
 from pydantic import TypeAdapter
 from whenever import Instant
 
+from squid.core.builds.application.inference import InferredSpec
 from squid.core.messages.domain import MessageSnapshot
-from squid.core.submissions.infrastructure.inference_payloads import BuildDraftPayload
 
 
-def test_legacy_draft_source_messages_load_and_reserialize() -> None:
-    adapter = TypeAdapter(BuildDraftPayload)
-    draft = adapter.validate_python({"source_messages": [{"message_id": 123, "content": "original"}]})
+def test_legacy_candidate_source_messages_load_and_reserialize() -> None:
+    adapter = TypeAdapter(InferredSpec)
+    draft = adapter.validate_python({"spec": {}, "source_messages": [{"message_id": 123, "content": "original"}]})
 
     assert draft.source_messages == (MessageSnapshot(123, content="original"),)
     serialized = adapter.dump_python(draft, mode="json")

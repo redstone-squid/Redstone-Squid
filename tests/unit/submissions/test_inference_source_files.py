@@ -6,12 +6,12 @@ import pytest
 from pydantic import TypeAdapter
 from whenever import Instant
 
-from squid.core.builds.domain import BuildCategory, BuildInput
+from squid.core.builds.application.inference import InferredSpec
+from squid.core.builds.domain import BuildCategory, BuildSpec
 from squid.core.errors import JSONValue
 from squid.core.messages.domain import MessageSnapshot
 from squid.core.submissions.domain.source_files import SubmissionSourceFile
 from squid.core.submissions.infrastructure.inference_codec import PydanticInferenceRunCodec
-from squid.core.submissions.infrastructure.inference_payloads import BuildDraftPayload
 from squid.core.submissions.infrastructure.inference_runs import _candidates
 from squid.core.submissions.models.inference import SubmissionInferenceRun
 
@@ -42,16 +42,14 @@ def test_source_message_ownership_survives_retained_input_roundtrip() -> None:
 @pytest.mark.parametrize("origin", [None, 10, 20, 30])
 def test_candidate_files_follow_primary_message_ownership(origin: int | None) -> None:
     source = SubmissionSourceFile(uuid4(), "image.png", "image/png", "https://example.com/image.png", 4, origin)
-    drafts = (
-        BuildInput(category=BuildCategory.DOOR, source_messages=(MessageSnapshot(10),)),
-        BuildInput(category=BuildCategory.DOOR, source_messages=(MessageSnapshot(20),)),
-    )
+    door = BuildSpec().with_category(BuildCategory.DOOR)
+    inferred = (InferredSpec(door, (MessageSnapshot(10),)), InferredSpec(door, (MessageSnapshot(20),)))
     encoded = TypeAdapter(SubmissionSourceFile).dump_python(source, mode="json")
     if origin is None:
         # Runs retained before message ownership was recorded must still replay.
         del encoded["source_message_id"]
     inputs: dict[str, JSONValue] = {"source_files": [encoded]}
-    adapter = TypeAdapter(BuildDraftPayload)
+    adapter = TypeAdapter(InferredSpec)
     row = SubmissionInferenceRun(
         id=uuid4(),
         owner_account_id=7,
@@ -60,7 +58,7 @@ def test_candidate_files_follow_primary_message_ownership(origin: int | None) ->
         expires_at=Instant.now().add(days=1, days_assumed_24h_ok=True),
         claim_token=None,
         claim_expires_at=None,
-        candidates=[adapter.dump_python(BuildDraftPayload.from_draft(draft), mode="json") for draft in drafts],
+        candidates=[adapter.dump_python(item, mode="json") for item in inferred],
     )
 
     candidates = _candidates(row)
@@ -72,10 +70,8 @@ def test_candidate_files_follow_primary_message_ownership(origin: int | None) ->
 
 def test_two_builds_from_one_message_keep_its_files_shared() -> None:
     source = SubmissionSourceFile(uuid4(), "image.png", "image/png", "https://example.com/image.png", 4, 10)
-    adapter = TypeAdapter(BuildDraftPayload)
-    facts = adapter.dump_python(
-        BuildDraftPayload.from_draft(BuildInput(category=BuildCategory.DOOR, source_messages=(MessageSnapshot(10),))),
-        mode="json",
+    stored = TypeAdapter(InferredSpec).dump_python(
+        InferredSpec(BuildSpec().with_category(BuildCategory.DOOR), (MessageSnapshot(10),)), mode="json"
     )
     row = SubmissionInferenceRun(
         id=uuid4(),
@@ -85,7 +81,7 @@ def test_two_builds_from_one_message_keep_its_files_shared() -> None:
         expires_at=Instant.now().add(days=1, days_assumed_24h_ok=True),
         claim_token=None,
         claim_expires_at=None,
-        candidates=[facts, facts],
+        candidates=[stored, stored],
     )
 
     assert [candidate.source_files for candidate in _candidates(row)] == [(source,), (source,)]

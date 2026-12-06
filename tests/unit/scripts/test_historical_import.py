@@ -19,7 +19,8 @@ from scripts import populate_db_with_logs_historical_messages as importer
 from squid.core.accounts.models import Account
 from squid.core.actors import ActingContext, UserActor, WorkerActor
 from squid.core.builds.application import BuildInferenceInput
-from squid.core.builds.domain import BuildInput
+from squid.core.builds.application.inference import InferredSpec
+from squid.core.builds.domain import BuildSpec
 from squid.core.submissions.application.inference_runs import InferenceCandidate, InferenceStatus
 from squid.runtime import BotServices
 
@@ -68,12 +69,14 @@ def services(*, consent: bool = True) -> BotServices:
                 resume=AsyncMock(return_value=None),
                 infer=AsyncMock(
                     side_effect=lambda run_id, owner, *_args, **_kwargs: tuple(
-                        InferenceCandidate(uuid4(), run_id, owner, BuildInput()) for _ in range(2)
+                        InferenceCandidate(uuid4(), run_id, owner, BuildSpec(), ()) for _ in range(2)
                     )
                 ),
             ),
             builds=SimpleNamespace(list_ids_for_source_message=AsyncMock(return_value=[])),
-            build_inference=SimpleNamespace(infer=AsyncMock(return_value=[BuildInput(), BuildInput()])),
+            build_inference=SimpleNamespace(
+                infer=AsyncMock(return_value=[InferredSpec(BuildSpec(), ()), InferredSpec(BuildSpec(), ())])
+            ),
         ),
     )
 

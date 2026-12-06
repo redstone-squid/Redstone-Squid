@@ -1,13 +1,12 @@
 import pytest
-from pydantic import TypeAdapter, ValidationError
+from pydantic import ValidationError
 
 from squid.core.builds.application.edit_schema import BuildPatch
 from squid.core.builds.application.editing import BuildEditPatch
-from squid.core.builds.domain import BuildCategory, BuildInput, DoorDraftDetails
+from squid.core.builds.domain import BuildCategory, BuildSpec, DoorSpec
 from squid.core.builds.domain.expansion import DoorParameterization, ExpansionParameter
 from squid.core.builds.errors import InvalidBuildError
-from squid.core.builds.models import Door, OtherBuild
-from squid.core.submissions.infrastructure.inference_payloads import BuildDraftPayload
+from squid.core.builds.models import Build, Door, OtherBuild
 from tests.support.expansion import expansion_document
 
 
@@ -37,16 +36,13 @@ def test_invalid_structured_domain_is_rejected(values: dict[str, object]) -> Non
         ExpansionParameter.model_validate({"name": "n", **values})
 
 
-def test_inference_payload_and_finalized_build_keep_expansion() -> None:
+def test_stored_spec_and_built_door_keep_expansion() -> None:
     document = expansion_document()
-    draft = BuildInput(category=BuildCategory.DOOR, details=DoorDraftDetails(door_expansion=document))
-    adapter = TypeAdapter(BuildDraftPayload)
-    payload = adapter.validate_json(adapter.dump_json(BuildDraftPayload.from_draft(draft)))
-    build = payload.to_draft().finalize()
+    spec = BuildSpec(category=BuildCategory.DOOR, details=DoorSpec(parameterization=document))
+    build = Build.from_spec(BuildSpec.from_json(spec.to_json()))
     assert isinstance(build, Door)
     assert build.parameterization == document
     assert build.door_dimensions == (None, None, None)
-    assert adapter.validate_python({}).door_expansion is None
 
 
 def test_expansion_patch_supports_omission_replacement_and_clear() -> None:

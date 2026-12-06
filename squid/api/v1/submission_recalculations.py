@@ -24,11 +24,11 @@ from squid.api.pagination import (
     resolve_selector,
 )
 from squid.api.private_responses import private_response
+from squid.core.builds.domain import BuildSpec
 from squid.core.errors import JSONValue
 from squid.core.pagination import ChronologicalSort
 from squid.core.submissions.application.recalculation import RecalculationProposalService
 from squid.core.submissions.application.recalculation_values import (
-    RecalculationFacts,
     RecalculationProposal,
     RecalculationProposalFilters,
     RecalculationProposalSort,
@@ -42,7 +42,7 @@ class RecalculationProposalResponse(BaseModel):
     id: UUID
     run_id: UUID
     source_message_id: int
-    facts: RecalculationFacts
+    spec: BuildSpec
     build_id: int | None
     expected_revision: int | None
     before: dict[str, JSONValue]
@@ -56,7 +56,7 @@ class RecalculationProposalResponse(BaseModel):
             id=proposal.id,
             run_id=proposal.run_id,
             source_message_id=proposal.source_message_id,
-            facts=proposal.facts,
+            spec=proposal.spec,
             build_id=proposal.build_id,
             expected_revision=proposal.expected_revision,
             before=proposal.before,

@@ -42,7 +42,7 @@ class SubmissionRecalculationProposal(Base, kw_only=True):
     owner_account_id: Mapped[int] = mapped_column(Integer, ForeignKey("accounts.id", ondelete="RESTRICT"))
     requested_by_account_id: Mapped[int] = mapped_column(Integer, ForeignKey("accounts.id", ondelete="RESTRICT"))
     source_message_id: Mapped[int] = mapped_column(BigInteger)
-    facts: Mapped[dict[str, JSONValue]] = mapped_column(JSONB)
+    spec: Mapped[dict[str, JSONValue]] = mapped_column(JSONB)
     expires_at: Mapped[Instant] = mapped_column(InstantUTC())
     build_id: Mapped[int | None] = mapped_column(Integer, ForeignKey("builds.id", ondelete="RESTRICT"), default=None)
     expected_revision: Mapped[int | None] = mapped_column(Integer, default=None)

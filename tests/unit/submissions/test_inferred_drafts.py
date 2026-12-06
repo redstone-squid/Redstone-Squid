@@ -1,4 +1,4 @@
-"""Retained candidate conversion preserves identity, missing facts, and user corrections."""
+"""Retained candidate conversion preserves identity, missing values, and user corrections."""
 
 from dataclasses import replace
 from typing import Any, cast
@@ -8,7 +8,7 @@ import pytest
 from whenever import Instant
 
 from squid.core.actors import ActingContext, UserActor
-from squid.core.builds.domain import BuildCategory, BuildInput, DoorDraftDetails
+from squid.core.builds.domain import BuildCategory, BuildSpec, DoorSpec
 from squid.core.errors import ValidationError
 from squid.core.messages.domain import MessageSnapshot
 from squid.core.submissions.application.drafts import StoredDraft, SubmissionDraftService
@@ -68,7 +68,8 @@ async def test_materialization_reuses_identity_without_overwriting_corrections()
         uuid4(),
         uuid4(),
         7,
-        BuildInput(category=BuildCategory.DOOR, details=DoorDraftDetails(door_width=3), source_messages=(source,)),
+        BuildSpec(category=BuildCategory.DOOR, details=DoorSpec(door_dimensions=(3, None, None))),
+        (source,),
     )
     first = await materialize_candidate(
         candidate,
@@ -94,7 +95,7 @@ async def test_materialization_reuses_identity_without_overwriting_corrections()
 
 async def test_unknown_category_requires_explicit_selection() -> None:
     drafts = Drafts()
-    candidate = InferenceCandidate(uuid4(), uuid4(), 7, BuildInput())
+    candidate = InferenceCandidate(uuid4(), uuid4(), 7, BuildSpec(), ())
     with pytest.raises(ValidationError):
         await materialize_candidate(
             candidate,
@@ -111,13 +112,13 @@ async def test_unknown_category_requires_explicit_selection() -> None:
         category=BuildCategory.EXTENDER,
     )
     assert result.snapshot.category == "extender"
-    assert candidate.facts.category is None
+    assert candidate.spec.category is None
 
 
 async def test_expansion_survives_materialization_outside_the_form_answers() -> None:
     document = expansion_document()
     candidate = InferenceCandidate(
-        uuid4(), uuid4(), 7, BuildInput(category=BuildCategory.DOOR, details=DoorDraftDetails(door_expansion=document))
+        uuid4(), uuid4(), 7, BuildSpec(category=BuildCategory.DOOR, details=DoorSpec(parameterization=document)), ()
     )
     stored = await materialize_candidate(
         candidate,

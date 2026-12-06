@@ -27,7 +27,7 @@ from squid.core.builds.errors import (
     BuildRevisionMismatchError,
     InvalidBuildError,
 )
-from squid.core.builds.models import Build, Door, Extender, OtherBuild, Utility
+from squid.core.builds.models import Build, Door, Extender, OtherBuild
 from squid.core.errors import AuthorizationError, InvalidStateError
 from squid.core.messages.domain import MessageRef
 from squid.core.permissions.application import PermissionService
@@ -495,22 +495,6 @@ async def test_status_changes_and_cleanup_use_lock_manager(existing_build: Door)
     assert len(locks.acquisitions) == 2
     assert locks.releases == [42, 42]
     assert locks.cleanups == [cutoff]
-
-
-async def test_classify_restrictions_replaces_existing_values_without_persisting() -> None:
-    repository = FakeBuildRepository()
-    service = build_service(repository)
-    build = Utility(component_restrictions=["Old"], miscellaneous_restrictions=["Old"])
-
-    result = await service.classify_restrictions(
-        build, ["seamless", "unknown"], context=ActingContext.direct(AnonymousActor())
-    )
-
-    assert result is build
-    assert build.wiring_placement_restrictions == ["Seamless"]
-    assert build.component_restrictions == []
-    assert build.miscellaneous_restrictions == []
-    assert repository.saved == []
 
 
 async def test_prepare_for_account_does_not_require_a_discord_identity() -> None:

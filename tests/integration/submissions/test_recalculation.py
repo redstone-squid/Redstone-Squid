@@ -14,7 +14,7 @@ from squid.core.accounts.models import Account
 from squid.core.actors import ActingContext, UserActor
 from squid.core.builds.application import BuildService
 from squid.core.builds.application.ports import BuildUnitOfWork
-from squid.core.builds.domain import BuildCategory
+from squid.core.builds.domain import BuildCategory, BuildSpec
 from squid.core.builds.errors import BuildRevisionMismatchError
 from squid.core.builds.models import Build
 from squid.core.errors import AuthorizationError, ConflictError
@@ -24,7 +24,6 @@ from squid.core.permissions.models import PermissionGrant
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.submissions.application.recalculation import RecalculationProposalService
 from squid.core.submissions.application.recalculation_values import (
-    RecalculationFacts,
     RecalculationProposal,
     RecalculationProposalFilters,
     RecalculationProposalSort,
@@ -68,8 +67,7 @@ async def prepared_proposal(
         commit=True,
     )
     before = recalculation_values(build)
-    facts = RecalculationFacts(category=BuildCategory.DOOR, width=9)
-    facts.patch(build).apply(build)
+    spec = BuildSpec(dimensions=(9, None, None)).with_category(BuildCategory.DOOR)
     now = Instant.now()
     proposal = RecalculationProposal(
         uuid4(),
@@ -77,14 +75,16 @@ async def prepared_proposal(
         owner,
         owner,
         123,
-        facts,
+        spec,
         build.id,
         build.revision,
         before,
-        recalculation_values(build),
+        {},
         now,
         now.add(days=7, days_assumed_24h_ok=True),
     )
+    proposal.patch(build).apply(build)
+    proposal = replace(proposal, after=recalculation_values(build))
     policy = EditPolicy()
     repository = partial(SqlAlchemyUnitOfWork, sessions)
     await transact(repository, lambda uow: uow.recalculation_proposals.create(proposal), commit=True)

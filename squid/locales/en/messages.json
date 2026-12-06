@@ -7451,12 +7451,12 @@
     ]
   },
   "builds-build-instantiated-directly": {
-    "fingerprint": "93c2418d925c3ef901a0abd637a2f06447cd2855c8387b2586473baf89e95faf",
+    "fingerprint": "67da529fd194482edc25d8506eb231f50281293a61e0dbe143fc889dc10db599",
     "attributes": [],
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/builds/models.py:253"
+      "squid/core/builds/models.py:254"
     ]
   },
   "builds-check-id-action": {

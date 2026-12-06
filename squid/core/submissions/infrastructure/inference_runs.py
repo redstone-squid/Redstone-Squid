@@ -9,8 +9,7 @@ from sqlalchemy import delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from whenever import Instant
 
-from squid.core.builds.application.inference import BuildInferenceInput
-from squid.core.builds.domain import BuildInput
+from squid.core.builds.application.inference import BuildInferenceInput, InferredSpec
 from squid.core.builds.models import Build
 from squid.core.errors import AuthorizationError, ConflictError, JSONValue
 from squid.core.persistence.advisory_locks import AdvisoryLockNamespace, lock_key
@@ -24,11 +23,10 @@ from squid.core.submissions.application.inference_runs import (
 )
 from squid.core.submissions.domain.source_files import SubmissionSourceFile
 from squid.core.submissions.errors import DraftCapacityExceededError
-from squid.core.submissions.infrastructure.inference_payloads import BuildDraftPayload
 from squid.core.submissions.models.entities import SubmissionDraft
 from squid.core.submissions.models.inference import SubmissionInferenceRun
 
-_DRAFT = TypeAdapter(BuildDraftPayload)
+_CANDIDATE = TypeAdapter(InferredSpec)
 _SOURCE_FILES = TypeAdapter(tuple[SubmissionSourceFile, ...])
 
 
@@ -107,13 +105,13 @@ class PostgresInferenceRunRepository(InferenceRunRepository):
 
     @override
     async def complete(
-        self, run_id: UUID, token: UUID, drafts: tuple[BuildInput, ...]
+        self, run_id: UUID, token: UUID, inferred: tuple[InferredSpec, ...]
     ) -> tuple[InferenceCandidate, ...]:
         session = self._session()
         row = await self._claim(session, run_id, token)
         if row is None:
             raise inference_busy()
-        row.candidates = [_DRAFT.dump_python(BuildDraftPayload.from_draft(draft), mode="json") for draft in drafts]
+        row.candidates = [_CANDIDATE.dump_python(candidate, mode="json") for candidate in inferred]
         row.state = "completed"
         row.claim_token = None
         row.claim_expires_at = None
@@ -179,7 +177,7 @@ class PostgresInferenceRunRepository(InferenceRunRepository):
             else drafts[candidate.id].status.value.replace("_", " ")
             if candidate.id in drafts
             else "needs category"
-            if candidate.facts.category is None
+            if candidate.spec.category is None
             else "awaiting draft admission"
             for candidate in _candidates(row)
         )
@@ -235,11 +233,11 @@ class PostgresInferenceRunRepository(InferenceRunRepository):
 
 
 def _candidates(row: SubmissionInferenceRun) -> tuple[InferenceCandidate, ...]:
-    drafts = tuple(_DRAFT.validate_python(facts).to_draft() for facts in row.candidates)
+    inferred = tuple(_CANDIDATE.validate_python(value) for value in row.candidates)
     files = _SOURCE_FILES.validate_python(row.inputs.get("source_files", []))
     message_owners: dict[int, set[int]] = {}
-    for index, draft in enumerate(drafts):
-        for message in draft.source_messages:
+    for index, candidate in enumerate(inferred):
+        for message in candidate.source_messages:
             message_owners.setdefault(message.id, set()).add(index)
     # Legacy files and messages without a candidate remain shared evidence for review.
     return tuple(
@@ -247,7 +245,8 @@ def _candidates(row: SubmissionInferenceRun) -> tuple[InferenceCandidate, ...]:
             candidate_id(row.id, index),
             row.id,
             row.owner_account_id,
-            draft,
+            candidate.spec,
+            candidate.source_messages,
             tuple(
                 source
                 for source in files
@@ -256,5 +255,5 @@ def _candidates(row: SubmissionInferenceRun) -> tuple[InferenceCandidate, ...]:
                 or index in owners
             ),
         )
-        for index, draft in enumerate(drafts)
+        for index, candidate in enumerate(inferred)
     )

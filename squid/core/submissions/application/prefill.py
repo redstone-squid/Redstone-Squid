@@ -1,22 +1,16 @@
 """Convert collected build details into answers for a submission form.
 
-Inference produces a BuildInput with build field names and human-readable tag
-names. Prefill maps these to the form's field IDs and stable option keys before
-a retained submission draft is created. Unrecognized or invalid values are
-reported for review, while the original BuildInput remains available to callers.
+Inference and the submit command produce a BuildSpec with build field names and
+human-readable tag names. Prefill maps these to the form's field IDs and stable option
+keys before a submission draft is created. Unrecognized or invalid values are reported
+for review, while the original spec remains available to callers.
 """
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 from squid.core.actors import ActingContext
-from squid.core.builds.domain import (
-    RESTRICTION_FIELDS,
-    BuildInput,
-    DoorDraftDetails,
-    ExtenderDraftDetails,
-    UnresolvedTags,
-)
+from squid.core.builds.domain import BuildSpec, UnresolvedTags, creator_names
 from squid.core.errors import JSONValue
 from squid.core.submissions.application.forms import COMPATIBILITY_ATTESTATION_REVISION, SubmissionFormService
 from squid.core.submissions.domain import ChoiceOption, FormManifest, SubmissionOrigin, match_choice
@@ -34,7 +28,7 @@ class SubmissionPrefill:
 
 
 async def prefill_submission(
-    source: BuildInput,
+    source: BuildSpec,
     forms: SubmissionFormService,
     *,
     origin: SubmissionOrigin,
@@ -54,7 +48,7 @@ async def prefill_submission(
 
 
 def project_submission(
-    source: BuildInput,
+    source: BuildSpec,
     manifest: FormManifest,
     options: Mapping[str, Sequence[ChoiceOption]],
     *,
@@ -73,11 +67,11 @@ def project_submission(
         **(
             {"credits": [credit.to_json(include_id=False) for credit in source.credits]}
             if manifest.revision >= 5
-            else {"creators": list(source.creators_ign)}
+            else {"creators": creator_names(source.credits)}
         ),
-        "capture_width": source.width,
-        "capture_height": source.height,
-        "capture_depth": source.depth,
+        "capture_width": source.dimensions[0],
+        "capture_height": source.dimensions[1],
+        "capture_depth": source.dimensions[2],
         "version_compatibility": source.version_spec
         if manifest.revision < COMPATIBILITY_ATTESTATION_REVISION
         else None,
@@ -90,33 +84,30 @@ def project_submission(
                 for field_id, media_type in LINK_FIELDS.items()
             }
         )
-    if category == "door":
-        assert isinstance(source.details, DoorDraftDetails)
+    if (door := source.door) is not None:
+        opening_width, opening_height, opening_depth = door.door_dimensions
         values.update(
             {
-                "opening_width": source.details.door_width,
-                "opening_height": source.details.door_height,
-                "opening_depth": source.details.door_depth,
-                "door_orientation": source.details.door_orientation.lower()
-                if source.details.door_orientation
-                else None,
-                "opening_time": source.details.normal_opening_time,
-                "closing_time": source.details.normal_closing_time,
-                "visible_opening_time": source.details.visible_opening_time,
-                "visible_closing_time": source.details.visible_closing_time,
+                "opening_width": opening_width,
+                "opening_height": opening_height,
+                "opening_depth": opening_depth,
+                "door_orientation": door.orientation.lower() if door.orientation else None,
+                "opening_time": door.normal_opening_time,
+                "closing_time": door.normal_closing_time,
+                "visible_opening_time": door.visible_opening_time,
+                "visible_closing_time": door.visible_closing_time,
             }
         )
-    elif category == "extender":
-        assert isinstance(source.details, ExtenderDraftDetails)
+    elif (extender := source.extender) is not None:
         orientation = {"Horizontal": "horizontal", "Upward": "vertical_up", "Downward": "vertical_down"}.get(
-            source.details.extender_orientation or ""
+            extender.orientation or ""
         )
         values.update(
             {
                 "movement_orientation": orientation,
-                "extension_length": source.details.extension_length,
-                "extension_time": source.details.extension_time,
-                "retraction_time": source.details.retraction_time,
+                "extension_length": extender.extension_length,
+                "extension_time": extender.extension_time,
+                "retraction_time": extender.retraction_time,
             }
         )
     answers.update({key: value for key, value in values.items() if value is not None and value != []})
@@ -128,10 +119,10 @@ def project_submission(
         answers["source_version"] = exact_version
     # Names the resolver could not match still go through the catalog match below, so they become
     # proposals and reach the finalized build as unresolved names instead of disappearing.
-    unresolved_tags = UnresolvedTags.read(source.extra_info)
+    unresolved_tags = source.unresolved
     restrictions = UnresolvedTags().add(
         restrictions=[
-            *((field, name) for field in RESTRICTION_FIELDS for name in getattr(source, field)),
+            *((field, name) for field, names in source.restrictions.items() for name in names),
             *unresolved_tags.restrictions,
         ]
     )

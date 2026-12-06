@@ -2,15 +2,20 @@
 
 from collections.abc import Mapping, Sequence
 from contextlib import suppress
-from typing import Any, Protocol, cast
+from dataclasses import dataclass, replace
+from typing import Protocol, Self, cast
 from uuid import UUID
 
 from squid.core.actors import ActingContext, application_operation
 from squid.core.builds.domain import (
     BuildCategory,
+    BuildSpec,
     BuildStatus,
     DoorOrientationLiteral,
-    Info,
+    DoorSpec,
+    ExtenderSpec,
+    MediaLink,
+    RestrictionField,
     ShowcaseTag,
     UnresolvedTags,
     read_showcase_tags,
@@ -19,7 +24,7 @@ from squid.core.builds.domain.compatibility import BuildEditions, CompatibilityC
 from squid.core.builds.domain.credits import name_credits, read_credits
 from squid.core.builds.domain.tags import RESTRICTION_FIELD_BY_TYPE
 from squid.core.builds.errors import InvalidBuildError
-from squid.core.builds.models import BUILD_CLASS_BY_CATEGORY, Build, BuildLink, Door, Extender
+from squid.core.builds.models import Build
 from squid.core.errors import InvalidStateError, JSONValue, ValidationError
 from squid.core.submissions.application.forms import COMPATIBILITY_ATTESTATION_REVISION
 from squid.core.submissions.domain.finalization import (
@@ -223,98 +228,116 @@ class SubmissionBuildPreparation:
         return selected, showcase
 
 
-def _tag_values(
-    restriction_keys: Sequence[str],
-    pattern_keys: Sequence[str],
-    definitions: Mapping[str, TagDefinition],
-    showcase: list[TagAssignment],
-) -> dict[str, Any]:
-    """Build keyword arguments for the build's tags and its editable restriction and pattern names.
+@dataclass(frozen=True, slots=True)
+class _ResolvedTags:
+    """Restriction and pattern names behind approved option keys, and their assignments.
 
     Keys without an approved definition of the right kind are skipped. Saving resolves the names
     again; the assignments let an unsaved build show the same title.
     """
-    values: dict[str, Any] = {field_name: [] for field_name in RESTRICTION_FIELD_BY_TYPE.values()}
-    values["patterns"] = []
-    assignments = list(showcase)
-    for key in restriction_keys:
-        definition = definitions.get(key)
-        if definition is not None and definition.restriction_type in RESTRICTION_FIELD_BY_TYPE:
-            values[RESTRICTION_FIELD_BY_TYPE[definition.restriction_type]].append(definition.display_name)
-            assignments.append(TagAssignment(definition))
-    for key in pattern_keys:
-        definition = definitions.get(key)
-        if definition is not None and definition.semantic_kind is TagSemanticKind.PATTERN:
-            values["patterns"].append(definition.display_name)
-            assignments.append(TagAssignment(definition))
-    values["tags"] = assignments
-    return values
+
+    restrictions: dict[RestrictionField, tuple[str, ...]]
+    patterns: tuple[str, ...]
+    assignments: tuple[TagAssignment, ...]
+
+    @classmethod
+    def resolve(
+        cls,
+        restriction_keys: Sequence[str],
+        pattern_keys: Sequence[str],
+        definitions: Mapping[str, TagDefinition],
+        showcase: Sequence[TagAssignment],
+    ) -> Self:
+        restrictions: dict[RestrictionField, list[str]] = {name: [] for name in RESTRICTION_FIELD_BY_TYPE.values()}
+        patterns: list[str] = []
+        assignments = list(showcase)
+        for key in restriction_keys:
+            definition = definitions.get(key)
+            if definition is not None and definition.restriction_type in RESTRICTION_FIELD_BY_TYPE:
+                restrictions[RESTRICTION_FIELD_BY_TYPE[definition.restriction_type]].append(definition.display_name)
+                assignments.append(TagAssignment(definition))
+        for key in pattern_keys:
+            definition = definitions.get(key)
+            if definition is not None and definition.semantic_kind is TagSemanticKind.PATTERN:
+                patterns.append(definition.display_name)
+                assignments.append(TagAssignment(definition))
+        return cls({name: tuple(values) for name, values in restrictions.items()}, tuple(patterns), tuple(assignments))
+
+    def apply(self, spec: BuildSpec) -> BuildSpec:
+        """`spec` with these restriction and pattern names."""
+        return replace(
+            spec,
+            patterns=self.patterns,
+            wiring_placement_restrictions=self.restrictions["wiring_placement_restrictions"],
+            animated_restrictions=self.restrictions["animated_restrictions"],
+            component_restrictions=self.restrictions["component_restrictions"],
+            miscellaneous_restrictions=self.restrictions["miscellaneous_restrictions"],
+        )
 
 
 def _to_build(
     submission: NormalizedSubmission, definitions: Mapping[str, TagDefinition], showcase: list[TagAssignment]
 ) -> Build:
-    tag_values = _tag_values(submission.tags.restriction_keys, submission.details.pattern_keys, definitions, showcase)
-    pattern_names: list[str] = tag_values["patterns"]
-    pattern_proposals = submission.details.pattern_proposals
-
-    extra_info: dict[str, JSONValue] = {
-        "source_submission": _source_submission(submission),
-    }
-    UnresolvedTags().add(
-        restrictions=[
-            *submission.tags.restriction_proposal_fields,
-            *(("miscellaneous_restrictions", name) for name in submission.tags.restriction_proposals),
-        ],
-        patterns=pattern_proposals,
-    ).write(cast(Info, extra_info))
-
-    common: dict[str, Any] = {
-        "versions": [submission.source_version] if submission.source_version is not None else [],
-        "version_spec": submission.version_compatibility,
-        "width": submission.capture_dimensions.width,
-        "height": submission.capture_dimensions.height,
-        "depth": submission.capture_dimensions.depth,
-        **tag_values,
-        "extra_info": cast(Info, extra_info),
-        "credits": list(submission.credits),
-        "links": [BuildLink(url=link.url, media_type=link.media_type) for link in submission.links],
-        "completion_time": submission.completion,
-        "description": submission.description,
-        "sponsor": submission.sponsor,
-    }
-    if isinstance(submission.details, DoorSubmissionDetails):
-        opening = submission.details.opening
-        return Door(
-            **common,
-            parameterization=submission.details.expansion,
-            door_width=opening.width,
-            door_height=opening.height,
-            door_depth=opening.depth,
-            orientation=(
-                cast(DoorOrientationLiteral, submission.details.orientation.value.title())
-                if submission.details.orientation is not None
-                else None
+    tags = _ResolvedTags.resolve(
+        submission.tags.restriction_keys, submission.details.pattern_keys, definitions, showcase
+    )
+    spec = BuildSpec(
+        display_name=submission.display_name,
+        description=submission.description,
+        dimensions=(
+            submission.capture_dimensions.width,
+            submission.capture_dimensions.height,
+            submission.capture_dimensions.depth,
+        ),
+        version_spec=submission.version_compatibility,
+        versions=(submission.source_version,) if submission.source_version is not None else (),
+        unresolved=UnresolvedTags().add(
+            restrictions=[
+                *submission.tags.restriction_proposal_fields,
+                *(("miscellaneous_restrictions", name) for name in submission.tags.restriction_proposals),
+            ],
+            patterns=submission.details.pattern_proposals,
+        ),
+        credits=submission.credits,
+        links=tuple(MediaLink(link.url, link.media_type) for link in submission.links),
+        completion_time=submission.completion,
+    )
+    spec = tags.apply(spec.with_category(_CATEGORY_MAP[submission.category]))
+    details = submission.details
+    if isinstance(details, DoorSubmissionDetails) and spec.door is not None:
+        spec = replace(
+            spec,
+            details=DoorSpec(
+                orientation=(
+                    cast(DoorOrientationLiteral, details.orientation.value.title())
+                    if details.orientation is not None
+                    else None
+                ),
+                parameterization=details.expansion,
+                door_dimensions=(details.opening.width, details.opening.height, details.opening.depth),
+                normal_opening_time=details.timing.opening,
+                visible_opening_time=details.timing.visible_opening,
+                normal_closing_time=details.timing.closing,
+                visible_closing_time=details.timing.visible_closing,
             ),
-            normal_opening_time=submission.details.timing.opening,
-            visible_opening_time=submission.details.timing.visible_opening,
-            normal_closing_time=submission.details.timing.closing,
-            visible_closing_time=submission.details.timing.visible_closing,
         )
-    if isinstance(submission.details, ExtenderSubmissionDetails):
-        return Extender(
-            **common,
-            orientation=(
-                _EXTENDER_ORIENTATION[submission.details.orientation]
-                if submission.details.orientation is not None
-                else None
+    elif isinstance(details, ExtenderSubmissionDetails) and spec.extender is not None:
+        spec = replace(
+            spec,
+            details=ExtenderSpec(
+                orientation=_EXTENDER_ORIENTATION[details.orientation] if details.orientation is not None else None,
+                extension_length=details.extension_length,
+                extender_type=tags.patterns[0] if tags.patterns else None,
+                extension_time=details.timing.extension,
+                retraction_time=details.timing.retraction,
             ),
-            extension_length=submission.details.extension_length,
-            extender_type=pattern_names[0] if pattern_names else None,
-            extension_time=submission.details.timing.extension,
-            retraction_time=submission.details.timing.retraction,
         )
-    return BUILD_CLASS_BY_CATEGORY[_CATEGORY_MAP[submission.category]](**common)
+    return Build.from_spec(
+        spec,
+        sponsor=submission.sponsor,
+        tags=tags.assignments,
+        extra_info={"source_submission": _source_submission(submission)},
+    )
 
 
 def _target_rejected() -> BuildSubmissionRejected:
@@ -428,68 +451,65 @@ def preview_build(
         value = answers.get(field_id)
         return [item for item in value if isinstance(item, str)] if isinstance(value, list) else []
 
-    tag_values = _tag_values(
+    tags = _ResolvedTags.resolve(
         keys("restrictions"),
         keys("patterns"),
         definitions,
         _preview_showcase(answers.get("showcase_tags"), definitions),
     )
-    pattern_names: list[str] = tag_values["patterns"]
-    extra_info: dict[str, JSONValue] = {}
-    UnresolvedTags().add(
-        restrictions=[("miscellaneous_restrictions", name) for name in keys("restriction_proposals")],
-        patterns=keys("pattern_proposals"),
-    ).write(cast(Info, extra_info))
     source_version = text("source_version")
-    common: dict[str, Any] = {
-        "versions": [source_version] if source_version is not None else [],
-        "version_spec": text("version_compatibility"),
-        "width": integer("capture_width"),
-        "height": integer("capture_height"),
-        "depth": integer("capture_depth"),
-        **tag_values,
-        "extra_info": cast(Info, extra_info),
-        "credits": read_credits(answers.get("credits", [])) or name_credits(keys("creators"), legacy=True),
-        "links": list(
+    spec = BuildSpec(
+        display_name=text("display_name"),
+        description=text("description"),
+        dimensions=(integer("capture_width"), integer("capture_height"), integer("capture_depth")),
+        version_spec=text("version_compatibility"),
+        versions=(source_version,) if source_version is not None else (),
+        unresolved=UnresolvedTags().add(
+            restrictions=[("miscellaneous_restrictions", name) for name in keys("restriction_proposals")],
+            patterns=keys("pattern_proposals"),
+        ),
+        credits=tuple(read_credits(answers.get("credits", [])) or name_credits(keys("creators"), legacy=True)),
+        links=tuple(
             {
-                url: BuildLink(url=url, media_type=media_type)
+                url: MediaLink(url, media_type)
                 for field_id, media_type in LINK_FIELDS.items()
                 for url in keys(field_id)
             }.values()
         ),
-        "completion_time": text("completion"),
-        "description": text("description"),
-    }
-    build: Build
-    if category == SubmissionCategory.DOOR:
-        build = Door(
-            **common,
-            door_width=integer("opening_width"),
-            door_height=integer("opening_height"),
-            door_depth=integer("opening_depth"),
-            orientation=(
-                cast(DoorOrientationLiteral, value.title()) if (value := text("door_orientation")) is not None else None
+        completion_time=text("completion"),
+    )
+    spec = tags.apply(spec.with_category(_CATEGORY_MAP[SubmissionCategory(category)]))
+    if spec.door is not None:
+        spec = replace(
+            spec,
+            details=DoorSpec(
+                orientation=(
+                    cast(DoorOrientationLiteral, value.title())
+                    if (value := text("door_orientation")) is not None
+                    else None
+                ),
+                door_dimensions=(integer("opening_width"), integer("opening_height"), integer("opening_depth")),
+                normal_opening_time=integer("opening_time"),
+                visible_opening_time=integer("visible_opening_time"),
+                normal_closing_time=integer("closing_time"),
+                visible_closing_time=integer("visible_closing_time"),
             ),
-            normal_opening_time=integer("opening_time"),
-            visible_opening_time=integer("visible_opening_time"),
-            normal_closing_time=integer("closing_time"),
-            visible_closing_time=integer("visible_closing_time"),
         )
-    elif category == SubmissionCategory.EXTENDER:
+    elif spec.extender is not None:
         orientation = text("movement_orientation")
-        build = Extender(
-            **common,
-            orientation=_EXTENDER_ORIENTATION.get(ExtenderOrientation(orientation))
-            if orientation is not None
-            else None,
-            extension_length=integer("extension_length"),
-            extender_type=pattern_names[0] if pattern_names else None,
-            extension_time=integer("extension_time"),
-            retraction_time=integer("retraction_time"),
+        spec = replace(
+            spec,
+            details=ExtenderSpec(
+                orientation=_EXTENDER_ORIENTATION.get(ExtenderOrientation(orientation))
+                if orientation is not None
+                else None,
+                extension_length=integer("extension_length"),
+                extender_type=tags.patterns[0] if tags.patterns else None,
+                extension_time=integer("extension_time"),
+                retraction_time=integer("retraction_time"),
+            ),
         )
-    else:
-        build = BUILD_CLASS_BY_CATEGORY[_CATEGORY_MAP[SubmissionCategory(category)]](**common)
-    build.display_name = text("display_name")
+    build = Build.from_spec(spec, tags=tags.assignments)
     build.ai_generated = ai_generated
     build.submission_status = BuildStatus.PENDING
     return build

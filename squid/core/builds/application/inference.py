@@ -16,17 +16,15 @@ from squid.core.actors import ActingContext, application_operation
 from squid.core.builds.application.inference_expansion import InferredDoorExpansion
 from squid.core.builds.domain import (
     BuildCategory,
-    BuildInput,
-    DoorDraftDetails,
+    BuildSpec,
     DoorOrientationLiteral,
-    ExtenderDraftDetails,
+    MediaLink,
     RestrictionField,
     RestrictionTypeLiteral,
     UnresolvedTags,
     parse_time_string,
 )
 from squid.core.builds.domain.credits import Credit, CreditAttribution, CreditKind, CreditRole
-from squid.core.builds.models import BuildLink
 from squid.core.concurrency import run_all_awaitables
 from squid.core.errors import ValidationError
 from squid.core.messages.domain import MessageSnapshot
@@ -325,6 +323,19 @@ class BuildInferenceInput:
         return cls((message,), (), tuple(images), channel_id, server_id)
 
 
+@dataclass(frozen=True, slots=True)
+class InferredSpec:
+    """A build spec inferred from Discord messages, with the messages it came from.
+
+    `review_notes` is the model's commentary for reviewers, kept apart from the author's
+    description.
+    """
+
+    spec: BuildSpec
+    source_messages: tuple[MessageSnapshot, ...]
+    review_notes: tuple[str, ...] = ()
+
+
 class StructuredGenerator(Protocol):
     """Generate and validate a structured model response."""
 
@@ -387,8 +398,8 @@ class BuildInferenceService:
         model: str,
         reasoning_effort: str | None = None,
         context: ActingContext,
-    ) -> list[BuildInput]:
-        """Infer drafts from the primary messages and their supporting context.
+    ) -> list[InferredSpec]:
+        """Infer build specs from the primary messages and their supporting context.
 
         Discard inferred builds that reference no primary message. Keep recognized
         source messages in submission order, and preserve unknown tag names
@@ -409,7 +420,7 @@ class BuildInferenceService:
 
         primary_by_id = {message.message_id: message for message in source.primary}
         source_uses = Counter(message_id for value in result.builds for message_id in set(value.source_message_ids))
-        builds: list[BuildInput] = []
+        builds: list[InferredSpec] = []
         for inferred in result.builds:
             resolved = [
                 primary_by_id[message_id] for message_id in inferred.source_message_ids if message_id in primary_by_id
@@ -423,30 +434,27 @@ class BuildInferenceService:
             resolved.sort(key=lambda message: source.primary.index(message))
             # Keep each selected message separately so reviewers can trace the
             # inferred build to its text and follow-up attachments.
-            build = BuildInput(
-                source_messages=tuple(
-                    MessageSnapshot(
-                        id=message.message_id,
-                        guild_id=source.server_id,
-                        channel_id=source.channel_id,
-                        author_id=message.author_id,
-                        content=message.content,
-                        created_at=Instant.parse_iso(message.timestamp) if message.timestamp else None,
-                    )
-                    for message in resolved
-                ),
-                ai_generated=True,
+            source_messages = tuple(
+                MessageSnapshot(
+                    id=message.message_id,
+                    guild_id=source.server_id,
+                    channel_id=source.channel_id,
+                    author_id=message.author_id,
+                    content=message.content,
+                    created_at=Instant.parse_iso(message.timestamp) if message.timestamp else None,
+                )
+                for message in resolved
             )
-            await self._apply_tags(build, inferred)
-            await self._apply_fields(
-                build,
+            spec, review_notes = await self._apply_fields(
+                await self._resolve_tags(inferred),
                 inferred,
+                source_messages,
                 exclusive_source_ids=frozenset(
-                    message.id for message in build.source_messages if source_uses[message.id] == 1
+                    message.id for message in source_messages if source_uses[message.id] == 1
                 ),
             )
-            build.credits = self._credits(inferred, resolved)
-            builds.append(build)
+            spec = replace(spec, credits=tuple(self._credits(inferred, resolved)))
+            builds.append(InferredSpec(spec, source_messages, review_notes))
         return builds
 
     @staticmethod
@@ -551,14 +559,15 @@ class BuildInferenceService:
         context = "\n".join(render(message) for message in source.context)
         return f"<messages>\n <primary>\n{primary}\n </primary>\n <context>\n{context}\n </context>\n</messages>"
 
-    async def _apply_tags(self, build: BuildInput, inferred: InferredBuild) -> None:
+    async def _resolve_tags(self, inferred: InferredBuild) -> BuildSpec:
+        """Return the recognized restriction and pattern names, keeping the others as unresolved."""
         validations: list[Awaitable[tuple[list[str], list[str]]]] = []
-        destinations: list[str] = []
-        restriction_fields: tuple[tuple[list[str], RestrictionTypeLiteral, str], ...] = (
-            (inferred.component_restrictions, "component", "component"),
-            (inferred.wiring_placement_restrictions, "wiring-placement", "wiring"),
-            (inferred.animated_restrictions, "animated", "animated"),
-            (inferred.miscellaneous_restrictions, "miscellaneous", "miscellaneous"),
+        destinations: list[RestrictionField | Literal["patterns"]] = []
+        restriction_fields: tuple[tuple[list[str], RestrictionTypeLiteral, RestrictionField], ...] = (
+            (inferred.component_restrictions, "component", "component_restrictions"),
+            (inferred.wiring_placement_restrictions, "wiring-placement", "wiring_placement_restrictions"),
+            (inferred.animated_restrictions, "animated", "animated_restrictions"),
+            (inferred.miscellaneous_restrictions, "miscellaneous", "miscellaneous_restrictions"),
         )
         for values, restriction_type, destination in restriction_fields:
             if values:
@@ -568,58 +577,51 @@ class BuildInferenceService:
                 )
 
         if inferred.door_type:
-            destinations.append("door_types")
+            destinations.append("patterns")
             validations.append(self._tags.validate_door_types(inferred.door_type, context=ActingContext.current()))
 
         # Finish or cancel all validation calls before leaving this inference step.
         results = await run_all_awaitables(validations)
         # Keep unrecognized names: an automatic pipeline may submit this draft unreviewed.
-        unresolved_restrictions: list[tuple[RestrictionField, str]] = []
-        unresolved_patterns: list[str] = []
+        recognized_names: dict[RestrictionField | Literal["patterns"], tuple[str, ...]] = {}
+        unresolved = UnresolvedTags()
         for destination, (recognized, unrecognized) in zip(destinations, results, strict=True):
-            if destination == "component":
-                build.component_restrictions = recognized
-                unresolved_restrictions.extend(("component_restrictions", name) for name in unrecognized)
-            elif destination == "wiring":
-                build.wiring_placement_restrictions = recognized
-                unresolved_restrictions.extend(("wiring_placement_restrictions", name) for name in unrecognized)
-            elif destination == "animated":
-                build.animated_restrictions = recognized
-                unresolved_restrictions.extend(("animated_restrictions", name) for name in unrecognized)
-            elif destination == "miscellaneous":
-                build.miscellaneous_restrictions = recognized
-                unresolved_restrictions.extend(("miscellaneous_restrictions", name) for name in unrecognized)
+            recognized_names[destination] = tuple(recognized)
+            if destination == "patterns":
+                unresolved = unresolved.add(patterns=unrecognized)
             else:
-                build.patterns = recognized
-                unresolved_patterns.extend(unrecognized)
-        UnresolvedTags.read(build.extra_info).add(
-            restrictions=unresolved_restrictions, patterns=unresolved_patterns
-        ).write(build.extra_info)
+                unresolved = unresolved.add(restrictions=((destination, name) for name in unrecognized))
+        return BuildSpec(
+            patterns=recognized_names.get("patterns", ()),
+            wiring_placement_restrictions=recognized_names.get("wiring_placement_restrictions", ()),
+            animated_restrictions=recognized_names.get("animated_restrictions", ()),
+            component_restrictions=recognized_names.get("component_restrictions", ()),
+            miscellaneous_restrictions=recognized_names.get("miscellaneous_restrictions", ()),
+            unresolved=unresolved,
+        )
 
     async def _apply_fields(
-        self, build: BuildInput, inferred: InferredBuild, *, exclusive_source_ids: frozenset[int] = frozenset()
-    ) -> None:
+        self,
+        spec: BuildSpec,
+        inferred: InferredBuild,
+        source_messages: tuple[MessageSnapshot, ...],
+        *,
+        exclusive_source_ids: frozenset[int] = frozenset(),
+    ) -> tuple[BuildSpec, tuple[str, ...]]:
+        """Add the inferred measurements, versions, links and notes to `spec`.
+
+        Returns the spec and the model's review notes, which stay out of the author's description.
+        """
         categories = {
             "Piston Door": BuildCategory.DOOR,
             "Entrance": BuildCategory.ENTRANCE,
             "Piston Extender": BuildCategory.EXTENDER,
             "Utility": BuildCategory.UTILITY,
         }
-        build.select_category(categories[inferred.build_category] if inferred.build_category is not None else None)
-        details = build.details
-        build.dimensions = (inferred.build_width, inferred.build_height, inferred.build_depth)
-        sources = {message.id: " ".join((message.content or "").split()) for message in build.source_messages}
-        if isinstance(details, DoorDraftDetails):
-            orientation = inferred.door_orientation
-            details.door_orientation = (
-                "Door" if orientation == "Normal" else cast(DoorOrientationLiteral | None, orientation)
-            )
-            details.door_dimensions = (inferred.door_width, inferred.door_height, inferred.door_depth)
-            if inferred.door_expansion is not None:
-                details.door_expansion = inferred.door_expansion.to_domain(sources)
-        elif isinstance(details, ExtenderDraftDetails):
-            details.extender_orientation = inferred.extender_orientation
-            details.extension_length = inferred.extension_length
+        spec = spec.with_category(categories[inferred.build_category] if inferred.build_category is not None else None)
+        sources = {message.id: " ".join((message.content or "").split()) for message in source_messages}
+        door_values: dict[str, int | None] = {}
+        extender_values: dict[str, int | None] = {}
         notes: list[str] = []
         for note in inferred.author_notes:
             excerpt = _source_excerpt(note.text, sources.get(note.source_message_id, ""))
@@ -641,28 +643,52 @@ class BuildInferenceService:
             if timing is None:
                 continue
             parsed = _inferred_ticks(timing.value)
-            target = ExtenderDraftDetails if attribute in {"extension_time", "retraction_time"} else DoorDraftDetails
-            if isinstance(details, target):
-                setattr(details, attribute, parsed)
+            extender_timing = attribute in {"extension_time", "retraction_time"}
+            (extender_values if extender_timing else door_values)[attribute] = parsed
             if parsed is not None:
                 represented_ticks[parsed] += 1
             approximate = timing.value is not None and re.match(r"\s*[~≈]", timing.value) is not None
-            timing_category = (
-                BuildCategory.EXTENDER if attribute in {"extension_time", "retraction_time"} else BuildCategory.DOOR
-            )
-            unrepresented = timing.value is not None and build.category is not timing_category
+            timing_category = BuildCategory.EXTENDER if extender_timing else BuildCategory.DOOR
+            unrepresented = timing.value is not None and spec.category is not timing_category
             if timing.qualifier or approximate or unrepresented or (timing.value is not None and parsed is None):
                 # Keep qualifications and unparseable measurements through form prefill,
                 # including durations without a timing field in the selected category.
-                # Prefill carries the description but not arbitrary extra_info metadata.
                 parts = [" ".join(part.split()) for part in (timing.value, timing.qualifier) if part]
                 if not any(
                     label.casefold() in note.casefold() and all(part in note for part in parts) for note in quoted_notes
                 ):
                     notes.append(f"{label}: {'; '.join(parts)}")
+        if (door := spec.door) is not None:
+            orientation = inferred.door_orientation
+            spec = replace(
+                spec,
+                details=replace(
+                    door,
+                    orientation="Door" if orientation == "Normal" else cast(DoorOrientationLiteral | None, orientation),
+                    door_dimensions=(inferred.door_width, inferred.door_height, inferred.door_depth),
+                    parameterization=(
+                        inferred.door_expansion.to_domain(sources) if inferred.door_expansion is not None else None
+                    ),
+                    normal_opening_time=door_values.get("normal_opening_time"),
+                    normal_closing_time=door_values.get("normal_closing_time"),
+                    visible_opening_time=door_values.get("visible_opening_time"),
+                    visible_closing_time=door_values.get("visible_closing_time"),
+                ),
+            )
+        elif (extender := spec.extender) is not None:
+            spec = replace(
+                spec,
+                details=replace(
+                    extender,
+                    orientation=inferred.extender_orientation,
+                    extension_length=inferred.extension_length,
+                    extension_time=extender_values.get("extension_time"),
+                    retraction_time=extender_values.get("retraction_time"),
+                ),
+            )
         # Keep source statuses and unlabelled timing pairs when the model omits them.
         # Shared source messages cannot safely attribute these facts to a variant.
-        for message in build.source_messages:
+        for message in source_messages:
             if message.id not in exclusive_source_ids:
                 continue
             content = message.content or ""
@@ -682,26 +708,24 @@ class BuildInferenceService:
                     excerpt = " ".join(pair[0].split())
                     if not any(excerpt in note for note in notes):
                         notes.append(excerpt)
-        build.version_spec = (inferred.version_spec or "").strip() or None
+        version_spec = (inferred.version_spec or "").strip() or None
         if inferred.edition is not None:
-            if build.version_spec is None:
-                build.version_spec = inferred.edition
-            elif not build.version_spec.startswith(("Java", "Bedrock")):
-                build.version_spec = f"{inferred.edition} {build.version_spec}"
-        if build.version_spec is not None:
+            if version_spec is None:
+                version_spec = inferred.edition
+            elif not version_spec.startswith(("Java", "Bedrock")):
+                version_spec = f"{inferred.edition} {version_spec}"
+        versions: tuple[str, ...] = ()
+        if version_spec is not None:
             try:
-                build.versions = await self._versions.resolve_spec(build.version_spec, context=ActingContext.current())
+                versions = tuple(await self._versions.resolve_spec(version_spec, context=ActingContext.current()))
             except ValueError, InvalidVersionError:
                 # Keep the original claim available for correction instead of losing
                 # this build and every other candidate in the same model response.
-                logger.warning(
-                    "Could not resolve inferred version specification %r; retained for review", build.version_spec
-                )
+                logger.warning("Could not resolve inferred version specification %r; retained for review", version_spec)
 
-        build.display_name = inferred.display_name
-        build.completion_time = (inferred.completion_time or "").strip() or None
         if inferred.volume:
             notes.append(f"Reported volume: {inferred.volume}")
+        links: list[MediaLink] = []
         for link in inferred.links:
             try:
                 parsed_url = urlsplit(link.url)
@@ -716,14 +740,21 @@ class BuildInferenceService:
                 valid_url = False
             if not valid_url:
                 continue
-            if not any(link.url in (message.content or "") for message in build.source_messages):
+            if not any(link.url in (message.content or "") for message in source_messages):
                 continue
-            if link.media_type is not None and all(existing.url != link.url for existing in build.links):
-                build.links.append(BuildLink(link.url, link.media_type))
+            if link.media_type is not None and all(existing.url != link.url for existing in links):
+                links.append(MediaLink(link.url, link.media_type))
             # Untyped references have no media field, so keep their URLs in the description too.
             if not any(link.url in note for note in notes):
                 notes.append(f"Reference: {link.url}")
-        if inferred.review_notes:
-            # Keep model commentary available in retained candidates, outside the author's description.
-            build.extra_info["inference_review_notes"] = list(inferred.review_notes)
-        build.description = "\n".join(notes) or None
+        spec = replace(
+            spec,
+            dimensions=(inferred.build_width, inferred.build_height, inferred.build_depth),
+            version_spec=version_spec,
+            versions=versions,
+            display_name=inferred.display_name,
+            completion_time=(inferred.completion_time or "").strip() or None,
+            links=tuple(links),
+            description="\n".join(notes) or None,
+        )
+        return spec, tuple(inferred.review_notes)

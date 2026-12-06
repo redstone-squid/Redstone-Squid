@@ -9,9 +9,15 @@ import anyio
 
 from squid.core.actors import ActingContext, Actor, application_operation
 from squid.core.artifacts.application import ArtifactStore
-from squid.core.builds.application.inference import BuildInferenceInput, BuildInferenceService, InlineImage
-from squid.core.builds.domain import BuildInput
+from squid.core.builds.application.inference import (
+    BuildInferenceInput,
+    BuildInferenceService,
+    InferredSpec,
+    InlineImage,
+)
+from squid.core.builds.domain import BuildSpec
 from squid.core.errors import AccountRequiredError, AuthorizationError, ConflictError, JSONValue, NotFoundError
+from squid.core.messages.domain import MessageSnapshot
 from squid.core.permissions.application import PermissionService
 from squid.core.permissions.application.ports import PermissionUnitOfWork
 from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_EDIT, BUILD_SUBMISSION_RECALC
@@ -23,12 +29,13 @@ from squid.core.worker_context import worker_scope
 
 @dataclass(frozen=True, slots=True)
 class InferenceCandidate:
-    """A stable candidate identity whose original inferred facts are retained."""
+    """A stable identity for one inferred build, with its retained spec and source messages."""
 
     id: UUID
     run_id: UUID
     owner_account_id: int
-    facts: BuildInput
+    spec: BuildSpec
+    source_messages: tuple[MessageSnapshot, ...]
     source_files: tuple[SubmissionSourceFile, ...] = ()
 
 
@@ -58,7 +65,7 @@ class InferenceRunRepository(Protocol):
         self, run_id: UUID, owner: int, inputs: dict[str, JSONValue], *, capacity: int
     ) -> InferenceClaim: ...
     async def complete(
-        self, run_id: UUID, token: UUID, drafts: tuple[BuildInput, ...]
+        self, run_id: UUID, token: UUID, inferred: tuple[InferredSpec, ...]
     ) -> tuple[InferenceCandidate, ...]: ...
     async def fail(self, run_id: UUID, token: UUID) -> None: ...
     async def get(self, run_id: UUID) -> tuple[int, tuple[InferenceCandidate, ...]] | None: ...
@@ -162,11 +169,11 @@ class SubmissionInferenceRuns:
                     await self._artifacts.put(
                         f"submission-inference/{run_id}/{index}", image.data, content_type=image.content_type
                     )
-                drafts = await self._inference.infer(
+                inferred = await self._inference.infer(
                     bundle, model=model, reasoning_effort=reasoning_effort, context=context
                 )
                 async with self._uow_factory() as uow:
-                    result = await uow.inference_runs.complete(run_id, claim.token, tuple(drafts))
+                    result = await uow.inference_runs.complete(run_id, claim.token, tuple(inferred))
                     await uow.commit()
                     return result
         except Exception:

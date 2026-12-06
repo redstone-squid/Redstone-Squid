@@ -1,126 +1,16 @@
 """Conservative, reviewable inference changes to an existing build."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import StrEnum
-from typing import Any
 from uuid import UUID
 
 from whenever import Instant
 
 from squid.core.builds.application.editing import BuildEditPatch
-from squid.core.builds.domain import BuildCategory, BuildInput, DoorDraftDetails
-from squid.core.builds.domain.credits import Credit
-from squid.core.builds.domain.expansion import DoorParameterization
+from squid.core.builds.domain import BuildSpec, Dimensions, DoorSpec
 from squid.core.builds.models import Build, Door
 from squid.core.errors import JSONValue, ValidationError
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class RecalculationFacts:
-    """Retained inferred facts, before a reviewer chooses a target build."""
-
-    category: BuildCategory | None = None
-    version_spec: str | None = None
-    width: int | None = None
-    height: int | None = None
-    depth: int | None = None
-    door_width: int | None = None
-    door_height: int | None = None
-    door_depth: int | None = None
-    door_orientation: str | None = None
-    door_parameterization: DoorParameterization | None = None
-    normal_opening_time: int | None = None
-    normal_closing_time: int | None = None
-    patterns: tuple[str, ...] = ()
-    credits: tuple[Credit, ...] = ()
-    creators_ign: tuple[str, ...] = ()
-    wiring_placement_restrictions: tuple[str, ...] = ()
-    animated_restrictions: tuple[str, ...] = ()
-    component_restrictions: tuple[str, ...] = ()
-    miscellaneous_restrictions: tuple[str, ...] = ()
-    description: str | None = None
-
-    @classmethod
-    def from_draft(cls, draft: BuildInput) -> RecalculationFacts:
-        """Copy inference facts without finalizing or applying category defaults."""
-        details = draft.details if isinstance(draft.details, DoorDraftDetails) else DoorDraftDetails()
-        return cls(
-            category=draft.category,
-            version_spec=draft.version_spec,
-            width=draft.width,
-            height=draft.height,
-            depth=draft.depth,
-            door_width=details.door_width,
-            door_height=details.door_height,
-            door_depth=details.door_depth,
-            door_orientation=details.door_orientation,
-            door_parameterization=details.door_expansion,
-            normal_opening_time=details.normal_opening_time,
-            normal_closing_time=details.normal_closing_time,
-            patterns=tuple(draft.patterns),
-            credits=tuple(draft.credits),
-            wiring_placement_restrictions=tuple(draft.wiring_placement_restrictions),
-            animated_restrictions=tuple(draft.animated_restrictions),
-            component_restrictions=tuple(draft.component_restrictions),
-            miscellaneous_restrictions=tuple(draft.miscellaneous_restrictions),
-            description=draft.description,
-        )
-
-    def patch(self, build: Build) -> BuildEditPatch:
-        """Build an edit patch without clearing values omitted by inference.
-
-        Nonempty lists replace existing lists. Missing dimensions preserve the
-        corresponding build dimension. An inferred expansion document replaces
-        the build's document; no inferred document keeps it. A differing
-        category is rejected.
-        """
-        if self.category is not None and self.category != build.category:
-            message = "The inferred category differs from this build; choose a matching candidate."
-            raise ValidationError(message)
-        values: dict[str, Any] = {}
-        if any(value is not None for value in (self.width, self.height, self.depth)):
-            values["dimensions"] = tuple(
-                new if new is not None else old
-                for new, old in zip(
-                    (self.width, self.height, self.depth),
-                    build.dimensions,
-                    strict=True,
-                )
-            )
-        for name in (
-            "version_spec",
-            "creators_ign",
-            "credits",
-            "wiring_placement_restrictions",
-            "animated_restrictions",
-            "component_restrictions",
-            "miscellaneous_restrictions",
-        ):
-            value = getattr(self, name)
-            if value:
-                values[name] = list(value) if isinstance(value, tuple) else value
-        if self.description is not None:
-            values["extra_user_info"] = self.description
-        if isinstance(build, Door):
-            if any(value is not None for value in (self.door_width, self.door_height, self.door_depth)):
-                values["door_dimensions"] = tuple(
-                    new if new is not None else old
-                    for new, old in zip(
-                        (self.door_width, self.door_height, self.door_depth),
-                        build.door_dimensions,
-                        strict=True,
-                    )
-                )
-            if self.patterns:
-                values["door_type"] = list(self.patterns)
-            if self.door_orientation is not None:
-                values["door_orientation_type"] = self.door_orientation
-            if self.door_parameterization is not None:
-                values["door_expansion"] = self.door_parameterization
-            for name in ("normal_opening_time", "normal_closing_time"):
-                if (value := getattr(self, name)) is not None:
-                    values[name] = value
-        return BuildEditPatch(**values)
+from squid.core.sentinel import UNSET
 
 
 class RecalculationProposalStatus(StrEnum):
@@ -153,7 +43,7 @@ class RecalculationProposal:
     owner_account_id: int
     requested_by_account_id: int
     source_message_id: int
-    facts: RecalculationFacts
+    spec: BuildSpec
     build_id: int | None
     expected_revision: int | None
     before: dict[str, JSONValue]
@@ -162,6 +52,49 @@ class RecalculationProposal:
     expires_at: Instant
     approved_by_account_id: int | None = None
     applied_revision: int | None = None
+
+    def patch(self, build: Build) -> BuildEditPatch:
+        """Build an edit patch without clearing values omitted by inference.
+
+        Nonempty lists replace existing lists. Missing dimensions preserve the
+        corresponding build dimension. An inferred expansion document replaces
+        the build's document; no inferred document keeps it. A differing
+        category is rejected.
+        """
+        spec = self.spec
+        if spec.category is not None and spec.category != build.category:
+            message = "The inferred category differs from this build; choose a matching candidate."
+            raise ValidationError(message)
+        patch = BuildEditPatch(
+            dimensions=_fill(spec.dimensions, build.dimensions) if any(spec.dimensions) else UNSET,
+            version_spec=spec.version_spec or UNSET,
+            credits=list(spec.credits) or UNSET,
+            wiring_placement_restrictions=list(spec.wiring_placement_restrictions) or UNSET,
+            animated_restrictions=list(spec.animated_restrictions) or UNSET,
+            component_restrictions=list(spec.component_restrictions) or UNSET,
+            miscellaneous_restrictions=list(spec.miscellaneous_restrictions) or UNSET,
+            extra_user_info=spec.description if spec.description is not None else UNSET,
+        )
+        if not isinstance(build, Door):
+            return patch
+        door = spec.door or DoorSpec()
+        return replace(
+            patch,
+            door_dimensions=(
+                _fill(door.door_dimensions, build.door_dimensions) if any(door.door_dimensions) else UNSET
+            ),
+            door_type=list(spec.patterns) or UNSET,
+            door_orientation_type=door.orientation if door.orientation is not None else UNSET,
+            door_expansion=door.parameterization if door.parameterization is not None else UNSET,
+            normal_opening_time=door.normal_opening_time if door.normal_opening_time is not None else UNSET,
+            normal_closing_time=door.normal_closing_time if door.normal_closing_time is not None else UNSET,
+        )
+
+
+def _fill(inferred: Dimensions, current: Dimensions) -> Dimensions:
+    """Inferred dimensions, keeping the current value where inference found none."""
+    width, height, depth = (new if new is not None else old for new, old in zip(inferred, current, strict=True))
+    return width, height, depth
 
 
 def recalculation_values(build: Build) -> dict[str, JSONValue]:

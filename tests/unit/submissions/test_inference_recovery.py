@@ -11,8 +11,13 @@ import pytest
 
 from squid.core.actors import ActingContext, UserActor
 from squid.core.artifacts.infrastructure import LocalArtifactStore
-from squid.core.builds.application.inference import BuildInferenceInput, BuildInferenceService, InlineImage
-from squid.core.builds.domain import BuildInput, DoorDraftDetails
+from squid.core.builds.application.inference import (
+    BuildInferenceInput,
+    BuildInferenceService,
+    InferredSpec,
+    InlineImage,
+)
+from squid.core.builds.domain import BuildSpec, DoorSpec
 from squid.core.errors import AuthorizationError, ConflictError, JSONValue
 from squid.core.permissions.application.ports import PermissionRepository
 from squid.core.submissions.application.inference_runs import (
@@ -50,12 +55,12 @@ class RetainedRun:
         return InferenceClaim(self.token)
 
     async def complete(
-        self, run_id: UUID, token: UUID, drafts: tuple[BuildInput, ...]
+        self, run_id: UUID, token: UUID, inferred: tuple[InferredSpec, ...]
     ) -> tuple[InferenceCandidate, ...]:
         assert (run_id, token) == (self.id, self.token)
         self.candidates = tuple(
-            InferenceCandidate(candidate_id(run_id, index), run_id, self.owner, draft)
-            for index, draft in enumerate(drafts)
+            InferenceCandidate(candidate_id(run_id, index), run_id, self.owner, item.spec, item.source_messages)
+            for index, item in enumerate(inferred)
         )
         self.completed, self.token = True, None
         return self.candidates
@@ -82,15 +87,15 @@ class RecoveringInference(BuildInferenceService):
         model: str,
         reasoning_effort: str | None = None,
         context: ActingContext,
-    ) -> list[BuildInput]:
+    ) -> list[InferredSpec]:
         return await self.infer_calls(source, model=model, reasoning_effort=reasoning_effort)
 
     async def _infer(
         self, source: BuildInferenceInput, *, model: str, reasoning_effort: str | None = None
-    ) -> list[BuildInput]:
+    ) -> list[InferredSpec]:
         if self.infer_calls.await_count == 1:
             raise RuntimeError("model unavailable")
-        return [BuildInput(details=DoorDraftDetails(door_width=3))]
+        return [InferredSpec(BuildSpec(details=DoorSpec(door_dimensions=(3, None, None))), ())]
 
 
 @dataclass
@@ -148,8 +153,8 @@ async def test_retry_recovers_original_inputs_and_replays_candidates_without_pri
 
     assert candidates is not None
     assert len(candidates) == 1
-    assert isinstance(candidates[0].facts.details, DoorDraftDetails)
-    assert candidates[0].facts.details.door_width == 3
+    assert isinstance(candidates[0].spec.details, DoorSpec)
+    assert candidates[0].spec.details.door_dimensions == (3, None, None)
     assert candidates[0].owner_account_id == recovery.repository.owner
     assert candidates[0].run_id == recovery.repository.id
     expected = CallRecord((recovery.bundle,), {"model": "original-model", "reasoning_effort": "low"})

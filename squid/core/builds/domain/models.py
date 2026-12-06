@@ -1,4 +1,4 @@
-"""Build drafts, shared behavior, and value types. Persisted entities live in squid.core.builds.models."""
+"""Build value types and shared behavior. Persisted entities live in squid.core.builds.models."""
 
 import re
 import uuid
@@ -17,15 +17,8 @@ from typing import (
     overload,
 )
 
-from whenever import Instant
-
-from squid.core.builds.domain.credits import Credit, StagedCredits
-from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.domain.opening_filter import ANY_DOOR_OPENING, DoorOpeningFilter
-from squid.core.builds.errors import InvalidBuildError
 from squid.core.errors import DataIntegrityError, InvalidStateError
-from squid.core.messages.domain import MessageSnapshot
-from squid.core.sponsors import PublicSponsor
 from squid_i18n import md_tr
 
 
@@ -230,7 +223,7 @@ def freeze_fields[T](cls: type[T]) -> type[T]:
 
 
 class StagedMedia:
-    """Link helpers shared by the entity and the draft.
+    """Link helpers for a stored build.
 
     Expects the concrete dataclass to declare ``links``.
     """
@@ -310,7 +303,7 @@ def sort_restrictions(
 
 
 class StagedTags:
-    """Staged restriction helpers shared by the entity and the draft.
+    """Restriction helpers for a stored build.
 
     Expects the concrete dataclass to declare the pattern and restriction lists.
     """
@@ -340,221 +333,6 @@ class StagedTags:
             "component_restrictions": self.component_restrictions,
             "miscellaneous_restrictions": self.miscellaneous_restrictions,
         }
-
-    def classify_restrictions(
-        self,
-        restrictions: Sequence[str],
-        definitions: Mapping[str, RestrictionTypeLiteral | None],
-    ) -> None:
-        """Replace restrictions using already-loaded classification metadata."""
-        sorted_restrictions = sort_restrictions(restrictions, definitions)
-        self.wiring_placement_restrictions = sorted_restrictions["wiring-placement"]
-        self.animated_restrictions = sorted_restrictions["animated"]
-        self.component_restrictions = sorted_restrictions["component"]
-        self.miscellaneous_restrictions = sorted_restrictions["miscellaneous"]
-
-
-@dataclass(kw_only=True)
-class DoorDraftDetails:
-    """Door facts retained while a category is selected or inferred."""
-
-    door_orientation: DoorOrientationLiteral | None = None
-    door_expansion: DoorParameterization | None = None
-    door_width: int | None = None
-    door_height: int | None = None
-    door_depth: int | None = None
-    normal_opening_time: int | None = None
-    normal_closing_time: int | None = None
-    visible_opening_time: int | None = None
-    visible_closing_time: int | None = None
-
-    @property
-    def door_dimensions(self) -> tuple[int | None, int | None, int | None]:
-        return self.door_width, self.door_height, self.door_depth
-
-    @door_dimensions.setter
-    def door_dimensions(self, dimensions: tuple[int | None, int | None, int | None]) -> None:
-        self.door_width, self.door_height, self.door_depth = dimensions
-
-
-@dataclass(kw_only=True)
-class ExtenderDraftDetails:
-    """Extender movement facts collected before finalization."""
-
-    extender_orientation: str | None = None
-    extension_length: int | None = None
-    extender_type: str | None = None
-    extension_time: int | None = None
-    retraction_time: int | None = None
-
-
-@dataclass(kw_only=True)
-class GeneralDraftDetails:
-    """Details for categories with only common build fields."""
-
-
-@dataclass(kw_only=True)
-class BuildInput(StagedMedia, StagedTags, StagedCredits):
-    """Build details collected before the category and required fields are known.
-
-    This is an in-memory staging object used by inference and build creation.
-    It differs from a submission draft (DraftSnapshot), which retains a user's
-    form answers and revision in the submission workflow.
-
-    Callers can fill fields progressively. finalize() creates an unsaved Build
-    of the selected category and supplies defaults; submitting that build and
-    validating submission rules happen in the application services.
-    """
-
-    category: BuildCategory | None = None
-    submission_status: BuildStatus | None = None
-    versions: list[str] = field(default_factory=list)
-    version_spec: str | None = None
-
-    width: int | None = None
-    height: int | None = None
-    depth: int | None = None
-
-    patterns: list[str] = field(default_factory=list)
-    wiring_placement_restrictions: list[str] = field(default_factory=list)
-    animated_restrictions: list[str] = field(default_factory=list)
-    component_restrictions: list[str] = field(default_factory=list)
-    miscellaneous_restrictions: list[str] = field(default_factory=list)
-    tags: list[TagAssignment] = field(default_factory=list)
-
-    extra_info: Info = field(default_factory=Info)
-    credits: list[Credit] = field(default_factory=list)
-    links: list[BuildLink] = field(default_factory=list)
-
-    display_name: str | None = None
-    source_submission_draft_id: uuid.UUID | None = None
-    sponsor: PublicSponsor | None = None
-    submitter_account_id: int | None = None
-    completion_time: str | None = None
-    completion_at: Instant | None = None
-    completion_evidence: str | None = None
-    description: str | None = None
-
-    source_messages: tuple[MessageSnapshot, ...] = ()
-
-    ai_generated: bool | None = None
-
-    details: DoorDraftDetails | ExtenderDraftDetails | GeneralDraftDetails | None = None
-
-    def __post_init__(self) -> None:
-        if self.category is not None:
-            expected = self._details_type(self.category)
-            if self.details is None:
-                self.details = expected()
-            elif not isinstance(self.details, expected):
-                message = "Draft details do not match the selected category."
-                raise InvalidBuildError(message)
-
-    @staticmethod
-    def _details_type(
-        category: BuildCategory,
-    ) -> type[DoorDraftDetails] | type[ExtenderDraftDetails] | type[GeneralDraftDetails]:
-        match category:
-            case BuildCategory.DOOR:
-                return DoorDraftDetails
-            case BuildCategory.EXTENDER:
-                return ExtenderDraftDetails
-            case _:
-                return GeneralDraftDetails
-
-    def select_category(self, category: BuildCategory | None) -> None:
-        """Preserve compatible facts; discard category details when switching kinds.
-
-        An undecided category retains its candidate details until a kind is selected.
-        Common fields always survive category changes.
-        """
-        if category is not None and not isinstance(self.details, self._details_type(category)):
-            self.details = self._details_type(category)()
-        self.category = category
-
-    @property
-    def dimensions(self) -> tuple[int | None, int | None, int | None]:
-        return self.width, self.height, self.depth
-
-    @dimensions.setter
-    def dimensions(self, dimensions: tuple[int | None, int | None, int | None]) -> None:
-        self.width, self.height, self.depth = dimensions
-
-    def finalize(self) -> Build:
-        """Create an unsaved category entity from the staged facts.
-
-        Lists are copied, but their entries and extra_info can still be shared with
-        the draft. Omitted facts, such as a door's size, stay unknown.
-
-        Raises:
-            InvalidBuildError: If no category has been set.
-        """
-        from squid.core.builds.models import Door, Entrance, Extender, OtherBuild, Utility
-
-        if self.category is None:
-            msg = "A build draft cannot be finalized before its category is known."
-            raise InvalidBuildError(msg, context={"category": None})
-        if not isinstance(self.details, self._details_type(self.category)):
-            message = "Draft details do not match the selected category."
-            raise InvalidBuildError(message)
-        common: dict[str, Any] = {
-            "submission_status": self.submission_status,
-            "versions": list(self.versions),
-            "version_spec": self.version_spec,
-            "width": self.width,
-            "height": self.height,
-            "depth": self.depth,
-            "patterns": list(self.patterns),
-            "wiring_placement_restrictions": list(self.wiring_placement_restrictions),
-            "animated_restrictions": list(self.animated_restrictions),
-            "component_restrictions": list(self.component_restrictions),
-            "miscellaneous_restrictions": list(self.miscellaneous_restrictions),
-            "tags": list(self.tags),
-            "extra_info": self.extra_info,
-            "credits": list(self.credits),
-            "links": list(self.links),
-            "display_name": self.display_name,
-            "source_submission_draft_id": self.source_submission_draft_id,
-            "sponsor": self.sponsor,
-            "submitter_account_id": self.submitter_account_id,
-            "completion_time": self.completion_time,
-            "completion_at": self.completion_at,
-            "completion_evidence": self.completion_evidence,
-            "description": self.description,
-            "source_messages": tuple(self.source_messages),
-            "ai_generated": self.ai_generated,
-        }
-        match self.category:
-            case BuildCategory.DOOR:
-                assert isinstance(self.details, DoorDraftDetails)
-                return Door(
-                    **common,
-                    orientation=self.details.door_orientation,
-                    parameterization=self.details.door_expansion,
-                    door_width=self.details.door_width,
-                    door_height=self.details.door_height,
-                    door_depth=self.details.door_depth,
-                    normal_opening_time=self.details.normal_opening_time,
-                    normal_closing_time=self.details.normal_closing_time,
-                    visible_opening_time=self.details.visible_opening_time,
-                    visible_closing_time=self.details.visible_closing_time,
-                )
-            case BuildCategory.EXTENDER:
-                assert isinstance(self.details, ExtenderDraftDetails)
-                return Extender(
-                    **common,
-                    orientation=self.details.extender_orientation,
-                    extension_length=self.details.extension_length,
-                    extender_type=self.details.extender_type,
-                    extension_time=self.details.extension_time,
-                    retraction_time=self.details.retraction_time,
-                )
-            case BuildCategory.UTILITY:
-                return Utility(**common)
-            case BuildCategory.ENTRANCE:
-                return Entrance(**common)
-            case BuildCategory.OTHER:
-                return OtherBuild(**common)
 
 
 _TIME_PATTERN = re.compile(r"[~≈]?\s*(?P<value>[+-]?(?:\d+(?:\.\d+)?|\.\d+))(?:\s*-?\s*(?P<unit>[a-z][a-z\s_-]*))?")
@@ -644,5 +422,4 @@ def parse_time_string(time_string: str | None) -> int | None:
 
 
 if TYPE_CHECKING:
-    from squid.core.builds.models import Build, BuildLink
-    from squid.core.tags.models import TagAssignment
+    from squid.core.builds.models import BuildLink

@@ -7,7 +7,8 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from squid.core.builds.domain import BuildCategory, BuildInput, DoorDraftDetails
+from squid.core.builds.application.inference import InferredSpec
+from squid.core.builds.domain import BuildCategory, BuildSpec, DoorSpec
 from squid.core.errors import AuthorizationError, ConflictError, JSONValue
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from tests.support.expansion import expansion_document
@@ -34,10 +35,13 @@ async def test_completed_run_replays_original_candidates_and_rejects_changed_inp
             run,
             claim_token,
             (
-                BuildInput(category=None),
-                BuildInput(
-                    category=BuildCategory.DOOR,
-                    details=DoorDraftDetails(door_width=3, door_expansion=expansion_document()),
+                InferredSpec(BuildSpec(), ()),
+                InferredSpec(
+                    BuildSpec(
+                        category=BuildCategory.DOOR,
+                        details=DoorSpec(door_dimensions=(3, None, None), parameterization=expansion_document()),
+                    ),
+                    (),
                 ),
             ),
         ),
@@ -48,10 +52,10 @@ async def test_completed_run_replays_original_candidates_and_rejects_changed_inp
     )
     assert replay.token is None
     assert replay.candidates == candidates
-    assert candidates[0].facts.category is None
-    assert isinstance(candidates[1].facts.details, DoorDraftDetails)
-    assert candidates[1].facts.details.door_width == 3
-    assert candidates[1].facts.details.door_expansion == expansion_document()
+    assert candidates[0].spec.category is None
+    assert isinstance(candidates[1].spec.details, DoorSpec)
+    assert candidates[1].spec.details.door_dimensions == (3, None, None)
+    assert candidates[1].spec.details.parameterization == expansion_document()
     with pytest.raises(ConflictError):
         await transact(
             repository,
@@ -91,13 +95,21 @@ async def test_reclaimed_run_fences_late_completion_and_failure(
     assert second_token != first_token
     with pytest.raises(ConflictError):
         await transact(
-            repository, lambda uow: uow.inference_runs.complete(run, first_token, (BuildInput(width=1),)), commit=True
+            repository,
+            lambda uow: uow.inference_runs.complete(
+                run, first_token, (InferredSpec(BuildSpec(dimensions=(1, None, None)), ()),)
+            ),
+            commit=True,
         )
     await transact(repository, lambda uow: uow.inference_runs.fail(run, first_token), commit=True)
     result = await transact(
-        repository, lambda uow: uow.inference_runs.complete(run, second_token, (BuildInput(width=2),)), commit=True
+        repository,
+        lambda uow: uow.inference_runs.complete(
+            run, second_token, (InferredSpec(BuildSpec(dimensions=(2, None, None)), ()),)
+        ),
+        commit=True,
     )
-    assert result[0].facts.width == 2
+    assert result[0].spec.dimensions == (2, None, None)
 
 
 async def test_completed_empty_run_releases_admission_capacity(

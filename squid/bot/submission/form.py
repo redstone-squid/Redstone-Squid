@@ -1,6 +1,7 @@
 """Create or resume a submission draft from supplied slash-command options."""
 
 from collections.abc import Sequence
+from dataclasses import replace
 from functools import partial
 from uuid import uuid4, uuid7
 
@@ -17,7 +18,7 @@ from squid.bot.submission.parse import parse_dimensions, parse_hallway_dimension
 from squid.bot.submission.ui.drafts import DraftEditorScreen, field_names
 from squid.bot.ui import error_node
 from squid.core.actors import ActingContext
-from squid.core.builds.domain import BuildCategory, BuildInput, DoorDraftDetails, DoorOrientationLiteral
+from squid.core.builds.domain import BuildCategory, BuildSpec, DoorOrientationLiteral
 from squid.core.builds.domain.models import BuildCategoryLiteral
 from squid.core.submissions.application.credit_text import parse_credit_lines
 from squid.core.submissions.application.prefill import prefill_submission
@@ -66,15 +67,12 @@ async def open_submission_form(
             tr(t"submit-pattern-options-only = Patterns can only be supplied for doors and extenders."),
         )
     category_code = category.lower()
-    draft = BuildInput(
-        ai_generated=False,
-        category=BuildCategory(category),
-        display_name=optional_text(name) if name is not None else None,
+    spec = BuildSpec(display_name=optional_text(name) if name is not None else None).with_category(
+        BuildCategory(category)
     )
     if door_size is not None:
         try:
-            assert isinstance(draft.details, DoorDraftDetails)
-            draft.details.door_dimensions = parse_hallway_dimensions(door_size)
+            door_dimensions = parse_hallway_dimensions(door_size)
         except ValueError:
             return error_node(
                 tr(t"bot-submission-submit-check-door-size = Check the opening size"),
@@ -82,9 +80,11 @@ async def open_submission_form(
                     t"submit-door-size-format = Write it as width x height x depth, such as `2x2x1` or `2x2`.",
                 ),
             )
+        assert spec.door is not None
+        spec = replace(spec, details=replace(spec.door, door_dimensions=door_dimensions))
     if build_size is not None:
         try:
-            draft.dimensions = parse_dimensions(build_size)
+            spec = replace(spec, dimensions=parse_dimensions(build_size))
         except ValueError:
             return error_node(
                 tr(t"bot-submission-submit-check-build-size = Check the build dimensions"),
@@ -93,18 +93,25 @@ async def open_submission_form(
                 ),
             )
     if door_type is not None:
-        assert isinstance(draft.details, DoorDraftDetails)
-        draft.details.door_orientation = door_type
+        assert spec.door is not None
+        spec = replace(spec, details=replace(spec.door, orientation=door_type))
     if patterns is not None:
-        draft.patterns = split_values(patterns)
+        spec = replace(spec, patterns=tuple(split_values(patterns)))
     if creators is not None:
-        draft.credits = parse_credit_lines("\n".join(split_values(creators)))
+        spec = replace(spec, credits=tuple(parse_credit_lines("\n".join(split_values(creators)))))
     if restrictions is not None:
-        await request.client.services.builds.classify_restrictions(
-            draft, split_values(restrictions), context=ActingContext.current()
+        grouped = await request.client.services.builds.sort_restrictions(
+            split_values(restrictions), context=ActingContext.current()
+        )
+        spec = replace(
+            spec,
+            wiring_placement_restrictions=tuple(grouped["wiring-placement"]),
+            animated_restrictions=tuple(grouped["animated"]),
+            component_restrictions=tuple(grouped["component"]),
+            miscellaneous_restrictions=tuple(grouped["miscellaneous"]),
         )
     if description is not None and (parsed_description := optional_text(description)) is not None:
-        draft.description = parsed_description
+        spec = replace(spec, description=parsed_description)
 
     services = request.client.services
     manifest = await services.submission_forms.manifest(locale=None, context=ActingContext.current())
@@ -130,7 +137,7 @@ async def open_submission_form(
     )
     unresolved: tuple[str, ...] = ()
     if stored.snapshot.revision == 0:
-        prefill = await prefill_submission(draft, services.submission_forms, origin=SubmissionOrigin.DISCORD)
+        prefill = await prefill_submission(spec, services.submission_forms, origin=SubmissionOrigin.DISCORD)
         unresolved = prefill.unresolved
         answers = dict(prefill.answers)
         if versions is not None and (version := optional_text(versions)) is not None:

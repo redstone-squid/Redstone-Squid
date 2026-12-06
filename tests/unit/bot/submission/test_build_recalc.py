@@ -19,7 +19,7 @@ from squid.core.accounts.domain import IdentityProvider, PrivacyNoticeReceipt
 from squid.core.accounts.models import Account
 from squid.core.actors import ActingContext, Actor, UserActor
 from squid.core.builds.application.inference import BuildInferenceInput
-from squid.core.builds.domain import BuildCategory, BuildInput
+from squid.core.builds.domain import BuildCategory, BuildSpec
 from squid.core.permissions.application import PermissionService
 from squid.core.permissions.application.ports import PermissionUnitOfWork
 from squid.core.permissions.domain import CheckMode, Decision, PermissionCheck, PermissionNode, Reason
@@ -28,7 +28,7 @@ from squid.core.settings.application import SettingsService
 from squid.core.settings.domain.runtime import RuntimeSettings
 from squid.core.submissions.application.inference_runs import InferenceCandidate, SubmissionInferenceRuns
 from squid.core.submissions.application.recalculation import RecalculationProposalService
-from squid.core.submissions.application.recalculation_values import RecalculationFacts, RecalculationProposal
+from squid.core.submissions.application.recalculation_values import RecalculationProposal
 from squid.core.submissions.domain.source_files import SubmissionSourceFile
 from squid_ui.ext.discord.testing import (
     AsyncCallRecorder,
@@ -282,7 +282,7 @@ class Proposals(RecalculationProposalService):
         index: int,
         owner_account_id: int,
         source_message_id: int,
-        candidate: BuildInput,
+        candidate: BuildSpec,
     ) -> RecalculationProposal:
         return await self.create_calls(
             run_id=run_id,
@@ -295,13 +295,11 @@ class Proposals(RecalculationProposalService):
 
 
 async def test_production_recalculation_retains_candidates_without_submitting(monkeypatch: pytest.MonkeyPatch) -> None:
-    candidate = BuildInput(category=BuildCategory.DOOR, width=9)
+    candidate = BuildSpec(dimensions=(9, None, None)).with_category(BuildCategory.DOOR)
     run_id = uuid4()
-    inference = RetainedInference(InferenceCandidate(uuid4(), run_id, 1, candidate))
+    inference = RetainedInference(InferenceCandidate(uuid4(), run_id, 1, candidate, ()))
     now = Instant.now()
-    proposal = RecalculationProposal(
-        uuid4(), run_id, 1, 7, 123, RecalculationFacts.from_draft(candidate), None, None, {}, {}, now, now.add(hours=1)
-    )
+    proposal = RecalculationProposal(uuid4(), run_id, 1, 7, 123, candidate, None, None, {}, {}, now, now.add(hours=1))
     proposals = Proposals(proposal)
     intake = _intake()
     intake.bot.services = bot_services(submission_inference=inference, submission_recalculations=proposals)

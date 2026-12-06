@@ -111,7 +111,7 @@ async def admit_candidates(
         source_id for candidate in candidates for source_id in {file.id for file in candidate.source_files}
     )
     for candidate in candidates:
-        if candidate.facts.category is None:
+        if candidate.spec.category is None:
             continue
         try:
             draft = await materialize_candidate(

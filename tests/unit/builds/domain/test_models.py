@@ -1,4 +1,4 @@
-"""Build categories, draft conversion, display titles, and change summaries."""
+"""Build categories, construction from a spec, display titles, and change summaries."""
 
 import json
 
@@ -6,11 +6,12 @@ import pytest
 
 from squid.core.builds.domain import (
     BuildCategory,
-    BuildInput,
+    BuildSpec,
     BuildStatus,
-    DoorDraftDetails,
-    ExtenderDraftDetails,
-    GeneralDraftDetails,
+    DoorSpec,
+    ExtenderSpec,
+    MediaLink,
+    UnresolvedTags,
 )
 from squid.core.builds.domain.credits import name_credits
 from squid.core.builds.domain.titles import format_build_category
@@ -88,14 +89,12 @@ class TestBuildValidation:
         assert sample_build.video_urls == ("https://example.com/video.mp4",)
 
 
-class TestBuildDraft:
-    """Drafts acquire their category-specific fields and defaults during finalization."""
+class TestBuildFromSpec:
+    """A spec becomes an unsaved build of its category."""
 
-    def test_finalize_requires_a_category(self) -> None:
-        from squid.core.builds.errors import InvalidBuildError
-
+    def test_requires_a_category(self) -> None:
         with pytest.raises(InvalidBuildError, match="category"):
-            BuildInput().finalize()
+            Build.from_spec(BuildSpec())
 
     @pytest.mark.parametrize(
         ("category", "expected_type"),
@@ -107,16 +106,28 @@ class TestBuildDraft:
             (BuildCategory.OTHER, OtherBuild),
         ],
     )
-    def test_finalize_produces_the_category_subclass(self, category: BuildCategory, expected_type: type[Build]) -> None:
-        draft = BuildInput(category=category, width=3, credits=name_credits(["Alice"], legacy=True))
-        build = draft.finalize()
+    def test_produces_the_category_subclass(self, category: BuildCategory, expected_type: type[Build]) -> None:
+        spec = BuildSpec(dimensions=(3, None, None), credits=tuple(name_credits(["Alice"], legacy=True)))
+        build = Build.from_spec(spec.with_category(category))
         assert type(build) is expected_type
         assert build.width == 3
         assert build.creators_ign == ["Alice"]
 
-    def test_finalize_preserves_unknown_door_facts(self) -> None:
-        draft = BuildInput(category=BuildCategory.DOOR)
-        build = draft.finalize()
+    def test_copies_category_details_links_and_unresolved_names(self) -> None:
+        spec = BuildSpec(
+            category=BuildCategory.DOOR,
+            links=(MediaLink("https://example.com/a.png", "image"),),
+            unresolved=UnresolvedTags(patterns=("Mystery",)),
+            details=DoorSpec(orientation="Skydoor", door_dimensions=(3, 3, 1), normal_opening_time=20),
+        )
+        build = Build.from_spec(spec, extra_info={"source_submission": {"origin": "web"}})
+        assert isinstance(build, Door)
+        assert (build.orientation, build.door_dimensions, build.normal_opening_time) == ("Skydoor", (3, 3, 1), 20)
+        assert build.image_urls == ("https://example.com/a.png",)
+        assert build.extra_info == {"source_submission": {"origin": "web"}, "unknown_patterns": ["Mystery"]}
+
+    def test_keeps_unknown_door_values(self) -> None:
+        build = Build.from_spec(BuildSpec().with_category(BuildCategory.DOOR))
         assert isinstance(build, Door)
         assert (build.door_width, build.door_height) == (None, None)
         assert build.orientation is None
@@ -222,24 +233,26 @@ def replace_door(build: Door, **changes: object) -> Door:
     return copied
 
 
-def test_draft_category_changes_preserve_common_facts_and_clear_incompatible_details() -> None:
-    details = DoorDraftDetails(door_width=3)
-    draft = BuildInput(width=9, details=details)
-    draft.select_category(BuildCategory.DOOR)
-    assert draft.details is details
-    draft.select_category(None)
-    assert draft.details is details
-    draft.select_category(BuildCategory.EXTENDER)
-    assert isinstance(draft.details, ExtenderDraftDetails)
-    assert draft.width == 9
-    draft.select_category(BuildCategory.OTHER)
-    assert isinstance(draft.details, GeneralDraftDetails)
+def test_spec_category_changes_keep_common_fields_and_reset_incompatible_details() -> None:
+    door = DoorSpec(door_dimensions=(3, None, None))
+    spec = BuildSpec(dimensions=(9, None, None), details=door)
+    assert spec.with_category(BuildCategory.DOOR).details is door
+    assert spec.with_category(None).details is door
+    extender = spec.with_category(BuildCategory.EXTENDER)
+    assert extender.details == ExtenderSpec()
+    assert extender.dimensions == (9, None, None)
+    assert spec.with_category(BuildCategory.OTHER).details is None
 
 
-def test_draft_rejects_mismatched_category_details_at_creation_and_finalization() -> None:
-    with pytest.raises(InvalidBuildError, match="details do not match"):
-        BuildInput(category=BuildCategory.DOOR, details=ExtenderDraftDetails(extension_length=2))
-    draft = BuildInput(category=BuildCategory.DOOR)
-    draft.details = ExtenderDraftDetails()
-    with pytest.raises(InvalidBuildError, match="details do not match"):
-        draft.finalize()
+def test_spec_rejects_details_of_another_category() -> None:
+    with pytest.raises(InvalidBuildError, match="does not match"):
+        BuildSpec(category=BuildCategory.DOOR, details=ExtenderSpec(extension_length=2))
+    with pytest.raises(InvalidBuildError, match="does not match"):
+        BuildSpec(category=BuildCategory.DOOR)
+
+
+def test_spec_json_round_trip_keeps_category_details() -> None:
+    door = BuildSpec(category=BuildCategory.DOOR, details=DoorSpec(door_dimensions=(3, 3, 1)))
+    undecided_extender = BuildSpec(details=ExtenderSpec())
+    assert BuildSpec.from_json(door.to_json()) == door
+    assert BuildSpec.from_json(undecided_extender.to_json()) == undecided_extender

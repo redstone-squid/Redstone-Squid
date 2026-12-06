@@ -10,7 +10,7 @@ from uuid import UUID
 import pytest
 
 from squid.core.actors import ActingContext, AnonymousActor
-from squid.core.builds.domain import BuildCategory, BuildInput, BuildStatus, ShowcaseTag
+from squid.core.builds.domain import BuildCategory, BuildSpec, BuildStatus, ShowcaseTag, UnresolvedTags
 from squid.core.builds.domain.credits import Credit, CreditAttribution, CreditKind, CreditRole, name_credits
 from squid.core.builds.domain.tags import RestrictionField
 from squid.core.builds.errors import InvalidBuildError
@@ -210,11 +210,11 @@ async def test_adapter_creates_every_category_with_direct_account_ownership(
 )
 async def test_general_patterns_survive_prefill_durable_payload_and_build(category: SubmissionCategory) -> None:
     pattern = _definition("spiral", TagSemanticKind.PATTERN)
-    source = BuildInput(
+    source = BuildSpec(
         category=BuildCategory(category.value.title()),
         display_name="Tiny hidden staircase",
-        patterns=[pattern.display_name],
-        extra_info={"unknown_patterns": ["Spiral Staircase"]},
+        patterns=(pattern.display_name,),
+        unresolved=UnresolvedTags(patterns=("Spiral Staircase",)),
     )
     manifest = build_submission_manifest()
     projected = project_submission(

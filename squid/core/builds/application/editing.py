@@ -4,7 +4,6 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import Self, cast
 
-from squid.core.builds.application.commands import Dimensions
 from squid.core.builds.application.input import normalize_extender_orientation
 from squid.core.builds.domain import (
     DoorOrientationLiteral,
@@ -16,6 +15,7 @@ from squid.core.builds.domain import (
 )
 from squid.core.builds.domain.credits import Credit
 from squid.core.builds.domain.expansion import DoorParameterization
+from squid.core.builds.domain.spec import Dimensions
 from squid.core.builds.domain.tags import RESTRICTION_FIELDS
 from squid.core.builds.errors import InvalidBuildError
 from squid.core.builds.models import Build, Door, Entrance, Extender

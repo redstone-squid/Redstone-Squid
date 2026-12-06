@@ -440,6 +440,32 @@ export type BuildSearchResult = {
 };
 
 /**
+ * BuildSpec
+ */
+export type BuildSpec = {
+    category?: BuildCategory | null;
+    display_name?: string | null;
+    description?: string | null;
+    dimensions?: [
+        number | null,
+        number | null,
+        number | null
+    ];
+    version_spec?: string | null;
+    versions?: Array<string>;
+    patterns?: Array<string>;
+    wiring_placement_restrictions?: Array<string>;
+    animated_restrictions?: Array<string>;
+    component_restrictions?: Array<string>;
+    miscellaneous_restrictions?: Array<string>;
+    unresolved?: UnresolvedTags;
+    credits?: Array<Credit>;
+    links?: Array<MediaLink>;
+    completion_time?: string | null;
+    details?: DoorSpec | ExtenderSpec | null;
+};
+
+/**
  * BuildSponsor
  */
 export type BuildSponsor = {
@@ -1314,6 +1340,23 @@ export type DoorRegionResult = {
 };
 
 /**
+ * DoorSpec
+ */
+export type DoorSpec = {
+    orientation?: 'Door' | 'Skydoor' | 'Trapdoor' | null;
+    parameterization?: DoorParameterization | null;
+    door_dimensions?: [
+        number | null,
+        number | null,
+        number | null
+    ];
+    normal_opening_time?: number | null;
+    normal_closing_time?: number | null;
+    visible_opening_time?: number | null;
+    visible_closing_time?: number | null;
+};
+
+/**
  * DoorWinningRegion
  */
 export type DoorWinningRegion = {
@@ -1743,6 +1786,17 @@ export type ExtenderDetails = {
 export type ExtenderPatch = {
     orientation?: string | null;
     extension_length?: number | null;
+    extension_time?: number | null;
+    retraction_time?: number | null;
+};
+
+/**
+ * ExtenderSpec
+ */
+export type ExtenderSpec = {
+    orientation?: string | null;
+    extension_length?: number | null;
+    extender_type?: string | null;
     extension_time?: number | null;
     retraction_time?: number | null;
 };
@@ -2218,6 +2272,14 @@ export type LiveRecordLookup = DoorPointQuery | DoorRangeQuery;
  * A hosted media type accepted by a submission.
  */
 export type MediaKind = 'image' | 'video';
+
+/**
+ * MediaLink
+ */
+export type MediaLink = {
+    url: string;
+    media_type: 'image' | 'video' | 'world-download' | 'schematic' | 'render';
+};
 
 /**
  * MergeCodeDetail
@@ -3348,32 +3410,6 @@ export type RangeTag = {
 export type Reason = 'credential' | 'owner' | 'forbidden' | 'rule' | 'default';
 
 /**
- * RecalculationFacts
- */
-export type RecalculationFacts = {
-    category?: BuildCategory | null;
-    version_spec?: string | null;
-    width?: number | null;
-    height?: number | null;
-    depth?: number | null;
-    door_width?: number | null;
-    door_height?: number | null;
-    door_depth?: number | null;
-    door_orientation?: string | null;
-    door_parameterization?: DoorParameterization | null;
-    normal_opening_time?: number | null;
-    normal_closing_time?: number | null;
-    patterns?: Array<string>;
-    credits?: Array<Credit>;
-    creators_ign?: Array<string>;
-    wiring_placement_restrictions?: Array<string>;
-    animated_restrictions?: Array<string>;
-    component_restrictions?: Array<string>;
-    miscellaneous_restrictions?: Array<string>;
-    description?: string | null;
-};
-
-/**
  * RecalculationMatchRequest
  */
 export type RecalculationMatchRequest = {
@@ -3388,7 +3424,7 @@ export type RecalculationProposalResponse = {
     id: string;
     run_id: string;
     source_message_id: number;
-    facts: RecalculationFacts;
+    spec: BuildSpec;
     build_id: number | null;
     expected_revision: number | null;
     before: {

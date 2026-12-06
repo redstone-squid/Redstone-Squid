@@ -1,6 +1,6 @@
 # One typed representation of a build's editable fields
 
-Not started.
+Phase 1 is done.
 
 ## Problem
 
@@ -65,7 +65,7 @@ knows what kind of build it is; `Build.from_spec` rejects that.
 The model converts in both directions, so construction lives in one place:
 
 ```python
-build = Build.from_spec(spec)       # replaces finalize, _to_build, preview_build construction
+build = Build.from_spec(spec)       # used by submission and draft preview construction
 spec = build.spec()                  # replaces build_values, answers_from_build's reads, recalculation_values
 build.apply(spec)                    # writes only the fields that differ from build.spec()
 ```
@@ -109,16 +109,17 @@ artifacts, sponsors and finalization. `NormalizedSubmission` becomes that envelo
 
 ## Phases
 
-1. **Spec and construction.** Add `BuildSpec`, `Build.from_spec` and `Build.spec`. Route
-   `BuildInput.finalize`, `_to_build`, `preview_build` and `RecalculationFacts` through them.
-   `BuildInput` becomes a spec plus inference provenance (source messages, submitter, AI flag).
+1. **Spec and construction.** Done. `BuildSpec` replaced `BuildInput`, its draft details,
+   `RecalculationFacts` and the stored inference payload. Inference returns `InferredSpec`
+   (a spec plus source messages and review notes), and `Build.from_spec` builds both
+   submissions and draft previews. `Build.spec()` arrives with phase 2, its first user.
 2. **Edits.** Replace `BuildEditPatch` with before and after specs. Rewrite `edit_values`,
    `edit_schema` and recalculation on top of them. Migrate stored edit snapshots and pending
    edits to the new JSON.
 3. **Form.** Move the engine to `squid/core/forms` and the manifest and binding to
    `builds/form`. Delete the per-feature answer mappings and the builds-to-submissions imports.
 4. **Cleanup.** Move the `StagedMedia`, `StagedTags` and `StagedCredits` mixins onto the model,
-   whose local imports of `builds.models` exist only because `BuildInput` shares them. Drop
+   whose local imports of `builds.models` remain from when `BuildInput` shared them. Drop
    the submission copies of `DoorOrientation` and `ExtenderOrientation`. Shorten
    `docs/new-build-attribute.md`.
 

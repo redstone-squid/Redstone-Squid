@@ -8,7 +8,7 @@ and doors. Door adds orientation and parameterization.
 import typing
 import uuid
 from annotationlib import Format, get_annotations
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from copy import deepcopy
 from dataclasses import asdict, field, fields
 from typing import Any, Final, cast, get_args
@@ -47,6 +47,7 @@ from squid.core.builds.domain.compatibility import CompatibilityChoice, VersionC
 from squid.core.builds.domain.credits import Credit, CreditAttribution, CreditKind, CreditRole, StagedCredits
 from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.domain.models import PublicBuildPreview, StagedMedia, StagedTags, freeze_fields, frozen_field
+from squid.core.builds.domain.spec import BuildSpec
 from squid.core.builds.errors import InvalidBuildError
 from squid.core.builds.persistence_types import DoorParameterizationJSON
 from squid.core.catalogue.domain.baseline import display_baseline
@@ -252,7 +253,7 @@ class Build(Base, StagedMedia, StagedTags, StagedCredits, kw_only=True):
             raise InvalidStateError(
                 tr(
                     t"builds-build-instantiated-directly = Build cannot be "
-                    t"instantiated directly; construct a category subclass or a BuildInput."
+                    t"instantiated directly; construct a category subclass or use from_spec."
                 )
             )
 
@@ -336,6 +337,58 @@ class Build(Base, StagedMedia, StagedTags, StagedCredits, kw_only=True):
         The edit policy decides whether a maintainer's change can apply directly or needs review.
         """
         return EditAccess.FULL if may_edit_any or self.is_maintainer(account_id) else EditAccess.NONE
+
+    @staticmethod
+    def from_spec(
+        spec: BuildSpec,
+        *,
+        sponsor: PublicSponsor | None = None,
+        tags: Iterable[TagAssignment] = (),
+        extra_info: Info | None = None,
+    ) -> Build:
+        """Create an unsaved build of the spec's category.
+
+        `tags` are assignments the caller has already resolved, so an unsaved build can show
+        its title; saving resolves the names again. The spec's unresolved names are written
+        into a copy of `extra_info`.
+
+        Raises:
+            InvalidBuildError: If the spec has no category.
+        """
+        if spec.category is None:
+            msg = "A build cannot be created before its category is known."
+            raise InvalidBuildError(msg, context={"category": None})
+        build = BUILD_CLASS_BY_CATEGORY[spec.category](sponsor=sponsor)
+        build.display_name = spec.display_name
+        build.description = spec.description
+        build.dimensions = spec.dimensions
+        build.version_spec = spec.version_spec
+        build.versions = list(spec.versions)
+        build.patterns = list(spec.patterns)
+        for name, values in spec.restrictions.items():
+            setattr(build, name, list(values))
+        build.credits = list(spec.credits)
+        build.links = [BuildLink(url=link.url, media_type=link.media_type) for link in spec.links]
+        build.completion_time = spec.completion_time
+        build.tags = list(tags)
+        info = cast(Info, dict(extra_info or {}))
+        spec.unresolved.write(info)
+        build.extra_info = info
+        if isinstance(build, Door) and (door := spec.door) is not None:
+            build.orientation = door.orientation
+            build.parameterization = door.parameterization
+            build.door_width, build.door_height, build.door_depth = door.door_dimensions
+            build.normal_opening_time = door.normal_opening_time
+            build.normal_closing_time = door.normal_closing_time
+            build.visible_opening_time = door.visible_opening_time
+            build.visible_closing_time = door.visible_closing_time
+        if isinstance(build, Extender) and (extender := spec.extender) is not None:
+            build.orientation = extender.orientation
+            build.extension_length = extender.extension_length
+            build.extender_type = extender.extender_type
+            build.extension_time = extender.extension_time
+            build.retraction_time = extender.retraction_time
+        return build
 
     def copy_for_edit(self, *, source_messages: tuple[MessageRef, ...] | None = None) -> Build:
         """Create an unsaved copy for previewing edits, without ORM history.

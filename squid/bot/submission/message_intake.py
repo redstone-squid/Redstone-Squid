@@ -161,7 +161,7 @@ class BuildMessageIntake[BotT: squid.bot.app.RedstoneSquid]:
                 index=index,
                 owner_account_id=owner_account_id,
                 source_message_id=message.id,
-                candidate=candidate.facts,
+                candidate=candidate.spec,
                 context=context,
             )
             for index, candidate in enumerate(candidates)

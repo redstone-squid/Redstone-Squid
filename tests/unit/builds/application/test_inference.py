@@ -16,15 +16,14 @@ from squid.core.builds.application import (
     ContextMessage,
     InferenceResult,
     InferredBuild,
+    InferredSpec,
     InlineImage,
 )
-from squid.core.builds.domain import GeneralDraftDetails, RestrictionTypeLiteral
+from squid.core.builds.domain import DoorSpec, ExtenderSpec, RestrictionTypeLiteral
 from squid.core.builds.domain.credits import Credit, CreditAttribution, CreditKind, CreditRole
-from squid.core.builds.domain.models import DoorDraftDetails, ExtenderDraftDetails
 from squid.core.submissions.application.forms import build_submission_manifest
 from squid.core.submissions.application.prefill import project_submission
 from squid.core.submissions.domain import SubmissionOrigin
-from squid.core.submissions.infrastructure.inference_payloads import BuildDraftPayload
 from squid.core.versions.errors import InvalidVersionError
 from tests.support.expansion import expansion_document
 
@@ -142,26 +141,24 @@ async def test_infer_maps_structured_build_and_validates_tags() -> None:
     # content: the bundle is a body message plus a follow-up, not one concatenation.
     assert [message.id for message in build.source_messages] == [10, 11]
     assert [message.content for message in build.source_messages] == ["A redstone door", "and it is fast"]
-    assert build.completion_time is None
+    assert build.spec.completion_time is None
     assert build.source_messages[0].channel_id == 30
     assert build.source_messages[0].guild_id == 40
     assert str(build.source_messages[0].created_at) == "2026-01-01T00:00:00Z"
-    assert build.category is not None
-    assert build.category.value == "Door"
-    assert isinstance(build.details, DoorDraftDetails)
-    assert build.details.door_dimensions == (3, 4, 1)
-    assert build.dimensions == (8, 9, 10)
-    assert build.component_restrictions == ["No Observers"]
-    unknown_restrictions = build.extra_info.get("unknown_restrictions")
-    assert unknown_restrictions is not None
-    assert unknown_restrictions.get("component_restrictions") == ["Mystery"]
-    assert build.patterns == ["Regular"]
-    assert build.extra_info.get("unknown_patterns") == ["Unknown Pattern"]
-    assert build.version_spec == "1.20+"
-    assert build.versions == ["Java 1.20.0", "Java 1.21.0"]
-    assert build.description is None
-    assert build.details.normal_opening_time == 20
-    assert build.details.normal_closing_time == 10
+    assert build.spec.category is not None
+    assert build.spec.category.value == "Door"
+    assert isinstance(build.spec.details, DoorSpec)
+    assert build.spec.details.door_dimensions == (3, 4, 1)
+    assert build.spec.dimensions == (8, 9, 10)
+    assert build.spec.component_restrictions == ("No Observers",)
+    assert build.spec.unresolved.restrictions == (("component_restrictions", "Mystery"),)
+    assert build.spec.patterns == ("Regular",)
+    assert build.spec.unresolved.patterns == ("Unknown Pattern",)
+    assert build.spec.version_spec == "1.20+"
+    assert build.spec.versions == ("Java 1.20.0", "Java 1.21.0")
+    assert build.spec.description is None
+    assert build.spec.details.normal_opening_time == 20
+    assert build.spec.details.normal_closing_time == 10
 
 
 async def test_infer_returns_multiple_or_no_builds() -> None:
@@ -211,8 +208,8 @@ async def test_missing_version_stays_unknown(version_spec: str | None) -> None:
 
     builds = await service.infer(source(), model="model", context=ActingContext.direct(AnonymousActor()))
 
-    assert builds[0].version_spec is None
-    assert builds[0].versions == []
+    assert builds[0].spec.version_spec is None
+    assert builds[0].spec.versions == ()
     assert versions.resolved_specs == []
 
 
@@ -233,9 +230,9 @@ async def test_invalid_version_preserves_candidates_for_review(
     builds = await service.infer(source(), model="model", context=ActingContext.direct(AnonymousActor()))
 
     assert len(builds) == 2
-    assert builds[0].version_spec == "Java unknown"
-    assert builds[0].versions == []
-    assert builds[1].versions == ["Java 1.20.0"]
+    assert builds[0].spec.version_spec == "Java unknown"
+    assert builds[0].spec.versions == ()
+    assert builds[1].spec.versions == ("Java 1.20.0",)
 
 
 async def test_qualified_timings_and_volume_survive_submission_prefill() -> None:
@@ -259,7 +256,7 @@ async def test_qualified_timings_and_volume_survive_submission_prefill() -> None
     )
 
     (build,) = await service.infer(source(), model="model", context=ActingContext.direct(AnonymousActor()))
-    prefill = project_submission(build, build_submission_manifest(), {}, origin=SubmissionOrigin.DISCORD)
+    prefill = project_submission(build.spec, build_submission_manifest(), {}, origin=SubmissionOrigin.DISCORD)
 
     assert prefill.answers["opening_time"] == 21
     assert prefill.answers["closing_time"] == 27
@@ -268,7 +265,7 @@ async def test_qualified_timings_and_volume_survive_submission_prefill() -> None
     assert "Opening: 1.05s; no input delay" in str(prefill.answers["description"])
     assert "Closing: 1.35s; + 3-gt input delay" in str(prefill.answers["description"])
     assert "Reported volume: 936 blocks" in str(prefill.answers["description"])
-    assert "936 blocks" not in str(build.extra_info)
+    assert not any("936 blocks" in note for note in build.review_notes)
 
 
 async def test_unparseable_timings_preserve_source_facts_without_model_review_commentary() -> None:
@@ -290,16 +287,14 @@ async def test_unparseable_timings_preserve_source_facts_without_model_review_co
 
     (build,) = await service.infer(source(), model="model", context=ActingContext.direct(AnonymousActor()))
 
-    assert isinstance(build.details, DoorDraftDetails)
-    assert build.details.normal_opening_time is None
-    assert build.description is not None
-    assert "Opening: between 1 and 2 seconds" in build.description
-    assert "Needs review:" not in build.description
-    assert "Unclear whether" not in build.description
-    assert build.extra_info.get("inference_review_notes") == [
-        "Unclear whether flush + funnel describes one build or two variants."
-    ]
-    prefill = project_submission(build, build_submission_manifest(), {}, origin=SubmissionOrigin.DISCORD)
+    assert isinstance(build.spec.details, DoorSpec)
+    assert build.spec.details.normal_opening_time is None
+    assert build.spec.description is not None
+    assert "Opening: between 1 and 2 seconds" in build.spec.description
+    assert "Needs review:" not in build.spec.description
+    assert "Unclear whether" not in build.spec.description
+    assert build.review_notes == ("Unclear whether flush + funnel describes one build or two variants.",)
+    prefill = project_submission(build.spec, build_submission_manifest(), {}, origin=SubmissionOrigin.DISCORD)
     assert prefill.answers["description"] == "Opening: between 1 and 2 seconds"
 
 
@@ -335,9 +330,9 @@ async def test_source_links_survive_prefill_without_inventing_or_inheriting_urls
     )
 
     (build,) = await service.infer(inputs, model="model", context=ActingContext.direct(AnonymousActor()))
-    prefill = project_submission(build, build_submission_manifest(), {}, origin=SubmissionOrigin.DISCORD)
+    prefill = project_submission(build.spec, build_submission_manifest(), {}, origin=SubmissionOrigin.DISCORD)
 
-    assert [(link.url, link.media_type) for link in build.links] == [(url, "video")]
+    assert [(link.url, link.media_type) for link in build.spec.links] == [(url, "video")]
     assert str(prefill.answers["description"]).count(url) == 1
     assert reddit in str(prefill.answers["description"])
     assert "invented" not in str(prefill.answers["description"])
@@ -353,7 +348,7 @@ async def test_utility_does_not_acquire_a_door_orientation() -> None:
 
     (build,) = await service.infer(source(), model="model", context=ActingContext.direct(AnonymousActor()))
 
-    assert isinstance(build.details, GeneralDraftDetails)
+    assert build.spec.details is None
 
 
 async def test_author_notes_reject_comparisons_inferred_from_an_outdated_post() -> None:
@@ -390,10 +385,10 @@ async def test_author_notes_reject_comparisons_inferred_from_an_outdated_post() 
     )
 
     (build,) = await service.infer(inputs, model="model", context=ActingContext.direct(AnonymousActor()))
-    prefill = project_submission(build, build_submission_manifest(), {}, origin=SubmissionOrigin.DISCORD)
+    prefill = project_submission(build.spec, build_submission_manifest(), {}, origin=SubmissionOrigin.DISCORD)
 
-    assert build.dimensions == (12, 18, 3)
-    assert build.description == "Reported volume: 648 blocks"
+    assert build.spec.dimensions == (12, 18, 3)
+    assert build.spec.description == "Reported volume: 648 blocks"
     assert prefill.answers["description"] == "Reported volume: 648 blocks"
 
 
@@ -437,7 +432,7 @@ async def test_author_notes_require_an_excerpt_from_this_builds_selected_sources
 
     (build,) = await service.infer(inputs, model="model", context=ActingContext.direct(AnonymousActor()))
 
-    assert build.description is None
+    assert build.spec.description is None
 
 
 @pytest.mark.parametrize(
@@ -484,7 +479,7 @@ async def test_author_notes_recover_formatting_without_rewriting_source(
 
     (build,) = await service.infer(inputs, model="model", context=ActingContext.direct(AnonymousActor()))
 
-    assert build.description == expected
+    assert build.spec.description == expected
 
 
 async def test_author_notes_preserve_explicit_changes_and_requirements_without_rewriting_them() -> None:
@@ -523,10 +518,10 @@ async def test_author_notes_preserve_explicit_changes_and_requirements_without_r
     )
 
     (build,) = await service.infer(inputs, model="model", context=ActingContext.direct(AnonymousActor()))
-    prefill = project_submission(build, build_submission_manifest(), {}, origin=SubmissionOrigin.DISCORD)
+    prefill = project_submission(build.spec, build_submission_manifest(), {}, origin=SubmissionOrigin.DISCORD)
 
-    assert build.description == f"{change}\n{requirement}\n{fix}"
-    assert prefill.answers["description"] == build.description
+    assert build.spec.description == f"{change}\n{requirement}\n{fix}"
+    assert prefill.answers["description"] == build.spec.description
 
 
 def test_missing_creator_uses_a_marked_discord_sender_credit() -> None:
@@ -601,10 +596,10 @@ async def test_visible_and_true_timings_are_kept_separately_through_prefill() ->
         FakeTextGenerator(InferenceResult(builds=[value])), FakeTags(), FakeVersions(), "system"
     )
     [build] = await service.infer(source(), model="test", context=ActingContext.direct(AnonymousActor()))
-    assert isinstance(build.details, DoorDraftDetails)
-    assert (build.details.normal_opening_time, build.details.normal_closing_time) == (27, 27)
-    assert (build.details.visible_opening_time, build.details.visible_closing_time) == (25, 25)
-    projected = project_submission(build, build_submission_manifest(), {}, origin=SubmissionOrigin.DISCORD)
+    assert isinstance(build.spec.details, DoorSpec)
+    assert (build.spec.details.normal_opening_time, build.spec.details.normal_closing_time) == (27, 27)
+    assert (build.spec.details.visible_opening_time, build.spec.details.visible_closing_time) == (25, 25)
+    projected = project_submission(build.spec, build_submission_manifest(), {}, origin=SubmissionOrigin.DISCORD)
     assert [
         projected.answers[field]
         for field in ("opening_time", "closing_time", "visible_opening_time", "visible_closing_time")
@@ -619,10 +614,10 @@ async def test_approximate_minutes_keep_both_ticks_and_the_qualification() -> No
         "system",
     )
     [build] = await service.infer(source(), model="test", context=ActingContext.direct(AnonymousActor()))
-    assert isinstance(build.details, DoorDraftDetails)
-    assert build.details.normal_opening_time == 50400
-    assert build.description is not None
-    assert "~42 minutes" in build.description
+    assert isinstance(build.spec.details, DoorSpec)
+    assert build.spec.details.normal_opening_time == 50400
+    assert build.spec.description is not None
+    assert "~42 minutes" in build.spec.description
 
 
 async def test_measurement_qualifications_and_variant_ranges_remain_source_excerpts() -> None:
@@ -642,7 +637,7 @@ async def test_measurement_qualifications_and_variant_ranges_remain_source_excer
     [build] = await service.infer(
         BuildInferenceInput((message,), (), (), 30, 40), model="test", context=ActingContext.direct(AnonymousActor())
     )
-    assert build.description == "(including floor)\nbreaks record at: n=5-14 wide"
+    assert build.spec.description == "(including floor)\nbreaks record at: n=5-14 wide"
 
 
 async def test_expandable_source_facts_survive_inference_without_sample_dimensions() -> None:
@@ -680,15 +675,15 @@ async def test_expandable_source_facts_survive_inference_without_sample_dimensio
     )
     service = BuildInferenceService(generator, FakeTags(), FakeVersions(), "system prompt")
     builds = await service.infer(inputs, model="test-model", context=ActingContext.direct(AnonymousActor()))
-    assert isinstance(builds[0].details, DoorDraftDetails)
-    actual = builds[0].details.door_expansion
+    assert isinstance(builds[0].spec.details, DoorSpec)
+    actual = builds[0].spec.details.parameterization
     assert actual is not None
     assert actual.parameters == document.parameters
     assert actual.raw_description == document.raw_description
     assert [branch.model_dump(exclude={"evidence"}) for branch in actual.branches] == [
         branch.model_dump(exclude={"evidence"}) for branch in document.branches
     ]
-    assert builds[0].details.door_dimensions == (None, None, None)
+    assert builds[0].spec.details.door_dimensions == (None, None, None)
 
 
 @pytest.mark.parametrize(
@@ -726,9 +721,9 @@ async def test_malformed_provider_fields_do_not_discard_a_build_or_its_other_cre
     builds = await service.infer(inputs, model="test", context=ActingContext.direct(AnonymousActor()))
 
     assert len(builds) == 2
-    assert [credit.name for credit in builds[0].credits] == ["Builder", "Alice"]
-    assert builds[0].credits[0].subject is None
-    assert builds[0].credits[0].username == (None if kind == "name" else username)
+    assert [credit.name for credit in builds[0].spec.credits] == ["Builder", "Alice"]
+    assert builds[0].spec.credits[0].subject is None
+    assert builds[0].spec.credits[0].username == (None if kind == "name" else username)
 
 
 @pytest.mark.parametrize("name", ["", " ", "x" * 256])
@@ -784,11 +779,7 @@ async def test_timings_without_a_category_field_survive_retention_and_prefill(
     )
 
     [build] = await service.infer(inputs, model="test", context=ActingContext.direct(AnonymousActor()))
-    retained = (
-        TypeAdapter(BuildDraftPayload)
-        .validate_json(TypeAdapter(BuildDraftPayload).dump_json(BuildDraftPayload.from_draft(build)))
-        .to_draft()
-    )
+    retained = TypeAdapter(InferredSpec).validate_json(TypeAdapter(InferredSpec).dump_json(build)).spec
     projected = project_submission(retained, build_submission_manifest(), {}, origin=SubmissionOrigin.DISCORD)
 
     assert projected.answers["description"] == f"{label}: {duration}"
@@ -813,11 +804,7 @@ async def test_extender_stroke_and_timings_survive_retained_candidates_and_prefi
         FakeTextGenerator(InferenceResult(builds=[value])), FakeTags(), FakeVersions(), "system"
     )
     [build] = await service.infer(source(), model="test", context=ActingContext.direct(AnonymousActor()))
-    retained = (
-        TypeAdapter(BuildDraftPayload)
-        .validate_json(TypeAdapter(BuildDraftPayload).dump_json(BuildDraftPayload.from_draft(build)))
-        .to_draft()
-    )
+    retained = TypeAdapter(InferredSpec).validate_json(TypeAdapter(InferredSpec).dump_json(build)).spec
     projected = project_submission(retained, build_submission_manifest(), {}, origin=SubmissionOrigin.DISCORD)
     assert projected.answers["movement_orientation"] == "vertical_up"
     assert projected.answers["extension_length"] == 2
@@ -834,10 +821,10 @@ async def test_seamless_and_reset_measurements_remain_separate_from_the_duration
         FakeTextGenerator(InferenceResult(builds=[value])), FakeTags(), FakeVersions(), "system"
     )
     [build] = await service.infer(source(), model="test", context=ActingContext.direct(AnonymousActor()))
-    assert isinstance(build.details, DoorDraftDetails)
-    assert build.details.normal_opening_time == 2
-    assert build.details.visible_opening_time is None
-    assert build.description == "Opening: 0.1s; 0.25s seamless, 0.05s reset"
+    assert isinstance(build.spec.details, DoorSpec)
+    assert build.spec.details.normal_opening_time == 2
+    assert build.spec.details.visible_opening_time is None
+    assert build.spec.description == "Opening: 0.1s; 0.25s seamless, 0.05s reset"
 
 
 async def test_inference_keeps_valid_links_when_the_model_invents_an_empty_or_malformed_url() -> None:
@@ -850,9 +837,9 @@ async def test_inference_keeps_valid_links_when_the_model_invents_an_empty_or_ma
     [build] = await service.infer(
         BuildInferenceInput((message,), (), (), 30, 40), model="test", context=ActingContext.direct(AnonymousActor())
     )
-    assert [link.url for link in build.links] == [urls[-1]]
-    assert build.description == "Reference: https://example.test/video.mp4"
-    prefill = project_submission(build, build_submission_manifest(), {}, origin=SubmissionOrigin.DISCORD)
+    assert [link.url for link in build.spec.links] == [urls[-1]]
+    assert build.spec.description == "Reference: https://example.test/video.mp4"
+    prefill = project_submission(build.spec, build_submission_manifest(), {}, origin=SubmissionOrigin.DISCORD)
     assert prefill.unresolved == ()
     assert prefill.answers["video_urls"] == [urls[-1]]
 
@@ -867,7 +854,7 @@ async def test_explicit_edition_survives_without_guessing_a_release(spec: str | 
         "system",
     )
     [build] = await service.infer(source(), model="test", context=ActingContext.direct(AnonymousActor()))
-    assert build.version_spec == expected
+    assert build.spec.version_spec == expected
     assert versions.resolved_specs == [expected]
 
 
@@ -913,10 +900,10 @@ async def test_unassigned_timing_pair_is_quoted_without_guessing_its_direction()
     [build] = await service.infer(
         BuildInferenceInput((message,), (), (), 30, 40), model="test", context=ActingContext.direct(AnonymousActor())
     )
-    assert isinstance(build.details, ExtenderDraftDetails)
-    assert build.details.extension_time == 0
-    assert build.details.retraction_time is None
-    assert build.description == "instant/0.25"
+    assert isinstance(build.spec.details, ExtenderSpec)
+    assert build.spec.details.extension_time == 0
+    assert build.spec.details.retraction_time is None
+    assert build.spec.description == "instant/0.25"
 
 
 async def test_timing_fallback_does_not_assign_shared_measurements_to_each_variant() -> None:
@@ -930,7 +917,7 @@ async def test_timing_fallback_does_not_assign_shared_measurements_to_each_varia
     builds = await service.infer(
         BuildInferenceInput((message,), (), (), 30, 40), model="test", context=ActingContext.direct(AnonymousActor())
     )
-    assert [build.description for build in builds] == [None, None]
+    assert [build.spec.description for build in builds] == [None, None]
 
 
 async def test_timing_fallback_ignores_dates_and_durations_already_represented() -> None:
@@ -953,7 +940,7 @@ async def test_timing_fallback_ignores_dates_and_durations_already_represented()
     [build] = await service.infer(
         BuildInferenceInput((message,), (), (), 30, 40), model="test", context=ActingContext.direct(AnonymousActor())
     )
-    assert build.description is None
+    assert build.spec.description is None
 
 
 async def test_a_source_quote_already_covering_an_unparseable_timing_is_not_repeated() -> None:
@@ -969,9 +956,9 @@ async def test_a_source_quote_already_covering_an_unparseable_timing_is_not_repe
     [build] = await service.infer(
         BuildInferenceInput((message,), (), (), 30, 40), model="test", context=ActingContext.direct(AnonymousActor())
     )
-    assert isinstance(build.details, DoorDraftDetails)
-    assert build.details.normal_opening_time is None
-    assert build.description == excerpt
+    assert isinstance(build.spec.details, DoorSpec)
+    assert build.spec.details.normal_opening_time is None
+    assert build.spec.description == excerpt
 
 
 def test_self_attribution_uses_the_observed_author_name_instead_of_the_word_me() -> None:
@@ -1002,7 +989,7 @@ async def test_equal_qualified_opening_and_closing_times_keep_both_direction_lab
         "system",
     )
     [build] = await service.infer(source(), model="test", context=ActingContext.direct(AnonymousActor()))
-    assert build.description == (
+    assert build.spec.description == (
         "Opening: 0.45s; 0 gt input delay, 0 gt reset\nClosing: 0.45s; 0 gt input delay, 0 gt reset"
     )
 
@@ -1027,10 +1014,10 @@ async def test_equal_pair_values_are_not_both_covered_by_one_assigned_measuremen
     [build] = await service.infer(
         BuildInferenceInput((message,), (), (), 30, 40), model="test", context=ActingContext.direct(AnonymousActor())
     )
-    assert isinstance(build.details, DoorDraftDetails)
-    assert build.details.normal_opening_time == 5
-    assert build.details.normal_closing_time is None
-    assert build.description == "0.25/0.25s"
+    assert isinstance(build.spec.details, DoorSpec)
+    assert build.spec.details.normal_opening_time == 5
+    assert build.spec.details.normal_closing_time is None
+    assert build.spec.description == "0.25/0.25s"
 
 
 async def test_incomplete_expansion_bounds_do_not_discard_a_message_group() -> None:
@@ -1051,10 +1038,10 @@ async def test_incomplete_expansion_bounds_do_not_discard_a_message_group() -> N
         BuildInferenceInput((message,), (), (), 30, 40), model="test", context=ActingContext.direct(AnonymousActor())
     )
     assert len(builds) == 2
-    assert isinstance(builds[0].details, DoorDraftDetails)
-    assert builds[0].details.door_expansion is not None
-    assert builds[0].details.door_expansion.parameters[0].maximum_kind == "unknown"
-    assert builds[0].details.door_expansion.branches[0].domain == "x=1-14 wide"
+    assert isinstance(builds[0].spec.details, DoorSpec)
+    assert builds[0].spec.details.parameterization is not None
+    assert builds[0].spec.details.parameterization.parameters[0].maximum_kind == "unknown"
+    assert builds[0].spec.details.parameterization.branches[0].domain == "x=1-14 wide"
 
 
 async def test_inference_keeps_explicit_version_exclusions() -> None:
@@ -1070,8 +1057,8 @@ async def test_inference_keeps_explicit_version_exclusions() -> None:
     context = ActingContext.direct(AnonymousActor())
     (build,) = await service.infer(source(), model="test", context=context)
 
-    assert build.version_spec == "1.8+, !1.16+"
-    assert build.versions == ["Java 1.8.0", "Java 1.15.2"]
+    assert build.spec.version_spec == "1.8+, !1.16+"
+    assert build.spec.versions == ("Java 1.8.0", "Java 1.15.2")
     versions.resolve_spec.assert_awaited_once_with("1.8+, !1.16+", context=context)
 
 
@@ -1089,8 +1076,8 @@ async def test_numeric_edge_shorthand_is_seconds_without_combining_reset(value: 
 
     (build,) = await service.infer(source(), model="test", context=ActingContext.direct(AnonymousActor()))
 
-    assert isinstance(build.details, DoorDraftDetails)
-    assert build.details.normal_opening_time == expected
+    assert isinstance(build.spec.details, DoorSpec)
+    assert build.spec.details.normal_opening_time == expected
 
 
 async def test_reset_only_qualification_does_not_become_a_movement_duration() -> None:
@@ -1105,9 +1092,9 @@ async def test_reset_only_qualification_does_not_become_a_movement_duration() ->
 
     (build,) = await service.infer(source(), model="test", context=ActingContext.direct(AnonymousActor()))
 
-    assert isinstance(build.details, DoorDraftDetails)
-    assert build.details.normal_closing_time is None
-    assert "10s reset on closing" in (build.description or "")
+    assert isinstance(build.spec.details, DoorSpec)
+    assert build.spec.details.normal_closing_time is None
+    assert "10s reset on closing" in (build.spec.description or "")
 
 
 @pytest.mark.parametrize("mention", ["<@123456789012345678>", "<@!123456789012345678>"])
@@ -1176,7 +1163,7 @@ async def test_leading_outdated_status_survives_omitted_model_notes(text: str, m
         BuildInferenceInput((message,), (), (), 30, 40), model="test", context=ActingContext.direct(AnonymousActor())
     )
 
-    assert build.description == marker
+    assert build.spec.description == marker
 
 
 @pytest.mark.parametrize("in_title", [False, True])
@@ -1194,7 +1181,7 @@ async def test_outdated_status_does_not_duplicate_the_models_title_or_quote(in_t
         BuildInferenceInput((message,), (), (), 30, 40), model="test", context=ActingContext.direct(AnonymousActor())
     )
 
-    assert build.description == (None if in_title else "[OUTDATED]")
+    assert build.spec.description == (None if in_title else "[OUTDATED]")
 
 
 async def test_outdated_status_is_not_assigned_to_every_variant_in_a_shared_post() -> None:
@@ -1207,7 +1194,7 @@ async def test_outdated_status_is_not_assigned_to_every_variant_in_a_shared_post
         BuildInferenceInput((message,), (), (), 30, 40), model="test", context=ActingContext.direct(AnonymousActor())
     )
 
-    assert [build.description for build in builds] == [None, None]
+    assert [build.spec.description for build in builds] == [None, None]
 
 
 async def test_outdated_reference_and_context_do_not_mark_the_current_build_outdated() -> None:
@@ -1223,7 +1210,7 @@ async def test_outdated_reference_and_context_do_not_mark_the_current_build_outd
         context=ActingContext.direct(AnonymousActor()),
     )
 
-    assert build.description is None
+    assert build.spec.description is None
 
 
 @pytest.mark.parametrize(
@@ -1246,11 +1233,11 @@ async def test_instant_edge_labels_keep_zero_durations_and_separate_reset_qualif
         BuildInferenceInput((message,), (), (), 30, 40), model="test", context=ActingContext.direct(AnonymousActor())
     )
 
-    assert isinstance(build.details, DoorDraftDetails)
-    assert (build.details.normal_opening_time, build.details.normal_closing_time) == (0, 0)
-    assert build.description is not None
-    assert "0.15s seamless, 0.35s reset" in build.description
-    assert "6.5s reset" in build.description
+    assert isinstance(build.spec.details, DoorSpec)
+    assert (build.spec.details.normal_opening_time, build.spec.details.normal_closing_time) == (0, 0)
+    assert build.spec.description is not None
+    assert "0.15s seamless, 0.35s reset" in build.spec.description
+    assert "6.5s reset" in build.spec.description
 
 
 @pytest.mark.parametrize("value", ["not instant", "instant reset", "instant after reset", "not insta", "insta reset"])
@@ -1264,5 +1251,5 @@ async def test_instant_prose_does_not_establish_zero_opening_time(value: str) ->
 
     [build] = await service.infer(source(), model="test", context=ActingContext.direct(AnonymousActor()))
 
-    assert isinstance(build.details, DoorDraftDetails)
-    assert build.details.normal_opening_time is None
+    assert isinstance(build.spec.details, DoorSpec)
+    assert build.spec.details.normal_opening_time is None

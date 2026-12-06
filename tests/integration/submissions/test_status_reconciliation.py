@@ -12,8 +12,8 @@ from pydantic import TypeAdapter
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from squid.core.builds.application.inference import BuildInferenceInput
-from squid.core.builds.domain import BuildCategory, BuildInput
+from squid.core.builds.application.inference import BuildInferenceInput, InferredSpec
+from squid.core.builds.domain import BuildCategory, BuildSpec
 from squid.core.errors import JSONValue
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.submissions.application.inference_runs import candidate_id
@@ -49,7 +49,9 @@ async def test_run_and_draft_changes_enqueue_minimal_status(
     assert claim_token is not None
     await transact(
         runs,
-        lambda uow: uow.inference_runs.complete(run, claim_token, (BuildInput(category=BuildCategory.OTHER),)),
+        lambda uow: uow.inference_runs.complete(
+            run, claim_token, (InferredSpec(BuildSpec(category=BuildCategory.OTHER), ()),)
+        ),
         commit=True,
     )
     initial = await create_draft(sessions, owner)

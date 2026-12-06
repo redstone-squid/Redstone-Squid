@@ -10,7 +10,7 @@ from whenever import Instant
 from squid.core.actors import ActingContext, Actor
 from squid.core.builds.application import BuildService
 from squid.core.builds.application.ports import BuildUnitOfWork
-from squid.core.builds.domain import BuildInput
+from squid.core.builds.domain import BuildSpec
 from squid.core.builds.errors import BuildNotFoundError, BuildRevisionMismatchError
 from squid.core.builds.models import Build
 from squid.core.errors import (
@@ -25,7 +25,6 @@ from squid.core.pagination import FIRST_PAGE, ChronologicalSort, Page, PageSelec
 from squid.core.permissions.application import PermissionService
 from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_EDIT, BUILD_SUBMISSION_RECALC
 from squid.core.submissions.application.recalculation_values import (
-    RecalculationFacts,
     RecalculationProposal,
     RecalculationProposalFilters,
     RecalculationProposalSort,
@@ -83,7 +82,7 @@ class RecalculationProposalService:
         owner_account_id: int,
         context: ActingContext,
         source_message_id: int,
-        candidate: BuildInput,
+        candidate: BuildSpec,
     ) -> RecalculationProposal:
         """Retain one stable candidate; inference alone never writes the target build."""
         actor = context.effective
@@ -100,7 +99,7 @@ class RecalculationProposalService:
                         owner_account_id,
                         actor.linked_account_id,
                         source_message_id,
-                        RecalculationFacts.from_draft(candidate),
+                        candidate,
                         None,
                         None,
                         {},
@@ -195,7 +194,7 @@ class RecalculationProposalService:
                 message = "Choose a build linked to this source message."
                 raise ValidationError(message)
             before = recalculation_values(build)
-            await self._builds.prepare_edit(build, proposal.facts.patch(build), context=ActingContext.for_actor(actor))
+            await self._builds.prepare_edit(build, proposal.patch(build), context=ActingContext.for_actor(actor))
             matched = replace(
                 proposal,
                 build_id=build_id,
@@ -218,7 +217,7 @@ class RecalculationProposalService:
         """Apply the reviewed changes after rechecking access and the build revision.
 
         An already applied proposal returns its receipt. A changed build or newly
-        resolved facts require another review; approval never silently updates
+        resolved values require another review; approval never silently updates
         the retained diff.
         """
         actor = context.effective
@@ -242,10 +241,10 @@ class RecalculationProposalService:
                     current=build.revision,
                 )
             prepared = await self._builds.prepare_edit(
-                build.copy_for_edit(), proposal.facts.patch(build), context=ActingContext.for_actor(actor)
+                build.copy_for_edit(), proposal.patch(build), context=ActingContext.for_actor(actor)
             )
             if recalculation_values(prepared) != proposal.after:
-                message = "Resolved build facts changed since review; renew the proposal before approving. "
+                message = "Resolved build values changed since review; renew the proposal before approving. "
                 raise ConflictError(message)
             return await self._approve_prepared(proposal, prepared, actor)
 

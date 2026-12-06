@@ -42571,6 +42571,175 @@
         ],
         "title": "BuildSearchResult"
       },
+      "BuildSpec": {
+        "properties": {
+          "category": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/BuildCategory"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "display_name": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "description": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "dimensions": {
+            "prefixItems": [
+              {
+                "oneOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              {
+                "oneOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              {
+                "oneOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            ],
+            "type": "array",
+            "default": [
+              null,
+              null,
+              null
+            ]
+          },
+          "version_spec": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "versions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "default": []
+          },
+          "patterns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "default": []
+          },
+          "wiring_placement_restrictions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "default": []
+          },
+          "animated_restrictions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "default": []
+          },
+          "component_restrictions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "default": []
+          },
+          "miscellaneous_restrictions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "default": []
+          },
+          "unresolved": {
+            "$ref": "#/components/schemas/UnresolvedTags"
+          },
+          "credits": {
+            "items": {
+              "$ref": "#/components/schemas/Credit"
+            },
+            "type": "array",
+            "default": []
+          },
+          "links": {
+            "items": {
+              "$ref": "#/components/schemas/MediaLink"
+            },
+            "type": "array",
+            "default": []
+          },
+          "completion_time": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "details": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DoorSpec"
+              },
+              {
+                "$ref": "#/components/schemas/ExtenderSpec"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [],
+        "title": "BuildSpec"
+      },
       "BuildSponsor": {
         "properties": {
           "installation_id": {
@@ -45422,6 +45591,115 @@
         ],
         "title": "DoorRegionResult"
       },
+      "DoorSpec": {
+        "properties": {
+          "orientation": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "enum": [
+              "Door",
+              "Skydoor",
+              "Trapdoor",
+              null
+            ]
+          },
+          "parameterization": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DoorParameterization"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "door_dimensions": {
+            "prefixItems": [
+              {
+                "oneOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              {
+                "oneOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              {
+                "oneOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            ],
+            "type": "array",
+            "default": [
+              null,
+              null,
+              null
+            ]
+          },
+          "normal_opening_time": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "normal_closing_time": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "visible_opening_time": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "visible_closing_time": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [],
+        "title": "DoorSpec"
+      },
       "DoorWinningRegion": {
         "properties": {
           "domain": {
@@ -46914,6 +47192,63 @@
         "type": "object",
         "required": [],
         "title": "ExtenderPatch"
+      },
+      "ExtenderSpec": {
+        "properties": {
+          "orientation": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "extension_length": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "extender_type": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "extension_time": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "retraction_time": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [],
+        "title": "ExtenderSpec"
       },
       "FabricChallengeCreateRequest": {
         "properties": {
@@ -48626,6 +48961,29 @@
         ],
         "title": "MediaKind",
         "description": "A hosted media type accepted by a submission."
+      },
+      "MediaLink": {
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "media_type": {
+            "type": "string",
+            "enum": [
+              "image",
+              "video",
+              "world-download",
+              "schematic",
+              "render"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "media_type",
+          "url"
+        ],
+        "title": "MediaLink"
       },
       "MergeCodeDetail": {
         "properties": {
@@ -52907,192 +53265,6 @@
         "title": "Reason",
         "description": "Why a decision came out the way it did."
       },
-      "RecalculationFacts": {
-        "properties": {
-          "category": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/BuildCategory"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "version_spec": {
-            "oneOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "width": {
-            "oneOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "height": {
-            "oneOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "depth": {
-            "oneOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "door_width": {
-            "oneOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "door_height": {
-            "oneOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "door_depth": {
-            "oneOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "door_orientation": {
-            "oneOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "door_parameterization": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/DoorParameterization"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "normal_opening_time": {
-            "oneOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "normal_closing_time": {
-            "oneOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "patterns": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "default": []
-          },
-          "credits": {
-            "items": {
-              "$ref": "#/components/schemas/Credit"
-            },
-            "type": "array",
-            "default": []
-          },
-          "creators_ign": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "default": []
-          },
-          "wiring_placement_restrictions": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "default": []
-          },
-          "animated_restrictions": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "default": []
-          },
-          "component_restrictions": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "default": []
-          },
-          "miscellaneous_restrictions": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "default": []
-          },
-          "description": {
-            "oneOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "type": "object",
-        "required": [],
-        "title": "RecalculationFacts"
-      },
       "RecalculationMatchRequest": {
         "properties": {
           "build_id": {
@@ -53123,8 +53295,8 @@
           "source_message_id": {
             "type": "integer"
           },
-          "facts": {
-            "$ref": "#/components/schemas/RecalculationFacts"
+          "spec": {
+            "$ref": "#/components/schemas/BuildSpec"
           },
           "build_id": {
             "oneOf": [
@@ -53188,10 +53360,10 @@
           "build_id",
           "expected_revision",
           "expires_at",
-          "facts",
           "id",
           "run_id",
-          "source_message_id"
+          "source_message_id",
+          "spec"
         ],
         "title": "RecalculationProposalResponse"
       },

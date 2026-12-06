@@ -9,6 +9,7 @@ from squid.core.builds.application.inference import (
     ContextMessage,
     InferenceResult,
     InferredBuild,
+    InferredSpec,
     InlineImage,
 )
 from squid.core.builds.application.queries import (
@@ -37,6 +38,7 @@ __all__ = [
     "ContextMessage",
     "InferenceResult",
     "InferredBuild",
+    "InferredSpec",
     "InlineImage",
     "PublicBuildDimensions",
     "PublicBuildLinks",

@@ -92,7 +92,7 @@ class InferenceCandidatesScreen(sd.Screen[None, Any, "RedstoneSquid"]):
         current = next((item for item in self.candidates if str(item.id) == self.selected), None)
         details: list[sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]] = []
         if current is not None:
-            if current.facts.category is None:
+            if current.spec.category is None:
                 details.append(
                     sl.choices(
                         *(sl.choice(item.value, key=item.value) for item in BuildCategory),
@@ -184,9 +184,9 @@ class InferenceCandidatesScreen(sd.Screen[None, Any, "RedstoneSquid"]):
 
 
 def _candidate_label(number: int, candidate: InferenceCandidate) -> sl.TextLike:
-    if candidate.facts.category is None:
+    if candidate.spec.category is None:
         return md_tr(t"inference-candidate-uncategorized = Candidate {number}: choose a category")
-    category = candidate.facts.category.value
+    category = candidate.spec.category.value
     return md_tr(t"inference-candidate = Candidate {number}: {category}")
 
 

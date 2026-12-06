@@ -8,25 +8,22 @@ from dataclasses import asdict, replace
 from typing import Any
 from uuid import UUID
 
-from pydantic import TypeAdapter
 from sqlalchemy import Select, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from whenever import Instant
 
+from squid.core.builds.domain import BuildSpec
 from squid.core.errors import AuthorizationError, ConflictError, NotFoundError
 from squid.core.pagination import Page, PageSelector
 from squid.core.persistence.advisory_locks import AdvisoryLockNamespace, lock_uuid
 from squid.core.persistence.paging import KeysetOrder
 from squid.core.submissions.application.recalculation_values import (
-    RecalculationFacts,
     RecalculationProposal,
     RecalculationProposalFilters,
     RecalculationProposalSort,
     RecalculationProposalStatus,
 )
 from squid.core.submissions.models.recalculation import SubmissionRecalculationProposal
-
-_REVISION_FACTS = TypeAdapter(RecalculationFacts)
 
 
 class PostgresRecalculationProposals:
@@ -48,7 +45,7 @@ class PostgresRecalculationProposals:
                 raise AuthorizationError
             return _snapshot(existing)
         values = asdict(proposal)
-        values["facts"] = _REVISION_FACTS.dump_python(proposal.facts, mode="json")
+        values["spec"] = proposal.spec.to_json()
         model = SubmissionRecalculationProposal(**values)
         session.add(model)
         return _snapshot(model)
@@ -150,7 +147,7 @@ def _snapshot(model: SubmissionRecalculationProposal) -> RecalculationProposal:
         model.owner_account_id,
         model.requested_by_account_id,
         model.source_message_id,
-        _REVISION_FACTS.validate_python(model.facts),
+        BuildSpec.from_json(model.spec),
         model.build_id,
         model.expected_revision,
         model.before,

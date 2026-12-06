@@ -13,10 +13,13 @@ from alembic.migration import MigrationContext
 from alembic.operations import Operations
 from alembic.script import ScriptDirectory
 from alembic.util.exc import CommandError
+from pydantic import TypeAdapter
 from sqlalchemy import Connection, create_engine, text
 from sqlalchemy.exc import DBAPIError
 from testcontainers.postgres import PostgresContainer
 
+from squid.core.builds.application.inference import InferredSpec
+from squid.core.builds.domain import BuildSpec, DoorSpec, ExtenderSpec
 from squid.core.persistence.alembic_entities import current_entities
 from squid.core.persistence.migration_history import (
     HISTORY_TABLE,
@@ -45,6 +48,7 @@ NOTIFICATION_DELIVERY_OWNER_PARENT_REVISION = "a4c8e1f6b9d2"
 IMMUTABLE_FINALIZATION_INPUT_REVISION = "c8e2a5b0d3f6"
 QUEUE_CLAIM_CHECK_REVISION = "f3c6b9e4a1d7"
 CANONICAL_TAG_KEYS_REVISION = "b2d47e9a6c13"
+BUILD_SPEC_PAYLOADS_REVISION = "c9e1f47a2b85"
 
 pytestmark = pytest.mark.filterwarnings("ignore:Expression #.* detected to include an operator clause:UserWarning")
 """Autogenerate cannot compare an index expression carrying an operator class.
@@ -3915,5 +3919,93 @@ def test_imported_tags_take_the_keys_their_names_spell(
         command.downgrade(config, f"{CANONICAL_TAG_KEYS_REVISION}-1")
         with engine.connect() as connection:
             assert connection.execute(text("SELECT count(*) FROM tag_aliases")).scalar_one() == 0
+    finally:
+        engine.dispose()
+
+
+def test_inferred_builds_become_build_specs_and_flatten_back(
+    migration_database_url: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Stored candidates and proposals decode as specs after upgrade and keep their values on downgrade."""
+    monkeypatch.setenv("SQUID_DATABASE_URL", migration_database_url)
+    config = Config(toml_file="pyproject.toml")
+    command.upgrade(config, f"{BUILD_SPEC_PAYLOADS_REVISION}-1")
+    engine = create_engine(migration_database_url)
+    door = {
+        "category": "Door",
+        "width": 5,
+        "height": None,
+        "depth": 3,
+        "patterns": ["Regular"],
+        "component_restrictions": ["No Observers"],
+        "extra_info": {
+            "unknown_restrictions": {"wiring_placement_restrictions": ["Floating wires"]},
+            "inference_review_notes": ["Check the timing"],
+        },
+        "creators_ign": [],
+        "tags": [],
+        "source_messages": [{"id": 10, "content": "A door"}],
+        "door_orientation": "Skydoor",
+        "door_width": 2,
+        "door_height": 2,
+        "door_depth": 1,
+        "normal_opening_time": 20,
+        "extender_orientation": None,
+        "extension_length": None,
+    }
+    undecided_extender = {"category": None, "extension_length": 4, "source_messages": []}
+    facts = {"category": "Door", "width": 9, "door_width": 4, "door_orientation": "Door", "patterns": []}
+    run_id, proposal_id = uuid4(), uuid4()
+    try:
+        with engine.begin() as connection:
+            owner = connection.execute(text("INSERT INTO accounts DEFAULT VALUES RETURNING id")).scalar_one()
+            connection.execute(
+                text(
+                    "INSERT INTO submission_inference_runs (id, owner_account_id, inputs, state, expires_at, candidates)"
+                    " VALUES (:id, :owner, '{}'::jsonb, 'completed', now() + interval '1 day', CAST(:candidates AS jsonb))"
+                ),
+                {"id": run_id, "owner": owner, "candidates": json.dumps([door, undecided_extender])},
+            )
+            connection.execute(
+                text(
+                    "INSERT INTO submission_revision_proposals"
+                    " (id, run_id, owner_account_id, requested_by_account_id, source_message_id, facts, before, after,"
+                    " expires_at)"
+                    " VALUES (:id, :run, :owner, :owner, 10, CAST(:facts AS jsonb), '{}', '{}', now() + interval '1 day')"
+                ),
+                {"id": proposal_id, "run": run_id, "owner": owner, "facts": json.dumps(facts)},
+            )
+
+        command.upgrade(config, BUILD_SPEC_PAYLOADS_REVISION)
+        with engine.connect() as connection:
+            candidates = connection.execute(text("SELECT candidates FROM submission_inference_runs")).scalar_one()
+            stored_spec = connection.execute(text("SELECT spec FROM submission_revision_proposals")).scalar_one()
+        inferred = [TypeAdapter(InferredSpec).validate_python(candidate) for candidate in candidates]
+        assert inferred[0].spec.dimensions == (5, None, 3)
+        assert inferred[0].spec.unresolved.restrictions == (("wiring_placement_restrictions", "Floating wires"),)
+        assert inferred[0].spec.details == DoorSpec(
+            orientation="Skydoor", door_dimensions=(2, 2, 1), normal_opening_time=20
+        )
+        assert inferred[0].review_notes == ("Check the timing",)
+        assert inferred[0].source_messages[0].id == 10
+        assert inferred[1].spec.details == ExtenderSpec(extension_length=4)
+        proposal_spec = BuildSpec.from_json(stored_spec)
+        assert proposal_spec.dimensions == (9, None, None)
+        assert proposal_spec.details == DoorSpec(orientation="Door", door_dimensions=(4, None, None))
+
+        command.downgrade(config, f"{BUILD_SPEC_PAYLOADS_REVISION}-1")
+        with engine.connect() as connection:
+            candidates = connection.execute(text("SELECT candidates FROM submission_inference_runs")).scalar_one()
+            restored_facts = connection.execute(text("SELECT facts FROM submission_revision_proposals")).scalar_one()
+        assert candidates[0]["door_width"] == 2
+        assert candidates[0]["door_orientation"] == "Skydoor"
+        assert candidates[0]["extra_info"]["inference_review_notes"] == ["Check the timing"]
+        assert candidates[1]["extension_length"] == 4
+        assert (restored_facts["width"], restored_facts["door_width"], restored_facts["door_orientation"]) == (
+            9,
+            4,
+            "Door",
+        )
     finally:
         engine.dispose()
