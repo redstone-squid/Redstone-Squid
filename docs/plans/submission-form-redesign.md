@@ -45,77 +45,42 @@ What is wrong, roughly by how much it costs a submitter:
 
 Yes, but only as meaning, not layout. Discord splits sections into modals of at most five
 fields, and the Minecraft and CLI clients have no other source of grouping, so the server must
-still say which fields belong together. What the manifest should stop doing is encode one page
-layout: the web page chooses its own columns, collapses and order, from facts the manifest gives:
+still say which fields belong together. The page layout is each client's choice, made from how
+the manifest says fields relate.
 
-- **`importance`** per field: `essential`, `common` or `detail`. Clients show essentials first,
-  common fields normally, and details behind "More". This replaces "(optional)": required fields
-  get a mark instead, since they are the minority.
-- **Typed values instead of sibling fields.** A measurement is `{value, approximate}`, so the
-  approximate flag belongs to its number. Links are one list of `{url, kind}`. Proposals are
-  choice values with a `proposed` flag, not separate fields.
-- **`source: "schematic"`** on fields the schematic measures, so clients can fill and lock them
-  (with an override) rather than ask.
+## Revision 16 (done)
 
-## Proposal
+Answer shapes stay as they were, except links, so clients that ignore the new keys keep working:
 
-### Page shape (web)
+- `detail` marks fields most submitters skip (visible and reset times, reported volume); the web
+  puts them under "More details".
+- `approximate_field` pairs a measurement with its precision flag; the web shows a checkbox
+  under the number.
+- `proposals_field` pairs restrictions, patterns and showcase tags with a list of new names; the
+  web picker offers "Propose *name*". Typed restriction proposals remain for Discord imports.
+  Proposed names reach the build unresolved, including `unknown_showcase_tags`.
+- `links`, a `link_list` of `{url, kind}`, replaces the three link fields. The web guesses the
+  kind from the address; Discord does the same with `MediaLink.guess`.
+- Web drafts are not asked for the exported version; the schematic's version prefills "Works
+  in", now labelled as such.
 
-Two columns on wide screens. The left column is the form; the right column is a sticky live
-preview: the build card as the catalogue will show it, then the records it would win, then the
-checklist and Submit. On narrow screens the preview follows the form.
+The web marks required fields instead of optional ones and shows the record preview beside the
+form.
 
-Form order:
+## Still to do
 
-1. **Schematic and media.** One drop zone that takes both. Images show thumbnails, videos their
-   poster, the schematic an embedded `SchematicViewer`. Measurements the schematic yields fill
-   their fields at once, with an undo, instead of "Use 5 wide" chips.
-2. **The build.** Category essentials (door type and opening; extender direction and length),
-   then the main timings. Visible and reset times sit behind "More timings". Each measurement has
-   an inline "≈ approximate" toggle.
-3. **Name and credits.** Name, credits, description, completion date (month picker).
-4. **Classification.** Patterns, restrictions and tags as creatable comboboxes: typing a name
-   that does not exist offers "Propose *name*", which staff review. A proposed restriction asks
-   for its kind (wiring, animation, component) in the same popover.
-5. **Links.** One list. Paste a URL; the kind is detected (YouTube and similar are videos, image
-   hosts and extensions are images, Planet Minecraft and archives are world downloads) and can be
-   changed. Each row shows the host and, where available, a thumbnail.
-6. **Publishing.** "Works in": one choice, defaulting to the schematic's version, with known
-   servers as secondary options. Then who can download, licence and the attestation.
-
-Sections without a heading card where one field would sit alone. Build size and reported volume
-show only when there is no schematic.
-
-### Manifest revision 16
-
-- Add `importance` and `source` to `FormField`.
-- Merge `source_version` into `version_compatibility` for every origin; in-game clients prefill
-  it from the version they export from.
-- Add value kinds `measured_integer` and `measured_ticks` (`{value, approximate}`) and drop the
-  `*_approximate` fields.
-- Replace `image_urls`, `video_urls` and `world_download_urls` with `links`, value kind
-  `link_list`.
-- Replace the `*_proposals` fields with proposals inside `restrictions`, `patterns` and
-  `showcase_tags` values. On finalization they become unresolved names on the build and entries
-  in the existing tag proposal queue.
-- `completion` becomes a partial date.
-
-Pinned drafts keep their revision, so all clients must still read 15. Discord, the CLI and the
-Minecraft clients need the new value kinds before 16 becomes current, or a capability gate that
-keeps them on 15.
-
-## Phases
-
-1. **Web only, no manifest change.** Mark required fields instead of optional ones; live preview
-   column with the build card and records; media thumbnails and schematic viewer; collapse
-   secondary timings; hide reported volume and size when a schematic exists; card and copy
-   fixes. Each is independently shippable.
-2. **Manifest 16 in core** with `answers_from_spec`, `normalize_submission` and prefill updated,
-   plus the new value kinds in the API schema.
-3. **Clients:** web controls for the new kinds, then Discord, CLI and Minecraft.
+- **Schematic viewer** in the editor. Draft schematics have no download URL, so this needs an
+  API change first.
+- **Tag proposal queue.** Proposed showcase names stay unresolved on the build; nothing files
+  them as pending tags or resolves them once staff approve one.
+- **In-game links.** The Minecraft clients reject `link_list` values; they need a parser.
+- **Schematic measurements** are offered as a notice to apply. Filling empty fields directly,
+  with an undo, would save a step.
+- **Completion date** is still free text.
+- **Build card preview** beside the records, once the API can render a card for a draft.
 
 ## Decisions
 
 - Server compatibility claims stay in the submit form, as secondary options of "Works in".
 - A proposed tag does not block submission. The build publishes with the name unresolved, as
-  imported builds do, and the proposal goes to the tag proposal queue.
+  imported builds do.

@@ -137,9 +137,10 @@ describe("DraftEditor", () => {
     render(DraftEditor, { baseUrl, categoryLabel: "Door", ...scenarios.submission });
     await userEvent.click(screen.getByRole("button", { name: "Submit for review" }));
     const summary = await screen.findByRole("alert");
-    expect(
-      within(summary).getByRole("link", { name: "Confirm the build works in: Required." }),
-    ).toHaveAttribute("href", "#field-version_compatibility");
+    expect(within(summary).getByRole("link", { name: "Works in: Required." })).toHaveAttribute(
+      "href",
+      "#field-version_compatibility",
+    );
     expect(started).toBe(false);
   });
 
@@ -368,14 +369,66 @@ describe("draft fields", () => {
     expect(screen.getByText("Enter a whole number of game ticks.")).toBeVisible();
   });
 
-  it("saves one link per line as a list", async () => {
+  it("saves one name per line as a list", async () => {
     const onedit = renderField({
-      id: "video_urls",
-      label: "Video links",
+      id: "restriction_proposals",
+      label: "Other restrictions",
       value_kind: "string_list",
     });
-    await userEvent.type(screen.getByRole("textbox", { name: /Video links/ }), "a{Enter}{Enter}b");
+    await userEvent.type(
+      screen.getByRole("textbox", { name: /Other restrictions/ }),
+      "a{Enter}{Enter}b",
+    );
     expect(onedit).toHaveBeenLastCalledWith(["a", "b"], "idle");
+  });
+
+  it("saves a link with the kind its address suggests", async () => {
+    const onedit = renderField({
+      id: "links",
+      label: "Links",
+      control: "links",
+      value_kind: "link_list",
+    });
+    await userEvent.click(screen.getByRole("button", { name: "Add a link" }));
+    await userEvent.type(screen.getByRole("textbox", { name: "Address" }), "https://youtu.be/abc");
+    expect(onedit).toHaveBeenLastCalledWith(
+      [{ url: "https://youtu.be/abc", kind: "video" }],
+      "idle",
+    );
+  });
+
+  it("saves a name missing from the picker as a proposal, not a choice", async () => {
+    const onedit = vi.fn();
+    const proposed = vi.fn();
+    const target = field({
+      id: "restrictions",
+      label: "Restrictions",
+      control: "multi_choice",
+      value_kind: "string_list",
+      option_source: "tags",
+    });
+    const { manifest, draft } = scenarios.submission;
+    const form = new DraftForm(
+      {
+        ...manifest,
+        common_sections: [{ id: "only", title: "Only", fields: [target] }],
+        categories: [],
+      },
+      draft,
+      { tags: TAGS },
+    );
+    render(DraftField, {
+      form,
+      field: target,
+      value: ["seamless"],
+      onedit,
+      onerror: () => undefined,
+      proposals: { names: [], onchange: proposed },
+    });
+    await userEvent.type(screen.getByRole("combobox", { name: /Restrictions/ }), "Hand-wired");
+    await userEvent.click(await screen.findByText("Propose “Hand-wired”"));
+    expect(onedit).toHaveBeenLastCalledWith(["seamless"], "now");
+    expect(proposed).toHaveBeenLastCalledWith(["Hand-wired"]);
   });
 
   it("saves a checkbox at once", async () => {
