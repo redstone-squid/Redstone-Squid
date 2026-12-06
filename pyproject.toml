@@ -101,6 +101,7 @@ dev = [
     "squid-ui-discord[preview]",
     "simcord==4.0.1",
     "wrapture==1.0.0b4",
+    "pytest-xdist>=3.6",
 ]
 # Documentation tooling is installed only when building or publishing the site.
 docs = [

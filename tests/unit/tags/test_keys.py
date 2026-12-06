@@ -14,7 +14,7 @@ _WIRING = ("restriction", "wiring-placement")
 @pytest.mark.parametrize(
     ("key", "kind"),
     [
-        *((key, _WIRING) for key in keys.EXPANSION_TAGS | keys.TILEABLE_TAGS | keys.TRAPDOOR_TAGS),
+        *((key, _WIRING) for key in sorted(keys.EXPANSION_TAGS | keys.TILEABLE_TAGS | keys.TRAPDOOR_TAGS)),
         *((key, _WIRING) for key in keys.FLOOR_HIPSTERS),
         (keys.REGULAR, ("pattern", "none")),
     ],
