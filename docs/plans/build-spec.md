@@ -48,9 +48,9 @@ knows what kind of build it is; `Build.from_spec` rejects that.
 The model converts in both directions, so construction lives in one place:
 
 ```python
-build = Build.from_spec(spec)   # submissions and draft previews
+build = Build.from_spec(spec)  # submissions and draft previews
 spec = build.spec()
-build.apply_spec(spec)          # writes only the fields that differ from build.spec()
+build.apply_spec(spec)  # writes only the fields that differ from build.spec()
 ```
 
 ### Edits are documents over a build's state
@@ -73,8 +73,8 @@ The generic form engine (`FormManifest`, `FormField`, visibility and validation 
 `BuildSpec` move to `squid/core/builds/form`:
 
 ```python
-answers = BUILD_FORM.answers(spec, catalogue)             # spec to answers, catalogue keys for tag names
-spec = BUILD_FORM.spec(category, answers, catalogue)      # answers to spec, unknown names kept as unresolved
+answers = BUILD_FORM.answers(spec, catalogue)  # spec to answers, catalogue keys for tag names
+spec = BUILD_FORM.spec(category, answers, catalogue)  # answers to spec, unknown names kept as unresolved
 ```
 
 The binding replaces `answers_from_build`, `patch_from_answers`, the field mapping in
