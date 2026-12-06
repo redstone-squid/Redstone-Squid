@@ -1,5 +1,5 @@
 ---
-import { settingsRoute, settingRoute } from "@/navigation/accounts";
+import { settingRoute } from "@/navigation/accounts";
 import CatalogueLayout from "./CatalogueLayout.astro";
 import { SETTINGS_GROUPS, SETTINGS_SECTIONS, settingsHref } from "@/features/settings/sections";
 import * as m from "@/locales/messages.gen";
@@ -9,8 +9,8 @@ import PageHeader from "@/ui/patterns/PageHeader.svelte";
 import SplitLayout from "@/ui/patterns/SplitLayout.svelte";
 
 /**
- * The shell of a settings page: breadcrumbs back to the overview, the page title, and the
- * grouped settings navigation beside the content. The page is found from the route,
+ * The shell of a settings page: the page title and the grouped settings navigation beside the
+ * content. The page is found from the route,
  * `/settings/<id>`, so a route file needs only a registry entry. Pages still call
  * `requireSession` themselves, because their frontmatter loads data before this renders.
  */
@@ -22,13 +22,7 @@ const title = section.label();
 ---
 
 <CatalogueLayout {title} noindex>
-  <PageHeader
-    {title}
-    breadcrumbs={{
-      label: m.settingsBreadcrumbs(),
-      items: [{ label: m.navSettings(), href: settingsRoute.href() }, { label: title }],
-    }}
-  />
+  <PageHeader {title} />
   <SplitLayout
     sidebarLabel={m.settingsMenu()}
     closeLabel={m.settingsMenuClose()}

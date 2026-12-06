@@ -21,8 +21,8 @@ reorganizing what already exists.
 - **A setting lives next to what it changes.** An identity's "Show on profile" switch belongs on
   the identity's row, and Discord indexing belongs on the Discord connection. No page collects
   privacy switches from other pages.
-- **The registry is the map.** The sidebar, the overview, the command palette, and the route
-  tests all read `features/settings/sections.ts`. Adding a page takes one registry entry and one
+- **The registry is the map.** The sidebar, the command palette, and the route tests all
+  read `features/settings/sections.ts`. Adding a page takes one registry entry and one
   route file.
 - **Every page works without JavaScript.** Forms post to their own page and redirect back
   (303). Islands improve the page: instant switches, in-place rows, and dialogs. Destructive
@@ -34,7 +34,6 @@ reorganizing what already exists.
 
 | Group    | Page             | Route                     | Holds                                                                                                     |
 | -------- | ---------------- | ------------------------- | --------------------------------------------------------------------------------------------------------- |
-|          | Overview         | `/settings`               | Every page as a card with a description. Later, a status line for each card, such as "DMs paused".       |
 | Profile  | Profile          | `/settings/profile`       | Display name, pronouns, bio, links, avatar, "Hide my profile", and a link to the public page.             |
 |          | Credits          | `/settings/credits`       | Credit claims and their status. Later, the creator names linked to the account and contested names.      |
 | Site     | Preferences      | `/settings/preferences`   | Title convention. Later: language, theme, and contrast ("On this device"), and the default record scope.  |
@@ -64,20 +63,17 @@ managing the account itself (Account).
 
 ## Shell
 
-`SettingsLayout.astro` wraps every page except the overview. It calls `requireSession`, then
-renders:
+`SettingsLayout.astro` wraps every page. It renders:
 
-- Breadcrumbs: "Settings / Page".
 - A `PageHeader` with the page title and an optional description.
 - A `SplitLayout` with a sticky, grouped `NavList` built from the registry. Below the
   `@3xl` breakpoint, the nav collapses into a sheet opened by a "Settings menu" button. The sheet
   is a native popover, so it needs no JavaScript.
 
-The overview at `/settings` does not show the sidebar because its card grid is the navigation.
-On phones it serves as the list in a list-and-detail pattern, and the breadcrumb on every page
-links back to it. A row of tabs would stop working at about six items; this pattern does not.
-
-The header's account menu still links to `/settings`, and sign-out stays in that menu.
+There is no overview page. A grid of cards that only repeated the sidebar took a whole screen to
+say nothing, so `/settings` redirects to Profile, and the account menu links there directly. On
+phones the "Settings menu" sheet is the list. A row of tabs would stop working at about six
+items; the sidebar does not. Sign-out stays in the account menu.
 Signed-in visitors also see one command palette entry per settings page.
 
 ### Registry
@@ -122,7 +118,7 @@ settings sidebar ends with a link to it.
 
 ## Phases
 
-1. **Shell.** Registry, layout, overview, and palette entries. The existing settings move to
+1. **Shell.** Registry, layout, and palette entries. The existing settings move to
    their pages: the title convention to Preferences, indexing to Connections, and claims to
    Credits. The other pages render the rebuilding placeholder inside the shell.
 2. **Read-only lists.** Connections, Sign-ins, and Apps and devices, all of whose APIs exist,
@@ -140,5 +136,3 @@ settings sidebar ends with a link to it.
   matrix of kinds and channels.
 - Language, theme, and contrast exist only as cookies. Saving them on the account would make them
   follow the user between devices.
-- The overview's status lines would each need a call per page. One `GET /v1/accounts/me/summary`
-  could replace those calls when the overview gets status lines.

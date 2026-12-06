@@ -5691,18 +5691,6 @@ export function settingsDiscord(locale: Locale = getLocale()): string {
   }
 }
 
-/** Settings location */
-export function settingsBreadcrumbs(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Settings location";
-    case "zh-CN":
-      return "设置位置";
-    case "en-XA":
-      return "[" + "Šéţţîñĝš ļöçåţîöñ" + "·······]";
-  }
-}
-
 /** Settings menu */
 export function settingsMenu(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -5814,18 +5802,6 @@ export function settingsProfile(locale: Locale = getLocale()): string {
   }
 }
 
-/** What your public creator page shows. */
-export function settingsProfileDescription(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "What your public creator page shows.";
-    case "zh-CN":
-      return "你的公开创作者页面显示的内容。";
-    case "en-XA":
-      return "[" + "Ŵĥåţ ýöûŕ þûƀļîç çŕéåţöŕ þåĝé šĥöŵš." + "···············]";
-  }
-}
-
 /** Credits */
 export function settingsCredits(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -5835,18 +5811,6 @@ export function settingsCredits(locale: Locale = getLocale()): string {
       return "署名";
     case "en-XA":
       return "[" + "Çŕéđîţš" + "···]";
-  }
-}
-
-/** Your claims to builds credited under your names. */
-export function settingsCreditsDescription(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Your claims to builds credited under your names.";
-    case "zh-CN":
-      return "你对以你的名字署名的作品提出的申请。";
-    case "en-XA":
-      return "[" + "Ýöûŕ çļåîɱš ţö ƀûîļđš çŕéđîţéđ ûñđéŕ ýöûŕ ñåɱéš." + "····················]";
   }
 }
 
@@ -5862,18 +5826,6 @@ export function settingsPreferences(locale: Locale = getLocale()): string {
   }
 }
 
-/** How the catalogue names and shows builds for you. */
-export function settingsPreferencesDescription(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "How the catalogue names and shows builds for you.";
-    case "zh-CN":
-      return "目录如何为你命名和显示作品。";
-    case "en-XA":
-      return "[" + "Ĥöŵ ţĥé çåţåļöĝûé ñåɱéš åñđ šĥöŵš ƀûîļđš ƒöŕ ýöû." + "····················]";
-  }
-}
-
 /** Notifications */
 export function settingsNotifications(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -5883,18 +5835,6 @@ export function settingsNotifications(locale: Locale = getLocale()): string {
       return "通知";
     case "en-XA":
       return "[" + "Ñöţîƒîçåţîöñš" + "······]";
-  }
-}
-
-/** Where notifications reach you, and what you follow. */
-export function settingsNotificationsDescription(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Where notifications reach you, and what you follow.";
-    case "zh-CN":
-      return "通知发送到哪里，以及你关注的内容。";
-    case "en-XA":
-      return "[" + "Ŵĥéŕé ñöţîƒîçåţîöñš ŕéåçĥ ýöû, åñđ ŵĥåţ ýöû ƒöļļöŵ." + "·····················]";
   }
 }
 
@@ -5910,18 +5850,6 @@ export function settingsConnections(locale: Locale = getLocale()): string {
   }
 }
 
-/** The Discord and Minecraft accounts that are you. */
-export function settingsConnectionsDescription(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "The Discord and Minecraft accounts that are you.";
-    case "zh-CN":
-      return "属于你的 Discord 和 Minecraft 账号。";
-    case "en-XA":
-      return "[" + "Ţĥé Đîšçöŕđ åñđ Ṁîñéçŕåƒţ åççöûñţš ţĥåţ åŕé ýöû." + "····················]";
-  }
-}
-
 /** Sign-ins */
 export function settingsSecurity(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -5931,18 +5859,6 @@ export function settingsSecurity(locale: Locale = getLocale()): string {
       return "登录";
     case "en-XA":
       return "[" + "Šîĝñ-îñš" + "····]";
-  }
-}
-
-/** The browsers where you’re signed in. */
-export function settingsSecurityDescription(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "The browsers where you’re signed in.";
-    case "zh-CN":
-      return "你已登录的浏览器。";
-    case "en-XA":
-      return "[" + "Ţĥé ƀŕöŵšéŕš ŵĥéŕé ýöû’ŕé šîĝñéđ îñ." + "···············]";
   }
 }
 
@@ -5958,18 +5874,6 @@ export function settingsApps(locale: Locale = getLocale()): string {
   }
 }
 
-/** The CLI and Minecraft clients that act for you. */
-export function settingsAppsDescription(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "The CLI and Minecraft clients that act for you.";
-    case "zh-CN":
-      return "代表你操作的 CLI 和 Minecraft 客户端。";
-    case "en-XA":
-      return "[" + "Ţĥé ÇĻÎ åñđ Ṁîñéçŕåƒţ çļîéñţš ţĥåţ åçţ ƒöŕ ýöû." + "···················]";
-  }
-}
-
 /** Servers */
 export function settingsServers(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -5982,18 +5886,6 @@ export function settingsServers(locale: Locale = getLocale()): string {
   }
 }
 
-/** Run the Redstone Squid plugin on your Paper server. */
-export function settingsServersDescription(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Run the Redstone Squid plugin on your Paper server.";
-    case "zh-CN":
-      return "在你的 Paper 服务器上运行红石鱿鱼插件。";
-    case "en-XA":
-      return "[" + "Ŕûñ ţĥé Ŕéđšţöñé Šǫûîđ þļûĝîñ öñ ýöûŕ Þåþéŕ šéŕṽéŕ." + "·····················]";
-  }
-}
-
 /** Account */
 export function settingsAccount(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -6003,22 +5895,6 @@ export function settingsAccount(locale: Locale = getLocale()): string {
       return "账号";
     case "en-XA":
       return "[" + "Åççöûñţ" + "···]";
-  }
-}
-
-/** Download your data, merge accounts, or delete your account. */
-export function settingsAccountDescription(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Download your data, merge accounts, or delete your account.";
-    case "zh-CN":
-      return "下载你的数据、合并账号或删除账号。";
-    case "en-XA":
-      return (
-        "[" +
-        "Đöŵñļöåđ ýöûŕ đåţå, ɱéŕĝé åççöûñţš, öŕ đéļéţé ýöûŕ åççöûñţ." +
-        "························]"
-      );
   }
 }
 

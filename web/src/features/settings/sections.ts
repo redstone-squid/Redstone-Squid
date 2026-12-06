@@ -19,13 +19,12 @@ export type SettingsSection = {
   id: string;
   icon: LucideIcon;
   label: () => string;
-  description: () => string;
 };
 
 type SettingsGroup = { heading: () => string; sections: SettingsSection[] };
 
 /**
- * Every settings page, in the order the sidebar, overview and command palette show them.
+ * Every settings page, in the order the sidebar and command palette show them.
  * See docs/plans/web-components/settings.md for what belongs on each page.
  */
 export const SETTINGS_GROUPS: SettingsGroup[] = [
@@ -36,13 +35,11 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
         id: "profile",
         icon: UserRound,
         label: m.settingsProfile,
-        description: m.settingsProfileDescription,
       },
       {
         id: "credits",
         icon: Medal,
         label: m.settingsCredits,
-        description: m.settingsCreditsDescription,
       },
     ],
   },
@@ -53,13 +50,11 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
         id: "preferences",
         icon: SlidersHorizontal,
         label: m.settingsPreferences,
-        description: m.settingsPreferencesDescription,
       },
       {
         id: "notifications",
         icon: Bell,
         label: m.settingsNotifications,
-        description: m.settingsNotificationsDescription,
       },
     ],
   },
@@ -70,25 +65,21 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
         id: "connections",
         icon: Link2,
         label: m.settingsConnections,
-        description: m.settingsConnectionsDescription,
       },
       {
         id: "security",
         icon: ShieldCheck,
         label: m.settingsSecurity,
-        description: m.settingsSecurityDescription,
       },
       {
         id: "apps",
         icon: AppWindow,
         label: m.settingsApps,
-        description: m.settingsAppsDescription,
       },
       {
         id: "servers",
         icon: Server,
         label: m.settingsServers,
-        description: m.settingsServersDescription,
       },
     ],
   },
@@ -99,7 +90,6 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
         id: "account",
         icon: UserRoundCog,
         label: m.settingsAccount,
-        description: m.settingsAccountDescription,
       },
     ],
   },

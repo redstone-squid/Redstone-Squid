@@ -1,6 +1,6 @@
 ---
 import { reviewRoute } from "@/navigation/review";
-import { settingsRoute } from "@/navigation/accounts";
+import { settingRoute } from "@/navigation/accounts";
 import { draftsRoute, myBuildsRoute, mySubmissionsRoute } from "@/navigation/builds";
 import { signInRoute, signOutRoute } from "@/navigation/site";
 import CircleUser from "@lucide/svelte/icons/circle-user";
@@ -46,7 +46,7 @@ const inFlow = unprefixedPath(Astro.url.pathname) === signInRoute.path;
       REVIEW_PERMISSIONS.some((name) => session?.permissions.includes(name))
         ? [{ label: m.submissionReviewQueue(), href: reviewRoute.href() }]
         : []),
-      { label: m.navSettings(), href: settingsRoute.href(), icon: Settings },
+      { label: m.navSettings(), href: settingRoute({ section: "profile" }).href(), icon: Settings },
       {
         label: m.navSignOut(),
         action: signOutRoute.href({ query: { return: back } }),

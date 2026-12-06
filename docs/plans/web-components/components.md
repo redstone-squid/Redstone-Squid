@@ -791,7 +791,7 @@ The primitives each one composes are listed after the arrow.
 - `DeviceList` and `GrantList`: List, DescriptionList, ConfirmDialog.
 - `InstallationList`, `InstallationForm` and `SponsorProfileForm`: List, Dialog, TextField, Switch, OneTimeSecret, ConfirmDialog.
 - `MyBuilds`: Tabs, DataTable or List, Progress meter.
-- `features/settings`: the section registry and `SettingsOverview` (Card grid); the shell is `layouts/SettingsLayout.astro` (SplitLayout, NavList).
+- `features/settings`: the section registry; the shell is `layouts/SettingsLayout.astro` (SplitLayout, NavList).
 
 **`features/notifications`**
 

@@ -1,5 +1,5 @@
 import { integer, oneOf, text } from "./query";
-import { defineDynamicRoute, defineRoute } from "./route";
+import { defineDynamicRoute } from "./route";
 
 const creatorListing = { view: oneOf(["table"]), page: integer };
 
@@ -17,5 +17,4 @@ export const creditedNameRoute = defineDynamicRoute("/credits/:name", {
 /** The owner filter for builds no public profile owns. */
 export const UNATTRIBUTED = "none";
 
-export const settingsRoute = defineRoute("/settings");
 export const settingRoute = defineDynamicRoute("/settings/:section");

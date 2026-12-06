@@ -25,7 +25,7 @@ test("rate-limited pages preserve the retry delay and locale", async ({ request 
 });
 
 test("settings distinguishes expired sessions from lookup failures", async ({ request }) => {
-  const path = "/zh-cn/settings?from=account";
+  const path = "/zh-cn/settings/profile?from=account";
   const expired = await request.get(path, {
     headers: { Cookie: "__Host-squid_session=expired" },
     maxRedirects: 0,

@@ -55,27 +55,26 @@ test.describe("with JavaScript disabled", () => {
     );
   });
 
-  test("moves between settings pages from the overview and sidebar", async ({ page, context }) => {
+  test("opens settings at Profile and moves between pages from the sidebar", async ({
+    page,
+    context,
+  }) => {
     await signInAs(context, "member");
     // Phone width, where the sidebar is a sheet that must open without JavaScript.
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/zh-cn/settings");
-    await page.getByRole("link", { name: m.settingsCredits("zh-CN") }).click();
-    await expect(page).toHaveURL("/zh-cn/settings/credits");
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText(m.settingsCredits("zh-CN"));
+    await expect(page).toHaveURL("/zh-cn/settings/profile");
     await page.getByRole("button", { name: m.settingsMenu("zh-CN") }).click();
     const nav = page.getByRole("navigation", { name: m.navSettings("zh-CN") });
-    await expect(nav.getByRole("link", { name: m.settingsCredits("zh-CN") })).toHaveAttribute(
+    await expect(nav.getByRole("link", { name: m.settingsProfile("zh-CN") })).toHaveAttribute(
       "aria-current",
       "page",
     );
     await nav.getByRole("link", { name: m.settingsPreferences("zh-CN") }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      m.settingsPreferences("zh-CN"),
+    );
     await expect(page.getByRole("region", { name: m.titleBaseline("zh-CN") })).toBeVisible();
-    await page
-      .getByRole("navigation", { name: m.settingsBreadcrumbs("zh-CN") })
-      .getByRole("link", { name: m.navSettings("zh-CN") })
-      .click();
-    await expect(page).toHaveURL("/zh-cn/settings");
   });
 
   test("can enable and disable indexing without JavaScript", async ({ page, context }) => {
