@@ -1214,16 +1214,16 @@ bot-starboard-screen-starboards = Starboards
 # squid/bot/starboard/screen.py:434
 bot-starboard-screen-up = Up
 
-# squid/bot/catalogue/browse.py:287, squid/bot/catalogue/browse.py:330
+# squid/bot/catalogue/browse.py:288, squid/bot/catalogue/browse.py:331
 bot-submission-build-browse-approve = Approve
 
-# squid/bot/catalogue/browse.py:478
+# squid/bot/catalogue/browse.py:479
 bot-submission-build-browse-build-catalogue = Build catalogue
 
-# squid/bot/catalogue/browse.py:1209
+# squid/bot/catalogue/browse.py:1215
 bot-submission-build-browse-build-id = Build ID
 
-# squid/bot/catalogue/browse.py:338
+# squid/bot/catalogue/browse.py:339
 bot-submission-build-browse-cancel = Cancel
 
 # squid/bot/catalogue/schematics/tools.py:361
@@ -1238,22 +1238,22 @@ bot-submission-build-browse-download-result = Download result
 # squid/bot/catalogue/schematics/tools.py:94
 bot-submission-build-browse-download-schematic = Download
 
-# squid/bot/catalogue/browse.py:878
+# squid/bot/catalogue/browse.py:880
 bot-submission-build-browse-edit = Edit
 
-# squid/bot/catalogue/browse.py:249
+# squid/bot/catalogue/browse.py:250
 bot-submission-build-browse-loading-build = Loading build.
 
-# squid/bot/catalogue/browse.py:1207
+# squid/bot/catalogue/browse.py:1213
 bot-submission-build-browse-open-build = Open build
 
-# squid/bot/catalogue/browse.py:696
+# squid/bot/catalogue/browse.py:697
 bot-submission-build-browse-open-by-id = Open by ID
 
 # squid/bot/catalogue/schematics/tools.py:373
 bot-submission-build-browse-output-format = Output format
 
-# squid/bot/catalogue/browse.py:296, squid/bot/catalogue/browse.py:332
+# squid/bot/catalogue/browse.py:297, squid/bot/catalogue/browse.py:333
 bot-submission-build-browse-reject = Reject
 
 # squid/bot/catalogue/schematics/tools.py:122
@@ -1798,13 +1798,13 @@ bot-voting-vote-working = Working
 # squid/bot/voting/cog.py:177
 bot-voting-vote-you-may-no-longer-publish-a-poll = You may no longer publish a poll to every server.
 
-# squid/bot/catalogue/browse.py:1174
+# squid/bot/catalogue/browse.py:1176
 browse-query-all-builds = All builds
 
-# squid/bot/catalogue/browse.py:1174
+# squid/bot/catalogue/browse.py:1176
 browse-query-all-records = All records
 
-# squid/bot/catalogue/browse.py:753
+# squid/bot/catalogue/browse.py:754
 browse-query-summary = { $query } · { $sort }
 
 # squid/bot/submission/attachments.py:63
@@ -1813,19 +1813,19 @@ build-attachment-type-rejected = `{ $filename }` is not a file type this command
 # squid/bot/submission/attachments.py:69
 build-attachment-types-help = Attach an image, a video, or a Minecraft schematic file.
 
-# squid/bot/catalogue/browse.py:673
+# squid/bot/catalogue/browse.py:674
 build-browse-all-builds = Builds
 
-# squid/bot/catalogue/browse.py:689
+# squid/bot/catalogue/browse.py:690
 build-browse-record-tools = Record tools
 
-# squid/bot/catalogue/browse.py:681
+# squid/bot/catalogue/browse.py:682
 build-browse-records = Records
 
-# squid/bot/catalogue/browse.py:757
+# squid/bot/catalogue/browse.py:758
 build-browser-close-search = Done
 
-# squid/bot/catalogue/browse.py:759
+# squid/bot/catalogue/browse.py:760
 build-browser-edit-search = Edit search
 
 # squid/bot/submission/ui/category_change.py:95
@@ -1897,13 +1897,13 @@ build-compatibility-report-saved = Compatibility report saved.
 # squid/bot/catalogue/build_feedback.py:268, squid/bot/submission/cog.py:437
 build-compatibility-works = Works
 
-# squid/bot/catalogue/browse.py:1125
+# squid/bot/catalogue/browse.py:1127
 build-creators-heading = Creators of { $title }
 
-# squid/bot/catalogue/browse.py:1142
+# squid/bot/catalogue/browse.py:1144
 build-credit-open-page = Open creator page
 
-# squid/bot/catalogue/browse.py:1144
+# squid/bot/catalogue/browse.py:1146
 build-credit-search-name = Builds credited to this name
 
 # squid/bot/submission/ui/saved_drafts.py:67
@@ -2053,7 +2053,7 @@ build-editor-stale-form = These answers changed while the form was open. Open it
 # squid/bot/submission/ui/build_edit.py:464
 build-editor-unlisted = Not in the catalogue: { $names }
 
-# squid/bot/catalogue/browse.py:742, squid/bot/catalogue/browse.py:937
+# squid/bot/catalogue/browse.py:743, squid/bot/catalogue/browse.py:939
 build-id-not-visible = No visible build has that ID.
 
 # squid/bot/submission/build_card.py:262
@@ -2068,16 +2068,16 @@ build-input-time-invalid = Enter a time such as 30gt, 15rt, or 1.5s.
 # squid/core/builds/application/input.py:19
 build-input-time-unit = Add a unit: gt for game ticks, rt for redstone ticks, or s for seconds.
 
-# squid/bot/catalogue/browse.py:479
+# squid/bot/catalogue/browse.py:480
 build-list-empty = No builds are available.
 
 # squid/bot/posts/renderers.py:59
 build-post-creators = Creators
 
-# squid/bot/catalogue/browse.py:893, squid/bot/posts/renderers.py:69
+# squid/bot/catalogue/browse.py:895, squid/bot/posts/renderers.py:69
 build-post-report = Report
 
-# squid/bot/catalogue/browse.py:886, squid/bot/posts/renderers.py:64
+# squid/bot/catalogue/browse.py:888, squid/bot/posts/renderers.py:64
 build-post-versions = Versions
 
 # squid/bot/catalogue/build_feedback.py:100
@@ -2119,19 +2119,19 @@ build-report-wrong-category = Wrong category
 # squid/bot/catalogue/build_feedback.py:96
 build-report-wrong-category-title = Report the wrong category
 
-# squid/bot/catalogue/browse.py:310
+# squid/bot/catalogue/browse.py:311
 build-review-approve-effect = The build becomes visible in the public catalogue.
 
-# squid/bot/catalogue/browse.py:311
+# squid/bot/catalogue/browse.py:312
 build-review-approve-title = Approve build #{ $build_id }?
 
-# squid/bot/catalogue/browse.py:315
+# squid/bot/catalogue/browse.py:316
 build-review-reject-effect = The build is rejected and leaves the catalogue.
 
-# squid/bot/catalogue/browse.py:316
+# squid/bot/catalogue/browse.py:317
 build-review-reject-title = Reject build #{ $build_id }?
 
-# squid/bot/catalogue/browse.py:362, squid/bot/catalogue/browse.py:364
+# squid/bot/catalogue/browse.py:363, squid/bot/catalogue/browse.py:365
 build-review-state-updated = Build review state updated.
 
 # squid/bot/catalogue/schematics/tools.py:156
@@ -2140,10 +2140,10 @@ build-schematic-missing = This build has no schematic attached.
 # squid/bot/catalogue/schematics/tools.py:161
 build-schematic-not-public = This schematic is not publicly available.
 
-# squid/bot/catalogue/browse.py:277
+# squid/bot/catalogue/browse.py:278
 build-schematic-tools-hide = Hide schematic tools
 
-# squid/bot/catalogue/browse.py:279
+# squid/bot/catalogue/browse.py:280
 build-schematic-tools-show = Schematic tools
 
 # squid/bot/catalogue/search/results.py:181, squid/bot/catalogue/search/results.py:185, squid/bot/catalogue/search/results.py:215
@@ -2250,13 +2250,13 @@ builds-alias-restriction = That alias is already on this restriction.
 # squid/core/builds/errors.py:133
 builds-alias-used = That alias is already used by another restriction.
 
-# squid/core/builds/domain/models.py:189
+# squid/core/builds/domain/models.py:198
 builds-attribute-immutable = Attribute `{ $name }` is immutable!
 
 # squid/core/builds/errors.py:12
 builds-build-data-invalid = The build data is invalid.
 
-# squid/core/builds/models.py:260
+# squid/core/builds/models.py:258
 builds-build-instantiated-directly = Build cannot be instantiated directly; construct a category subclass or use from_spec.
 
 # squid/core/builds/errors.py:35
@@ -2295,7 +2295,7 @@ builds-errors-wait-for-the-other-edit-to-finish = Wait for the other edit to fin
 # squid/core/builds/errors.py:68
 builds-if-match-build = An If-Match build revision is required for this operation.
 
-# squid/core/builds/domain/models.py:213
+# squid/core/builds/domain/models.py:222
 builds-not-dataclass = { $class_name } is not a dataclass
 
 # squid/core/builds/errors.py:106
@@ -2319,10 +2319,10 @@ catalogue-command-private-name = private
 # squid/core/catalogue/domain/titles.py:374
 catalogue-piston-extender-length = Piston extender length must be positive.
 
-# squid/bot/catalogue/browse.py:826, squid/bot/catalogue/search/help.py:225
+# squid/bot/catalogue/browse.py:827, squid/bot/catalogue/search/help.py:225
 catalogue-search-help = Search help
 
-# squid/bot/catalogue/browse.py:644
+# squid/bot/catalogue/browse.py:645
 catalogue-search-help-close = Close help
 
 # squid/core/catalogue/domain/title_terms.py:10
@@ -4432,7 +4432,7 @@ guided-search-query-title = Search query
 # squid/bot/catalogue/search/filters.py:276
 guided-search-remove-clause = Remove
 
-# squid/bot/catalogue/browse.py:832
+# squid/bot/catalogue/browse.py:833
 guided-search-reset = Reset
 
 # squid/bot/catalogue/search/filters.py:506
@@ -5098,7 +5098,7 @@ minecraft-auth-server-profile-length = Server profile { $label } must contain 1 
 # squid/core/minecraft_auth/errors.py:131
 minecraft-auth-too-many-authorization = Too many authorization challenges are active.
 
-# squid/bot/catalogue/browse.py:1116, squid/bot/catalogue/browse.py:625, squid/bot/catalogue/build_feedback.py:44
+# squid/bot/catalogue/browse.py:1118, squid/bot/catalogue/browse.py:626, squid/bot/catalogue/build_feedback.py:44
 navigation-build-unavailable = That build is unavailable.
 
 # squid/bot/submission/ui/drafts.py:601
@@ -5913,7 +5913,7 @@ record-browse-tie-count = { $count } tied builds
 # squid/bot/catalogue/record_browser.py:111, squid/bot/catalogue/search/results.py:412
 record-browse-title = Records
 
-# squid/bot/catalogue/browse.py:793
+# squid/bot/catalogue/browse.py:794
 record-browser-all = All criteria
 
 # squid/bot/catalogue/record_display.py:106
