@@ -106,7 +106,8 @@
         type="submit"
         name="works"
         value="works"
-        size="sm"
+        size="xs"
+        variant="quiet"
         icon={Check}
         aria-describedby={`${id}-${key}`}
       >
@@ -116,7 +117,8 @@
         type="submit"
         name="works"
         value="fails"
-        size="sm"
+        size="xs"
+        variant="quiet"
         icon={X}
         aria-describedby={`${id}-${key}`}
       >
@@ -177,13 +179,13 @@
                 <input type="hidden" name="intent" value="decide" />
                 <input type="hidden" name="version" value={result.version} />
                 <Layout pattern="cluster" gap="xs">
-                  <Button type="submit" name="outcome" value="works" size="sm" icon={Check}>
+                  <Button type="submit" name="outcome" value="works" size="xs" icon={Check}>
                     {m.buildVersionsConfirmWorks()}
                   </Button>
-                  <Button type="submit" name="outcome" value="fails" size="sm" icon={X}>
+                  <Button type="submit" name="outcome" value="fails" size="xs" icon={X}>
                     {m.buildVersionsConfirmFails()}
                   </Button>
-                  <Button type="submit" name="outcome" value="reject" size="sm" variant="quiet">
+                  <Button type="submit" name="outcome" value="reject" size="xs" variant="quiet">
                     {m.buildVersionsReject()}
                   </Button>
                 </Layout>
