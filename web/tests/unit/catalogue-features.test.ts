@@ -23,6 +23,7 @@ const only = (minor: number, patch: number) => ({
   first: java(minor, patch),
   last: java(minor, patch),
 });
+const run = (first: number, last: number) => ({ first: java(21, first), last: java(21, last) });
 
 describe("catalogue", () => {
   it.each([
@@ -176,8 +177,8 @@ describe("catalogue", () => {
           { record_id: 8, catalogue_name: name, criterion: "smallest" },
         ],
         releases: [
-          { releases: [release(7), release(6)], holder_build_ids: [] },
-          { releases: [release(4)], holder_build_ids: [] },
+          { releases: [release(7), release(6)], span: run(6, 7), holder_build_ids: [] },
+          { releases: [release(4)], span: run(4, 4), holder_build_ids: [] },
         ],
       }),
     });
@@ -226,9 +227,15 @@ describe("catalogue", () => {
     render(RecordDetail, {
       record: recordDetail(record, [first], {
         releases: [
-          { releases: [release(8), release(5)], holder_build_ids: [1], holders: [mention(first)] },
+          {
+            releases: [release(8), release(5)],
+            span: run(5, 8),
+            holder_build_ids: [1],
+            holders: [mention(first)],
+          },
           {
             releases: [release(4)],
+            span: run(4, 4),
             holder_build_ids: [1, 2],
             holders: [mention(first), mention(second)],
           },
@@ -413,7 +420,7 @@ it("names each edition once and ends a span at the newest release open-ended", (
   expect(screen.getByText("Java 1.16.0 – 1.20.4 and 1.21.2+ · Bedrock 1.20.0")).toBeVisible();
 });
 
-it("labels each run of releases with whether it works and why", () => {
+it("joins releases with the same result and names the evidence for each part", () => {
   const { door } = buildDetailScenarios();
   render(BuildDetailPage, {
     build: {
@@ -421,34 +428,56 @@ it("labels each run of releases with whether it works and why", () => {
       version_spec: null,
       compatibility_evidence: [
         {
-          releases: { first: java(21, 1), last: java(21, 2), through_newest: true },
-          origin: "assumed",
-          basis_version: "Java 1.21",
+          releases: run(1, 3),
+          compatible: true,
+          evidence: [
+            { releases: run(1, 2), origin: "assumed", basis_version: "Java 1.21" },
+            {
+              releases: only(21, 3),
+              origin: "attested",
+              server_key: "copper",
+              reported_by: "SB",
+              reported_at: "2026-01-14T00:00:00Z",
+            },
+          ],
         },
         {
-          releases: only(21, 3),
-          origin: "attested",
-          server_key: "copper",
-          reported_by: "SB",
-          reported_at: "2026-01-14T00:00:00Z",
+          releases: only(21, 4),
+          compatible: false,
+          only_on: "iris",
+          evidence: [
+            {
+              releases: only(21, 4),
+              origin: "incompatible",
+              server_key: "iris",
+              server_only: true,
+            },
+          ],
         },
-        { releases: only(21, 4), origin: "incompatible", server_key: "iris", server_only: true },
-        { releases: only(21, 5), origin: "submission_date" },
-        { releases: only(21, 6), origin: "previously_listed" },
+        {
+          releases: run(5, 6),
+          compatible: true,
+          evidence: [
+            { releases: only(21, 5), origin: "submission_date" },
+            { releases: only(21, 6), origin: "previously_listed" },
+          ],
+        },
+        {
+          releases: { ...only(21, 7), through_newest: true },
+          compatible: true,
+          evidence: [{ releases: only(21, 7), origin: "assumed", basis_version: "Java 1.21" }],
+        },
       ],
     },
   });
   for (const [version, ...notes] of [
-    // Evidence covers only the listed releases, so even a span to the newest one stays closed.
     [
-      "Java 1.21.1 – 1.21.2",
-      m.buildVersionsStatusAssumed(),
-      m.buildCompatibilityAssumed({ version: "Java 1.21" }),
-    ],
-    [
-      "Java 1.21.3",
+      "Java 1.21.1 – 1.21.3",
       m.buildVersionsStatusWorks(),
-      m.buildCompatibilityTested(),
+      m.buildVersionsEvidence({
+        releases: "1.21.1 – 1.21.2",
+        source: m.buildCompatibilityAssumed({ version: "Java 1.21" }),
+      }),
       m.buildCompatibilityServer({ server: "copper" }),
       m.buildCompatibilityBy({ name: "SB" }),
       m.catalogueDate({ date: "2026-01-14T00:00:00Z" }),
@@ -459,8 +488,13 @@ it("labels each run of releases with whether it works and why", () => {
       m.buildCompatibilityTested(),
       m.buildCompatibilityServerOnly({ server: "iris" }),
     ],
-    ["Java 1.21.5", m.buildCompatibilitySubmissionDate()],
-    ["Java 1.21.6", m.buildCompatibilityPreviouslyListed()],
+    [
+      "Java 1.21.5 – 1.21.6",
+      m.buildCompatibilitySubmissionDate(),
+      m.buildCompatibilityPreviouslyListed(),
+    ],
+    // Evidence covers only the listed releases, so even a run to the newest one stays closed.
+    ["Java 1.21.7", m.buildVersionsStatusAssumed()],
   ] as const) {
     const row = screen.getByText(version).closest("li");
     for (const note of notes) expect(row).toHaveTextContent(note);

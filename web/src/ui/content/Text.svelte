@@ -4,6 +4,7 @@
 
   /** Body text. `numeric` uses tabular figures, for numbers that line up in columns or update. */
   type Props = {
+    id?: string;
     as?: "p" | "span" | "div";
     size?: "xs" | "sm" | "md";
     tone?: "default" | "muted" | "danger" | "success" | "warning";
@@ -15,6 +16,7 @@
     children: Snippet;
   };
   let {
+    id,
     as = "p",
     size = "md",
     tone = "default",
@@ -37,6 +39,7 @@
 
 <svelte:element
   this={as}
+  {id}
   class={cn(
     "min-w-0 wrap-break-word",
     sizes[size],

@@ -150,18 +150,28 @@ const detail: BuildDetail = {
     {
       releases: {
         first: { edition: "Java", major: 1, minor: 21, patch: 0 },
-        last: { edition: "Java", major: 1, minor: 21, patch: 0 },
-      },
-      origin: "submission_date",
-    },
-    {
-      releases: {
-        first: { edition: "Java", major: 1, minor: 21, patch: 1 },
         last: { edition: "Java", major: 1, minor: 21, patch: 1 },
         through_newest: true,
       },
-      origin: "assumed",
-      basis_version: "Java 1.21.0",
+      compatible: true,
+      evidence: [
+        {
+          releases: {
+            first: { edition: "Java", major: 1, minor: 21, patch: 0 },
+            last: { edition: "Java", major: 1, minor: 21, patch: 0 },
+          },
+          origin: "submission_date",
+        },
+        {
+          releases: {
+            first: { edition: "Java", major: 1, minor: 21, patch: 1 },
+            last: { edition: "Java", major: 1, minor: 21, patch: 1 },
+            through_newest: true,
+          },
+          origin: "assumed",
+          basis_version: "Java 1.21.0",
+        },
+      ],
     },
   ],
   details: {

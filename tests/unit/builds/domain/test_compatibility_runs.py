@@ -1,32 +1,47 @@
 from datetime import UTC, datetime
 
-from squid.core.builds.domain.compatibility import CompatibilityRun, VersionCompatibility
+from squid.core.builds.domain.compatibility import CompatibilityEvidence, CompatibilityRun, VersionCompatibility
 from squid.core.versions.domain import MinecraftVersion, ReleaseCatalogue
 
 CATALOGUE = ReleaseCatalogue(MinecraftVersion("Java", 1, 21, patch) for patch in range(6))
 
 
-def test_runs_group_shared_evidence_and_split_where_it_differs() -> None:
+def test_runs_join_releases_with_the_same_result_whatever_the_evidence() -> None:
     evidence = [
         VersionCompatibility("Java 1.21.0", "attested"),
         VersionCompatibility("Java 1.21.2", "assumed", "Java 1.21.0"),
         VersionCompatibility("Java 1.21.1", "assumed", "Java 1.21.0"),
-        VersionCompatibility("Java 1.21.3", "assumed", "Java 1.21.0"),
+        VersionCompatibility("Java 1.21.3", "submission_date"),
         VersionCompatibility("Java 1.21.4", "incompatible"),
         VersionCompatibility("Java 1.21.5", "assumed", "Java 1.21.0"),
     ]
 
     runs = CompatibilityRun.group(evidence, CATALOGUE)
 
-    assert [(str(run.releases), run.origin) for run in runs] == [
+    assert [(str(run.releases), run.compatible) for run in runs] == [
+        ("Java 1.21.0 \u2013 1.21.3", True),
+        ("Java 1.21.4", False),
+        ("Java 1.21.5", True),
+    ]
+    assert [(str(part.releases), part.origin) for part in runs[0].evidence] == [
         ("Java 1.21.0", "attested"),
-        ("Java 1.21.1 \u2013 1.21.3", "assumed"),
-        ("Java 1.21.4", "incompatible"),
-        ("Java 1.21.5", "assumed"),
+        ("Java 1.21.1 \u2013 1.21.2", "assumed"),
+        ("Java 1.21.3", "submission_date"),
     ]
 
 
-def test_reports_from_one_day_share_a_run_with_the_latest_time() -> None:
+def test_server_only_results_form_their_own_runs() -> None:
+    evidence = [
+        VersionCompatibility("Java 1.21.0", "attested"),
+        VersionCompatibility("Java 1.21.1", "attested", server_key="paper", server_only=True),
+    ]
+
+    runs = CompatibilityRun.group(evidence, CATALOGUE)
+
+    assert [(str(run.releases), run.only_on) for run in runs] == [("Java 1.21.0", None), ("Java 1.21.1", "paper")]
+
+
+def test_reports_from_one_day_share_evidence_with_the_latest_time() -> None:
     morning, evening = datetime(2026, 1, 14, 9, tzinfo=UTC), datetime(2026, 1, 14, 21, tzinfo=UTC)
     evidence = [
         VersionCompatibility("Java 1.21.0", "attested", reported_at=morning, reported_by="SB"),
@@ -36,9 +51,9 @@ def test_reports_from_one_day_share_a_run_with_the_latest_time() -> None:
         ),
     ]
 
-    runs = CompatibilityRun.group(evidence, CATALOGUE)
+    parts = CompatibilityEvidence.group(evidence, CATALOGUE)
 
-    assert [(str(run.releases), run.reported_at) for run in runs] == [
+    assert [(str(part.releases), part.reported_at) for part in parts] == [
         ("Java 1.21.0 \u2013 1.21.1", evening),
         ("Java 1.21.2", datetime(2026, 1, 15, tzinfo=UTC)),
     ]

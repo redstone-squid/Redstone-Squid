@@ -805,6 +805,19 @@ export type CollectionSummary = {
 export type ComparisonOperator = 'eq' | 'lt' | 'lte' | 'gt' | 'gte';
 
 /**
+ * CompatibilityEvidence
+ */
+export type CompatibilityEvidence = {
+    releases: ReleaseRange;
+    origin: string;
+    basis_version?: string | null;
+    reported_at?: string | null;
+    reported_by?: string | null;
+    server_key?: string | null;
+    server_only?: boolean;
+};
+
+/**
  * CompatibilityReportRequest
  */
 export type CompatibilityReportRequest = {
@@ -824,12 +837,9 @@ export type CompatibilityReportResult = {
  */
 export type CompatibilityRun = {
     releases: ReleaseRange;
-    origin: string;
-    basis_version?: string | null;
-    reported_at?: string | null;
-    reported_by?: string | null;
-    server_key?: string | null;
-    server_only?: boolean;
+    compatible: boolean;
+    evidence: Array<CompatibilityEvidence>;
+    only_on?: string | null;
 };
 
 /**
@@ -3937,6 +3947,7 @@ export type ReleaseRange = {
  */
 export type ReleaseRun = {
     releases: Array<RecordRelease>;
+    span: ReleaseRange;
     holder_build_ids: Array<number>;
     metrics?: {
         [key: string]: RecordMetric;

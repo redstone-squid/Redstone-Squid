@@ -15,7 +15,7 @@ from squid.core.records.domain import BuildKind, CandidateGap, RecordCriterion, 
 from squid.core.records.domain.frontier import FrontierResolution
 from squid.core.records.domain.models import RecordRelease
 from squid.core.records.domain.regions.openings import DoorWinningRegion
-from squid.core.versions.domain import Edition
+from squid.core.versions.domain import Edition, ReleaseRange
 
 
 class RecordListSort(StrEnum):
@@ -56,6 +56,7 @@ class ReleaseRun:
     """
 
     releases: tuple[RecordRelease, ...]
+    span: ReleaseRange
     holder_build_ids: tuple[int, ...]
     metrics: Mapping[str, RecordMetric] = field(default_factory=dict)
     holders: tuple[PublicBuildMention, ...] = ()

@@ -47,6 +47,7 @@ builds-count = { $count ->
     [one] { NUMBER($count) } build
    *[other] { NUMBER($count) } builds
 }
+review-claim-open = Review the claim
 builds-sort = Sort order
 builds-sort-current = Sort: { $order }
 builds-sort-newest = Newest
@@ -284,7 +285,6 @@ record-history-build = Build #{ $id }
 record-build-kind = Build kind
 record-version-scope = Versions
 record-by-release = By release
-record-by-release-description = Who holds this record at each release, with neighbouring releases that agree shown together.
 record-measurement = Measurement
 build-size = { $width } × { $height } × { $depth }
 build-ticks = { $ticks } gt
@@ -1275,7 +1275,6 @@ review-claim-credits = { $count ->
     [one] 1 credit
    *[other] { NUMBER($count) } credits
 }
-review-claim-open = Review the claim
 review-claim-identities = Linked identities
 review-claim-identity = { $provider }: { $name }
 review-claim-no-identities = No linked identities
@@ -1437,13 +1436,14 @@ build-versions-tally-fails =
 build-versions-confirm-works = It works
 build-versions-confirm-fails = It doesn’t work
 build-versions-reject = Reject all
-build-versions-add = Add a result
 build-versions-release = Minecraft release
+build-versions-other-release = Another release
 build-versions-release-hint = For example 1.21.4, or Bedrock 1.21.50.
-build-versions-result = Does the build work there?
+build-versions-tried = Tried it in { $version }?
+build-versions-evidence = { $releases }: { $source }
 build-versions-result-works = It works
 build-versions-result-fails = It doesn’t work
-build-versions-sign-in = Sign in to add a result
+build-versions-sign-in = Sign in to say which releases it works in
 build-versions-added = Saved.
 build-versions-added-pending = Thanks! Your result shows once a maintainer or moderator confirms it.
 build-versions-decided = Updated { $version }.

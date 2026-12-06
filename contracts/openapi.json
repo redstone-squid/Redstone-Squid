@@ -43665,37 +43665,7 @@
         "title": "ComparisonOperator",
         "description": "Allowlisted field comparison operators."
       },
-      "CompatibilityReportRequest": {
-        "properties": {
-          "version": {
-            "type": "string",
-            "maxLength": 80,
-            "minLength": 1
-          },
-          "compatible": {
-            "type": "boolean"
-          }
-        },
-        "type": "object",
-        "required": [
-          "compatible",
-          "version"
-        ],
-        "title": "CompatibilityReportRequest"
-      },
-      "CompatibilityReportResult": {
-        "properties": {
-          "counted": {
-            "type": "boolean"
-          }
-        },
-        "type": "object",
-        "required": [
-          "counted"
-        ],
-        "title": "CompatibilityReportResult"
-      },
-      "CompatibilityRun": {
+      "CompatibilityEvidence": {
         "properties": {
           "releases": {
             "$ref": "#/components/schemas/ReleaseRange"
@@ -43752,6 +43722,69 @@
         "type": "object",
         "required": [
           "origin",
+          "releases"
+        ],
+        "title": "CompatibilityEvidence"
+      },
+      "CompatibilityReportRequest": {
+        "properties": {
+          "version": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1
+          },
+          "compatible": {
+            "type": "boolean"
+          }
+        },
+        "type": "object",
+        "required": [
+          "compatible",
+          "version"
+        ],
+        "title": "CompatibilityReportRequest"
+      },
+      "CompatibilityReportResult": {
+        "properties": {
+          "counted": {
+            "type": "boolean"
+          }
+        },
+        "type": "object",
+        "required": [
+          "counted"
+        ],
+        "title": "CompatibilityReportResult"
+      },
+      "CompatibilityRun": {
+        "properties": {
+          "releases": {
+            "$ref": "#/components/schemas/ReleaseRange"
+          },
+          "compatible": {
+            "type": "boolean"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/CompatibilityEvidence"
+            },
+            "type": "array"
+          },
+          "only_on": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "compatible",
+          "evidence",
           "releases"
         ],
         "title": "CompatibilityRun"
@@ -55040,6 +55073,9 @@
             },
             "type": "array"
           },
+          "span": {
+            "$ref": "#/components/schemas/ReleaseRange"
+          },
           "holder_build_ids": {
             "items": {
               "type": "integer"
@@ -55063,7 +55099,8 @@
         "type": "object",
         "required": [
           "holder_build_ids",
-          "releases"
+          "releases",
+          "span"
         ],
         "title": "ReleaseRun"
       },

@@ -40,6 +40,7 @@
     recordMeasurements,
     recordReportHref,
     releaseNumber,
+    releaseRangeText,
     tableLabels,
     timingMethods,
     valueText,
@@ -166,14 +167,7 @@
     {
       id: "releases",
       header: m.recordVersionScope(),
-      value: (run) => {
-        // Releases run newest first.
-        const [newest, oldest] = [run.releases[0], run.releases.at(-1)];
-        if (newest === undefined || oldest === undefined) return "";
-        return newest === oldest
-          ? releaseNumber(newest)
-          : m.buildReleaseRange({ first: releaseNumber(oldest), last: releaseNumber(newest) });
-      },
+      value: (run) => releaseRangeText(run.span),
     },
     {
       id: "holders",
@@ -320,9 +314,10 @@
     <OpeningRegions regions={record.opening_regions} />
   {/if}
   {#if runs.length > 0}
-    <Section title={m.recordByRelease()} description={m.recordByReleaseDescription()}>
+    <Section title={m.recordByRelease()}>
       <DataTable
         caption={m.recordByRelease()}
+        captionHidden
         columns={runColumns}
         rows={runs}
         getRowId={(run) => String(run.releases[0]?.version_id)}

@@ -486,3 +486,4 @@ async def test_release_runs_merge_releases_that_differ_only_by_ties(
         assert title_id is not None
         runs = await release_runs(session, title_id)
         assert [[release.version_id for release in run.releases] for run in runs] == [[last, middle, first]]
+        assert str(runs[0].span) == "Java 43.0.0+"

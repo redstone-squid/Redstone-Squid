@@ -434,12 +434,21 @@ export function recordDetailScenarios() {
             { version_id: 8, major: 1, minor: 21, patch: 8 },
             { version_id: 7, major: 1, minor: 21, patch: 7 },
           ],
+          span: {
+            first: { edition: "Java", major: 1, minor: 21, patch: 7 },
+            last: { edition: "Java", major: 1, minor: 21, patch: 8 },
+            through_newest: true,
+          },
           holder_build_ids: [standard.id],
           holders: [holderOf(standard)],
           metrics: { opening_time: ticksMetric(8) },
         },
         {
           releases: [{ version_id: 6, major: 1, minor: 21, patch: 6 }],
+          span: {
+            first: { edition: "Java", major: 1, minor: 21, patch: 6 },
+            last: { edition: "Java", major: 1, minor: 21, patch: 6 },
+          },
           holder_build_ids: [standard.id, crowded.id],
           holders: [holderOf(standard), holderOf(crowded)],
           metrics: { opening_time: ticksMetric(12) },

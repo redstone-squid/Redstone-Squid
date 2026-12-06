@@ -6,7 +6,7 @@ those tables and the shared title queries from this module only; the rest of
 """
 
 from collections import defaultdict
-from collections.abc import Collection, Iterator, Sequence
+from collections.abc import Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import Literal
@@ -32,7 +32,7 @@ from whenever import Instant
 
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.errors import DataIntegrityError
-from squid.core.records.application.metrics import holder_metrics
+from squid.core.records.application.metrics import RecordMetric, holder_metrics
 from squid.core.records.application.read_models import RecordCriterionTab, ReleaseRun
 from squid.core.records.application.standings import RecordHolderPeriod, StandingOutcome, TitleStanding
 from squid.core.records.domain import RecordCriterion, RecordVersionShortcut
@@ -56,7 +56,7 @@ from squid.core.records.timeline_models import (
     TimelineTitle,
     in_scope,
 )
-from squid.core.versions.domain import Edition
+from squid.core.versions.domain import Edition, ReleaseRange
 from squid.core.versions.infrastructure.catalogue import ReleaseSnapshot
 from squid.core.versions.models import Version
 
@@ -283,6 +283,9 @@ async def _name(session: AsyncSession, standing: TitleStanding) -> TitleStanding
     return standing
 
 
+type ReleaseRunHolding = tuple[tuple[int, ...], Mapping[str, RecordMetric]]
+
+
 async def release_runs(session: AsyncSession, title_id: int) -> tuple[ReleaseRun, ...]:
     """Return a title's runs of releases with the same holders and measurements, newest first.
 
@@ -305,24 +308,32 @@ async def release_runs(session: AsyncSession, title_id: int) -> tuple[ReleaseRun
         .where(Version.edition == title.edition)
         .order_by(Version.major_version.desc(), Version.minor_version.desc(), Version.patch_number.desc())
     )
-    runs: list[ReleaseRun] = []
-    outcomes: dict[int, ReleaseRun] = {}
+    # Each run is its releases, newest first, and the holders and measurements they share.
+    runs: list[tuple[list[Version], ReleaseRunHolding]] = []
+    outcomes: dict[int, ReleaseRunHolding] = {}
+    newest_id: int | None = None
     continues = False
     for release, outcome_id, payload in rows:
+        newest_id = newest_id or release.id
         if outcome_id is None:
             continues = False
             continue
-        number = RecordRelease(release.id, *release.number)
         if outcome_id not in outcomes:
             standing = _standing(title, StandingOutcome.from_payload(payload), release)
-            outcomes[outcome_id] = ReleaseRun((), standing.holder_build_ids, standing.metrics)
-        run = outcomes[outcome_id]
-        if continues and (run.holder_build_ids, run.metrics) == (runs[-1].holder_build_ids, runs[-1].metrics):
-            runs[-1] = replace(runs[-1], releases=(*runs[-1].releases, number))
+            outcomes[outcome_id] = standing.holder_build_ids, standing.metrics
+        if continues and outcomes[outcome_id] == runs[-1][1]:
+            runs[-1][0].append(release)
         else:
-            runs.append(replace(run, releases=(number,)))
+            runs.append(([release], outcomes[outcome_id]))
         continues = True
-    return tuple(runs)
+    return tuple(
+        ReleaseRun(
+            tuple(RecordRelease(release.id, *release.number) for release in releases),
+            ReleaseRange(releases[-1].release, releases[0].release, releases[0].id == newest_id),
+            *holding,
+        )
+        for releases, holding in runs
+    )
 
 
 async def title_criteria(session: AsyncSession, title_id: int) -> tuple[RecordCriterionTab, ...]:

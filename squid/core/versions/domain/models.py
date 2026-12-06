@@ -57,6 +57,10 @@ class ReleaseRange:
     last: MinecraftVersion
     through_newest: bool = False
 
+    def covers(self, other: ReleaseRange) -> bool:
+        """Whether every release of `other` is in this range."""
+        return self.first.sort_key <= other.first.sort_key and other.last.sort_key <= self.last.sort_key
+
     @override
     def __str__(self) -> str:
         if self.first == self.last:

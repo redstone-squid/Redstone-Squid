@@ -44,7 +44,7 @@ class VersionCompatibility:
 
 
 @dataclass(frozen=True, slots=True)
-class CompatibilityRun:
+class CompatibilityEvidence:
     """Consecutive releases that share the same evidence, such as one basis or one reporter."""
 
     releases: ReleaseRange
@@ -58,17 +58,17 @@ class CompatibilityRun:
     @classmethod
     def group(
         cls, evidence: Iterable[VersionCompatibility], catalogue: ReleaseCatalogue
-    ) -> tuple[CompatibilityRun, ...]:
+    ) -> tuple[CompatibilityEvidence, ...]:
         """Group evidence that differs only by release, in release order.
 
         Reports are filed one release at a time, so reports from the same day group
-        together and the run keeps the latest report time.
+        together and the group keeps the latest report time.
         """
         groups: defaultdict[tuple[VersionCompatibility, date | None], list[VersionCompatibility]] = defaultdict(list)
         for item in evidence:
             day = None if item.reported_at is None else item.reported_at.date()
             groups[replace(item, version="", reported_at=None), day].append(item)
-        runs = [
+        grouped = [
             cls(
                 releases,
                 shared.origin,
@@ -81,6 +81,37 @@ class CompatibilityRun:
             for (shared, _), items in groups.items()
             for releases in catalogue.ranges(item.version for item in items)
         ]
+        return tuple(sorted(grouped, key=lambda each: each.releases.first.sort_key))
+
+
+@dataclass(frozen=True, slots=True)
+class CompatibilityRun:
+    """Consecutive releases where a build has the same result, whatever the evidence for each.
+
+    `only_on` names the server a server-only result holds on; such results form their own runs,
+    since they say nothing about the plain game.
+    """
+
+    releases: ReleaseRange
+    compatible: bool
+    evidence: tuple[CompatibilityEvidence, ...]
+    only_on: str | None = None
+
+    @classmethod
+    def group(
+        cls, evidence: Iterable[VersionCompatibility], catalogue: ReleaseCatalogue
+    ) -> tuple[CompatibilityRun, ...]:
+        """Group evidence by result into runs of consecutive releases, in release order."""
+        results: defaultdict[tuple[bool, str | None], list[VersionCompatibility]] = defaultdict(list)
+        for item in evidence:
+            results[item.origin != "incompatible", item.server_key if item.server_only else None].append(item)
+        runs = []
+        for (compatible, only_on), items in results.items():
+            parts = CompatibilityEvidence.group(items, catalogue)
+            runs.extend(
+                cls(releases, compatible, tuple(part for part in parts if releases.covers(part.releases)), only_on)
+                for releases in catalogue.ranges(item.version for item in items)
+            )
         return tuple(sorted(runs, key=lambda run: run.releases.first.sort_key))
 
 

@@ -112,11 +112,13 @@ test.describe("signed in", () => {
   test("adds a version result that waits for confirmation", async ({ page }) => {
     await page.goto("/builds/1");
     await expect(page.getByText(m.buildVersionsTallyFails({ count: 2 }, "en"))).toBeVisible();
-    await page.locator("summary", { hasText: m.buildVersionsAdd("en") }).click();
-    await page.getByRole("textbox", { name: m.buildVersionsRelease("en") }).fill("1.21.5");
-    await page.getByRole("radio", { name: m.buildVersionsResultFails("en") }).check();
+    const release = page.getByRole("textbox", { name: m.buildVersionsOtherRelease("en") });
+    await release.fill("1.21.5");
     await expect(page).toPassAxe();
-    await page.getByRole("button", { name: m.buildVersionsAdd("en") }).click();
+    await page
+      .locator("form", { has: release })
+      .getByRole("button", { name: m.buildVersionsResultFails("en") })
+      .click();
     await expect(
       page.getByRole("status").filter({ hasText: m.buildVersionsAddedPending("en") }),
     ).toBeVisible();

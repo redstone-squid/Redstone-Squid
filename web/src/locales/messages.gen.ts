@@ -560,6 +560,18 @@ export function buildsCount(args: { count: number }, locale: Locale = getLocale(
   }
 }
 
+/** Review the claim */
+export function reviewClaimOpen(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Review the claim";
+    case "zh-CN":
+      return "审核此认领";
+    case "en-XA":
+      return "[" + "Ŕéṽîéŵ ţĥé çļåîɱ" + "·······]";
+  }
+}
+
 /** Sort order */
 export function buildsSort(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -3521,22 +3533,6 @@ export function recordByRelease(locale: Locale = getLocale()): string {
       return "按版本";
     case "en-XA":
       return "[" + "Ɓý ŕéļéåšé" + "····]";
-  }
-}
-
-/** Who holds this record at each release, with neighbouring releases that agree shown together. */
-export function recordByReleaseDescription(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Who holds this record at each release, with neighbouring releases that agree shown together.";
-    case "zh-CN":
-      return "每个版本中保持此纪录的作品，结果相同的相邻版本合并显示。";
-    case "en-XA":
-      return (
-        "[" +
-        "Ŵĥö ĥöļđš ţĥîš ŕéçöŕđ åţ éåçĥ ŕéļéåšé, ŵîţĥ ñéîĝĥƀöûŕîñĝ ŕéļéåšéš ţĥåţ åĝŕéé šĥöŵñ ţöĝéţĥéŕ." +
-        "·····································]"
-      );
   }
 }
 
@@ -7506,18 +7502,6 @@ export function reviewClaimCredits(args: { count: number }, locale: Locale = get
   }
 }
 
-/** Review the claim */
-export function reviewClaimOpen(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Review the claim";
-    case "zh-CN":
-      return "审核此认领";
-    case "en-XA":
-      return "[" + "Ŕéṽîéŵ ţĥé çļåîɱ" + "·······]";
-  }
-}
-
 /** Linked identities */
 export function reviewClaimIdentities(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -8969,18 +8953,6 @@ export function buildVersionsReject(locale: Locale = getLocale()): string {
   }
 }
 
-/** Add a result */
-export function buildVersionsAdd(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Add a result";
-    case "zh-CN":
-      return "添加结果";
-    case "en-XA":
-      return "[" + "Åđđ å ŕéšûļţ" + "·····]";
-  }
-}
-
 /** Minecraft release */
 export function buildVersionsRelease(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -8990,6 +8962,18 @@ export function buildVersionsRelease(locale: Locale = getLocale()): string {
       return "Minecraft 版本";
     case "en-XA":
       return "[" + "Ṁîñéçŕåƒţ ŕéļéåšé" + "·······]";
+  }
+}
+
+/** Another release */
+export function buildVersionsOtherRelease(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Another release";
+    case "zh-CN":
+      return "其他版本";
+    case "en-XA":
+      return "[" + "Åñöţĥéŕ ŕéļéåšé" + "······]";
   }
 }
 
@@ -9005,15 +8989,35 @@ export function buildVersionsReleaseHint(locale: Locale = getLocale()): string {
   }
 }
 
-/** Does the build work there? */
-export function buildVersionsResult(locale: Locale = getLocale()): string {
+/** Tried it in { $version }? */
+export function buildVersionsTried(
+  args: { version: string | number },
+  locale: Locale = getLocale(),
+): string {
   switch (locale) {
     case "en":
-      return "Does the build work there?";
+      return "Tried it in " + formatValue(locale, args.version) + "?";
     case "zh-CN":
-      return "作品在该版本中能运行吗？";
+      return "在 " + formatValue(locale, args.version) + " 中试过吗？";
     case "en-XA":
-      return "[" + "Đöéš ţĥé ƀûîļđ ŵöŕķ ţĥéŕé?" + "···········]";
+      return "[" + "Ţŕîéđ îţ îñ " + formatValue(locale, args.version) + "?" + "······]";
+  }
+}
+
+/** { $releases }: { $source } */
+export function buildVersionsEvidence(
+  args: { releases: string | number; source: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return formatValue(locale, args.releases) + ": " + formatValue(locale, args.source);
+    case "zh-CN":
+      return formatValue(locale, args.releases) + "：" + formatValue(locale, args.source);
+    case "en-XA":
+      return (
+        "[" + formatValue(locale, args.releases) + ": " + formatValue(locale, args.source) + "·]"
+      );
   }
 }
 
@@ -9041,15 +9045,15 @@ export function buildVersionsResultFails(locale: Locale = getLocale()): string {
   }
 }
 
-/** Sign in to add a result */
+/** Sign in to say which releases it works in */
 export function buildVersionsSignIn(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Sign in to add a result";
+      return "Sign in to say which releases it works in";
     case "zh-CN":
-      return "登录以添加结果";
+      return "登录以报告作品能在哪些版本中运行";
     case "en-XA":
-      return "[" + "Šîĝñ îñ ţö åđđ å ŕéšûļţ" + "··········]";
+      return "[" + "Šîĝñ îñ ţö šåý ŵĥîçĥ ŕéļéåšéš îţ ŵöŕķš îñ" + "·················]";
   }
 }
 
