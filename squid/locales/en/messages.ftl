@@ -5176,7 +5176,7 @@ notifications-confirmed-summary = { $build } was approved.
 # squid/bot/notification_text.py:25
 notifications-creator-summary = { $build } by a creator you follow was approved.
 
-# squid/core/notifications/application.py:346
+# squid/core/notifications/application.py:345
 notifications-delivery-claim-limit = delivery claim limit must be between 1 and 100
 
 # squid/bot/notifications_view.py:154

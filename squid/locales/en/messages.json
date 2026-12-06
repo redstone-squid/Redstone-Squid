@@ -16962,7 +16962,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/notifications/application.py:346"
+      "squid/core/notifications/application.py:345"
     ]
   },
   "notifications-delivery-heading": {
