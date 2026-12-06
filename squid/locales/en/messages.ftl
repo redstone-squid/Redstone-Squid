@@ -7517,7 +7517,7 @@ tags-history-proposal = Propose showcase tag
 # squid/bot/tags_view.py:239
 tags-link-account-instructions = Link and consent an account in `/account` before proposing tags.
 
-# squid/core/tags/application/services.py:136
+# squid/core/tags/application/services.py:135
 tags-names-start-letter = query names must start with a letter and contain only lowercase letters, digits, or underscores
 
 # squid/bot/tags_view.py:179
@@ -7529,7 +7529,7 @@ tags-public-catalogue-warning = This changes the public tag catalogue and cannot
 # squid/core/tags/domain/values.py:43
 tags-requires-value = { $display_name } requires a { $value_type } value.
 
-# squid/core/tags/application/services.py:132
+# squid/core/tags/application/services.py:131
 tags-tag-name-length = Tag names must contain between 1 and 80 characters.
 
 # squid/core/tags/errors.py:11

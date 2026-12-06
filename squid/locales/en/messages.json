@@ -25028,7 +25028,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/tags/application/services.py:136"
+      "squid/core/tags/application/services.py:135"
     ]
   },
   "tags-no-proposals-awaiting-review": {
@@ -25075,7 +25075,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/tags/application/services.py:132"
+      "squid/core/tags/application/services.py:131"
     ]
   },
   "tags-tag-not-found-title": {
