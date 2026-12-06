@@ -31,14 +31,16 @@ class BuildEditorScreen[ResultT, WorkspaceT: AnswerWorkspace](sd.Screen[ResultT]
 
     def section_overview(self, sections: Sequence[EditorSection]) -> list[Any]:
         return [
-            sd.v2.section(
-                section.text,
-                accessory=sd.v2.button(
-                    tr(t"draft-editor-edit = Edit"),
-                    partial(self._edit_section, section.key),
-                    key=f"edit_{section.key}",
+            sl.cluster(
+                sl.paragraph(section.text),
+                sl.action_row(
+                    sl.action(
+                        tr(t"draft-editor-edit = Edit"),
+                        partial(self._edit_section, section.key),
+                        key=f"edit_{section.key}",
+                    )
                 ),
-            )
+            ).unbreakable()
             for section in sections
         ]
 

@@ -38,7 +38,6 @@ from squid.core.records.domain import BuildKind, RecordCriterion, RecordVersionS
 from squid.core.suggestions.domain import Suggestion
 from squid.core.tags.domain import TagValueType
 from squid_i18n import md_tr
-from squid_ui.ext.discord import primitives
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 if TYPE_CHECKING:
@@ -577,18 +576,20 @@ class NotificationInbox(sl.Component[ComponentsV2Target, sd.Request[Any, Redston
         notification = next((item for item in self._inbox if str(item.id) == self.selected_inbox_ids[0]), None)
         if notification is None:
             return ()
-        details = primitives.Text(notification_details(notification.message))
+        details = sl.paragraph(notification_details(notification.message)).truncate()
         build, draft = notification.message.build, notification.message.draft
         if draft is not None:
-            button = primitives.RoutedButton(
+            button = sl.routed_action(
                 tr(t"notifications-open-draft-button = Open draft"),
                 DraftEditorScreen.open_draft.custom_id(draft_id=draft.id),
+                key="open-draft",
             )
         elif build is not None:
-            button = primitives.RoutedButton(
+            button = sl.routed_action(
                 tr(t"notifications-open-build = Open build"),
                 BuildBrowseScreen.open_detail.custom_id(build_id=build.id),
+                key="open-build",
             )
         else:
-            return (details.truncate(),)
-        return (primitives.Section((details,), button).truncate(),)
+            return (details,)
+        return (sl.cluster(details, sl.action_row(button)).unbreakable(),)

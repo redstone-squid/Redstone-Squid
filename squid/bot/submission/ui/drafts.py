@@ -649,14 +649,14 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
             [EditorSection(section.id, section_text(ws, section)) for section in ws.sections]
         )
         files: list[Any] = [
-            sd.v2.section(
-                _files_text(ws),
-                accessory=(
-                    sd.v2.button(tr(t"draft-editor-edit = Edit"), self._open_files, key="edit_files")
+            sl.cluster(
+                sl.paragraph(_files_text(ws)),
+                sl.action_row(
+                    sl.action(tr(t"draft-editor-edit = Edit"), self._open_files, key="edit_files")
                     if ws.attachments
-                    else sd.v2.button(tr(t"draft-editor-add-files = Add files"), self._add_files, key="add_files")
+                    else sl.action(tr(t"draft-editor-add-files = Add files"), self._add_files, key="add_files")
                 ),
-            )
+            ).unbreakable()
         ]
         if any(file.kind == "schematic" for file in ws.attachments):
             files.append(
@@ -974,14 +974,16 @@ class DraftEditorsScreen(sd.Screen[None]):
         for account_id in editors:
             name = self.names.get(account_id, "?")
             children.append(
-                sd.v2.section(
-                    name,
-                    accessory=sd.v2.button(
-                        tr(t"draft-editors-remove = Remove"),
-                        partial(self._remove, account_id),
-                        key=f"remove-{account_id}",
+                sl.cluster(
+                    sl.paragraph(name),
+                    sl.action_row(
+                        sl.action(
+                            tr(t"draft-editors-remove = Remove"),
+                            partial(self._remove, account_id),
+                            key=f"remove-{account_id}",
+                        )
                     ),
-                )
+                ).unbreakable()
                 if manages
                 else sd.v2.text(name)
             )

@@ -18,7 +18,6 @@ from squid.core.submissions.domain import (
 )
 from squid_i18n import Text, md_tr
 from squid_ui.content.text import md
-from squid_ui.ext.discord import primitives
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 router = AppRoutes()
@@ -51,20 +50,29 @@ class SavedDraftsScreen(sd.Screen):
             drafts = list(await services.submission_drafts.list_active(context=context))
         runs = await services.submission_inference.list_active(inbox=inbox, context=context)
         nodes: list[sl.LayoutNode[ComponentsV2Target, sd.Request]] = [
-            primitives.Section(
-                (primitives.Text(_draft_line(draft)),),
-                primitives.RoutedButton(
-                    tr(t"build-drafts-open = Open"),
-                    DraftEditorScreen.open_draft.custom_id(draft_id=draft.snapshot.id),
+            sl.cluster(
+                sl.paragraph(_draft_line(draft)),
+                sl.action_row(
+                    sl.routed_action(
+                        tr(t"build-drafts-open = Open"),
+                        DraftEditorScreen.open_draft.custom_id(draft_id=draft.snapshot.id),
+                        key=f"open-draft-{draft.snapshot.id}",
+                    )
                 ),
-            )
+            ).unbreakable()
             for draft in drafts
         ]
         nodes.extend(
-            primitives.Section(
-                (primitives.Text(md_tr(t"build-drafts-detected = **Builds found in your build-log posts**")),),
-                primitives.RoutedButton(tr(t"build-drafts-review = Review"), reopen_inference.custom_id(run_id=run_id)),
-            )
+            sl.cluster(
+                sl.paragraph(md_tr(t"build-drafts-detected = **Builds found in your build-log posts**")),
+                sl.action_row(
+                    sl.routed_action(
+                        tr(t"build-drafts-review = Review"),
+                        reopen_inference.custom_id(run_id=run_id),
+                        key=f"review-inference-{run_id}",
+                    )
+                ),
+            ).unbreakable()
             for run_id in runs
         )
         if nodes:

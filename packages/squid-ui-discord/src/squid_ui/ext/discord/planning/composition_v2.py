@@ -57,10 +57,12 @@ from squid_ui.planning.composition import (
 from squid_ui.planning.offers import semantic_offers
 from squid_ui.planning.realizations import (
     ActionsRealization,
+    ClusterRealization,
     ControlRealization,
     DownloadRealization,
     EntityRealization,
     FieldsRealization,
+    FigureRealization,
     FlowRealization,
     ImageRealization,
     PanelRealization,
@@ -371,7 +373,7 @@ class V2CompositionRules[RenderTargetT]:
                     flush()
                     return tuple(output)
                 case RowRealization():
-                    components += 1
+                    components += int(not in_accessory)
                     if not part.children:
                         violations.append(ConstraintViolation(part.offer.occurrence.identity, "row needs a button"))
                     if len(part.children) > self.limits.components.row_buttons:
@@ -395,7 +397,7 @@ class V2CompositionRules[RenderTargetT]:
                                 message = "navigation row contains a non-button"
                                 raise DrawInvariantError(message)
                             items.append(item)
-                    return (scene.Row(tuple(items)),)
+                    return tuple(items) if in_accessory else (scene.Row(tuple(items)),)
                 case EntityRealization(node=node):
                     resolved = resolve_select(node)
                     if Capability.ACTIONS_ENTITY not in context.capabilities:
@@ -538,7 +540,7 @@ class V2CompositionRules[RenderTargetT]:
                                 self.limits.gallery_item_description,
                             )
                         )
-                    if self.limits.gallery_items < 1:
+                    if not in_accessory and self.limits.gallery_items < 1:
                         violations.append(
                             LocalCapacityExceeded(
                                 part.offer.occurrence.identity, "gallery.items", 1, self.limits.gallery_items
@@ -554,6 +556,8 @@ class V2CompositionRules[RenderTargetT]:
                             )
                         )
                     url = (asset.url or f"attachment://{asset.name}") if asset is not None else str(media.source)
+                    if in_accessory:
+                        return (scene.Thumbnail(url, media.description or None, media.spoiler),)
                     return (
                         scene.Gallery(
                             (
@@ -612,6 +616,31 @@ class V2CompositionRules[RenderTargetT]:
                     return (
                         *(node for child in part.children for node in visit(child, in_panel=in_panel)),
                         *text(notice),
+                    )
+                case ClusterRealization() if len(part.children) > 1:
+                    *body, tail = part.children
+                    children = tuple(node for child in body for node in visit(child, in_panel=in_panel))
+                    section_texts = tuple(node for node in children if isinstance(node, scene.Text))
+                    if len(section_texts) != len(children) or not 1 <= len(children) <= self.limits.section_texts:
+                        return (*children, *visit(tail, in_panel=in_panel))
+                    match tail.offer.payload, tail.children:
+                        case (RowRealization(), (button,)) if isinstance(button.offer.payload, ControlRealization):
+                            pass
+                        case (FigureRealization(caption=False), (image,)) if (
+                            isinstance(image.offer.payload, ImageRealization)
+                            and isinstance(image.offer.payload.source, str)
+                            and not image.offer.payload.source.startswith("attachment://")
+                        ):
+                            pass
+                        case _:
+                            return (*children, *visit(tail, in_panel=in_panel))
+                    (accessory,) = visit(tail, in_panel=in_panel, in_accessory=True)
+                    assert isinstance(accessory, scene.Button | scene.RoutedButton | scene.Link | scene.Thumbnail)
+                    components += 1
+                    return (scene.Section(section_texts, accessory),)
+                case FigureRealization() if in_accessory:
+                    return tuple(
+                        node for child in part.children for node in visit(child, in_panel=in_panel, in_accessory=True)
                     )
                 case FlowRealization():
                     return tuple(node for child in part.children for node in visit(child, in_panel=in_panel))

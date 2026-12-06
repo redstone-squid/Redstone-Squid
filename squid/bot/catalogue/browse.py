@@ -68,7 +68,6 @@ from squid.core.search.domain.query import (
 from squid.core.vocabulary import RECORD_CRITERIA, VERSION_SCOPES
 from squid_i18n import Text, inline_code
 from squid_reactivity import Topic, TopicBus
-from squid_ui.ext.discord import primitives
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.sources import batch_fingerprint
 
@@ -747,19 +746,23 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
         query = _query_summary(self._query, records=self._mode == "records", creators=self._creator_names)
         sort = self._search_fields.sort_label(self._sort)
         nodes.append(
-            sd.v2.section(
-                query if self._mode == "records" and not self._sort else tr(t"browse-query-summary = {query} · {sort}"),
-                accessory=sd.v2.button(
-                    tr(t"build-browser-close-search = Done")
-                    if self._guided is not None
-                    else tr(t"build-browser-edit-search = Edit search"),
-                    self._guided_search,
-                    key="guided-search",
-                    style=primitives.ActionStyle.SUCCESS
-                    if self._guided is not None
-                    else primitives.ActionStyle.SECONDARY,
+            sl.cluster(
+                sl.paragraph(
+                    query
+                    if self._mode == "records" and (not self._sort)
+                    else tr(t"browse-query-summary = {query} · {sort}")
                 ),
-            )
+                sl.action_row(
+                    sl.action(
+                        tr(t"build-browser-close-search = Done")
+                        if self._guided is not None
+                        else tr(t"build-browser-edit-search = Edit search"),
+                        self._guided_search,
+                        key="guided-search",
+                        tone=sl.Tone.SUCCESS if self._guided is not None else sl.Tone.NEUTRAL,
+                    )
+                ),
+            ).unbreakable()
         )
         if self._guided is not None:
             nodes.append(self._guided)

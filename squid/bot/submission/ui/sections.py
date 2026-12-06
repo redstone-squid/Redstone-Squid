@@ -224,12 +224,16 @@ class SectionEditorScreen(sd.Screen[None]):
                 children.append(self.credits[field.id])
             elif (chunk := chunks.get(field.id)) is not None:
                 children.append(
-                    sd.v2.section(
-                        Text.join("\n", _answer_lines(ws, chunk.fields, answers, show_empty=True)),
-                        accessory=sd.v2.button(
-                            tr(t"draft-editor-edit = Edit"), partial(self._edit_form, chunk.id), key=f"form_{chunk.id}"
+                    sl.cluster(
+                        sl.paragraph(Text.join("\n", _answer_lines(ws, chunk.fields, answers, show_empty=True))),
+                        sl.action_row(
+                            sl.action(
+                                tr(t"draft-editor-edit = Edit"),
+                                partial(self._edit_form, chunk.id),
+                                key=f"form_{chunk.id}",
+                            )
                         ),
-                    )
+                    ).unbreakable()
                 )
         children.extend((sd.v2.separator(), done_row(self._done)))
         return (sl.section(*children, accent=sl.AccentRole.BRAND), *self.workspace.history_controls())

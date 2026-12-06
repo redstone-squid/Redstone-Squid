@@ -209,34 +209,38 @@ class AdvancedExpandableSize(sd.Screen[None]):
         rows: list[Any] = [
             sl.heading(tr(t"expandable-size-advanced-title = Advanced expandable size")),
             sl.paragraph(self.workspace.notice) if self.workspace.notice else None,
-            sd.v2.section(
-                current.raw_description[:180]
-                if current.raw_description
-                else tr(t"expandable-size-no-description = No description"),
-                accessory=sd.v2.button(
-                    tr(t"expandable-size-description = Description"), self._description, key="description"
+            sl.cluster(
+                sl.paragraph(
+                    current.raw_description[:180]
+                    if current.raw_description
+                    else tr(t"expandable-size-no-description = No description")
                 ),
-            ),
+                sl.action_row(
+                    sl.action(tr(t"expandable-size-description = Description"), self._description, key="description")
+                ),
+            ).unbreakable(),
         ]
         for group, label in _GROUPS.items():
             items: Sequence[Any] = getattr(current, group)
             count = len(items)
             rows.append(
-                sd.v2.section(
-                    tr(t"expandable-size-item-count = {label}: {count}"),
-                    accessory=sd.v2.button(label, partial(self._pick, cast(Group, group)), key=group),
-                )
+                sl.cluster(
+                    sl.paragraph(tr(t"expandable-size-item-count = {label}: {count}")),
+                    sl.action_row(sl.action(label, partial(self._pick, cast(Group, group)), key=group)),
+                ).unbreakable()
             )
         if self.fragment is not None:
             selected, index, _revision = self.fragment
             label, number = _GROUPS[selected], index + 1
             rows.append(
-                sd.v2.section(
-                    tr(t"expandable-size-selected = {label}, item {number}"),
-                    accessory=sd.v2.button(
-                        tr(t"expandable-size-edit-item = Edit item"), self._edit_selected, key="selected-fragment"
+                sl.cluster(
+                    sl.paragraph(tr(t"expandable-size-selected = {label}, item {number}")),
+                    sl.action_row(
+                        sl.action(
+                            tr(t"expandable-size-edit-item = Edit item"), self._edit_selected, key="selected-fragment"
+                        )
                     ),
-                )
+                ).unbreakable()
             )
         rows.append(
             sl.actions(

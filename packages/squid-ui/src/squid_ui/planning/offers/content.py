@@ -36,6 +36,7 @@ from squid_ui.planning.offers.navigation import cursor_key, grouped_control_key,
 from squid_ui.planning.offers.policy import Offers, OfferScope
 from squid_ui.planning.realizations import (
     ActionsRealization,
+    ClusterRealization,
     DownloadRealization,
     FieldRealization,
     FieldsRealization,
@@ -691,6 +692,8 @@ def container_offers[RenderTargetT](
         payload = FieldsRealization()
     elif isinstance(value, sem.Figure):
         payload = FigureRealization(value.caption is not None)
+    elif isinstance(value, sem.Cluster):
+        payload = ClusterRealization()
     else:
         payload = FlowRealization()
     region = None

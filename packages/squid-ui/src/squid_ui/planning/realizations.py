@@ -96,6 +96,11 @@ class FlowRealization:
 
 
 @dataclass(frozen=True, slots=True)
+class ClusterRealization(FlowRealization):
+    """Ordered children that may appear side by side or wrap."""
+
+
+@dataclass(frozen=True, slots=True)
 class FigureRealization(FlowRealization):
     caption: bool
 
