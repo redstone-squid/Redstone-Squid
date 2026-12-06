@@ -319,6 +319,8 @@ def _to_build(
                 visible_opening_time=details.timing.visible_opening,
                 normal_closing_time=details.timing.closing,
                 visible_closing_time=details.timing.visible_closing,
+                opening_reset_time=details.timing.opening_reset,
+                closing_reset_time=details.timing.closing_reset,
             ),
         )
     elif isinstance(details, ExtenderSubmissionDetails) and spec.extender is not None:
@@ -352,6 +354,8 @@ def _source_submission(submission: NormalizedSubmission) -> dict[str, JSONValue]
             "visible_opening": submission.details.timing.visible_opening,
             "closing": submission.details.timing.closing,
             "visible_closing": submission.details.timing.visible_closing,
+            "opening_reset": submission.details.timing.opening_reset,
+            "closing_reset": submission.details.timing.closing_reset,
         }
     elif isinstance(submission.details, ExtenderSubmissionDetails):
         timing = {
@@ -493,6 +497,8 @@ def preview_build(
                 visible_opening_time=integer("visible_opening_time"),
                 normal_closing_time=integer("closing_time"),
                 visible_closing_time=integer("visible_closing_time"),
+                opening_reset_time=integer("opening_reset_time"),
+                closing_reset_time=integer("closing_reset_time"),
             ),
         )
     elif spec.extender is not None:

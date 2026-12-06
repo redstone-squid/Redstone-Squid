@@ -322,22 +322,22 @@ async def test_section_modal_allows_an_unchanged_invalid_timing() -> None:
     form = event.present_form.call_args.args[0]
     save = event.present_form.call_args.kwargs["on_submit"]
 
-    parsed = await form.evaluate({"opening_time": "-1s", "closing_time": "2s"})
+    parsed = await form.evaluate({"opening_time": "-1s", "visible_opening_time": "2s"})
     assert not parsed.errors
     with transaction() as tx:
         await save(SimpleNamespace(values=parsed.values, attempted=parsed.attempted, transaction=tx))
     details = cast(dict, workspace.changes()["details"])
-    assert (details["normal_opening_time"], details["normal_closing_time"]) == (-20, 40)
+    assert (details["normal_opening_time"], details["visible_opening_time"]) == (-20, 40)
 
     await present_chunk_form(workspace, modal_chunks(section)[0], event)
     form = event.present_form.call_args.args[0]
     save = event.present_form.call_args.kwargs["on_submit"]
-    parsed = await form.evaluate({"opening_time": "-2s", "closing_time": "2s"})
+    parsed = await form.evaluate({"opening_time": "-2s", "visible_opening_time": "2s"})
     assert not parsed.errors
     with transaction() as tx:
         await save(SimpleNamespace(values=parsed.values, attempted=parsed.attempted, transaction=tx))
     details = cast(dict, workspace.changes()["details"])
-    assert (details["normal_opening_time"], details["normal_closing_time"]) == (-20, 40)
+    assert (details["normal_opening_time"], details["visible_opening_time"]) == (-20, 40)
     assert "Too small" in sl.text.source_text(workspace.notice)
 
 

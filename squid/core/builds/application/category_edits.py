@@ -14,7 +14,7 @@ from squid.core.builds.application.edits import build_target
 from squid.core.builds.application.ports import BuildRepository, BuildUnitOfWork
 from squid.core.builds.domain import BuildCategory
 from squid.core.builds.errors import BuildEditValidationError, BuildNotFoundError
-from squid.core.builds.models import Build, Entrance
+from squid.core.builds.models import Build
 from squid.core.edits.application import EditUnitOfWork
 from squid.core.edits.domain import EditCommand, EditValues, PreparedEdit, Revision, require_revision
 from squid.core.errors import ValidationError
@@ -60,9 +60,6 @@ class BuildCategoryChange(BaseModel):
             )
         target = Build.from_spec(spec)
         target.id = current.id
-        if isinstance(current, Entrance) and isinstance(target, Entrance):
-            target.opening_reset_time = current.opening_reset_time
-            target.closing_reset_time = current.closing_reset_time
         problems = _edit_manifest().answer_issues(
             self.category.value.lower(), answers_from_build(target).answers, origin=SubmissionOrigin.DISCORD
         )

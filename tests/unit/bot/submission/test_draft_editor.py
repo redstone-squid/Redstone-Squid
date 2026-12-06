@@ -502,8 +502,9 @@ async def test_saved_ticks_show_as_seconds_and_prefill_the_modal_losslessly() ->
     with transaction() as tx:
         await editor.workspace.save_values(tx, {"opening_time": 7})
     assert "Opening time: 0.35s" in rendered_text(editor)
-    async with stage(editor, owner=object()) as ui:
-        form = await ui.press_for_form("edit_door_timing")
+    # Six timings take two modals, so the section has its own editor message.
+    async with stage(SectionEditorScreen(editor.workspace, "door_timing"), owner=object()) as ui:
+        form = await ui.press_for_form("form_door_timing_0")
         assert ui.query('TextInput[custom_id="opening_time"][default="0.35s"]', view=form.modal).exists()
     assert parse_build_ticks("0.35s") == 7
 

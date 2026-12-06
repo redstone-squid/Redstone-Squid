@@ -108,6 +108,9 @@ class _DoorTimingPayload(_StrictPayloadModel):
     visible_opening: int | None
     closing: int | None
     visible_closing: int | None
+    # Payloads written before form revision 14 have no reset times.
+    opening_reset: int | None = None
+    closing_reset: int | None = None
 
 
 class _DoorDetailsPayload(_StrictPayloadModel):
@@ -137,6 +140,8 @@ class _DoorDetailsPayload(_StrictPayloadModel):
                 self.timing.visible_opening,
                 self.timing.closing,
                 self.timing.visible_closing,
+                self.timing.opening_reset,
+                self.timing.closing_reset,
             ),
         )
 
@@ -314,6 +319,8 @@ def _submission_document(submission: NormalizedSubmission) -> dict[str, object]:
                 "visible_opening": submission.details.timing.visible_opening,
                 "closing": submission.details.timing.closing,
                 "visible_closing": submission.details.timing.visible_closing,
+                "opening_reset": submission.details.timing.opening_reset,
+                "closing_reset": submission.details.timing.closing_reset,
             },
         }
     elif isinstance(submission.details, ExtenderSubmissionDetails):

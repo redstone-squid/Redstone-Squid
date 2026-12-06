@@ -696,19 +696,21 @@ def _dimensions_entry(
 
 
 def modal_chunks(section: FormSection) -> tuple[FormSection, ...]:
-    """Split a section's typed fields into modal-sized groups; catalogue fields are left out."""
+    """Split a section's typed fields into the fewest even modal-sized groups; catalogue fields are left out."""
     typed = tuple(
         field
         for field in section.fields
         if field.option_source is None and field.value_kind is not ValueKind.CREDIT_LIST
     )
+    # Even groups keep related fields together, such as three opening and three closing timings.
+    size = -(-len(typed) // -(-len(typed) // MAX_MODAL_FIELDS)) if typed else MAX_MODAL_FIELDS
     return tuple(
         FormSection(
-            f"{section.id}_{offset // MAX_MODAL_FIELDS}",
-            section.title if len(typed) <= MAX_MODAL_FIELDS else f"{section.title} ({offset // MAX_MODAL_FIELDS + 1})",
-            typed[offset : offset + MAX_MODAL_FIELDS],
+            f"{section.id}_{offset // size}",
+            section.title if len(typed) <= MAX_MODAL_FIELDS else f"{section.title} ({offset // size + 1})",
+            typed[offset : offset + size],
         )
-        for offset in range(0, len(typed), MAX_MODAL_FIELDS)
+        for offset in range(0, len(typed), size)
     )
 
 

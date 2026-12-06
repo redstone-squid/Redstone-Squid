@@ -44637,6 +44637,26 @@
               }
             ]
           },
+          "opening_reset_time": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "closing_reset_time": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "orientation": {
             "type": [
               "null",
@@ -45546,6 +45566,26 @@
               }
             ]
           },
+          "opening_reset_time": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "closing_reset_time": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "orientation": {
             "type": [
               "null",
@@ -46391,6 +46431,26 @@
                 "type": "null"
               }
             ]
+          },
+          "opening_reset_time": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "closing_reset_time": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -46470,6 +46530,26 @@
             ]
           },
           "visible_closing_time": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "opening_reset_time": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "closing_reset_time": {
             "oneOf": [
               {
                 "type": "integer"

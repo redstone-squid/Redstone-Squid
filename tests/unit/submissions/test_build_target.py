@@ -290,7 +290,9 @@ async def test_adapter_preserves_tags_timings_rights_and_opaque_artifact_origin(
             DoorOrientation.TRAPDOOR,
             pattern_keys=(pattern.stable_key,),
             pattern_proposals=("Hexagonal",),
-            timing=DoorTiming(opening=4, visible_opening=3, closing=6, visible_closing=5),
+            timing=DoorTiming(
+                opening=4, visible_opening=3, closing=6, visible_closing=5, opening_reset=8, closing_reset=9
+            ),
         ),
     )
     builds = FakeBuilds()
@@ -314,6 +316,7 @@ async def test_adapter_preserves_tags_timings_rights_and_opaque_artifact_origin(
     ]
     assert (build.normal_opening_time, build.visible_opening_time) == (4, 3)
     assert (build.normal_closing_time, build.visible_closing_time) == (6, 5)
+    assert (build.opening_reset_time, build.closing_reset_time) == (8, 9)
     extra_info = cast(Mapping[str, object], build.extra_info)
     assert extra_info.get("unknown_patterns") == ["Hexagonal"]
     origin = extra_info.get("source_submission")
@@ -734,7 +737,7 @@ async def test_external_links_survive_payload_and_build_preparation_without_beco
         _submission(SubmissionCategory.DOOR),
         links=links,
         details=DoorSubmissionDetails(
-            SubmissionDimensions(4, 4, 1), DoorOrientation.DOOR, timing=DoorTiming(27, 25, 27, 25)
+            SubmissionDimensions(4, 4, 1), DoorOrientation.DOOR, timing=DoorTiming(27, 25, 27, 25, 30, 31)
         ),
     )
     encoded = encode_submission(submission)
@@ -749,6 +752,7 @@ async def test_external_links_survive_payload_and_build_preparation_without_beco
     assert [(link.url, link.media_type) for link in build.links] == [(link.url, link.media_type) for link in links]
     assert (build.normal_opening_time, build.visible_opening_time) == (27, 25)
     assert (build.normal_closing_time, build.visible_closing_time) == (27, 25)
+    assert (build.opening_reset_time, build.closing_reset_time) == (30, 31)
 
 
 @pytest.mark.parametrize("url", ["javascript:alert(1)", "file:///app/world.zip", "/relative.zip", "https://host/a b"])

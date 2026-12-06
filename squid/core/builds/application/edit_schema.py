@@ -29,6 +29,8 @@ class EntranceChanges(_Changes):
     normal_closing_time: int | None = None
     visible_opening_time: int | None = None
     visible_closing_time: int | None = None
+    opening_reset_time: int | None = None
+    closing_reset_time: int | None = None
 
 
 class DoorChanges(EntranceChanges):

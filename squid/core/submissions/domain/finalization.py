@@ -244,9 +244,20 @@ class DoorTiming:
     visible_opening: int | None = None
     closing: int | None = None
     visible_closing: int | None = None
+    opening_reset: int | None = None
+    closing_reset: int | None = None
 
     def __post_init__(self) -> None:
-        _require_nonnegative_optional((self.opening, self.visible_opening, self.closing, self.visible_closing))
+        _require_nonnegative_optional(
+            (
+                self.opening,
+                self.visible_opening,
+                self.closing,
+                self.visible_closing,
+                self.opening_reset,
+                self.closing_reset,
+            )
+        )
 
 
 @dataclass(frozen=True, slots=True)

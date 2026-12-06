@@ -96,6 +96,8 @@ def project_submission(
                 "closing_time": door.normal_closing_time,
                 "visible_opening_time": door.visible_opening_time,
                 "visible_closing_time": door.visible_closing_time,
+                "opening_reset_time": door.opening_reset_time,
+                "closing_reset_time": door.closing_reset_time,
             }
         )
     elif (extender := source.extender) is not None:

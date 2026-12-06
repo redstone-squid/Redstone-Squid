@@ -1123,6 +1123,8 @@ export type DoorChanges = {
     normal_closing_time?: number | null;
     visible_opening_time?: number | null;
     visible_closing_time?: number | null;
+    opening_reset_time?: number | null;
+    closing_reset_time?: number | null;
     orientation?: 'Door' | 'Skydoor' | 'Trapdoor' | null;
     parameterization?: DoorParameterization | null;
 };
@@ -1347,6 +1349,8 @@ export type DoorSpec = {
     normal_closing_time?: number | null;
     visible_opening_time?: number | null;
     visible_closing_time?: number | null;
+    opening_reset_time?: number | null;
+    closing_reset_time?: number | null;
     orientation?: 'Door' | 'Skydoor' | 'Trapdoor' | null;
     parameterization?: DoorParameterization | null;
 };
@@ -1628,6 +1632,8 @@ export type EntranceChanges = {
     normal_closing_time?: number | null;
     visible_opening_time?: number | null;
     visible_closing_time?: number | null;
+    opening_reset_time?: number | null;
+    closing_reset_time?: number | null;
 };
 
 /**
@@ -1643,6 +1649,8 @@ export type EntranceSpec = {
     normal_closing_time?: number | null;
     visible_opening_time?: number | null;
     visible_closing_time?: number | null;
+    opening_reset_time?: number | null;
+    closing_reset_time?: number | null;
 };
 
 /**

@@ -75,6 +75,8 @@ def normalize_submission(
                 _optional_int(answers, "visible_opening_time"),
                 _optional_int(answers, "closing_time"),
                 _optional_int(answers, "visible_closing_time"),
+                _optional_int(answers, "opening_reset_time"),
+                _optional_int(answers, "closing_reset_time"),
             ),
         )
     elif category is SubmissionCategory.EXTENDER:

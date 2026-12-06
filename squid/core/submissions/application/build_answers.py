@@ -126,6 +126,8 @@ def answers_from_build(build: Build, options: CatalogueOptions | None = None) ->
             "visible_opening_time": build.visible_opening_time,
             "closing_time": build.normal_closing_time,
             "visible_closing_time": build.visible_closing_time,
+            "opening_reset_time": build.opening_reset_time,
+            "closing_reset_time": build.closing_reset_time,
         }
     if isinstance(build, Extender):
         answers |= {
@@ -205,6 +207,8 @@ def edited_state(
         "visible_opening_time": "visible_opening_time",
         "closing_time": "normal_closing_time",
         "visible_closing_time": "visible_closing_time",
+        "opening_reset_time": "opening_reset_time",
+        "closing_reset_time": "closing_reset_time",
     }
     for field_id, name in timings.items():
         if changed(field_id):

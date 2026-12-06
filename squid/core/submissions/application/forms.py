@@ -49,7 +49,8 @@ CURRENT_SUBMISSION_SCHEMA = "build_submission.v1"
 COMPATIBILITY_ATTESTATION_REVISION = 11
 SECTION_ORDER_REVISION = 12
 IMPORT_PROVENANCE_REVISION = 13
-CURRENT_SUBMISSION_SCHEMA_REVISION = IMPORT_PROVENANCE_REVISION
+RESET_TIMES_REVISION = 14
+CURRENT_SUBMISSION_SCHEMA_REVISION = RESET_TIMES_REVISION
 _CHECKED_IN_REVISIONS = frozenset(range(2, CURRENT_SUBMISSION_SCHEMA_REVISION + 1))
 
 
@@ -600,29 +601,38 @@ def _door_form(localize: Callable[[Text], str], revision: int) -> CategoryForm:
             FormSection(
                 id="door_timing",
                 title=localize(tr(t"submissions-optional-default-timing = Timings")),
-                fields=(
-                    _duration_field(
-                        "opening_time", tr(t"submissions-application-forms-opening-time = Opening time"), localize
-                    ),
-                    _duration_field(
-                        "visible_opening_time",
-                        tr(t"submissions-visible-opening-time = Visible opening time"),
-                        localize,
-                    ),
-                    _duration_field(
-                        "closing_time", tr(t"submissions-application-forms-closing-time = Closing time"), localize
-                    ),
-                    _duration_field(
-                        "visible_closing_time",
-                        tr(t"submissions-visible-closing-time = Visible closing time"),
-                        localize,
-                    ),
-                ),
+                fields=_door_timing_fields(localize, revision),
             ),
         ),
         section_order=(DOOR_GEOMETRY_SECTION_ID, "build_size", "door_timing", *_SECTIONS_AFTER_BUILD)
         if ordered
         else (),
+    )
+
+
+def _door_timing_fields(localize: Callable[[Text], str], revision: int) -> tuple[FormField, ...]:
+    opening = _duration_field(
+        "opening_time", tr(t"submissions-application-forms-opening-time = Opening time"), localize
+    )
+    visible_opening = _duration_field(
+        "visible_opening_time", tr(t"submissions-visible-opening-time = Visible opening time"), localize
+    )
+    closing = _duration_field(
+        "closing_time", tr(t"submissions-application-forms-closing-time = Closing time"), localize
+    )
+    visible_closing = _duration_field(
+        "visible_closing_time", tr(t"submissions-visible-closing-time = Visible closing time"), localize
+    )
+    if revision < RESET_TIMES_REVISION:
+        return opening, visible_opening, closing, visible_closing
+    # Six timings take two modals; ordering them by direction makes each one a whole motion.
+    return (
+        opening,
+        visible_opening,
+        _duration_field("opening_reset_time", tr(t"submissions-opening-reset-time = Opening reset time"), localize),
+        closing,
+        visible_closing,
+        _duration_field("closing_reset_time", tr(t"submissions-closing-reset-time = Closing reset time"), localize),
     )
 
 

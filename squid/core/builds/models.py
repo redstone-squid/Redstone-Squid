@@ -563,6 +563,8 @@ class Entrance(Build, kw_only=True):
             normal_closing_time=self.normal_closing_time,
             visible_opening_time=self.visible_opening_time,
             visible_closing_time=self.visible_closing_time,
+            opening_reset_time=self.opening_reset_time,
+            closing_reset_time=self.closing_reset_time,
         )
 
     @override
@@ -573,6 +575,8 @@ class Entrance(Build, kw_only=True):
         self.normal_closing_time = details.normal_closing_time
         self.visible_opening_time = details.visible_opening_time
         self.visible_closing_time = details.visible_closing_time
+        self.opening_reset_time = details.opening_reset_time
+        self.closing_reset_time = details.closing_reset_time
 
 
 class Door(Entrance, kw_only=True):
