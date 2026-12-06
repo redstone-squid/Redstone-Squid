@@ -19,7 +19,7 @@ from sqlalchemy.sql.elements import ColumnElement
 from sqlalchemy.sql.selectable import CTE, ScalarSelect
 
 from squid.core.pagination import MAX_PAGE_OFFSET
-from squid.core.records.timeline_models import RecordCategory
+from squid.core.records.infrastructure.reads import RecordCategory
 from squid.core.search.application.explanation import explain
 from squid.core.search.application.ports import SearchSlice
 from squid.core.search.application.query_analysis import positive_text_expressions, tag_keywords

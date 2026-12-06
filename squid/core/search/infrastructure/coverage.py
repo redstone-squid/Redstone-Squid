@@ -2,8 +2,7 @@
 
 from sqlalchemy import Integer, Text, cast, literal, select, union_all
 
-from squid.core.records.models import RecordVersionAlias
-from squid.core.records.timeline_models import TimelineCurrent, TimelineTitle
+from squid.core.records.infrastructure.reads import RecordVersionAlias, TimelineCurrent, TimelineTitle
 from squid.core.search.models import SearchDocument, SearchProjectionQueueItem
 
 # Each title is indexed at all-time and at each release an alias targets.

@@ -12,7 +12,7 @@ from sqlalchemy.orm import aliased
 from sqlalchemy.sql.elements import ColumnElement
 
 from squid.core.catalogue.domain.titles import FormattedTitle
-from squid.core.records.timeline_models import RecordCategory
+from squid.core.records.infrastructure.reads import RecordCategory
 from squid.core.search.application import (
     RankedCandidate,
     RankingBranch,

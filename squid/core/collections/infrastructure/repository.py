@@ -21,8 +21,7 @@ from squid.core.collections.service import (
     CreatorTarget,
 )
 from squid.core.errors import NotFoundError
-from squid.core.records.infrastructure.release_timelines import title_definitions
-from squid.core.records.timeline_models import TimelineCurrent, TimelineOutcomeBuild
+from squid.core.records.infrastructure.reads import TimelineCurrent, TimelineOutcomeBuild, title_definitions
 from squid.core.tags.domain.models import TagModerationStatus
 from squid.core.tags.models import TagDefinition
 

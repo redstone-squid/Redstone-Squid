@@ -85,7 +85,7 @@ from squid.core.messages.domain import MessageSnapshot, snowflake_timestamp_ms
 from squid.core.messages.models import Message
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector
 from squid.core.persistence.paging import KeysetOrder
-from squid.core.records.infrastructure.release_timelines import build_title_counts, build_titles
+from squid.core.records.infrastructure.reads import build_title_counts, build_titles
 from squid.core.records.models import DoorTimingVariant, ExtenderTimingVariant
 from squid.core.search.models import SearchDocument
 from squid.core.settings.infrastructure.repository import ensure_server_settings

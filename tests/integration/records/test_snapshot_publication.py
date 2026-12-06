@@ -25,7 +25,7 @@ from squid.core.records.application.models import ComputationBatch, RebuildSumma
 from squid.core.records.application.preview import RecordPreviews
 from squid.core.records.domain import BuildKind, RecordCriterion
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
-from squid.core.records.infrastructure.release_timelines import release_outcome_at
+from squid.core.records.infrastructure.reads import release_outcome_at
 from squid.core.records.models import (
     RecordCategoryMembership,
     RecordInputGeneration,

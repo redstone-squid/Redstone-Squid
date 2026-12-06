@@ -31,7 +31,7 @@ from squid.core.media.domain.models import VIDEO_CONTENT_TYPES
 from squid.core.messages.domain import MessageRef
 from squid.core.messages.models import Message
 from squid.core.records.domain.build_records import BuildRecords
-from squid.core.records.infrastructure.release_timelines import build_titles
+from squid.core.records.infrastructure.reads import build_titles
 from squid.core.sponsors import PublicSponsor
 from squid.core.tags.domain import TagSemanticKind
 from squid.core.versions.domain import ReleaseCatalogue

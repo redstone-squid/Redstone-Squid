@@ -50,9 +50,13 @@ from squid.core.records.application.metrics import MetricUnit, snapshot_values
 from squid.core.records.domain import BuildKind, RecordVersionShortcut
 from squid.core.records.domain.categories import CategoryIdentity, ExtenderShape
 from squid.core.records.domain.models import RecordRelease
-from squid.core.records.infrastructure.release_timelines import title_definitions, title_standing
-from squid.core.records.models import RecordVersionAlias
-from squid.core.records.timeline_models import TimelineCurrent, in_scope
+from squid.core.records.infrastructure.reads import (
+    RecordVersionAlias,
+    TimelineCurrent,
+    in_scope,
+    title_definitions,
+    title_standing,
+)
 from squid.core.search.application.results import RecordDocumentKey
 from squid.core.search.domain import ACCOUNT_ID_STORAGE, FieldValue
 from squid.core.search.infrastructure.documents import SearchProjection, index_document

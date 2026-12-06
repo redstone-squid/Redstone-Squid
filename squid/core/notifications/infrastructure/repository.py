@@ -48,11 +48,7 @@ from squid.core.persistence.paging import KeysetOrder
 from squid.core.persistence.queue import VISIBILITY_TIMEOUT, retry_delay
 from squid.core.records.domain.events import FrontierGain
 from squid.core.records.domain.models import RecordCriterion, RecordVersionShortcut
-from squid.core.records.models import (
-    RecordDefinition,
-    RecordVersionAlias,
-)
-from squid.core.records.timeline_models import RecordCategory, TimelineTitle
+from squid.core.records.infrastructure.reads import RecordCategory, RecordDefinition, RecordVersionAlias, TimelineTitle
 from squid.core.submissions.application.reviews import SubmissionStatus
 from squid.core.submissions.domain import DraftStatus
 from squid.core.submissions.models.entities import SubmissionDraft, SubmissionDraftEditor

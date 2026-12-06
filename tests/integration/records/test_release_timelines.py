@@ -21,14 +21,14 @@ from squid.core.records.domain import BuildKind, RecordCriterion, RecordRelease
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape, ExtenderShape
 from squid.core.records.domain.events import RecordChange, RecordChangeKind, RecordRunPublished
 from squid.core.records.domain.frontier import FrontierPoint, FrontierResolution
-from squid.core.records.infrastructure.release_timelines import (
+from squid.core.records.infrastructure.reads import (
     build_title_counts,
     build_titles,
     release_outcome_at,
     release_runs,
-    replace_release_timelines,
     title_standing,
 )
+from squid.core.records.infrastructure.release_timelines import replace_release_timelines
 from squid.core.records.models import (
     ComputationRun,
     MaterializationSource,

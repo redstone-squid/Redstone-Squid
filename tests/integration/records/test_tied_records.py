@@ -13,7 +13,7 @@ from squid.core.builds.models import Door
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.records.application import RecordComputationService
 from squid.core.records.domain import BuildKind, CandidateGap, RecordCriterion, RecordFact
-from squid.core.records.infrastructure.release_timelines import build_titles
+from squid.core.records.infrastructure.reads import build_titles
 from tests.support.build_edits import build_edit_session
 
 

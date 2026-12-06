@@ -98,17 +98,17 @@ from squid.core.records.domain.frontier import FrontierResolution
 from squid.core.records.domain.models import RELEASE_KEY, RecomputeTarget, RecordRelease
 from squid.core.records.infrastructure.categories import category_ids
 from squid.core.records.infrastructure.doors.region_publications import PostgresDoorRecordRegions
-from squid.core.records.infrastructure.release_timelines import (
+from squid.core.records.infrastructure.reads import (
     current_rows,
     describe_standings,
     release_ids,
     release_runs,
-    replace_release_timelines,
     standing_rows,
     title_criteria,
     title_definitions,
     title_standing,
 )
+from squid.core.records.infrastructure.release_timelines import replace_release_timelines
 from squid.core.records.models import (
     ComputationRun,
     MaterializationSource,

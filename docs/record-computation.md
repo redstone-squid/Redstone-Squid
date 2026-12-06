@@ -131,7 +131,9 @@ A title's standings live in the `record_timeline_*` tables. `record_timeline_cur
 holds one row per distinct current outcome, covering a set of releases, or null
 for all-time. `record_timeline_periods` holds the holder periods reconstructed
 from completion dates, in the same shape. Outcomes are interned by digest, and
-`record_timeline_outcome_builds` indexes their holders and ties.
+`record_timeline_outcome_builds` indexes their holders and ties. Other packages
+join these tables, or ask for a build's titles, only through
+`squid.core.records.infrastructure.reads`.
 
 A batch publishes its whole affected set in one transaction under a per-kind
 advisory lock, so a build moving between categories is atomic. Each title

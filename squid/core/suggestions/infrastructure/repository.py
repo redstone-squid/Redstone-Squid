@@ -18,8 +18,7 @@ from squid.core.accounts.models import Account, AccountIdentity, AccountProfile,
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import Build, BuildCredit
 from squid.core.catalogue.domain.titles import FormattedTitle
-from squid.core.records.models import RecordDefinition
-from squid.core.records.timeline_models import TimelineTitle
+from squid.core.records.infrastructure.reads import RecordDefinition, TimelineTitle
 from squid.core.search.models import SearchDocument, SearchValue
 from squid.core.suggestions.application.queries import DocumentEntry, TagEntry
 from squid.core.tags.domain import TagValueType

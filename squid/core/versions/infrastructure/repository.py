@@ -10,7 +10,7 @@ from whenever import Instant
 
 from squid.core.errors import ConflictError
 from squid.core.i18n import tr
-from squid.core.records.models import RecordVersionAlias
+from squid.core.records.infrastructure.reads import RecordVersionAlias
 from squid.core.search.models import SearchDocument
 from squid.core.versions.domain import Edition, MinecraftVersion, VersionEntry, parse_version_string
 from squid.core.versions.errors import InvalidVersionError, VersionExistsError, VersionInUseError

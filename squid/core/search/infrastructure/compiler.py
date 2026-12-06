@@ -18,7 +18,7 @@ from sqlalchemy.orm import aliased
 from sqlalchemy.sql.elements import ColumnElement, SQLColumnExpression
 from sqlalchemy.sql.selectable import ScalarSelect, Select
 
-from squid.core.records.models import RecordVersionAlias
+from squid.core.records.infrastructure.reads import RecordVersionAlias
 from squid.core.search.application.query_analysis import TAG_HIERARCHY_FIELDS
 from squid.core.search.domain import (
     BooleanExpression,

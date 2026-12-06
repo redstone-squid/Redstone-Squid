@@ -14,7 +14,7 @@ from squid.core.builds.history import HistoryActor
 from squid.core.builds.models import Build
 from squid.core.edits.domain import Revision
 from squid.core.persistence.revisions import flush_revision
-from squid.core.records.timeline_models import RecordCategory, TimelineCurrent, TimelineTitle
+from squid.core.records.infrastructure.reads import RecordCategory, TimelineCurrent, TimelineTitle
 from squid.core.tags.application import TagDefinitionRepository, TagProposal
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
 from squid.core.tags.models import TagAlias, TagApplicability, TagAssignment, TagDefinition, TagSlug
