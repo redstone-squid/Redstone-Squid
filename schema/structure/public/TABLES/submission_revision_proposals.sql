@@ -4,7 +4,7 @@ CREATE TABLE public.submission_revision_proposals (
     owner_account_id integer NOT NULL,
     requested_by_account_id integer NOT NULL,
     source_message_id bigint NOT NULL,
-    facts jsonb NOT NULL,
+    spec jsonb NOT NULL,
     build_id integer,
     expected_revision integer,
     before jsonb NOT NULL,
