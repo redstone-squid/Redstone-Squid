@@ -90,7 +90,7 @@ class RecordComputationService:
             snapshot = await self._capture(kind, None)
             batch = await self._compute(snapshot)
             async with self._uow_factory() as uow:
-                summary += await uow.records.publish(batch)
+                summary += await uow.record_publication.publish(batch)
                 await uow.commit()
         return summary
 
@@ -100,25 +100,27 @@ class RecordComputationService:
         builds = frozenset() if lease is None else lease.builds
         async with self._uow_factory() as uow:
             await uow.record_candidates.begin_computation()
-            revision = await uow.records.active_rules_revision_id()
-            releases = await uow.records.catalogue_releases(kind)
+            revision = await uow.record_settings.active_rules_revision_id()
+            releases = await uow.record_publication.catalogue_releases(kind)
             snapshot = RecordSnapshot(
                 rules_revision_id=revision,
                 kind=kind,
                 version_ids=(None, *releases),
                 release_names=releases,
-                java_pin=await uow.records.active_current_version_id(),
+                java_pin=await uow.record_settings.active_current_version_id(),
                 bedrock_version_ids=await uow.record_candidates.bedrock_version_ids(),
-                bedrock_pin=await uow.records.active_current_version_id("Bedrock"),
+                bedrock_pin=await uow.record_settings.active_current_version_id("Bedrock"),
                 sources=tuple(await uow.record_candidates.list_confirmed(kind)),
-                requested=tuple(await uow.records.list_requested_categories(kind)),
+                requested=tuple(await uow.record_publication.list_requested_categories(kind)),
                 captured_at=datetime.now(UTC),
-                input_generation=await uow.records.input_generation(kind),
+                input_generation=await uow.record_publication.input_generation(kind),
                 full=full,
                 changed_builds=builds,
-                targets=await uow.records.record_categories(lease.records) if lease is not None else frozenset(),
-                prior=await uow.records.prior_publication(kind, builds),
-                expected_builds=await uow.records.pending_builds(kind)
+                targets=await uow.record_publication.record_categories(lease.records)
+                if lease is not None
+                else frozenset(),
+                prior=await uow.record_publication.prior_publication(kind, builds),
+                expected_builds=await uow.record_queue.pending_builds(kind)
                 if lease is not None and lease.backstop
                 else None,
             )
@@ -331,7 +333,9 @@ class RecordComputationService:
             failures: list[Exception] = []
             for _ in range(limit):
                 async with self._uow_factory() as uow:
-                    lease = await uow.records.claim_recompute(limit=_BATCH_SIZE)
+                    # A newly catalogued release queues its recompute before anything is claimed.
+                    await uow.record_settings.refresh_current_version()
+                    lease = await uow.record_queue.claim(limit=_BATCH_SIZE)
                     await uow.commit()
                 if lease.kind is None:
                     break
@@ -343,14 +347,14 @@ class RecordComputationService:
                             batch = await self._compute(snapshot)
                             record_rebuild_checkpoint("preparing publication")
                             async with self._uow_factory() as uow:
-                                published = await uow.records.publish(batch)
+                                published = await uow.record_publication.publish(batch)
                                 record_rebuild_checkpoint("committing publication")
-                                await uow.records.complete_recompute(lease)
+                                await uow.record_queue.complete(lease)
                                 await uow.commit()
                         summary += published
                     except Exception as error:
                         async with self._uow_factory() as uow:
-                            await uow.records.fail_recompute(lease, str(error))
+                            await uow.record_queue.fail(lease, str(error))
                             await uow.commit()
                         failures.append(error)
                         continue
@@ -394,7 +398,7 @@ class RecordComputationService:
         """Queue the scheduled full recompute of every kind that checks the affected sets."""
         with worker_scope(context):
             async with self._uow_factory() as uow:
-                await uow.records.request_full_recompute(
+                await uow.record_queue.request_full(
                     (BuildKind.DOOR, BuildKind.EXTENDER), target=RecomputeTarget.BACKSTOP
                 )
                 await uow.commit()

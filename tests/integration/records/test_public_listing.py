@@ -76,7 +76,7 @@ async def test_listing_filters_sorts_and_reports_holder_facts(
     )
 
     async with factory() as uow:
-        records = uow.records
+        records = uow.record_queries
         glossary = await uow.tags.get(pattern.id)
         assert glossary is not None
         assert glossary.build_count == 1
@@ -216,7 +216,7 @@ async def test_listing_filters_sorts_and_reports_holder_facts(
     )
 
     async with factory() as uow:
-        changes = await uow.records.list_holder_changes(filters=all_time, limit=10)
+        changes = await uow.record_queries.list_holder_changes(filters=all_time, limit=10)
     fastest = next(change for change in changes if change.criterion is RecordCriterion.FASTEST)
     assert fastest.kind is RecordHolderChangeKind.BROKEN
     assert (fastest.previous_holder_build_ids, fastest.holder_build_ids) == ((small_id,), (faster_id,))
@@ -282,7 +282,7 @@ async def test_exact_tags_and_orientation_select_one_category_per_size(
     async def categories(filters: RecordListFilters) -> set[tuple[str, tuple[int, ...]]]:
         """The inline category names, each with its smallest record's holders."""
         async with factory() as uow:
-            page = await uow.records.list_record_categories(
+            page = await uow.record_queries.list_record_categories(
                 filters=replace(
                     filters, criteria=(RecordCriterion.SMALLEST,), version_scopes=(RecordVersionShortcut.ALL_TIME,)
                 ),
@@ -368,7 +368,7 @@ async def test_pattern_restriction_showcase_and_creator_filters(
     async def holders(filters: RecordListFilters = smallest) -> list[int]:
         """The holders of each matching category's smallest record, sorted."""
         async with factory() as uow:
-            page = await uow.records.list_record_categories(filters=filters, page_size=20)
+            page = await uow.record_queries.list_record_categories(filters=filters, page_size=20)
         return sorted(build_id for (record,) in page.items for build_id in record.standing.holder_build_ids)
 
     # The funnel door also holds its plain category, since it meets each subset of its restrictions.
@@ -388,17 +388,19 @@ async def test_pattern_restriction_showcase_and_creator_filters(
 
     async with factory() as uow:
         trapdoors = replace(smallest, door_orientations=("Trapdoor",))
-        choices = await uow.records.record_category_choices(filters=trapdoors)
+        choices = await uow.record_queries.record_category_choices(filters=trapdoors)
         assert choices.door_orientations == ("Door", "Trapdoor")
         assert choices.creators == (RecordFilterOption(str(bob.id), "Bob"),)
         assert choices.tags == ()
         # The creator choices ignore the creator filter.
-        bobs = await uow.records.record_category_choices(filters=replace(smallest, creator_name_ids=(bob.id,)))
+        bobs = await uow.record_queries.record_category_choices(filters=replace(smallest, creator_name_ids=(bob.id,)))
         assert RecordFilterOption(str(alice.id), "Alice") in bobs.creators
-        everything = await uow.records.record_category_choices(filters=smallest)
+        everything = await uow.record_queries.record_category_choices(filters=smallest)
         assert everything.tags == (RecordFilterOption(silent.slug, "Silent"),)
         assert RecordFilterOption(no_slime.slug, "Slimeless", "component") in everything.restrictions
-        one = await uow.records.record_category_choices(filters=replace(smallest, any_pattern_slugs=(full.slug,)))
+        one = await uow.record_queries.record_category_choices(
+            filters=replace(smallest, any_pattern_slugs=(full.slug,))
+        )
         assert {option.value for option in one.patterns} == {full.slug, funnel.slug}
 
 
@@ -434,7 +436,7 @@ async def test_reclassifying_a_holder_keeps_the_java_record_id(
         edition="Java", criteria=(RecordCriterion.SMALLEST,), version_scopes=(RecordVersionShortcut.ALL_TIME,)
     )
     async with factory() as uow:
-        (original,) = (await uow.records.list_published_records(filters=java, page_size=10)).items
+        (original,) = (await uow.record_queries.list_published_records(filters=java, page_size=10)).items
         assert original.holder_build_ids == (bedrock_id,)
 
     async with build_edit_session(migrated_session_factory) as session:
@@ -444,16 +446,16 @@ async def test_reclassifying_a_holder_keeps_the_java_record_id(
     await computation.process_queue(context=context)
 
     async with factory() as uow:
-        (current,) = (await uow.records.list_published_records(filters=java, page_size=10)).items
+        (current,) = (await uow.record_queries.list_published_records(filters=java, page_size=10)).items
         (bedrock,) = (
-            await uow.records.list_published_records(filters=replace(java, edition="Bedrock"), page_size=10)
+            await uow.record_queries.list_published_records(filters=replace(java, edition="Bedrock"), page_size=10)
         ).items
         assert current.title_id == original.title_id
         assert current.holder_build_ids == (java_id,)
         assert bedrock.title_id != current.title_id
         assert bedrock.holder_build_ids == (bedrock_id,)
         assert "Bedrock" in bedrock.name.inline
-        changes = await uow.records.list_holder_changes(filters=java, limit=10)
+        changes = await uow.record_queries.list_holder_changes(filters=java, limit=10)
         assert {change.record_id for change in changes} == {original.title_id}
 
 
@@ -499,7 +501,7 @@ async def test_series_group_sizes_under_one_heading(migrated_session_factory: as
         smallest = RecordListFilters(
             criteria=(RecordCriterion.SMALLEST,), version_scopes=(RecordVersionShortcut.ALL_TIME,)
         )
-        first = await uow.records.list_record_series(filters=smallest, page_size=1)
+        first = await uow.record_queries.list_record_series(filters=smallest, page_size=1)
         # The larger series leads, and a page never splits one.
         assert first.total == 2
         assert first.next is not None
@@ -510,15 +512,17 @@ async def test_series_group_sizes_under_one_heading(migrated_session_factory: as
         assert "2x2" not in plain[0].series_name.inline
         assert key == min(record.standing.category_id for record in plain)
         ((_, (only,)),) = (
-            await uow.records.list_record_series(selector=first.next.selector(), filters=smallest, page_size=1)
+            await uow.record_queries.list_record_series(selector=first.next.selector(), filters=smallest, page_size=1)
         ).items
         assert "Woven" in only.series_name.inline
-        empty = await uow.records.list_record_series(selector=PageSelector(offset=2), filters=smallest, page_size=1)
+        empty = await uow.record_queries.list_record_series(
+            selector=PageSelector(offset=2), filters=smallest, page_size=1
+        )
         assert empty.items == ()
         assert empty.total == first.total
         assert empty.prev is not None
         frontier = replace(smallest, criteria=(RecordCriterion.FRONTIER,))
-        ((_, (two, three)),) = (await uow.records.list_record_series(filters=frontier, page_size=1)).items
+        ((_, (two, three)),) = (await uow.record_queries.list_record_series(filters=frontier, page_size=1)).items
         # Listings skip the rest of the evidence, but series show each size's frontier.
         frontiers = (two.standing.outcome.frontier, three.standing.outcome.frontier)
         assert [[p.volume for p in f.points] if f else None for f in frontiers] == [[32], [48]]

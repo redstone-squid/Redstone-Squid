@@ -48,10 +48,14 @@ from squid.core.permissions.infrastructure.repository import (
 from squid.core.persistence.provenance import PostgresWorkActivityRepository, bind_work_attribution
 from squid.core.posts.infrastructure.repository import PostRepository
 from squid.core.records.infrastructure.candidates import PostgresRecordCandidateRepository
+from squid.core.records.infrastructure.diagnostics import PostgresRecordDiagnostics
 from squid.core.records.infrastructure.doors.range_publications import PostgresRangePublicationRepository
 from squid.core.records.infrastructure.doors.region_publications import PostgresDoorRecordRegions
 from squid.core.records.infrastructure.preview import PostgresPreviewReader
-from squid.core.records.infrastructure.repository import PostgresRecordRepository
+from squid.core.records.infrastructure.publication import PostgresRecordPublication
+from squid.core.records.infrastructure.queries import PostgresRecordQueries
+from squid.core.records.infrastructure.queue import PostgresRecordQueue
+from squid.core.records.infrastructure.settings import PostgresRecordSettings
 from squid.core.reports.infrastructure import CatalogueReportRepository
 from squid.core.schematics.infrastructure.jobs import PostgresSchematicJobRepository
 from squid.core.schematics.infrastructure.preview_publisher import PostgresSchematicPreviewRepository
@@ -108,7 +112,14 @@ class SqlAlchemyUnitOfWork:
         self._notifications = PostgresNotificationRepository(self._active_session)
         self._votes = VoteRepository(self._active_session)
         self._collections = PostgresCollectionRepository(self._active_session)
-        self._records = PostgresRecordRepository(self._active_session)
+        self._record_queue = PostgresRecordQueue(self._active_session)
+        self._record_settings = PostgresRecordSettings(self._active_session, self._record_queue)
+        self._record_regions = PostgresDoorRecordRegions(self._active_session)
+        self._record_publication = PostgresRecordPublication(
+            self._active_session, self._record_queue, self._record_regions
+        )
+        self._record_queries = PostgresRecordQueries(self._active_session)
+        self._record_diagnostics = PostgresRecordDiagnostics(self._active_session)
         self._record_candidates = PostgresRecordCandidateRepository(self._active_session)
         self._record_ranges = PostgresRangePublicationRepository(self._active_session)
         self._idempotency = PostgresIdempotencyRepository(self._active_session, idempotency_cipher)
@@ -124,7 +135,9 @@ class SqlAlchemyUnitOfWork:
         self._inference_runs = PostgresInferenceRunRepository(self._active_session)
         self._catalogue_reports = CatalogueReportRepository(self._active_session)
         self._image_mirrors = PostgresImageMirrorRepository(self._active_session)
-        self._record_previews = PostgresPreviewReader(self._active_session)
+        self._record_previews = PostgresPreviewReader(
+            self._active_session, self._record_settings, self._record_publication
+        )
         self._media_jobs = PostgresMediaJobRepository(self._active_session)
         self._restrictions = RestrictionRepository(self._active_session)
         self._build_tags = PostgresBuildTags(self._active_session)
@@ -271,13 +284,34 @@ class SqlAlchemyUnitOfWork:
         return self._votes
 
     @property
-    def records(self) -> PostgresRecordRepository:
+    def record_settings(self) -> PostgresRecordSettings:
         self._active_session()
-        return self._records
+        return self._record_settings
+
+    @property
+    def record_queue(self) -> PostgresRecordQueue:
+        self._active_session()
+        return self._record_queue
+
+    @property
+    def record_publication(self) -> PostgresRecordPublication:
+        self._active_session()
+        return self._record_publication
+
+    @property
+    def record_queries(self) -> PostgresRecordQueries:
+        self._active_session()
+        return self._record_queries
+
+    @property
+    def record_diagnostics(self) -> PostgresRecordDiagnostics:
+        self._active_session()
+        return self._record_diagnostics
 
     @property
     def record_regions(self) -> PostgresDoorRecordRegions:
-        return self.records.regions
+        self._active_session()
+        return self._record_regions
 
     @property
     def record_previews(self) -> PostgresPreviewReader:

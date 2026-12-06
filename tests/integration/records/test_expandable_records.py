@@ -64,14 +64,14 @@ async def test_ordinary_publication_uses_saved_configuration_and_survives_source
     computation = RecordComputationService(uow_factory=factory)
     await computation.rebuild(kinds=(BuildKind.DOOR,), context=ActingContext.direct(AnonymousActor()))
     async with factory() as uow:
-        listing = (await uow.records.list_published_records(page_size=20)).items
+        listing = (await uow.record_queries.list_published_records(page_size=20)).items
         assert len(listing) == len(RecordCriterion)
         assert all("6x3" in r.name.formal.first_line for r in listing)
         smallest = next(r for r in listing if r.criterion is RecordCriterion.SMALLEST)
         first = next(r for r in listing if r.criterion is RecordCriterion.FIRST)
         assert smallest.holder_build_ids == (family_id,)
         assert first.holder_build_ids == (fixed_id,)
-        standing = await uow.records.get_title_standing(smallest.title_id, "all_time")
+        standing = await uow.record_queries.get_title_standing(smallest.title_id, "all_time")
         assert standing is not None
         (holder,) = standing.outcome.holders
         configuration_ids = holder.measurement["configuration_ids"]
@@ -103,10 +103,10 @@ async def test_ordinary_publication_uses_saved_configuration_and_survives_source
             }
         )
     async with factory() as uow:
-        assert await uow.records.get_title_standing(smallest.title_id, "all_time") == standing
+        assert await uow.record_queries.get_title_standing(smallest.title_id, "all_time") == standing
     await computation.rebuild(kinds=(BuildKind.DOOR,), context=ActingContext.direct(AnonymousActor()))
     async with factory() as uow:
-        listing = (await uow.records.list_published_records(page_size=20)).items
+        listing = (await uow.record_queries.list_published_records(page_size=20)).items
         replacement = next(r for r in listing if r.criterion is RecordCriterion.SMALLEST)
         assert replacement.title_id == smallest.title_id
         assert replacement.holder_build_ids == (fixed_id,)
@@ -118,13 +118,13 @@ async def test_ordinary_publication_uses_saved_configuration_and_survives_source
     )
     await computation.process_queue(context=ActingContext.worker("test-worker"))
     async with factory() as uow:
-        listing = (await uow.records.list_published_records(page_size=20)).items
+        listing = (await uow.record_queries.list_published_records(page_size=20)).items
         # Only the family competes at 9999x3, and it has no completion date, so "first" has no result.
         assert len(listing) == 2 * len(RecordCriterion) - 1
         large = next(
             r for r in listing if r.criterion is RecordCriterion.SMALLEST and "9999x3" in r.name.formal.first_line
         )
         assert large.holder_build_ids == (family_id,)
-        detail = await uow.records.get_title_standing(large.title_id, "all_time")
+        detail = await uow.record_queries.get_title_standing(large.title_id, "all_time")
         assert detail is not None
         assert detail.outcome.holders[0].measurement["volume"] == 999900

@@ -84,7 +84,7 @@ async def test_membership_is_shared_and_follows_a_build_to_its_new_category(
         door.door_width = 3
 
     async with factory() as uow:
-        prior = await uow.records.prior_publication(BuildKind.DOOR, frozenset({second}))
+        prior = await uow.record_publication.prior_publication(BuildKind.DOOR, frozenset({second}))
         assert prior.memberships == {second: frozenset({(None, old_key)})}
 
     await worker.process_queue(context=context)
@@ -182,7 +182,7 @@ async def test_source_edit_during_computation_survives_atomic_acknowledgement(
 
     # Isolate the door claim from the extender work seeded by rule activation.
     async with factory() as uow:
-        await uow.records.active_rules_revision_id()
+        await uow.record_settings.active_rules_revision_id()
         await uow.commit()
     async with sessions.begin() as session:
         await session.execute(
@@ -216,13 +216,13 @@ async def test_source_edit_during_computation_survives_atomic_acknowledgement(
         assert await _current_volumes(session) == {100}
 
     async with factory() as uow:
-        records = (await uow.records.list_published_records(page_size=100)).items
+        records = (await uow.record_queries.list_published_records(page_size=100)).items
         assert records
         assert all(record.refresh_pending for record in records)
 
     await computation.process_queue(context=ActingContext.worker("test-worker"))
     async with factory() as uow:
-        records = (await uow.records.list_published_records(page_size=100)).items
+        records = (await uow.record_queries.list_published_records(page_size=100)).items
         assert records
         assert all(not record.refresh_pending and record.changed_at is not None for record in records)
     async with sessions() as session:

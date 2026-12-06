@@ -57,7 +57,7 @@ async def test_snapshots_are_immutable_and_old_workers_cannot_replace_newer_atte
     )
     result = analyze_door_widths(sources, height=3)
     async with factory() as uow:
-        revision = await uow.records.active_rules_revision_id()
+        revision = await uow.record_settings.active_rules_revision_id()
         query_id = await uow.record_ranges.register(query)
         assert await uow.record_ranges.register(query) == query_id
         first = await uow.record_ranges.begin(query_id, revision)
@@ -133,7 +133,7 @@ async def test_failed_attempt_without_snapshot_does_not_publish(
     factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
     query = DoorRangeQuery(height=3)
     async with factory() as uow:
-        revision = await uow.records.active_rules_revision_id()
+        revision = await uow.record_settings.active_rules_revision_id()
         query_id = await uow.record_ranges.register(query)
         attempt = await uow.record_ranges.begin(query_id, revision)
         await uow.commit()
@@ -292,7 +292,7 @@ async def test_new_rules_revision_prevents_old_attempt_activation(
     factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
     query = DoorRangeQuery(height=3)
     async with factory() as uow:
-        revision = await uow.records.active_rules_revision_id()
+        revision = await uow.record_settings.active_rules_revision_id()
         query_id = await uow.record_ranges.register(query)
         attempt = await uow.record_ranges.begin(query_id, revision)
         await uow.record_ranges.save_snapshot(
@@ -594,7 +594,7 @@ async def test_correcting_an_opening_updates_the_catalogue_and_registered_ranges
         edition="Java", criteria=(RecordCriterion.SMALLEST,), version_scopes=(RecordVersionShortcut.ALL_TIME,)
     )
     async with factory() as uow:
-        (record,) = (await uow.records.list_published_records(filters=filters, page_size=10)).items
+        (record,) = (await uow.record_queries.list_published_records(filters=filters, page_size=10)).items
         assert "4x4" in record.name.inline
         assert record.holder_build_ids == (build_id,)
     for registration, query, holders in zip(registrations, queries, ((), (build_id,)), strict=True):
@@ -609,6 +609,6 @@ async def test_correcting_an_opening_updates_the_catalogue_and_registered_ranges
     assert rebuilt.changed == 0
     assert rebuilt.retired == 0
     async with factory() as uow:
-        (confirmed,) = (await uow.records.list_published_records(filters=filters, page_size=10)).items
+        (confirmed,) = (await uow.record_queries.list_published_records(filters=filters, page_size=10)).items
         assert confirmed.title_id == record.title_id
         assert confirmed.holder_build_ids == record.holder_build_ids

@@ -126,16 +126,20 @@ async def test_publication_renames_quietly_and_reports_holder_changes(
     sessions = migrated_session_factory
     build_ids = await _doors(sessions, 5)
     records = partial(SqlAlchemyUnitOfWork, sessions)
-    batch = _batch(await transact(records, lambda uow: uow.records.active_rules_revision_id(), commit=True), build_ids)
+    batch = _batch(
+        await transact(records, lambda uow: uow.record_settings.active_rules_revision_id(), commit=True), build_ids
+    )
 
-    await transact(records, lambda uow: uow.records.publish(batch), commit=True)
+    await transact(records, lambda uow: uow.record_publication.publish(batch), commit=True)
     title_id = await _title_id(sessions)
     # A renamed title keeps its standing and announces nothing.
     batch = batch_with_records(batch, (replace(batch.records[0], title=formatted_title("Updated smallest door")),))
-    await transact(records, lambda uow: uow.records.publish(batch), commit=True)
+    await transact(records, lambda uow: uow.record_publication.publish(batch), commit=True)
     # Handing the record to another build is a holder change.
     moved = replace(batch.records[0], resolution=RecordResolution(holder_ids=(build_ids[0],)))
-    await transact(records, lambda uow: uow.records.publish(batch_with_records(batch, (moved,))), commit=True)
+    await transact(
+        records, lambda uow: uow.record_publication.publish(batch_with_records(batch, (moved,))), commit=True
+    )
 
     events = await _events(sessions)
     assert [event.payload["baseline"] for event in events] == [True, False]
@@ -144,7 +148,7 @@ async def test_publication_renames_quietly_and_reports_holder_changes(
         [("holders_changed", [build_ids[-1]], [build_ids[0]])],
     ]
     async with records() as uow:
-        latest = await uow.records.get_title_standing(title_id, "all_time")
+        latest = await uow.record_queries.get_title_standing(title_id, "all_time")
     assert latest is not None
     assert latest.name.formal.first_line == "Updated smallest door"
     assert latest.holder_build_ids == (build_ids[0],)
@@ -158,7 +162,7 @@ async def test_full_publication_exceeds_asyncpg_argument_limit(
     sessions = migrated_session_factory
     records = partial(SqlAlchemyUnitOfWork, sessions)
     build_ids = await _doors(sessions, 1)
-    revision = await transact(records, lambda uow: uow.records.active_rules_revision_id(), commit=True)
+    revision = await transact(records, lambda uow: uow.record_settings.active_rules_revision_id(), commit=True)
     batch = replace(_batch(revision, build_ids), full=True)
     computed = batch.records[0]
     # Give the synthetic titles a newer generation so the publisher skips them
@@ -198,16 +202,16 @@ async def test_full_publication_exceeds_asyncpg_argument_limit(
         ),
     )
     async with records() as uow:
-        await uow.records.request_full_recompute((BuildKind.DOOR,), target=RecomputeTarget.KIND)
+        await uow.record_queue.request_full((BuildKind.DOOR,), target=RecomputeTarget.KIND)
         await uow.commit()
     async with records() as uow:
-        lease = await uow.records.claim_recompute(limit=100)
+        lease = await uow.record_queue.claim(limit=100)
         assert lease.full
         assert lease.kind is BuildKind.DOOR
         await uow.commit()
     async with records() as uow:
-        summary = await uow.records.publish(batch)
-        await uow.records.complete_recompute(lease)
+        summary = await uow.record_publication.publish(batch)
+        await uow.record_queue.complete(lease)
         await uow.commit()
 
     assert summary.records == 32769
@@ -228,35 +232,37 @@ async def test_retirement_and_revival_keep_the_title(
     sessions = migrated_session_factory
     build_ids = await _doors(sessions, 2)
     records = partial(SqlAlchemyUnitOfWork, sessions)
-    batch = _batch(await transact(records, lambda uow: uow.records.active_rules_revision_id(), commit=True), build_ids)
-    await transact(records, lambda uow: uow.records.publish(batch), commit=True)
+    batch = _batch(
+        await transact(records, lambda uow: uow.record_settings.active_rules_revision_id(), commit=True), build_ids
+    )
+    await transact(records, lambda uow: uow.record_publication.publish(batch), commit=True)
     title_id = await _title_id(sessions)
 
     retired = await transact(
         records,
-        lambda uow: uow.records.publish(batch_with_records(replace(batch, input_generation=2), ())),
+        lambda uow: uow.record_publication.publish(batch_with_records(replace(batch, input_generation=2), ())),
         commit=True,
     )
     assert retired.retired == 1
     async with records() as uow:
-        assert (await uow.records.list_record_categories(page_size=10)).total == 0
-        assert await uow.records.count_published_records() == 0
-        shown = await uow.records.get_title_standing(title_id, "all_time")
-        prior = await uow.records.prior_publication(BuildKind.DOOR, frozenset(build_ids))
+        assert (await uow.record_queries.list_record_categories(page_size=10)).total == 0
+        assert await uow.record_queries.count_published_records() == 0
+        shown = await uow.record_queries.get_title_standing(title_id, "all_time")
+        prior = await uow.record_publication.prior_publication(BuildKind.DOOR, frozenset(build_ids))
     assert shown is not None
     assert shown.retired_at is not None
     assert shown.holder_build_ids == ()
     assert prior == PriorPublication()
 
-    await transact(records, lambda uow: uow.records.publish(replace(batch, input_generation=3)), commit=True)
+    await transact(records, lambda uow: uow.record_publication.publish(replace(batch, input_generation=3)), commit=True)
     async with records() as uow:
-        assert (await uow.records.record_category_choices()).openings == (
+        assert (await uow.record_queries.record_category_choices()).openings == (
             "2x3",
             "nx(n+1)",
             "tall",
         )
-        revived = await uow.records.get_title_standing(title_id, "all_time")
-        prior = await uow.records.prior_publication(BuildKind.DOOR, frozenset(build_ids))
+        revived = await uow.record_queries.get_title_standing(title_id, "all_time")
+        prior = await uow.record_publication.prior_publication(BuildKind.DOOR, frozenset(build_ids))
     assert revived is not None
     assert revived.retired_at is None
     assert revived.holder_build_ids == (build_ids[-1],)
@@ -270,14 +276,18 @@ async def test_archive_keeps_each_published_state_and_rejects_rewrites(
     sessions = migrated_session_factory
     build_ids = await _doors(sessions, 2)
     records = partial(SqlAlchemyUnitOfWork, sessions)
-    batch = _batch(await transact(records, lambda uow: uow.records.active_rules_revision_id(), commit=True), build_ids)
+    batch = _batch(
+        await transact(records, lambda uow: uow.record_settings.active_rules_revision_id(), commit=True), build_ids
+    )
     first, last = build_ids
     publish = partial(transact, records, commit=True)
 
-    await publish(lambda uow: uow.records.publish(batch))
+    await publish(lambda uow: uow.record_publication.publish(batch))
     # A new title with the same holders and measurements is not a new published state.
     renamed = replace(batch.records[0], title=formatted_title("Renamed door"))
-    await publish(lambda uow: uow.records.publish(batch_with_records(replace(batch, input_generation=2), (renamed,))))
+    await publish(
+        lambda uow: uow.record_publication.publish(batch_with_records(replace(batch, input_generation=2), (renamed,)))
+    )
     # The holder improving its own build changes the published measurement.
     category = renamed.category
     improved = replace(
@@ -286,11 +296,19 @@ async def test_archive_keeps_each_published_state_and_rejects_rewrites(
             category, candidates=(category.candidates[0], replace(category.candidates[1], fixed_volume=5))
         ),
     )
-    await publish(lambda uow: uow.records.publish(batch_with_records(replace(batch, input_generation=3), (improved,))))
+    await publish(
+        lambda uow: uow.record_publication.publish(batch_with_records(replace(batch, input_generation=3), (improved,)))
+    )
     moved = replace(improved, resolution=RecordResolution(holder_ids=(first,)))
-    await publish(lambda uow: uow.records.publish(batch_with_records(replace(batch, input_generation=4), (moved,))))
-    await publish(lambda uow: uow.records.publish(batch_with_records(replace(batch, input_generation=5), ())))
-    await publish(lambda uow: uow.records.publish(batch_with_records(replace(batch, input_generation=6), (moved,))))
+    await publish(
+        lambda uow: uow.record_publication.publish(batch_with_records(replace(batch, input_generation=4), (moved,)))
+    )
+    await publish(
+        lambda uow: uow.record_publication.publish(batch_with_records(replace(batch, input_generation=5), ()))
+    )
+    await publish(
+        lambda uow: uow.record_publication.publish(batch_with_records(replace(batch, input_generation=6), (moved,)))
+    )
 
     title_id = await _title_id(sessions)
     async with sessions() as session:
@@ -303,11 +321,11 @@ async def test_archive_keeps_each_published_state_and_rejects_rewrites(
         ).all()
     assert all(a < b for a, b in pairwise(published))
     async with records() as uow:
-        before = await uow.records.get_title_standing(
+        before = await uow.record_queries.get_title_standing(
             title_id, "all_time", as_published_at=published[0].to_stdlib() - timedelta(1)
         )
         states = [
-            await uow.records.get_title_standing(title_id, "all_time", as_published_at=at.to_stdlib())
+            await uow.record_queries.get_title_standing(title_id, "all_time", as_published_at=at.to_stdlib())
             for at in published
         ]
     assert before is None
@@ -333,23 +351,25 @@ async def test_an_older_generation_cannot_replace_a_newer_publication(
     sessions = migrated_session_factory
     build_ids = await _doors(sessions, 2)
     records = partial(SqlAlchemyUnitOfWork, sessions)
-    batch = _batch(await transact(records, lambda uow: uow.records.active_rules_revision_id(), commit=True), build_ids)
-    await transact(records, lambda uow: uow.records.publish(replace(batch, input_generation=5)), commit=True)
+    batch = _batch(
+        await transact(records, lambda uow: uow.record_settings.active_rules_revision_id(), commit=True), build_ids
+    )
+    await transact(records, lambda uow: uow.record_publication.publish(replace(batch, input_generation=5)), commit=True)
 
     stale = replace(batch.records[0], resolution=RecordResolution(holder_ids=(build_ids[0],)))
     await transact(
         records,
-        lambda uow: uow.records.publish(batch_with_records(replace(batch, input_generation=4), (stale,))),
+        lambda uow: uow.record_publication.publish(batch_with_records(replace(batch, input_generation=4), (stale,))),
         commit=True,
     )
     await transact(
         records,
-        lambda uow: uow.records.publish(batch_with_records(replace(batch, input_generation=4), ())),
+        lambda uow: uow.record_publication.publish(batch_with_records(replace(batch, input_generation=4), ())),
         commit=True,
     )
 
     async with records() as uow:
-        (published,) = (await uow.records.list_published_records(page_size=10)).items
+        (published,) = (await uow.record_queries.list_published_records(page_size=10)).items
     assert published.holder_build_ids == (build_ids[-1],)
 
 
@@ -359,27 +379,29 @@ async def test_a_backstop_records_changes_no_pending_work_explains(
     sessions = migrated_session_factory
     build_ids = await _doors(sessions, 2)
     records = partial(SqlAlchemyUnitOfWork, sessions)
-    batch = _batch(await transact(records, lambda uow: uow.records.active_rules_revision_id(), commit=True), build_ids)
-    await transact(records, lambda uow: uow.records.publish(batch), commit=True)
+    batch = _batch(
+        await transact(records, lambda uow: uow.record_settings.active_rules_revision_id(), commit=True), build_ids
+    )
+    await transact(records, lambda uow: uow.record_publication.publish(batch), commit=True)
 
     # Expected changes are not drift; an unexplained one is.
     moved = replace(batch.records[0], resolution=RecordResolution(holder_ids=(build_ids[0],)))
     explained = await transact(
         records,
-        lambda uow: uow.records.publish(
+        lambda uow: uow.record_publication.publish(
             batch_with_records(replace(batch, expected_changes=batch.affected_categories), (moved,))
         ),
         commit=True,
     )
     unexplained = await transact(
         records,
-        lambda uow: uow.records.publish(replace(batch, expected_changes=frozenset(), full=True)),
+        lambda uow: uow.record_publication.publish(replace(batch, expected_changes=frozenset(), full=True)),
         commit=True,
     )
 
     assert (explained.drift, unexplained.drift) == (0, 1)
     async with records() as uow:
-        drifts = await uow.records.list_drift(page_size=10)
+        drifts = await uow.record_diagnostics.list_drift(page_size=10)
         assert drifts.total == 1
         (drift,) = drifts.items
     assert drift.version_id is None
@@ -417,7 +439,9 @@ async def test_bulk_definitions_keep_public_requests_and_stable_title_ids(
     )
     assert build.id is not None
     records = partial(SqlAlchemyUnitOfWork, sessions)
-    seed = _batch(await transact(records, lambda uow: uow.records.active_rules_revision_id(), commit=True), [build.id])
+    seed = _batch(
+        await transact(records, lambda uow: uow.record_settings.active_rules_revision_id(), commit=True), [build.id]
+    )
     template = seed.records[0]
     # Cross the SQLAlchemy bulk page boundary; each category expands into every base title.
     batch = replace(
@@ -447,13 +471,17 @@ async def test_bulk_definitions_keep_public_requests_and_stable_title_ids(
     )
     batch = batch_with_records(batch, batch.records)
     with record_queries(sessions) as first_queries:
-        await transact(records, lambda uow: uow.records.publish(batch), commit=True)
+        await transact(records, lambda uow: uow.record_publication.publish(batch), commit=True)
     identity = batch.records[0].category.identity
     titles = {criterion: formatted_title(f"Requested {criterion.value}") for criterion in RecordCriterion}
     await transact(
-        records, lambda uow: uow.records.save_requested_category(batch.rules_revision_id, identity, titles), commit=True
+        records,
+        lambda uow: uow.record_publication.save_requested_category(batch.rules_revision_id, identity, titles),
+        commit=True,
     )
-    assert identity in await transact(records, lambda uow: uow.records.list_requested_categories(BuildKind.DOOR))
+    assert identity in await transact(
+        records, lambda uow: uow.record_publication.list_requested_categories(BuildKind.DOOR)
+    )
 
     async with sessions() as session:
         original = {
@@ -467,15 +495,17 @@ async def test_bulk_definitions_keep_public_requests_and_stable_title_ids(
             ).all()
         }
     with record_queries(sessions) as repeated_queries:
-        await transact(records, lambda uow: uow.records.publish(batch), commit=True)
-    assert identity in await transact(records, lambda uow: uow.records.list_requested_categories(BuildKind.DOOR))
+        await transact(records, lambda uow: uow.record_publication.publish(batch), commit=True)
+    assert identity in await transact(
+        records, lambda uow: uow.record_publication.list_requested_categories(BuildKind.DOOR)
+    )
 
     requested = CategoryIdentity(DoorShape("999x3", "Door", (20,)), (1, 2))
 
     async def request_category() -> None:
         await transact(
             records,
-            lambda uow: uow.records.save_requested_category(batch.rules_revision_id, requested, titles),
+            lambda uow: uow.record_publication.save_requested_category(batch.rules_revision_id, requested, titles),
             commit=True,
         )
 
@@ -530,11 +560,11 @@ async def test_bulk_definitions_keep_public_requests_and_stable_title_ids(
         affected_categories=frozenset(),
     )
     next_batch = batch_with_records(next_batch, next_batch.records)
-    await transact(records, lambda uow: uow.records.publish(next_batch), commit=True)
+    await transact(records, lambda uow: uow.record_publication.publish(next_batch), commit=True)
     current = tuple(replace(record, version_id=version_id) for record in next_batch.records)
     await transact(
         records,
-        lambda uow: uow.records.publish(
+        lambda uow: uow.record_publication.publish(
             batch_with_records(replace(next_batch, affected_categories=frozenset()), current)
         ),
         commit=True,
@@ -561,13 +591,13 @@ async def test_unchanged_publication_preserves_ids_and_events(
     sessions = migrated_session_factory
     build_ids = await _doors(sessions, 1)
     records = partial(SqlAlchemyUnitOfWork, sessions)
-    revision = await transact(records, lambda uow: uow.records.active_rules_revision_id(), commit=True)
+    revision = await transact(records, lambda uow: uow.record_settings.active_rules_revision_id(), commit=True)
     batch = _batch(revision, build_ids)
-    await transact(records, lambda uow: uow.records.publish(batch), commit=True)
+    await transact(records, lambda uow: uow.record_publication.publish(batch), commit=True)
     async with sessions() as session:
         before = (await session.execute(select(TimelineCurrent.id, TimelineCurrent.outcome_id))).all()
     with record_queries(sessions) as statements:
-        summary = await transact(records, lambda uow: uow.records.publish(batch), commit=True)
+        summary = await transact(records, lambda uow: uow.record_publication.publish(batch), commit=True)
     assert summary.changed == 0
     assert not any(
         statement.startswith(("INSERT INTO record_timeline_current", "INSERT INTO record_timeline_publications"))

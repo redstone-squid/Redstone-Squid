@@ -26,7 +26,8 @@ from squid.core.records.infrastructure.candidates import (
     door_candidate,
     extender_candidate,
 )
-from squid.core.records.infrastructure.repository import PostgresRecordRepository
+from squid.core.records.infrastructure.publication import PostgresRecordPublication
+from squid.core.records.infrastructure.settings import PostgresRecordSettings
 from squid.core.records.timeline_models import RecordCategory, TimelineTitle
 from squid.core.submissions.application.build_answers import BuildAnswers, patch_from_answers
 from squid.core.submissions.application.build_target import preview_build
@@ -42,8 +43,15 @@ from squid.core.versions.models import Version
 
 
 class PostgresPreviewReader:
-    def __init__(self, session: Callable[[], AsyncSession]) -> None:
+    def __init__(
+        self,
+        session: Callable[[], AsyncSession],
+        settings: PostgresRecordSettings,
+        publication: PostgresRecordPublication,
+    ) -> None:
         self._session = session
+        self._settings = settings
+        self._publication = publication
 
     async def capture(
         self, subject: StoredDraft | SubmissionDetail, resolve_versions: Callable[[str], Awaitable[list[str]]]
@@ -186,15 +194,14 @@ class PostgresPreviewReader:
         if candidate is None:
             return RecordPreview(revision, at, tuple(missing), (), name)
         kind = candidate.kind
-        records = PostgresRecordRepository(self._session)
-        pin = await records.active_current_version_id()
+        pin = await self._settings.active_current_version_id()
         snapshot = RecordSnapshot(
-            rules_revision_id=await records.active_rules_revision_id(),
+            rules_revision_id=await self._settings.active_rules_revision_id(),
             kind=kind,
             version_ids=tuple(dict.fromkeys((None, pin))),
             sources=tuple(await candidates.list_confirmed(kind)),
-            bedrock_pin=await records.active_current_version_id("Bedrock"),
-            requested=tuple(await records.list_requested_categories(kind)),
+            bedrock_pin=await self._settings.active_current_version_id("Bedrock"),
+            requested=tuple(await self._publication.list_requested_categories(kind)),
             captured_at=at,
         )
         identities = {

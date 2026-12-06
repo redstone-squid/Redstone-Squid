@@ -57,7 +57,7 @@ async def test_mixed_collection_through_rest(
         kinds=(BuildKind.DOOR,), context=ActingContext.direct(AnonymousActor())
     )
     async with factory() as uow:
-        record = (await uow.records.list_published_records(page_size=1)).items[0]
+        record = (await uow.record_queries.list_published_records(page_size=1)).items[0]
     services = replace(build_services(), collections=CollectionService(factory))
     app = route_app([router], overrides={})
     app.state.runtime = SimpleNamespace(services=services)

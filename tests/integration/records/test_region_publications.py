@@ -25,21 +25,21 @@ async def test_publication_is_atomic_immutable_and_recovers_from_failures(
     factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
     query = DoorRecordQuery()
     async with factory() as uow:
-        revision = await uow.records.active_rules_revision_id()
-        generation = await uow.records.input_generation(BuildKind.DOOR)
+        revision = await uow.record_settings.active_rules_revision_id()
+        generation = await uow.record_publication.input_generation(BuildKind.DOOR)
         await uow.commit()
     exact = ComputedDoorRegions(query, None, datetime.now(UTC), (), DoorRegionResult(status=RegionAnalysisStatus.EXACT))
     batch = ComputationBatch(revision, BuildKind.DOOR, generation, frozenset(), (), door_regions=(exact,))
     async with factory() as uow:
-        publication = await uow.records.publish(batch)
+        publication = await uow.record_publication.publish(batch)
         await uow.commit()
     async with factory() as uow:
-        await uow.records.publish(batch)
+        await uow.record_publication.publish(batch)
         failed = replace(
             exact, result=DoorRegionResult(status=RegionAnalysisStatus.UNSUPPORTED, diagnostic="unknown opening")
         )
-        await uow.records.publish(replace(batch, door_regions=(failed,)))
-        await uow.records.publish(replace(batch, door_regions=(failed,)))
+        await uow.record_publication.publish(replace(batch, door_regions=(failed,)))
+        await uow.record_publication.publish(replace(batch, door_regions=(failed,)))
         current = await uow.record_regions.current(query)
         assert current is not None
         assert current.published is not None
@@ -48,18 +48,18 @@ async def test_publication_is_atomic_immutable_and_recovers_from_failures(
         assert current.published.snapshot_digest == current.latest.snapshot_digest
         await uow.commit()
     async with factory() as uow:
-        await uow.records.publish(batch)
-        await uow.records.publish(replace(batch, input_generation=generation - 1, door_regions=()))
+        await uow.record_publication.publish(batch)
+        await uow.record_publication.publish(replace(batch, input_generation=generation - 1, door_regions=()))
         restored = await uow.record_regions.current(query)
         assert restored is not None
         assert restored.latest.result == exact.result
         assert restored.published == current.published
-        await uow.records.publish(replace(batch, door_regions=()))
+        await uow.record_publication.publish(replace(batch, door_regions=()))
         assert await uow.record_regions.registered() == (query,)
         retired = await uow.record_regions.current(query)
         assert retired is not None
         assert retired.latest.retired
-        await uow.records.publish(batch)
+        await uow.record_publication.publish(batch)
         history = await uow.record_regions.history(query, (8, 8, 2))
         assert [entry.retired for entry in history] == [False, True, False]
         assert history[0].run_id == publication.run_ids[0]

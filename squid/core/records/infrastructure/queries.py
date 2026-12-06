@@ -1,0 +1,705 @@
+"""Public queries over published record standings."""
+
+from collections import defaultdict
+from collections.abc import Callable, Sequence
+from dataclasses import replace
+from datetime import datetime
+from typing import Any, cast, get_args
+
+from sqlalchemy import (
+    ColumnElement,
+    Integer,
+    Select,
+    String,
+    and_,
+    any_,
+    exists,
+    false,
+    func,
+    literal,
+    not_,
+    or_,
+    select,
+    text,
+)
+from sqlalchemy import cast as sql_cast
+from sqlalchemy.dialects.postgresql import JSONPATH
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
+from sqlalchemy.sql.selectable import ScalarSelect
+from whenever import Instant
+
+from squid.core.accounts.models import CreatorAlias
+from squid.core.builds.domain import (
+    ANY_DOOR_OPENING,
+    DOOR_ORIENTATION_NAMES,
+    FLIPPABLE_ORIENTATIONS,
+    DoorOpeningFilter,
+    RestrictionTypeLiteral,
+)
+from squid.core.builds.domain.opening_filter import suggested_openings
+from squid.core.builds.infrastructure.listing import door_opening_conditions
+from squid.core.builds.models import BuildCredit
+from squid.core.pagination import FIRST_PAGE, Page, PageSelector, offset_page
+from squid.core.persistence.paging import KeysetOrder
+from squid.core.records.application.metrics import holder_metrics
+from squid.core.records.application.read_models import (
+    ALL_RECORDS,
+    DoorOpeningSize,
+    GroupedStanding,
+    RecordCategoryChoices,
+    RecordCategorySort,
+    RecordCriterionTab,
+    RecordEditionReleases,
+    RecordFilterOption,
+    RecordHolderChange,
+    RecordListFilters,
+    RecordListSort,
+    RecordReleaseAlias,
+    ReleaseRun,
+)
+from squid.core.records.application.standings import RecordStatus, StandingOutcome, TitleStanding
+from squid.core.records.domain import BuildKind, RecordCriterion, RecordVersionShortcut
+from squid.core.records.domain.categories import DoorShape
+from squid.core.records.domain.models import RELEASE_KEY, RecordRelease
+from squid.core.records.infrastructure.reads import (
+    current_rows,
+    describe_standings,
+    release_runs,
+    standing_rows,
+    title_criteria,
+    title_definitions,
+    title_standing,
+)
+from squid.core.records.models import RecordDefinition, RecordRecomputeQueueItem, RecordVersionAlias
+from squid.core.records.timeline_models import (
+    RecordCategory,
+    TimelineCurrent,
+    TimelineOutcome,
+    TimelineOutcomeBuild,
+    TimelinePublication,
+    TimelinePublishedOutcome,
+    TimelineTitle,
+)
+from squid.core.tags.domain import TagModerationStatus, TagSemanticKind
+from squid.core.tags.domain.keys import EXPANDABLE, EXPANSION_TAGS
+from squid.core.tags.models import TagAssignment, TagDefinition, TagRelation, TagSlug
+from squid.core.versions.domain import Edition
+from squid.core.versions.models import Version
+
+
+class PostgresRecordQueries:
+    """Public reads of published standings: listings, series, filter choices and holder changes."""
+
+    def __init__(self, session: Callable[[], AsyncSession]) -> None:
+        self._session = session
+
+    async def list_releases(self) -> tuple[RecordEditionReleases, ...]:
+        """List each edition's aliases and the releases with current standings."""
+        session = self._session()
+        aliases = (
+            await session.execute(
+                select(RecordVersionAlias.name, Version)
+                .join(Version, Version.id == RecordVersionAlias.version_id)
+                .order_by((RecordVersionAlias.name == "up_to_date").desc(), RecordVersionAlias.name)
+            )
+        ).all()
+        releases = (
+            await session.scalars(
+                select(Version)
+                .where(
+                    select(TimelineCurrent.id)
+                    .join(TimelineTitle, TimelineTitle.id == TimelineCurrent.title_id)
+                    .where(
+                        TimelineTitle.edition == Version.edition,
+                        TimelineCurrent.releases.contains(sql_cast(Version.id, Integer)),
+                    )
+                    .correlate(Version)
+                    .exists()
+                )
+                .order_by(Version.major_version.desc(), Version.minor_version.desc(), Version.patch_number.desc())
+            )
+        ).all()
+        return tuple(
+            RecordEditionReleases(
+                edition,
+                tuple(
+                    RecordReleaseAlias(name, RecordRelease(release.id, *release.number))
+                    for name, release in aliases
+                    if release.edition == edition
+                ),
+                tuple(RecordRelease(release.id, *release.number) for release in releases if release.edition == edition),
+            )
+            for edition in get_args(Edition)
+        )
+
+    async def get_title_standing(
+        self, title_id: int, version: str, *, at: datetime | None = None, as_published_at: datetime | None = None
+    ) -> TitleStanding | None:
+        return await title_standing(
+            self._session(), title_id=title_id, version=version, at=at, as_published_at=as_published_at
+        )
+
+    async def list_release_runs(self, title_id: int) -> tuple[ReleaseRun, ...]:
+        return await release_runs(self._session(), title_id)
+
+    async def list_title_criteria(self, title_id: int) -> tuple[RecordCriterionTab, ...]:
+        return await title_criteria(self._session(), title_id)
+
+    async def refresh_pending(self, kind: BuildKind) -> bool:
+        return bool(await self._session().scalar(select(exists().where(RecordRecomputeQueueItem.build_kind == kind))))
+
+    async def list_published_records(
+        self,
+        *,
+        selector: PageSelector = FIRST_PAGE,
+        sort: RecordListSort = RecordListSort.ID,
+        filters: RecordListFilters = ALL_RECORDS,
+        page_size: int,
+    ) -> Page[TitleStanding]:
+        """List one page of current standings in display order; ties fall back to the title ID."""
+        session = self._session()
+        definition = aliased(RecordDefinition)
+        listing = (await self._standings(filters)).outerjoin(
+            definition, definition.id == RecordDefinition.latest_id(TimelineTitle.id)
+        )
+        page = await _title_order(sort, definition).page(
+            session, listing, selector, page_size=page_size, total=await self.count_published_records(filters=filters)
+        )
+        return replace(page, items=await describe_standings(session, page.items))
+
+    async def count_published_records(self, *, filters: RecordListFilters = ALL_RECORDS) -> int:
+        """Count current standings."""
+        listing = (await self._current(filters)).subquery()
+        return await self._session().scalar(select(func.count()).select_from(listing)) or 0
+
+    async def list_record_categories(
+        self,
+        *,
+        selector: PageSelector = FIRST_PAGE,
+        sort: RecordCategorySort = RecordCategorySort.CATALOGUE,
+        filters: RecordListFilters = ALL_RECORDS,
+        page_size: int,
+    ) -> Page[tuple[GroupedStanding, ...]]:
+        """List one offset-addressed page of categories, each as its current standings in criterion order."""
+        session = self._session()
+        key = RecordCategory.id
+        listing = (await self._current(filters)).with_only_columns(key).group_by(key)
+        order = RecordCategory.catalogue_order
+        if sort is RecordCategorySort.RECENTLY_CHANGED:
+            order = func.max(_changed_at()).desc().nulls_last()
+        offset = selector.offset or 0
+        page = (
+            await session.execute(
+                listing.add_columns(func.count().over()).order_by(order, key).offset(offset).limit(page_size)
+            )
+        ).all()
+        if not page:
+            total = await session.scalar(select(func.count()).select_from(listing.subquery())) if offset else 0
+            return offset_page((), offset=offset, page_size=page_size, total=total or 0)
+        ids = [category_id for category_id, _ in page]
+        total = page[0][1]
+        by_id = await self._grouped(ids, filters)
+        items = tuple(tuple(by_id[id_]) for id_ in ids if by_id[id_])
+        return offset_page(items, offset=offset, page_size=page_size, total=total)
+
+    async def list_record_series(
+        self,
+        *,
+        selector: PageSelector = FIRST_PAGE,
+        sort: RecordCategorySort = RecordCategorySort.CATALOGUE,
+        filters: RecordListFilters = ALL_RECORDS,
+        page_size: int,
+    ) -> Page[tuple[int, tuple[GroupedStanding, ...]]]:
+        """List one offset-addressed page of series, each as its ID and its categories' standings by size.
+
+        A series is the categories that differ only in door opening or extender length, and its
+        ID is its lowest category ID among the listed ones. Catalogue order puts fewer
+        restrictions first, then larger series; within a series, smaller sizes come first.
+        Pass one criterion in `filters`, since a series compares one measurement.
+        """
+        session = self._session()
+        category = RecordCategory
+        categories = (
+            (await self._current(filters))
+            .with_only_columns(
+                category.id.label("category_id"),
+                category.catalogue_order,
+                func.cardinality(category.restriction_ids).label("restrictions"),
+                func.min(category.id).over(partition_by=category.series()).label("series"),
+                _changed_at().label("changed_at"),
+            )
+            .subquery()
+        )
+        series = (
+            select(
+                categories.c.series,
+                func.min(categories.c.restrictions).label("restrictions"),
+                func.count(categories.c.category_id.distinct()).label("size"),
+                func.max(categories.c.changed_at).label("changed_at"),
+            )
+            .group_by(categories.c.series)
+            .subquery()
+        )
+        order = (
+            (series.c.restrictions, series.c.size.desc())
+            if sort is RecordCategorySort.CATALOGUE
+            else (series.c.changed_at.desc().nulls_last(),)
+        )
+        offset = selector.offset or 0
+        page = (
+            await session.execute(
+                select(series.c.series, func.count().over())
+                .order_by(*order, series.c.series)
+                .offset(offset)
+                .limit(page_size)
+            )
+        ).all()
+        if not page:
+            # There is no window count to read when the requested offset skips every series.
+            total = await session.scalar(select(func.count()).select_from(series)) or 0
+            return offset_page((), offset=offset, page_size=page_size, total=total)
+        members = (
+            await session.execute(
+                select(categories.c.series, categories.c.category_id)
+                .group_by(categories.c.series, categories.c.category_id, categories.c.catalogue_order)
+                .where(categories.c.series.in_([id_ for id_, _ in page]))
+                .order_by(categories.c.series, categories.c.catalogue_order)
+            )
+        ).all()
+        by_category = await self._grouped([category_id for _, category_id in members], filters)
+        by_series: dict[int, list[GroupedStanding]] = defaultdict(list)
+        for series_id, category_id in members:
+            by_series[series_id].extend(by_category[category_id])
+        items = tuple((id_, tuple(by_series[id_])) for id_, _ in page if by_series[id_])
+        return offset_page(items, offset=offset, page_size=page_size, total=page[0][1])
+
+    async def _grouped(
+        self, category_ids: Sequence[int], filters: RecordListFilters
+    ) -> dict[int, list[GroupedStanding]]:
+        """Load the current standings in `category_ids` that match `filters`, in criterion order."""
+        session = self._session()
+        listing = (await self._standings(replace(filters, door_opening=ANY_DOOR_OPENING))).where(
+            TimelineCurrent.category_id.in_(category_ids)
+        )
+        standings = await describe_standings(session, (await session.execute(listing)).tuples().all())
+        definitions = await title_definitions(session, [standing.title_id for standing in standings])
+        criteria = list(RecordCriterion)
+        by_id: dict[int, list[GroupedStanding]] = defaultdict(list)
+        for standing in sorted(standings, key=lambda standing: criteria.index(standing.criterion)):
+            _, definition = definitions[standing.title_id]
+            category, criterion = standing.category, standing.criterion
+            opening = category.shape.opening if isinstance(category.shape, DoorShape) else None
+            by_id[standing.category_id].append(
+                GroupedStanding(
+                    standing,
+                    definition.name_for_category(category, criterion, omit_criterion=True),
+                    definition.name_for_category(category, criterion, omit_criterion=True, omit_size=True),
+                    DoorOpeningSize(*opening) if opening else None,
+                )
+            )
+        return by_id
+
+    async def record_criteria(self, *, filters: RecordListFilters = ALL_RECORDS) -> tuple[RecordCriterion, ...]:
+        """The criteria a listing could show, ignoring its criterion filter, in criterion order."""
+        listing = (await self._current(replace(filters, criteria=()))).with_only_columns(TimelineCurrent.criterion)
+        found = set(await self._session().scalars(listing.distinct()))
+        return tuple(criterion for criterion in RecordCriterion if criterion in found)
+
+    async def publication_marker(self) -> tuple[int | None, tuple[tuple[str, int | None], ...]]:
+        """The latest publication and every alias target; every change to current rows publishes."""
+        session = self._session()
+        latest = await session.scalar(select(func.max(TimelinePublication.id)))
+        aliases = await session.execute(
+            select(RecordVersionAlias.name, RecordVersionAlias.version_id).order_by(
+                RecordVersionAlias.name, RecordVersionAlias.version_id
+            )
+        )
+        return latest, tuple(aliases.tuples())
+
+    async def record_category_choices(self, *, filters: RecordListFilters = ALL_RECORDS) -> RecordCategoryChoices:
+        """Find structural choices without joining holders to count builds."""
+        session = self._session()
+        broad = replace(filters, criteria=(), door_opening=ANY_DOOR_OPENING, door_orientations=())
+        category = RecordCategory
+        dimensions = (
+            TimelineCurrent.criterion,
+            category.orientation,
+            category.door_width,
+            category.door_height,
+            category.door_depth,
+        )
+        sizes: dict[tuple[int, int, bool], int] = defaultdict(int)
+        openings: set[tuple[int, int, int, bool]] = set()
+        criteria: set[str] = set()
+        orientations: set[str] = set()
+        for criterion, door_type, w, h, d, frequency in await session.execute(
+            (await self._current(broad)).with_only_columns(*dimensions, func.count()).group_by(*dimensions)
+        ):
+            known = w is not None and h is not None and d is not None
+            flippable = door_type in FLIPPABLE_ORIENTATIONS
+            matches_opening = filters.door_opening.is_any or (
+                known and filters.door_opening.contains((w, h, d), flippable=flippable)
+            )
+            matches_criterion = not filters.criteria or criterion in filters.criteria
+            matches_orientation = not filters.door_orientations or door_type in filters.door_orientations
+            if matches_opening and matches_orientation:
+                criteria.add(criterion)
+            if matches_opening and matches_criterion and door_type is not None:
+                orientations.add(door_type)
+            if known and matches_criterion and matches_orientation:
+                sizes[w, h, flippable] += frequency
+                openings.add((w, h, d, flippable))
+
+        suggestions = []
+        if openings:
+            for expression in suggested_openings(dict(sorted(sizes.items()))):
+                predicate = DoorOpeningFilter.parse(expression)
+                if any(predicate.contains((w, h, d), flippable=flippable) for w, h, d, flippable in openings):
+                    suggestions.append(expression)
+
+        return RecordCategoryChoices(
+            criteria=tuple(criterion for criterion in RecordCriterion if criterion in criteria),
+            openings=tuple(suggestions),
+            door_orientations=tuple(door_type for door_type in DOOR_ORIENTATION_NAMES if door_type in orientations),
+            **await self._tag_options(filters),
+            creators=await self._creator_options(replace(filters, creator_name_ids=())),
+        )
+
+    async def _creator_options(self, filters: RecordListFilters) -> tuple[RecordFilterOption, ...]:
+        """The creator names credited on the current holders matching `filters`."""
+        outcomes = (await self._current(filters)).with_only_columns(TimelineCurrent.outcome_id).distinct().subquery()
+        creators = (
+            select(CreatorAlias.id, CreatorAlias.name)
+            .select_from(outcomes)
+            .join(TimelineOutcomeBuild, TimelineOutcomeBuild.outcome_id == outcomes.c.outcome_id)
+            .join(BuildCredit, BuildCredit.build_id == TimelineOutcomeBuild.build_id)
+            .join(CreatorAlias, CreatorAlias.id == BuildCredit.alias_id)
+            .where(~TimelineOutcomeBuild.tied)
+            .distinct()
+            .order_by(CreatorAlias.name, CreatorAlias.id)
+        )
+        return tuple(RecordFilterOption(str(id_), name) for id_, name in await self._session().execute(creators))
+
+    async def _tag_options(self, filters: RecordListFilters) -> dict[str, tuple[RecordFilterOption, ...]]:
+        """The published patterns, restrictions and showcase tags the listing could be narrowed to.
+
+        Patterns and restrictions come from the matching categories, each ignoring its own filter.
+        A door category with an expansion subtype also offers the generic Expandable tag.
+        Showcase tags come from current holders' builds.
+        """
+        session = self._session()
+        pattern_filters = replace(filters, any_pattern_slugs=())
+        restriction_filters = replace(filters, unrestricted=False)
+        types, _, _ = found = await self._category_tags(pattern_filters)
+        if restriction_filters != pattern_filters:
+            found = await self._category_tags(restriction_filters)
+        _, restrictions, door_restrictions = found
+        outcomes = (await self._current(filters)).with_only_columns(TimelineCurrent.outcome_id).distinct().subquery()
+        showcase = set(
+            await session.scalars(
+                select(TagAssignment.tag_id)
+                .select_from(outcomes)
+                .join(TimelineOutcomeBuild, TimelineOutcomeBuild.outcome_id == outcomes.c.outcome_id)
+                .join(TagAssignment, TagAssignment.build_id == TimelineOutcomeBuild.build_id)
+                .where(~TimelineOutcomeBuild.tied)
+                .distinct()
+            )
+        )
+        tags = (await session.scalars(select(TagDefinition).where(~TagDefinition.withdrawn))).all()
+        subtypes = {tag.id for tag in tags if tag.stable_key in EXPANSION_TAGS - {EXPANDABLE}}
+        if door_restrictions & subtypes:
+            restrictions |= {tag.id for tag in tags if tag.stable_key == EXPANDABLE}
+
+        def options(role: TagSemanticKind, available: set[int]) -> tuple[RecordFilterOption, ...]:
+            return tuple(
+                RecordFilterOption(
+                    tag.slug, tag.display_name, cast(RestrictionTypeLiteral | None, tag.restriction_type)
+                )
+                for tag in sorted(tags, key=lambda tag: (tag.display_name, tag.id))
+                if tag.id in available
+                and tag.semantic_kind == role
+                and tag.moderation_status == TagModerationStatus.APPROVED
+            )
+
+        return {
+            "patterns": options(TagSemanticKind.PATTERN, types),
+            "restrictions": options(TagSemanticKind.RESTRICTION, restrictions),
+            "tags": options(TagSemanticKind.SHOWCASE, showcase),
+        }
+
+    async def _category_tags(self, filters: RecordListFilters) -> tuple[set[int], set[int], set[int]]:
+        """The type IDs, restriction IDs and door restriction IDs of the categories matching `filters`."""
+        types: set[int] = set()
+        restrictions: set[int] = set()
+        door_restrictions: set[int] = set()
+        rows = (await self._current(filters)).with_only_columns(
+            RecordCategory.build_kind, RecordCategory.type_ids, RecordCategory.restriction_ids
+        )
+        for kind, type_ids, restriction_ids in await self._session().execute(rows.distinct()):
+            types.update(type_ids)
+            restrictions.update(restriction_ids)
+            if kind == BuildKind.DOOR:
+                door_restrictions.update(restriction_ids)
+        return types, restrictions, door_restrictions
+
+    async def list_holder_changes(
+        self, *, filters: RecordListFilters = ALL_RECORDS, limit: int
+    ) -> tuple[RecordHolderChange, ...]:
+        """Return the latest holder changes of live standings, newest first.
+
+        A publication counts when the scope gains a holder that the title's previous publication
+        did not have there, so a title's first publication in a scope is new. Lost holders and
+        new measurements of the same holders are left out.
+        """
+        scope = await self._scope(filters)
+        publication, published = TimelinePublication, TimelinePublishedOutcome
+        title, release = aliased(TimelineTitle), aliased(Version)
+        in_scope = (
+            published.releases.is_(None)
+            if scope is None
+            else published.releases.contains(sql_cast(release.id, Integer))
+        )
+        statement = (
+            select(
+                publication.title_id,
+                publication.published_at,
+                published.outcome_id,
+                func.lag(published.outcome_id)
+                .over(partition_by=publication.title_id, order_by=(publication.published_at, publication.id))
+                .label("previous_id"),
+            )
+            .join(title, title.id == publication.title_id)
+            .outerjoin(release, and_(release.id.in_(scope or ()), release.edition == title.edition))
+            .outerjoin(published, and_(published.publication_id == publication.id, in_scope))
+        )
+        changes = statement.subquery()
+        outcome, previous = aliased(TimelineOutcome), aliased(TimelineOutcome)
+        build_ids = literal("$.holders[*].build_id", JSONPATH)
+        holder_ids = func.jsonb_path_query_array(outcome.payload, build_ids)
+        previous_ids = func.coalesce(func.jsonb_path_query_array(previous.payload, build_ids), text("'[]'::jsonb"))
+        listing = (
+            (await self._standings(filters))
+            .add_columns(changes.c.published_at, outcome.payload, previous.payload)
+            .join(changes, changes.c.title_id == TimelineTitle.id)
+            .join(outcome, outcome.id == changes.c.outcome_id)
+            .outerjoin(previous, previous.id == changes.c.previous_id)
+            .where(func.jsonb_array_length(holder_ids) > 0, not_(previous_ids.op("@>")(holder_ids)))
+            .order_by(changes.c.published_at.desc(), TimelineTitle.id)
+            .limit(limit)
+        )
+        rows = (await self._session().execute(listing)).all()
+        standings = await describe_standings(self._session(), [row[:3] for row in rows])
+        result: list[RecordHolderChange] = []
+        for standing, (*_, published_at, payload, previous_payload) in zip(standings, rows, strict=True):
+            now = StandingOutcome.from_payload(payload)
+            before = StandingOutcome.from_payload(previous_payload or {})
+            result.append(
+                RecordHolderChange(
+                    record_id=standing.title_id,
+                    catalogue_name=standing.name,
+                    criterion=standing.criterion,
+                    build_kind=standing.build_kind,
+                    edition=standing.edition,
+                    published_at=published_at.to_stdlib(),
+                    holder_build_ids=now.holder_build_ids,
+                    previous_holder_build_ids=before.holder_build_ids,
+                    metrics=holder_metrics(standing.build_kind, now.holders[0].measurement),
+                    previous_metrics=holder_metrics(standing.build_kind, before.holders[0].measurement)
+                    if before.holders
+                    else {},
+                )
+            )
+        return tuple(result)
+
+    async def _scope(self, filters: RecordListFilters) -> frozenset[int] | None:
+        """Resolve the filters' version keys to all-time (None) or the releases they name.
+
+        No key means all-time. An alias names its target in every edition, and keys naming
+        different scopes leave nothing to list.
+        """
+        keys = (filters.version,) if filters.version is not None else filters.version_scopes
+        scopes: list[frozenset[int] | None] = []
+        for key in dict.fromkeys(keys):
+            if key == RecordVersionShortcut.ALL_TIME:
+                scopes.append(None)
+            elif RELEASE_KEY.fullmatch(key):
+                scopes.append(frozenset({int(key)}))
+            else:
+                aliases = select(RecordVersionAlias.version_id).where(
+                    RecordVersionAlias.name == key, RecordVersionAlias.version_id.is_not(None)
+                )
+                scopes.append(frozenset(cast(int, v) for v in await self._session().scalars(aliases)))
+        if not scopes:
+            return None
+        return scopes[0] if all(scope == scopes[0] for scope in scopes) else frozenset()
+
+    async def _standings(self, filters: RecordListFilters) -> Select[TimelineTitle, dict[str, object], Version | None]:
+        """Select the current standings in the filters' scope that match them."""
+        return await self._filtered(standing_rows(await self._scope(filters)), filters)
+
+    async def _current(self, filters: RecordListFilters) -> Select[int, Version | None]:
+        """Select the current rows in the filters' scope that match them, without titles or outcomes."""
+        return await self._filtered(current_rows(await self._scope(filters)), filters)
+
+    async def _filtered[S: Select[*tuple[Any, ...]]](self, statement: S, filters: RecordListFilters) -> S:
+        """Apply list filters other than the scope to a statement over `current_rows`."""
+        current, category = TimelineCurrent, RecordCategory
+        if filters.edition is not None:
+            statement = statement.where(category.edition == filters.edition)
+        for build_kind in filters.build_kinds:
+            statement = statement.where(category.build_kind == build_kind)
+        if filters.criteria:
+            statement = statement.where(current.criterion.in_(filters.criteria))
+        statement = statement.where(
+            *door_opening_conditions(
+                filters.door_opening,
+                category.door_width,
+                category.door_height,
+                category.door_depth,
+                flippable=category.orientation.in_(FLIPPABLE_ORIENTATIONS),
+            )
+        )
+        for status in filters.statuses:
+            has_gaps = (
+                select(TimelineOutcome.id)
+                .where(
+                    TimelineOutcome.id == current.outcome_id,
+                    func.coalesce(func.jsonb_array_length(TimelineOutcome.payload["gaps"]), 0) > 0,
+                )
+                .correlate(current)
+                .exists()
+            )
+            statement = statement.where(has_gaps if status is RecordStatus.UNRESOLVED else not_(has_gaps))
+        kinds = await self._tag_kinds(filters.tag_ids, filters.tag_slugs)
+        if kinds is None:
+            # A slug names at most one tag, so an unknown slug matches nothing.
+            return statement.where(false())
+        tag_ids = [tag_id for tag_id, kind in kinds.items() if kind is not TagSemanticKind.SHOWCASE]
+        for tag_id, kind in kinds.items():
+            if kind is TagSemanticKind.SHOWCASE:
+                statement = statement.where(_holder_has_tag(tag_id))
+        has_expansion_subtype = (
+            select(TagDefinition.id)
+            .where(
+                TagDefinition.id == any_(category.restriction_ids),
+                TagDefinition.stable_key.in_(EXPANSION_TAGS - {EXPANDABLE}),
+                ~TagDefinition.withdrawn,
+            )
+            .correlate(category)
+            .exists()
+        )
+        for tag_id in dict.fromkeys(tag_ids):
+            matches = category.has_tag(tag_id)
+            if not filters.exact_tags:
+                generic_expansion = (
+                    select(TagDefinition.id)
+                    .where(TagDefinition.id == tag_id, TagDefinition.stable_key == EXPANDABLE, ~TagDefinition.withdrawn)
+                    .exists()
+                )
+                matches = or_(
+                    matches, and_(category.build_kind == BuildKind.DOOR, generic_expansion, has_expansion_subtype)
+                )
+            statement = statement.where(matches)
+        if filters.any_pattern_slugs:
+            patterns = await self._tag_kinds((), filters.any_pattern_slugs, partial=True) or {}
+            statement = statement.where(or_(false(), *(category.has_tag(id_) for id_ in patterns)))
+            tag_ids.extend(patterns)
+        if filters.exact_tags:
+            statement = statement.where(category.only_tags(tag_ids))
+        if filters.unrestricted:
+            statement = statement.where(func.cardinality(category.restriction_ids) == 0)
+        for creator_name_id in filters.creator_name_ids:
+            statement = statement.where(
+                select(TimelineOutcomeBuild.build_id)
+                .join(BuildCredit, BuildCredit.build_id == TimelineOutcomeBuild.build_id)
+                .where(
+                    TimelineOutcomeBuild.outcome_id == current.outcome_id,
+                    ~TimelineOutcomeBuild.tied,
+                    BuildCredit.alias_id == creator_name_id,
+                )
+                .correlate(current)
+                .exists()
+            )
+        if filters.door_orientations:
+            statement = statement.where(category.orientation.in_(filters.door_orientations))
+        return statement
+
+    async def _tag_kinds(
+        self, tag_ids: Sequence[int], slugs: Sequence[str], *, partial: bool = False
+    ) -> dict[int, TagSemanticKind] | None:
+        """Each tag named by ID or current or former slug, with its kind.
+
+        Unknown tags are dropped when `partial`; otherwise any unknown tag returns None.
+        """
+        if not tag_ids and not slugs:
+            return {}
+        session = self._session()
+        by_slug = dict(
+            (
+                await session.execute(
+                    select(TagSlug.slug, TagSlug.tag_id).where(TagSlug.slug.in_(slugs), TagSlug.tag_id.is_not(None))
+                )
+            )
+            .tuples()
+            .all()
+        )
+        wanted = list(dict.fromkeys([*tag_ids, *(tag_id for tag_id in by_slug.values() if tag_id is not None)]))
+        found = dict(
+            (
+                await session.execute(
+                    select(TagDefinition.id, TagDefinition.semantic_kind).where(TagDefinition.id.in_(wanted))
+                )
+            )
+            .tuples()
+            .all()
+        )
+        if not partial and (len(by_slug) < len(set(slugs)) or len(found) < len(wanted)):
+            return None
+        return {tag_id: found[tag_id] for tag_id in wanted if tag_id in found}
+
+
+def _holder_has_tag(tag_id: int) -> ColumnElement[bool]:
+    """Whether a holder's build of the correlated current standing carries `tag_id` or a subtype of it."""
+    return (
+        select(TimelineOutcomeBuild.build_id)
+        .join(TagAssignment, TagAssignment.build_id == TimelineOutcomeBuild.build_id)
+        .where(
+            TimelineOutcomeBuild.outcome_id == TimelineCurrent.outcome_id,
+            ~TimelineOutcomeBuild.tied,
+            TagAssignment.tag_id.in_(
+                TagRelation.subtype_ids(select(TagDefinition.id).where(TagDefinition.id == tag_id))
+            ),
+        )
+        .correlate(TimelineCurrent)
+        .exists()
+    )
+
+
+def _changed_at() -> ScalarSelect[Instant]:
+    """When Squid last published a change to the correlated current row's title."""
+    return (
+        select(func.max(TimelinePublication.published_at))
+        .where(TimelinePublication.title_id == TimelineCurrent.title_id)
+        .correlate(TimelineCurrent)
+        .scalar_subquery()
+    )
+
+
+def _title_order(sort: RecordListSort, definition: type[RecordDefinition]) -> KeysetOrder:
+    """Return the keyset order a standing listing displays in, given the titles' latest definition."""
+    match sort:
+        case RecordListSort.CATEGORY:
+            key = RecordCategory.catalogue_order + func.lower(definition.inline_name)
+            return KeysetOrder(sort, key, TimelineTitle.id, descending=False)
+        case RecordListSort.ID:
+            return KeysetOrder(sort, TimelineTitle.id, TimelineTitle.id, descending=True)
+        case RecordListSort.RECENTLY_CHANGED:
+            return KeysetOrder(sort, _changed_at(), TimelineTitle.id, descending=True)
+        case RecordListSort.TITLE:
+            title = func.lower(definition.inline_name, type_=String)
+            return KeysetOrder(sort, title, TimelineTitle.id, descending=False)
+
+
+def _as_datetime(value: Instant | None) -> datetime | None:
+    return value.to_stdlib() if value is not None else None

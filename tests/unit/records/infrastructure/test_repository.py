@@ -16,11 +16,8 @@ from squid.core.records.domain import (
     TimingVariant,
 )
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape, ExtenderShape
-from squid.core.records.infrastructure.repository import (
-    RANKING_VERSION,
-    TITLE_FORMAT_VERSION,
-    PostgresRecordRepository,
-)
+from squid.core.records.infrastructure.queries import PostgresRecordQueries
+from squid.core.records.infrastructure.settings import RANKING_VERSION, TITLE_FORMAT_VERSION
 from squid.core.records.models import RecordDefinition
 from squid.core.records.timeline_models import RecordCategory
 from squid.core.tags.domain import TagSemanticKind
@@ -73,7 +70,7 @@ async def test_list_filters_are_applied_to_both_rows_and_count() -> None:
     session.execute.side_effect = [slugs, tags, slugs, tags, listing]
     session.scalar.return_value = 0
     session.scalars.return_value = [3]  # The up-to-date alias's target.
-    repository = PostgresRecordRepository(lambda: session)
+    repository = PostgresRecordQueries(lambda: session)
     filters = RecordListFilters(
         build_kinds=(BuildKind.DOOR,),
         version_scopes=(RecordVersionShortcut.UP_TO_DATE,),

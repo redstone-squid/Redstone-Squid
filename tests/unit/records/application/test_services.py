@@ -83,7 +83,7 @@ from squid.core.records.domain.regions.widths import RegionAnalysisStatus
 from squid.core.records.errors import NoMatchingRecordCategoryError
 from squid.core.records.infrastructure.doors.range_analyzer import SubprocessRangeAnalyzer
 from tests.support.catalogue import catalogue_name
-from tests.support.record_uow import RecordQueryScope, RecordScope
+from tests.support.record_uow import RecordQueryScope, RecordScope, RecordStore
 
 
 class FakeCandidates:
@@ -290,30 +290,30 @@ class FakeRuns:
         self.requested_titles[category] = dict(titles)
         return len(titles)
 
-    async def request_record_recompute(self, record_id: int) -> bool:
+    async def request_record(self, record_id: int) -> bool:
         self.record_requests.append(record_id)
         return True
 
-    async def request_full_recompute(self, kinds: Sequence[BuildKind], *, target: RecomputeTarget) -> None:
+    async def request_full(self, kinds: Sequence[BuildKind], *, target: RecomputeTarget) -> None:
         self.queued += tuple(
             RecomputeLease(kind=kind, full=True, backstop=target is RecomputeTarget.BACKSTOP) for kind in kinds
         )
 
-    async def claim_recompute(self, *, limit: int) -> RecomputeLease:
+    async def claim(self, *, limit: int) -> RecomputeLease:
         if not self.queued:
             return RecomputeLease(kind=None)
         lease, *rest = self.queued
         self.queued = tuple(rest)
         return lease
 
-    async def complete_recompute(self, lease: RecomputeLease) -> None:
+    async def complete(self, lease: RecomputeLease) -> None:
         assert lease.kind is not None
         self.completed += (lease.kind,)
 
-    async def fail_recompute(self, lease: RecomputeLease, error: str) -> None:
+    async def fail(self, lease: RecomputeLease, error: str) -> None:
         self.failed = (lease.kind, error)
 
-    async def list_recompute_queue(self, *, selector: PageSelector, page_size: int) -> Page[RecomputeItem]:
+    async def list_items(self, *, selector: PageSelector, page_size: int) -> Page[RecomputeItem]:
         return Page((), 0, None, None)
 
     async def list_drift(self, *, selector: PageSelector = FIRST_PAGE, page_size: int) -> Page[RecordDrift]:
@@ -1065,8 +1065,8 @@ def test_requested_door_category_rejects_incompatible_threshold_without_crashing
     assert category is None or not category.candidates
 
 
-class RangeScope[CandidatesT, RunsT](RecordScope[CandidatesT, RunsT]):
-    def __init__(self, candidates: CandidatesT, runs: RunsT) -> None:
+class RangeScope[CandidatesT](RecordScope[CandidatesT]):
+    def __init__(self, candidates: CandidatesT, runs: RecordStore) -> None:
         super().__init__(candidates, runs)
         ranges = create_autospec(RangePublicationRepository, instance=True)
         ranges.labels.return_value = (RangeLabels(),)

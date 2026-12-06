@@ -55,7 +55,7 @@ async def test_frontier_gain_displaces_two_points_and_replay_is_silent(
     rebuild = partial(service.rebuild, kinds=(BuildKind.DOOR,), context=ActingContext.direct(AnonymousActor()))
     await rebuild()
     async with factory() as uow:
-        listed = (await uow.records.list_published_records(page_size=50)).items
+        listed = (await uow.record_queries.list_published_records(page_size=50)).items
         record_id = next(r.title_id for r in listed if r.criterion is RecordCriterion.FRONTIER)
     async with build_edit_session(sessions) as session:
         build = await session.get(Door, winner)
@@ -73,7 +73,7 @@ async def test_frontier_gain_displaces_two_points_and_replay_is_silent(
     replay = await rebuild()
     assert replay.changed == 0
     async with factory() as uow:
-        standing = await uow.records.get_title_standing(record_id, "all_time")
+        standing = await uow.record_queries.get_title_standing(record_id, "all_time")
     assert standing is not None
     assert standing.outcome.frontier is not None
     assert [point.volume for point in standing.outcome.frontier.points] == [80, 85, 160]
@@ -141,9 +141,9 @@ async def test_frontier_inspection_and_revival_keep_achievement_identity(
         build_id = door.id
     await rebuild()
     async with factory() as uow:
-        listed = (await uow.records.list_published_records(page_size=50)).items
+        listed = (await uow.record_queries.list_published_records(page_size=50)).items
         record_id = next(r.title_id for r in listed if r.criterion is RecordCriterion.FRONTIER)
-        stored = await uow.records.stored_record(record_id)
+        stored = await uow.record_diagnostics.stored_record(record_id)
     assert stored is not None
     assert stored.category.edition == "Bedrock"
     async with build_edit_session(sessions) as session:
@@ -152,7 +152,7 @@ async def test_frontier_inspection_and_revival_keep_achievement_identity(
         door.width = 9
     inspection = await service.inspect(stored, context=ctx)
     async with factory() as uow:
-        assert await uow.records.stored_record(record_id, "up_to_date") is None
+        assert await uow.record_diagnostics.stored_record(record_id, "up_to_date") is None
     assert inspection.published_holder_ids == inspection.computed_holder_ids
     assert not inspection.matches
     assert inspection.published_frontier is not None

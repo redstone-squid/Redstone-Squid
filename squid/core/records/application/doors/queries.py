@@ -122,7 +122,7 @@ class DoorRecordQueryService:
                 )
                 version_id = None
                 if query.scope is RecordVersionShortcut.UP_TO_DATE:
-                    version_id = await uow.records.active_current_version_id(query.edition)
+                    version_id = await uow.record_settings.active_current_version_id(query.edition)
                     if version_id is None:
                         raise ServiceUnavailableError(context={"reason": "current_version_unset"})
                 at = datetime.now(UTC)

@@ -62,7 +62,7 @@ async def test_worker_tracks_a_family_before_and_after_a_fixed_door_enters(
         assert region.holder_ids == (family_id,)
         assert first.at((8, 9, 2)) is None
         assert first.at((8, 8, 1)) is None
-        assert not (await uow.records.list_published_records(page_size=1)).items
+        assert not (await uow.record_queries.list_published_records(page_size=1)).items
 
     unseen = await queries.lookup(DoorPointQuery(opening=(8, 8, 2)), context=visitor)
     assert unseen.evaluation.resolution == region.resolution
@@ -173,15 +173,15 @@ async def test_expandable_catalogue_lists_open_and_inherited_categories(
 
     await RecordComputationService(uow_factory=factory).process_queue(context=ActingContext.worker("test-worker"))
     async with factory() as uow:
-        listing = await uow.records.list_record_categories(page_size=20)
+        listing = await uow.record_queries.list_record_categories(page_size=20)
         assert len(listing.items) == 3
         filters = RecordListFilters(tag_ids=(generic,))
-        expandable = await uow.records.list_record_categories(filters=filters, page_size=20)
+        expandable = await uow.record_queries.list_record_categories(filters=filters, page_size=20)
         titles = {record.standing.name.inline for category in expandable.items for record in category}
         assert "Smallest 4x4 Door (Expandable)" in titles
         assert "Smallest 4x4 Door (Infinitely Expandable)" in titles
         assert "Smallest 4x4 Door" not in titles
-        choices = await uow.records.record_category_choices(filters=filters)
+        choices = await uow.record_queries.record_category_choices(filters=filters)
         assert {"Expandable", "Infinitely Expandable"} <= {tag.name for tag in choices.restrictions}
 
         infinite_region = await uow.record_regions.current(DoorRecordQuery(restriction_ids=frozenset({infinite})))

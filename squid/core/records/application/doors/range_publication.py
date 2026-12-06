@@ -75,7 +75,7 @@ class RangePublicationService:
         try:
             if request.follow_current_version:
                 async with self._uow_factory() as uow:
-                    version_id = await uow.records.active_current_version_id(request.edition)
+                    version_id = await uow.record_settings.active_current_version_id(request.edition)
                 if version_id is None:
                     raise ServiceUnavailableError(context={"reason": "current_version_unset"})
                 request = request.model_copy(update={"version_id": version_id, "follow_current_version": False})
@@ -120,7 +120,7 @@ class RangePublicationService:
             page = await uow.record_ranges.list_registrations(filters, selector=selector, page_size=page_size)
             # Following the pin names the version it currently resolves to.
             pins = {
-                edition: await uow.records.active_current_version_id(edition)
+                edition: await uow.record_settings.active_current_version_id(edition)
                 for edition in {item.query.edition for item in page.items if item.query.follow_current_version}
             }
             labels = await uow.record_ranges.labels(
@@ -180,7 +180,7 @@ class RangePublicationService:
         # so initial activation cannot invalidate the claim we are about to use.
         with worker_scope(context):
             async with self._uow_factory() as uow:
-                await uow.records.active_rules_revision_id()
+                await uow.record_settings.active_rules_revision_id()
                 await uow.commit()
             succeeded = failed = 0
             for _ in range(limit):
@@ -216,10 +216,10 @@ class RangePublicationService:
         """Capture and compute a fresh attempt, returning active and latest outcomes."""
         async with self._limiter:
             async with self._uow_factory() as uow:
-                revision = await uow.records.active_rules_revision_id()
+                revision = await uow.record_settings.active_rules_revision_id()
                 query_id = await uow.record_ranges.register(query)
                 version_id = (
-                    await uow.records.active_current_version_id(query.edition)
+                    await uow.record_settings.active_current_version_id(query.edition)
                     if query.follow_current_version
                     else query.version_id
                 )

@@ -56,7 +56,7 @@ class PublicRecordQueryService:
 
     async def releases(self, *, context: ActingContext) -> tuple[RecordEditionReleases, ...]:
         async with self._uow_factory() as uow:
-            return await uow.records.list_releases()
+            return await uow.record_queries.list_releases()
 
     async def list_page(
         self,
@@ -69,7 +69,7 @@ class PublicRecordQueryService:
     ) -> Page[PublicRecordSummary]:
         """Return one page of current standings in display order, with one summary load for the page."""
         async with self._uow_factory() as uow:
-            page = await uow.records.list_published_records(
+            page = await uow.record_queries.list_published_records(
                 selector=selector, sort=sort, filters=filters, page_size=page_size
             )
         holder_ids = tuple(dict.fromkeys(build_id for record in page.items for build_id in record.holder_build_ids))
@@ -94,10 +94,10 @@ class PublicRecordQueryService:
         """
         filters = replace(filters, version_scopes=(version_scope,))
         async with self._uow_factory() as uow:
-            page = await uow.records.list_record_categories(
+            page = await uow.record_queries.list_record_categories(
                 selector=selector, sort=sort, filters=filters, page_size=page_size
             )
-            criteria = await uow.records.record_criteria(filters=filters)
+            criteria = await uow.record_queries.record_criteria(filters=filters)
             door = any(records[0].standing.build_kind is BuildKind.DOOR for records in page.items)
             ranges = await _registered_ranges(uow) if door else ()
         holder_ids = tuple(
@@ -134,12 +134,12 @@ class PublicRecordQueryService:
         """
         filters = replace(filters, version_scopes=(version_scope,))
         async with self._uow_factory() as uow:
-            key = (filters, await uow.records.publication_marker())
+            key = (filters, await uow.record_queries.publication_marker())
             cached = self._choices.get(key)
             if cached is not None and monotonic() - cached[0] < CHOICES_TTL_SECONDS:
                 self._choices.move_to_end(key)
                 return cached[1]
-            choices = await uow.records.record_category_choices(filters=filters)
+            choices = await uow.record_queries.record_category_choices(filters=filters)
         self._choices[key] = (monotonic(), choices)
         self._choices.move_to_end(key)
         while len(self._choices) > _CHOICES_LIMIT:
@@ -163,10 +163,10 @@ class PublicRecordQueryService:
         """
         filters = replace(filters, version_scopes=(version_scope,), criteria=(criterion,))
         async with self._uow_factory() as uow:
-            page = await uow.records.list_record_series(
+            page = await uow.record_queries.list_record_series(
                 selector=selector, sort=sort, filters=filters, page_size=page_size
             )
-            criteria = await uow.records.record_criteria(filters=filters)
+            criteria = await uow.record_queries.record_criteria(filters=filters)
         holder_ids = tuple(
             dict.fromkeys(
                 build_id
@@ -191,7 +191,7 @@ class PublicRecordQueryService:
     ) -> tuple[RecordHolderChange, ...]:
         """Return the latest new, tied, or broken records in a version scope, newest first."""
         async with self._uow_factory() as uow:
-            changes = await uow.records.list_holder_changes(
+            changes = await uow.record_queries.list_holder_changes(
                 filters=replace(filters, version_scopes=(version_scope,)), limit=limit
             )
         ids = tuple(
@@ -220,12 +220,14 @@ class PublicRecordQueryService:
         """
         current = at is None and as_published_at is None
         async with self._uow_factory() as uow:
-            standing = await uow.records.get_title_standing(record_id, version, at=at, as_published_at=as_published_at)
+            standing = await uow.record_queries.get_title_standing(
+                record_id, version, at=at, as_published_at=as_published_at
+            )
             if standing is None:
                 return None
-            runs = await uow.records.list_release_runs(record_id) if current else ()
-            criteria = await uow.records.list_title_criteria(record_id)
-            pending = await uow.records.refresh_pending(standing.build_kind)
+            runs = await uow.record_queries.list_release_runs(record_id) if current else ()
+            criteria = await uow.record_queries.list_title_criteria(record_id)
+            pending = await uow.record_queries.refresh_pending(standing.build_kind)
             ranges = await _registered_ranges(uow) if standing.build_kind is BuildKind.DOOR else ()
             regions: tuple[DoorWinningRegion, ...] = ()
             identity = standing.category
@@ -286,7 +288,7 @@ async def _registered_ranges(uow: PublicRecordUnitOfWork) -> tuple[tuple[int, Do
     """Resolve moving range queries before matching them to a catalogue release."""
     queries = await uow.record_ranges.list_registered()
     pins = {
-        edition: await uow.records.active_current_version_id(edition)
+        edition: await uow.record_settings.active_current_version_id(edition)
         for edition in {query.edition for _, query in queries if query.follow_current_version}
     }
     return tuple(

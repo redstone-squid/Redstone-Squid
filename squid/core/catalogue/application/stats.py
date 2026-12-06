@@ -33,7 +33,7 @@ class CatalogueStatsUnitOfWork(UnitOfWork, Protocol):
     def builds(self) -> _BuildCounts: ...
 
     @property
-    def records(self) -> _RecordCounts: ...
+    def record_queries(self) -> _RecordCounts: ...
 
 
 class CatalogueStatsService:
@@ -47,6 +47,6 @@ class CatalogueStatsService:
         async with self._uow_factory() as uow:
             return CatalogueStats(
                 builds=await uow.builds.count(statuses=frozenset({BuildStatus.APPROVED})),
-                records=await uow.records.count_published_records(filters=ALL_RECORDS),
+                records=await uow.record_queries.count_published_records(filters=ALL_RECORDS),
                 creators=await uow.builds.count_creators(),
             )

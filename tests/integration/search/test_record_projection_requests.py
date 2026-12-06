@@ -92,7 +92,7 @@ async def held(migrated_session_factory: async_sessionmaker[AsyncSession]) -> He
         await session.flush()
         build_id, older_id, newer_id = door.id, older.id, newer.id
     async with factory() as uow:
-        await uow.records.refresh_current_version()
+        await uow.record_settings.refresh_current_version()
         await uow.commit()
     await RecordComputationService(uow_factory=factory).rebuild(
         kinds=(BuildKind.DOOR,), context=ActingContext.worker("test-worker")

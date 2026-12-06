@@ -1,6 +1,7 @@
 """Committed record state shared by application test scopes."""
 
 from collections.abc import Sequence
+from typing import Protocol
 
 from squid.core.records.application.doors.live import DoorRecordQuery
 from squid.core.records.application.doors.range_analysis import DoorRangeQuery
@@ -9,7 +10,14 @@ from squid.core.records.application.doors.region_publications import (
     DoorRegionReader,
     PointPublication,
 )
-from squid.core.records.application.ports import DoorRangeRegistry
+from squid.core.records.application.ports import (
+    DoorRangeRegistry,
+    RecordDiagnosticsRepository,
+    RecordPublicationRepository,
+    RecordQueryRepository,
+    RecordQueueRepository,
+    RecordSettingsRepository,
+)
 from tests.support.unit_of_work import PublishingFakeUnitOfWork
 
 
@@ -35,10 +43,21 @@ class FakeDoorRegionReader(DoorRegionReader):
         return ()
 
 
-class RecordQueryScope[RunsT](PublishingFakeUnitOfWork[RunsT]):
+class RecordStore(
+    RecordSettingsRepository,
+    RecordQueueRepository,
+    RecordPublicationRepository,
+    RecordQueryRepository,
+    RecordDiagnosticsRepository,
+    Protocol,
+):
+    """One in-memory store that stands in for every record repository."""
+
+
+class RecordQueryScope(PublishingFakeUnitOfWork[RecordStore]):
     def __init__(
         self,
-        state: RunsT,
+        state: RecordStore,
         ranges: Sequence[tuple[int, DoorRangeQuery]] = (),
         regions: Sequence[DoorRegionPublication] = (),
     ) -> None:
@@ -47,11 +66,27 @@ class RecordQueryScope[RunsT](PublishingFakeUnitOfWork[RunsT]):
         self.record_regions: DoorRegionReader = FakeDoorRegionReader(regions)
 
     @property
-    def records(self) -> RunsT:
+    def record_settings(self) -> RecordStore:
+        return self.state
+
+    @property
+    def record_queue(self) -> RecordStore:
+        return self.state
+
+    @property
+    def record_publication(self) -> RecordStore:
+        return self.state
+
+    @property
+    def record_queries(self) -> RecordStore:
+        return self.state
+
+    @property
+    def record_diagnostics(self) -> RecordStore:
         return self.state
 
 
-class RecordScope[CandidatesT, RunsT](RecordQueryScope[RunsT]):
-    def __init__(self, candidates: CandidatesT, runs: RunsT) -> None:
+class RecordScope[CandidatesT](RecordQueryScope):
+    def __init__(self, candidates: CandidatesT, runs: RecordStore) -> None:
         super().__init__(runs)
         self.record_candidates = candidates

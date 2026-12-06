@@ -52,7 +52,7 @@ class RecordAdministrationService:
         with context.scope():
             await self._permissions.require(context.effective, RECORD_ENTRY_REBUILD)
             async with self._uow_factory() as uow:
-                await uow.records.refresh_current_version()
+                await uow.record_settings.refresh_current_version()
                 await uow.commit()
             return await self._computation.rebuild(kinds=kinds, context=context)
 
@@ -62,7 +62,7 @@ class RecordAdministrationService:
     ) -> RecordReleaseAlias:
         await self._permissions.require(context.effective, RECORD_ENTRY_REBUILD)
         async with self._uow_factory() as uow:
-            alias = await uow.records.set_version_alias(edition, name, version_id)
+            alias = await uow.record_settings.set_version_alias(edition, name, version_id)
             await uow.commit()
         return alias
 
@@ -71,7 +71,7 @@ class RecordAdministrationService:
         with context.scope():
             await self._permissions.require(context.effective, RECORD_ENTRY_REBUILD)
             async with self._uow_factory() as uow:
-                await uow.records.request_full_recompute(kinds, target=RecomputeTarget.BACKSTOP)
+                await uow.record_queue.request_full(kinds, target=RecomputeTarget.BACKSTOP)
                 await uow.commit()
 
 
@@ -99,7 +99,7 @@ class RecordService:
         """Return decisive facts missing from current record results."""
         await self._permissions.require(context.effective, RECORD_ENTRY_INSPECT)
         async with self._uow_factory() as uow:
-            return await uow.records.list_gaps(kind=kind)
+            return await uow.record_diagnostics.list_gaps(kind=kind)
 
     @application_operation
     async def title_gaps(
@@ -108,14 +108,14 @@ class RecordService:
         """Return current record names requiring tag review."""
         await self._permissions.require(context.effective, RECORD_ENTRY_INSPECT)
         async with self._uow_factory() as uow:
-            return await uow.records.list_title_gaps(kind=kind)
+            return await uow.record_diagnostics.list_title_gaps(kind=kind)
 
     @application_operation
     async def request_recompute(self, record_id: int, *, context: ActingContext) -> bool:
         """Queue every criterion of a record's category; return False for an unknown record."""
         await self._permissions.require(context.effective, RECORD_ENTRY_INSPECT)
         async with self._uow_factory() as uow:
-            queued = await uow.records.request_record_recompute(record_id)
+            queued = await uow.record_queue.request_record(record_id)
             await uow.commit()
         return queued
 
@@ -124,7 +124,7 @@ class RecordService:
         """Request the selected record's category with additional restrictions in every maintained scope."""
         await self._permissions.require(context.effective, RECORD_ENTRY_INSPECT)
         async with self._uow_factory() as uow:
-            categories = await uow.records.record_categories(frozenset({record_id}))
+            categories = await uow.record_publication.record_categories(frozenset({record_id}))
         for _, identity in categories:
             narrowed = replace(identity, restriction_ids=tuple(sorted(restrictions.union(identity.restriction_ids))))
             return await self.lookup_or_materialize(narrowed, context=context)
@@ -144,8 +144,8 @@ class RecordService:
             category = self._computation.planner.requested_category(identity, source, competing_only=True)
             if category is None:
                 raise NoMatchingRecordCategoryError(kind=identity.kind.value, category=repr(identity))
-            rules_revision_id = await uow.records.active_rules_revision_id()
-            queued = await uow.records.save_requested_category(
+            rules_revision_id = await uow.record_settings.active_rules_revision_id()
+            queued = await uow.record_publication.save_requested_category(
                 rules_revision_id, identity, self._computation.format_record_titles(category)
             )
             await uow.commit()
@@ -162,7 +162,7 @@ class RecordService:
         """
         await self._permissions.require(context.effective, RECORD_ENTRY_INSPECT)
         async with self._uow_factory() as uow:
-            stored = await uow.records.stored_record(title_id, version)
+            stored = await uow.record_diagnostics.stored_record(title_id, version)
         if stored is None:
             return None
         return await self._computation.inspect(stored, context=context)
@@ -174,7 +174,7 @@ class RecordService:
         """Return pending and failed recompute requests, oldest first."""
         await self._permissions.require(context.effective, RECORD_ENTRY_INSPECT)
         async with self._uow_factory() as uow:
-            return await uow.records.list_recompute_queue(selector=selector, page_size=page_size)
+            return await uow.record_queue.list_items(selector=selector, page_size=page_size)
 
     @application_operation
     async def drift(
@@ -183,4 +183,4 @@ class RecordService:
         """Return backstop differences, newest first."""
         await self._permissions.require(context.effective, RECORD_ENTRY_INSPECT)
         async with self._uow_factory() as uow:
-            return await uow.records.list_drift(selector=selector, page_size=page_size)
+            return await uow.record_diagnostics.list_drift(selector=selector, page_size=page_size)

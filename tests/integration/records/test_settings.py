@@ -49,9 +49,10 @@ async def test_pin_invalidates_both_kinds_and_is_not_changed_by_fixed_publicatio
         current_id, other_id = current.id, other.id
 
     async with factory() as uow:
-        revision = await uow.records.active_rules_revision_id()
+        revision = await uow.record_settings.active_rules_revision_id()
         query_id = await uow.record_ranges.register(DoorRangeQuery(height=3))
-        leases = [await uow.records.claim_recompute(limit=10)]
+        await uow.record_settings.refresh_current_version()
+        leases = [await uow.record_queue.claim(limit=10)]
         await uow.commit()
     async with sessions() as session:
         alias = await session.get(RecordVersionAlias, ("Java", "up_to_date"))
@@ -62,18 +63,20 @@ async def test_pin_invalidates_both_kinds_and_is_not_changed_by_fixed_publicatio
         assert await session.get(DoorRangeRecomputeQueueItem, query_id) is not None
 
     async with factory() as uow:
-        leases.append(await uow.records.claim_recompute(limit=10))
+        leases.append(await uow.record_queue.claim(limit=10))
         await uow.commit()
     assert {lease.kind for lease in leases} == {BuildKind.DOOR, BuildKind.EXTENDER}
     async with factory() as uow:
-        await uow.records.refresh_current_version()
+        await uow.record_settings.refresh_current_version()
         category = CategoryIdentity(DoorShape("2x2", "Door"))
-        await uow.records.publish(ComputationBatch(revision, BuildKind.DOOR, 0, frozenset({(other_id, category)}), ()))
+        await uow.record_publication.publish(
+            ComputationBatch(revision, BuildKind.DOOR, 0, frozenset({(other_id, category)}), ())
+        )
         await uow.commit()
     async with factory() as uow:
-        assert await uow.records.active_current_version_id() == current_id
+        assert await uow.record_settings.active_current_version_id() == current_id
         for lease in leases:
-            await uow.records.complete_recompute(lease)
+            await uow.record_queue.complete(lease)
         await uow.commit()
     async with sessions() as session:
         assert (await session.scalars(select(RecordRecomputeQueueItem))).all() == []
@@ -93,7 +96,7 @@ async def test_current_ranges_follow_the_pin_without_changing_fixed_queries(
         await session.flush()
         first_id = first.id
     async with factory() as uow:
-        await uow.records.refresh_current_version()
+        await uow.record_settings.refresh_current_version()
         await uow.commit()
 
     class PinChangingAnalyzer:
@@ -106,7 +109,7 @@ async def test_current_ranges_follow_the_pin_without_changing_fixed_queries(
                     await session.flush()
                     self.second_id = second.id
                 async with factory() as uow:
-                    await uow.records.refresh_current_version()
+                    await uow.record_settings.refresh_current_version()
                     await uow.commit()
                 self.changed = True
             return analyze_door_widths(sources, height=query.height)
@@ -195,13 +198,13 @@ async def test_moving_a_server_alias_keeps_the_original_release_standing(
         older_id, newer_id = older.id, newer.id
 
     async with factory() as uow:
-        await uow.records.set_version_alias("Java", "example-server", older_id)
-        await uow.records.set_version_alias("Java", "another-server", older_id)
-        await uow.records.refresh_current_version()
+        await uow.record_settings.set_version_alias("Java", "example-server", older_id)
+        await uow.record_settings.set_version_alias("Java", "another-server", older_id)
+        await uow.record_settings.refresh_current_version()
         await uow.commit()
     async with factory() as uow:
         with pytest.raises(NotFoundError):
-            await uow.records.set_version_alias("Bedrock", "example-server", older_id)
+            await uow.record_settings.set_version_alias("Bedrock", "example-server", older_id)
     with pytest.raises(ConflictError):
         await VersionService(uow_factory=factory).correct(
             older_id,
@@ -215,7 +218,7 @@ async def test_moving_a_server_alias_keeps_the_original_release_standing(
 
     async def smallest(version: str) -> tuple[int, int | None, tuple[int, ...]]:
         async with factory() as uow:
-            page = await uow.records.list_record_categories(
+            page = await uow.record_queries.list_record_categories(
                 filters=RecordListFilters(criteria=(RecordCriterion.SMALLEST,), version=version), page_size=20
             )
             assert page.total == 1
@@ -227,7 +230,7 @@ async def test_moving_a_server_alias_keeps_the_original_release_standing(
     assert original[1] == older_id
     # The catalogue offers aliases with up_to_date first, then releases newest first.
     async with factory() as uow:
-        java, _ = await uow.records.list_releases()
+        java, _ = await uow.record_queries.list_releases()
     older_release, newer_release = RecordRelease(older_id, 42, 0, 0), RecordRelease(newer_id, 42, 1, 0)
     assert java == RecordEditionReleases(
         "Java",
@@ -262,8 +265,8 @@ async def test_moving_a_server_alias_keeps_the_original_release_standing(
     assert await indexed_matches("example-server") == {f"record:{original[0]}@{older_id}"}
 
     async with factory() as uow:
-        await uow.records.set_version_alias("Java", "example-server", newer_id)
-        await uow.records.set_version_alias("Java", "another-server", newer_id)
+        await uow.record_settings.set_version_alias("Java", "example-server", newer_id)
+        await uow.record_settings.set_version_alias("Java", "another-server", newer_id)
         await uow.commit()
     await service.rebuild(kinds=(BuildKind.DOOR,), context=context)
     await index()
