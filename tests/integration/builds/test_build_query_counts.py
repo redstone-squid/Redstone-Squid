@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from squid.core.accounts.domain import IdentityProvider
 from squid.core.accounts.models import Account, AccountIdentity, CreatorAlias
-from squid.core.builds.application.queries import PublicBuildSummary
+from squid.core.builds.application.queries import BuildAccess, PublicBuildSummary
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.credits import Credit, CreditKind, CreditRole, name_credits
 from squid.core.builds.models import OtherBuild
@@ -102,6 +102,19 @@ async def test_list_summaries_match_whole_builds_for_fewer_queries(
     assert page.items == tuple(PublicBuildSummary.from_build(build) for build in builds.items)
     assert (page.total, page.next) == (builds.total, builds.next)
     assert len(statements) < _EXPECTED_PAGE_QUERIES + 1, "\n".join(statements)
+
+
+async def test_get_access_reads_visibility_in_one_query(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    account_id, build_ids = await _seed(migrated_session_factory, 2)
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+
+    with record_queries(migrated_session_factory) as statements:
+        access = await transact(repository, lambda uow: uow.builds.get_access([*reversed(build_ids), -1]))
+
+    assert access == tuple(BuildAccess(build_id, BuildStatus.PENDING, account_id) for build_id in sorted(build_ids))
+    assert len(statements) == 1, "\n".join(statements)
 
 
 async def test_get_many_batches_cross_context_loads(

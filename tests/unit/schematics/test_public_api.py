@@ -18,7 +18,6 @@ from squid.api.v1.schematics import (
     router,
 )
 from squid.core.actors import ActingContext, AnonymousActor
-from squid.core.builds.application import BuildQueryService
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.errors import BuildNotFoundError
 from squid.core.builds.models import Build, Door
@@ -34,6 +33,7 @@ from squid.core.schematics.application import (
 from squid.core.schematics.application.attachments import AttachmentListSort, PublicSchematicDownload
 from squid.core.schematics.domain import SchematicFormat, SchematicLicense, SchematicVisibility
 from squid.core.schematics.errors import SchematicRenderRefusedError
+from tests.support.public_builds import BuildQueryFake
 from tests.unit.schematics.fakes import make_analysis
 
 
@@ -69,7 +69,7 @@ def public_request_context() -> Iterator[None]:
         yield
 
 
-class ConfirmedBuilds(BuildQueryService):
+class ConfirmedBuilds(BuildQueryFake):
     def __init__(self) -> None:
         pass
 

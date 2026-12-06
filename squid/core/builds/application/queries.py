@@ -402,6 +402,22 @@ class BuildQueryService:
             async with self._uow_factory() as uow:
                 return await uow.builds.creator_stats(filters)
 
+    async def require_public(self, build_id: int, *, context: ActingContext) -> None:
+        """Raise BuildNotFoundError unless the build is approved, as `get_public` would, without loading it."""
+        with context.scope():
+            async with self._uow_factory() as uow:
+                access = await uow.builds.get_access((build_id,))
+        if not access or access[0].submission_status is not BuildStatus.APPROVED:
+            raise BuildNotFoundError(build_id)
+
+    async def get_access(self, build_id: int, *, context: ActingContext) -> BuildAccess | None:
+        """Return a build's visibility facts if `get` would find it, without loading the build."""
+        with context.scope():
+            async with self._uow_factory() as uow:
+                access = await uow.builds.get_access((build_id,))
+            visible = await visible_builds(access, context, self._permissions)
+            return visible[0] if visible else None
+
     async def get_public(self, build_id: int, *, context: ActingContext) -> Build:
         """Return a approved build, or raise BuildNotFoundError.
 

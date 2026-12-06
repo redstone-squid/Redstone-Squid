@@ -413,7 +413,7 @@ async def get_build_media(
     media = services.published_build_media
     context = caller.context()
     outputs = await media.outputs(build_id, upload_id=upload_id, context=context) if media else []
-    if media is not None and not outputs and await build_queries.get(build_id, context=context) is not None:
+    if media is not None and not outputs and await build_queries.get_access(build_id, context=context) is not None:
         outputs = await media.outputs(build_id, upload_id=upload_id, context=context, unreviewed=True)
     if media is None or not outputs:
         raise BuildNotFoundError(build_id)

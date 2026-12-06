@@ -58,7 +58,7 @@ async def list_build_schematics(
     sort: FromQuery[AttachmentListSort] = AttachmentListSort.ID,
 ) -> Page[SchematicSummary]:
     """List analyzed schematics attached to a approved build."""
-    await build_queries.get_public(build_id, context=ActingContext.current())
+    await build_queries.require_public(build_id, context=ActingContext.current())
     selector = resolve_selector(offset=offset, cursor=cursor)
     page = await schematics.list_public_page(
         build_id, selector=selector, page_size=page_size, sort=sort, context=ActingContext.current()
@@ -104,7 +104,7 @@ async def get_schematic_content(
 
     The submitter and reviewers can also download them while the build awaits review.
     """
-    build = await build_queries.get(build_id, context=caller.context())
+    build = await build_queries.get_access(build_id, context=caller.context())
     if build is None:
         raise BuildNotFoundError(build_id)
     download = await schematics.public_download(build_id, schematic_id, context=ActingContext.current())
@@ -165,7 +165,7 @@ async def render_build_schematic(
     Omitted camera parameters use deployment defaults. Reuse a stored preview
     when its recipe matches; otherwise render it during this request.
     """
-    await build_queries.get_public(build_id, context=ActingContext.current())
+    await build_queries.require_public(build_id, context=ActingContext.current())
     rendered = await schematics.render_now(
         build_id,
         request=schematics.render_recipe(width=width, height=height, yaw=yaw, pitch=pitch, zoom=zoom),
@@ -283,14 +283,14 @@ async def submit_schematic_video(
     caller.require_account_id()
     if schematics.videos is None:
         raise SchematicSupportUnavailableError
-    await build_queries.get_public(build_id, context=caller.context())
+    await build_queries.require_public(build_id, context=caller.context())
     status = await schematics.videos.submit_video(
         build_id,
         schematic_id,
         data.to_request(),
         context=caller.context(),
     )
-    await build_queries.get_public(status.build_id, context=caller.context())
+    await build_queries.require_public(status.build_id, context=caller.context())
     result = VideoResponse.from_status(
         status,
         status_url=relative_url_for(request, "get_schematic_video", video_id=status.id),
@@ -363,7 +363,7 @@ async def get_schematic_video(
         video_id,
         context=caller.context(),
     )
-    await build_queries.get_public(status.build_id, context=caller.context())
+    await build_queries.require_public(status.build_id, context=caller.context())
     result = VideoResponse.from_status(
         status,
         status_url=relative_url_for(request, "get_schematic_video", video_id=status.id),
@@ -399,7 +399,7 @@ async def get_schematic_video_content(
         video_id,
         context=caller.context(),
     )
-    await build_queries.get_public(status.build_id, context=caller.context())
+    await build_queries.require_public(status.build_id, context=caller.context())
     content = await schematics.videos.open_video_content(
         video_id,
         context=caller.context(),

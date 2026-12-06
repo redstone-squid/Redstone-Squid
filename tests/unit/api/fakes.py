@@ -27,7 +27,7 @@ from squid.core.actors import ActingContext
 from squid.core.auth.application.viewer import ViewerQueries
 from squid.core.auth.application.web import WebSessionService
 from squid.core.auth.impersonation import ImpersonationService
-from squid.core.builds.application import BuildQueryService, BuildService
+from squid.core.builds.application import BuildService
 from squid.core.builds.application.queries import BuildListSort, PublicBuildLinks, PublicBuildSummary
 from squid.core.builds.domain import EMPTY_BUILD_FILTERS, BuildListFilters, BuildSpec, Info
 from squid.core.builds.domain.models import BuildStatus
@@ -125,6 +125,7 @@ from squid.core.voting.application import VoteService
 from squid.core.voting.domain.models import VoteSessionSnapshot
 from squid.runtime import ApiServices, ApplicationRuntime
 from tests.support.permissions import permission_uow_factory
+from tests.support.public_builds import BuildQueryFake
 from tests.support.settings import RuntimeSettingsStub
 
 
@@ -286,7 +287,7 @@ class MockBuilds(BuildService):
         raise BuildNotFoundError(build_id)
 
 
-class MockBuildQueries(BuildQueryService):
+class MockBuildQueries(BuildQueryFake):
     def __init__(self) -> None:
         """Answer every read as a miss; no repository is attached."""
 

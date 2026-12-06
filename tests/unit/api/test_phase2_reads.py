@@ -61,6 +61,7 @@ from squid.core.voting.domain import (
     VoteVisibility,
 )
 from squid.runtime import ApiServices
+from tests.support.public_builds import BuildQueryFake
 from tests.support.voting import build_snapshot, poll_snapshot
 from tests.unit.api.fakes import MockDatabaseManager, MockSchematics
 
@@ -192,7 +193,7 @@ class RefusingRenderFake(SchematicService):
         raise SchematicRenderRefusedError(reason.value, reason.description)
 
 
-class ConfirmedBuildFake(BuildQueryService):
+class ConfirmedBuildFake(BuildQueryFake):
     @override
     async def publication(self, build: Build, *, context: ActingContext) -> BuildPublication:
         return BuildPublication()
