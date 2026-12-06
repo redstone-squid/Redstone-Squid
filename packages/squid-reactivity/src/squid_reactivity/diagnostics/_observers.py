@@ -7,7 +7,7 @@ Each sink receives one snapshot under its innermost active redaction policy.
 import logging
 import uuid
 from collections import deque
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from contextvars import Context, ContextVar
 from dataclasses import dataclass
@@ -88,7 +88,7 @@ def observe_events(
     *,
     redaction: RedactionPolicy = DEFAULT_REDACTION,
     include_validation: bool = False,
-) -> Iterator[EventSink]:
+) -> Generator[EventSink]:
     """Observe work in this execution scope and tasks started within it.
 
     Exiting disables delivery even in child tasks that inherited the scope. The

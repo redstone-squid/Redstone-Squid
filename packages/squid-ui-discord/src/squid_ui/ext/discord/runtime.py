@@ -10,7 +10,7 @@ opened by one application owner, so unloading a cog can finish its live panels t
 
 import logging
 import re
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from typing import Any, Never, Self, Unpack, cast, overload, override
 
@@ -111,7 +111,7 @@ class DiscordUIRuntime[ClientT: discord.Client]:
         return self.defaults.mount(component, access=access, **overrides)
 
     @asynccontextmanager
-    async def running(self) -> AsyncIterator[None]:
+    async def running(self) -> AsyncGenerator[None]:
         """Start the runtime and close it on exit. Enter inside the client context."""
         async with anyio.create_task_group() as tasks:
             try:

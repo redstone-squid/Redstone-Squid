@@ -1,6 +1,6 @@
 """SQLAlchemy transactions that units of work build their repositories on."""
 
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncGenerator, Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from dataclasses import dataclass
 from functools import partial
@@ -114,7 +114,7 @@ type ExportSnapshots[UowT: UnitOfWork] = Callable[[], AbstractAsyncContextManage
 @asynccontextmanager
 async def export_snapshot[UowT: UnitOfWork](
     sessions: async_sessionmaker[AsyncSession], unit_of_work: UnitOfWorkBuilder[UowT]
-) -> AsyncIterator[ExportSnapshot[UowT]]:
+) -> AsyncGenerator[ExportSnapshot[UowT]]:
     """Open a snapshot for one download; generation is limited to 30 seconds."""
     try:
         with anyio.fail_after(30):

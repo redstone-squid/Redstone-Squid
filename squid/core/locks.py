@@ -1,7 +1,7 @@
 """In-process locks keyed by a resource ID."""
 
 import asyncio
-from collections.abc import AsyncIterator, Hashable
+from collections.abc import AsyncGenerator, Hashable
 from contextlib import asynccontextmanager
 
 
@@ -18,7 +18,7 @@ class KeyedLock[K: Hashable]:
         self._users: dict[K, int] = {}
 
     @asynccontextmanager
-    async def hold(self, key: K) -> AsyncIterator[None]:
+    async def hold(self, key: K) -> AsyncGenerator[None]:
         """Wait for the key's lock and hold it for the duration of the block."""
         lock = self._locks.setdefault(key, asyncio.Lock())
         self._users[key] = self._users.get(key, 0) + 1

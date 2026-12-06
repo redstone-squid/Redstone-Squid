@@ -7,7 +7,7 @@ import os
 import shutil
 import signal
 import tempfile
-from collections.abc import Iterator, Sequence
+from collections.abc import Generator, Sequence
 from dataclasses import dataclass
 from decimal import ROUND_CEILING, Decimal, InvalidOperation
 from fractions import Fraction
@@ -542,7 +542,7 @@ def _validate_combined_size(video_size: int, poster_size: int, *, limit: int) ->
 
 
 @contextlib.contextmanager
-def _staged_outputs(*destinations: tuple[Path, str]) -> Iterator[tuple[Path, ...]]:
+def _staged_outputs(*destinations: tuple[Path, str]) -> Generator[tuple[Path, ...]]:
     """Yield temporary paths and publish them when the body exits successfully.
 
     Destinations must not already exist. Each file is published with a hard link;

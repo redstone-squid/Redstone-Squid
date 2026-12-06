@@ -7,7 +7,7 @@ reversible changes are defined in transactions.results.
 """
 
 import uuid
-from collections.abc import Iterator, Mapping
+from collections.abc import Generator, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
@@ -142,7 +142,7 @@ def current_causality() -> Causality | None:
 
 
 @contextmanager
-def causal_scope(cause: CausalRef, root_transaction_id: TransactionId | None) -> Iterator[None]:
+def causal_scope(cause: CausalRef, root_transaction_id: TransactionId | None) -> Generator[None]:
     """Set cause and root identifiers without opening a transaction."""
     token = _CURRENT_CAUSALITY.set(Causality(cause, root_transaction_id))
     try:
@@ -160,7 +160,7 @@ tasks, so scheduling work does not accidentally permit direct writes from a call
 
 
 @contextmanager
-def continuation_callback() -> Iterator[None]:
+def continuation_callback() -> Generator[None]:
     """Mark this with block as continuation work after a transaction result."""
     token = _CONTINUATION.set(True)
     try:

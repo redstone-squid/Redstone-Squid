@@ -1,6 +1,6 @@
 """Present real components in an isolated runtime and exercise their controls."""
 
-from collections.abc import AsyncIterator, Callable, Mapping, Sequence
+from collections.abc import AsyncGenerator, Callable, Mapping, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, replace
 from typing import Any, Unpack, cast, overload
@@ -318,7 +318,7 @@ async def stage[OwnerT, ComponentT: Component[ComponentsV2Target, Request[Any, A
     user_id: int = 1,
     config: Config | None = None,
     **overrides: Unpack[ResponseOverrides],
-) -> AsyncIterator[StagedUI[ComponentT]]:
+) -> AsyncGenerator[StagedUI[ComponentT]]:
     """Present a component in an isolated UI runtime for the context's lifetime.
 
     For example, ``async with stage(screen, owner=cog) as ui`` lets a test call

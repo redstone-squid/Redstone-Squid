@@ -8,7 +8,7 @@ caused the change has no transaction open.
 """
 
 import logging
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 
 from squid_reactivity._runtime import _runtime
@@ -31,7 +31,7 @@ def schedule(run: Callable[[], None]) -> None:
 
 
 @contextmanager
-def hold() -> Iterator[None]:
+def hold() -> Generator[None]:
     """Keep queued listeners waiting until this block exits. Blocks may nest."""
     _runtime.holds += 1
     try:

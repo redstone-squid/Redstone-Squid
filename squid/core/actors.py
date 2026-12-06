@@ -1,7 +1,7 @@
 """Trusted identity and permission context shared by application operations."""
 
 from abc import ABC, abstractmethod
-from collections.abc import Callable, Coroutine, Iterator
+from collections.abc import Callable, Coroutine, Generator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
@@ -60,7 +60,7 @@ class _Principal(ABC):
         return self.key
 
     @contextmanager
-    def audit_scope(self) -> Iterator[None]:
+    def audit_scope(self) -> Generator[None]:
         with impersonation_use.set(self.audit_reference or impersonation_use.get()):
             yield
 
@@ -241,7 +241,7 @@ class ActingContext:
         return cls.direct(WorkerActor(worker_name=name))
 
     @contextmanager
-    def scope(self) -> Iterator[None]:
+    def scope(self) -> Generator[None]:
         """Bind attribution to nested operations for the lifetime of this invocation."""
         with current_acting_context.set(self), impersonation_use.set(self.effective.audit_reference):
             yield

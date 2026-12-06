@@ -11,7 +11,7 @@ import os
 import re
 import shutil
 import tempfile
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Annotated
@@ -114,7 +114,7 @@ async def upload_draft_media(
 
 
 @contextmanager
-def _private_upload_directory() -> Iterator[Path]:
+def _private_upload_directory() -> Generator[Path]:
     """Create a private staging directory, then remove it on exit and log cleanup failures."""
     directory = Path(tempfile.mkdtemp(prefix="squid-media-upload-"))
     try:

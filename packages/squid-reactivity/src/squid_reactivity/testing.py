@@ -1,7 +1,7 @@
 """Deterministic interleaving controls for transaction state-machine tests."""
 
 from collections import defaultdict, deque
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 
 import squid_reactivity.transactions._state as transaction_state
@@ -19,7 +19,7 @@ class InterleavingHarness:
         self._scheduled[checkpoint].append(callback)
 
     @contextmanager
-    def installed(self) -> Iterator[InterleavingHarness]:
+    def installed(self) -> Generator[InterleavingHarness]:
         """Use this harness until the context exits, then restore the previous one."""
         token = transaction_state._INTERLEAVER.set(self.checkpoint)
         try:

@@ -9,7 +9,7 @@ the result remains committed even if a notification fails.
 import asyncio
 import inspect
 import logging
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Generator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
@@ -412,7 +412,7 @@ class _TransactionEngine:
         _checkpoint("commit.after_validation")
 
     @contextmanager
-    def preparing(self) -> Iterator[None]:
+    def preparing(self) -> Generator[None]:
         """Expose staged values to participants while preventing further writes.
 
         The transaction context has already been removed before commit. Restore it

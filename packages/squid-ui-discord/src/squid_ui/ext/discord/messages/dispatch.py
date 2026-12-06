@@ -8,7 +8,7 @@ differ in how they route to a binding, build their event, and run the handler.
 
 import asyncio
 import logging
-from collections.abc import AsyncIterator, Awaitable, Callable, Iterator, Mapping, Sequence
+from collections.abc import AsyncGenerator, Awaitable, Callable, Generator, Mapping, Sequence
 from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass, replace
 from dataclasses import field as dataclass_field
@@ -507,7 +507,7 @@ class _Dispatch:
             )
 
     @asynccontextmanager
-    async def tasks(self, busy: _BusyPaint | None = None) -> AsyncIterator[None]:
+    async def tasks(self, busy: _BusyPaint | None = None) -> AsyncGenerator[None]:
         """Keep acknowledgement independent of rendering and end helpers with the interaction."""
         timeout = self.root.acknowledgement_timeout
 
@@ -558,7 +558,7 @@ class _Dispatch:
                 responder._start_after_commit()
 
     @contextmanager
-    def _transaction(self, mode: ActionMode, context: TransactionContext) -> Iterator[Transaction]:
+    def _transaction(self, mode: ActionMode, context: TransactionContext) -> Generator[Transaction]:
         """Run a handler and preserve application commits even for unrendered writes."""
         if mode is ActionMode.PARALLEL_READ:
             with readonly_transaction(transaction_context=context) as tx:

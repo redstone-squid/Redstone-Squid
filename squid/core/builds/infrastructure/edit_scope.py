@@ -1,6 +1,6 @@
 """Explicit transaction attribution for database-owned build history."""
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from dataclasses import asdict
 from typing import Annotated
@@ -29,7 +29,7 @@ class _BuildEditContextJson(BaseModel):
 
 
 @asynccontextmanager
-async def build_edit_scope(session: AsyncSession, context: BuildEditContext) -> AsyncIterator[None]:
+async def build_edit_scope(session: AsyncSession, context: BuildEditContext) -> AsyncGenerator[None]:
     """Attribute one transaction's build edits without committing it.
 
     ORM changes flush before the scope closes. Commit may occur inside or after

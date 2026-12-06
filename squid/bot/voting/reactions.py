@@ -9,7 +9,7 @@ retried. Missing reactions alone never prove a stored ballot was withdrawn.
 """
 
 import contextlib
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING, ClassVar
 
@@ -95,7 +95,7 @@ class VoteReactionHandler:
         self._background_tasks.add(handle)
 
     @asynccontextmanager
-    async def _open_session_for(self, message_id: int) -> AsyncIterator[VoteSessionSnapshot | None]:
+    async def _open_session_for(self, message_id: int) -> AsyncGenerator[VoteSessionSnapshot | None]:
         """Hold the lock of the session a card belongs to, and yield the session if it is open.
 
         The session is read again once the lock is held, since a recount or another

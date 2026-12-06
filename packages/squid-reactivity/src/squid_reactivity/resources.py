@@ -12,7 +12,7 @@ A caller can discover the resources a synchronous computation read and resolve t
 
 import asyncio
 import uuid
-from collections.abc import Awaitable, Callable, Generator, Iterable, Iterator
+from collections.abc import Awaitable, Callable, Generator, Iterable
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
@@ -152,7 +152,7 @@ leave those nested loads uncancellable. None preserves the dependency-free defau
 
 
 @contextmanager
-def abandon_superseded_loads(scope: Callable[[], LoadScope]) -> Iterator[None]:
+def abandon_superseded_loads(scope: Callable[[], LoadScope]) -> Generator[None]:
     """Install cancellation scopes for loads started within this context.
 
     The factory is consulted when loading starts, not when the resource is

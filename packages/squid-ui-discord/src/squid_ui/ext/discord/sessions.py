@@ -13,7 +13,7 @@ each message root's access policy still decides who may interact with it.
 
 import asyncio
 import logging
-from collections.abc import AsyncIterator, Awaitable, Callable, Collection, Hashable, Iterator
+from collections.abc import AsyncGenerator, Awaitable, Callable, Collection, Hashable, Iterator
 from contextlib import AbstractAsyncContextManager, AsyncExitStack, asynccontextmanager, nullcontext
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -508,7 +508,7 @@ class Session:
     @asynccontextmanager
     async def _deliver_attachment(
         self, message_root: MessageRoot, message_destination: MessageDestination, *, parent: MessageRoot
-    ) -> AsyncIterator[Delivered | Abandoned | Rejected]:
+    ) -> AsyncGenerator[Delivered | Abandoned | Rejected]:
         """Own delivery until registration, handing rejected or interrupted children to cleanup.
 
         The lock serializes attachments and membership changes, but closure can invalidate
@@ -1008,7 +1008,7 @@ class SessionManager:
             self._unindex_root(session, message_root)
 
     @asynccontextmanager
-    async def _lock_for(self, key: Hashable) -> AsyncIterator[None]:
+    async def _lock_for(self, key: Hashable) -> AsyncGenerator[None]:
         """Serialize opens on one key, keeping no idle lock objects."""
         lock = self._locks.get(key)
         if lock is None:

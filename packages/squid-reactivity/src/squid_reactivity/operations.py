@@ -8,7 +8,7 @@ transaction through start_transaction() to publish changes to reactive models.
 
 import asyncio
 import uuid
-from collections.abc import Awaitable, Callable, Generator, Iterator
+from collections.abc import Awaitable, Callable, Generator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -137,7 +137,7 @@ class OperationExecution[ValueT, ProgressT](AsyncBinding[OperationStatus[ValueT,
     @contextmanager
     def start_transaction(
         self, name: str, *, kind: TransactionPurpose = TransactionPurpose.SYSTEM
-    ) -> Iterator[TransactionContext]:
+    ) -> Generator[TransactionContext]:
         """Start a fresh state-publishing transaction caused by this execution."""
         context = TransactionContext.create(
             name,

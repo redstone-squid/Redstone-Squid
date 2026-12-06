@@ -5,7 +5,7 @@ implementations. The active transaction type is needed only for annotations.
 """
 
 import asyncio
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from enum import Enum
@@ -82,7 +82,7 @@ A boolean would incorrectly allow a nested computation to mutate outer-scope obj
 
 
 @contextmanager
-def read_only() -> Iterator[None]:
+def read_only() -> Generator[None]:
     """Reject reactive writes, except initialization of objects created in this scope.
 
     Nested scopes cannot initialize objects belonging to an outer scope. Dependency
@@ -93,7 +93,7 @@ def read_only() -> Iterator[None]:
 
 
 @contextmanager
-def block_writes(reason: str) -> Iterator[None]:
+def block_writes(reason: str) -> Generator[None]:
     """Temporarily reject writes through the current transaction.
 
     The transaction retains its staged work and resumes normal writes when the scope
@@ -143,7 +143,7 @@ its caller's policy on exit; children inherit the policy present when spawned.
 
 
 @contextmanager
-def relaxed_read() -> Iterator[None]:
+def relaxed_read() -> Generator[None]:
     """Read without adding transaction version conditions.
 
     This suppresses both strong-read conditions and ordinary read-and-write conditions
@@ -154,7 +154,7 @@ def relaxed_read() -> Iterator[None]:
 
 
 @contextmanager
-def strong_read() -> Iterator[None]:
+def strong_read() -> Generator[None]:
     """Require versions read in this scope to remain unchanged when committing changes.
 
     Ordinary reads are checked only when the transaction also writes the same cell.

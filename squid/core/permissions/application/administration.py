@@ -14,7 +14,7 @@ Management rank does not affect permission resolution. Reordering roles therefor
 cannot silently change which permission rule wins.
 """
 
-from collections.abc import AsyncIterator, Iterable, Sequence
+from collections.abc import AsyncGenerator, Iterable, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import replace
 from typing import Protocol
@@ -138,7 +138,7 @@ class PermissionAdministrationService:
         )
 
     @asynccontextmanager
-    async def _read(self) -> AsyncIterator[PermissionAdminUnitOfWork]:
+    async def _read(self) -> AsyncGenerator[PermissionAdminUnitOfWork]:
         if self._transaction is not None:
             yield self._transaction
         else:
@@ -146,7 +146,7 @@ class PermissionAdministrationService:
                 yield uow
 
     @asynccontextmanager
-    async def _write(self) -> AsyncIterator[PermissionAdminUnitOfWork]:
+    async def _write(self) -> AsyncGenerator[PermissionAdminUnitOfWork]:
         async with self._read() as uow:
             yield uow
             if self._transaction is None:

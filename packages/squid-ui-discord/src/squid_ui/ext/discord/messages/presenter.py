@@ -9,7 +9,7 @@ the presenter reads the root only for its public configuration and the views it 
 
 import asyncio
 import logging
-from collections.abc import AsyncIterator, Callable, Iterator, Sequence
+from collections.abc import AsyncGenerator, Callable, Generator, Sequence
 from contextlib import ExitStack, asynccontextmanager, contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, replace
@@ -138,7 +138,7 @@ def _sole_error(group: BaseExceptionGroup[Any]) -> Exception | None:
 
 
 @contextmanager
-def _unwrapped() -> Iterator[None]:
+def _unwrapped() -> Generator[None]:
     """Let a task group's lone failure through as itself.
 
     anyio wraps even a single exception, and error routing downstream of a mount is
@@ -667,7 +667,7 @@ class _Presenter[RenderTargetT: DiscordTarget]:
     # --- Loading and presenting --------------------------------------------------------
 
     @contextmanager
-    def scope(self) -> Iterator[None]:
+    def scope(self) -> Generator[None]:
         """Bind the presentation variables captured when the root was constructed."""
         with ExitStack() as bindings:
             for variable, value in self._presentation_values:
@@ -675,7 +675,7 @@ class _Presenter[RenderTargetT: DiscordTarget]:
             yield
 
     @asynccontextmanager
-    async def rendering(self, profile: OperationRecorder = NOOP_OPERATION) -> AsyncIterator[None]:
+    async def rendering(self, profile: OperationRecorder = NOOP_OPERATION) -> AsyncGenerator[None]:
         """Hold the render lock for delivery, then wait for service cleanup.
 
         Cleanup can render again, so release the lock before waiting for it.

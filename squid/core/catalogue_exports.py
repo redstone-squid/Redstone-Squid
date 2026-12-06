@@ -1,6 +1,6 @@
 """Export complete catalogue listings using the same readers as interactive browsing."""
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator, AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import asdict, replace
 from typing import Protocol
@@ -68,7 +68,7 @@ class CatalogueExports:
         self.permissions = permissions
 
     @asynccontextmanager
-    async def _readers(self) -> AsyncIterator[tuple[BuildQueryService, PublicRecordQueryService, SearchService]]:
+    async def _readers(self) -> AsyncGenerator[tuple[BuildQueryService, PublicRecordQueryService, SearchService]]:
         async with self.snapshots() as snapshot:
             factory = snapshot.uow_factory
             builds = BuildQueryService(self.semantic, self.permissions, uow_factory=factory)

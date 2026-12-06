@@ -4,7 +4,7 @@ These footprints are separate from reactive dependencies: untracked reads still
 need transaction observations, while topic and signal reads only need version guards.
 """
 
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
@@ -122,7 +122,7 @@ call site. Unlike dependency capture, untracked scopes leave this capture active
 
 
 @contextmanager
-def capture_reads(*, enabled: bool = True) -> Iterator[ReadCapture | None]:
+def capture_reads(*, enabled: bool = True) -> Generator[ReadCapture | None]:
     if not enabled:
         unsupported_read()
         yield None
@@ -133,7 +133,7 @@ def capture_reads(*, enabled: bool = True) -> Iterator[ReadCapture | None]:
 
 
 @contextmanager
-def read_rule(rule: ReadRule) -> Iterator[None]:
+def read_rule(rule: ReadRule) -> Generator[None]:
     current = _READ_CAPTURE.get()
     if current is None:
         yield

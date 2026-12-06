@@ -1,6 +1,6 @@
 """Progress and deadlines for a claimed record rebuild."""
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
@@ -70,7 +70,7 @@ def record_rebuild_checkpoint(phase: str) -> None:
 
 
 @asynccontextmanager
-async def monitor_record_rebuild(kind: BuildKind) -> AsyncIterator[None]:
+async def monitor_record_rebuild(kind: BuildKind) -> AsyncGenerator[None]:
     """Cancel overdue async work and enforce the same deadline at thread checkpoints."""
     progress = _RebuildProgress()
     error: Exception | None = None

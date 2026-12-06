@@ -4,7 +4,7 @@ A capture records the sources read by a computation. Dependencies can validate
 those versions or find the addresses a consumer needs to subscribe to.
 """
 
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Generator, Iterable
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
@@ -106,7 +106,7 @@ class Dependencies(_DependencyCollector):
 
 
 @contextmanager
-def capture_reads() -> Iterator[Dependencies]:
+def capture_reads() -> Generator[Dependencies]:
     """Collect direct reactive dependencies without changing write permissions.
 
     Nested captures record their own reads. Computed values and resources remain
@@ -118,14 +118,14 @@ def capture_reads() -> Iterator[Dependencies]:
 
 
 @contextmanager
-def observe_reads() -> Iterator[Dependencies]:
+def observe_reads() -> Generator[Dependencies]:
     """Collect dependencies of a read-only computation."""
     with read_only(), capture_reads() as dependencies:
         yield dependencies
 
 
 @contextmanager
-def untracked() -> Iterator[None]:
+def untracked() -> Generator[None]:
     """Read reactive values without adding them to the surrounding dependency capture.
 
     Use this when a computation needs to sample a value without depending on its changes.

@@ -1,6 +1,6 @@
 """Detect cycles across computed values, resource loads, and operations."""
 
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from contextvars import ContextVar
 
@@ -29,7 +29,7 @@ def cycle_path(node: object) -> tuple[str, ...] | None:
 
 
 @contextmanager
-def settling(node: object) -> Iterator[None]:
+def settling(node: object) -> Generator[None]:
     """Track a computation or load, raising before it re-enters an active dependency.
 
     Cycle messages name each node with ``str()``.

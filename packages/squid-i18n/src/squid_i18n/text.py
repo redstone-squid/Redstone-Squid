@@ -5,7 +5,7 @@ before their authored formatting is parsed; captured values remain separate node
 """
 
 import re
-from collections.abc import Callable, Iterable, Iterator, Mapping
+from collections.abc import Callable, Generator, Iterable, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, replace
@@ -53,7 +53,7 @@ def current_localization() -> Localization:
 
 
 @contextmanager
-def localization_scope(localization: Localization) -> Iterator[None]:
+def localization_scope(localization: Localization) -> Generator[None]:
     """Make ``localization`` current until the ``with`` block exits."""
     token = _CURRENT_LOCALIZATION.set(localization)
     try:

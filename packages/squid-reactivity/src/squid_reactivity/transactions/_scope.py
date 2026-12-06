@@ -4,7 +4,7 @@ Nested blocks share a handle. The engine owns staged changes and the commit boun
 this module installs its scope and exposes the public handle.
 """
 
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Generator, Sequence
 from contextlib import contextmanager
 from typing import Any
 
@@ -113,7 +113,7 @@ def transaction(
     kind: TransactionPurpose = TransactionPurpose.NORMAL,
     relation: TransactionRelation | None = None,
     transaction_context: TransactionContext | None = None,
-) -> Iterator[Transaction]:
+) -> Generator[Transaction]:
     """Stage state changes and publish them together when the context exits.
 
     An exception in the body or preparation discards staged changes. Nested
@@ -161,7 +161,7 @@ def transaction(
 
 
 @contextmanager
-def readonly_transaction(*, transaction_context: TransactionContext | None = None) -> Iterator[Transaction]:
+def readonly_transaction(*, transaction_context: TransactionContext | None = None) -> Generator[Transaction]:
     """Run an identified read-only transaction and reject any state mutation."""
     if _current_transaction() is not None:
         message = "a read-only transaction cannot nest inside a writable transaction"
@@ -177,7 +177,7 @@ def readonly_transaction(*, transaction_context: TransactionContext | None = Non
 
 
 @contextmanager
-def fresh_transaction(*, transaction_context: TransactionContext) -> Iterator[Transaction]:
+def fresh_transaction(*, transaction_context: TransactionContext) -> Generator[Transaction]:
     """Start an independent transaction while an enclosing transaction has staged no work.
 
     The enclosing scope is temporarily suspended and restored afterward. Reject an outer
@@ -232,7 +232,7 @@ def apply_conditional_patches(patches: Sequence[ConditionalCellPatch]) -> None:
 
 
 @contextmanager
-def _run_transaction(context: TransactionContext, *, readonly: bool = False) -> Iterator[Transaction]:
+def _run_transaction(context: TransactionContext, *, readonly: bool = False) -> Generator[Transaction]:
     """Install the transaction scope and hand its success or failure to the engine."""
     current = _TransactionEngine(Transaction(context, readonly=readonly), owner_task=_current_task())
     with causal_scope(context.causal_ref(), context.root_transaction_id):

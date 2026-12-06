@@ -4,7 +4,7 @@ This boundary evaluates an explicitly selected composition. Choosing offers and
 certifying all reachable page combinations belongs to composition search.
 """
 
-from collections.abc import Callable, Iterable, Iterator, Mapping
+from collections.abc import Callable, Generator, Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from enum import StrEnum
@@ -372,7 +372,7 @@ class WorkBudget:
         return self._limit - self._spent
 
     @contextmanager
-    def allowance(self, limit: int) -> Iterator[None]:
+    def allowance(self, limit: int) -> Generator[None]:
         """Bound one phase without spending the allowance reserved for later phases."""
         if limit < 0:
             message = "phase work limit cannot be negative"

@@ -1,6 +1,6 @@
 """Bind one queue delivery to its worker without retaining a usable lease token."""
 
-from collections.abc import Awaitable, Iterator
+from collections.abc import Awaitable, Generator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from hashlib import sha256
@@ -13,7 +13,7 @@ current_claim_reference: ContextVar[str | None] = ContextVar("current_claim_refe
 
 
 @contextmanager
-def worker_execution(name: str, claim_token: UUID | None = None) -> Iterator[ActingContext]:
+def worker_execution(name: str, claim_token: UUID | None = None) -> Generator[ActingContext]:
     """Start a distinct invocation; its claim reference joins the persisted queue history."""
     reference = sha256(claim_token.bytes).hexdigest() if claim_token is not None else None
     context = ActingContext.worker(name)
@@ -22,7 +22,7 @@ def worker_execution(name: str, claim_token: UUID | None = None) -> Iterator[Act
 
 
 @contextmanager
-def worker_scope(context: ActingContext) -> Iterator[None]:
+def worker_scope(context: ActingContext) -> Generator[None]:
     """Enter a worker-only application operation using its supplied execution identity."""
     context.require_worker()
     with context.scope():

@@ -8,7 +8,7 @@ returns those failures as values. All return results in input order. Use
 `task_group` directly when children do not need to return a list of results.
 """
 
-from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Sequence
+from collections.abc import AsyncGenerator, Awaitable, Callable, Iterable, Sequence
 from contextlib import asynccontextmanager, nullcontext
 from dataclasses import dataclass
 
@@ -29,7 +29,7 @@ def _limiter(limit: int | None) -> anyio.CapacityLimiter | nullcontext[None]:
 
 
 @asynccontextmanager
-async def task_group() -> AsyncIterator[anyio.abc.TaskGroup]:
+async def task_group() -> AsyncGenerator[anyio.abc.TaskGroup]:
     """Run child tasks and unwrap a single failure from AnyIO's exception group.
 
     Leaving the block waits for its children. A failure in the body or a child

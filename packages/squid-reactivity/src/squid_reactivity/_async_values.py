@@ -5,7 +5,7 @@ accessed within a scope without starting them. Execution coordinates callers tha
 share the result of one load.
 """
 
-from collections.abc import Awaitable, Callable, Iterator
+from collections.abc import Awaitable, Callable, Generator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import Protocol
@@ -38,7 +38,7 @@ child tasks inherit that same list. Collection discovers work but never starts l
 
 
 @contextmanager
-def observe_async_bindings() -> Iterator[list[AsyncBinding[object]]]:
+def observe_async_bindings() -> Generator[list[AsyncBinding[object]]]:
     """Collect asynchronous bindings accessed inside this scope without starting them.
 
     A caller can resolve pending bindings after a synchronous computation finishes,
