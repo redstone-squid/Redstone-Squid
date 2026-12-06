@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 
+from squid.core.builds.application.queries import PublicBuildSummary
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import Build
 from squid.core.notifications.domain import NotifiedBuild
@@ -12,7 +13,7 @@ from squid_i18n import Text
 
 
 def build_label(
-    build: Build | BuildSearchHit | RecordHolderSummary | NotifiedBuild,
+    build: Build | PublicBuildSummary | BuildSearchHit | RecordHolderSummary | NotifiedBuild,
     *,
     formal: bool = False,
     render_name: Callable[[str], Text] = Text,
@@ -29,6 +30,8 @@ def build_label(
     elif status in (BuildStatus.REJECTED, "rejected"):
         title = Text(t"{BUILD_STATUSES[BuildStatus.REJECTED]}: {title}")
     needs_verification = (
-        build.details_need_verification if isinstance(build, RecordHolderSummary) else build.ai_generated
+        build.details_need_verification
+        if isinstance(build, RecordHolderSummary | PublicBuildSummary)
+        else build.ai_generated
     )
     return title + " 🤖" if needs_verification else title

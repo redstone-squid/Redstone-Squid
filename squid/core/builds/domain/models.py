@@ -3,6 +3,7 @@
 import re
 import uuid
 from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Set as AbstractSet
 from dataclasses import dataclass, field, fields
 from enum import Enum, IntEnum, StrEnum, auto
 from typing import (
@@ -134,6 +135,14 @@ class EditAccess(Enum):
     NONE = auto()
     SHOWCASE_TAGS = auto()
     FULL = auto()
+
+    @classmethod
+    def of(cls, maintainers: AbstractSet[int], account_id: int | None, *, may_edit_any: bool) -> EditAccess:
+        """Whether this account may open an editor for a build with these maintainers.
+
+        The edit policy decides whether a maintainer's change can apply directly or needs review.
+        """
+        return cls.FULL if may_edit_any or account_id in maintainers else cls.NONE
 
 
 class BuildCategory(StrEnum):

@@ -23,6 +23,7 @@ from squid.core.accounts.application import AccountService
 from squid.core.accounts.models import CataloguePreference
 from squid.core.actors import ActingContext, UserActor
 from squid.core.builds.application import BuildListSort, BuildQueryService, BuildService
+from squid.core.builds.application.queries import ListedBuild, PublicBuildSummary
 from squid.core.builds.domain import BuildStatus, Credit, CreditRole
 from squid.core.builds.models import Build, Door
 from squid.core.catalogue.domain.baseline import BaselineRestriction, display_baseline
@@ -61,6 +62,15 @@ from tests.support.grants import grants
 from tests.unit.suggestions.test_services import RecordingProvider
 
 pytestmark = pytest.mark.usefixtures("discord_screen_context")
+
+
+def listed(build: Build) -> ListedBuild:
+    """The catalogue list's entry for a build."""
+    assert build.submission_status is not None
+    submitter = build.submitter_account_id or 0
+    return ListedBuild(
+        PublicBuildSummary.from_build(build), build.submission_status, submitter, build.maintainer_account_ids
+    )
 
 
 def _summary(
@@ -106,6 +116,7 @@ def _screen(
     queries.get.return_value = build
     queries.semantic.return_value = build
     queries.list_page.return_value = Page(items=(build,), total=1, next=None, prev=None)
+    queries.list_entries.return_value = Page(items=(listed(build),), total=1, next=None, prev=None)
     search = AsyncMock(spec=SearchService)
     search.fields.return_value = DEFAULT_FIELD_REGISTRY
     search.search.return_value = SearchPage(hits=(), total=0, next=None, prev=None)
@@ -883,17 +894,17 @@ async def test_video_editor_is_inside_schematic_tools() -> None:
 async def test_catalogue_detail_crosses_a_service_keyset_boundary_using_its_offset_source() -> None:
     screen = _screen(initial_id=None)
     queries = cast(AsyncMock, screen._queries)
-    queries.list_page.side_effect = (
+    queries.list_entries.side_effect = (
         Page(
             items=tuple(
-                Door(id=identifier, submission_status=BuildStatus.APPROVED) for identifier in range(27, 12, -1)
+                listed(Door(id=identifier, submission_status=BuildStatus.APPROVED)) for identifier in range(27, 12, -1)
             ),
             total=16,
             next=PageAnchor(cursor=PageCursor(BuildListSort.ID, 13, 13)),
             prev=None,
         ),
         Page(
-            items=(Door(id=12, submission_status=BuildStatus.APPROVED),),
+            items=(listed(Door(id=12, submission_status=BuildStatus.APPROVED)),),
             total=16,
             next=None,
             prev=PageAnchor(offset=0),
@@ -905,7 +916,7 @@ async def test_catalogue_detail_crosses_a_service_keyset_boundary_using_its_offs
         assert "Build #13" in ui.texts()
         await ui.press("builds.item-next")
         assert "Build #12" in ui.texts()
-        queries.list_page.assert_awaited_with(
+        queries.list_entries.assert_awaited_with(
             context=ActingContext.current(),
             statuses=frozenset({BuildStatus.APPROVED, BuildStatus.PENDING}),
             selector=PageSelector(offset=15),
@@ -954,8 +965,8 @@ async def test_help_with_full_catalogue_and_search_pages(records: bool) -> None:
     )
     screen = _screen(initial_id=None, records=record_service, initial_records=records)
     queries = cast(AsyncMock, screen._queries)
-    queries.list_page.return_value = Page(
-        items=tuple(Door(id=index, submission_status=BuildStatus.APPROVED) for index in range(1, 26)),
+    queries.list_entries.return_value = Page(
+        items=tuple(listed(Door(id=index, submission_status=BuildStatus.APPROVED)) for index in range(1, 26)),
         total=25,
         next=None,
         prev=None,
@@ -1006,12 +1017,12 @@ async def test_catalogue_jump_form_requests_the_numbered_build_page() -> None:
 
     async def page(
         *, context: ActingContext, statuses: frozenset[BuildStatus], selector: PageSelector, page_size: int
-    ) -> Page[Build]:
+    ) -> Page[ListedBuild]:
         assert BuildStatus.APPROVED in statuses
         offset = selector.offset or 0
         return Page(
             items=tuple(
-                Door(id=index + 1, submission_status=BuildStatus.APPROVED)
+                listed(Door(id=index + 1, submission_status=BuildStatus.APPROVED))
                 for index in range(offset, offset + page_size)
             ),
             total=400,
@@ -1019,11 +1030,11 @@ async def test_catalogue_jump_form_requests_the_numbered_build_page() -> None:
             prev=PageAnchor(offset=max(0, offset - page_size)) if offset else None,
         )
 
-    queries.list_page.side_effect = page
+    queries.list_entries.side_effect = page
     async with stage(screen, owner=object()) as ui:
         form = await ui.press_for_form("builds.seek.jump")
         await form.submit({"page": "13"})
-        assert queries.list_page.await_args.kwargs["selector"] == PageSelector(offset=180)
+        assert queries.list_entries.await_args.kwargs["selector"] == PageSelector(offset=180)
         assert any("Page 13 of 27" in text for text in ui.texts())
         ui.assert_within_limits()
 

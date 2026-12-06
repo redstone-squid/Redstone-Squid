@@ -32,6 +32,7 @@ from squid.core.accounts.application import AccountService
 from squid.core.actors import ActingContext, Actor
 from squid.core.builds.application import BuildListSort, BuildQueryService, BuildService
 from squid.core.builds.application.edits import BUILD_STATUS_EDIT, build_target
+from squid.core.builds.application.queries import ListedBuild
 from squid.core.builds.domain import BuildStatus, Credit, CreditRole, EditAccess
 from squid.core.builds.models import Build
 from squid.core.catalogue.domain.baseline import display_baseline
@@ -92,8 +93,8 @@ class _BuildSource:
         self._queries = queries
         self._statuses = statuses
 
-    async def fetch(self, position: sl.sources.Position, fetch_size: int) -> sl.sources.Batch[Build]:
-        page = await self._queries.list_page(
+    async def fetch(self, position: sl.sources.Position, fetch_size: int) -> sl.sources.Batch[ListedBuild]:
+        page = await self._queries.list_entries(
             statuses=self._statuses,
             selector=PageSelector(offset=position.offset),
             page_size=fetch_size,
@@ -110,7 +111,7 @@ class _BuildSource:
             item_count=page.total,
         )
 
-    def fingerprint(self, batch: sl.sources.Batch[Build]) -> str:
+    def fingerprint(self, batch: sl.sources.Batch[ListedBuild]) -> str:
         return batch_fingerprint(batch.items, lambda build: str(build.id))
 
 
@@ -845,10 +846,11 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
         if self._guided is not None:
             self._guided.close_panels()
 
-    def _detail(self, build: Build | int) -> _BuildDetail:
+    def _detail(self, build: Build | ListedBuild | int) -> _BuildDetail:
+        """Show a whole build; given an ID or a list entry, the detail loads it."""
         build_id = build if isinstance(build, int) else build.id
         return _BuildDetail(
-            build,
+            build if isinstance(build, Build) else build_id,
             changes=self._topics.topic("build", str(build_id)),
             queries=self._queries,
             builds=self._builds,
@@ -862,7 +864,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
             accounts=self._accounts,
         )
 
-    def _build_actions(self, build: Build) -> tuple[sl.semantic.RoutedAction, ...]:
+    def _build_actions(self, build: Build | ListedBuild) -> tuple[sl.semantic.RoutedAction, ...]:
         """Edit, for anyone who may edit some of the build; the editor decides how much.
 
         Published builds also offer Versions and Report to everyone.
@@ -1189,18 +1191,22 @@ def _has_or(expression: QueryExpression) -> bool:
             return False
 
 
-def _build_label(build: Build) -> str:
+def _build_label(build: Build | ListedBuild) -> str:
     """A plain-text label for selection menus, which cannot show the title's Markdown."""
-    name = build_label(build).resolve()
-    if build.display_name and build.display_name != build.catalogue_name.inline:
-        name = f"{name} · {build.display_name}"
+    if isinstance(build, ListedBuild):
+        shown, author = build.summary, build.summary.author_name
+    else:
+        shown, author = build, build.display_name
+    name = build_label(shown).resolve()
+    if author and author != shown.catalogue_name.inline:
+        name = f"{name} · {author}"
     return truncate_display_text(f"#{build.id} {name}", 100)
 
 
-def _build_summary(build: Build) -> sl.TextLike:
+def _build_summary(build: ListedBuild) -> sl.TextLike:
     """A compact list entry; the full card is reserved for an opened build."""
-    assert build.id is not None
-    return build_row(build.id, build_label(build), build.dimensions)
+    size = build.summary.dimensions
+    return build_row(build.id, build_label(build.summary), (size.width, size.height, size.depth))
 
 
 class _OpenBuildForm(sl.forms.Form[sd.Request[Any, Any]]):

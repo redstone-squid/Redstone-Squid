@@ -344,8 +344,11 @@ class BuildRepository:
             return {}
 
         credits: dict[int, list[Credit]] = defaultdict(list)
-        for credit, _, public_account_id in await session.execute(BuildLoader.credit_rows(found_ids)):
+        creator_accounts: dict[int, set[int]] = defaultdict(set)
+        for credit, linked_account, public_account_id in await session.execute(BuildLoader.credit_rows(found_ids)):
             credits[credit.build_id].append(credit.to_credit(public_account_id))
+            if credit.role is CreditRole.CREATOR and linked_account is not None:
+                creator_accounts[credit.build_id].add(linked_account)
 
         versions: dict[int, list[str]] = defaultdict(list)
         for build_id, edition, major, minor, patch in await session.execute(
@@ -456,6 +459,7 @@ class BuildRepository:
                 ),
                 BuildStatus(row["submission_status"]),
                 row["submitter_account_id"],
+                frozenset(creator_accounts[row["id"]] | {row["submitter_account_id"]}),
             )
             for row in rows
         }
@@ -512,6 +516,27 @@ class BuildRepository:
         page_size: int,
     ) -> Page[PublicBuildSummary]:
         """Summarize the page `list_page` would load."""
+        page = await self.list_entries(
+            statuses=statuses,
+            filters=filters,
+            submitter_account_id=submitter_account_id,
+            sort=sort,
+            selector=selector,
+            page_size=page_size,
+        )
+        return Page(tuple(entry.summary for entry in page.items), page.total, page.next, page.prev)
+
+    async def list_entries(
+        self,
+        *,
+        statuses: frozenset[BuildStatus],
+        filters: BuildListFilters = EMPTY_BUILD_FILTERS,
+        submitter_account_id: int | None = None,
+        sort: BuildListSort = BuildListSort.ID,
+        selector: PageSelector = FIRST_PAGE,
+        page_size: int,
+    ) -> Page[ListedBuild]:
+        """Return the page `list_page` would load, as summaries with their access facts."""
         listing = filter_build_listing(
             select(Build.id), statuses=statuses, submitter_account_id=submitter_account_id, filters=filters
         )
@@ -524,7 +549,7 @@ class BuildRepository:
         )
         by_id = await self._summaries(page.items, approved_only=False)
         # A build deleted since the page query is left out.
-        return replace(page, items=tuple(by_id[id].summary for id in page.items if id in by_id))
+        return replace(page, items=tuple(by_id[id] for id in page.items if id in by_id))
 
     async def count(
         self,

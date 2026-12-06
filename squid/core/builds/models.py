@@ -338,11 +338,7 @@ class Build(Base, StagedMedia, StagedTags, StagedCredits, kw_only=True):
         return account_id in self.maintainer_account_ids
 
     def edit_access(self, account_id: int | None, *, may_edit_any: bool) -> EditAccess:
-        """Whether this account may open an editor for the build.
-
-        The edit policy decides whether a maintainer's change can apply directly or needs review.
-        """
-        return EditAccess.FULL if may_edit_any or self.is_maintainer(account_id) else EditAccess.NONE
+        return EditAccess.of(self.maintainer_account_ids, account_id, may_edit_any=may_edit_any)
 
     @staticmethod
     def from_spec(

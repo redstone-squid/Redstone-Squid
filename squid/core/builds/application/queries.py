@@ -11,6 +11,7 @@ from uuid import UUID
 from squid.core.actors import ActingContext, WorkerActor
 from squid.core.builds.domain import EMPTY_BUILD_FILTERS, BuildCategory, BuildListFilters, BuildStatus, OpeningChoice
 from squid.core.builds.domain.credits import CreditAttribution, CreditKind, CreditRole
+from squid.core.builds.domain.models import EditAccess
 from squid.core.builds.domain.models import PublicBuildPreview as PublicBuildPreview
 from squid.core.builds.domain.models import PublicBuildStatus as PublicBuildStatus
 from squid.core.builds.errors import BuildNotFoundError
@@ -273,11 +274,20 @@ class BuildAccess:
 
 @dataclass(frozen=True, slots=True)
 class ListedBuild:
-    """A build summary with the private facts that decide who may see it."""
+    """A build summary with the private facts that decide who may see and edit it."""
 
     summary: PublicBuildSummary
     submission_status: BuildStatus
     submitter_account_id: int
+    maintainer_account_ids: frozenset[int]
+    """The submitter and accounts linked to `creator` credits, as `Build.maintainer_account_ids`."""
+
+    @property
+    def id(self) -> int:
+        return self.summary.id
+
+    def edit_access(self, account_id: int | None, *, may_edit_any: bool) -> EditAccess:
+        return EditAccess.of(self.maintainer_account_ids, account_id, may_edit_any=may_edit_any)
 
 
 def _public_preview(build: Build) -> PublicBuildPreview | None:
@@ -327,6 +337,17 @@ class BuildQueryRepository(Protocol):
         selector: PageSelector,
         page_size: int,
     ) -> Page[PublicBuildSummary]: ...
+
+    async def list_entries(
+        self,
+        *,
+        statuses: frozenset[BuildStatus],
+        filters: BuildListFilters,
+        submitter_account_id: int | None,
+        sort: BuildListSort,
+        selector: PageSelector,
+        page_size: int,
+    ) -> Page[ListedBuild]: ...
 
     async def count(
         self,
@@ -535,6 +556,34 @@ class BuildQueryService:
             await self._require_listing(context, statuses, submitter_account_id)
             async with self._uow_factory() as uow:
                 return await uow.builds.list_summaries(
+                    statuses=statuses,
+                    filters=filters,
+                    submitter_account_id=submitter_account_id,
+                    sort=sort,
+                    selector=selector,
+                    page_size=page_size,
+                )
+
+    async def list_entries(
+        self,
+        *,
+        context: ActingContext,
+        statuses: frozenset[BuildStatus],
+        filters: BuildListFilters = EMPTY_BUILD_FILTERS,
+        submitter_account_id: int | None = None,
+        sort: BuildListSort = BuildListSort.ID,
+        selector: PageSelector = FIRST_PAGE,
+        page_size: int = 20,
+    ) -> Page[ListedBuild]:
+        """Return the page `list_page` would, as summaries with who may see and edit each build.
+
+        For screens that act on entries without showing whole builds. Do not serialize the
+        access facts: they include private account IDs.
+        """
+        with context.scope():
+            await self._require_listing(context, statuses, submitter_account_id)
+            async with self._uow_factory() as uow:
+                return await uow.builds.list_entries(
                     statuses=statuses,
                     filters=filters,
                     submitter_account_id=submitter_account_id,
