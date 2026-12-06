@@ -32,6 +32,7 @@ from squid.core.builds.application.tag_service import BuildTagService
 from squid.core.builds.domain import BuildStatus, UnresolvedTags
 from squid.core.builds.domain.credits import Credit, CreditKind, CreditRole
 from squid.core.builds.errors import BuildNotFoundError
+from squid.core.builds.form import CheckedInFormManifestRegistry
 from squid.core.builds.history_models import BuildHistoryEntry
 from squid.core.builds.models import Build, Door, Entrance, Extender, OtherBuild
 from squid.core.edits.application import EditExecutor
@@ -51,7 +52,6 @@ from squid.core.records.models import DoorTimingVariant
 from squid.core.submissions.application.build_drafts import BuildDraftEditor
 from squid.core.submissions.application.decisions import SubmissionReviews
 from squid.core.submissions.application.drafts import SubmissionDraftService
-from squid.core.submissions.application.forms import CheckedInFormManifestRegistry
 from squid.core.submissions.domain import DraftChange, DraftChangeKey, FieldOperation, FieldOperationKind
 from squid.core.submissions.errors import SubmissionNotPendingError
 from squid.core.submissions.models.reviews import BuildSubmission

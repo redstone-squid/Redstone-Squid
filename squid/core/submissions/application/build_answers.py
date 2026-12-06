@@ -35,9 +35,9 @@ from squid.core.builds.domain import (
 )
 from squid.core.builds.domain.credits import name_credits, read_credits
 from squid.core.builds.domain.tags import RESTRICTION_FIELDS
+from squid.core.builds.form import ChoiceOption, match_choice
 from squid.core.builds.models import Build, Door, Extender
 from squid.core.errors import JSONValue
-from squid.core.submissions.domain import ChoiceOption, match_choice
 from squid.core.tags.domain import TagSemanticKind, assignment_value
 
 type CatalogueOptions = Mapping[str, Sequence[ChoiceOption]]

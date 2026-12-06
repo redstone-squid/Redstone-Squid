@@ -14,9 +14,9 @@ from squid.core.builds.domain.models import (
     RestrictionTypeLiteral,
 )
 from squid.core.builds.domain.opening_filter import OpeningShape
+from squid.core.builds.form import SubmissionOrigin
 from squid.core.i18n import tr
 from squid.core.records.domain.models import BuildKind, RecordCriterion, RecordFact, RecordVersionShortcut
-from squid.core.submissions.domain.forms import SubmissionOrigin
 from squid_i18n import Text
 
 RECORD_CRITERIA: Mapping[RecordCriterion, Text] = {

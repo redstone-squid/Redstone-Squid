@@ -7,6 +7,7 @@ from typing import Protocol
 from uuid import UUID
 
 from squid.core.actors import ActingContext, application_operation
+from squid.core.builds.form import COMPATIBILITY_ATTESTATION_REVISION, SubmissionOrigin
 from squid.core.errors import InvalidStateError, JSONValue
 from squid.core.i18n import tr
 from squid.core.sponsors import PublicSponsor
@@ -14,8 +15,7 @@ from squid.core.submissions.application.drafts import (
     StoredDraft,
     ValidatedDraft,
 )
-from squid.core.submissions.application.forms import COMPATIBILITY_ATTESTATION_REVISION, SubmissionFormService
-from squid.core.submissions.domain import SubmissionOrigin
+from squid.core.submissions.application.forms import SubmissionFormService
 from squid.core.submissions.domain.finalization import (
     NormalizedSubmission,
     SchematicArtifactState,

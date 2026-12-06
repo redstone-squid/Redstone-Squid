@@ -14,6 +14,7 @@ from squid.core.builds.application.edits import build_target
 from squid.core.builds.application.ports import BuildRepository, BuildUnitOfWork
 from squid.core.builds.domain import BuildCategory
 from squid.core.builds.errors import BuildEditValidationError, BuildNotFoundError
+from squid.core.builds.form import SubmissionOrigin, build_edit_manifest
 from squid.core.builds.models import Build
 from squid.core.edits.application import EditUnitOfWork
 from squid.core.edits.domain import EditCommand, EditValues, PreparedEdit, Revision, require_revision
@@ -21,8 +22,6 @@ from squid.core.errors import ValidationError
 from squid.core.permissions.application.services import PermissionService
 from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_RECLASSIFY
 from squid.core.submissions.application.build_answers import answers_from_build
-from squid.core.submissions.application.forms import build_edit_manifest
-from squid.core.submissions.domain import SubmissionOrigin
 
 _INVALID_VALUE = "value_error"
 BUILD_CATEGORY_EDIT = "build.category"

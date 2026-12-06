@@ -6,10 +6,9 @@ import pytest
 
 from squid.core.builds.application.edit_values import BuildState
 from squid.core.builds.domain import BuildStatus, UnresolvedTags
+from squid.core.builds.form import ChoiceOption, build_edit_manifest
 from squid.core.builds.models import Build, Door, Extender, Utility
 from squid.core.submissions.application.build_answers import CatalogueOptions, answers_from_build, edited_state
-from squid.core.submissions.application.forms import build_edit_manifest
-from squid.core.submissions.domain import ChoiceOption
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
 from squid.core.tags.models import TagAssignment, TagDefinition
 

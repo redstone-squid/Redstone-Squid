@@ -8,6 +8,13 @@ from whenever import Instant
 
 from squid.core.actors import ActingContext
 from squid.core.builds.domain.expansion import DoorParameterization
+from squid.core.builds.form import (
+    CURRENT_SUBMISSION_SCHEMA,
+    CURRENT_SUBMISSION_SCHEMA_REVISION,
+    FormManifest,
+    SubmissionOrigin,
+    build_submission_manifest,
+)
 from squid.core.messages.domain import MessageSnapshot
 from squid.core.schematics.application.services import SchematicService
 from squid.core.submissions.application import (
@@ -17,12 +24,10 @@ from squid.core.submissions.application import (
     SubmissionDraftService,
     SubmissionFinalizationService,
     SubmissionFormService,
-    build_submission_manifest,
 )
 from squid.core.submissions.application.finalization import SubmissionRequestResult
-from squid.core.submissions.application.forms import CURRENT_SUBMISSION_SCHEMA, CURRENT_SUBMISSION_SCHEMA_REVISION
 from squid.core.submissions.application.intake import SubmissionAttachmentIntake, SuppliedAttachment
-from squid.core.submissions.domain import DraftChange, DraftSnapshot, FormManifest, SubmissionOrigin
+from squid.core.submissions.domain import DraftChange, DraftSnapshot
 from squid.core.submissions.domain.build_edit import DraftEditSource
 from squid.core.submissions.domain.source_files import SubmissionSourceFile
 

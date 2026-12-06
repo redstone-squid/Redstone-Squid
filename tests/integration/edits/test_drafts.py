@@ -11,24 +11,18 @@ from whenever import Instant
 
 from squid.core.accounts.models import Account
 from squid.core.actors import ActingContext, UserActor
+from squid.core.builds.form import (
+    CURRENT_SUBMISSION_SCHEMA,
+    CURRENT_SUBMISSION_SCHEMA_REVISION,
+    CheckedInFormManifestRegistry,
+    SubmissionOrigin,
+)
 from squid.core.edits.application import EditExecutor
 from squid.core.edits.domain import OperationReuseError, RevisionConflictError
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.submissions.application.drafts import StoredDraft, SubmissionDraftService
 from squid.core.submissions.application.edits import DRAFT_ANSWERS, DraftAnswersEdit, change_command
-from squid.core.submissions.application.forms import (
-    CURRENT_SUBMISSION_SCHEMA,
-    CURRENT_SUBMISSION_SCHEMA_REVISION,
-    CheckedInFormManifestRegistry,
-)
-from squid.core.submissions.domain import (
-    DraftChange,
-    DraftChangeKey,
-    DraftSnapshot,
-    FieldOperation,
-    FieldOperationKind,
-    SubmissionOrigin,
-)
+from squid.core.submissions.domain import DraftChange, DraftChangeKey, DraftSnapshot, FieldOperation, FieldOperationKind
 from squid.core.submissions.models.entities import SubmissionDraftChange
 
 

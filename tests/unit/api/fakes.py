@@ -32,6 +32,7 @@ from squid.core.builds.application.queries import BuildListSort, PublicBuildLink
 from squid.core.builds.domain import EMPTY_BUILD_FILTERS, BuildListFilters, BuildSpec, Info
 from squid.core.builds.domain.models import BuildStatus
 from squid.core.builds.errors import BuildNotFoundError
+from squid.core.builds.form import build_submission_manifest
 from squid.core.builds.models import Build
 from squid.core.catalogue.application import CatalogueStats, CatalogueStatsService
 from squid.core.catalogue_exports import CatalogueExports
@@ -100,7 +101,7 @@ from squid.core.search.application.fields import DEFAULT_FIELD_REGISTRY
 from squid.core.search.application.results import SearchPage
 from squid.core.search.domain import SearchRequest
 from squid.core.search.domain.query import SearchQuery
-from squid.core.submissions.application import FormOptionSet, SubmissionFormService, build_submission_manifest
+from squid.core.submissions.application import FormOptionSet, SubmissionFormService
 from squid.core.submissions.application.decisions import SubmissionReviews
 from squid.core.submissions.application.drafts import StoredDraft, SubmissionDraftService
 from squid.core.submissions.application.finalization import (

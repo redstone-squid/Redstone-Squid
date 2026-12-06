@@ -7,9 +7,10 @@ from uuid import UUID
 from squid.core.builds.domain import ShowcaseTag, read_showcase_tags
 from squid.core.builds.domain.credits import name_credits, read_credits
 from squid.core.builds.domain.expansion import DoorParameterization
+from squid.core.builds.form import SubmissionOrigin
 from squid.core.errors import InvalidStateError, JSONValue
 from squid.core.sponsors import PublicSponsor
-from squid.core.submissions.domain import DraftSnapshot, SubmissionOrigin
+from squid.core.submissions.domain import DraftSnapshot
 from squid.core.submissions.domain.finalization import (
     RESTRICTION_PROPOSAL_FIELDS,
     DoorOrientation,

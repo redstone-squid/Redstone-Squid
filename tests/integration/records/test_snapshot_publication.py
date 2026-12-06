@@ -17,6 +17,7 @@ from squid.core.accounts.models import Account
 from squid.core.actors import ActingContext, AnonymousActor
 from squid.core.auth.application.viewer import ViewerQueries
 from squid.core.builds.domain import BuildStatus
+from squid.core.builds.form import SubmissionOrigin
 from squid.core.builds.models import BuildVersion, Door
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.records.application import RecordComputationService
@@ -35,7 +36,7 @@ from squid.core.records.models import (
 from squid.core.records.timeline_models import RecordCategory, TimelineCurrent, TimelineOutcome, TimelineTitle
 from squid.core.submissions.application.drafts import StoredDraft, SubmissionDraftService
 from squid.core.submissions.application.reviews import SubmissionDetail, SubmissionStatus, SubmissionSummary
-from squid.core.submissions.domain import DraftSnapshot, SubmissionOrigin
+from squid.core.submissions.domain import DraftSnapshot
 from squid.core.tags.models import UnitDefinition
 from squid.core.versions.application.services import VersionService
 from squid.core.versions.models import Version

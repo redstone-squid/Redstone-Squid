@@ -13,8 +13,8 @@ import squid_ui.ext.discord as sd
 from squid.bot.submission.ui.sections import SectionEditorScreen, closed_detail
 from squid.core.builds.domain.expandable_size import ExpandableSize
 from squid.core.builds.domain.expansion import DoorParameterization
+from squid.core.builds.form import DOOR_GEOMETRY_SECTION_ID
 from squid.core.i18n import tr
-from squid.core.submissions.application.forms import DOOR_GEOMETRY_SECTION_ID
 from squid_i18n import Text
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 

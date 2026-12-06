@@ -9,13 +9,14 @@ from whenever import Instant
 
 from squid.core.actors import ActingContext, UserActor
 from squid.core.builds.domain import BuildCategory, BuildSpec, DoorSpec
+from squid.core.builds.form import SubmissionOrigin, build_submission_manifest
 from squid.core.errors import ValidationError
 from squid.core.messages.domain import MessageSnapshot
 from squid.core.submissions.application.drafts import StoredDraft, SubmissionDraftService
-from squid.core.submissions.application.forms import FormOptionSet, SubmissionFormService, build_submission_manifest
+from squid.core.submissions.application.forms import FormOptionSet, SubmissionFormService
 from squid.core.submissions.application.inference_runs import InferenceCandidate
 from squid.core.submissions.application.inferred_drafts import materialize_candidate
-from squid.core.submissions.domain import DraftChange, DraftSnapshot, SubmissionOrigin
+from squid.core.submissions.domain import DraftChange, DraftSnapshot
 from tests.support.expansion import expansion_document
 
 

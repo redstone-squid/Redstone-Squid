@@ -14,15 +14,14 @@ from squid.core.builds.domain import BuildCategory, BuildSpec, BuildStatus, Show
 from squid.core.builds.domain.credits import Credit, CreditAttribution, CreditKind, CreditRole, name_credits
 from squid.core.builds.domain.tags import RestrictionField
 from squid.core.builds.errors import InvalidBuildError
+from squid.core.builds.form import ChoiceOption, SubmissionOrigin, build_submission_manifest
 from squid.core.builds.models import Build, Door, Extender
 from squid.core.errors import DataIntegrityError, JSONValue, ValidationError
 from squid.core.sponsors import PublicSponsor
 from squid.core.submissions.application.build_target import SubmissionBuildPreparation, preview_build
-from squid.core.submissions.application.forms import build_submission_manifest
 from squid.core.submissions.application.prefill import project_submission
 from squid.core.submissions.domain import (
     BuildSubmissionRejected,
-    ChoiceOption,
     DoorOrientation,
     DoorSubmissionDetails,
     DoorTiming,
@@ -38,7 +37,6 @@ from squid.core.submissions.domain import (
     SubmissionAttentionReason,
     SubmissionCategory,
     SubmissionDimensions,
-    SubmissionOrigin,
     SubmissionSchematicVisibility,
     SubmissionTags,
     VerifiedSubmissionArtifacts,

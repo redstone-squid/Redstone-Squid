@@ -12,6 +12,7 @@ from squid.bot.submission import ingestion
 from squid.core.actors import ActingContext, UserActor
 from squid.core.builds.application.inference import BuildInferenceInput
 from squid.core.builds.domain import BuildCategory, BuildSpec
+from squid.core.builds.form import SubmissionOrigin
 from squid.core.submissions.application.drafts import StoredDraft
 from squid.core.submissions.application.finalization import (
     DraftPreparationSnapshot,
@@ -24,7 +25,6 @@ from squid.core.submissions.domain import (
     DraftStatus,
     SubmissionAttentionIssue,
     SubmissionAttentionReason,
-    SubmissionOrigin,
 )
 from squid.core.submissions.domain.finalization import FinalizationJobStatus
 from squid.core.submissions.domain.source_files import SubmissionSourceFile

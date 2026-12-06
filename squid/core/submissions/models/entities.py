@@ -20,10 +20,11 @@ from sqlalchemy.orm import Mapped, mapped_column
 from whenever import Instant
 
 from squid.core.builds.domain.expansion import DoorParameterization
+from squid.core.builds.form import SubmissionOrigin
 from squid.core.builds.persistence_types import DoorParameterizationJSON
 from squid.core.persistence.base import Base
 from squid.core.persistence.types import InstantUTC, StrEnumText
-from squid.core.submissions.domain import DraftStatus, SubmissionOrigin
+from squid.core.submissions.domain import DraftStatus
 
 
 class SubmissionDraft(Base, kw_only=True):

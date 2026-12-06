@@ -34,6 +34,7 @@ from squid.api.v1.submissions import (
     router,
 )
 from squid.core.actors import ActingContext, Actor, UserActor
+from squid.core.builds.form import ChoiceOption, FormManifest, FormProgress, SubmissionOrigin, build_submission_manifest
 from squid.core.errors import AuthenticationError
 from squid.core.messages.domain.models import MessageSnapshot
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector, offset_page
@@ -43,20 +44,15 @@ from squid.core.submissions.application import (
     FinalizationJobSnapshot,
     FormOptionSet,
     StoredDraft,
-    build_submission_manifest,
 )
 from squid.core.submissions.application.drafts import draft_actor_id
 from squid.core.submissions.domain import (
-    ChoiceOption,
     DraftChange,
     DraftSnapshot,
     FinalizationJobStatus,
     FinalizedBuild,
-    FormManifest,
-    FormProgress,
     SubmissionAttentionIssue,
     SubmissionAttentionReason,
-    SubmissionOrigin,
 )
 from tests.support.draft_edits import DraftEditRecorder
 from tests.support.litestar import DependencyOverrides, asgi_transport, make_request, route_app

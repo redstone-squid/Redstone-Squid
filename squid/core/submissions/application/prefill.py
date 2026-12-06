@@ -11,9 +11,15 @@ from dataclasses import dataclass
 
 from squid.core.actors import ActingContext
 from squid.core.builds.domain import BuildSpec, UnresolvedTags, creator_names
+from squid.core.builds.form import (
+    COMPATIBILITY_ATTESTATION_REVISION,
+    ChoiceOption,
+    FormManifest,
+    SubmissionOrigin,
+    match_choice,
+)
 from squid.core.errors import JSONValue
-from squid.core.submissions.application.forms import COMPATIBILITY_ATTESTATION_REVISION, SubmissionFormService
-from squid.core.submissions.domain import ChoiceOption, FormManifest, SubmissionOrigin, match_choice
+from squid.core.submissions.application.forms import SubmissionFormService
 from squid.core.submissions.domain.finalization import RESTRICTION_PROPOSAL_FIELDS
 from squid.core.submissions.domain.links import LINK_FIELDS
 

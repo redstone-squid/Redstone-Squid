@@ -1,8 +1,7 @@
 """The build form's two projections: submitting a new build and editing a saved one."""
 
+from squid.core.builds.form import FormManifest, SubmissionOrigin, build_edit_manifest, build_submission_manifest
 from squid.core.errors import JSONValue
-from squid.core.submissions.application.forms import build_edit_manifest, build_submission_manifest
-from squid.core.submissions.domain import FormManifest, SubmissionOrigin
 
 SUBMISSION_ONLY = {
     "schematic_visibility",

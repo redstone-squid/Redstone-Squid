@@ -6,12 +6,12 @@ from uuid import UUID
 
 from squid.core.actors import ActingContext, application_operation
 from squid.core.builds.domain.credits import name_credits
+from squid.core.builds.form import match_choice
 from squid.core.errors import JSONValue
 from squid.core.schematics.domain.doors.detection import DoorDetection
 from squid.core.schematics.domain.models import SchematicAnalysis, SchematicMetrics
 from squid.core.submissions.application.drafts import StoredDraft
 from squid.core.submissions.application.forms import SubmissionFormService
-from squid.core.submissions.domain import match_choice
 from squid.core.submissions.domain.schematics import DraftSchematicState
 from squid.core.versions.application.services import VersionService
 

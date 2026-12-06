@@ -19,6 +19,7 @@ from whenever import Instant
 from squid.core.accounts.models import Account
 from squid.core.actors import ActingContext
 from squid.core.artifacts.infrastructure import LocalArtifactStore
+from squid.core.builds.form import SubmissionOrigin
 from squid.core.media.application.jobs import (
     MediaArtifactCleanupInProgressError,
     MediaArtifactCleanupOutcome,
@@ -41,7 +42,7 @@ from squid.core.media.models import (
 )
 from squid.core.persistence.base import Base
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
-from squid.core.submissions.domain import DraftStatus, SubmissionOrigin
+from squid.core.submissions.domain import DraftStatus
 from squid.core.submissions.models.entities import SubmissionDraft
 from squid.core.submissions.models.intake import SubmissionSuppliedAttachment
 from squid.core.unit_of_work import UnitOfWorkFactory

@@ -9,10 +9,10 @@ from pydantic import ValidationError as PydanticValidationError
 from squid.core.builds.domain import RestrictionField, ShowcaseTag
 from squid.core.builds.domain.credits import Credit
 from squid.core.builds.domain.expansion import DoorParameterization
+from squid.core.builds.form import SubmissionOrigin
 from squid.core.errors import DataIntegrityError, JSONValue
 from squid.core.errors import ValidationError as DomainValidationError
 from squid.core.sponsors import PublicSponsor
-from squid.core.submissions.domain import SubmissionOrigin
 from squid.core.submissions.domain.finalization import (
     DoorOrientation,
     DoorSubmissionDetails,

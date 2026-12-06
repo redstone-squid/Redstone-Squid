@@ -41,12 +41,12 @@ from squid.core.builds.domain.compatibility import BuildEditions
 from squid.core.builds.domain.edit_policy import BuildEditDecision, decide_build_edit
 from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.errors import BuildEditValidationError, InvalidBuildError
+from squid.core.builds.form import ChoiceOption, FormField, FormManifest, FormSection, SubmissionOrigin
 from squid.core.builds.models import Build, Door
 from squid.core.edits.application import EditRunner
 from squid.core.edits.domain import EditValues, RevisionConflictError
 from squid.core.errors import JSONValue
 from squid.core.submissions.application.build_answers import BuildAnswers, answers_from_build, edited_state
-from squid.core.submissions.domain import ChoiceOption, FormField, FormManifest, FormSection, SubmissionOrigin
 from squid.core.suggestions.domain import Suggestion
 from squid_i18n import Text, md_tr
 from squid_reactivity import Topic, Transaction

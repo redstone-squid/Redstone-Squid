@@ -58,6 +58,7 @@ from squid.bot.utils.accounts import get_or_create_discord_account_id
 from squid.core.accounts.domain import IdentityProvider
 from squid.core.actors import ActingContext, Actor
 from squid.core.builds.domain.compatibility import BuildEditions
+from squid.core.builds.form import ChoiceOption, FormField, FormManifest, FormSection, SubmissionOrigin
 from squid.core.errors import JSONValue, SquidError
 from squid.core.i18n import tr
 from squid.core.submissions.application import FinalizationJobSnapshot, StoredDraft
@@ -66,14 +67,7 @@ from squid.core.submissions.application.build_target import preview_build
 from squid.core.submissions.application.drafts import MAX_DRAFT_EDITORS, DraftRole, draft_actor_id
 from squid.core.submissions.application.edits import DRAFT_ANSWERS, answer_values, draft_target
 from squid.core.submissions.application.intake import SuppliedAttachment
-from squid.core.submissions.domain import (
-    ChoiceOption,
-    DraftStatus,
-    FormField,
-    FormManifest,
-    FormSection,
-    SubmissionOrigin,
-)
+from squid.core.submissions.domain import DraftStatus
 from squid.core.submissions.domain.finalization import (
     FinalizationJobStatus,
     SubmissionAttentionIssue,

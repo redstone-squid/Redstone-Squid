@@ -8,11 +8,12 @@ from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from whenever import Instant
 
+from squid.core.builds.form import SubmissionOrigin
 from squid.core.errors import ConflictError
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.schematics.application import IngestedSchematic
 from squid.core.submissions.application import StoredDraft
-from squid.core.submissions.domain import DraftSnapshot, DraftStatus, SubmissionOrigin
+from squid.core.submissions.domain import DraftSnapshot, DraftStatus
 from squid.core.submissions.domain.finalization import SchematicArtifactState, SubmissionAttentionReason
 from squid.core.submissions.domain.schematics import DraftSchematic, DraftSchematicState
 from squid.core.submissions.models.entities import SubmissionDraft

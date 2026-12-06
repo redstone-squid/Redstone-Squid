@@ -21,6 +21,21 @@ from pydantic import (
 )
 
 from squid.core.builds.domain.tags import UnresolvedTags
+from squid.core.builds.form import (
+    CategoryForm,
+    ChoiceOption,
+    ControlKind,
+    FieldConstraints,
+    FieldUnit,
+    FormField,
+    FormManifest,
+    FormProgress,
+    FormSection,
+    SubmissionOrigin,
+    ValueKind,
+    VisibilityOperator,
+    VisibilityRule,
+)
 from squid.core.errors import JSONValue
 from squid.core.errors import ValidationError as DomainValidationError
 from squid.core.submissions.application import (
@@ -34,26 +49,13 @@ from squid.core.submissions.domain import (
     DRAFT_CHANGE_KEY_MAX_LENGTH,
     DRAFT_CHANGE_KEY_MIN_LENGTH,
     DRAFT_CHANGE_KEY_PATTERN,
-    CategoryForm,
-    ChoiceOption,
-    ControlKind,
     DraftChange,
     DraftChangeKey,
     DraftStatus,
-    FieldConstraints,
     FieldOperation,
     FieldOperationKind,
-    FieldUnit,
     FinalizationJobStatus,
-    FormField,
-    FormManifest,
-    FormProgress,
-    FormSection,
     SubmissionAttentionReason,
-    SubmissionOrigin,
-    ValueKind,
-    VisibilityOperator,
-    VisibilityRule,
 )
 
 StableIdentifier = Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]{0,63}$")]

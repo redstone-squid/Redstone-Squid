@@ -32,6 +32,14 @@ from squid.core.accounts.models import Account, AccountIdentity
 from squid.core.actors import ActingContext, Actor, UserActor
 from squid.core.builds.application.input import parse_build_ticks
 from squid.core.builds.domain.credits import Credit, CreditAttribution, CreditKind, CreditRole
+from squid.core.builds.form import (
+    CURRENT_SUBMISSION_SCHEMA,
+    CURRENT_SUBMISSION_SCHEMA_REVISION,
+    ChoiceOption,
+    FormManifest,
+    SubmissionOrigin,
+    build_submission_manifest,
+)
 from squid.core.builds.models import Build, Door
 from squid.core.edits.application import EditRunner
 from squid.core.edits.domain import (
@@ -53,22 +61,13 @@ from squid.core.submissions.application import (
     SubmissionDraftService,
     SubmissionFinalizationService,
     SubmissionFormService,
-    build_submission_manifest,
 )
 from squid.core.submissions.application.attachment_edits import DRAFT_ATTACHMENTS, AttachmentValues
 from squid.core.submissions.application.attachment_uploads import DraftAttachmentUploads
 from squid.core.submissions.application.edits import draft_target
 from squid.core.submissions.application.finalization import SubmissionRequestResult
-from squid.core.submissions.application.forms import CURRENT_SUBMISSION_SCHEMA, CURRENT_SUBMISSION_SCHEMA_REVISION
 from squid.core.submissions.application.intake import SubmissionAttachmentIntake, SuppliedAttachment
-from squid.core.submissions.domain import (
-    ChoiceOption,
-    DraftChange,
-    DraftSnapshot,
-    DraftStatus,
-    FormManifest,
-    SubmissionOrigin,
-)
+from squid.core.submissions.domain import DraftChange, DraftSnapshot, DraftStatus
 from squid.core.submissions.domain.finalization import (
     FinalizationJobStatus,
     FinalizedBuild,

@@ -21,9 +21,8 @@ from squid.core.builds.application import (
 )
 from squid.core.builds.domain import DoorSpec, ExtenderSpec, RestrictionTypeLiteral
 from squid.core.builds.domain.credits import Credit, CreditAttribution, CreditKind, CreditRole
-from squid.core.submissions.application.forms import build_submission_manifest
+from squid.core.builds.form import SubmissionOrigin, build_submission_manifest
 from squid.core.submissions.application.prefill import project_submission
-from squid.core.submissions.domain import SubmissionOrigin
 from squid.core.versions.errors import InvalidVersionError
 from tests.support.expansion import expansion_document
 

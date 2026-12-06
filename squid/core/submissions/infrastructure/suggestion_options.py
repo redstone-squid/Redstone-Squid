@@ -14,9 +14,9 @@ from mcstatus import JavaServer
 from squid.config import CompatibilityServerPreset
 from squid.core.actors import ActingContext
 from squid.core.builds.domain.compatibility import CompatibilityChoice
+from squid.core.builds.form import ChoiceOption
 from squid.core.option_revision import content_revision
 from squid.core.submissions.application import FormOptionCatalog, FormOptionSet
-from squid.core.submissions.domain import ChoiceOption
 from squid.core.suggestions.application import SuggestionService, UnknownSuggestionSourceError
 from squid.core.suggestions.domain import SourceKind
 from squid.core.suggestions.infrastructure.cache import TtlCache

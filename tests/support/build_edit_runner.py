@@ -3,6 +3,7 @@
 from squid.bot.submission.ui.build_edit import BuildEditWorkspace
 from squid.core.actors import ActingContext, Actor, UserActor
 from squid.core.builds.application.edit_values import BuildState
+from squid.core.builds.form import ChoiceOption, build_edit_manifest
 from squid.core.builds.models import Build, Door
 from squid.core.edits.domain import (
     EditCommand,
@@ -12,8 +13,6 @@ from squid.core.edits.domain import (
     Revision,
     require_revision,
 )
-from squid.core.submissions.application.forms import build_edit_manifest
-from squid.core.submissions.domain import ChoiceOption
 
 
 async def build_edit_actor() -> Actor:

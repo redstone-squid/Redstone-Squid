@@ -8,6 +8,7 @@ import pytest
 from whenever import Instant
 
 from squid.core.actors import ActingContext, Actor, AnonymousActor, UserActor
+from squid.core.builds.form import CheckedInFormManifestRegistry, SubmissionOrigin
 from squid.core.errors import InvalidStateError, JSONValue
 from squid.core.pagination import Page, PageSelector, offset_page
 from squid.core.permissions.application.ports import PermissionUnitOfWork
@@ -16,7 +17,6 @@ from squid.core.permissions.errors import PermissionDeniedError, require_check
 from squid.core.submissions.application import (
     AppliedDraftChange,
     AppliedDraftUpgrade,
-    CheckedInFormManifestRegistry,
     FixedAccountDraftCapacity,
     StoredDraft,
     SubmissionDraftService,
@@ -30,7 +30,6 @@ from squid.core.submissions.domain import (
     DraftStatus,
     FieldOperation,
     FieldOperationKind,
-    SubmissionOrigin,
 )
 from squid.core.submissions.domain.build_edit import DraftEditSource
 from squid.core.submissions.domain.events import DraftEditorAdded

@@ -1,7 +1,7 @@
 """Editing a build form's sections in Discord, shared by draft and saved-build editors.
 
 A build form groups its fields into sections such as "Name and creators" or "Opening size and door type"
-(see `squid.core.submissions.application.forms`). An editor shows one row per section with an Edit
+(see `squid.core.builds.form`). An editor shows one row per section with an Edit
 button. Editing a section opens either a modal, when its fields fit one (at most five typed
 fields), or a separate private message (SectionEditorScreen) with paged select menus for
 catalogue fields, which can hold more options than a modal or one select menu allows.
@@ -29,17 +29,10 @@ from squid.core.builds.application.input import parse_build_ticks
 from squid.core.builds.domain import ShowcaseTag
 from squid.core.builds.domain.compatibility import BuildEditions
 from squid.core.builds.domain.credits import read_credits
+from squid.core.builds.form import ChoiceOption, FormField, FormManifest, FormSection, SubmissionOrigin, ValueKind
 from squid.core.errors import JSONValue, ValidationError
 from squid.core.i18n import tr
 from squid.core.submissions.application.credit_text import format_credit, parse_credit_lines
-from squid.core.submissions.domain import (
-    ChoiceOption,
-    FormField,
-    FormManifest,
-    FormSection,
-    SubmissionOrigin,
-    ValueKind,
-)
 from squid.core.submissions.domain.finalization import (
     SubmissionAttentionReason,
 )

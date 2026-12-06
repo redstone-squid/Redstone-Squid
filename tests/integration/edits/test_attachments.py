@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from whenever import Instant
 
 from squid.core.actors import ActingContext, UserActor
+from squid.core.builds.form import CheckedInFormManifestRegistry
 from squid.core.edits.application import EditExecutor
 from squid.core.edits.domain import EditCommand, LatestRevision, Revision, RevisionConflictError
 from squid.core.errors import ConflictError
@@ -27,7 +28,6 @@ from squid.core.submissions.application.attachment_edits import (
 from squid.core.submissions.application.attachment_uploads import DraftAttachmentUploads
 from squid.core.submissions.application.drafts import SubmissionDraftService
 from squid.core.submissions.application.edits import draft_target
-from squid.core.submissions.application.forms import CheckedInFormManifestRegistry
 from squid.core.submissions.application.intake import SuppliedAttachment
 from squid.core.submissions.domain import DraftStatus
 from squid.core.submissions.domain.intake import IntakeStatus

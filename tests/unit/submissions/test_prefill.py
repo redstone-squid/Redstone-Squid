@@ -3,9 +3,9 @@
 from uuid import uuid4
 
 from squid.core.builds.domain import BuildCategory, BuildSpec, DoorSpec, MediaLink, UnresolvedTags
-from squid.core.submissions.application.forms import build_submission_manifest
+from squid.core.builds.form import ChoiceOption, SubmissionOrigin, build_submission_manifest
 from squid.core.submissions.application.prefill import project_submission
-from squid.core.submissions.domain import ChoiceOption, DraftSnapshot, SubmissionOrigin
+from squid.core.submissions.domain import DraftSnapshot
 from squid.core.submissions.domain.finalization import SubmissionArtifactReadiness
 from squid.core.submissions.domain.normalization import normalize_submission
 

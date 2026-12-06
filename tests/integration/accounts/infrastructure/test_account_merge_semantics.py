@@ -12,6 +12,7 @@ from whenever import Instant
 from squid.core.accounts.domain import PRIVACY_NOTICE_VERSION, ClaimStatus, IdentityProvider
 from squid.core.accounts.errors import AccountNotFoundError
 from squid.core.accounts.models import Account, AccountIdentity, AliasClaim, CreatorAlias
+from squid.core.builds.form import SubmissionOrigin
 from squid.core.errors import DataIntegrityError
 from squid.core.events.models import DomainEvent
 from squid.core.notifications.domain import (
@@ -30,7 +31,6 @@ from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.records.domain import BuildKind, RecordCriterion
 from squid.core.records.timeline_models import TimelineTitle
 from squid.core.settings.models import RuntimeSettingChange, ServerSetting
-from squid.core.submissions.domain import SubmissionOrigin
 from squid.core.submissions.models.entities import SubmissionDraft
 from squid.core.voting.domain import PollScope, VoteChoice, VoteKind, VoteSessionResult, VoteStatus, VoteVisibility
 from squid.core.voting.models import GenericVoteSession, Vote, VoteSession, VoteSessionOption

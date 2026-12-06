@@ -17,6 +17,7 @@ from squid.core.builds.application.edits import (
 from squid.core.builds.application.services import BuildService
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.errors import BuildNotFoundError
+from squid.core.builds.form import SubmissionOrigin
 from squid.core.builds.models import Build
 from squid.core.edits.domain import EditCommand, EditValues, Revision, RevisionConflictError
 from squid.core.errors import AuthorizationError, JSONValue, ValidationError
@@ -30,7 +31,7 @@ from squid.core.submissions.application.drafts import (
     SubmissionDraftService,
 )
 from squid.core.submissions.application.forms import SubmissionFormService
-from squid.core.submissions.domain import DraftStatus, SubmissionOrigin
+from squid.core.submissions.domain import DraftStatus
 from squid.core.submissions.domain.build_edit import DraftEditResult, DraftEditSource
 from squid.core.submissions.errors import DraftStateConflictError
 from squid.core.unit_of_work import UnitOfWorkFactory

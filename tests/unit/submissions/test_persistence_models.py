@@ -4,7 +4,8 @@ import re
 
 from sqlalchemy import CheckConstraint, Table
 
-from squid.core.submissions.domain import DraftStatus, FinalizationJobStatus, SubmissionOrigin
+from squid.core.builds.form import SubmissionOrigin
+from squid.core.submissions.domain import DraftStatus, FinalizationJobStatus
 from squid.core.submissions.models.entities import SubmissionDraft
 from squid.core.submissions.models.finalization import SubmissionFinalizationJob
 from tests.support.schema import model_table

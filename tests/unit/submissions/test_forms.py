@@ -9,18 +9,20 @@ import pytest
 from anyio.lowlevel import checkpoint
 
 from squid.core.actors import ActingContext, AnonymousActor
-from squid.core.errors import JSONValue, ValidationError
-from squid.core.submissions.application import (
+from squid.core.builds.form import (
     CURRENT_SUBMISSION_PROTOCOL,
     CheckedInFormManifestRegistry,
-    FormOptionSet,
-    SubmissionFormService,
+    ChoiceOption,
+    ControlKind,
+    FieldRule,
+    SubmissionOrigin,
+    ValueKind,
     build_edit_manifest,
     build_submission_manifest,
 )
+from squid.core.errors import JSONValue, ValidationError
+from squid.core.submissions.application import FormOptionSet, SubmissionFormService
 from squid.core.submissions.domain import (
-    ChoiceOption,
-    ControlKind,
     DraftChange,
     DraftChangeKey,
     DraftRevisionConflictError,
@@ -28,11 +30,8 @@ from squid.core.submissions.domain import (
     DraftStatus,
     FieldOperation,
     FieldOperationKind,
-    FieldRule,
-    SubmissionAttentionReason,
-    SubmissionOrigin,
-    ValueKind,
 )
+from squid.core.validation import FieldErrorCode
 from squid_ui.content.text import Localization
 
 
@@ -140,8 +139,8 @@ def test_transition_uses_all_inputs_and_distinguishes_rules_on_the_same_field() 
     manifest = build_edit_manifest()
     door = manifest.category("door")
     rules = (
-        FieldRule("opening_limit", SubmissionAttentionReason.ABOVE_MAXIMUM, no_later_than_opening, ("opening_time",)),
-        FieldRule("closing_limit", SubmissionAttentionReason.ABOVE_MAXIMUM, no_later_than_closing, ("closing_time",)),
+        FieldRule("opening_limit", FieldErrorCode.ABOVE_MAXIMUM, no_later_than_opening, ("opening_time",)),
+        FieldRule("closing_limit", FieldErrorCode.ABOVE_MAXIMUM, no_later_than_closing, ("closing_time",)),
     )
     door = replace(
         door,
@@ -224,7 +223,7 @@ async def test_manifest_localization_is_isolated_between_tasks(monkeypatch: pyte
         prefix = locale or "default"
         return Localization(locale="fr", resources=(f"submissions-name-and-credits = {prefix}:Build identity",))
 
-    monkeypatch.setattr("squid.core.submissions.application.forms.localization_for", prefixed_localization)
+    monkeypatch.setattr("squid.core.builds.form.manifest.localization_for", prefixed_localization)
     titles: dict[str, str] = {}
 
     async def build_for(locale: str) -> None:

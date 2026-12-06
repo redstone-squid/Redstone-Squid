@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from whenever import Instant
 
 from squid.core.accounts.models import Account
+from squid.core.builds.form import SubmissionOrigin
 from squid.core.edits.domain import OperationReuseError
 from squid.core.media.domain import MediaKind
 from squid.core.media.domain.jobs import MediaJobStatus
@@ -29,7 +30,6 @@ from squid.core.submissions.domain import (
     FieldOperation,
     FieldOperationKind,
     FinalizationJobStatus,
-    SubmissionOrigin,
 )
 from squid.core.submissions.domain.source_files import SubmissionSourceFile
 from squid.core.submissions.errors import DraftEditorLimitError, DraftStateConflictError

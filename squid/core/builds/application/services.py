@@ -21,6 +21,7 @@ from squid.core.builds.domain import BuildSpec, BuildStatus, Info, RestrictionTy
 from squid.core.builds.domain.compatibility import BuildEditions, PendingVersionResults
 from squid.core.builds.domain.edit_policy import BuildEditDecision, decide_build_edit
 from squid.core.builds.errors import BuildEditValidationError, BuildNotFoundError, BuildRevisionMismatchError
+from squid.core.builds.form import SubmissionOrigin, build_edit_manifest
 from squid.core.builds.history import BuildEditContext, HistoryOperation
 from squid.core.builds.models import Build
 from squid.core.errors import (
@@ -38,8 +39,6 @@ from squid.core.permissions.domain.catalogue import (
     REPORT_SUBMIT,
 )
 from squid.core.submissions.application.build_answers import answers_from_build
-from squid.core.submissions.application.forms import build_edit_manifest
-from squid.core.submissions.domain import SubmissionOrigin
 from squid.core.unit_of_work import UnitOfWorkFactory
 from squid.core.voting.domain import BuildEditVoteTarget
 from squid.core.worker_context import worker_scope

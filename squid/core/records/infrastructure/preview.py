@@ -16,6 +16,7 @@ from squid.core.builds.domain import UnresolvedTags
 from squid.core.builds.domain.compatibility import CompatibilityChoice
 from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.domain.tags import RESTRICTION_FIELD_BY_TYPE
+from squid.core.builds.form import COMPATIBILITY_ATTESTATION_REVISION, ChoiceOption
 from squid.core.builds.history_models import BuildHistorySnapshot
 from squid.core.builds.models import Build, Door, Extender
 from squid.core.errors import JSONValue
@@ -35,9 +36,7 @@ from squid.core.records.timeline_models import RecordCategory, TimelineTitle
 from squid.core.submissions.application.build_answers import BuildAnswers, edited_state
 from squid.core.submissions.application.build_target import preview_build
 from squid.core.submissions.application.drafts import StoredDraft
-from squid.core.submissions.application.forms import COMPATIBILITY_ATTESTATION_REVISION
 from squid.core.submissions.application.reviews import SubmissionDetail
-from squid.core.submissions.domain import ChoiceOption
 from squid.core.tags.domain import TagModerationStatus
 from squid.core.tags.infrastructure.loading import definition_display_options
 from squid.core.tags.models import TagAssignment, TagDefinition

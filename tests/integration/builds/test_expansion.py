@@ -10,13 +10,14 @@ from whenever import Instant
 
 from squid.core.accounts.models import Account
 from squid.core.builds.domain import BuildStatus
+from squid.core.builds.form import SubmissionOrigin
 from squid.core.builds.history_models import BuildHistorySnapshot
 from squid.core.builds.models import Door
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.records.domain import BuildKind
 from squid.core.records.infrastructure.candidates import PostgresRecordCandidateRepository
 from squid.core.submissions.application.drafts import StoredDraft
-from squid.core.submissions.domain import DraftSnapshot, SubmissionOrigin
+from squid.core.submissions.domain import DraftSnapshot
 from squid.core.submissions.infrastructure.repository import _to_model, _to_stored
 from squid.core.submissions.models.entities import SubmissionDraft
 from tests.support.build_edits import build_edit_session

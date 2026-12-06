@@ -13,8 +13,8 @@ from squid.core.accounts.models import Account, AccountIdentity, AccountProfile
 from squid.core.auth.models.sessions import WebSession
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.credits import CreditKind
+from squid.core.builds.form import SubmissionOrigin
 from squid.core.builds.models import BuildCredit, OtherBuild
-from squid.core.submissions.domain import SubmissionOrigin
 from squid.core.submissions.models.entities import SubmissionDraft
 from tests.support.build_edits import build_edit_session
 from tests.support.creator_credits import publish_credits

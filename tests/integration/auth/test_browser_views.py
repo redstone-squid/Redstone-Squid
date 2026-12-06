@@ -12,6 +12,7 @@ from squid.core.accounts.infrastructure.repository import AccountRepository
 from squid.core.accounts.models import Account
 from squid.core.actors import ActingContext, UserActor
 from squid.core.auth.application.viewer import SessionCounts, ViewerQueries
+from squid.core.builds.form import SubmissionOrigin
 from squid.core.errors import NotFoundError
 from squid.core.notifications.domain import SubscriptionKind, SubscriptionTarget
 from squid.core.notifications.models import NotificationSubscription
@@ -20,7 +21,6 @@ from squid.core.permissions.domain.catalogue import ACCOUNT_SELF_READ, BUILD_SUB
 from squid.core.permissions.errors import PermissionDeniedError
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.submissions.domain.drafts import DraftStatus
-from squid.core.submissions.domain.forms import SubmissionOrigin
 from squid.core.submissions.models.entities import SubmissionDraft
 from squid.core.submissions.models.reviews import BuildSubmission
 

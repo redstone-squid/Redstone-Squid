@@ -7,13 +7,13 @@ import pytest
 from pytest_mock import MockerFixture
 
 from squid.core.actors import ActingContext, AnonymousActor, UserActor
+from squid.core.builds.form import CheckedInFormManifestRegistry, ChoiceOption, SubmissionOrigin
 from squid.core.errors import NotFoundError
 from squid.core.schematics.domain.doors.detection import detect_cycle
 from squid.core.schematics.infrastructure import wire
-from squid.core.submissions.application.forms import CheckedInFormManifestRegistry, FormOptionSet, SubmissionFormService
+from squid.core.submissions.application.forms import FormOptionSet, SubmissionFormService
 from squid.core.submissions.application.schematic_inference import SchematicSubmissionInference
 from squid.core.submissions.application.schematics import DraftSchematicService
-from squid.core.submissions.domain import ChoiceOption, SubmissionOrigin
 from squid.core.submissions.domain.schematics import DraftSchematic, DraftSchematicState
 from squid.core.submissions.errors import DraftAccessDeniedError
 from tests.unit.schematics.fakes import make_analysis

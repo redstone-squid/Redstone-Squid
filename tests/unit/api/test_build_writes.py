@@ -15,10 +15,10 @@ from squid.core.actors import ActingContext
 from squid.core.builds.application import BuildService
 from squid.core.builds.application.edit_schema import DoorChanges, ExtenderChanges
 from squid.core.builds.domain import BuildStatus
+from squid.core.builds.form import build_edit_manifest
 from squid.core.builds.models import Build, Door
 from squid.core.edits.domain import RevisionConflictError
 from squid.core.errors import AuthorizationError
-from squid.core.submissions.application.forms import build_edit_manifest
 from squid.runtime import ApiServices
 from tests.support.build_edit_runner import BuildEditRecorder
 from tests.support.litestar import make_request

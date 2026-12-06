@@ -20,16 +20,10 @@ from squid.bot.ui import error_node
 from squid.core.actors import ActingContext
 from squid.core.builds.domain import BuildCategory, BuildSpec, DoorOrientationLiteral
 from squid.core.builds.domain.models import BuildCategoryLiteral
+from squid.core.builds.form import FormManifest, SubmissionOrigin
 from squid.core.submissions.application.credit_text import parse_credit_lines
 from squid.core.submissions.application.prefill import prefill_submission
-from squid.core.submissions.domain import (
-    DraftChange,
-    DraftChangeKey,
-    FieldOperation,
-    FieldOperationKind,
-    FormManifest,
-    SubmissionOrigin,
-)
+from squid.core.submissions.domain import DraftChange, DraftChangeKey, FieldOperation, FieldOperationKind
 from squid.core.submissions.domain.identity import discord_uuid7
 from squid_i18n import md_tr, tr
 from squid_ui.ext.discord.target_types import ComponentsV2Target

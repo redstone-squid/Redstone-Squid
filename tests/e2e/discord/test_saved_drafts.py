@@ -12,15 +12,20 @@ from squid.bot.submission.ui.drafts import DraftEditorScreen
 from squid.bot.submission.ui.inference import reopen_inference
 from squid.core.accounts.domain import PrivacyNoticeReceipt
 from squid.core.actors import ActingContext, Actor, UserActor
+from squid.core.builds.form import (
+    CURRENT_SUBMISSION_SCHEMA,
+    CURRENT_SUBMISSION_SCHEMA_REVISION,
+    CheckedInFormManifestRegistry,
+    SubmissionOrigin,
+)
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector, offset_page
 from squid.core.permissions.application import PermissionService, SubjectRecords
 from squid.core.permissions.application.ports import PermissionSubject
 from squid.core.permissions.domain import Effect
 from squid.core.permissions.models import PermissionGrant
-from squid.core.submissions.application import CheckedInFormManifestRegistry, StoredDraft, SubmissionDraftService
-from squid.core.submissions.application.forms import CURRENT_SUBMISSION_SCHEMA, CURRENT_SUBMISSION_SCHEMA_REVISION
+from squid.core.submissions.application import StoredDraft, SubmissionDraftService
 from squid.core.submissions.application.inference_runs import SubmissionInferenceRuns
-from squid.core.submissions.domain import DraftSnapshot, DraftStatus, SubmissionOrigin
+from squid.core.submissions.domain import DraftSnapshot, DraftStatus
 from tests.e2e.discord.environment import command_environment, displayed_text
 from tests.support.accounts import FakeAccountRepository, InMemoryAccountService
 from tests.support.services import bot_services

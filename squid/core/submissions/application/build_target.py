@@ -24,9 +24,9 @@ from squid.core.builds.domain.compatibility import BuildEditions, CompatibilityC
 from squid.core.builds.domain.credits import name_credits, read_credits
 from squid.core.builds.domain.tags import RESTRICTION_FIELD_BY_TYPE
 from squid.core.builds.errors import InvalidBuildError
+from squid.core.builds.form import COMPATIBILITY_ATTESTATION_REVISION
 from squid.core.builds.models import Build
 from squid.core.errors import InvalidStateError, JSONValue, ValidationError
-from squid.core.submissions.application.forms import COMPATIBILITY_ATTESTATION_REVISION
 from squid.core.submissions.domain.finalization import (
     BuildSubmissionRejected,
     DoorSubmissionDetails,

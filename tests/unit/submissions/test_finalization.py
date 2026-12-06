@@ -9,6 +9,7 @@ import pytest
 from whenever import Instant
 
 from squid.core.actors import ActingContext, UserActor, WorkerActor
+from squid.core.builds.form import CheckedInFormManifestRegistry, SubmissionOrigin
 from squid.core.errors import DataIntegrityError, JSONValue
 from squid.core.pagination import Page, PageSelector, offset_page
 from squid.core.permissions.application.ports import PermissionRepository
@@ -16,7 +17,6 @@ from squid.core.sponsors import PublicSponsor
 from squid.core.submissions.application import (
     AppliedDraftChange,
     AppliedDraftUpgrade,
-    CheckedInFormManifestRegistry,
     ClaimedFinalizationJob,
     DraftPreparationSnapshot,
     FinalizationFailureOutcome,
@@ -45,7 +45,6 @@ from squid.core.submissions.domain import (
     SubmissionAttentionIssue,
     SubmissionAttentionReason,
     SubmissionCategory,
-    SubmissionOrigin,
 )
 from squid.core.submissions.domain.build_edit import DraftEditResult
 from squid.core.submissions.errors import DraftAccessDeniedError

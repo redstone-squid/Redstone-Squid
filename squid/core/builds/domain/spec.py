@@ -10,6 +10,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, fields, is_dataclass, replace
 from types import NoneType
 from typing import Annotated, Self
+from urllib.parse import urlsplit
 
 from pydantic import BeforeValidator, Discriminator, PlainSerializer, Tag, TypeAdapter
 
@@ -32,6 +33,17 @@ class MediaLink:
 
     url: str
     media_type: MediaTypeLiteral
+
+    @staticmethod
+    def is_web_url(value: str) -> bool:
+        """Whether `value` is an absolute HTTP(S) URL without whitespace or malformed host syntax."""
+        if any(character.isspace() or ord(character) < 32 for character in value):
+            return False
+        try:
+            parsed = urlsplit(value)
+            return parsed.scheme in {"http", "https"} and bool(parsed.hostname)
+        except ValueError:
+            return False
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

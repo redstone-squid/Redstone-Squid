@@ -20,6 +20,7 @@ from squid.core.accounts.models import Account
 from squid.core.actors import ActingContext, Actor
 from squid.core.builds.application import BuildService
 from squid.core.builds.domain import BuildStatus
+from squid.core.builds.form import FormManifest, build_edit_manifest
 from squid.core.builds.models import Door
 from squid.core.permissions.application import PermissionService
 from squid.core.permissions.application.ports import PermissionUnitOfWork
@@ -27,8 +28,6 @@ from squid.core.permissions.domain import CheckMode, Decision, PermissionCheck, 
 from squid.core.permissions.domain.models import RolePermissionSubject
 from squid.core.settings.application import SettingsService
 from squid.core.submissions.application import FormOptionSet, SubmissionFormService
-from squid.core.submissions.application.forms import build_edit_manifest
-from squid.core.submissions.domain import FormManifest
 from squid_ui.ext.discord.testing import InteractionHarness
 from squid_ui.routing import Endpoint
 from squid_ui.testing import RecordingResponder, press_event

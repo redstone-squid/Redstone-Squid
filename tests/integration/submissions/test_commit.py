@@ -12,6 +12,7 @@ from whenever import Instant
 
 from squid.core.actors import ActingContext, Actor, AnonymousActor, UserActor
 from squid.core.builds.domain import BuildCategory
+from squid.core.builds.form import SubmissionOrigin
 from squid.core.builds.models import Build
 from squid.core.errors import AuthorizationError
 from squid.core.events.models import DomainEvent
@@ -25,13 +26,7 @@ from squid.core.permissions.errors import require_check
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.submissions.application import ClaimedFinalizationJob, StoredDraft
 from squid.core.submissions.application.commit import BuildSubmissionExecutor
-from squid.core.submissions.domain import (
-    DraftSnapshot,
-    FinalizationJobStatus,
-    FinalizedBuild,
-    NormalizedSubmission,
-    SubmissionOrigin,
-)
+from squid.core.submissions.domain import DraftSnapshot, FinalizationJobStatus, FinalizedBuild, NormalizedSubmission
 from squid.core.submissions.infrastructure import finalization_repository as commit_module
 from squid.core.submissions.infrastructure.finalization_repository import (
     PostgresFinalizationJobRepository,
@@ -208,8 +203,9 @@ async def test_staff_permission_is_rechecked_after_build_preparation(
     from sqlalchemy import update
 
     from squid.core.accounts.models import Account
+    from squid.core.builds.form import CheckedInFormManifestRegistry
     from squid.core.permissions.domain import PermissionNode
-    from squid.core.submissions.application import CheckedInFormManifestRegistry, SubmissionDraftService
+    from squid.core.submissions.application import SubmissionDraftService
     from squid.core.submissions.domain import BuildSubmissionRejected, SubmissionAttentionReason
     from squid.core.submissions.models.finalization import SubmissionFinalizationJob
 

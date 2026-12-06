@@ -15,6 +15,7 @@ from whenever import Instant
 from squid.config import SchematicConfig
 from squid.core.actors import ActingContext, UserActor
 from squid.core.artifacts.infrastructure import LocalArtifactStore
+from squid.core.builds.form import CheckedInFormManifestRegistry
 from squid.core.permissions.application import PermissionService
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.schematics.application import IngestedSchematic, IngestRequest
@@ -25,7 +26,7 @@ from squid.core.schematics.errors import InvalidSchematicError
 from squid.core.schematics.infrastructure.durable import SchematicJobRunner
 from squid.core.schematics.infrastructure.worker import SchematicWorkerPool
 from squid.core.schematics.models import BuildSchematic, SchematicRenderQueueItem
-from squid.core.submissions.application import CheckedInFormManifestRegistry, SubmissionDraftService
+from squid.core.submissions.application import SubmissionDraftService
 from squid.core.submissions.application.commit import BuildSubmissionExecutor
 from squid.core.submissions.application.finalization import ClaimedFinalizationJob
 from squid.core.submissions.application.schematics import DraftSchematicService

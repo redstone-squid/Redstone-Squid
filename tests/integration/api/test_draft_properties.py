@@ -19,11 +19,11 @@ from squid.api.v1.submissions import (
 )
 from squid.core.accounts.models import Account
 from squid.core.actors import ActingContext, UserActor
+from squid.core.builds.form import CheckedInFormManifestRegistry
 from squid.core.edits.application import EditExecutor
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.submissions.application.drafts import SubmissionDraftService
 from squid.core.submissions.application.edits import DRAFT_ANSWERS, DraftAnswersEdit
-from squid.core.submissions.application.forms import CheckedInFormManifestRegistry
 from tests.support.litestar import asgi_transport, route_app
 from tests.support.submission_form import Finalization
 

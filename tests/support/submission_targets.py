@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from squid.core.accounts.models import Account
 from squid.core.builds.domain import BuildCategory, BuildStatus
 from squid.core.builds.domain.credits import name_credits
+from squid.core.builds.form import SubmissionOrigin
 from squid.core.builds.models import BUILD_CLASS_BY_CATEGORY, Build, Door, Extender
 from squid.core.sponsors import PublicSponsor
 from squid.core.submissions.domain import (
@@ -16,7 +17,6 @@ from squid.core.submissions.domain import (
     SchematicRightsPolicy,
     SubmissionCategory,
     SubmissionDimensions,
-    SubmissionOrigin,
     SubmissionSchematicVisibility,
     SubmissionTags,
     VerifiedSubmissionArtifacts,

@@ -4,9 +4,9 @@ import pytest
 
 from squid.core.actors import ActingContext, AnonymousActor
 from squid.core.builds.domain.compatibility import BuildEditions
+from squid.core.builds.form import CheckedInFormManifestRegistry, ChoiceOption
 from squid.core.option_revision import content_revision
-from squid.core.submissions.application import CheckedInFormManifestRegistry, FormOptionSet
-from squid.core.submissions.domain import ChoiceOption
+from squid.core.submissions.application import FormOptionSet
 from squid.core.submissions.infrastructure.options import ApprovedSubmissionOptionCatalog
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
 from squid.core.tags.models import TagDefinition

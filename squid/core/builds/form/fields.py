@@ -1,4 +1,4 @@
-"""Shared form definitions for clients that edit submission drafts.
+"""The form engine: fields, sections, visibility, and validation of answers.
 
 A FormManifest combines fields common to all builds with fields for a category,
 such as doors. Clients use it to render their own controls; the server uses the
@@ -10,7 +10,7 @@ import re
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from enum import StrEnum
-from typing import TYPE_CHECKING, Self
+from typing import Self
 
 from squid.core.builds.domain.credits import read_credits
 from squid.core.builds.domain.showcase import read_showcase_tags
@@ -39,10 +39,6 @@ from squid.core.validation import (
 )
 from squid.core.versions.domain import Edition
 from squid_i18n import md_tr
-
-if TYPE_CHECKING:
-    from squid.core.submissions.domain.finalization import SubmissionAttentionReason
-
 
 _STABLE_ID = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
 _OPTION_VALUE_TYPES = frozenset({None, "text", "numeric", "boolean"})
@@ -230,7 +226,7 @@ class FieldRule:
     """
 
     id: str
-    reason: SubmissionAttentionReason
+    reason: FieldErrorCode
     accepts: Callable[[JSONValue, Mapping[str, JSONValue]], bool]
     depends_on: tuple[str, ...] = ()
 

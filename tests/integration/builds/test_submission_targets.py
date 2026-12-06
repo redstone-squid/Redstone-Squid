@@ -25,6 +25,7 @@ from squid.core.builds.domain import BuildCategory, BuildListFilters, BuildStatu
 from squid.core.builds.domain.compatibility import CompatibilityChoice, PendingVersionResults
 from squid.core.builds.domain.credits import Credit, CreditKind, CreditRole
 from squid.core.builds.errors import InvalidBuildError
+from squid.core.builds.form import SubmissionOrigin
 from squid.core.builds.infrastructure.repository import BuildRepository
 from squid.core.builds.models import Build, BuildLink, Door, Extender
 from squid.core.errors import DataIntegrityError
@@ -69,7 +70,6 @@ from squid.core.submissions.domain import (
     SubmissionAttentionReason,
     SubmissionCategory,
     SubmissionDimensions,
-    SubmissionOrigin,
     SubmissionTags,
 )
 from squid.core.submissions.domain.events import DraftEditorAdded

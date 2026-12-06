@@ -8,10 +8,10 @@ from uuid import UUID
 from squid.core.builds.domain import RESTRICTION_FIELDS, RestrictionField, ShowcaseTag
 from squid.core.builds.domain.credits import Credit, creator_names
 from squid.core.builds.domain.expansion import DoorParameterization
+from squid.core.builds.form import SubmissionOrigin
 from squid.core.errors import ValidationError
 from squid.core.i18n import tr
 from squid.core.sponsors import PublicSponsor
-from squid.core.submissions.domain.forms import SubmissionOrigin
 from squid.core.submissions.domain.links import SubmissionLink
 from squid_i18n import md_tr
 

@@ -14,13 +14,14 @@ from squid.core.actors import ActingContext
 from squid.core.artifacts.infrastructure import LocalArtifactStore
 from squid.core.builds.application.queries import PublicBuildSummary
 from squid.core.builds.domain import MediaTypeLiteral
+from squid.core.builds.form import SubmissionOrigin
 from squid.core.builds.models import OtherBuild
 from squid.core.media.application.build_media import PublishedBuildMedia
 from squid.core.media.domain import MediaKind
 from squid.core.media.domain.jobs import MediaArtifactRole
 from squid.core.media.models import MediaArtifactObjectRecord, MediaArtifactRecord, MediaUploadRecord
 from squid.core.persistence.unit_of_work import SqlAlchemyUnitOfWork
-from squid.core.submissions.domain import DraftStatus, SubmissionOrigin
+from squid.core.submissions.domain import DraftStatus
 from squid.core.submissions.domain.finalization import FinalizationJobStatus
 from squid.core.submissions.models.entities import SubmissionDraft
 from squid.core.submissions.models.finalization import (

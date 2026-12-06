@@ -18,6 +18,7 @@ from whenever import Instant
 
 from squid.core.accounts.models import Account
 from squid.core.builds.domain.credits import name_credits
+from squid.core.builds.form import SubmissionOrigin
 from squid.core.errors import DataIntegrityError
 from squid.core.media.domain import MediaKind
 from squid.core.media.domain.jobs import MediaJobStatus
@@ -43,7 +44,6 @@ from squid.core.submissions.domain import (
     SubmissionAttentionReason,
     SubmissionCategory,
     SubmissionDimensions,
-    SubmissionOrigin,
     SubmissionSchematicVisibility,
     SubmissionTags,
     VerifiedSubmissionArtifacts,

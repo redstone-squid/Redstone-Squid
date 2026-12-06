@@ -4,18 +4,13 @@ from uuid import uuid4
 
 from squid.core.actors import ActingContext, Actor
 from squid.core.builds.domain import BuildCategory
+from squid.core.builds.form import SubmissionOrigin
 from squid.core.errors import ValidationError
 from squid.core.submissions.application.drafts import StoredDraft, SubmissionDraftService
 from squid.core.submissions.application.forms import SubmissionFormService
 from squid.core.submissions.application.inference_runs import InferenceCandidate
 from squid.core.submissions.application.prefill import prefill_submission
-from squid.core.submissions.domain import (
-    DraftChange,
-    DraftChangeKey,
-    FieldOperation,
-    FieldOperationKind,
-    SubmissionOrigin,
-)
+from squid.core.submissions.domain import DraftChange, DraftChangeKey, FieldOperation, FieldOperationKind
 
 
 async def materialize_candidate(

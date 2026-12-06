@@ -11,6 +11,7 @@ from whenever import Instant
 from squid.core.actors import ActingContext, Actor, application_operation
 from squid.core.builds.domain.credits import name_credits
 from squid.core.builds.domain.expansion import DoorParameterization
+from squid.core.builds.form import IMPORT_PROVENANCE_REVISION, FormManifest, FormProgress, SubmissionOrigin
 from squid.core.errors import InvalidStateError, JSONValue, ValidationError
 from squid.core.i18n import tr
 from squid.core.messages.domain import MessageSnapshot
@@ -19,15 +20,8 @@ from squid.core.permissions.application.ports import PermissionUnitOfWork
 from squid.core.permissions.domain import PermissionNode
 from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_EDIT
 from squid.core.permissions.errors import PermissionDeniedError
-from squid.core.submissions.application.forms import IMPORT_PROVENANCE_REVISION, FormManifestRegistry
-from squid.core.submissions.domain import (
-    DraftChange,
-    DraftSnapshot,
-    DraftStatus,
-    FormManifest,
-    FormProgress,
-    SubmissionOrigin,
-)
+from squid.core.submissions.application.forms import FormManifestRegistry
+from squid.core.submissions.domain import DraftChange, DraftSnapshot, DraftStatus
 from squid.core.submissions.domain.build_edit import DraftEditSource
 from squid.core.submissions.domain.events import DraftEditorAdded
 from squid.core.submissions.domain.finalization import SubmissionAttentionIssue

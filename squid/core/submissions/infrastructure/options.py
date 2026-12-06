@@ -4,9 +4,9 @@ from collections.abc import Sequence
 from typing import Protocol, override
 
 from squid.core.actors import ActingContext, application_operation
+from squid.core.builds.form import ChoiceOption
 from squid.core.option_revision import content_revision
 from squid.core.submissions.application import FormOptionCatalog, FormOptionSet
-from squid.core.submissions.domain import ChoiceOption
 from squid.core.tags.domain import TagSemanticKind, TagValueType
 from squid.core.tags.models import TagDefinition
 from squid.core.versions.domain import VersionEntry

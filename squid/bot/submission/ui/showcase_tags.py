@@ -13,8 +13,8 @@ import squid_ui as sl
 import squid_ui.ext.discord as sd
 from squid.bot.ui import tr
 from squid.core.builds.domain import ShowcaseTag, read_showcase_tags
+from squid.core.builds.form import ChoiceOption, FormField
 from squid.core.errors import JSONValue, ValidationError
-from squid.core.submissions.domain import ChoiceOption, FormField
 from squid.core.tags.domain import TagValueType
 from squid.core.tags.domain.values import assignment_value, coerce_assignment_value
 from squid_i18n import Text, md_tr

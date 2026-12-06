@@ -69,6 +69,7 @@ from squid.api.v1.schemas.submissions import (
 )
 from squid.core.actors import ActingContext
 from squid.core.builds.domain.compatibility import BuildEditions
+from squid.core.builds.form import FormManifest, FormProgress, SubmissionOrigin
 from squid.core.edits.application import EditRunner
 from squid.core.edits.domain import Revision
 from squid.core.errors import AuthenticationError, AuthorizationError, NotFoundError
@@ -92,7 +93,6 @@ from squid.core.submissions.application.reviews import (
     SubmissionStatus,
     SubmissionSummary,
 )
-from squid.core.submissions.domain import FormManifest, FormProgress, SubmissionOrigin
 from squid.core.submissions.domain.build_edit import DraftEditResult
 
 

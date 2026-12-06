@@ -4,23 +4,19 @@ from uuid import uuid4
 
 import pytest
 
-from squid.core.errors import ValidationError
-from squid.core.submissions.application import build_submission_manifest
-from squid.core.submissions.domain import (
+from squid.core.builds.form import (
     CategoryForm,
     ControlKind,
-    DraftChange,
-    DraftChangeKey,
-    DraftSnapshot,
     FieldConstraints,
-    FieldOperation,
-    FieldOperationKind,
     FormField,
     FormManifest,
     FormSection,
     SubmissionOrigin,
     ValueKind,
+    build_submission_manifest,
 )
+from squid.core.errors import ValidationError
+from squid.core.submissions.domain import DraftChange, DraftChangeKey, DraftSnapshot, FieldOperation, FieldOperationKind
 from squid.core.submissions.domain.drafts import MAX_DRAFT_OPERATION_VALUE_BYTES, MAX_DRAFT_OPERATIONS
 
 

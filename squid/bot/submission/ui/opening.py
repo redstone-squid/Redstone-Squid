@@ -10,9 +10,9 @@ from squid.bot.ui import error_node, tr
 from squid.core.actors import ActingContext, Actor
 from squid.core.builds.application import BuildService
 from squid.core.builds.domain import EditAccess
+from squid.core.builds.form import ChoiceOption
 from squid.core.builds.models import Build
 from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_EDIT
-from squid.core.submissions.domain import ChoiceOption
 
 if TYPE_CHECKING:
     from squid.bot.app import RedstoneSquid

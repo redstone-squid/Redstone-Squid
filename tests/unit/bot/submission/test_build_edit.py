@@ -23,9 +23,8 @@ from squid.core.builds.application import BuildService
 from squid.core.builds.domain import BuildStatus, UnresolvedTags
 from squid.core.builds.domain.credits import name_credits, read_credits
 from squid.core.builds.domain.expandable_size import ExpandableSize
+from squid.core.builds.form import ChoiceOption, FormManifest, VisibilityOperator, VisibilityRule
 from squid.core.builds.models import Build, Door, Extender, OtherBuild
-from squid.core.submissions.domain import ChoiceOption, FormManifest
-from squid.core.submissions.domain.forms import VisibilityOperator, VisibilityRule
 from squid.core.suggestions.application import SuggestionRegistry, SuggestionService, SuggestionSource
 from squid.core.suggestions.infrastructure.providers import StaticProvider
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
