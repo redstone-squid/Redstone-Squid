@@ -736,8 +736,8 @@ class SearchProjectionWorker:
                 attempts = item.attempts
                 resource_kind = item.resource_kind
                 source_key = item.source_key
-                with worker_execution("search-projections", token):
-                    await bind_work_attribution(self._session)
+                with worker_execution("search-projections", token) as execution:
+                    await bind_work_attribution(self._session, execution)
                     try:
                         async with self._session.begin_nested():
                             if item.action == "delete":
@@ -763,7 +763,7 @@ class SearchProjectionWorker:
                             )
                         failed += 1
             if succeeded or failed:
-                await bind_work_attribution(self._session, reset=True)
+                await bind_work_attribution(self._session, None, reset=True)
             return succeeded, failed
 
 

@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm.exc import StaleDataError
 
 from squid.core.accounts.infrastructure.repository import AccountRepository
-from squid.core.actors import impersonation_use
+from squid.core.actors import ActingContext
 from squid.core.auth.infrastructure.repository import PostgresApiKeyRepository
 from squid.core.auth.infrastructure.sessions import PostgresImpersonationRepository, PostgresWebSessionRepository
 from squid.core.auth.infrastructure.viewer import PostgresViewerRepository
@@ -82,12 +82,13 @@ class SqlAlchemyUnitOfWork(SessionUnitOfWork):
     def __init__(
         self,
         sessions: async_sessionmaker[AsyncSession],
+        context: ActingContext | None = None,
         *,
         media_base_url: str | None = None,
         verification_code_pepper: str | None = None,
         idempotency_cipher: IdempotencyResponseCipher | None = None,
     ) -> None:
-        super().__init__(sessions)
+        super().__init__(sessions, context)
         self._media_base_url = media_base_url
         self._verification_code_pepper = verification_code_pepper
         self._idempotency_cipher = idempotency_cipher
@@ -103,8 +104,8 @@ class SqlAlchemyUnitOfWork(SessionUnitOfWork):
             raise ConcurrentEditError from error
 
     async def _before_commit(self) -> None:
-        if use_id := impersonation_use.get():
-            await self.impersonation.count_commit(use_id)
+        if self._impersonation_use is not None:
+            await self.impersonation.count_commit(self._impersonation_use)
 
     @cached_property
     def viewer(self) -> PostgresViewerRepository:
@@ -116,7 +117,7 @@ class SqlAlchemyUnitOfWork(SessionUnitOfWork):
 
     @cached_property
     def edits(self) -> PostgresEditRepository:
-        return PostgresEditRepository(self._active_session)
+        return PostgresEditRepository(self._active_session, self._impersonation_use)
 
     @cached_property
     def settings(self) -> PostgresSettingsRepository:

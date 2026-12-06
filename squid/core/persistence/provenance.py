@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
 from whenever import Instant
 
-from squid.core.actors import current_acting_context
+from squid.core.actors import ActingContext
 from squid.core.persistence.base import Base
 from squid.core.persistence.types import InstantUTC
 from squid.core.worker_context import current_claim_reference
@@ -43,9 +43,8 @@ class WorkActivity(Base, kw_only=True):
     impersonation_use_id: Mapped[UUID | None]
 
 
-async def bind_work_attribution(session: AsyncSession, *, reset: bool = False) -> None:
+async def bind_work_attribution(session: AsyncSession, context: ActingContext | None, *, reset: bool = False) -> None:
     """Make the invocation visible to enqueue triggers until this transaction ends."""
-    context = current_acting_context.get()
     if context is None:
         if reset:
             await session.execute(text("SET LOCAL squid.work_attribution = ''"))

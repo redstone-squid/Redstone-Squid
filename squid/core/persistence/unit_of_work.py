@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from functools import partial
 from types import TracebackType
 from typing import Literal, Self
+from uuid import UUID
 
 import anyio
 from anyio import CancelScope
@@ -14,6 +15,7 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from squid.core.actors import ActingContext, current_acting_context, impersonation_use
 from squid.core.errors import DatabaseUnavailableError, InvalidStateError, ServiceUnavailableError
 from squid.core.persistence.provenance import bind_work_attribution
 from squid.core.unit_of_work import UnitOfWork, UnitOfWorkFactory
@@ -31,8 +33,10 @@ class SessionUnitOfWork:
     unit of work is active; committing ends that access even if the commit fails.
     """
 
-    def __init__(self, sessions: async_sessionmaker[AsyncSession]) -> None:
+    def __init__(self, sessions: async_sessionmaker[AsyncSession], context: ActingContext | None = None) -> None:
         self._sessions = sessions
+        self._context = context
+        self._impersonation_use: UUID | None = None
         self._session: AsyncSession | None = None
         self._state: Literal["new", "active", "finished"] = "new"
 
@@ -59,8 +63,15 @@ class SessionUnitOfWork:
         except BaseException:
             await self._close()
             raise
+        if self._context is None:
+            # Unmigrated services rely on the context their decorator bound; see
+            # docs/plans/invocation-scoped-services.md.
+            self._context = current_acting_context.get()
+            self._impersonation_use = impersonation_use.get()
+        else:
+            self._impersonation_use = self._context.effective.audit_reference
         try:
-            await bind_work_attribution(self._session)
+            await bind_work_attribution(self._session, self._context)
         except BaseException:
             await self._close()
             raise

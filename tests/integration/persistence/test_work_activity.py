@@ -94,25 +94,24 @@ async def test_retried_coalesced_work_retains_both_requests_and_claims(
     second = ActingContext.direct(UserActor(account_id=2))
     enqueue = text("SELECT upsert_discord_sync_request('build', :key, 'refresh')")
     for request in (first, second):
-        with request.scope():
-            async with migrated_session_factory.begin() as session:
-                await bind_work_attribution(session)
-                await session.execute(enqueue, {"key": "42"})
+        async with migrated_session_factory.begin() as session:
+            await bind_work_attribution(session, request)
+            await session.execute(enqueue, {"key": "42"})
 
     for attempt in range(2):
         token = uuid4()
-        with worker_execution("discord.reconciliation"):
+        with worker_execution("discord.reconciliation") as execution:
             async with migrated_session_factory.begin() as session:
-                await bind_work_attribution(session)
+                await bind_work_attribution(session, execution)
                 await session.execute(
                     text(
                         "UPDATE discord_sync_queue SET claim_token = :token, claimed_at = now() WHERE source_key = '42'"
                     ),
                     {"token": token},
                 )
-        with worker_execution("discord.reconciliation", token):
+        with worker_execution("discord.reconciliation", token) as execution:
             async with migrated_session_factory.begin() as session:
-                await bind_work_attribution(session)
+                await bind_work_attribution(session, execution)
                 if attempt == 0:
                     await session.execute(
                         text(
