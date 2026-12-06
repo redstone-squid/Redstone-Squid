@@ -1,10 +1,9 @@
 # Migrate Discord bot layouts to Squid UI
 
-Give bot screens shared ways to express a row with an adjacent control or image,
-a divider between groups, and a compact sequence of paged entries. Use existing
-shared nodes for card frames, text, media, and controls wherever they preserve
-the screen's reading order and behavior. The Discord adapter owns the component
-tree and its limits.
+Use shared nodes for the bot's card frames, text, media, and controls. Teach
+composition to retain a cluster's side-by-side layout intent and add shared
+support for dividers and compact paged entries. The Discord adapter owns the
+component tree and its limits.
 
 ## 1. Use the existing nodes
 
@@ -37,38 +36,38 @@ the merge with selections outside the visible chunk and allow an empty
 submission wherever the native menu did. Keep the existing option caps so the
 shared single-choice pager introduces no extra controls.
 
-## 3. Add text with an adjacent control or image
+## 3. Preserve a cluster's layout intent
 
-The proposed factory takes the text body and one accessory.
+`sl.cluster()` already describes related children that can sit side by side or
+wrap. Use it with ordinary text, actions, and figures. Use `.unbreakable()`
+where the children must stay on the same page.
 
 ```python
-sl.text_with_accessory(
+sl.cluster(
     sl.paragraph(summary).truncate(),
-    accessory=sl.action("Edit", edit, key="edit"),
-    key="summary",
-)
+    sl.action_row(sl.action("Edit", edit, key="edit")),
+).unbreakable()
 
-sl.text_with_accessory(
+sl.cluster(
     sl.paragraph(quoted_message).truncate(),
-    accessory=sl.media_item(avatar_url),
-)
+    sl.figure(avatar_url),
+).unbreakable()
 ```
 
-Give the node an ordered text body and one accessory. Accept headings,
-paragraphs, and notes, including their text adaptations. Reuse an existing
-action, routed action, link, or media item for the accessory. Register body and
-accessory as semantic children so the planner can track keys, text shortening,
-asset usage, and published bindings. Keep the group together during pagination.
-Shortening the body must leave visible text and the associated control or
-image together.
+Preserve the cluster as a distinct shared realization. Today it uses the
+same flow realization as a stack. Keep child order, adaptations, and
+occurrences so target planners can fit the cluster and track published
+bindings with the same keys as in ordinary flow.
 
-Have the V2 adapter realize the group as a section with one to three text
-displays and one button or thumbnail. Reuse the native section's validation
-and component accounting, including the absence of an action row around the
-button. Keep the existing heading thumbnail on `sl.section` for card headings.
-On targets without adjacent placement, keep the same reading order by placing
-the action or image immediately after the text using the target's normal
-control or media presentation.
+In V2, prefer a section when a cluster fits as one to three text displays
+followed by a single-button action row or a captionless figure. Decide during
+composition so the planner can account for the actual section, button or
+thumbnail, text, and attachments. Reuse section validation and keep the
+existing callback or route binding when the button moves out of its row.
+If the text shortens to empty, or the children need a presentation the
+section cannot represent, use ordinary flow and preserve the children in
+order. Targets without adjacent placement can use that same flow. The
+heading thumbnail on `sl.section` continues to serve card headings.
 
 Migrate the message preview, catalogue search summary, and submission editor
 rows first. Then migrate the direct sections in notifications, inference,
@@ -107,10 +106,11 @@ the other callers in reviewable groups.
   control count, a localized select with defaults, a starboard post with a
   reply and ten attachments, review vote state under display pressure, and
   multi-page claims and diagnostics.
-- Check component and display-text budgets for an adjacent action at the root
-  and inside a card. Check a shortened quote with an avatar and an action that
-  remains bound only on its visible page. Verify the stacked presentation on
-  a target without adjacent placement.
+- Check component and display-text budgets for a cluster at the root and
+  inside a card. Check a shortened quote with an avatar and an action that
+  remains bound only on its visible page. Verify a multi-control cluster stays
+  in order and a stack with the same children keeps its vertical layout.
+  Verify the fallback on a target without adjacent placement.
 - Exercise repeated menu picks, clearing a chunked selection, and a routed
   action from a published message after the migration.
 - Repeat the factory audit across `squid/bot`, including direct primitive
