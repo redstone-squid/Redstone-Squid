@@ -12,8 +12,8 @@
    * A search form that submits `name` (default `q`) to `action` with GET, so results have a
    * URL and it works without JavaScript. `hidden` keeps other query parameters, such as the
    * scope and view, across a new search. `suggestions` turns the field into an
-   * `Autocomplete`. `compact` hides the field label visually and uses an icon-only submit button.
-   * For a plain input, the button sits inside the field border.
+   * `Autocomplete`. `compact` hides the field label visually and uses an icon-only submit
+   * button; for a plain input the field is small and the button sits inside its border.
    * Once hydrated, a button named `clearLabel` empties the field without submitting the form.
    * `error`, such as the server rejecting the query's syntax, shows under the whole form so the
    * submit button stays level with the field; only the plain field is marked invalid by it.
@@ -60,7 +60,7 @@
   <button
     type="submit"
     aria-label={submitLabel}
-    class="grid w-control shrink-0 cursor-pointer place-items-center rounded-sm text-fg-muted hover:bg-surface-muted hover:text-fg focus-visible:-outline-offset-3"
+    class="grid w-control-sm shrink-0 cursor-pointer place-items-center rounded-sm text-fg-muted hover:bg-surface-muted hover:text-fg focus-visible:-outline-offset-3"
   >
     <Search class="size-4" aria-hidden="true" />
   </button>
@@ -94,6 +94,7 @@
         autocapitalize="none"
         autocorrect="off"
         spellcheck={false}
+        size={compact ? "sm" : "md"}
         trailing={compact ? submitIcon : undefined}
         icon={compact ? undefined : Search}
         clearable

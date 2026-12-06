@@ -15,9 +15,10 @@
    *
    * `prefix` and `suffix` are text beside the value, such as a unit; the suffix also
    * describes the input. `counter` shows the length against `maxlength`. `clearable` adds a
-   * button named `clearLabel` that empties the field and fires `input`.
+   * button named `clearLabel` that empties the field and fires `input`. `size="sm"` matches a
+   * small `Button`, for fields in a toolbar or the header.
    */
-  type Props = Omit<HTMLInputAttributes, "prefix" | "width"> &
+  type Props = Omit<HTMLInputAttributes, "prefix" | "width" | "size"> &
     FieldMessages & {
       icon?: LucideIcon;
       trailing?: Snippet;
@@ -27,6 +28,7 @@
       clearable?: boolean;
       clearLabel?: string;
       input?: HTMLInputElement;
+      size?: "md" | "sm";
     };
   let {
     label,
@@ -49,6 +51,7 @@
     clearLabel,
     value = $bindable(""),
     input = $bindable(),
+    size = "md",
     maxlength,
     disabled,
     readonly,
@@ -91,7 +94,7 @@
 >
   {#snippet children(attributes)}
     <div
-      class={boxClass}
+      class={cn(boxClass, size === "sm" && "min-h-control-sm")}
       data-disabled={disabled === true ? "" : undefined}
       data-readonly={readonly === true ? "" : undefined}
     >
@@ -109,14 +112,17 @@
         {readonly}
         bind:value
         bind:this={input}
-        class={cn(boxInputClass, "px-3 py-2")}
+        class={cn(boxInputClass, "px-3", size === "sm" ? "py-1.5" : "py-2")}
       />
       {#if suffix !== undefined}<span id={suffixId} class={cn(adornmentClass, "pe-3")}
           >{suffix}</span
         >{/if}
       {#if clearable && hydrated && text !== "" && disabled !== true && readonly !== true}<button
           type="button"
-          class="grid w-control shrink-0 cursor-pointer place-items-center text-fg-muted hover:text-fg focus-visible:-outline-offset-3"
+          class={cn(
+            "grid shrink-0 cursor-pointer place-items-center text-fg-muted hover:text-fg focus-visible:-outline-offset-3",
+            size === "sm" ? "w-control-sm" : "w-control",
+          )}
           aria-label={clearLabel}
           onclick={clear}><X class="size-4" aria-hidden="true" /></button
         >{/if}
