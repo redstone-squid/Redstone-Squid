@@ -104,7 +104,7 @@ class FakeDraftRepository:
         change: DraftChange,
         *,
         updated_at: Instant,
-        expires_at: Instant,
+        expires_at: Instant | None,
         actor_account_id: int | None = None,
     ) -> AppliedDraftChange:
         del draft_id, account_id, change, updated_at, expires_at
@@ -119,7 +119,7 @@ class FakeDraftRepository:
         target_schema_revision: int,
         answers: Mapping[str, JSONValue],
         updated_at: Instant,
-        expires_at: Instant,
+        expires_at: Instant | None,
     ) -> AppliedDraftUpgrade:
         del draft_id, account_id, expected_revision, target_schema_revision, answers, updated_at, expires_at
         raise NotImplementedError
@@ -195,11 +195,11 @@ class FakeFinalizationJobs:
         payload: NormalizedSubmission,
         *,
         now: Instant,
-        expires_at: Instant,
+        expires_at: Instant | None,
         actor_account_id: int | None = None,
     ) -> FinalizationJobSnapshot:
         assert draft.snapshot.id == DRAFT_ID
-        assert expires_at > now
+        assert (expires_at is None) if draft.ingested else (expires_at is not None and expires_at > now)
         self.enqueued = payload
         self.enqueued_expiry = expires_at
         self.snapshot = _snapshot(FinalizationJobStatus.PENDING)
@@ -211,12 +211,12 @@ class FakeFinalizationJobs:
         issues: Sequence[SubmissionAttentionIssue],
         *,
         now: Instant,
-        expires_at: Instant,
+        expires_at: Instant | None,
         actor_account_id: int | None = None,
         waiting_for_artifacts: bool = False,
     ) -> DraftPreparationSnapshot:
         assert draft.snapshot.id == DRAFT_ID
-        assert expires_at > now
+        assert (expires_at is None) if draft.ingested else (expires_at is not None and expires_at > now)
         self.attention = tuple(issues)
         return DraftPreparationSnapshot(DRAFT_ID, draft.snapshot.revision, self.attention, waiting_for_artifacts)
 

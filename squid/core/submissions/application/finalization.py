@@ -173,7 +173,7 @@ class FinalizationJobRepository(Protocol):
         payload: NormalizedSubmission,
         *,
         now: Instant,
-        expires_at: Instant,
+        expires_at: Instant | None,
         actor_account_id: int,
     ) -> FinalizationJobSnapshot: ...
 
@@ -183,7 +183,7 @@ class FinalizationJobRepository(Protocol):
         issues: Sequence[SubmissionAttentionIssue],
         *,
         now: Instant,
-        expires_at: Instant,
+        expires_at: Instant | None,
         waiting_for_artifacts: bool = False,
         actor_account_id: int | None,
     ) -> SubmissionRequestResult: ...
@@ -300,11 +300,7 @@ class SubmissionFinalizationService:
             return existing
 
         touched_at = now
-        expires_at = (
-            touched_at.add(days=self._retention_days, days_assumed_24h_ok=True)
-            if refresh_retention
-            else current.expires_at
-        )
+        expires_at = current.expiry_after(touched_at, self._retention_days) if refresh_retention else current.expires_at
         try:
             async with self._uow_factory() as uow:
                 latest = await self._drafts.get_accessible_in(uow, draft_id, actor, owner_only=True)

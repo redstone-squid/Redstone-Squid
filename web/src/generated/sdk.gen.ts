@@ -3379,7 +3379,7 @@ export const submissionFormOptionsGet = <ThrowOnError extends boolean = false>(o
 /**
  * DeleteDraft
  *
- * Immediately delete one caller-owned draft.
+ * Immediately delete a draft the caller owns, or an ingested draft staff discard.
  */
 export const submissionDraftDelete = <ThrowOnError extends boolean = false>(options: Options<SubmissionDraftDeleteData, ThrowOnError>): RequestResult<SubmissionDraftDeleteResponses, SubmissionDraftDeleteErrors, ThrowOnError> => (options.client ?? client).delete<SubmissionDraftDeleteResponses, SubmissionDraftDeleteErrors, ThrowOnError>({
     security: [

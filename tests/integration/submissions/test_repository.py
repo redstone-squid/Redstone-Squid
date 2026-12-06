@@ -549,6 +549,30 @@ async def test_stable_draft_identity_rejects_changed_inference_origin(
         )
 
 
+async def test_ingested_drafts_without_expiry_stay_in_the_correction_inbox(
+    account_id: int,
+    async_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    repository = partial(SqlAlchemyUnitOfWork, async_session_factory)
+    stored = _stored(account_id, origin=SubmissionOrigin.DISCORD)
+    ingested = replace(
+        stored,
+        snapshot=replace(stored.snapshot, status=DraftStatus.NEEDS_ATTENTION),
+        expires_at=None,
+        inferred=True,
+        inference_run_id=UUID(int=807),
+    )
+    await transact(repository, lambda uow: uow.submission_drafts.create(ingested), commit=True)
+    later = NOW.add(days=400, days_assumed_24h_ok=True)
+
+    assert await transact(repository, lambda uow: uow.submission_drafts.expire_due(now=later), commit=True) == 0
+    inbox = await transact(
+        repository, lambda uow: uow.submission_drafts.list_attention(selector=FIRST_PAGE, page_size=10, now=later)
+    )
+    assert [draft.snapshot.id for draft in inbox.items] == [DRAFT_ID]
+    assert inbox.items[0].expires_at is None
+
+
 async def test_inferred_capacity_is_global_and_expiry_releases_it(
     account_id: int,
     async_session_factory: async_sessionmaker[AsyncSession],
@@ -562,18 +586,19 @@ async def test_inferred_capacity_is_global_and_expiry_releases_it(
         await session.flush()
         other_id = other.id
     now = Instant.now()
+    expires_at = now.add(days=7, days_assumed_24h_ok=True)
     first = replace(
         _stored(account_id, origin=SubmissionOrigin.DISCORD),
         inferred=True,
         created_at=now,
         updated_at=now,
-        expires_at=now.add(days=7, days_assumed_24h_ok=True),
+        expires_at=expires_at,
     )
     await transact(repository, lambda uow: uow.submission_drafts.create(first, capacity=1), commit=True)
     second = replace(first, snapshot=replace(first.snapshot, id=UUID(int=803), owner_account_id=other_id))
     with pytest.raises(DraftCapacityExceededError):
         await transact(repository, lambda uow: uow.submission_drafts.create(second, capacity=1), commit=True)
-    await transact(repository, lambda uow: uow.submission_drafts.expire_due(now=first.expires_at), commit=True)
+    await transact(repository, lambda uow: uow.submission_drafts.expire_due(now=expires_at), commit=True)
     assert (
         await transact(repository, lambda uow: uow.submission_drafts.create(second, capacity=1), commit=True)
     ).snapshot.owner_account_id == other_id

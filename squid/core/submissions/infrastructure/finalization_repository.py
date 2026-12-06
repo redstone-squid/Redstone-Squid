@@ -102,7 +102,7 @@ class PostgresFinalizationJobRepository(FinalizationJobRepository):
         payload: NormalizedSubmission,
         *,
         now: Instant,
-        expires_at: Instant,
+        expires_at: Instant | None,
         actor_account_id: int,
     ) -> FinalizationJobSnapshot:
         """Append a pending attempt and transition its draft in one transaction."""
@@ -180,7 +180,7 @@ class PostgresFinalizationJobRepository(FinalizationJobRepository):
         issues: Sequence[SubmissionAttentionIssue],
         *,
         now: Instant,
-        expires_at: Instant,
+        expires_at: Instant | None,
         waiting_for_artifacts: bool = False,
         actor_account_id: int | None,
     ) -> SubmissionRequestResult:
@@ -228,7 +228,7 @@ class PostgresFinalizationJobRepository(FinalizationJobRepository):
                 select(SubmissionDraft)
                 .where(
                     SubmissionDraft.preparation_retry_at <= now,
-                    SubmissionDraft.expires_at > now,
+                    SubmissionDraft.unexpired(now),
                     SubmissionDraft.status == DraftStatus.NEEDS_ATTENTION,
                 )
                 .order_by(SubmissionDraft.preparation_retry_at, SubmissionDraft.id)
@@ -343,7 +343,8 @@ class PostgresFinalizationJobRepository(FinalizationJobRepository):
         draft.preparation_retry_at = None
         draft.status = DraftStatus.NEEDS_ATTENTION
         draft.updated_at = now
-        draft.expires_at = expires_at
+        if draft.expires_at is not None:  # Ingested drafts have no expiry to renew.
+            draft.expires_at = expires_at
         return True
 
     @override
@@ -381,7 +382,8 @@ class PostgresFinalizationJobRepository(FinalizationJobRepository):
             draft.preparation_retry_at = None
             draft.status = DraftStatus.NEEDS_ATTENTION
             draft.updated_at = now
-            draft.expires_at = expires_at
+            if draft.expires_at is not None:
+                draft.expires_at = expires_at
         else:
             model.status = FinalizationJobStatus.PENDING
             model.available_at = retry_at

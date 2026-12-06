@@ -31801,7 +31801,7 @@
           "submissions"
         ],
         "summary": "DeleteDraft",
-        "description": "Immediately delete one caller-owned draft.",
+        "description": "Immediately delete a draft the caller owns, or an ingested draft staff discard.",
         "operationId": "submission_draft_delete",
         "parameters": [
           {
@@ -46501,8 +46501,15 @@
             "format": "date-time"
           },
           "expires_at": {
-            "type": "string",
-            "format": "date-time"
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -58321,8 +58328,15 @@
             "format": "date-time"
           },
           "expires_at": {
-            "type": "string",
-            "format": "date-time"
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "source_installation_id": {
             "oneOf": [

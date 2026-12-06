@@ -72,7 +72,7 @@ def _needing_attention[S: Select[Any]](statement: S, now: Instant) -> S:
     return statement.where(
         SubmissionDraft.status == DraftStatus.NEEDS_ATTENTION,
         SubmissionDraft.preparation_retry_at.is_(None),
-        SubmissionDraft.expires_at > now,
+        SubmissionDraft.unexpired(now),
     )
 
 
@@ -121,7 +121,7 @@ class PostgresDraftRepository(DraftRepository):
                             ),
                         ),
                         SubmissionDraft.status.in_(_ACTIVE_STATUSES),
-                        SubmissionDraft.expires_at > now,
+                        SubmissionDraft.unexpired(now),
                     )
                     .order_by(SubmissionDraft.updated_at.desc(), SubmissionDraft.id)
                     .limit(limit)
@@ -177,7 +177,7 @@ class PostgresDraftRepository(DraftRepository):
             .select_from(SubmissionDraft)
             .where(
                 SubmissionDraft.status.in_(_ACTIVE_STATUSES),
-                SubmissionDraft.expires_at > func.now(),
+                SubmissionDraft.unexpired(func.now()),
                 SubmissionDraft.inferred.is_(draft.inferred),
             )
         )
@@ -267,7 +267,7 @@ class PostgresDraftRepository(DraftRepository):
         change: DraftChange,
         *,
         updated_at: Instant,
-        expires_at: Instant,
+        expires_at: Instant | None,
         actor_account_id: int | None = None,
     ) -> AppliedDraftChange:
         session = self._session()
@@ -320,7 +320,7 @@ class PostgresDraftRepository(DraftRepository):
         target_schema_revision: int,
         answers: Mapping[str, JSONValue],
         updated_at: Instant,
-        expires_at: Instant,
+        expires_at: Instant | None,
     ) -> AppliedDraftUpgrade:
         session = self._session()
         model = await self._locked(session, draft_id)
@@ -409,7 +409,12 @@ class PostgresDraftRepository(DraftRepository):
             model = await session.scalar(
                 select(SubmissionDraft).where(SubmissionDraft.id == draft_id).with_for_update()
             )
-            if model is None or model.status not in _ACTIVE_STATUSES or model.expires_at > now:
+            if (
+                model is None
+                or model.status not in _ACTIVE_STATUSES
+                or model.expires_at is None
+                or model.expires_at > now
+            ):
                 continue
             await session.execute(
                 delete(SubmissionFinalizationJob).where(

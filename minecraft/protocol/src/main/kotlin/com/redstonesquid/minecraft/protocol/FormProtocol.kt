@@ -354,8 +354,9 @@ public data class StoredDraft(
     public val createdAt: String,
     @SerialName("updated_at")
     public val updatedAt: String,
+    /** Null for drafts ingested from build logs, which are kept until staff resolve them. */
     @SerialName("expires_at")
-    public val expiresAt: String,
+    public val expiresAt: String? = null,
 ) {
     init {
         require(runCatching { UUID.fromString(id) }.isSuccess) { "draft ID must be a UUID" }
@@ -385,7 +386,7 @@ public data class DraftSummary(
     @SerialName("updated_at")
     public val updatedAt: String,
     @SerialName("expires_at")
-    public val expiresAt: String,
+    public val expiresAt: String? = null,
 ) {
     init {
         requireCanonicalUuid(id, "draft summary ID")
@@ -400,9 +401,12 @@ public data class DraftSummary(
         ) { "draft summary display_name must not exceed 120 characters" }
         val created = parseInstant(createdAt, "created_at")
         val updated = parseInstant(updatedAt, "updated_at")
-        val expires = parseInstant(expiresAt, "expires_at")
         require(updated >= created) { "draft summary updated_at precedes created_at" }
-        require(expires > updated) { "draft summary expires_at must follow updated_at" }
+        if (expiresAt != null) {
+            require(parseInstant(expiresAt, "expires_at") > updated) {
+                "draft summary expires_at must follow updated_at"
+            }
+        }
     }
 }
 

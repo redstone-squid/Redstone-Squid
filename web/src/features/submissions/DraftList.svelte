@@ -56,7 +56,7 @@
             {m.draftRequiredProgress({ filled: answered.filled, required: answered.required })}
           </Text>
         {/if}
-        {#if Date.parse(draft.expires_at) - Date.now() < DAY_MS}
+        {#if draft.expires_at !== null && Date.parse(draft.expires_at) - Date.now() < DAY_MS}
           <Text size="sm" tone="warning"
             >{m.draftExpiresSoon({ date: new Date(draft.expires_at) })}</Text
           >

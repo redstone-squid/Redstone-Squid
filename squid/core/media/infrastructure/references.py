@@ -43,7 +43,7 @@ def draft_keeps_file(discarded: ColumnElement[bool] | InstrumentedAttribute[bool
     from squid.core.submissions.models.entities import SubmissionDraft
 
     open_draft = SubmissionDraft.status.not_in((DraftStatus.SUBMITTED, DraftStatus.EXPIRED)) & (
-        SubmissionDraft.expires_at > func.now()
+        SubmissionDraft.unexpired(func.now())
     )
     return open_draft | ((SubmissionDraft.status == DraftStatus.SUBMITTED) & discarded.is_(False))
 

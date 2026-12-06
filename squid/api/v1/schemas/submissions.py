@@ -393,7 +393,8 @@ class StoredDraftResponse(StrictSchema):
     origin: SubmissionOrigin
     created_at: datetime
     updated_at: datetime
-    expires_at: datetime
+    expires_at: datetime | None
+    """Null for drafts ingested from build logs, which are kept until staff resolve them."""
     source_installation_id: UUID | None = None
     preparation_issues: list[SubmissionAttentionIssueResponse] = Field(default_factory=list)
     waiting_for_artifacts: bool = False
@@ -426,7 +427,7 @@ class StoredDraftResponse(StrictSchema):
             origin=draft.origin,
             created_at=draft.created_at.to_stdlib(),
             updated_at=draft.updated_at.to_stdlib(),
-            expires_at=draft.expires_at.to_stdlib(),
+            expires_at=draft.expires_at.to_stdlib() if draft.expires_at else None,
             source_installation_id=draft.source_installation_id,
             preparation_issues=[
                 SubmissionAttentionIssueResponse(field_id=issue.field_id, reason=issue.reason)
@@ -467,7 +468,7 @@ class DraftSummaryResponse(StrictSchema):
     progress: DraftProgressResponse | None
     created_at: datetime
     updated_at: datetime
-    expires_at: datetime
+    expires_at: datetime | None
 
     @classmethod
     def from_domain(cls, draft: StoredDraft, progress: FormProgress | None, account_id: int) -> DraftSummaryResponse:
@@ -488,7 +489,7 @@ class DraftSummaryResponse(StrictSchema):
             progress=DraftProgressResponse.from_domain(progress),
             created_at=draft.created_at.to_stdlib(),
             updated_at=draft.updated_at.to_stdlib(),
-            expires_at=draft.expires_at.to_stdlib(),
+            expires_at=draft.expires_at.to_stdlib() if draft.expires_at else None,
         )
 
 

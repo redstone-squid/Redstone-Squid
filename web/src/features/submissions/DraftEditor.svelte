@@ -365,7 +365,10 @@
   const eyebrow = $derived(
     !edit && name !== undefined && generated !== undefined ? generated : categoryLabel,
   );
-  const expiresSoon = Date.parse(draft.expires_at) - Date.now() < 24 * 60 * 60 * 1000;
+  const expiresAt = $derived(draft.expires_at);
+  const expiresSoon = $derived(
+    expiresAt !== null && Date.parse(expiresAt) - Date.now() < 24 * 60 * 60 * 1000,
+  );
   const changes = $derived(edit ? form.changes(draft.source_answers ?? {}, values) : []);
   const primaryLabel = edit
     ? {
@@ -433,8 +436,8 @@
   {#if !draft.viewer.can_edit}
     <Notice>{m.draftReadOnly()}</Notice>
   {/if}
-  {#if expiresSoon}
-    <Notice tone="warning">{m.draftExpiresSoon({ date: new Date(draft.expires_at) })}</Notice>
+  {#if expiresSoon && expiresAt !== null}
+    <Notice tone="warning">{m.draftExpiresSoon({ date: new Date(expiresAt) })}</Notice>
   {/if}
   {#if draft.inferred}
     <Notice title={m.draftInferredTitle()}>

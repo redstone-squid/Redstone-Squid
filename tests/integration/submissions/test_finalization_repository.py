@@ -705,6 +705,8 @@ async def test_attachment_wait_reservation_recovers_and_never_creates_an_attempt
     )
     assert changed.draft.preparation_retry_at is None
     assert changed.draft.preparation_issues == ()
+    expires_at = stored_draft.expires_at
+    assert expires_at is not None
     assert (
         await transact(
             jobs, lambda uow: uow.finalization_jobs.reserve_preparations(now=NOW.add(seconds=90), limit=1), commit=True
@@ -714,7 +716,7 @@ async def test_attachment_wait_reservation_recovers_and_never_creates_an_attempt
     assert (
         await transact(
             jobs,
-            lambda uow: uow.finalization_jobs.reserve_preparations(now=stored_draft.expires_at, limit=1),
+            lambda uow: uow.finalization_jobs.reserve_preparations(now=expires_at, limit=1),
             commit=True,
         )
         == ()

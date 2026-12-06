@@ -1,11 +1,13 @@
 """SQLAlchemy models for synchronized submission drafts."""
 
 import uuid
+from typing import Any
 
 from sqlalchemy import (
     BigInteger,
     Boolean,
     CheckConstraint,
+    ColumnElement,
     ForeignKey,
     Identity,
     Index,
@@ -13,6 +15,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     func,
+    or_,
     text,
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID
@@ -130,7 +133,13 @@ class SubmissionDraft(Base, kw_only=True):
     updated_at: Mapped[Instant] = mapped_column(
         InstantUTC(), nullable=False, server_default=func.now(), default_factory=Instant.now
     )
-    expires_at: Mapped[Instant] = mapped_column(InstantUTC(), nullable=False)
+    expires_at: Mapped[Instant | None] = mapped_column(InstantUTC(), default=None)
+    """When an unsubmitted draft expires; null for ingested drafts, which wait for staff indefinitely."""
+
+    @classmethod
+    def unexpired(cls, now: Instant | ColumnElement[Any]) -> ColumnElement[bool]:
+        """Match drafts whose expiry has not passed at `now`, an instant or SQL time expression."""
+        return or_(cls.expires_at.is_(None), cls.expires_at > now)
 
 
 class SubmissionDraftEditor(Base, kw_only=True):

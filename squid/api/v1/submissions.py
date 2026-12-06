@@ -857,7 +857,7 @@ async def delete_draft(
     *,
     _reservation: NamedDependency[SkipValidation[None]],
 ) -> Response[None]:
-    """Immediately delete one caller-owned draft."""
+    """Immediately delete a draft the caller owns, or an ingested draft staff discard."""
     await drafts.delete(draft_id, context=context)
     return Response(content=None, status_code=status.HTTP_204_NO_CONTENT)
 

@@ -346,7 +346,9 @@ async def _editable(session: AsyncSession, draft: StoredDraft) -> SubmissionDraf
 
 def _require_editable(model: SubmissionDraft, draft: StoredDraft) -> None:
     _require_expected_draft(model, draft)
-    if model.status not in {DraftStatus.EDITING, DraftStatus.NEEDS_ATTENTION} or model.expires_at <= Instant.now():
+    if model.status not in {DraftStatus.EDITING, DraftStatus.NEEDS_ATTENTION} or (
+        model.expires_at is not None and model.expires_at <= Instant.now()
+    ):
         raise DraftStateConflictError(model.status.value, operation="attachments")
 
 

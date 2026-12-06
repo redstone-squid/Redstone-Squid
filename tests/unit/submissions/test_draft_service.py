@@ -85,7 +85,7 @@ class FakeDraftRepository:
                     if account_id in draft.account_ids
                     and draft.snapshot.status
                     in {DraftStatus.EDITING, DraftStatus.PROCESSING, DraftStatus.NEEDS_ATTENTION}
-                    and draft.expires_at > now
+                    and (draft.expires_at is None or draft.expires_at > now)
                 ),
                 key=lambda draft: (draft.updated_at, draft.snapshot.id),
                 reverse=True,
@@ -129,7 +129,7 @@ class FakeDraftRepository:
         change: DraftChange,
         *,
         updated_at: Instant,
-        expires_at: Instant,
+        expires_at: Instant | None,
         actor_account_id: int | None = None,
     ) -> AppliedDraftChange:
         self.actors.append(actor_account_id)
@@ -156,7 +156,7 @@ class FakeDraftRepository:
         target_schema_revision: int,
         answers: Mapping[str, JSONValue],
         updated_at: Instant,
-        expires_at: Instant,
+        expires_at: Instant | None,
     ) -> AppliedDraftUpgrade:
         current = self.drafts[draft_id]
         assert current.snapshot.owner_account_id == account_id
@@ -202,6 +202,7 @@ class FakeDraftRepository:
             draft_id
             for draft_id, draft in self.drafts.items()
             if draft.snapshot.status in {DraftStatus.EDITING, DraftStatus.PROCESSING, DraftStatus.NEEDS_ATTENTION}
+            and draft.expires_at is not None
             and draft.expires_at <= now
         ][:limit]
         for draft_id in due:
@@ -848,6 +849,66 @@ async def test_draft_access_requires_actor_even_when_account_owns_the_draft() ->
     assert unconfigured.value.public_detail() == (
         "Staff access to submission drafts is not configured for this service. Contact the service operator."
     )
+
+
+class _StaffEight:
+    async def require(self, subject: Actor, *nodes: object, uow: PermissionUnitOfWork | None = None) -> None:
+        allowed = subject.linked_account_id == 8
+        require_check(
+            PermissionCheck(tuple(Decision(str(node), allowed=allowed, reason=Reason.DEFAULT) for node in nodes))
+        )
+
+
+async def test_ingested_drafts_never_expire_and_staff_can_discard_them() -> None:
+    repository = FakeDraftRepository()
+    service = SubmissionDraftService(
+        CheckedInFormManifestRegistry(),
+        now=lambda: NOW,
+        permissions=_StaffEight(),
+        uow_factory=partial(DraftScope, repository),
+    )
+    draft = await service.create(
+        owner_account_id=7,
+        category="other",
+        origin=SubmissionOrigin.DISCORD,
+        client_capabilities=frozenset({"repeatable_text", "typed_credits"}),
+        locale="en",
+        draft_id=DRAFT_ID,
+        inferred=True,
+        inference_run_id=UUID("00000000-0000-4000-8000-000000000201"),
+        context=_as(7),
+    )
+    assert draft.expires_at is None
+    changed = await service.apply_change(DRAFT_ID, _change(), context=_as(8), locale="en")
+    assert changed.draft.expires_at is None
+    assert await service.expire_due(context=ActingContext.worker("test-worker")) == 0
+    assert changed.draft.viewer(8).can_discard
+
+    await service.delete(DRAFT_ID, context=_as(8))
+    assert DRAFT_ID not in repository.drafts
+
+
+async def test_staff_cannot_discard_drafts_people_started() -> None:
+    repository = FakeDraftRepository()
+    service = SubmissionDraftService(
+        CheckedInFormManifestRegistry(),
+        now=lambda: NOW,
+        permissions=_StaffEight(),
+        uow_factory=partial(DraftScope, repository),
+    )
+    draft = await service.create(
+        owner_account_id=7,
+        category="other",
+        origin=SubmissionOrigin.WEB,
+        client_capabilities=frozenset({"repeatable_text", "typed_credits"}),
+        locale="en",
+        draft_id=DRAFT_ID,
+        context=_as(7),
+    )
+    assert draft.expires_at is not None
+    assert not draft.viewer(8).can_discard
+    with pytest.raises(DraftAccessDeniedError):
+        await service.delete(DRAFT_ID, context=_as(8))
 
 
 class _NoStaff:

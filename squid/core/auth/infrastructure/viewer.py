@@ -202,7 +202,7 @@ class PostgresViewerRepository:
             .label("attention"),
         ).where(
             SubmissionDraft.owner_account_id == account_id,
-            SubmissionDraft.expires_at > Instant.now(),
+            SubmissionDraft.unexpired(Instant.now()),
             SubmissionDraft.status.in_((DraftStatus.EDITING, DraftStatus.PROCESSING, DraftStatus.NEEDS_ATTENTION)),
         )
         draft_counts = drafts.subquery()

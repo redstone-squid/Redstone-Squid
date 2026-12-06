@@ -1642,7 +1642,7 @@ export type DraftSummaryResponse = {
     progress: DraftProgressResponse | null;
     created_at: string;
     updated_at: string;
-    expires_at: string;
+    expires_at: string | null;
 };
 
 /**
@@ -4831,7 +4831,7 @@ export type StoredDraftResponse = {
     origin: SubmissionOrigin;
     created_at: string;
     updated_at: string;
-    expires_at: string;
+    expires_at: string | null;
     source_installation_id?: string | null;
     preparation_issues?: Array<SubmissionAttentionIssueResponse>;
     waiting_for_artifacts?: boolean;

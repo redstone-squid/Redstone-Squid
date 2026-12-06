@@ -1087,7 +1087,6 @@ class BuildPreviewScreen(sd.Screen[None]):
 def _header(ws: DraftWorkspace, phase: Phase) -> Any:
     """Title, a sentence about the current phase, and any problems to fix."""
     category = ws.manifest.category(ws.category).label
-    expires = ws.draft.expires_at.to_stdlib()
     match phase:
         case Phase.CREATING:
             title = md_tr(t"draft-editor-title-creating = ## Submitting your build · {category}")
@@ -1098,13 +1097,19 @@ def _header(ws: DraftWorkspace, phase: Phase) -> Any:
         case _:
             title = md_tr(t"draft-editor-title-editing = ## Build draft · {category}")
     match phase:
-        case Phase.EDITING:
+        case Phase.EDITING if ws.draft.expires_at is not None:
+            expires = ws.draft.expires_at.to_stdlib()
             status = md_tr(
                 t"""
                 draft-editor-status-editing =
                     Fill in each section, then press **Submit draft**. Your answers are saved as you go.
                     -# Reopen this draft with `/build drafts` until {expires}.
                 """,
+            )
+        case Phase.EDITING:
+            status = md_tr(
+                t"draft-editor-status-editing-kept = Fill in each section, then press **Submit draft**. "
+                t"Your answers are saved as you go.",
             )
         case Phase.WAITING_FOR_FILES:
             status = md_tr(

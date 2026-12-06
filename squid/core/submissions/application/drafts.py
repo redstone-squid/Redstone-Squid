@@ -1,7 +1,7 @@
 """Application orchestration for account-owned revisioned drafts."""
 
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import StrEnum
 from typing import Protocol
 from uuid import UUID, uuid7
@@ -107,7 +107,7 @@ class StoredDraft:
     origin: SubmissionOrigin
     created_at: Instant
     updated_at: Instant
-    expires_at: Instant
+    expires_at: Instant | None
     source_installation_id: UUID | None = None
     preparation_issues: tuple[SubmissionAttentionIssue, ...] = ()
     preparation_retry_at: Instant | None = None
@@ -141,12 +141,31 @@ class StoredDraft:
     def viewer(self, account_id: int) -> DraftViewer:
         editable = self.snapshot.status in {DraftStatus.EDITING, DraftStatus.NEEDS_ATTENTION}
         role = self.role_of(account_id)
-        return DraftViewer(role, editable, editable and role is DraftRole.OWNER)
+        discardable = role is DraftRole.OWNER or (role is DraftRole.STAFF and self.ingested)
+        return DraftViewer(role, editable, editable and discardable)
 
     @property
     def ingested(self) -> bool:
         """Whether the bot inferred this draft from Discord messages; see `INGESTION_OPTIONAL_FIELDS`."""
         return self.origin is SubmissionOrigin.DISCORD and self.inferred and self.inference_run_id is not None
+
+    def expiry_after(self, touched_at: Instant, retention_days: int) -> Instant | None:
+        """When the draft expires if it was last touched at `touched_at`.
+
+        Ingested drafts never expire: nobody chose to start them, so a timer would only hide
+        builds that still need staff correction.
+        """
+        if self.ingested:
+            return None
+        return touched_at.add(days=retention_days, days_assumed_24h_ok=True)
+
+    def expired_at(self, now: Instant) -> bool:
+        """Whether an unsubmitted draft has passed its expiry."""
+        return self.snapshot.status is DraftStatus.EXPIRED or (
+            self.snapshot.status in {DraftStatus.EDITING, DraftStatus.PROCESSING, DraftStatus.NEEDS_ATTENTION}
+            and self.expires_at is not None
+            and self.expires_at <= now
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -212,7 +231,7 @@ class DraftRepository(Protocol):
         change: DraftChange,
         *,
         updated_at: Instant,
-        expires_at: Instant,
+        expires_at: Instant | None,
         actor_account_id: int | None = None,
     ) -> AppliedDraftChange: ...
 
@@ -225,7 +244,7 @@ class DraftRepository(Protocol):
         target_schema_revision: int,
         answers: Mapping[str, JSONValue],
         updated_at: Instant,
-        expires_at: Instant,
+        expires_at: Instant | None,
     ) -> AppliedDraftUpgrade: ...
 
     async def delete_owned(self, draft_id: UUID, account_id: int) -> bool: ...
@@ -420,7 +439,7 @@ class SubmissionDraftService:
             origin=origin,
             created_at=created_at,
             updated_at=created_at,
-            expires_at=created_at.add(days=self._retention_days, days_assumed_24h_ok=True),
+            expires_at=None,
             source_installation_id=source_installation_id,
             inferred=inferred,
             door_expansion=door_expansion,
@@ -429,6 +448,7 @@ class SubmissionDraftService:
             source_issues=source_issues,
             inference_run_id=inference_run_id,
         )
+        stored = replace(stored, expires_at=stored.expiry_after(created_at, self._retention_days))
         async with self._uow_factory() as uow:
             if requester != owner_account_id:
                 await self._require_staff(uow, context.effective)
@@ -497,10 +517,7 @@ class SubmissionDraftService:
                 if role is DraftRole.EDITOR:
                     raise DraftAccessDeniedError(reason="owner_required") from None
                 raise
-        if draft.snapshot.status is DraftStatus.EXPIRED or (
-            draft.snapshot.status in {DraftStatus.EDITING, DraftStatus.PROCESSING, DraftStatus.NEEDS_ATTENTION}
-            and draft.expires_at <= self._now()
-        ):
+        if draft.expired_at(self._now()):
             raise DraftStateConflictError(DraftStatus.EXPIRED.value, operation="access")
         return draft
 
@@ -511,14 +528,19 @@ class SubmissionDraftService:
 
     @application_operation
     async def delete(self, draft_id: UUID, *, context: ActingContext) -> None:
-        """Delete an owned draft only while it remains user-editable."""
+        """Delete a draft while it remains editable.
+
+        Owners may delete their drafts. Staff may also discard ingested drafts, which never
+        expire and would otherwise stay in the correction inbox.
+        """
         account_id = context.effective.require_account_id()
         async with self._uow_factory() as uow:
             current = await self.get_accessible_in(uow, draft_id, context.effective)
-            self._require_owner(current, account_id)
+            if not (current.ingested and current.role_of(account_id) is DraftRole.STAFF):
+                self._require_owner(current, account_id)
             if current.snapshot.status not in {DraftStatus.EDITING, DraftStatus.NEEDS_ATTENTION}:
                 raise DraftStateConflictError(current.snapshot.status.value, operation="delete")
-            if not await uow.submission_drafts.delete_owned(draft_id, account_id):
+            if not await uow.submission_drafts.delete_owned(draft_id, current.snapshot.owner_account_id):
                 raise DraftNotFoundError(draft_id)
             await uow.commit()
 
@@ -641,7 +663,7 @@ class SubmissionDraftService:
             current.snapshot.owner_account_id,
             change,
             updated_at=touched_at,
-            expires_at=touched_at.add(days=self._retention_days, days_assumed_24h_ok=True),
+            expires_at=current.expiry_after(touched_at, self._retention_days),
             actor_account_id=draft_actor_id(actor),
         )
 
@@ -683,7 +705,7 @@ class SubmissionDraftService:
                 target_schema_revision=target_revision,
                 answers=answers,
                 updated_at=touched_at,
-                expires_at=touched_at.add(days=self._retention_days, days_assumed_24h_ok=True),
+                expires_at=latest.expiry_after(touched_at, self._retention_days),
             )
             await uow.commit()
             return result
