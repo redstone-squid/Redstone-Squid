@@ -6,13 +6,13 @@ from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
-from squid.core.accounts.application.edits import AccountEditUnitOfWork
 from squid.core.actors import Actor
 from squid.core.builds.application.restrictions import RestrictionUnitOfWork
 from squid.core.edits.application import EditUnitOfWork
 from squid.core.edits.domain import EditCommand, EditTarget, EditValues, Revision
 from squid.core.edits.fields import Aggregate, FieldCommand, PreparedFields
 from squid.core.errors import ConflictError, NotFoundError, OwnershipRequiredError, ValidationError
+from squid.core.permissions.application.ports import PermissionUnitOfWork
 from squid.core.permissions.application.services import PermissionService
 from squid.core.permissions.domain.catalogue import (
     RESTRICTION_ALIAS_CREATE,
@@ -48,7 +48,7 @@ class TagEditRepository(TagDefinitionRepository, Protocol):
     async def flush_definition_revision(self, definition: TagDefinition, expected: Revision) -> Revision: ...
 
 
-class TagEditUnitOfWork(AccountEditUnitOfWork, EditUnitOfWork, Protocol):
+class TagEditUnitOfWork(PermissionUnitOfWork, EditUnitOfWork, Protocol):
     @property
     def tags(self) -> TagEditRepository: ...
 

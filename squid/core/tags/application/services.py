@@ -6,14 +6,13 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from squid.core.actors import ActingContext, application_operation
-from squid.core.builds.application.ports import BuildEditingUnitOfWork
 from squid.core.builds.history import HistoryActor
 from squid.core.errors import ValidationError
 from squid.core.i18n import tr
 from squid.core.pagination import ChronologicalSort, Page, PageSelector
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
 from squid.core.tags.models import TagDefinition
-from squid.core.unit_of_work import UnitOfWorkFactory
+from squid.core.unit_of_work import UnitOfWork, UnitOfWorkFactory
 
 _QUERY_NAME = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
 
@@ -53,7 +52,7 @@ class TagDefinitionRepository(Protocol):
     async def set_status(self, tag_id: int, status: TagModerationStatus) -> TagDefinition | None: ...
 
 
-class TagUnitOfWork(BuildEditingUnitOfWork, Protocol):
+class TagUnitOfWork(UnitOfWork, Protocol):
     @property
     def tags(self) -> TagDefinitionRepository: ...
 
