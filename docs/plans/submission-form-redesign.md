@@ -96,7 +96,8 @@ show only when there is no schematic.
 - Replace `image_urls`, `video_urls` and `world_download_urls` with `links`, value kind
   `link_list`.
 - Replace the `*_proposals` fields with proposals inside `restrictions`, `patterns` and
-  `showcase_tags` values, routed to the existing tag proposal queue on finalization.
+  `showcase_tags` values. On finalization they become unresolved names on the build and entries
+  in the existing tag proposal queue.
 - `completion` becomes a partial date.
 
 Pinned drafts keep their revision, so all clients must still read 15. Discord, the CLI and the
@@ -113,9 +114,8 @@ keeps them on 15.
    plus the new value kinds in the API schema.
 3. **Clients:** web controls for the new kinds, then Discord, CLI and Minecraft.
 
-## Open questions
+## Decisions
 
-- Is a server compatibility claim worth keeping in the submit form, or should it move to the
-  server's own sponsor flow?
-- Should a proposed tag block submission until staff accept it, or publish the build with the
-  name unresolved, as imports do today?
+- Server compatibility claims stay in the submit form, as secondary options of "Works in".
+- A proposed tag does not block submission. The build publishes with the name unresolved, as
+  imported builds do, and the proposal goes to the tag proposal queue.
