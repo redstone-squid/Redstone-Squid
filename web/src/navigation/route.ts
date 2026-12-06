@@ -1,7 +1,16 @@
 import { localizePath, type Locale } from "@/locales/locale";
 
-type Value = string | number | readonly string[];
-type Patch<State> = { [K in keyof State]?: State[K] | null };
+import {
+  patchQuery,
+  readQuery,
+  type QueryFields,
+  type QueryPatch,
+  type QueryState,
+  type QueryValue,
+} from "./query";
+
+type State = Record<string, QueryValue | undefined>;
+type Project<Query extends State> = (context: NavigationContext) => QueryPatch<Query>;
 
 type FormDestination = {
   action: string;
@@ -15,72 +24,131 @@ export interface NavigationContext {
   locale?: Locale;
 }
 
-type LinkOptions<State> = { query?: Patch<State>; fragment?: string };
+type LinkOptions<Query> = { query?: QueryPatch<Query>; fragment?: string };
 
 const BASE = "https://catalogue.invalid";
 
 /** A destination owns its path, query fields and projection from navigation context. */
-export class Route<State extends Record<string, Value>> {
+export class Route<Query extends State> {
   constructor(
     readonly path: string,
-    private readonly project: (context: NavigationContext) => Patch<State> = () => ({}),
+    private readonly project: Project<Query> = () => ({}),
   ) {}
 
-  href(options: LinkOptions<State> = {}, context: NavigationContext = {}): string {
+  href(options: LinkOptions<Query> = {}, context: NavigationContext = {}): string {
+    return this.from(new URL(BASE), options, context);
+  }
+
+  /** Reuse a source URL's query at this path, as in a canonical redirect or edition switch. */
+  from(source: URL, options: LinkOptions<Query> = {}, context: NavigationContext = {}): string {
     const target = new URL(this.path, BASE);
-    write(target.searchParams, this.project(context));
-    if (options.query !== undefined) write(target.searchParams, options.query);
+    target.search = source.search;
+    patchQuery(target.searchParams, this.project(context));
+    if (options.query !== undefined) patchQuery(target.searchParams, options.query);
     target.hash = options.fragment ?? "";
     return localizePath(target.href, context.locale);
   }
 
-  at(url: URL, context: NavigationContext = {}): RouteNavigation<State> {
-    return new RouteNavigation<State>(url, context, this.project(context));
+  at(url: URL, context: NavigationContext = {}): RouteNavigation<Query> {
+    return new RouteNavigation<Query>(url, context, this.project(context));
   }
 }
 
-function write(params: URLSearchParams, patch: Record<string, Value | null | undefined>) {
-  for (const [key, value] of Object.entries(patch)) {
-    if (value === undefined) continue;
-    if (value === null) params.delete(key);
-    else if (typeof value === "object") {
-      params.delete(key);
-      for (const item of value) params.append(key, item);
-    } else params.set(key, String(value));
+class QueryRoute<Fields extends QueryFields> extends Route<QueryState<Fields>> {
+  constructor(
+    path: string,
+    private readonly fields: Fields,
+    project?: Project<QueryState<Fields>>,
+  ) {
+    super(path, project);
   }
+
+  read(source: URL | URLSearchParams): QueryState<Fields> {
+    return readQuery(this.fields, source instanceof URL ? source.searchParams : source);
+  }
+
+  /** GET forms submit empty strings for unfilled controls. Keep the rest of the address. */
+  withoutEmptyFields(source: URL): string | undefined {
+    const clean = new URL(source);
+    for (const [key, value] of source.searchParams) {
+      if (value === "") clean.searchParams.delete(key, value);
+    }
+    return clean.search === source.search ? undefined : this.from(clean);
+  }
+}
+
+type EmptyFields = Record<string, never>;
+
+export function defineRoute<const Fields extends QueryFields = EmptyFields>(
+  path: string,
+  fields: Fields = {} as Fields,
+  project?: Project<QueryState<Fields>>,
+): QueryRoute<Fields> {
+  return new QueryRoute(path, fields, project);
+}
+
+type ParametersOf<Pattern extends string> = Pattern extends `${infer Segment}/${infer Rest}`
+  ? ParametersOf<Segment> | ParametersOf<Rest>
+  : Pattern extends `:${infer Name}`
+    ? Name
+    : never;
+
+type PathParams<Pattern extends string> = Record<ParametersOf<Pattern>, string | number>;
+
+/** Bind decoded values to a route pattern with required, whole-segment parameters. */
+export function defineDynamicRoute<
+  const Pattern extends string,
+  const Fields extends QueryFields = EmptyFields,
+>(
+  pattern: Pattern,
+  fields: Fields = {} as Fields,
+  project?: (
+    context: NavigationContext,
+    params: PathParams<Pattern>,
+  ) => QueryPatch<QueryState<Fields>>,
+) {
+  return (params: PathParams<Pattern>): QueryRoute<Fields> => {
+    const path = pattern.replaceAll(/\/:([a-z][a-zA-Z0-9]*)(?=\/|$)/g, (_segment, name: string) => {
+      const value = params[name as keyof typeof params];
+      if (value === undefined || value === "" || value === "." || value === "..")
+        throw new Error(`Invalid value for path parameter "${name}".`);
+      return `/${encodeURIComponent(String(value))}`;
+    });
+    return new QueryRoute(path, fields, project && ((context) => project(context, params)));
+  };
 }
 
 /** A feature binds its declared fields and resolved scope values to the rendered route. */
-export class RouteNavigation<State extends Record<string, Value>> {
+export class RouteNavigation<Query extends State> {
   constructor(
     private readonly url: URL,
     private readonly context: NavigationContext = {},
-    private readonly retained: Patch<State> = {},
+    private readonly retained: QueryPatch<Query> = {},
   ) {}
 
   /** The destination selects which context to use. Explicit query changes take precedence. */
-  link<Target extends Record<string, Value>>(
+  link<Target extends State>(
     destination: Route<Target>,
     options: LinkOptions<NoInfer<Target>> = {},
   ): string {
     return destination.href(options, this.context);
   }
 
-  private current(changes: Patch<State>): URL {
+  private current(changes: QueryPatch<Query>): URL {
     const target = new URL(this.url);
-    write(target.searchParams, this.retained);
-    write(target.searchParams, changes);
+    patchQuery(target.searchParams, this.retained);
+    patchQuery(target.searchParams, changes);
     return target;
   }
 
   /** Keep unrelated entries, including repeated keys. Null removes a field. */
-  update(changes: Patch<State>): string {
+  update(changes: QueryPatch<Query>): string {
     const target = this.current(changes);
     return localizePath(target.href, this.context.locale);
   }
 
   /** Visible controls own fields. Fixed values survive both submission and reset. */
-  form(fields: readonly (keyof State & string)[], fixed: Patch<State> = {}): FormDestination {
+  form(fields: readonly (keyof Query & string)[], fixed: QueryPatch<Query> = {}): FormDestination {
     const target = this.current(fixed);
     for (const field of fields) target.searchParams.delete(field);
     return {
