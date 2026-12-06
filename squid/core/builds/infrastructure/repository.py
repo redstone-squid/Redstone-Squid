@@ -1330,13 +1330,6 @@ class BuildRepository:
         for name, value in zip(("submission_status", "revision", "edited_time"), updated, strict=True):
             set_committed_value(build, name, value)
 
-    async def get_pending(self) -> list[Build]:
-        """Return pending builds with the relationships required by the domain mapper."""
-        session = self._session()
-        statement = select(Build).where(Build.submission_status == BuildStatus.PENDING).options(*_mapper_load_options())
-        result = await session.execute(statement)
-        return await self._loader.load_many(session, list(result.unique().scalars().all()))
-
     async def get_builds_by_id(self, build_ids: list[int]) -> list[Build | None]:
         """Return one entry per requested ID, using None for missing builds."""
         if len(build_ids) == 0:

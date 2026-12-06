@@ -137,8 +137,10 @@ async def test_repository_round_trips_and_updates_every_manifest_category(
     assert other is not None
     assert other.category is BuildCategory.OTHER
     assert other.display_name == "Workshop prototype"
-    pending = await transact(repository, lambda uow: uow.builds.get_pending())
-    assert {build.category for build in pending} == set(BuildCategory)
+    pending = await transact(
+        repository, lambda uow: uow.builds.list_page(statuses=frozenset({BuildStatus.PENDING}), page_size=50)
+    )
+    assert {build.category for build in pending.items} == set(BuildCategory)
     account_page = await transact(
         repository,
         lambda uow: uow.builds.list_page(
@@ -1427,7 +1429,7 @@ async def test_compatibility_tracks_attestations_failures_and_breaking_releases(
     await transact(repository, lambda uow: uow.builds.save(build.copy_for_edit()), commit=True)
 
     async with repository() as uow:
-        (saved,) = await uow.builds.get_pending()
+        (saved,) = (await uow.builds.list_page(statuses=frozenset({BuildStatus.PENDING}), page_size=2)).items
         compatible = await uow.versions.add(MinecraftVersion("Java", 1, 21, 1))
         await uow.versions.add(MinecraftVersion("Java", 1, 21, 2), breaks_compatibility=True)
         await uow.versions.add(MinecraftVersion("Java", 1, 21, 3))

@@ -338,8 +338,6 @@ class BuildQueryRepository(Protocol):
 
     async def opening_choices(self, filters: BuildListFilters) -> tuple[OpeningChoice, ...]: ...
 
-    async def get_pending(self) -> list[Build]: ...
-
 
 class SemanticBuildSearch(Protocol):
     """Natural-language build lookup."""
@@ -457,13 +455,6 @@ class BuildQueryService:
                 if not access or access[0].submission_status is not BuildStatus.APPROVED:
                     raise BuildNotFoundError(build_id)
                 return await uow.build_history.public_page(build_id, labels, selector=selector, page_size=page_size)
-
-    async def pending(self, *, context: ActingContext) -> Sequence[Build]:
-        with context.scope():
-            async with self._uow_factory() as uow:
-                if not isinstance(context.effective, WorkerActor):
-                    await self._permissions.require(context.effective, BUILD_SUBMISSION_VIEW_PENDING)
-                return await uow.builds.get_pending()
 
     async def get_many(self, build_ids: Sequence[int], *, context: ActingContext) -> list[Build]:
         """Load builds in the caller's requested order, omitting missing rows."""
