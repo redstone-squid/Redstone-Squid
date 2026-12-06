@@ -1,9 +1,11 @@
 """Load and validate settings for the bot, API, and worker processes.
 
 Each load_*_process_config function reads the environment and a dotenv file into
-that process's settings. Nested fields map to SQUID_* names: database.url becomes
-SQUID_DATABASE_URL. Validation checks values, while the separate name audit catches
-misspellings and accepts settings intended for another process in the same deployment.
+that process's settings. Constructing a settings class directly reads only the
+environment, and from_values reads neither. Nested fields map to SQUID_* names:
+database.url becomes SQUID_DATABASE_URL. Validation checks values, while the separate
+name audit catches misspellings and accepts settings intended for another process in
+the same deployment.
 
 The process config exposes resolved runtime and logging settings for startup.
 ApplicationConfig contains the combined settings; its process projection methods
@@ -1016,13 +1018,8 @@ class _FilteredEnvironmentSource(PydanticBaseSettingsSource):
 
 
 @cache
-def _projection_type[ConfigT: BaseSettings](config_type: type[ConfigT]) -> type[ConfigT]:
-    """Return a settings class that validates only the values passed to it.
-
-    Normal BaseSettings construction also reads the environment and dotenv file.
-    Dictionary fields merge those sources by key, so a process projection could
-    otherwise gain idempotency keys absent from its source configuration.
-    """
+def _explicit_type[ConfigT: BaseSettings](config_type: type[ConfigT]) -> type[ConfigT]:
+    """Return a settings class that validates only the values passed to it."""
 
     class _Projection(config_type):  # pyright: ignore[reportUntypedBaseClass]  # pyrefly: ignore[invalid-inheritance]
         # No `@override`: the base is a type variable, so Pyrefly cannot see the method this
@@ -1044,18 +1041,6 @@ def _projection_type[ConfigT: BaseSettings](config_type: type[ConfigT]) -> type[
     return cast(type[ConfigT], _Projection)
 
 
-def _project[ConfigT: BaseSettings](config_type: type[ConfigT], source: BaseSettings) -> ConfigT:
-    """Narrow already-loaded settings into one process's configuration.
-
-    Validation still runs in full; only the environment lookups are dropped, because these values
-    have already been through them once.
-    """
-    values = source.model_dump(include=set(config_type.model_fields))
-    # `@cache` replaces the generic function with a wrapper whose result type has ConfigT
-    # already solved, so the checker cannot tie the projection back to this call's argument.
-    return _projection_type(config_type)(**values)  # pyright: ignore[reportReturnType]
-
-
 class _EnvironmentSettings(BaseSettings):
     """Shared environment source policy and unknown-key auditing controls."""
 
@@ -1063,7 +1048,9 @@ class _EnvironmentSettings(BaseSettings):
         env_prefix="SQUID_",
         env_nested_delimiter="_",
         env_nested_max_split=1,
-        env_file=".env",
+        # Only the load_* functions name a dotenv file, so direct construction never depends on
+        # the current directory.
+        env_file=None,
         env_file_encoding="utf-8",
         extra="ignore",
         frozen=True,
@@ -1072,6 +1059,18 @@ class _EnvironmentSettings(BaseSettings):
 
     strict_unknown_keys: bool = False
     """Reject unknown ``SQUID_*`` names instead of logging and ignoring them."""
+
+    @classmethod
+    def from_values(cls, values: Mapping[str, Any]) -> Self:
+        """Validate `values` alone, without reading the environment or a dotenv file.
+
+        Use it for settings that are already known, such as a process's share of loaded settings
+        or a test's configuration. Environment sources would otherwise fill omitted fields and
+        merge dictionary fields by key.
+        """
+        # `@cache` replaces the generic function with a wrapper whose result type has ConfigT
+        # already solved, so the checker cannot tie the class back to `cls`.
+        return _explicit_type(cls)(**values)  # pyright: ignore[reportReturnType]
 
 
 class _ProcessSettings(_EnvironmentSettings):
@@ -1223,25 +1222,21 @@ class ApplicationConfig(BotProcessConfig):
 
     def bot_process(self) -> BotProcessConfig:
         """Project the combined settings into the Discord process."""
-        return _project(BotProcessConfig, self)
+        return BotProcessConfig.from_values(self.model_dump(include=set(BotProcessConfig.model_fields)))
 
     def api_process(self) -> ApiProcessConfig:
         """Project the combined settings into the HTTP API process."""
-        return _project(ApiProcessConfig, self)
+        return ApiProcessConfig.from_values(self.model_dump(include=set(ApiProcessConfig.model_fields)))
 
     def worker_process(self) -> WorkerProcessConfig:
         """Project the combined settings into the database worker process."""
-        return _project(WorkerProcessConfig, self)
+        return WorkerProcessConfig.from_values(self.model_dump(include=set(WorkerProcessConfig.model_fields)))
 
 
 _DOTENV_KEY = re.compile(r"^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=")
 
 DEFAULT_DOTENV_PATH = Path(".env")
-"""Default dotenv path, relative to the process's current directory.
-
-Pass an absolute dotenv_path when loading settings must not depend on that
-directory, for example in tests.
-"""
+"""Default dotenv path for the load_* functions, relative to the process's current directory."""
 
 
 _RETIRED_ENVIRONMENT_KEYS = frozenset({"SQUID_CURSOR_SECRET"})

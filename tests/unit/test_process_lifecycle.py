@@ -34,10 +34,12 @@ PROCESS_CASES = (
         "_run_bot",
         "configure_bot_logging",
         "bot",
-        BotProcessConfig(
-            database=TEST_CONFIG.database,
-            verification=TEST_CONFIG.verification,
-            discord=DiscordConfig(token=SecretStr("test-discord-token")),
+        BotProcessConfig.from_values(
+            {
+                "database": TEST_CONFIG.database,
+                "verification": TEST_CONFIG.verification,
+                "discord": DiscordConfig(token=SecretStr("test-discord-token")),
+            }
         ),
         asynchronous=True,
         has_log_listener=True,
@@ -48,7 +50,7 @@ PROCESS_CASES = (
         "_run_worker",
         "configure_service_worker_logging",
         "worker",
-        WorkerProcessConfig(database=TEST_CONFIG.database, verification=TEST_CONFIG.verification),
+        WorkerProcessConfig.from_values({"database": TEST_CONFIG.database, "verification": TEST_CONFIG.verification}),
         asynchronous=True,
     ),
 )

@@ -139,7 +139,7 @@ TEST_UUID = UUID("11111111-1111-1111-1111-111111111111")
 NONEXISTENT_UUID = UUID("00000000-0000-0000-0000-000000000000")
 TEST_VERIFICATION_CODE = 123_456
 TEST_SYNERGY_SECRET = "test-secret"
-TEST_CONFIG = ApiProcessConfig.model_validate(
+TEST_CONFIG = ApiProcessConfig.from_values(
     {
         "database": {"url": "postgresql://user:password@database.example/squid"},
         "verification": {"code_pepper": "verification-pepper"},
