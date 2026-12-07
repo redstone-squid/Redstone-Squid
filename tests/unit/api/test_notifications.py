@@ -234,7 +234,7 @@ async def test_inbox_items_carry_typed_payloads_links_and_the_unread_count() -> 
     )
     notifications.inbox_result = Inbox(Page(items=entries, total=2, next=None, prev=None), unread_count=7)
 
-    page = await list_inbox.fn(notifications, ACCOUNT, unread_only=[True])
+    page = await list_inbox.fn(notifications, ACCOUNT, unread_only=True)
 
     assert notifications.inbox_reads[0][3] is True
     assert page.unread_count == 7
@@ -307,7 +307,7 @@ async def test_subscriptions_filter_by_subject_and_name_their_subjects() -> None
     )
 
     response = await list_subscriptions.fn(
-        notifications, ACCOUNT, kind=[SubscriptionKind.CREATOR], creator_id=[creator]
+        notifications, ACCOUNT, kind=[SubscriptionKind.RECORD, SubscriptionKind.CREATOR], creator_id=[uuid4(), creator]
     )
 
     (item,) = response.content.items
@@ -317,3 +317,14 @@ async def test_subscriptions_filter_by_subject_and_name_their_subjects() -> None
         f"/creators/{creator}",
         None,
     )
+
+    records = await list_subscriptions.fn(notifications, ACCOUNT, record_id=[record + 1, record])
+    assert [item.id for item in records.content.items] == [2]
+    all_kinds = await list_subscriptions.fn(
+        notifications, ACCOUNT, kind=[SubscriptionKind.RECORD, SubscriptionKind.CREATOR]
+    )
+    assert [item.id for item in all_kinds.content.items] == [1, 2]
+    conflicting = await list_subscriptions.fn(
+        notifications, ACCOUNT, kind=[SubscriptionKind.RECORD], creator_id=[creator]
+    )
+    assert conflicting.content.items == []

@@ -52,7 +52,7 @@ export async function loadInbox(context: Context) {
       notificationInboxList({
         client,
         headers,
-        query: { ...address, unread_only: unread ? [true] : undefined },
+        query: { ...address, unread_only: unread || undefined },
       }),
     ),
     load(notificationPreferencesGet({ client, headers })),

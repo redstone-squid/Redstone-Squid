@@ -79,9 +79,9 @@ class NotificationEditorSnapshot:
         follows = [
             follow
             for follow in self.follows
-            if all(follow.subscription.kind is kind for kind in filters.kinds)
-            and all(follow.subscription.creator_id == creator for creator in filters.creator_ids)
-            and all(follow.subscription.record_id == record for record in filters.record_ids)
+            if (not filters.kinds or follow.subscription.kind in filters.kinds)
+            and (not filters.creator_ids or follow.subscription.creator_id in filters.creator_ids)
+            and (not filters.record_ids or follow.subscription.record_id in filters.record_ids)
         ]
         return sort.page(
             follows,

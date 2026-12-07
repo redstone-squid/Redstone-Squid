@@ -119,10 +119,12 @@ async def list_subscriptions(
     notifications: Notifications,
     caller: UserCaller,
     kind: Annotated[
-        list[SubscriptionKind] | None, QueryParameter(description="Only list follows of this kind.")
+        list[SubscriptionKind] | None, QueryParameter(description="List follows of any selected kind.")
     ] = None,
-    creator_id: Annotated[list[UUID] | None, QueryParameter(description="Only list follows of this creator.")] = None,
-    record_id: Annotated[list[int] | None, QueryParameter(description="Only list follows of this record.")] = None,
+    creator_id: Annotated[
+        list[UUID] | None, QueryParameter(description="List follows of any selected creator.")
+    ] = None,
+    record_id: Annotated[list[int] | None, QueryParameter(description="List follows of any selected record.")] = None,
     sort: FromQuery[ChronologicalSort] = ChronologicalSort.OLDEST,
     offset: OffsetParam = None,
     cursor: CursorParam = None,
@@ -130,7 +132,7 @@ async def list_subscriptions(
 ) -> Response[Page[NotificationSubscriptionDetail]]:
     """List enabled subscriptions owned by the caller.
 
-    Filter by kind and subject to learn whether the caller follows one creator or record.
+    A follow must match each supplied field. Repeated values within a field are alternatives.
     """
     _account_id(caller)
     snapshot = await notifications.editor_snapshot()
@@ -253,14 +255,12 @@ async def list_inbox(
     offset: OffsetParam = None,
     sort: FromQuery[ChronologicalSort] = ChronologicalSort.NEWEST,
     cursor: CursorParam = None,
-    unread_only: Annotated[list[bool] | None, QueryParameter(description="Only list unread items.")] = None,
+    unread_only: Annotated[bool, QueryParameter(description="Only list unread items.")] = False,
 ) -> InboxPage:
     """List the caller's web-visible inbox, hiding staff items after access revocation."""
     _account_id(caller)
     selector = resolve_selector(offset=offset, cursor=cursor, sort=sort)
-    inbox = await notifications.inbox(
-        selector=selector, page_size=page_size, filters=InboxListFilters(any(unread_only or ()))
-    )
+    inbox = await notifications.inbox(selector=selector, page_size=page_size, filters=InboxListFilters(unread_only))
     return InboxPage.from_domain(inbox)
 
 
