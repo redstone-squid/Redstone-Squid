@@ -1,5 +1,6 @@
 """Application runtime lifecycle tests."""
 
+import asyncio
 import contextlib
 from typing import Any, cast
 
@@ -65,6 +66,21 @@ async def test_background_task_supervisor_reports_fresh_periodic_heartbeats() ->
 
         assert supervisor.is_healthy({"heartbeat"}, max_age_seconds=1) is True
         assert supervisor.is_healthy({"heartbeat", "missing"}, max_age_seconds=1) is False
+
+
+async def test_waking_a_periodic_job_runs_it_before_its_interval() -> None:
+    runs: asyncio.Queue[None] = asyncio.Queue()
+
+    async def operation(_context: ActingContext) -> None:
+        runs.put_nowait(None)
+
+    async with BackgroundTaskSupervisor().running() as supervisor:
+        handle = supervisor.start_periodic(operation, name="woken", interval=3600)
+        with anyio.fail_after(5):
+            await runs.get()
+            handle.wake()
+            await runs.get()
+        await supervisor.close()
 
 
 async def test_background_task_supervisor_captures_a_failed_run() -> None:

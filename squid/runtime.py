@@ -6,11 +6,12 @@ checks and resource cleanup. BackgroundTaskSupervisor owns ongoing jobs so shutd
 can cancel them and wait for their cleanup before the process exits.
 """
 
+import asyncio
 import logging
 import time
 from collections.abc import AsyncGenerator, Awaitable, Callable, Collection, Coroutine
 from contextlib import asynccontextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum
 from types import TracebackType
 from typing import Any, Self
@@ -67,6 +68,7 @@ from squid.core.permissions.application import (
     PermissionService,
 )
 from squid.core.permissions.application.epoch import POLL_INTERVAL_SECONDS as PERMISSION_POLL_INTERVAL_SECONDS
+from squid.core.persistence.wake_listener import PostgresWakeListener
 from squid.core.posts.application import PostService
 from squid.core.records.application import (
     PublicRecordQueryService,
@@ -238,6 +240,7 @@ class WorkerApplication:
     records: RecordComputationService
     events: DomainEventService
     event_wake_listener: DomainEventWakeListener | None
+    job_wake_listener: PostgresWakeListener | None
     notifications: NotificationService
     schematics: SchematicService
     schematic_jobs: SchematicJobService
@@ -346,10 +349,18 @@ class JobHandle:
     name: str
     scope: anyio.CancelScope
     finished: anyio.Event
+    _wake: asyncio.Event = field(default_factory=asyncio.Event)
 
     def cancel(self) -> None:
         """Ask this job to stop without waiting for it."""
         self.scope.cancel()
+
+    def wake(self) -> None:
+        """Start a periodic job's next run now instead of after its interval.
+
+        A wake during a run starts another as soon as it finishes. Other jobs ignore it.
+        """
+        self._wake.set()
 
 
 class BackgroundTaskSupervisor:
@@ -416,18 +427,7 @@ class BackgroundTaskSupervisor:
         Raise `RuntimeError` and close the supplied coroutine if the supervisor has
         not started or is closing. A job failure is logged without cancelling siblings.
         """
-        if self._task_group is None:
-            coroutine.close()
-            msg = "Cannot start background work before the supervisor is running."
-            raise RuntimeError(msg)
-        if self._closing:
-            coroutine.close()
-            msg = "Cannot start background work while the supervisor is closing."
-            raise RuntimeError(msg)
-        handle = JobHandle(name=name, scope=anyio.CancelScope(), finished=anyio.Event())
-        self._handles.add(handle)
-        self._task_group.start_soon(self._run_owned, coroutine, handle, name=name)
-        return handle
+        return self._launch(coroutine, JobHandle(name=name, scope=anyio.CancelScope(), finished=anyio.Event()))
 
     def start_periodic(
         self,
@@ -447,9 +447,12 @@ class BackgroundTaskSupervisor:
         if interval <= 0:
             msg = "Periodic job interval must be positive."
             raise ValueError(msg)
-        return self.start(
-            self._run_periodic(operation, name=name, interval=interval, run_immediately=run_immediately),
-            name=name,
+        handle = JobHandle(name=name, scope=anyio.CancelScope(), finished=anyio.Event())
+        return self._launch(
+            self._run_periodic(
+                operation, name=name, interval=interval, run_immediately=run_immediately, wake=handle._wake
+            ),
+            handle,
         )
 
     async def close(self) -> None:
@@ -483,6 +486,19 @@ class BackgroundTaskSupervisor:
                 extra={"squid.tasks": len(pending), "squid.task.names": pending},
             )
 
+    def _launch(self, coroutine: Coroutine[Any, Any, None], handle: JobHandle) -> JobHandle:
+        if self._task_group is None:
+            coroutine.close()
+            msg = "Cannot start background work before the supervisor is running."
+            raise RuntimeError(msg)
+        if self._closing:
+            coroutine.close()
+            msg = "Cannot start background work while the supervisor is closing."
+            raise RuntimeError(msg)
+        self._handles.add(handle)
+        self._task_group.start_soon(self._run_owned, coroutine, handle, name=handle.name)
+        return handle
+
     async def _run_periodic(
         self,
         operation: Callable[[ActingContext], Awaitable[None]],
@@ -490,9 +506,10 @@ class BackgroundTaskSupervisor:
         name: str,
         interval: float,
         run_immediately: bool,
+        wake: asyncio.Event,
     ) -> None:
         if not run_immediately:
-            await anyio.sleep(interval)
+            await _wait_for_wake(wake, interval)
         while True:
             started = time.perf_counter()
             attributes = {"squid.job.name": name}
@@ -529,7 +546,7 @@ class BackgroundTaskSupervisor:
                         attributes={**attributes, "squid.outcome": "ok"},
                     )
                     record_gauge("squid.background.job.last_success", time.time(), attributes=attributes)
-            await anyio.sleep(interval)
+            await _wait_for_wake(wake, interval)
 
     async def _capture(self, error: BaseException, *, name: str, correlation: str, context: ActingContext) -> None:
         """Store a periodic job failure and log any error from the reporting service."""
@@ -560,3 +577,10 @@ class BackgroundTaskSupervisor:
         finally:
             self._handles.discard(handle)
             handle.finished.set()
+
+
+async def _wait_for_wake(wake: asyncio.Event, interval: float) -> None:
+    """Wait out a periodic job's interval, returning early if its handle was woken."""
+    with anyio.move_on_after(interval):
+        await wake.wait()
+    wake.clear()
