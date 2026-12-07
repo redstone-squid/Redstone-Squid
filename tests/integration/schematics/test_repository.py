@@ -883,3 +883,5 @@ async def test_video_listing_keeps_the_callers_jobs_for_files_their_attachment_s
     assert [job.id for job in rest.items] == [older]
     one = await jobs.list_videos(10, filters=VideoListFilters((door_id,)), selector=FIRST_PAGE, page_size=20)
     assert [job.id for job in one.items] == [older]
+    both = await jobs.list_videos(10, filters=VideoListFilters((door_id, lamp_id)), selector=FIRST_PAGE, page_size=20)
+    assert ([job.id for job in both.items], both.total) == ([newer, older], 2)

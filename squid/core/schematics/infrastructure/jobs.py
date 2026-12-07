@@ -276,6 +276,6 @@ def _videos[S: Select[Any]](statement: S, account_id: int, schematic_ids: tuple[
         (BuildSchematic.id == video["schematic_id"].as_integer())
         & (BuildSchematic.file_sha256 == video["source_sha256"].as_string()),
     ).where(SchematicJob.operation == "render_video", video["account_id"].as_integer() == account_id)
-    for schematic_id in schematic_ids:
-        statement = statement.where(BuildSchematic.id == schematic_id)
+    if schematic_ids:
+        statement = statement.where(BuildSchematic.id.in_(schematic_ids))
     return statement
