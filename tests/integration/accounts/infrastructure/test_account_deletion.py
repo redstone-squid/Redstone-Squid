@@ -1,5 +1,7 @@
 """Account deletion against the migrated schema, including its triggers."""
 
+from typing import cast
+
 import pytest
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -14,6 +16,7 @@ from squid.core.auth.models.sessions import WebSession
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.credits import CreditKind
 from squid.core.builds.form import SubmissionOrigin
+from squid.core.builds.history_models import BuildHistorySnapshot
 from squid.core.builds.models import BuildCredit, OtherBuild
 from squid.core.submissions.models.entities import SubmissionDraft
 from tests.support.build_edits import build_edit_session
@@ -41,7 +44,7 @@ async def test_deletion_keeps_credited_names_but_nothing_that_identifies_the_acc
 ) -> None:
     sessions = migrated_session_factory
     account = await _account_with_identity(sessions, "1001")
-    linked, matched = await publish_credits(sessions, ["Red", "Redstoner"])
+    linked, matched, _ = await publish_credits(sessions, ["Red", "Redstoner", "Coauthor"])
     async with build_edit_session(sessions) as session:
         await session.execute(
             update(BuildCredit)
@@ -72,7 +75,27 @@ async def test_deletion_keeps_credited_names_but_nothing_that_identifies_the_acc
                 .order_by(BuildCredit.position)
             )
         ).all()
-        assert [tuple(credit) for credit in credits] == [("Red", "name", None, None), ("Redstoner", "name", None, None)]
+        assert [tuple(credit) for credit in credits] == [
+            ("Red", "name", None, None),
+            ("Redstoner", "name", None, None),
+            ("Coauthor", "name", None, None),
+        ]
+        snapshots = (
+            await session.scalars(
+                select(BuildHistorySnapshot.snapshot)
+                .where(BuildHistorySnapshot.build_id == linked.build_id)
+                .order_by(BuildHistorySnapshot.id)
+            )
+        ).all()
+        assert len(snapshots) >= 3
+        for historical in snapshots[:-1]:
+            historical_credits = cast(list[dict[str, object]], historical["credits"])
+            historical_creators = cast(list[dict[str, object]], historical["creators"])
+            assert historical_credits[:2] == [{"kind": "name", "name": "Deleted account", "role": "creator"}] * 2
+            assert historical_credits[2]["name"] == "Coauthor"
+            assert [creator["name"] for creator in historical_creators].count("Deleted account") == 2
+        live_credits = cast(list[dict[str, object]], snapshots[-1]["credits"])
+        assert [credit["name"] for credit in live_credits] == ["Red", "Redstoner", "Coauthor"]
         repository = AccountRepository(lambda: session, verification_code_pepper="test-pepper")
         assert await repository.account_id_for_public_id(tombstone.public_account_id) is None
 

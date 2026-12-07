@@ -27,3 +27,5 @@ ALTER TABLE ONLY public.accounts
 ALTER TABLE ONLY public.accounts
     ADD CONSTRAINT accounts_public_account_id_key UNIQUE (public_account_id);
 
+CREATE TRIGGER accounts_redact_build_history AFTER UPDATE OF deleted_at ON public.accounts FOR EACH ROW WHEN (((old.deleted_at IS NULL) AND (new.deleted_at IS NOT NULL))) EXECUTE FUNCTION public.redact_deleted_account_build_history();
+

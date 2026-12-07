@@ -14,6 +14,7 @@ SELECT pg_catalog.set_config('search_path', '', false);
 \ir public/FUNCTIONS/backfill_build_compatibility.sql
 \ir public/FUNCTIONS/begin_build_edit.sql
 \ir public/FUNCTIONS/build_credit_accounts.sql
+\ir public/FUNCTIONS/build_history_credit_names_account.sql
 \ir public/FUNCTIONS/build_history_snapshot_v1.sql
 \ir public/TRIGGER_FUNCTIONS/bump_permission_epoch.sql
 \ir public/FUNCTIONS/capture_build_edit.sql
@@ -43,6 +44,8 @@ SELECT pg_catalog.set_config('search_path', '', false);
 \ir public/FUNCTIONS/publish_domain_event.sql
 \ir public/TRIGGER_FUNCTIONS/record_submission_decision.sql
 \ir public/TRIGGER_FUNCTIONS/record_work_activity.sql
+\ir public/FUNCTIONS/redact_build_history_credits.sql
+\ir public/TRIGGER_FUNCTIONS/redact_deleted_account_build_history.sql
 \ir public/FUNCTIONS/refresh_build_compatibility.sql
 \ir public/TRIGGER_FUNCTIONS/refresh_compatibility_after_version_claim.sql
 \ir public/TRIGGER_FUNCTIONS/refresh_tag_translation.sql

@@ -122,10 +122,7 @@ async def delete_account(session: AsyncSession, account_id: int, credits: Credit
         text("UPDATE build_credits SET proposed_account_id = NULL WHERE proposed_account_id = :account"), parameters
     )
 
-    for reference in ERASED_REFERENCES:
-        rows = table(reference.table_name, column(reference.column_name))
-        await session.execute(delete(rows).where(rows.c[reference.column_name] == account_id))
-
+    # Tombstoning redacts build history while provider identities are still available.
     account.deleted_at = Instant.now()
     account.privacy_notice_version = None
     account.privacy_notice_acknowledged_at = None
@@ -133,3 +130,7 @@ async def delete_account(session: AsyncSession, account_id: int, credits: Credit
     account.discord_build_indexing_enabled = False
     account.revision += 1
     await session.flush()
+
+    for reference in ERASED_REFERENCES:
+        rows = table(reference.table_name, column(reference.column_name))
+        await session.execute(delete(rows).where(rows.c[reference.column_name] == account_id))

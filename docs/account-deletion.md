@@ -41,12 +41,12 @@ a new account, because the identities are erased.
   with no provider subject, and `remove` deletes them and renumbers the rest.
   Removing avoids a shared "Deleted creator" name, which would become a creator
   page of its own.
+- **Redacted.** Attributable credits in earlier build revisions display
+  "Deleted account" with their provider identifiers removed.
 - **Swept.** Schematic sources and inference runs are deleted by their existing
   sweeps once no remaining draft refers to them.
 
 ## What remains elsewhere
 
-- Build history is immutable, so earlier snapshots still hold the credits as
-  they were, including names and provider subjects.
 - Discord messages the bot indexed keep their authors.
 - Backups and logs expire on their own schedule.
