@@ -38,6 +38,8 @@ services:
     container_name: redstone-squid-migrate
     command: ["sh", "-c", "alembic upgrade head && python -m squid.core.tags.infrastructure.official sync"]
     restart: "no"
+    healthcheck:
+      disable: true
     env_file:
       - ${SQUID_ENV_FILE:-.env}
     environment:
