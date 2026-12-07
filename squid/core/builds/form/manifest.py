@@ -50,7 +50,8 @@ IMPORT_PROVENANCE_REVISION = 13
 RESET_TIMES_REVISION = 14
 MEASUREMENT_PRECISION_REVISION = 15
 GROUPED_CONTROLS_REVISION = 16
-CURRENT_SUBMISSION_SCHEMA_REVISION = GROUPED_CONTROLS_REVISION
+EXTENDER_RESET_TIMES_REVISION = 17
+CURRENT_SUBMISSION_SCHEMA_REVISION = EXTENDER_RESET_TIMES_REVISION
 _CHECKED_IN_REVISIONS = frozenset(range(2, CURRENT_SUBMISSION_SCHEMA_REVISION + 1))
 
 
@@ -710,6 +711,22 @@ def _extender_form(localize: Callable[[Text], str], revision: int) -> CategoryFo
                         "retraction_time",
                         tr(t"submissions-application-forms-retraction-time = Retraction time"),
                         localize,
+                    ),
+                    *(
+                        (
+                            _duration_field(
+                                "extension_reset_time",
+                                tr(t"vocabulary-record-fact-extension-reset = Extension reset time"),
+                                localize,
+                            ),
+                            _duration_field(
+                                "retraction_reset_time",
+                                tr(t"vocabulary-record-fact-retraction-reset = Retraction reset time"),
+                                localize,
+                            ),
+                        )
+                        if revision >= EXTENDER_RESET_TIMES_REVISION
+                        else ()
                     ),
                 ),
             ),

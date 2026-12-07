@@ -201,6 +201,8 @@ class BuildHistoryQueries:
                     "extension_length": "extension_length",
                     "extension_time": "extension_time",
                     "retraction_time": "retraction_time",
+                    "extension_reset_time": "extension_reset_time",
+                    "retraction_reset_time": "retraction_reset_time",
                 },
             ),
         ):

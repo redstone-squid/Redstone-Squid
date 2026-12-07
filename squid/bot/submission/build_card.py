@@ -516,7 +516,12 @@ def build_metadata_fields(build: Build) -> dict[str, str]:
             "Closing Reset Time": (build.closing_reset_time, build.closing_reset_time_approximate),
         }
     elif isinstance(build, Extender):
-        timings = {"Extension Time": (build.extension_time, False), "Retraction Time": (build.retraction_time, False)}
+        timings = {
+            "Extension Time": (build.extension_time, False),
+            "Retraction Time": (build.retraction_time, False),
+            "Extension Reset Time": (build.extension_reset_time, False),
+            "Retraction Reset Time": (build.retraction_reset_time, False),
+        }
     unit = TimeUnit.for_timings(ticks for ticks, _ in timings.values())
     fields |= {
         name: f"{'≈' if approximate else ''}{unit.text(ticks).resolve()}"

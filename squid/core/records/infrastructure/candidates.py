@@ -330,7 +330,14 @@ def extender_candidate(
 ) -> CandidateBuild | None:
     if extender.orientation is None or extender.extension_length is None:
         return None
-    timing = TimingVariant((extender.retraction_time, extender.extension_time, None, None))
+    timing = TimingVariant(
+        (
+            extender.retraction_time,
+            extender.extension_time,
+            extender.retraction_reset_time,
+            extender.extension_reset_time,
+        )
+    )
     restrictions = _restriction_tags(extender.tags)
     patterns = _pattern_tags(extender.tags)
     is_expandable = any(tag.stable_key == "expandable" and tag.edition is None for tag in restrictions)

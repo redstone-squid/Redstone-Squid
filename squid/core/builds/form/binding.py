@@ -25,6 +25,7 @@ from squid.core.builds.domain.credits import name_credits, read_credits
 from squid.core.builds.domain.spec import ENTRANCE_TIMINGS, LINK_KINDS
 from squid.core.builds.form.manifest import (
     CURRENT_SUBMISSION_SCHEMA_REVISION,
+    EXTENDER_RESET_TIMES_REVISION,
     GROUPED_CONTROLS_REVISION,
     MEASUREMENT_PRECISION_REVISION,
 )
@@ -65,6 +66,8 @@ _NUMBERS = {
     "extension_length": "extension_length",
     "extension_time": "extension_time",
     "retraction_time": "retraction_time",
+    "extension_reset_time": "extension_reset_time",
+    "retraction_reset_time": "retraction_reset_time",
 }
 _APPROXIMATION_FIELDS = {f"{name}_approximate": f"{_NUMBERS[name]}_approximate" for name in ENTRANCE_TIMINGS}
 DETAIL_FIELDS: Mapping[str, tuple[str, ...]] = {
@@ -131,6 +134,12 @@ def answers_from_spec(spec: BuildSpec, *, revision: int = CURRENT_SUBMISSION_SCH
         answers["movement_orientation"] = _EXTENDER_DIRECTIONS.get(orientation, orientation) if orientation else None
     else:
         return answers
+    if spec.extender is not None and revision < EXTENDER_RESET_TIMES_REVISION:
+        return answers | {
+            "extension_length": spec.extender.extension_length,
+            "extension_time": spec.extender.extension_time,
+            "retraction_time": spec.extender.retraction_time,
+        }
     details = spec.details
     return answers | {field_id: getattr(details, name) for name, field_id in _NUMBERS.items() if hasattr(details, name)}
 

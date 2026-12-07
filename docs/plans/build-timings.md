@@ -12,10 +12,5 @@ variants (`ExpansionTiming.variant`), and records reduce each configuration to i
 one. If a fixed build ever needs several measured behaviours, they should arrive as a field
 of the spec, as they do for expansions.
 
-## Remaining: extender reset times
-
-`RecordFact.RETRACTION_RESET` and `EXTENSION_RESET` have no source, since extenders only
-store retraction and extension times. Either add `retraction_reset_time` and
-`extension_reset_time` to `Extender` and `ExtenderSpec`, ask for them in a new form revision
-and bind them as the door reset times are, or remove the two record facts. This is a product
-decision; the first matches doors.
+Extenders also store optional extension and retraction reset times from submission form
+revision 17 onward. Each reset record requires its corresponding measurement.

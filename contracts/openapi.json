@@ -47904,6 +47904,26 @@
                 "type": "null"
               }
             ]
+          },
+          "extension_reset_time": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "retraction_reset_time": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -47972,15 +47992,37 @@
                 "type": "null"
               }
             ]
+          },
+          "extension_reset_time": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "retraction_reset_time": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
         "required": [
           "extender_type",
           "extension_length",
+          "extension_reset_time",
           "extension_time",
           "orientation",
           "patterns",
+          "retraction_reset_time",
           "retraction_time"
         ],
         "title": "ExtenderDetails"
@@ -48028,6 +48070,26 @@
             ]
           },
           "retraction_time": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "extension_reset_time": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "retraction_reset_time": {
             "oneOf": [
               {
                 "type": "integer"

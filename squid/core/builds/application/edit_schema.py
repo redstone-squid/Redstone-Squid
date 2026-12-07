@@ -57,6 +57,8 @@ class ExtenderChanges(_Changes):
     extender_type: str | None = None
     extension_time: int | None = None
     retraction_time: int | None = None
+    extension_reset_time: int | None = None
+    retraction_reset_time: int | None = None
 
 
 class BuildChanges(_Changes):

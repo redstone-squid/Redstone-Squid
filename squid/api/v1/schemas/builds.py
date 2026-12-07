@@ -166,6 +166,8 @@ class ExtenderDetails(BaseModel):
     extender_type: str | None
     extension_time: int | None
     retraction_time: int | None
+    extension_reset_time: int | None
+    retraction_reset_time: int | None
 
 
 class GeneralDetails(BaseModel):
@@ -208,6 +210,8 @@ def _details(build: Build) -> BuildDetails:
                 extender_type=build.extender_type,
                 extension_time=build.extension_time,
                 retraction_time=build.retraction_time,
+                extension_reset_time=build.extension_reset_time,
+                retraction_reset_time=build.retraction_reset_time,
             )
         case _:
             return GeneralDetails(category=cast(Literal["Utility", "Other"], build.category.value))

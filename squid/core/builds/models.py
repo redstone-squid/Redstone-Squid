@@ -835,6 +835,8 @@ class Extender(Build, kw_only=True):
     # Timings are game ticks; None means the timing has not been supplied.
     extension_time: Mapped[int | None] = mapped_column(BigInteger, default=None)
     retraction_time: Mapped[int | None] = mapped_column(BigInteger, default=None)
+    extension_reset_time: Mapped[int | None] = mapped_column(BigInteger, default=None)
+    retraction_reset_time: Mapped[int | None] = mapped_column(BigInteger, default=None)
 
     @override
     def _details_spec(self) -> ExtenderSpec:
@@ -844,6 +846,8 @@ class Extender(Build, kw_only=True):
             extender_type=self.extender_type,
             extension_time=self.extension_time,
             retraction_time=self.retraction_time,
+            extension_reset_time=self.extension_reset_time,
+            retraction_reset_time=self.retraction_reset_time,
         )
 
     @override
@@ -854,6 +858,8 @@ class Extender(Build, kw_only=True):
         self.extender_type = details.extender_type
         self.extension_time = details.extension_time
         self.retraction_time = details.retraction_time
+        self.extension_reset_time = details.extension_reset_time
+        self.retraction_reset_time = details.retraction_reset_time
 
 
 class Utility(Build, kw_only=True):

@@ -142,6 +142,8 @@ class ExtenderSpec:
     extender_type: str | None = None
     extension_time: int | None = None
     retraction_time: int | None = None
+    extension_reset_time: int | None = None
+    retraction_reset_time: int | None = None
 
 
 def _category_tag(value: object) -> str:

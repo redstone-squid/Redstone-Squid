@@ -9,7 +9,7 @@
   import { timeUnit } from "@/locales/durations";
   import { formatList } from "@/locales/format";
   import * as m from "@/locales/messages.gen";
-  import { creditRoleLabel } from "@/locales/vocabulary.gen";
+  import { creditRoleLabel, recordFactLabel } from "@/locales/vocabulary.gen";
   import Button from "@/ui/actions/Button.svelte";
   import DiscordLogo from "@/ui/content/DiscordLogo.svelte";
   import Link from "@/ui/content/Link.svelte";
@@ -100,6 +100,16 @@
       items.push(
         { label: m.buildExtension(), value: details.extension_time, approximate: false },
         { label: m.buildRetraction(), value: details.retraction_time, approximate: false },
+        {
+          label: recordFactLabel("extension_reset"),
+          value: details.extension_reset_time,
+          approximate: false,
+        },
+        {
+          label: recordFactLabel("retraction_reset"),
+          value: details.retraction_reset_time,
+          approximate: false,
+        },
       );
     }
     const unit = timeUnit(items.map((item) => item.value));

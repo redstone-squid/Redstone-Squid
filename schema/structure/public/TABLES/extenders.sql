@@ -4,7 +4,9 @@ CREATE TABLE public.extenders (
     extension_length integer,
     extender_type text,
     extension_time bigint,
-    retraction_time bigint
+    retraction_time bigint,
+    extension_reset_time bigint,
+    retraction_reset_time bigint
 );
 
 COMMENT ON TABLE public.extenders IS 'An extender build.';

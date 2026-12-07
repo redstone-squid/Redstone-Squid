@@ -1880,6 +1880,8 @@ export type ExtenderChanges = {
     extender_type?: string | null;
     extension_time?: number | null;
     retraction_time?: number | null;
+    extension_reset_time?: number | null;
+    retraction_reset_time?: number | null;
 };
 
 /**
@@ -1893,6 +1895,8 @@ export type ExtenderDetails = {
     extender_type: string | null;
     extension_time: number | null;
     retraction_time: number | null;
+    extension_reset_time: number | null;
+    retraction_reset_time: number | null;
 };
 
 /**
@@ -1904,6 +1908,8 @@ export type ExtenderSpec = {
     extender_type?: string | null;
     extension_time?: number | null;
     retraction_time?: number | null;
+    extension_reset_time?: number | null;
+    retraction_reset_time?: number | null;
 };
 
 /**

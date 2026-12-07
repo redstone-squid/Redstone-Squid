@@ -27,8 +27,14 @@ def _door() -> BuildSpec:
 def test_door_and_extender_round_trip_through_answers() -> None:
     extender = BuildSpec(
         category=BuildCategory.EXTENDER,
-        details=ExtenderSpec(orientation="Upward", extension_length=3, retraction_time=6),
+        details=ExtenderSpec(
+            orientation="Upward", extension_length=3, retraction_time=6, extension_reset_time=2, retraction_reset_time=4
+        ),
     )
+    legacy = answers_from_spec(extender, revision=16)
+    assert "extension_reset_time" not in legacy
+    assert "retraction_reset_time" not in legacy
+    assert answers_from_spec(extender).keys() <= {field.id for field in build_edit_manifest().fields_for("extender")}
     for spec in (_door(), extender):
         assert spec_from_answers(spec.category, answers_from_spec(spec)) == spec
 

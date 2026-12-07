@@ -19,7 +19,7 @@
 - [ ] Add calculators and typed categories for entrances and utilities.
 - [x] Add piston-extender create/update submission persistence.
 - [x] Keep door and extender timings on the build and drop the `*_timing_variants` tables.
-- [ ] Decide whether extenders record reset times. See `docs/plans/build-timings.md`.
+- [x] Record optional extender reset times. See `docs/plans/build-timings.md`.
 - [x] Implement the fixed-size Door Rules title formatter.
   - Includes trapdoor rewrites, animated restrictions, named layouts, canonical aliases, and conflict diagnostics.
 - [x] Add algebraic and minimal expandable-size title forms.
