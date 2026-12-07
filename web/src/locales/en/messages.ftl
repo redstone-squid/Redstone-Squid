@@ -76,6 +76,7 @@ build-import-needs-verification = A language model imported these build details.
 build-review-label = { $status }: { $name }
 build-creators = Creators
 records-title = Records
+records-search = Search records
 records-edition = Edition
 records-edition-java = Java
 records-edition-bedrock = Bedrock

@@ -66,6 +66,7 @@ build-import-needs-verification = 此作品的信息由语言模型导入，尚�
 build-review-label = { $status }：{ $name }
 build-creators = 作者
 records-title = 纪录
+records-search = 搜索纪录
 records-edition = 游戏版本
 records-edition-java = Java版
 records-edition-bedrock = 基岩版

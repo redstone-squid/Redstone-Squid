@@ -312,7 +312,9 @@
       {...form(["q"])}
       class="basis-full"
       live
-      label={m.navSearch()}
+      compact
+      label={m.recordsSearch()}
+      placeholder={m.recordsSearch()}
       value={url.searchParams.get("q") ?? ""}
       submitLabel={m.navSearch()}
       clearLabel={m.navClearSearch()}

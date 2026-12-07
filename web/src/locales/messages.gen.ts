@@ -904,6 +904,18 @@ export function recordsTitle(locale: Locale = getLocale()): string {
   }
 }
 
+/** Search records */
+export function recordsSearch(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Search records";
+    case "zh-CN":
+      return "搜索纪录";
+    case "en-XA":
+      return "[" + "Šéåŕçĥ ŕéçöŕđš" + "······]";
+  }
+}
+
 /** Edition */
 export function recordsEdition(locale: Locale = getLocale()): string {
   switch (locale) {
