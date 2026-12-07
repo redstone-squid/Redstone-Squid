@@ -13,6 +13,7 @@ from squid.core.accounts.models import Account, CreatorAlias
 from squid.core.actors import ActingContext, AnonymousActor
 from squid.core.builds.domain import BuildStatus, DoorOpeningFilter, DoorOrientationLiteral
 from squid.core.builds.models import BuildCredit, Door
+from squid.core.filters import MatchMode
 from squid.core.i18n import localization_for
 from squid.core.pagination import PageSelector
 from squid.core.records.application import RecordComputationService
@@ -89,9 +90,7 @@ async def test_listing_filters_sorts_and_reports_holder_facts(
         suggested = await uow.suggestions.record_titles("", limit=100)
         listed = (await records.list_published_records(page_size=100)).items
         assert sorted(int(title_id) for title_id, _ in suggested) == sorted(r.title_id for r in listed)
-        smallest = RecordListFilters(
-            criteria=(RecordCriterion.SMALLEST,), version_scopes=(RecordVersionShortcut.ALL_TIME,)
-        )
+        smallest = RecordListFilters(criteria=(RecordCriterion.SMALLEST,), version_scope=RecordVersionShortcut.ALL_TIME)
         assert await records.count_published_records(filters=smallest) == 2
         by_title = await records.list_published_records(sort=RecordListSort.TITLE, filters=smallest, page_size=1)
         (first,) = by_title.items
@@ -127,9 +126,9 @@ async def test_listing_filters_sorts_and_reports_holder_facts(
         assert await records.count_published_records(filters=RecordListFilters(build_kinds=(BuildKind.EXTENDER,))) == 0
         assert await records.count_published_records(filters=RecordListFilters(tag_slugs=("no-such-tag",))) == 0
         assert await records.count_published_records(filters=RecordListFilters(tag_ids=(2**40,))) == 0
-        incompatible = RecordListFilters(statuses=(RecordStatus.RESOLVED, RecordStatus.UNRESOLVED))
-        page = await records.list_published_records(filters=incompatible, page_size=1)
-        assert (page.total, page.items) == (0, ())
+        all_statuses = RecordListFilters(statuses=(RecordStatus.RESOLVED, RecordStatus.UNRESOLVED))
+        page = await records.list_published_records(filters=all_statuses, page_size=1)
+        assert page.total == everything
         recent = (
             await records.list_published_records(sort=RecordListSort.RECENTLY_CHANGED, page_size=everything)
         ).items
@@ -137,7 +136,7 @@ async def test_listing_filters_sorts_and_reports_holder_facts(
         assert None not in changed
         assert changed == sorted(changed, reverse=True)  # type: ignore[type-var]
 
-        all_time = RecordListFilters(version_scopes=(RecordVersionShortcut.ALL_TIME,))
+        all_time = RecordListFilters(version_scope=RecordVersionShortcut.ALL_TIME)
         categories = await records.list_record_categories(filters=all_time, page_size=1)
         assert categories.total == 2
         assert categories.next is not None
@@ -286,7 +285,7 @@ async def test_exact_tags_and_orientation_select_one_category_per_size(
         async with factory() as uow:
             page = await uow.record_queries.list_record_categories(
                 filters=replace(
-                    filters, criteria=(RecordCriterion.SMALLEST,), version_scopes=(RecordVersionShortcut.ALL_TIME,)
+                    filters, criteria=(RecordCriterion.SMALLEST,), version_scope=RecordVersionShortcut.ALL_TIME
                 ),
                 page_size=20,
             )
@@ -366,7 +365,7 @@ async def test_pattern_restriction_showcase_and_creator_filters(
     await RecordComputationService(
         uow_factory=factory, actor=AnonymousActor(), compute_limiter=anyio.CapacityLimiter(1)
     ).rebuild(kinds=(BuildKind.DOOR,))
-    smallest = RecordListFilters(criteria=(RecordCriterion.SMALLEST,), version_scopes=(RecordVersionShortcut.ALL_TIME,))
+    smallest = RecordListFilters(criteria=(RecordCriterion.SMALLEST,), version_scope=RecordVersionShortcut.ALL_TIME)
 
     async def holders(filters: RecordListFilters = smallest) -> list[int]:
         """The holders of each matching category's smallest record, sorted."""
@@ -382,16 +381,24 @@ async def test_pattern_restriction_showcase_and_creator_filters(
         == await holders()
     )
     assert await holders(replace(smallest, any_pattern_slugs=("no-such-pattern",))) == []
+    assert await holders(replace(smallest, any_pattern_slugs=(no_slime.slug,))) == []
     assert await holders(replace(smallest, unrestricted=True)) == sorted([ids["full"], ids["funnel"], ids["trapdoor"]])
     assert await holders(replace(smallest, tag_slugs=(silent.slug,))) == [ids["full"]]
     assert await holders(replace(smallest, creator_name_ids=(bob.id,))) == sorted(
         [ids["funnel"], ids["funnel"], ids["trapdoor"]]
     )
+    alternatives = replace(smallest, tag_slugs=(silent.slug, "missing"), tag_match=MatchMode.ANY)
+    assert await holders(alternatives) == [ids["full"]]
+    assert await holders(replace(alternatives, tag_match=MatchMode.ALL)) == []
     both = replace(smallest, creator_name_ids=(alice.id, bob.id))
     assert await holders(both) == await holders()
-    assert await holders(replace(both, all_creators=True)) == [ids["trapdoor"]]
+    assert await holders(replace(both, creator_match=MatchMode.ALL)) == [ids["trapdoor"]]
 
     async with factory() as uow:
+        alternatives = replace(smallest, tag_ids=(no_slime.id,), tag_match=MatchMode.ANY)
+        choices = await uow.record_queries.record_category_choices(filters=alternatives)
+        assert RecordFilterOption(silent.slug, "Silent") in choices.tags
+        assert {option.value for option in choices.patterns} == {full.slug, funnel.slug}
         trapdoors = replace(smallest, door_orientations=("Trapdoor",))
         choices = await uow.record_queries.record_category_choices(filters=trapdoors)
         assert choices.door_orientations == ("Door", "Trapdoor")
@@ -438,7 +445,7 @@ async def test_reclassifying_a_holder_keeps_the_java_record_id(
 
     await computation(actor=context.effective).rebuild(kinds=(BuildKind.DOOR,))
     java = RecordListFilters(
-        edition="Java", criteria=(RecordCriterion.SMALLEST,), version_scopes=(RecordVersionShortcut.ALL_TIME,)
+        edition="Java", criteria=(RecordCriterion.SMALLEST,), version_scope=RecordVersionShortcut.ALL_TIME
     )
     async with factory() as uow:
         (original,) = (await uow.record_queries.list_published_records(filters=java, page_size=10)).items
@@ -503,9 +510,7 @@ async def test_series_group_sizes_under_one_heading(migrated_session_factory: as
     ).rebuild(kinds=(BuildKind.DOOR,))
 
     async with factory() as uow:
-        smallest = RecordListFilters(
-            criteria=(RecordCriterion.SMALLEST,), version_scopes=(RecordVersionShortcut.ALL_TIME,)
-        )
+        smallest = RecordListFilters(criteria=(RecordCriterion.SMALLEST,), version_scope=RecordVersionShortcut.ALL_TIME)
         first = await uow.record_queries.list_record_series(filters=smallest, page_size=1)
         # The larger series leads, and a page never splits one.
         assert first.total == 2

@@ -42,6 +42,7 @@ from squid.core.builds.domain import (
 from squid.core.builds.domain.opening_filter import suggested_openings
 from squid.core.builds.infrastructure.listing import door_opening_conditions
 from squid.core.builds.models import Build, BuildCredit
+from squid.core.filters import MatchMode
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector, offset_page
 from squid.core.persistence.paging import KeysetOrder
 from squid.core.records.application.metrics import holder_metrics
@@ -407,13 +408,19 @@ class PostgresRecordQueries:
         Showcase tags come from current holders' builds.
         """
         session = self._session()
-        pattern_filters = replace(filters, any_pattern_slugs=())
-        restriction_filters = replace(filters, unrestricted=False)
+        # Adding an alternative can bring back categories excluded by the current tag selection.
+        tag_filters = filters
+        if filters.tag_match is MatchMode.ANY and (filters.tag_ids or filters.tag_slugs):
+            tag_filters = replace(filters, tag_ids=(), tag_slugs=(), exact_tags=False)
+        pattern_filters = replace(tag_filters, any_pattern_slugs=())
+        restriction_filters = replace(tag_filters, unrestricted=False)
         types, _, _ = found = await self._category_tags(pattern_filters)
         if restriction_filters != pattern_filters:
             found = await self._category_tags(restriction_filters)
         _, restrictions, door_restrictions = found
-        outcomes = (await self._current(filters)).with_only_columns(TimelineCurrent.outcome_id).distinct().subquery()
+        outcomes = (
+            (await self._current(tag_filters)).with_only_columns(TimelineCurrent.outcome_id).distinct().subquery()
+        )
         showcase = set(
             await session.scalars(
                 select(TagAssignment.tag_id)
@@ -532,26 +539,16 @@ class PostgresRecordQueries:
         return tuple(result)
 
     async def _scope(self, filters: RecordListFilters) -> frozenset[int] | None:
-        """Resolve the filters' version keys to all-time (None) or the releases they name.
-
-        No key means all-time. An alias names its target in every edition, and keys naming
-        different scopes leave nothing to list.
-        """
-        keys = (filters.version,) if filters.version is not None else filters.version_scopes
-        scopes: list[frozenset[int] | None] = []
-        for key in dict.fromkeys(keys):
-            if key == RecordVersionShortcut.ALL_TIME:
-                scopes.append(None)
-            elif RELEASE_KEY.fullmatch(key):
-                scopes.append(frozenset({int(key)}))
-            else:
-                aliases = select(RecordVersionAlias.version_id).where(
-                    RecordVersionAlias.name == key, RecordVersionAlias.version_id.is_not(None)
-                )
-                scopes.append(frozenset(cast(int, v) for v in await self._session().scalars(aliases)))
-        if not scopes:
+        """Resolve a release, edition-specific alias, or all-time scope."""
+        key = filters.version or filters.version_scope
+        if key == RecordVersionShortcut.ALL_TIME:
             return None
-        return scopes[0] if all(scope == scopes[0] for scope in scopes) else frozenset()
+        if RELEASE_KEY.fullmatch(key):
+            return frozenset({int(key)})
+        aliases = select(RecordVersionAlias.version_id).where(
+            RecordVersionAlias.name == key, RecordVersionAlias.version_id.is_not(None)
+        )
+        return frozenset(cast(int, version) for version in await self._session().scalars(aliases))
 
     async def _standings(self, filters: RecordListFilters) -> Select[TimelineTitle, dict[str, object], Version | None]:
         """Select the current standings in the filters' scope that match them."""
@@ -566,8 +563,8 @@ class PostgresRecordQueries:
         current, category = TimelineCurrent, RecordCategory
         if filters.edition is not None:
             statement = statement.where(category.edition == filters.edition)
-        for build_kind in filters.build_kinds:
-            statement = statement.where(category.build_kind == build_kind)
+        if filters.build_kinds:
+            statement = statement.where(category.build_kind.in_(filters.build_kinds))
         if filters.criteria:
             statement = statement.where(current.criterion.in_(filters.criteria))
         statement = statement.where(
@@ -579,7 +576,7 @@ class PostgresRecordQueries:
                 flippable=category.orientation.in_(FLIPPABLE_ORIENTATIONS),
             )
         )
-        for status in filters.statuses:
+        if len(statuses := set(filters.statuses)) == 1:
             has_gaps = (
                 select(TimelineOutcome.id)
                 .where(
@@ -589,15 +586,16 @@ class PostgresRecordQueries:
                 .correlate(current)
                 .exists()
             )
-            statement = statement.where(has_gaps if status is RecordStatus.UNRESOLVED else not_(has_gaps))
-        kinds = await self._tag_kinds(filters.tag_ids, filters.tag_slugs)
-        if kinds is None:
+            statement = statement.where(has_gaps if RecordStatus.UNRESOLVED in statuses else not_(has_gaps))
+        kinds = await self._tag_kinds(filters.tag_ids, filters.tag_slugs, partial=filters.tag_match is MatchMode.ANY)
+        if kinds is None or ((filters.tag_ids or filters.tag_slugs) and not kinds):
             # A slug names at most one tag, so an unknown slug matches nothing.
             return statement.where(false())
         tag_ids = [tag_id for tag_id, kind in kinds.items() if kind is not TagSemanticKind.SHOWCASE]
+        tag_conditions = []
         for tag_id, kind in kinds.items():
             if kind is TagSemanticKind.SHOWCASE:
-                statement = statement.where(_holder_has_tag(tag_id))
+                tag_conditions.append(_holder_has_tag(tag_id))
         has_expansion_subtype = (
             select(TagDefinition.id)
             .where(
@@ -625,9 +623,12 @@ class PostgresRecordQueries:
                 matches = or_(
                     matches, and_(category.build_kind == BuildKind.DOOR, generic_expansion, has_expansion_subtype)
                 )
-            statement = statement.where(matches)
+            tag_conditions.append(matches)
+        for group in filters.tag_match.groups(tuple(tag_conditions)):
+            statement = statement.where(or_(*group))
         if filters.any_pattern_slugs:
-            patterns = await self._tag_kinds((), filters.any_pattern_slugs, partial=True) or {}
+            kinds = await self._tag_kinds((), filters.any_pattern_slugs, partial=True) or {}
+            patterns = [tag_id for tag_id, kind in kinds.items() if kind is TagSemanticKind.PATTERN]
             statement = statement.where(or_(false(), *(category.has_tag(id_) for id_ in patterns)))
             tag_ids.extend(patterns)
         if filters.exact_tags:
@@ -641,11 +642,7 @@ class PostgresRecordQueries:
                 .where(TimelineOutcomeBuild.outcome_id == current.outcome_id, ~TimelineOutcomeBuild.tied)
                 .correlate(current)
             )
-            # A holder needs a credit from each group: one group of every name, or a group per name.
-            groups = (
-                [(name,) for name in filters.creator_name_ids] if filters.all_creators else [filters.creator_name_ids]
-            )
-            for group in groups:
+            for group in filters.creator_match.groups(filters.creator_name_ids):
                 statement = statement.where(credited.where(BuildCredit.alias_id.in_(group)).exists())
         if filters.door_orientations:
             statement = statement.where(category.orientation.in_(filters.door_orientations))
