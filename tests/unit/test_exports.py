@@ -19,13 +19,15 @@ async def test_csv_distinguishes_null_empty_text_and_json() -> None:
     columns = {"title": "string", "label": "string", "note": "string?", "attributes": "json"}
     table = ExportTable("builds", columns, _rows())
     csv_file = await encode_export([table], ExportFormat.CSV)
-    first, second = csv.DictReader(StringIO(csv_file.content.decode()), quoting=csv.QUOTE_NOTNULL)
+    with csv_file.file as file:
+        first, second = csv.DictReader(StringIO(file.read().decode()), quoting=csv.QUOTE_NOTNULL)
     assert (first["title"], first["label"], first["note"]) == ("'=1+1", "", None)
     assert (second["title"], second["label"], second["note"]) == ("''literal", "x\ny", '"')
     assert json.loads(first["attributes"]) == ["a,b", "雪"]
     assert json.loads(second["attributes"]) == "text"
     data = await encode_export([ExportTable("builds", columns, _rows())], ExportFormat.JSON)
-    assert json.loads(data.content)["data"]["builds"] == [row async for row in _rows()]
+    with data.file as file:
+        assert json.load(file)["data"]["builds"] == [row async for row in _rows()]
 
 
 @pytest.mark.parametrize("format", ExportFormat)

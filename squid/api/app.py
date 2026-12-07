@@ -29,6 +29,7 @@ from squid.api.contract import (
 )
 from squid.api.dependencies import Accounts, CurrentCaller, get_accounts, service_dependencies
 from squid.api.errors import capture_exception, exception_handlers, responses
+from squid.api.exports import ExportMiddleware
 from squid.api.i18n import LocaleContextMiddleware
 from squid.api.idempotency import (
     CompleteIdempotentResponseMiddleware,
@@ -256,6 +257,7 @@ def create_api_app(
             DefineMiddleware(CompleteIdempotentResponseMiddleware),
             DefineMiddleware(RateLimitMiddleware),
             DefineMiddleware(CallerAuthenticationMiddleware, scopes={"http"}),
+            DefineMiddleware(ExportMiddleware),
         ],
     )
     # Wrap routing too: unmatched private descendants must also be uncacheable.

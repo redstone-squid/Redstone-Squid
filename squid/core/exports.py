@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from io import StringIO
 from tempfile import TemporaryFile
-from typing import Protocol
+from typing import BinaryIO, Protocol
 from zipfile import ZipFile
 
 from whenever import Instant
@@ -38,7 +38,8 @@ class ExportTable:
 
 @dataclass(frozen=True)
 class Download:
-    content: bytes
+    file: BinaryIO
+    size: int
     extension: str
     media_type: str
 
@@ -85,7 +86,7 @@ async def _json_tables(tables: Sequence[ExportTable], write: Callable[[str], Non
 
 
 async def encode_export(tables: Sequence[ExportTable], file_format: ExportFormat) -> Download:
-    """Finish writing the download before delivery. CSV uses unquoted empty fields for nulls."""
+    """Write a complete download. The caller owns the returned temporary file."""
     manifest = json.dumps(
         {
             "schema_version": 1,
@@ -107,7 +108,8 @@ async def encode_export(tables: Sequence[ExportTable], file_format: ExportFormat
 
         return write
 
-    with TemporaryFile() as output:
+    output = TemporaryFile()  # noqa: SIM115 - ownership transfers to the download
+    try:
         if file_format == ExportFormat.JSON:
             write = limited_writer(output)
             write('{"manifest":' + manifest + ',"data":')
@@ -124,8 +126,13 @@ async def encode_export(tables: Sequence[ExportTable], file_format: ExportFormat
                     with bundle.open(table.name + ".csv", "w") as member:
                         await _csv_table(table, limited_writer(member))
             extension, media_type = "zip", "application/zip"
-        if output.tell() > MAX_EXPORT_BYTES:
-            msg = "Export exceeds the 16 MiB download limit."
-            raise ValidationError(msg)
+        size = output.tell()
         output.seek(0)
-        return Download(output.read(), extension, media_type)
+    except BaseException:
+        output.close()
+        raise
+    if size > MAX_EXPORT_BYTES:
+        output.close()
+        msg = "Export exceeds the 16 MiB download limit."
+        raise ValidationError(msg)
+    return Download(output, size, extension, media_type)

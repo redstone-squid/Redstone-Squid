@@ -4,9 +4,10 @@ from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Annotated
 
-from litestar import Response, Router, get, post, put
+from litestar import Request, Router, get, post, put
 from litestar.di import NamedDependency, Provide
 from litestar.params import FromPath, FromQuery, JSONBody, PathParameter, QueryParameter
+from litestar.response import Stream
 from msgspec import Meta
 from pydantic import RootModel, SkipValidation
 
@@ -148,19 +149,20 @@ def record_category_filters(
 )
 async def export_records(
     application: Application,
+    request: Request,
     caller: CurrentCaller,
     category_filters: RecordFilters,
     status: FromQuery[list[RecordStatus] | None] = None,
     sort: FromQuery[RecordListSort] = RecordListSort.ID,
     file_format: FormatParam = ExportFormat.JSON,
-) -> Response[bytes]:
+) -> Stream:
     """Download all matching records results in display order."""
     download = await application.catalogue_exports.records(
         file_format,
         filters=replace(category_filters, statuses=tuple(dict.fromkeys(status or ()))),
         sort=sort,
     )
-    return export_response("records", download)
+    return export_response(request, "records", download)
 
 
 @get(

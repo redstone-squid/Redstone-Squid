@@ -12,7 +12,7 @@ from litestar.di import NamedDependency, Provide
 from litestar.exceptions import ValidationException
 from litestar.openapi.datastructures import ResponseSpec
 from litestar.params import FromPath, FromQuery, HeaderParameter, JSONBody
-from litestar.response import File
+from litestar.response import File, Stream
 from msgspec import Meta
 from pydantic import SkipValidation
 
@@ -198,6 +198,7 @@ async def build_listing(
 )
 async def export_builds(
     application: Application,
+    request: Request,
     caller: CurrentCaller,
     permissions: Permissions,
     door_opening: DoorOpening,
@@ -207,7 +208,7 @@ async def export_builds(
     submitted_by: FromQuery[Literal["me"] | None] = None,
     sort: FromQuery[BuildListSort] = BuildListSort.ID,
     file_format: FormatParam = ExportFormat.JSON,
-) -> Response[bytes]:
+) -> Stream:
     """Download all matching builds results in display order."""
     statuses, submitter_id, filters = await build_listing(
         permissions,
@@ -221,7 +222,7 @@ async def export_builds(
     download = await application.catalogue_exports.builds(
         file_format, statuses=statuses, submitter_account_id=submitter_id, filters=filters, sort=sort
     )
-    return export_response("builds", download)
+    return export_response(request, "builds", download)
 
 
 @get(

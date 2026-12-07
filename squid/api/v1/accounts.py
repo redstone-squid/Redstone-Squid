@@ -3,7 +3,7 @@
 from typing import Annotated, override
 from uuid import UUID
 
-from litestar import Response, Router, delete, get, patch, post, put
+from litestar import Request, Response, Router, delete, get, patch, post, put
 from litestar.di import NamedDependency, Provide
 from litestar.dto import DataclassDTO, DTOConfig
 from litestar.params import (
@@ -14,6 +14,7 @@ from litestar.params import (
     PathParameter,
     SkipValidation,
 )
+from litestar.response import Stream
 from litestar.typing import FieldDefinition
 from whenever import Instant
 
@@ -201,9 +202,10 @@ async def get_me(accounts: Accounts, caller: UserCaller) -> Response[AccountDeta
 )
 async def export_me(
     application: Application,
+    request: Request,
     caller: UserCaller,
     file_format: FormatParam = ExportFormat.JSON,
-) -> Response[bytes]:
+) -> Stream:
     """Download profile, identities, credits, claims, submissions, drafts, preferences and notice receipt.
 
     Sign in with the owning browser session. The JSON document or ZIP of CSV tables includes
@@ -211,7 +213,7 @@ async def export_me(
     """
     caller.browser_binding()
     download = await application.account_exports.download(file_format)
-    return export_response("account", download)
+    return export_response(request, "account", download)
 
 
 @delete(

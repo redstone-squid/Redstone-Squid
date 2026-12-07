@@ -4,9 +4,10 @@ import logging
 from collections.abc import Sequence
 from typing import Annotated
 
-from litestar import Request, Response, Router, get
+from litestar import Request, Router, get
 from litestar.di import Provide
 from litestar.params import QueryParameter
+from litestar.response import Stream
 
 from squid.api.contract import ANONYMOUS, contract, transport_only
 from squid.api.dependencies import Application, BuildQueries, CurrentCaller, Search, get_build_queries, get_search
@@ -87,6 +88,7 @@ def search_request(
 )
 async def export_search(
     application: Application,
+    request: Request,
     caller: CurrentCaller,
     q: Annotated[str, QueryParameter(max_length=1_000)],
     search_scope: Annotated[SearchScope, QueryParameter(name="scope")] = SearchScope.ALL,
@@ -99,16 +101,16 @@ async def export_search(
     opening_time_min: Annotated[int | None, QueryParameter(ge=0)] = None,
     opening_time_max: Annotated[int | None, QueryParameter(ge=0)] = None,
     file_format: FormatParam = ExportFormat.JSON,
-) -> Response[bytes]:
+) -> Stream:
     """Download the complete browsable search result in display order, including grouped matches.
 
     Relevance searches use the same ranked candidate pool as the search screen.
     """
-    request = search_request(
+    query = search_request(
         q, search_scope, sort, group_by_build, width_min, width_max, opening_time_min, opening_time_max
     )
-    download = await application.catalogue_exports.search(file_format, request)
-    return export_response("search", download)
+    download = await application.catalogue_exports.search(file_format, query)
+    return export_response(request, "search", download)
 
 
 @get(

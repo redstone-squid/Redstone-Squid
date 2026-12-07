@@ -3,6 +3,7 @@
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from http.cookies import SimpleCookie
+from io import BytesIO
 from typing import override
 from urllib.parse import parse_qs, urlsplit
 from uuid import uuid4
@@ -297,10 +298,14 @@ def test_account_export_delivers_the_selected_file_to_its_owner(login: BrowserLo
     assert login.client.get(endpoint).status_code in (401, 403)
     login.sign_in()
     exports = login.client.app.state.runtime.open(TEST_WORKER).account_exports
-    exports.download.return_value = Download(b"archive bytes", "zip", "application/zip")
+    body = b"archive bytes" * 10_000
+    file = BytesIO(body)
+    exports.download.return_value = Download(file, len(body), "zip", "application/zip")
     response = login.client.get(endpoint)
     assert response.status_code == 200
-    assert response.content == b"archive bytes"
+    assert response.content == body
+    assert response.headers["content-length"] == str(len(body))
+    assert file.closed
     assert response.headers["content-type"] == "application/zip"
     assert "no-store" in response.headers["cache-control"]
     assert response.headers["content-disposition"] == 'attachment; filename="squid-account.zip"'

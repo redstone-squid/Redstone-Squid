@@ -3,7 +3,7 @@
 import csv
 import json
 from functools import partial
-from io import BytesIO, StringIO
+from io import StringIO
 from unittest.mock import Mock
 from zipfile import ZipFile
 
@@ -56,15 +56,17 @@ async def test_download_membership_and_file_formats(migrated_session_factory: as
         actor = UserActor(account_id=account_id)
         return AccountExports(snapshots(actor), actor=actor)
 
-    owner_json = json.loads((await accounts(owner).download(ExportFormat.JSON)).content)["data"]
+    with (await accounts(owner).download(ExportFormat.JSON)).file as file:
+        owner_json = json.load(file)["data"]
     assert owner_json["submissions"][0]["content"] == {"description": "Submitted value"}
     assert owner_json["credits"] == []
     (subscription,) = owner_json["notification_subscriptions"]
     assert subscription["creator_id"] == str(creator.public_account_id)
     assert subscription["record_id"] is None
-    creator_json = json.loads((await accounts(creator_id).download(ExportFormat.JSON)).content)
+    with (await accounts(creator_id).download(ExportFormat.JSON)).file as file:
+        creator_json = json.load(file)
     archive = await accounts(creator_id).download(ExportFormat.CSV)
-    with ZipFile(BytesIO(archive.content)) as bundle:
+    with archive.file, ZipFile(archive.file) as bundle:
         manifest = json.loads(bundle.read("manifest.json"))
         assert manifest["tables"] == creator_json["manifest"]["tables"]
         for name in ("credits", "submissions", "submitted_builds"):
@@ -91,8 +93,11 @@ async def test_download_membership_and_file_formats(migrated_session_factory: as
         sort=BuildListSort.ID,
     )
     assert build_file.extension == "csv"
-    assert [row["id"] for row in csv.DictReader(StringIO(build_file.content.decode()))] == expected_ids
+    with build_file.file as file:
+        assert [row["id"] for row in csv.DictReader(StringIO(file.read().decode()))] == expected_ids
     records = await catalogue.records(ExportFormat.JSON, filters=ALL_RECORDS, sort=RecordListSort.ID)
-    assert "records" in json.loads(records.content)["data"]
+    with records.file as file:
+        assert "records" in json.load(file)["data"]
     search = await catalogue.search(ExportFormat.JSON, SearchRequest(query="absent", scope=SearchScope.ALL))
-    assert json.loads(search.content)["data"]["search"] == []
+    with search.file as file:
+        assert json.load(file)["data"]["search"] == []
