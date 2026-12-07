@@ -86,6 +86,7 @@ from squid.core.records.timeline_models import (
     TimelinePublishedOutcome,
     TimelineTitle,
 )
+from squid.core.search.infrastructure.repository import PostgresSearchBackend
 from squid.core.tags.domain import TagModerationStatus, TagSemanticKind
 from squid.core.tags.domain.official import Expansion
 from squid.core.tags.models import TagAssignment, TagDefinition, TagRelation, TagSlug
@@ -203,22 +204,37 @@ class PostgresRecordQueries:
         """List one offset-addressed page of categories, each as its current standings in criterion order."""
         session = self._session()
         key = RecordCategory.id
-        listing = (await self._current(filters)).with_only_columns(key).group_by(key)
+        current = await self._current(filters)
+        match = await self._search_match(filters.query) if filters.query else None
+        if match is not None:
+            current = current.where(match)
+        listing = current.with_only_columns(key).group_by(key)
         order = RecordCategory.catalogue_order
         if sort is RecordCategorySort.RECENTLY_CHANGED:
             order = func.max(_changed_at()).desc().nulls_last()
         offset = selector.offset or 0
         page = (
             await session.execute(
-                listing.add_columns(func.count().over()).order_by(order, key).offset(offset).limit(page_size)
+                listing.add_columns(
+                    func.count().over(),
+                    func.array_agg(TimelineCurrent.title_id) if match is not None else literal(None),
+                )
+                .order_by(order, key)
+                .offset(offset)
+                .limit(page_size)
             )
         ).all()
         if not page:
             total = await session.scalar(select(func.count()).select_from(listing.subquery())) if offset else 0
             return offset_page((), offset=offset, page_size=page_size, total=total or 0)
-        ids = [category_id for category_id, _ in page]
+        ids = [category_id for category_id, _, _ in page]
         total = page[0][1]
         by_id = await self._grouped(ids, filters)
+        if match is not None:
+            for category_id, _, matches in page:
+                by_id[category_id] = [
+                    replace(record, search_match=record.standing.title_id in matches) for record in by_id[category_id]
+                ]
         items = tuple(tuple(by_id[id_]) for id_ in ids if by_id[id_])
         return offset_page(items, offset=offset, page_size=page_size, total=total)
 
@@ -239,17 +255,16 @@ class PostgresRecordQueries:
         """
         session = self._session()
         category = RecordCategory
-        categories = (
-            (await self._current(filters))
-            .with_only_columns(
-                category.id.label("category_id"),
-                category.catalogue_order,
-                func.cardinality(category.restriction_ids).label("restrictions"),
-                func.min(category.id).over(partition_by=category.series()).label("series"),
-                _changed_at().label("changed_at"),
-            )
-            .subquery()
-        )
+        current = await self._current(filters)
+        if filters.query:
+            current = current.where(await self._search_match(filters.query))
+        categories = current.with_only_columns(
+            category.id.label("category_id"),
+            category.catalogue_order,
+            func.cardinality(category.restriction_ids).label("restrictions"),
+            func.min(category.id).over(partition_by=category.series()).label("series"),
+            _changed_at().label("changed_at"),
+        ).subquery()
         series = (
             select(
                 categories.c.series,
@@ -292,6 +307,11 @@ class PostgresRecordQueries:
             by_series[series_id].extend(by_category[category_id])
         items = tuple((id_, tuple(by_series[id_])) for id_, _ in page if by_series[id_])
         return offset_page(items, offset=offset, page_size=page_size, total=page[0][1])
+
+    async def _search_match(self, query: str) -> ColumnElement[bool]:
+        keys = await PostgresSearchBackend(self._session).matching_record_keys(query)
+        key = func.concat("record:", TimelineCurrent.title_id, func.coalesce("@" + sql_cast(Version.id, String), ""))
+        return key.in_(keys)
 
     async def _grouped(
         self, category_ids: Sequence[int], filters: RecordListFilters

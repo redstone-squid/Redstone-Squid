@@ -80,6 +80,7 @@ class RecordListFilters:
     Tag filters match patterns and restrictions on the category and showcase tags on current holders' builds.
     """
 
+    query: str = ""
     build_kinds: tuple[BuildKind, ...] = ()
     criteria: tuple[RecordCriterion, ...] = ()
     version_scope: RecordVersionShortcut = RecordVersionShortcut.ALL_TIME
@@ -182,6 +183,7 @@ class GroupedStanding:
     category_name: CatalogueName
     series_name: CatalogueName
     door_opening: DoorOpeningSize | None = None
+    search_match: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -240,6 +242,19 @@ class CategoryRecord:
     criterion: RecordCriterion
     metrics: Mapping[str, RecordMetric]
     holders: tuple[PublicBuildMention, ...]
+    search_match: bool = False
+
+    @classmethod
+    def of(cls, record: GroupedStanding, mentions: Mapping[int, PublicBuildMention]) -> Self:
+        standing = record.standing
+        return cls(
+            standing.title_id,
+            standing.name,
+            standing.criterion,
+            {} if standing.criterion is RecordCriterion.FRONTIER else standing.metrics,
+            tuple(mentions[id] for id in standing.holder_build_ids if id in mentions),
+            record.search_match,
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -272,16 +287,7 @@ class RecordCategorySummary:
             changed_at=_latest(record.standing.changed_at for record in records),
             release=first.release,
             door_opening=records[0].door_opening,
-            records=tuple(
-                CategoryRecord(
-                    standing.title_id,
-                    standing.name,
-                    standing.criterion,
-                    {} if standing.criterion is RecordCriterion.FRONTIER else standing.metrics,
-                    tuple(mentions[id] for id in standing.holder_build_ids if id in mentions),
-                )
-                for standing in (record.standing for record in records)
-            ),
+            records=tuple(CategoryRecord.of(record, mentions) for record in records),
         )
 
 

@@ -5,7 +5,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import replace
 from typing import override
 
-from sqlalchemy import BigInteger, Integer, Text, cast, func, literal, or_, select, true
+from sqlalchemy import BigInteger, Integer, Select, Text, cast, func, literal, or_, select, true
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
@@ -22,6 +22,7 @@ from squid.core.search.application import (
     positive_text_expressions,
     reciprocal_rank_fusion,
 )
+from squid.core.search.application.parser import SearchQueryParser
 from squid.core.search.application.ports import QueryEmbedding
 from squid.core.search.application.query_analysis import close_match_terms, mentions_field
 from squid.core.search.domain import (
@@ -36,6 +37,7 @@ from squid.core.search.domain.query import expression_applies_to
 from squid.core.search.domain.text import TermExpansion, close_distance, terms
 from squid.core.search.infrastructure.compiler import compile_holder_query, compile_query, rank_query
 from squid.core.search.infrastructure.coverage import missing_current_records, pending_record_requests
+from squid.core.search.infrastructure.fields import PostgresFieldRegistryProvider
 from squid.core.search.infrastructure.results import ResultOrder, ResultPager
 from squid.core.search.models import SearchDocument, SearchTerm, SearchValue
 
@@ -95,6 +97,14 @@ class PostgresSearchBackend(SearchBackend):
                 await session.scalar(select(pending_record_requests.exists() | missing_current_records.exists()))
             )
         return replace(page, total_is_bounded=bounded, records_indexing=indexing)
+
+    async def matching_record_keys(self, source: str) -> Select[str]:
+        """Select every matching record document for a catalogue-ordered listing."""
+        registry = await PostgresFieldRegistryProvider(self._session).registry()
+        query = SearchQueryParser(registry, scope=SearchScope.RECORDS).parse(source)
+        expansion = await self._expansion(self._session(), query)
+        predicate = self.compile_predicate(SearchRequest(source, scope=SearchScope.RECORDS), query, expansion)
+        return select(SearchDocument.source_key).where(predicate, SearchDocument.status == "current")
 
     @override
     async def histogram(self, request: SearchRequest, query: SearchQuery, field: str) -> list[tuple[int, int, int]]:

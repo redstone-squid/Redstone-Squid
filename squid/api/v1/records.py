@@ -245,6 +245,7 @@ async def list_record_categories(
     records: PublicRecords,
     caller: CurrentCaller,
     category_filters: RecordFilters,
+    q: Annotated[str, QueryParameter(max_length=1_000)] = "",
     sort: FromQuery[RecordCategorySort] = RecordCategorySort.CATALOGUE,
     page_size: PageSizeParam = 20,
     offset: OffsetParam = None,
@@ -257,7 +258,7 @@ async def list_record_categories(
     page, criteria = await records.list_categories(
         selector=PageSelector(offset=offset),
         sort=sort,
-        filters=category_filters,
+        filters=replace(category_filters, query=q.strip()),
         page_size=page_size,
     )
     listing = Page[RecordCategorySummary].from_domain(page)
@@ -299,6 +300,7 @@ async def list_record_series(
     caller: CurrentCaller,
     filters: RecordFilters,
     criterion: FromQuery[RecordCriterion] = RecordCriterion.SMALLEST,
+    q: Annotated[str, QueryParameter(max_length=1_000)] = "",
     sort: FromQuery[RecordCategorySort] = RecordCategorySort.CATALOGUE,
     page_size: PageSizeParam = 10,
     offset: OffsetParam = None,
@@ -312,7 +314,7 @@ async def list_record_series(
         criterion=criterion,
         selector=PageSelector(offset=offset),
         sort=sort,
-        filters=filters,
+        filters=replace(filters, query=q.strip()),
         page_size=page_size,
     )
     listing = Page[RecordSeries].from_domain(page)

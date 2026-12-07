@@ -578,6 +578,7 @@ export type CategoryRecord = {
         [key: string]: RecordMetric;
     };
     holders: Array<PublicBuildMention>;
+    search_match?: boolean;
 };
 
 /**
@@ -12156,6 +12157,7 @@ export type RecordsCategoriesData = {
         version?: string | null;
         tag_match?: MatchMode;
         criterion?: Array<RecordCriterion> | null;
+        q?: string;
         /**
          * Display orders for record categories.
          *
@@ -12296,6 +12298,7 @@ export type RecordsSeriesData = {
          * A metric by which records are classified.
          */
         criterion?: RecordCriterion;
+        q?: string;
         /**
          * Display orders for record categories.
          *

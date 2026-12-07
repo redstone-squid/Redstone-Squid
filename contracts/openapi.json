@@ -22146,6 +22146,19 @@
             "allowReserved": false
           },
           {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 1000,
+              "default": ""
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
             "name": "sort",
             "in": "query",
             "schema": {
@@ -22952,6 +22965,19 @@
               "$ref": "#/components/schemas/RecordCriterion"
             },
             "description": "A metric by which records are classified.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 1000,
+              "default": ""
+            },
             "required": false,
             "deprecated": false,
             "allowEmptyValue": false,
@@ -43322,6 +43348,10 @@
               "$ref": "#/components/schemas/PublicBuildMention"
             },
             "type": "array"
+          },
+          "search_match": {
+            "type": "boolean",
+            "default": false
           }
         },
         "type": "object",
