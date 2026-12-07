@@ -221,10 +221,7 @@ class FakeRuns:
         return [
             standing
             for standing in self.listed
-            if all(
-                (standing.version_id is None) == (scope is RecordVersionShortcut.ALL_TIME)
-                for scope in filters.version_scopes
-            )
+            if (standing.version_id is None) == (filters.version_scope is RecordVersionShortcut.ALL_TIME)
         ]
 
     async def build_titles(self, build_ids: Collection[int]) -> dict[int, BuildRecords]:

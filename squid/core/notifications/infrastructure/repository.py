@@ -1293,12 +1293,14 @@ def _filter_matches(
         return False
     if record_filter.door_sizes and gain.door_size not in record_filter.door_sizes:
         return False
-    for predicate in record_filter.tags:
-        if predicate.tag_id not in tags:
-            return False
-        if predicate.operator == "exact" and not _exact_value(tags[predicate.tag_id], predicate.value):
-            return False
-    return True
+    return all(
+        any(
+            predicate.tag_id in tags
+            and (predicate.operator != "exact" or _exact_value(tags[predicate.tag_id], predicate.value))
+            for predicate in group
+        )
+        for group in record_filter.tag_match.groups(record_filter.tags)
+    )
 
 
 def _exact_value(stored: Decimal | str | bool | None, expected: str | int | float | bool | None) -> bool:

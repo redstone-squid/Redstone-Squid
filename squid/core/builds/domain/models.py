@@ -19,6 +19,7 @@ from typing import (
 
 from squid.core.builds.domain.opening_filter import ANY_DOOR_OPENING, DoorOpeningFilter
 from squid.core.errors import DataIntegrityError, InvalidStateError
+from squid.core.filters import MatchMode
 from squid_i18n import md_tr
 
 
@@ -168,6 +169,11 @@ class BuildListFilters:
     unattributed: bool = False
     """Match only credits under `creator_name_ids` that no public account owns."""
     door_opening: DoorOpeningFilter = ANY_DOOR_OPENING
+
+    account_match: MatchMode = MatchMode.ANY
+    creator_match: MatchMode = MatchMode.ANY
+    version_match: MatchMode = MatchMode.ANY
+    tag_match: MatchMode = MatchMode.ALL
 
 
 EMPTY_BUILD_FILTERS = BuildListFilters()

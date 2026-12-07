@@ -615,7 +615,7 @@ async def test_correcting_an_opening_updates_the_catalogue_and_registered_ranges
     await catalogue(actor=worker.effective).process_queue()
     assert await ranges(actor=worker.effective).process_queue() == (2, 0)
     filters = RecordListFilters(
-        edition="Java", criteria=(RecordCriterion.SMALLEST,), version_scopes=(RecordVersionShortcut.ALL_TIME,)
+        edition="Java", criteria=(RecordCriterion.SMALLEST,), version_scope=RecordVersionShortcut.ALL_TIME
     )
     async with factory() as uow:
         (record,) = (await uow.record_queries.list_published_records(filters=filters, page_size=10)).items

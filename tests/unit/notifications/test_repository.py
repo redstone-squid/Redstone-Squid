@@ -7,7 +7,8 @@ from typing import cast
 from sqlalchemy import CheckConstraint
 from sqlalchemy.dialects.postgresql import dialect
 
-from squid.core.notifications.domain import NotificationKind, RecordSubscriptionFilter, SubscriptionKind
+from squid.core.filters import MatchMode
+from squid.core.notifications.domain import NotificationKind, RecordSubscriptionFilter, SubscriptionKind, TagPredicate
 from squid.core.notifications.infrastructure.repository import _exact_value, _filter_matches, _RecordGain
 from squid.core.notifications.models import InboxNotification, NotificationSubscription
 from squid.core.persistence.types import StrEnumText
@@ -33,6 +34,16 @@ def test_door_size_filters_match_only_records_of_that_opening() -> None:
     assert _filter_matches(three, gain("3x3"), {})
     assert not _filter_matches(three, gain("3x3x2"), {})
     assert not _filter_matches(three, gain(None, "extender"), {})
+
+
+def test_any_tag_filter_round_trips_and_accepts_one_matching_predicate() -> None:
+    gain = _RecordGain(1, 2, catalogue_name("Fastest door"), "fastest", "door", "3x3", edition="Java")
+    tags = (TagPredicate(1), TagPredicate(2, "exact", 3))
+    selected = RecordSubscriptionFilter(tags=tags, tag_match=MatchMode.ANY)
+    assert RecordSubscriptionFilter.from_dict(selected.as_dict()) == selected
+    assert _filter_matches(selected, gain, {2: Decimal(3)})
+    assert not _filter_matches(selected, gain, {2: Decimal(4)})
+    assert not _filter_matches(RecordSubscriptionFilter(tags=tags), gain, {2: Decimal(3)})
 
 
 def test_persisted_kind_checks_are_total_over_domain_enums() -> None:

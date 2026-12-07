@@ -73,7 +73,7 @@ async def test_list_filters_are_applied_to_both_rows_and_count() -> None:
     repository = PostgresRecordQueries(lambda: session)
     filters = RecordListFilters(
         build_kinds=(BuildKind.DOOR,),
-        version_scopes=(RecordVersionShortcut.UP_TO_DATE,),
+        version_scope=RecordVersionShortcut.UP_TO_DATE,
         statuses=(RecordStatus.UNRESOLVED,),
         tag_ids=(17,),
     )

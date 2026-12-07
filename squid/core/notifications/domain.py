@@ -28,6 +28,7 @@ from squid.core.builds.domain.titles import format_build_category
 from squid.core.builds.models import Build
 from squid.core.catalogue.domain.titles import CatalogueName, FormattedTitle, StoredTitleTerm
 from squid.core.errors import DataIntegrityError, ValidationError
+from squid.core.filters import MatchMode
 from squid.core.i18n import tr
 from squid.core.records.domain.events import FrontierGain
 from squid.core.records.domain.models import DOOR_SIZE_PATTERN, RELEASE_KEY, RecordCriterion
@@ -367,7 +368,7 @@ class RecordSubscriptionFilter:
     """Conditions for following record gains.
 
     Empty fields impose no restriction. Nonempty fields must all match; values
-    within each field are alternatives, and every tag predicate is required.
+    within each field are alternatives, and tag_match defaults to requiring every tag predicate.
     `door_sizes` are door openings as record categories spell them, so they only
     match doors.
     """
@@ -377,6 +378,7 @@ class RecordSubscriptionFilter:
     version_scopes: frozenset[str] = frozenset()
     door_sizes: frozenset[str] = frozenset()
     tags: tuple[TagPredicate, ...] = ()
+    tag_match: MatchMode = MatchMode.ALL
 
     def __post_init__(self) -> None:
         if not any((self.build_kinds, self.criteria, self.version_scopes, self.door_sizes, self.tags)):
@@ -411,6 +413,8 @@ class RecordSubscriptionFilter:
                     t"contain only one predicate per tag"
                 )
             )
+        if len(self.tags) < 2:
+            object.__setattr__(self, "tag_match", MatchMode.ALL)
         object.__setattr__(self, "tags", tuple(sorted(self.tags, key=lambda tag: tag.tag_id)))
 
     def summary(self, tag_names: Mapping[int, str]) -> Text:
@@ -426,7 +430,10 @@ class RecordSubscriptionFilter:
         ]
         if self.door_sizes:
             groups.append(Text.join(", ", sorted(self.door_sizes)))
-        groups.extend(predicate.summary(tag_names.get(predicate.tag_id)) for predicate in self.tags)
+        groups.extend(
+            Text.join(" / ", [predicate.summary(tag_names.get(predicate.tag_id)) for predicate in group])
+            for group in self.tag_match.groups(self.tags)
+        )
         return Text.join(" · ", groups)
 
     def as_dict(self) -> dict[str, JsonValue]:
@@ -438,6 +445,8 @@ class RecordSubscriptionFilter:
             "tags": [predicate.as_dict() for predicate in self.tags],
         }
         # Follows are deduplicated by comparing stored JSON, which predates door sizes.
+        if self.tags and self.tag_match is MatchMode.ANY:
+            value["tag_match"] = self.tag_match.value
         if self.door_sizes:
             value["door_sizes"] = [*sorted(self.door_sizes)]
         return value
@@ -477,8 +486,9 @@ class RecordSubscriptionFilter:
                 version_scopes=_string_set(value.get("version_scopes", []), "version_scopes"),
                 door_sizes=_string_set(value.get("door_sizes", []), "door_sizes"),
                 tags=tuple(tags),
+                tag_match=MatchMode(value.get("tag_match", "all")),
             )
-        except ValidationError as error:
+        except (ValueError, ValidationError) as error:
             raise DataIntegrityError(
                 tr(
                     t"notifications-persisted-record-filter = "

@@ -95,10 +95,10 @@ class PublicRecordQueryService:
     ) -> tuple[Page[RecordCategorySummary], tuple[RecordCriterion, ...]]:
         """Return one page of categories in a version scope, and the criteria the listing could show.
 
-        `filters.version_scopes` is replaced by `version_scope`. Other filters apply to the
+        `filters.version_scope` is replaced by `version_scope`. Other filters apply to the
         records shown, so a criterion filter leaves the other criteria out of each category.
         """
-        filters = replace(filters, version_scopes=(version_scope,))
+        filters = replace(filters, version_scope=version_scope)
         async with self._uow_factory() as uow:
             page = await uow.record_queries.list_record_categories(
                 selector=selector, sort=sort, filters=filters, page_size=page_size
@@ -132,7 +132,7 @@ class PublicRecordQueryService:
         Each choice list ignores its own filter, so picking one option keeps the others offered.
         Answers are cached until records are published, an alias moves, or `CHOICES_TTL_SECONDS` pass.
         """
-        filters = replace(filters, version_scopes=(version_scope,))
+        filters = replace(filters, version_scope=version_scope)
         async with self._uow_factory() as uow:
             key = (filters, await uow.record_queries.publication_marker())
             cached = self._choices.get(key)
@@ -160,7 +160,7 @@ class PublicRecordQueryService:
 
         `version_scope` and `criterion` replace those filters.
         """
-        filters = replace(filters, version_scopes=(version_scope,), criteria=(criterion,))
+        filters = replace(filters, version_scope=version_scope, criteria=(criterion,))
         async with self._uow_factory() as uow:
             page = await uow.record_queries.list_record_series(
                 selector=selector, sort=sort, filters=filters, page_size=page_size
@@ -184,7 +184,7 @@ class PublicRecordQueryService:
         """Return the latest new, tied, or broken records in a version scope, newest first."""
         async with self._uow_factory() as uow:
             changes = await uow.record_queries.list_holder_changes(
-                filters=replace(filters, version_scopes=(version_scope,)), limit=limit
+                filters=replace(filters, version_scope=version_scope), limit=limit
             )
         ids = tuple(
             dict.fromkeys(

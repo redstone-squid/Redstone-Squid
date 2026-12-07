@@ -9,6 +9,7 @@ from typing import Self
 from squid.core.builds.application.queries import PublicBuildMention, PublicBuildSummary
 from squid.core.builds.domain import ANY_DOOR_OPENING, DoorOpeningFilter, DoorOrientationLiteral, RestrictionTypeLiteral
 from squid.core.catalogue.domain.titles import CatalogueName
+from squid.core.filters import MatchMode
 from squid.core.records.application.metrics import RecordHolderSummary, RecordMetric
 from squid.core.records.application.standings import RecordHolderPeriod, RecordStatus, TitleStanding
 from squid.core.records.domain import BuildKind, CandidateGap, RecordCriterion, RecordVersionShortcut
@@ -76,13 +77,12 @@ class RecordCriterionTab:
 class RecordListFilters:
     """Filters for current results.
 
-    Every given tag must be one of the record's patterns or restrictions, or, for a showcase tag,
-    be on one of its current holders' builds.
+    Tag filters match patterns and restrictions on the category and showcase tags on current holders' builds.
     """
 
     build_kinds: tuple[BuildKind, ...] = ()
     criteria: tuple[RecordCriterion, ...] = ()
-    version_scopes: tuple[RecordVersionShortcut, ...] = ()
+    version_scope: RecordVersionShortcut = RecordVersionShortcut.ALL_TIME
     statuses: tuple[RecordStatus, ...] = ()
     tag_ids: tuple[int, ...] = ()
     tag_slugs: tuple[str, ...] = ()
@@ -102,8 +102,8 @@ class RecordListFilters:
     """Keeps records without restrictions."""
     creator_name_ids: tuple[int, ...] = ()
     """Keeps records whose current holders' builds credit any of these creator names."""
-    all_creators: bool = False
-    """Requires every one of `creator_name_ids` rather than any."""
+    creator_match: MatchMode = MatchMode.ANY
+    tag_match: MatchMode = MatchMode.ALL
 
     @property
     def narrows_records(self) -> bool:

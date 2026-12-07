@@ -653,7 +653,7 @@ async def test_record_versions_filter_browse_and_search() -> None:
     records = AsyncMock(spec=PublicRecordQueryService)
 
     async def list_page(*, filters: RecordListFilters, **kwargs: object) -> Page[PublicRecordSummary]:
-        (version_scope,) = filters.version_scopes
+        version_scope = filters.version_scope
         current = version_scope is RecordVersionShortcut.UP_TO_DATE
         record = _summary(
             1,
