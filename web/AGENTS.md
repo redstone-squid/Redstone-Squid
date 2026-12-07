@@ -17,6 +17,11 @@ tell the user instead of working around it.
   `src/api-client`, `src/workbench` (`/design-system`), `src/generated` (`*.gen.ts`, never
   edited by hand).
 
+Workbench stories (`src/workbench/stories`, served at `/design-system`) show every `src/ui`
+component and many feature components, such as `OpeningFilter` and the record cards. When you
+change a component's props, states or look, check its story and decide whether it should show
+the change.
+
 ESLint enforces which layer may import which (`scripts/lint/`); when it blocks you, move the
 code to the right layer. Import across directories with `@/`.
 
