@@ -49,14 +49,17 @@ WITH notes AS (
                volume_note,
                '^[[:blank:]]*Reported volume:[[:blank:]]*'
                '(?:([~≈]|(?:about|around|roughly|approx(?:imately)?)\y\.?)[[:blank:]]*)?'
-               '([0-9]{1,16}|[0-9]{1,3}(?:,[0-9]{3}){1,5})'
-               '(?:[[:blank:]]*(?:(?:cubic[[:blank:]]+)?blocks?|b[³3]?|blocks?[³3]))?[[:space:]]*$',
+               || U&'([0-9]{1,16}|[0-9]{1,3}(?:,[0-9]{3}){1,5}|[0-9]{1,3}(?:[ \00A0\2009\202F][0-9]{3}){1,5})(ish)?'
+               || '(?:[[:blank:]]*(?:(?:cubic[[:blank:]]+)?blocks?|b[³3]?|blocks?[³3]|blocks?[[:blank:]]+volume))?'
+               '[[:space:]]*$',
                'i'
            ) AS parts
     FROM notes
     WHERE note_count = 1 AND reported_volume IS NULL
 ), claims AS (
-    SELECT parsed.*, replace(parts[2], ',', '')::bigint AS volume, parts[1] IS NOT NULL AS approximate
+    SELECT parsed.*,
+           translate(parts[2], U&', \00A0\2009\202F', '')::bigint AS volume,
+           parts[1] IS NOT NULL OR parts[3] IS NOT NULL AS approximate
     FROM parsed
 ), eligible AS (
     SELECT * FROM claims WHERE volume BETWEEN 1 AND 9007199254740991
