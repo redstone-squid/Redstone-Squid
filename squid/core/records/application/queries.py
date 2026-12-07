@@ -87,7 +87,6 @@ class PublicRecordQueryService:
     async def list_categories(
         self,
         *,
-        version_scope: RecordVersionShortcut,
         selector: PageSelector = FIRST_PAGE,
         sort: RecordCategorySort = RecordCategorySort.CATALOGUE,
         filters: RecordListFilters = ALL_RECORDS,
@@ -95,10 +94,8 @@ class PublicRecordQueryService:
     ) -> tuple[Page[RecordCategorySummary], tuple[RecordCriterion, ...]]:
         """Return one page of categories in a version scope, and the criteria the listing could show.
 
-        `filters.version_scope` is replaced by `version_scope`. Other filters apply to the
-        records shown, so a criterion filter leaves the other criteria out of each category.
+        A criterion filter leaves the other criteria out of each category.
         """
-        filters = replace(filters, version_scope=version_scope)
         async with self._uow_factory() as uow:
             page = await uow.record_queries.list_record_categories(
                 selector=selector, sort=sort, filters=filters, page_size=page_size
@@ -124,15 +121,12 @@ class PublicRecordQueryService:
         )
         return Page(items, page.total, page.next, page.prev), criteria
 
-    async def choices(
-        self, *, version_scope: RecordVersionShortcut, filters: RecordListFilters = ALL_RECORDS
-    ) -> RecordCategoryChoices:
-        """Return what a category or series listing in `version_scope` could be narrowed to.
+    async def choices(self, *, filters: RecordListFilters = ALL_RECORDS) -> RecordCategoryChoices:
+        """Return what a category or series listing in this scope could be narrowed to.
 
         Each choice list ignores its own filter, so picking one option keeps the others offered.
         Answers are cached until records are published, an alias moves, or `CHOICES_TTL_SECONDS` pass.
         """
-        filters = replace(filters, version_scope=version_scope)
         async with self._uow_factory() as uow:
             key = (filters, await uow.record_queries.publication_marker())
             cached = self._choices.get(key)
@@ -149,7 +143,6 @@ class PublicRecordQueryService:
     async def list_series(
         self,
         *,
-        version_scope: RecordVersionShortcut,
         criterion: RecordCriterion,
         selector: PageSelector = FIRST_PAGE,
         sort: RecordCategorySort = RecordCategorySort.CATALOGUE,
@@ -158,9 +151,9 @@ class PublicRecordQueryService:
     ) -> tuple[Page[RecordSeries], tuple[RecordCriterion, ...]]:
         """Return one page of series for one criterion, and every criterion the listing could show.
 
-        `version_scope` and `criterion` replace those filters.
+        `criterion` selects the records shown in each series.
         """
-        filters = replace(filters, version_scope=version_scope, criteria=(criterion,))
+        filters = replace(filters, criteria=(criterion,))
         async with self._uow_factory() as uow:
             page = await uow.record_queries.list_record_series(
                 selector=selector, sort=sort, filters=filters, page_size=page_size
@@ -179,13 +172,11 @@ class PublicRecordQueryService:
         return Page(items, page.total, page.next, page.prev), criteria
 
     async def holder_changes(
-        self, *, version_scope: RecordVersionShortcut, filters: RecordListFilters = ALL_RECORDS, limit: int = 5
+        self, *, filters: RecordListFilters = ALL_RECORDS, limit: int = 5
     ) -> tuple[RecordHolderChange, ...]:
         """Return the latest new, tied, or broken records in a version scope, newest first."""
         async with self._uow_factory() as uow:
-            changes = await uow.record_queries.list_holder_changes(
-                filters=replace(filters, version_scope=version_scope), limit=limit
-            )
+            changes = await uow.record_queries.list_holder_changes(filters=filters, limit=limit)
         ids = tuple(
             dict.fromkeys(
                 id for change in changes for id in (*change.holder_build_ids, *change.previous_holder_build_ids)

@@ -817,7 +817,7 @@ async def test_public_record_categories_name_each_category_in_one_scope() -> Non
         uow_factory=lambda: RecordQueryScope(runs, ((4, DoorRangeQuery(height=3)),)),
     )
 
-    page, criteria = await service.list_categories(version_scope=RecordVersionShortcut.ALL_TIME)
+    page, criteria = await service.list_categories()
 
     (category,) = page.items
     assert category.catalogue_name.inline == "2x3 door"
@@ -846,7 +846,7 @@ async def test_choices_are_cached_until_a_publication_or_expiry(monkeypatch: pyt
     monkeypatch.setattr(FakeRuns, "record_category_choices", counted)
 
     async def read(filters: RecordListFilters = doors) -> None:
-        await service.choices(version_scope=RecordVersionShortcut.ALL_TIME, filters=filters)
+        await service.choices(filters=filters)
 
     await read()
     await read()
@@ -879,7 +879,7 @@ async def test_holder_changes_summarize_public_holders_on_both_sides() -> None:
     builds = FakePublicBuilds((_public_build(42), _public_build(41)))
     service = PublicRecordQueryService(builds, uow_factory=lambda: RecordQueryScope(runs))
 
-    (change,) = await service.holder_changes(version_scope=RecordVersionShortcut.ALL_TIME)
+    (change,) = await service.holder_changes()
 
     assert [holder.build_id for holder in change.holders] == [42]
     # Build 40 is no longer public, so only its ID remains.

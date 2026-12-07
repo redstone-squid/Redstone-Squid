@@ -112,7 +112,6 @@ async def test_record_categories_serialize_names_and_records() -> None:
     assert body["next"] == {"offset": 1, "cursor": None}
     assert body["criteria"] == ["smallest", "fastest"]
     kwargs = records.list_categories.call_args.kwargs
-    assert kwargs["version_scope"] is RecordVersionShortcut.ALL_TIME
     assert kwargs["sort"] is RecordCategorySort.RECENTLY_CHANGED
     assert kwargs["selector"] == PageSelector(offset=1)
     assert rejected.status_code == 400
@@ -161,7 +160,6 @@ async def test_record_choices_serialize_options_and_pass_filters() -> None:
         "creators": [{"value": "7", "name": "Alice", "restriction_type": None}],
     }
     kwargs = records.choices.call_args.kwargs
-    assert kwargs["version_scope"] is RecordVersionShortcut.ALL_TIME
     assert kwargs["filters"] == RecordListFilters(
         door_opening=DoorOpeningFilter.parse("2+x1-3, tall"),
         any_pattern_slugs=("full", "funnel"),
@@ -205,7 +203,6 @@ async def test_holder_changes_serialize_both_sides_and_pass_filters() -> None:
     assert item["previous_holders"] == []
     assert item["previous_metrics"]["opening_time"]["display"] == "10 gt"
     kwargs = records.holder_changes.call_args.kwargs
-    assert kwargs["version_scope"] is RecordVersionShortcut.UP_TO_DATE
     assert kwargs["filters"] == RecordListFilters(
         build_kinds=(BuildKind.DOOR,), version_scope=RecordVersionShortcut.UP_TO_DATE
     )

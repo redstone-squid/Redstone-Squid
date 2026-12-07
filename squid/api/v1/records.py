@@ -255,7 +255,6 @@ async def list_record_categories(
     `/choices` lists everything else it could be narrowed to.
     """
     page, criteria = await records.list_categories(
-        version_scope=category_filters.version_scope,
         selector=PageSelector(offset=offset),
         sort=sort,
         filters=category_filters,
@@ -283,7 +282,7 @@ async def get_record_choices(
     Each list ignores its own filter, so picking one option keeps the others offered.
     For series, pass the series criterion as `criterion`.
     """
-    return await records.choices(version_scope=category_filters.version_scope, filters=category_filters)
+    return await records.choices(filters=category_filters)
 
 
 @get(
@@ -310,7 +309,6 @@ async def list_record_series(
     so a series never splits across pages. Filters and `criteria` work as on `/categories`.
     """
     page, criteria = await records.list_series(
-        version_scope=filters.version_scope,
         criterion=criterion,
         selector=PageSelector(offset=offset),
         sort=sort,
@@ -342,11 +340,7 @@ async def list_holder_changes(
     record has no previous side. Holders that are no longer public are left out of the
     summaries but keep their IDs.
     """
-    return list(
-        await records.holder_changes(
-            version_scope=category_filters.version_scope, filters=category_filters, limit=limit
-        )
-    )
+    return list(await records.holder_changes(filters=category_filters, limit=limit))
 
 
 @get(
