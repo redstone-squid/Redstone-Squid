@@ -36,6 +36,8 @@ const FIELD_LABELS: Record<string, () => string> = {
   visible_closing_time: m.buildVisibleClosing,
   extension_time: m.buildExtension,
   retraction_time: m.buildRetraction,
+  extension_reset_time: () => recordFactLabel("extension_reset"),
+  retraction_reset_time: () => recordFactLabel("retraction_reset"),
   versions: m.recordVersionScope,
   completion_date: () => recordFactLabel("completion_at"),
 };

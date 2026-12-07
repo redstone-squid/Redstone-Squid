@@ -1283,7 +1283,14 @@ async def test_ingested_versions_and_restriction_categories_survive_durable_fina
             details=(
                 DoorSpec(door_dimensions=(None, 3, None), parameterization=expansion_document())
                 if category is SubmissionCategory.DOOR
-                else ExtenderSpec(orientation="Upward", extension_length=2, extension_time=0, retraction_time=5)
+                else ExtenderSpec(
+                    orientation="Upward",
+                    extension_length=2,
+                    extension_time=0,
+                    retraction_time=5,
+                    extension_reset_time=2,
+                    retraction_reset_time=7,
+                )
             ),
         ),
         origin=SubmissionOrigin.DISCORD,
@@ -1313,6 +1320,7 @@ async def test_ingested_versions_and_restriction_categories_survive_durable_fina
         assert isinstance(loaded, Extender)
         assert loaded.orientation == "Upward"
         assert (loaded.extension_length, loaded.extension_time, loaded.retraction_time) == (2, 0, 5)
+        assert (loaded.extension_reset_time, loaded.retraction_reset_time) == (2, 7)
     else:
         assert isinstance(loaded, Door)
         assert loaded.parameterization == expansion_document()

@@ -709,6 +709,8 @@ export function buildDetailScenarios(): Record<"door" | "extender", BuildDetail>
         extender_type: null,
         extension_time: 4,
         retraction_time: null,
+        extension_reset_time: null,
+        retraction_reset_time: null,
       },
     },
   };
