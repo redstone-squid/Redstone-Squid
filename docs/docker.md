@@ -85,9 +85,11 @@ with the `observability` profile. To check propagation, open an API-backed
 catalogue page and look for the same trace ID in the web and API spans.
 Queue workers trace each claimed job, not each poll, and database or HTTP calls
 outside a request or job are not traced.
-The bundled collector logs received telemetry. Configure a trace exporter
-in [the collector configuration](../deploy/otel-collector.yaml) for persistent
-storage and search.
+The `observability` profile also runs Tempo (traces, 14 days), Prometheus
+(metrics, 30 days) and Grafana with both as data sources. Grafana listens on
+`127.0.0.1:3000`; reach it through an SSH tunnel or a reverse proxy with its own
+authentication. Set `GRAFANA_ADMIN_PASSWORD`, or change the `admin` password at
+first login.
 
 Worker readiness checks dependencies and the critical scheduler loops. Record
 refresh health uses the pending queue age, retry count, and active rebuild

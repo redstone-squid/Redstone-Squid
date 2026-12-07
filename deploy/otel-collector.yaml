@@ -14,11 +14,12 @@ processors:
     limit_mib: 128
   batch: {}
 
-# The checked-in configuration writes telemetry to collector logs. Configure an exporter
-# and its pipeline references here to send telemetry to a remote backend.
+# Traces go to Tempo and metrics to Prometheus, both in the observability profile.
 exporters:
-  debug:
-    verbosity: basic
+  otlp_http/tempo:
+    endpoint: http://tempo:4318
+  otlp_http/prometheus:
+    endpoint: http://prometheus:9090/api/v1/otlp
 
 service:
   extensions: [health_check]
@@ -26,8 +27,8 @@ service:
     traces:
       receivers: [otlp]
       processors: [memory_limiter, batch]
-      exporters: [debug]
+      exporters: [otlp_http/tempo]
     metrics:
       receivers: [otlp]
       processors: [memory_limiter, batch]
-      exporters: [debug]
+      exporters: [otlp_http/prometheus]

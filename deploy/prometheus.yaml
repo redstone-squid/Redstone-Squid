@@ -1,0 +1,8 @@
+# Metrics arrive by push: the collector's OTLP export and Tempo's remote write.
+global:
+  scrape_interval: 1m
+
+otlp:
+  promote_resource_attributes:
+    - deployment.environment.name
+    - service.version
