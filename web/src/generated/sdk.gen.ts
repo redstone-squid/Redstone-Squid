@@ -1619,7 +1619,7 @@ export const notificationPreferencesUpdate = <ThrowOnError extends boolean = fal
  *
  * List enabled subscriptions owned by the caller.
  *
- * Filter by kind and subject to learn whether the caller follows one creator or record.
+ * A follow must match each supplied field. Repeated values within a field are alternatives.
  */
 export const notificationSubscriptionsList = <ThrowOnError extends boolean = false>(options?: Options<NotificationSubscriptionsListData, ThrowOnError>): RequestResult<NotificationSubscriptionsListResponses, NotificationSubscriptionsListErrors, ThrowOnError> => (options?.client ?? client).get<NotificationSubscriptionsListResponses, NotificationSubscriptionsListErrors, ThrowOnError>({
     security: [{
@@ -1828,7 +1828,7 @@ export const permissionsGrantsRevoke = <ThrowOnError extends boolean = false>(op
 /**
  * ListRoles
  *
- * List global roles, and one guild's own roles when `guild_id` is given, highest rank first.
+ * List roles, highest rank first. Selecting guilds includes their roles and all global roles.
  */
 export const permissionsRolesList = <ThrowOnError extends boolean = false>(options?: Options<PermissionsRolesListData, ThrowOnError>): RequestResult<PermissionsRolesListResponses, PermissionsRolesListErrors, ThrowOnError> => (options?.client ?? client).get<PermissionsRolesListResponses, PermissionsRolesListErrors, ThrowOnError>({
     security: [
@@ -4615,7 +4615,7 @@ export const minecraftVersionsCorrect = <ThrowOnError extends boolean = false>(o
  *
  * Page build submission and edit votes for reviewers; `status=open&sort=oldest` is the review queue.
  *
- * Each `kind` must match. Repeat `kind_any` to include several kinds. `not_voted_by_me` hides
+ * Repeat `kind` or `status` to include any selected value for that field. `not_voted_by_me` hides
  * sessions where the caller's account has a ballot.
  */
 export const voteSessionList = <ThrowOnError extends boolean = false>(options?: Options<VoteSessionListData, ThrowOnError>): RequestResult<VoteSessionListResponses, VoteSessionListErrors, ThrowOnError> => (options?.client ?? client).get<VoteSessionListResponses, VoteSessionListErrors, ThrowOnError>({

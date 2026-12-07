@@ -7663,7 +7663,7 @@ export type BuildsExportData = {
         tag_match?: MatchMode;
         status?: Array<BuildStatusFilter> | null;
         unattributed?: boolean;
-        submitted_by?: Array<'me'> | null;
+        submitted_by?: 'me' | null;
         /**
          * A named display order for build listings.
          *
@@ -8163,7 +8163,7 @@ export type BuildsListData = {
         tag_match?: MatchMode;
         status?: Array<BuildStatusFilter> | null;
         unattributed?: boolean;
-        submitted_by?: Array<'me'> | null;
+        submitted_by?: 'me' | null;
         /**
          * A named display order for build listings.
          *
@@ -10507,15 +10507,15 @@ export type NotificationSubscriptionsListData = {
     path?: never;
     query?: {
         /**
-         * Only list follows of this kind.
+         * List follows of any selected kind.
          */
         kind?: Array<SubscriptionKind> | null;
         /**
-         * Only list follows of this creator.
+         * List follows of any selected creator.
          */
         creator_id?: Array<string> | null;
         /**
-         * Only list follows of this record.
+         * List follows of any selected record.
          */
         record_id?: Array<number> | null;
         sort?: ChronologicalSort;
@@ -10719,7 +10719,7 @@ export type NotificationInboxListData = {
         /**
          * Only list unread items.
          */
-        unread_only?: Array<boolean> | null;
+        unread_only?: boolean;
     };
     url: '/v1/accounts/me/notifications/inbox';
 };
@@ -17569,7 +17569,6 @@ export type VoteSessionListData = {
     path?: never;
     query?: {
         kind?: Array<ReviewKind> | null;
-        kind_any?: Array<ReviewKind> | null;
         status?: Array<VoteStatus> | null;
         /**
          * Review listing orders. Session IDs follow creation.

@@ -167,7 +167,7 @@ async def build_listing(
     door_opening: DoorOpeningFilter,
     filters: BuildFilters,
     status: FromQuery[list[BuildStatusFilter] | None] = None,
-    submitted_by: FromQuery[list[Literal["me"]] | None] = None,
+    submitted_by: FromQuery[Literal["me"] | None] = None,
     *,
     unattributed: bool = False,
 ) -> tuple[frozenset[BuildStatus], int | None, BuildListFilters]:
@@ -204,7 +204,7 @@ async def export_builds(
     filters: BuildFilters,
     status: FromQuery[list[BuildStatusFilter] | None] = None,
     unattributed: FromQuery[bool] = False,
-    submitted_by: FromQuery[list[Literal["me"]] | None] = None,
+    submitted_by: FromQuery[Literal["me"] | None] = None,
     sort: FromQuery[BuildListSort] = BuildListSort.ID,
     file_format: FormatParam = ExportFormat.JSON,
 ) -> Response[bytes]:
@@ -456,7 +456,7 @@ async def list_builds(
     filters: BuildFilters,
     status: FromQuery[list[BuildStatusFilter] | None] = None,
     unattributed: FromQuery[bool] = False,
-    submitted_by: FromQuery[list[Literal["me"]] | None] = None,
+    submitted_by: FromQuery[Literal["me"] | None] = None,
     sort: FromQuery[BuildListSort] = BuildListSort.ID,
     page_size: PageSizeParam = 20,
     offset: OffsetParam = None,

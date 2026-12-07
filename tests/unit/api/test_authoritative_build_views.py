@@ -330,7 +330,7 @@ async def test_submitters_see_their_own_builds_in_every_status() -> None:
 
     page = (
         await list_builds.fn(
-            graph.build_queries, graph.permissions, ACCOUNT, ANY_DOOR_OPENING, EMPTY_BUILD_FILTERS, submitted_by=["me"]
+            graph.build_queries, graph.permissions, ACCOUNT, ANY_DOOR_OPENING, EMPTY_BUILD_FILTERS, submitted_by="me"
         )
     ).content
 
@@ -353,7 +353,7 @@ async def test_an_account_submitter_can_list_builds_without_discord() -> None:
             minecraft_only,
             ANY_DOOR_OPENING,
             EMPTY_BUILD_FILTERS,
-            submitted_by=["me"],
+            submitted_by="me",
         )
     ).content
 
@@ -376,7 +376,7 @@ async def test_own_build_anchors_stay_scoped_to_the_submitter() -> None:
         other,
         ANY_DOOR_OPENING,
         EMPTY_BUILD_FILTERS,
-        submitted_by=["me"],
+        submitted_by="me",
         cursor=PageCursor("id", 9, 9).encode(),
     )
 
@@ -390,5 +390,5 @@ async def test_own_builds_reject_a_service_credential() -> None:
     graph = fakes()
     with pytest.raises(AuthenticationError):
         await list_builds.fn(
-            graph.build_queries, graph.permissions, SERVICE, ANY_DOOR_OPENING, EMPTY_BUILD_FILTERS, submitted_by=["me"]
+            graph.build_queries, graph.permissions, SERVICE, ANY_DOOR_OPENING, EMPTY_BUILD_FILTERS, submitted_by="me"
         )
