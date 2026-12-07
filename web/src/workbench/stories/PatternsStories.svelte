@@ -378,6 +378,9 @@
     >
       {m.storyFilterbuttonPanel()}
     </FilterButton>
+    <FilterButton label={m.storyDepth()} value={m.recordsFilterAny()} muted>
+      {m.recordsFilterNoneLeft()}
+    </FilterButton>
   </Layout>
 </Story>
 

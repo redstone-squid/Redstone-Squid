@@ -3108,6 +3108,18 @@ export function recordsFilterNoChoices(locale: Locale = getLocale()): string {
   }
 }
 
+/** Your other filters leave nothing to choose here. */
+export function recordsFilterNoneLeft(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Your other filters leave nothing to choose here.";
+    case "zh-CN":
+      return "其他筛选条件已排除这里的所有选项。";
+    case "en-XA":
+      return "[" + "Ýöûŕ öţĥéŕ ƒîļţéŕš ļéåṽé ñöţĥîñĝ ţö çĥööšé ĥéŕé." + "····················]";
+  }
+}
+
 /** Loading choices… */
 export function recordsFilterLoading(locale: Locale = getLocale()): string {
   switch (locale) {

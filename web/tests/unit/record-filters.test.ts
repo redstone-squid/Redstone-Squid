@@ -115,10 +115,6 @@ it("shows each chosen filter on its pill, with a link that clears only that filt
     "href",
     "/records/java?view=grid",
   );
-  // One door type has nothing to choose between.
-  expect(
-    screen.queryByRole("button", { name: new RegExp(`^${m.recordsFilterDoorType()}`) }),
-  ).toBeNull();
 });
 
 it.each([
@@ -198,18 +194,17 @@ it("shows the chosen filters before the choices arrive", () => {
   expect(screen.getAllByText(m.recordsFilterLoading())).not.toHaveLength(0);
 });
 
-it("hides a pill with nothing to choose and no chosen value", async () => {
-  renderFilters("tag=silent", {
+it("keeps pills and options in place when the other filters rule them out", async () => {
+  renderFilters("pattern=regular", {
     ...choices,
-    patterns: choices.patterns.slice(0, 1),
-    restrictions: [],
-    tags: [],
+    patterns: choices.patterns.map((option) => ({ ...option, available: false })),
+    restrictions: choices.restrictions.map((option) => ({ ...option, available: false })),
   });
-  const pill = (label: string) => screen.queryByRole("button", { name: new RegExp(`^${label}`) });
-  expect(await screen.findByRole("button", { name: `${m.recordsTags()} silent` })).toBeVisible();
-  await expect.poll(() => pill(m.recordsFilterPattern())).toBeNull();
-  expect(pill(m.recordsFilterRestrictions())).toBeNull();
-  expect(pill(m.recordsFilterCreator())).toBeVisible();
-  // A chosen tag keeps its pill, named by its slug once no record carries it.
-  expect(screen.getByRole("button", { name: `${m.recordsTags()} silent` })).toBeVisible();
+  const option = (name: string) => screen.getByRole("checkbox", { name, hidden: true });
+  await waitFor(() => expect(option("Funnel")).toBeDisabled());
+  // A chosen option stays enabled so it can be unchecked.
+  expect(option("Regular")).toBeEnabled();
+  expect(option("Flush")).toBeDisabled();
+  // The pattern and restriction panels say why nothing can be chosen.
+  expect(screen.getAllByText(m.recordsFilterNoneLeft())).toHaveLength(2);
 });

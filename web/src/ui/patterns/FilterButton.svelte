@@ -12,13 +12,15 @@
    * Escape or an outside click closes it. Keep popups such as a combobox's out of the panel:
    * a click in one outside it would close the panel.
    *
-   * An `active` pill is highlighted, and `clearHref` adds a link that removes the filter.
+   * An `active` pill is highlighted, and `clearHref` adds a link that removes the filter. A
+   * `muted` pill has nothing to offer right now; it still opens, so its panel can say why.
    */
   type Props = {
     label: string;
     /** The current value; leave it out for a pill that only opens a panel, such as "More". */
     value?: string;
     active?: boolean;
+    muted?: boolean;
     clearHref?: string;
     /** `clear` names the remove link; needed with `clearHref`. */
     labels?: { clear: string };
@@ -26,7 +28,16 @@
     wide?: boolean;
     children: Snippet;
   };
-  let { label, value, active = false, clearHref, labels, wide = false, children }: Props = $props();
+  let {
+    label,
+    value,
+    active = false,
+    muted = false,
+    clearHref,
+    labels,
+    wide = false,
+    children,
+  }: Props = $props();
   const id = $props.id();
   const clearable = $derived(active && clearHref !== undefined && labels !== undefined);
 </script>
@@ -34,7 +45,11 @@
 <div
   class={cn(
     "inline-flex max-w-full min-w-0 items-center rounded-full border text-sm",
-    active ? "border-accent forced-highlight bg-accent-soft" : "border-line-strong bg-surface",
+    active
+      ? "border-accent forced-highlight bg-accent-soft"
+      : muted
+        ? "border-dashed border-line-strong text-fg-muted"
+        : "border-line-strong bg-surface",
   )}
 >
   <button

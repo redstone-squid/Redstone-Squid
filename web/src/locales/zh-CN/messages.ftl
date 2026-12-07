@@ -238,6 +238,7 @@ records-filter-search = 搜索选项
 records-filter-search-creators = 搜索作者
 records-filter-search-restrictions = 搜索限制
 records-filter-no-choices = 没有匹配项
+records-filter-none-left = 其他筛选条件已排除这里的所有选项。
 records-filter-loading = 正在加载选项…
 records-filter-failed = 无法加载选项
 records-filter-pending = …

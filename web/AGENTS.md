@@ -46,7 +46,9 @@ so the static output stays usable. Only a page, never a component, may add a `<n
 Listing filters follow one rule. Hydrated, a change applies at once and the results update in
 place (`FilterBar`, `lib/page-swap`); typed text applies on Enter or blur, never on a timer.
 Answering a panel's only question closes it; changes in one open panel share one history
-entry. Choices show how many builds they would list, and empty choices are hidden.
+entry. A pill stays in place when the other filters leave it nothing to choose: it looks muted
+but still opens and says why. Short fixed lists disable options that would match nothing; long
+lists such as creators leave them out.
 
 ## Styling and security
 

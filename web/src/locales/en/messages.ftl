@@ -254,6 +254,7 @@ records-filter-search = Search choices
 records-filter-search-creators = Search creators
 records-filter-search-restrictions = Search restrictions
 records-filter-no-choices = Nothing matches
+records-filter-none-left = Your other filters leave nothing to choose here.
 records-filter-loading = Loading choices…
 records-filter-failed = Couldn't load choices
 records-filter-pending = …
