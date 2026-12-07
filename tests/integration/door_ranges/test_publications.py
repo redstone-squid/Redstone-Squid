@@ -555,6 +555,9 @@ async def test_publications_and_listings_name_tags_and_summarize_holders(
     published = await publisher(actor=anonymous.effective).publish(DoorRangeQuery(height=3))
     flush = await publisher(actor=ADMIN.effective).register(DoorRangeQuery(height=3, restriction_ids=frozenset({901})))
     await publisher(actor=ADMIN.effective).register(DoorRangeQuery(height=4))
+    trapdoor = await publisher(actor=ADMIN.effective).register(
+        DoorRangeQuery(orientation="Trapdoor", height=5, depth=2)
+    )
 
     publication = await publisher(actor=anonymous.effective).get(published.query_id)
     assert publication is not None
@@ -569,6 +572,11 @@ async def test_publications_and_listings_name_tags_and_summarize_holders(
     assert page.items[0].published_at is None
     assert page.items[0].refresh_pending
     assert page.items[1].published_at is not None
+
+    selected = RangeListFilters(orientations=("Door", "Trapdoor"), heights=(3, 5), depths=(1, 2))
+    page = await publisher(actor=anonymous.effective).list_page(selected)
+    assert page.total == 3
+    assert [item.query_id for item in page.items] == [trapdoor, flush, published.query_id]
 
 
 async def test_correcting_an_opening_updates_the_catalogue_and_registered_ranges(

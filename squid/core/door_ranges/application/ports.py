@@ -21,6 +21,8 @@ from squid.core.records.application.ports import RecordUnitOfWork
 
 @dataclass(frozen=True, slots=True)
 class RangeListFilters:
+    """Match any value within a field and every populated field."""
+
     orientations: tuple[str, ...] = ()
     heights: tuple[int, ...] = ()
     depths: tuple[int, ...] = ()

@@ -352,12 +352,12 @@ class PostgresRangePublicationRepository:
 
 def _filtered[S: Select[*tuple[Any, ...]]](statement: S, filters: RangeListFilters) -> S:
     query = DoorRangeRegistration.query
-    for orientation in filters.orientations:
-        statement = statement.where(query["orientation"].astext == orientation)
-    for height in filters.heights:
-        statement = statement.where(query["height"].as_integer() == height)
-    for depth in filters.depths:
-        statement = statement.where(query["depth"].as_integer() == depth)
+    if filters.orientations:
+        statement = statement.where(query["orientation"].astext.in_(filters.orientations))
+    if filters.heights:
+        statement = statement.where(query["height"].as_integer().in_(filters.heights))
+    if filters.depths:
+        statement = statement.where(query["depth"].as_integer().in_(filters.depths))
     return statement
 
 
