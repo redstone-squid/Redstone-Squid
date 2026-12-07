@@ -1,13 +1,125 @@
 ---
-import Construction from "@lucide/svelte/icons/construction";
+import ArrowUpRight from "@lucide/svelte/icons/arrow-up-right";
+import { creatorRoute } from "@/navigation/accounts";
+import ProfileForm, { type ProfileValues } from "@/features/settings/ProfileForm.svelte";
+import SettingSwitch from "@/features/settings/SettingSwitch.svelte";
+import { accountGet, accountProfileUpdate } from "@/generated/sdk.gen";
 import SettingsLayout from "@/layouts/SettingsLayout.astro";
 import * as m from "@/locales/messages.gen";
+import { unwrap } from "@/api-client/api-error";
+import { load } from "@/server/api";
 import { requireSession } from "@/server/session";
-import EmptyState from "@/ui/feedback/EmptyState.svelte";
+import { handleSettingsPost, type SettingsForm } from "@/server/settings";
+import Button from "@/ui/actions/Button.svelte";
+import Section from "@/ui/patterns/Section.svelte";
 
-requireSession(Astro);
+const cookie = requireSession(Astro);
+const client = Astro.locals.api;
+
+/** The links as typed: rows pair up by position, and blank rows are dropped. */
+function submittedLinks(form: SettingsForm) {
+  const urls = form.data.getAll("link_url");
+  return form.data
+    .getAll("link_label")
+    .map((label, index) => ({ label: String(label).trim(), url: String(urls[index] ?? "").trim() }))
+    .filter((link) => link.label !== "" || link.url !== "");
+}
+
+const result = await handleSettingsPost(Astro, "profile", {
+  profile: async (form) => {
+    const avatar = form.text("avatar");
+    await load(
+      accountProfileUpdate({
+        client,
+        headers: { ...form.headers, "If-Match": form.required("etag") },
+        body: {
+          display_name: form.optional("display_name"),
+          pronouns: form.optional("pronouns"),
+          bio: form.optional("bio"),
+          links: submittedLinks(form),
+          avatar_identity_id: avatar === "" ? null : form.id("avatar"),
+        },
+      }),
+    );
+    return { done: "saved", fragment: "profile" };
+  },
+  hidden: async (form) => {
+    const hidden = form.checked("enabled");
+    await load(accountProfileUpdate({ client, headers: form.headers, body: { hidden } }));
+    return { done: hidden ? "hidden" : "visible", fragment: "visibility" };
+  },
+});
+if (result instanceof Response) return result;
+
+const response = await accountGet({ client, headers: { Cookie: cookie } });
+const account = unwrap(response);
+const etag = response.response?.headers.get("ETag") ?? "";
+const { profile } = account;
+const { failure } = result;
+const profileFailure = failure?.intent === "profile" ? failure : null;
+// A profile changed elsewhere meanwhile shows its current values; other failures keep what
+// the visitor typed so they can fix it.
+const values: ProfileValues =
+  profileFailure !== null && profileFailure.code !== "REVISION_CONFLICT"
+    ? {
+        display_name: profileFailure.form.text("display_name"),
+        pronouns: profileFailure.form.text("pronouns"),
+        bio: profileFailure.form.text("bio"),
+        links: submittedLinks(profileFailure.form),
+        avatar: profileFailure.form.text("avatar"),
+      }
+    : {
+        display_name: profile.display_name ?? "",
+        pronouns: profile.pronouns ?? "",
+        bio: profile.bio ?? "",
+        links: profile.links,
+        avatar: profile.avatar === null ? "" : String(profile.avatar.identity_id),
+      };
+const name = Astro.locals.session?.user?.display_name ?? profile.display_name ?? "";
 ---
 
-<SettingsLayout>
-  <EmptyState icon={Construction} title={m.settingsUnbuilt()} />
+<SettingsLayout
+  notices={{
+    saved: m.settingsProfileSaved,
+    hidden: m.settingsProfileHidden,
+    visible: m.settingsProfileVisible,
+  }}
+  error={failure?.intent === "hidden" ? failure.message : null}
+>
+  <Section
+    id="profile"
+    title={m.settingsProfilePublic()}
+    description={m.settingsProfilePublicDescription()}
+    surface
+  >
+    <Button
+      slot="actions"
+      href={creatorRoute({ id: account.id }).href()}
+      variant="quiet"
+      size="sm"
+      iconEnd={ArrowUpRight}
+    >
+      {m.settingsProfileView()}
+    </Button>
+    <ProfileForm
+      client:load
+      {values}
+      identities={account.identities}
+      avatarUrl={profile.avatar?.url ?? null}
+      {name}
+      {etag}
+      error={profileFailure?.message ?? null}
+      fields={profileFailure?.fields ?? {}}
+    />
+  </Section>
+  <Section id="visibility" title={m.settingsProfileVisibility()} surface>
+    <SettingSwitch
+      client:load
+      intent="hidden"
+      reload
+      label={m.settingsProfileHide()}
+      hint={m.settingsProfileHideHint()}
+      checked={profile.hidden}
+    />
+  </Section>
 </SettingsLayout>

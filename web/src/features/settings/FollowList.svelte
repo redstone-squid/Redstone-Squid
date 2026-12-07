@@ -1,0 +1,120 @@
+<script lang="ts">
+  import Filter from "@lucide/svelte/icons/filter";
+  import Trophy from "@lucide/svelte/icons/trophy";
+  import UserRound from "@lucide/svelte/icons/user-round";
+  import type { LucideIcon } from "@lucide/svelte";
+  import { onMount } from "svelte";
+  import type { NotificationSubscriptionDetail, SubscriptionKind } from "@/generated/types.gen";
+  import * as m from "@/locales/messages.gen";
+  import Button from "@/ui/actions/Button.svelte";
+  import Heading from "@/ui/content/Heading.svelte";
+  import Text from "@/ui/content/Text.svelte";
+  import List from "@/ui/data/List.svelte";
+  import ListItem from "@/ui/data/ListItem.svelte";
+  import Layout from "@/ui/layout/Layout.svelte";
+  import { saveInPlace } from "./save-in-place";
+
+  /**
+   * What the visitor follows, grouped as creators, records and record filters. Each row's
+   * Unfollow is a form; hydrated, it applies in place and the row offers Undo, which follows
+   * the same subject again.
+   */
+  type Props = { items: (NotificationSubscriptionDetail & { href: string | null })[] };
+  let { items }: Props = $props();
+
+  const kinds = {
+    creator: { heading: m.settingsFollowCreators, icon: UserRound },
+    record: { heading: m.settingsFollowRecords, icon: Trophy },
+    record_filter: { heading: m.settingsFollowFilters, icon: Filter },
+  } satisfies Record<SubscriptionKind, { heading: () => string; icon: LucideIcon }>;
+  const groups = $derived(
+    (Object.keys(kinds) as SubscriptionKind[])
+      .map((kind) => ({ kind, items: items.filter((item) => item.kind === kind) }))
+      .filter((group) => group.items.length > 0),
+  );
+
+  type RowState = { removed: boolean; pending: boolean; error?: string };
+  const rows = $state<Record<number, RowState>>({});
+  let hydrated = $state(false);
+  onMount(() => (hydrated = true));
+
+  async function toggle(event: SubmitEvent, id: number, removed: boolean): Promise<void> {
+    if (!hydrated) return;
+    event.preventDefault();
+    rows[id] = { removed: !removed, pending: true };
+    try {
+      await saveInPlace(event.currentTarget as HTMLFormElement);
+      rows[id] = { removed: !removed, pending: false };
+    } catch (caught) {
+      rows[id] = { removed, pending: false, error: (caught as Error).message };
+    }
+  }
+
+  const title = (item: NotificationSubscriptionDetail) =>
+    item.subject_label ?? item.filter_summary ?? m.settingsFollowUnnamed();
+  // The follow's own fields, so Undo can create it again.
+  const followFields = (item: NotificationSubscriptionDetail): [string, string][] =>
+    [
+      ["kind", item.kind],
+      ["creator_id", item.creator_id],
+      ["record_id", item.record_id === null ? null : String(item.record_id)],
+      ["record_scope", item.record_scope],
+      ["filter", item.filter === null ? null : JSON.stringify(item.filter)],
+    ].filter((entry): entry is [string, string] => entry[1] !== null);
+</script>
+
+<Layout pattern="stack" gap="lg">
+  {#each groups as group (group.kind)}
+    {@const kind = kinds[group.kind]}
+    <Layout pattern="stack" gap="sm">
+      <Heading level={3}>{kind.heading()}</Heading>
+      <List>
+        {#each group.items as item (item.id)}
+          {@const row = rows[item.id] ?? { removed: false, pending: false }}
+          <ListItem
+            title={title(item)}
+            href={row.removed ? undefined : (item.href ?? undefined)}
+            description={item.kind === "record_filter"
+              ? undefined
+              : (item.filter_summary ?? undefined)}
+          >
+            {#snippet leading()}<kind.icon
+                class="size-5 text-fg-muted"
+                aria-hidden="true"
+              />{/snippet}
+            {#if row.error}<Text size="sm" tone="danger" as="span">{row.error}</Text>{/if}
+            {#snippet trailing()}
+              {#if row.removed}
+                <Text as="span" size="sm" tone="muted">{m.settingsFollowRemoved()}</Text>
+                <form method="post" onsubmit={(event) => toggle(event, item.id, true)}>
+                  <input type="hidden" name="intent" value="follow" />
+                  <Layout pattern="cluster">
+                    {#each followFields(item) as [name, value] (name)}
+                      <input type="hidden" {name} {value} />
+                    {/each}
+                    <Button type="submit" size="xs" variant="quiet" pending={row.pending}>
+                      {m.settingsFollowUndo()}
+                    </Button>
+                  </Layout>
+                </form>
+              {:else}
+                <form method="post" onsubmit={(event) => toggle(event, item.id, false)}>
+                  <input type="hidden" name="intent" value="unfollow" />
+                  <input type="hidden" name="id" value={item.id} />
+                  <Button
+                    type="submit"
+                    size="xs"
+                    pending={row.pending}
+                    aria-label={m.settingsFollowRemoveNamed({ name: title(item) })}
+                  >
+                    {m.settingsFollowRemove()}
+                  </Button>
+                </form>
+              {/if}
+            {/snippet}
+          </ListItem>
+        {/each}
+      </List>
+    </Layout>
+  {/each}
+</Layout>

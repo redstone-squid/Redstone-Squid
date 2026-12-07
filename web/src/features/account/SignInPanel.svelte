@@ -13,8 +13,10 @@
     providers: { provider: BrowserProvider; href: string }[];
     /** The callback's `auth_error`, if the last attempt failed. */
     authError: string | null;
+    /** The visitor is signed in and signing in again before a sensitive action. */
+    reauth?: boolean;
   };
-  let { providers, authError }: Props = $props();
+  let { providers, authError, reauth = false }: Props = $props();
 
   const providerNames: Record<string, () => string> = { discord: m.signInProviderDiscord };
 
@@ -43,7 +45,9 @@
   {#if providers.length === 0}
     <Notice tone="warning">{m.signInUnavailable()}</Notice>
   {:else}
-    <p class="text-sm text-fg-muted">{m.signInDescription()}</p>
+    <p class="text-sm text-fg-muted">
+      {reauth ? m.signInReauthDescription() : m.signInDescription()}
+    </p>
     <Layout as="ul" pattern="stack" aria-label={m.signInProviders()}>
       {#each providers as { provider, href } (provider.id)}
         <li>

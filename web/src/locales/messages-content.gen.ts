@@ -380,6 +380,42 @@ export function storyTraceback(locale: Locale = getLocale()): string {
   }
 }
 
+/** Bulleted */
+export function storyBulleted(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Bulleted";
+    case "zh-CN":
+      return "无序";
+    case "en-XA":
+      return "[" + "Ɓûļļéţéđ" + "····]";
+  }
+}
+
+/** Your drafts are erased. */
+export function storyBulletErased(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Your drafts are erased.";
+    case "zh-CN":
+      return "你的草稿会被清除。";
+    case "en-XA":
+      return "[" + "Ýöûŕ đŕåƒţš åŕé éŕåšéđ." + "··········]";
+  }
+}
+
+/** Approved builds stay in the catalogue. */
+export function storyBulletKept(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Approved builds stay in the catalogue.";
+    case "zh-CN":
+      return "已批准的作品会保留在目录中。";
+    case "en-XA":
+      return "[" + "Åþþŕöṽéđ ƀûîļđš šţåý îñ ţĥé çåţåļöĝûé." + "················]";
+  }
+}
+
 /** Highlighted Python */
 export function storyHighlightedPython(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -528,6 +564,7 @@ export {
   storyFlush,
   storyJava121,
   storyMeasuredWithATickCounterOnJava1,
+  storyNumbered,
   storyOpeningTimeIsMeasuredInGameTicks,
   storyOpensAnotherSite,
   storySeamless33FlushDoor,

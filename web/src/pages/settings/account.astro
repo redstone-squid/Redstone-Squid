@@ -1,13 +1,96 @@
 ---
-import Construction from "@lucide/svelte/icons/construction";
+import { settingRoute } from "@/navigation/accounts";
+import { homeRoute } from "@/navigation/site";
+import AccountSettings, { type MergeShown } from "@/features/settings/AccountSettings.svelte";
+import {
+  accountDelete,
+  accountGet,
+  accountMergeCodeCreate,
+  accountMergeComplete,
+  accountMergePreview,
+} from "@/generated/sdk.gen";
 import SettingsLayout from "@/layouts/SettingsLayout.astro";
 import * as m from "@/locales/messages.gen";
+import { ApiError } from "@/api-client/api-error";
+import { load } from "@/server/api";
+import { clearApiSession } from "@/server/cookies";
 import { requireSession } from "@/server/session";
-import EmptyState from "@/ui/feedback/EmptyState.svelte";
+import { handleSettingsPost, reauthHref, signedInRecently } from "@/server/settings";
 
-requireSession(Astro);
+const cookie = requireSession(Astro);
+const client = Astro.locals.api;
+
+const result = await handleSettingsPost<string, MergeShown>(Astro, "account", {
+  "merge-code": async (form) => {
+    const code = await load(accountMergeCodeCreate({ client, headers: form.headers }));
+    return { shown: { kind: "code", code } };
+  },
+  "merge-preview": async (form) => {
+    const code = form.required("code");
+    const preview = await load(
+      accountMergePreview({ client, headers: form.headers, body: { code } }),
+    );
+    return { shown: { kind: "preview", code, preview } };
+  },
+  merge: async (form) => {
+    form.confirm(m.settingsMergeWord());
+    await load(
+      accountMergeComplete({
+        client,
+        headers: form.headers,
+        body: { code: form.required("code") },
+      }),
+    );
+    return { done: "merged", fragment: "details" };
+  },
+  delete: async (form) => {
+    form.confirm(m.settingsDeleteWord());
+    const credits = form.text("credits");
+    if (credits !== "keep_name" && credits !== "remove") throw new ApiError(400);
+    await load(accountDelete({ client, headers: form.headers, query: { credits } }));
+    // The API signs the account out, but its cookies are set on this server's request.
+    clearApiSession(Astro);
+    return Astro.redirect(homeRoute.href(), 303);
+  },
+});
+if (result instanceof Response) return result;
+const { failure, shown } = result;
+
+const account = await load(accountGet({ client, headers: { Cookie: cookie } }));
+const exportBase = `${Astro.locals.config.apiBaseUrl}/v1/accounts/me/export`;
+// A failed merge keeps the preview on screen, so the visitor can try again.
+async function mergeState(): Promise<MergeShown | null> {
+  if (shown !== null) return shown.value;
+  if (failure?.intent !== "merge") return null;
+  const code = failure.form.text("code");
+  const preview = await accountMergePreview({
+    client,
+    headers: { ...failure.form.headers, "Idempotency-Key": crypto.randomUUID() },
+    body: { code },
+  });
+  return preview.data === undefined ? null : { kind: "preview", code, preview: preview.data };
+}
+const merge = await mergeState();
 ---
 
-<SettingsLayout>
-  <EmptyState icon={Construction} title={m.settingsUnbuilt()} />
+<SettingsLayout notices={{ merged: m.settingsMerged }}>
+  <AccountSettings
+    client:load
+    id={account.id}
+    createdAt={account.created_at}
+    exports={{ json: `${exportBase}?format=json`, csv: `${exportBase}?format=csv` }}
+    {merge}
+    recent={signedInRecently(Astro)}
+    reauthHref={reauthHref(settingRoute({ section: "account" }).href({ fragment: "delete" }))}
+    failure={
+      failure === null
+        ? null
+        : {
+            intent: failure.intent,
+            message: failure.message,
+            code: failure.code,
+            typo: failure.fields.confirm_text ?? null,
+          }
+    }
+  />
 </SettingsLayout>

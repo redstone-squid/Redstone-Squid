@@ -4885,6 +4885,18 @@ export function storyPreview(locale: Locale = getLocale()): string {
   }
 }
 
+/** numbered */
+export function storyNumbered(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "numbered";
+    case "zh-CN":
+      return "带页码";
+    case "en-XA":
+      return "[" + "ñûɱƀéŕéđ" + "····]";
+  }
+}
+
 /** Cards */
 export function storyCards(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -5761,18 +5773,6 @@ export function settingsCommand(
   }
 }
 
-/** This page isn’t built yet. */
-export function settingsUnbuilt(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "This page isn’t built yet.";
-    case "zh-CN":
-      return "此页面尚未完成。";
-    case "en-XA":
-      return "[" + "Ţĥîš þåĝé îšñ’ţ ƀûîļţ ýéţ." + "···········]";
-  }
-}
-
 /** Public profile */
 export function settingsGroupPublic(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -5926,6 +5926,3160 @@ export function settingsAccount(locale: Locale = getLocale()): string {
       return "账号";
     case "en-XA":
       return "[" + "Åççöûñţ" + "···]";
+  }
+}
+
+/** https://example.com */
+export function settingsUrlExample(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "https://example.com";
+    case "zh-CN":
+      return "https://example.com";
+    case "en-XA":
+      return "[" + "ĥţţþš://éẋåɱþļé.çöɱ" + "········]";
+  }
+}
+
+/** play.example.net */
+export function settingsServerAddressExample(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "play.example.net";
+    case "zh-CN":
+      return "play.example.net";
+    case "en-XA":
+      return "[" + "þļåý.éẋåɱþļé.ñéţ" + "·······]";
+  }
+}
+
+/** optional */
+export function settingsOptional(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "optional";
+    case "zh-CN":
+      return "可选";
+    case "en-XA":
+      return "[" + "öþţîöñåļ" + "····]";
+  }
+}
+
+/** Saving… */
+export function settingsSaving(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Saving…";
+    case "zh-CN":
+      return "正在保存…";
+    case "en-XA":
+      return "[" + "Šåṽîñĝ…" + "···]";
+  }
+}
+
+/** Saved. */
+export function settingsSaved(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Saved.";
+    case "zh-CN":
+      return "已保存。";
+    case "en-XA":
+      return "[" + "Šåṽéđ." + "···]";
+  }
+}
+
+/** You have unsaved changes. */
+export function settingsUnsaved(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "You have unsaved changes.";
+    case "zh-CN":
+      return "有未保存的更改。";
+    case "en-XA":
+      return "[" + "Ýöû ĥåṽé ûñšåṽéđ çĥåñĝéš." + "··········]";
+  }
+}
+
+/** Cancel */
+export function settingsCancel(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Cancel";
+    case "zh-CN":
+      return "取消";
+    case "en-XA":
+      return "[" + "Çåñçéļ" + "···]";
+  }
+}
+
+/** Close */
+export function settingsClose(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Close";
+    case "zh-CN":
+      return "关闭";
+    case "en-XA":
+      return "[" + "Çļöšé" + "··]";
+  }
+}
+
+/** Continue */
+export function settingsContinue(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Continue";
+    case "zh-CN":
+      return "继续";
+    case "en-XA":
+      return "[" + "Çöñţîñûé" + "····]";
+  }
+}
+
+/** Working… */
+export function settingsWorking(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Working…";
+    case "zh-CN":
+      return "正在处理…";
+    case "en-XA":
+      return "[" + "Ŵöŕķîñĝ…" + "····]";
+  }
+}
+
+/** Copy */
+export function settingsCopy(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Copy";
+    case "zh-CN":
+      return "复制";
+    case "en-XA":
+      return "[" + "Çöþý" + "··]";
+  }
+}
+
+/** Copied */
+export function settingsCopied(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Copied";
+    case "zh-CN":
+      return "已复制";
+    case "en-XA":
+      return "[" + "Çöþîéđ" + "···]";
+  }
+}
+
+/** Couldn’t copy. Select the text and copy it yourself. */
+export function settingsCopyFailed(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Couldn’t copy. Select the text and copy it yourself.";
+    case "zh-CN":
+      return "无法复制，请手动选中文本复制。";
+    case "en-XA":
+      return (
+        "[" + "Çöûļđñ’ţ çöþý. Šéļéçţ ţĥé ţéẋţ åñđ çöþý îţ ýöûŕšéļƒ." + "·····················]"
+      );
+  }
+}
+
+/** Type “{ $word }” to confirm */
+export function settingsTypeToConfirm(
+  args: { word: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Type “" + formatValue(locale, args.word) + "” to confirm";
+    case "zh-CN":
+      return "输入“" + formatValue(locale, args.word) + "”以确认";
+    case "en-XA":
+      return "[" + "Ţýþé “" + formatValue(locale, args.word) + "” ţö çöñƒîŕɱ" + "········]";
+  }
+}
+
+/** Type “{ $word }” exactly to confirm. */
+export function settingsTypeMismatch(
+  args: { word: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Type “" + formatValue(locale, args.word) + "” exactly to confirm.";
+    case "zh-CN":
+      return "请准确输入“" + formatValue(locale, args.word) + "”以确认。";
+    case "en-XA":
+      return (
+        "[" + "Ţýþé “" + formatValue(locale, args.word) + "” éẋåçţļý ţö çöñƒîŕɱ." + "···········]"
+      );
+  }
+}
+
+/** Sign in again to continue */
+export function settingsReauthTitle(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Sign in again to continue";
+    case "zh-CN":
+      return "请重新登录后继续";
+    case "en-XA":
+      return "[" + "Šîĝñ îñ åĝåîñ ţö çöñţîñûé" + "··········]";
+  }
+}
+
+/** This can’t be undone, so it needs a sign-in from the last few minutes. You’ll come back here afterwards. */
+export function settingsReauthDescription(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "This can’t be undone, so it needs a sign-in from the last few minutes. You’ll come back here afterwards.";
+    case "zh-CN":
+      return "此操作无法撤销，需要最近几分钟内的登录。登录后会回到这里。";
+    case "en-XA":
+      return (
+        "[" +
+        "Ţĥîš çåñ’ţ ƀé ûñđöñé, šö îţ ñééđš å šîĝñ-îñ ƒŕöɱ ţĥé ļåšţ ƒéŵ ɱîñûţéš. Ýöû’ļļ çöɱé ƀåçķ ĥéŕé åƒţéŕŵåŕđš." +
+        "··········································]"
+      );
+  }
+}
+
+/** Sign in again */
+export function settingsReauth(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Sign in again";
+    case "zh-CN":
+      return "重新登录";
+    case "en-XA":
+      return "[" + "Šîĝñ îñ åĝåîñ" + "······]";
+  }
+}
+
+/** Added { DATETIME($date, dateStyle: "medium") } */
+export function settingsAddedOn(
+  args: { date: Date | string },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Added " + formatDateTime(locale, args.date, { dateStyle: "medium" });
+    case "zh-CN":
+      return "添加于 " + formatDateTime(locale, args.date, { dateStyle: "medium" });
+    case "en-XA":
+      return "[" + "Åđđéđ " + formatDateTime(locale, args.date, { dateStyle: "medium" }) + "···]";
+  }
+}
+
+/** Last used { DATETIME($date, dateStyle: "medium") } */
+export function settingsLastUsed(
+  args: { date: Date | string },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Last used " + formatDateTime(locale, args.date, { dateStyle: "medium" });
+    case "zh-CN":
+      return "上次使用 " + formatDateTime(locale, args.date, { dateStyle: "medium" });
+    case "en-XA":
+      return (
+        "[" + "Ļåšţ ûšéđ " + formatDateTime(locale, args.date, { dateStyle: "medium" }) + "····]"
+      );
+  }
+}
+
+/** Expires { DATETIME($date, dateStyle: "medium") } */
+export function settingsExpires(
+  args: { date: Date | string },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Expires " + formatDateTime(locale, args.date, { dateStyle: "medium" });
+    case "zh-CN":
+      return formatDateTime(locale, args.date, { dateStyle: "medium" }) + " 过期";
+    case "en-XA":
+      return (
+        "[" + "Éẋþîŕéš " + formatDateTime(locale, args.date, { dateStyle: "medium" }) + "····]"
+      );
+  }
+}
+
+/** Revoke */
+export function settingsRevoke(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Revoke";
+    case "zh-CN":
+      return "撤销";
+    case "en-XA":
+      return "[" + "Ŕéṽöķé" + "···]";
+  }
+}
+
+/** Revoke { $name } */
+export function settingsRevokeNamed(
+  args: { name: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Revoke " + formatValue(locale, args.name);
+    case "zh-CN":
+      return "撤销 " + formatValue(locale, args.name);
+    case "en-XA":
+      return "[" + "Ŕéṽöķé " + formatValue(locale, args.name) + "···]";
+  }
+}
+
+/** Revoke { $name }? */
+export function settingsRevokeTitle(
+  args: { name: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Revoke " + formatValue(locale, args.name) + "?";
+    case "zh-CN":
+      return "撤销 " + formatValue(locale, args.name) + "？";
+    case "en-XA":
+      return "[" + "Ŕéṽöķé " + formatValue(locale, args.name) + "?" + "····]";
+  }
+}
+
+/** Revoked */
+export function settingsRevoked(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Revoked";
+    case "zh-CN":
+      return "已撤销";
+    case "en-XA":
+      return "[" + "Ŕéṽöķéđ" + "···]";
+  }
+}
+
+/** Revoked { DATETIME($date, dateStyle: "medium") } */
+export function settingsRevokedOn(
+  args: { date: Date | string },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Revoked " + formatDateTime(locale, args.date, { dateStyle: "medium" });
+    case "zh-CN":
+      return "撤销于 " + formatDateTime(locale, args.date, { dateStyle: "medium" });
+    case "en-XA":
+      return (
+        "[" + "Ŕéṽöķéđ " + formatDateTime(locale, args.date, { dateStyle: "medium" }) + "····]"
+      );
+  }
+}
+
+/** Access revoked. */
+export function settingsRevokedNotice(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Access revoked.";
+    case "zh-CN":
+      return "已撤销访问权限。";
+    case "en-XA":
+      return "[" + "Åççéšš ŕéṽöķéđ." + "······]";
+  }
+}
+
+/** Discord */
+export function settingsProviderDiscord(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Discord";
+    case "zh-CN":
+      return "Discord";
+    case "en-XA":
+      return "[" + "Đîšçöŕđ" + "···]";
+  }
+}
+
+/** Minecraft: Java Edition */
+export function settingsProviderJava(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Minecraft: Java Edition";
+    case "zh-CN":
+      return "Minecraft：Java 版";
+    case "en-XA":
+      return "[" + "Ṁîñéçŕåƒţ: Ĵåṽå Éđîţîöñ" + "··········]";
+  }
+}
+
+/** Minecraft: Bedrock Edition */
+export function settingsProviderBedrock(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Minecraft: Bedrock Edition";
+    case "zh-CN":
+      return "Minecraft：基岩版";
+    case "en-XA":
+      return "[" + "Ṁîñéçŕåƒţ: Ɓéđŕöçķ Éđîţîöñ" + "···········]";
+  }
+}
+
+/** Public profile */
+export function settingsProfilePublic(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Public profile";
+    case "zh-CN":
+      return "公开资料";
+    case "en-XA":
+      return "[" + "Þûƀļîç þŕöƒîļé" + "······]";
+  }
+}
+
+/** What people see on your creator page. */
+export function settingsProfilePublicDescription(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "What people see on your creator page.";
+    case "zh-CN":
+      return "别人在你的创作者页面上看到的内容。";
+    case "en-XA":
+      return "[" + "Ŵĥåţ þéöþļé šéé öñ ýöûŕ çŕéåţöŕ þåĝé." + "···············]";
+  }
+}
+
+/** View public page */
+export function settingsProfileView(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "View public page";
+    case "zh-CN":
+      return "查看公开页面";
+    case "en-XA":
+      return "[" + "Ṽîéŵ þûƀļîç þåĝé" + "·······]";
+  }
+}
+
+/** Picture */
+export function settingsProfilePicture(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Picture";
+    case "zh-CN":
+      return "头像";
+    case "en-XA":
+      return "[" + "Þîçţûŕé" + "···]";
+  }
+}
+
+/** Pictures come from your linked accounts. */
+export function settingsProfilePictureHint(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Pictures come from your linked accounts.";
+    case "zh-CN":
+      return "头像来自你关联的账号。";
+    case "en-XA":
+      return "[" + "Þîçţûŕéš çöɱé ƒŕöɱ ýöûŕ ļîñķéđ åççöûñţš." + "················]";
+  }
+}
+
+/** No picture */
+export function settingsProfilePictureNone(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "No picture";
+    case "zh-CN":
+      return "不显示头像";
+    case "en-XA":
+      return "[" + "Ñö þîçţûŕé" + "····]";
+  }
+}
+
+/** Display name */
+export function settingsProfileDisplayName(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Display name";
+    case "zh-CN":
+      return "显示名称";
+    case "en-XA":
+      return "[" + "Đîšþļåý ñåɱé" + "·····]";
+  }
+}
+
+/** Leave blank to use the name your builds credit you as. */
+export function settingsProfileDisplayNameHint(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Leave blank to use the name your builds credit you as.";
+    case "zh-CN":
+      return "留空则使用作品署名中的名字。";
+    case "en-XA":
+      return (
+        "[" + "Ļéåṽé ƀļåñķ ţö ûšé ţĥé ñåɱé ýöûŕ ƀûîļđš çŕéđîţ ýöû åš." + "······················]"
+      );
+  }
+}
+
+/** Pronouns */
+export function settingsProfilePronouns(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Pronouns";
+    case "zh-CN":
+      return "代词";
+    case "en-XA":
+      return "[" + "Þŕöñöûñš" + "····]";
+  }
+}
+
+/** they/them */
+export function settingsProfilePronounsExample(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "they/them";
+    case "zh-CN":
+      return "他/她/它";
+    case "en-XA":
+      return "[" + "ţĥéý/ţĥéɱ" + "····]";
+  }
+}
+
+/** Bio */
+export function settingsProfileBio(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Bio";
+    case "zh-CN":
+      return "简介";
+    case "en-XA":
+      return "[" + "Ɓîö" + "··]";
+  }
+}
+
+/** A few lines about you and what you build. */
+export function settingsProfileBioHint(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "A few lines about you and what you build.";
+    case "zh-CN":
+      return "用几句话介绍你和你的作品。";
+    case "en-XA":
+      return "[" + "Å ƒéŵ ļîñéš åƀöûţ ýöû åñđ ŵĥåţ ýöû ƀûîļđ." + "·················]";
+  }
+}
+
+/** Links */
+export function settingsProfileLinks(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Links";
+    case "zh-CN":
+      return "链接";
+    case "en-XA":
+      return "[" + "Ļîñķš" + "··]";
+  }
+}
+
+/** Up to 10 links, such as your YouTube channel. Each must start with https://. */
+export function settingsProfileLinksHint(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Up to 10 links, such as your YouTube channel. Each must start with https://.";
+    case "zh-CN":
+      return "最多 10 个链接，例如你的 YouTube 频道。每个链接须以 https:// 开头。";
+    case "en-XA":
+      return (
+        "[" +
+        "Ûþ ţö 10 ļîñķš, šûçĥ åš ýöûŕ ÝöûŢûƀé çĥåññéļ. Éåçĥ ɱûšţ šţåŕţ ŵîţĥ ĥţţþš://." +
+        "·······························]"
+      );
+  }
+}
+
+/** Label */
+export function settingsProfileLinkLabel(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Label";
+    case "zh-CN":
+      return "名称";
+    case "en-XA":
+      return "[" + "Ļåƀéļ" + "··]";
+  }
+}
+
+/** YouTube */
+export function settingsProfileLinkLabelExample(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "YouTube";
+    case "zh-CN":
+      return "YouTube";
+    case "en-XA":
+      return "[" + "ÝöûŢûƀé" + "···]";
+  }
+}
+
+/** Address */
+export function settingsProfileLinkUrl(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Address";
+    case "zh-CN":
+      return "地址";
+    case "en-XA":
+      return "[" + "Åđđŕéšš" + "···]";
+  }
+}
+
+/** Add a link */
+export function settingsProfileLinkAdd(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Add a link";
+    case "zh-CN":
+      return "添加链接";
+    case "en-XA":
+      return "[" + "Åđđ å ļîñķ" + "····]";
+  }
+}
+
+/** Remove { $row } */
+export function settingsProfileLinkRemove(
+  args: { row: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Remove " + formatValue(locale, args.row);
+    case "zh-CN":
+      return "删除" + formatValue(locale, args.row);
+    case "en-XA":
+      return "[" + "Ŕéɱöṽé " + formatValue(locale, args.row) + "···]";
+  }
+}
+
+/** Move { $row } up */
+export function settingsProfileLinkUp(
+  args: { row: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Move " + formatValue(locale, args.row) + " up";
+    case "zh-CN":
+      return "上移" + formatValue(locale, args.row);
+    case "en-XA":
+      return "[" + "Ṁöṽé " + formatValue(locale, args.row) + " ûþ" + "····]";
+  }
+}
+
+/** Move { $row } down */
+export function settingsProfileLinkDown(
+  args: { row: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Move " + formatValue(locale, args.row) + " down";
+    case "zh-CN":
+      return "下移" + formatValue(locale, args.row);
+    case "en-XA":
+      return "[" + "Ṁöṽé " + formatValue(locale, args.row) + " đöŵñ" + "····]";
+  }
+}
+
+/** Link { $n } */
+export function settingsProfileLinkRow(
+  args: { n: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Link " + formatValue(locale, args.n);
+    case "zh-CN":
+      return "链接 " + formatValue(locale, args.n);
+    case "en-XA":
+      return "[" + "Ļîñķ " + formatValue(locale, args.n) + "··]";
+  }
+}
+
+/** Link { $n } removed. */
+export function settingsProfileLinkRemoved(
+  args: { n: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Link " + formatValue(locale, args.n) + " removed.";
+    case "zh-CN":
+      return "已删除链接 " + formatValue(locale, args.n) + "。";
+    case "en-XA":
+      return "[" + "Ļîñķ " + formatValue(locale, args.n) + " ŕéɱöṽéđ." + "······]";
+  }
+}
+
+/** Save profile */
+export function settingsProfileSave(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Save profile";
+    case "zh-CN":
+      return "保存资料";
+    case "en-XA":
+      return "[" + "Šåṽé þŕöƒîļé" + "·····]";
+  }
+}
+
+/** Profile saved. */
+export function settingsProfileSaved(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Profile saved.";
+    case "zh-CN":
+      return "资料已保存。";
+    case "en-XA":
+      return "[" + "Þŕöƒîļé šåṽéđ." + "······]";
+  }
+}
+
+/** Visibility */
+export function settingsProfileVisibility(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Visibility";
+    case "zh-CN":
+      return "可见性";
+    case "en-XA":
+      return "[" + "Ṽîšîƀîļîţý" + "····]";
+  }
+}
+
+/** Hide my profile */
+export function settingsProfileHide(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Hide my profile";
+    case "zh-CN":
+      return "隐藏我的资料";
+    case "en-XA":
+      return "[" + "Ĥîđé ɱý þŕöƒîļé" + "······]";
+  }
+}
+
+/** Your creator page shows nothing about you. Builds still show the names they credit, but no longer link to you. */
+export function settingsProfileHideHint(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Your creator page shows nothing about you. Builds still show the names they credit, but no longer link to you.";
+    case "zh-CN":
+      return "你的创作者页面不会显示任何关于你的信息。作品仍会显示署名，但不再链接到你。";
+    case "en-XA":
+      return (
+        "[" +
+        "Ýöûŕ çŕéåţöŕ þåĝé šĥöŵš ñöţĥîñĝ åƀöûţ ýöû. Ɓûîļđš šţîļļ šĥöŵ ţĥé ñåɱéš ţĥéý çŕéđîţ, ƀûţ ñö ļöñĝéŕ ļîñķ ţö ýöû." +
+        "············································]"
+      );
+  }
+}
+
+/** Your profile is hidden. */
+export function settingsProfileHidden(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Your profile is hidden.";
+    case "zh-CN":
+      return "你的资料已隐藏。";
+    case "en-XA":
+      return "[" + "Ýöûŕ þŕöƒîļé îš ĥîđđéñ." + "··········]";
+  }
+}
+
+/** Your profile is public again. */
+export function settingsProfileVisible(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Your profile is public again.";
+    case "zh-CN":
+      return "你的资料已重新公开。";
+    case "en-XA":
+      return "[" + "Ýöûŕ þŕöƒîļé îš þûƀļîç åĝåîñ." + "············]";
+  }
+}
+
+/** Builds credited to you */
+export function settingsCreditedBuilds(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Builds credited to you";
+    case "zh-CN":
+      return "署名你的作品";
+    case "en-XA":
+      return "[" + "Ɓûîļđš çŕéđîţéđ ţö ýöû" + "·········]";
+  }
+}
+
+/** Published builds that name you, including credits under names only you can see. */
+export function settingsCreditedBuildsDescription(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Published builds that name you, including credits under names only you can see.";
+    case "zh-CN":
+      return "署有你名字的已发布作品，包括只有你能看到的署名。";
+    case "en-XA":
+      return (
+        "[" +
+        "Þûƀļîšĥéđ ƀûîļđš ţĥåţ ñåɱé ýöû, îñçļûđîñĝ çŕéđîţš ûñđéŕ ñåɱéš öñļý ýöû çåñ šéé." +
+        "································]"
+      );
+  }
+}
+
+/** No published builds credit you yet. */
+export function settingsCreditedBuildsEmpty(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "No published builds credit you yet.";
+    case "zh-CN":
+      return "还没有已发布的作品署你的名字。";
+    case "en-XA":
+      return "[" + "Ñö þûƀļîšĥéđ ƀûîļđš çŕéđîţ ýöû ýéţ." + "··············]";
+  }
+}
+
+/** Names you asked to be credited under. Moderators check each claim before the builds move to your profile. */
+export function settingsClaimsDescription(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Names you asked to be credited under. Moderators check each claim before the builds move to your profile.";
+    case "zh-CN":
+      return "你申请认领的署名。管理员审核每项申请后，作品才会转到你的资料下。";
+    case "en-XA":
+      return (
+        "[" +
+        "Ñåɱéš ýöû åšķéđ ţö ƀé çŕéđîţéđ ûñđéŕ. Ṁöđéŕåţöŕš çĥéçķ éåçĥ çļåîɱ ƀéƒöŕé ţĥé ƀûîļđš ɱöṽé ţö ýöûŕ þŕöƒîļé." +
+        "··········································]"
+      );
+  }
+}
+
+/** If builds credit you under a name that isn’t linked to your account, find that name and choose “Ask to be credited”. */
+export function settingsClaimsEmptyHint(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "If builds credit you under a name that isn’t linked to your account, find that name and choose “Ask to be credited”.";
+    case "zh-CN":
+      return "如果有作品用未关联到你账号的名字署名你，找到这个名字并选择“申请署名”。";
+    case "en-XA":
+      return (
+        "[" +
+        "Îƒ ƀûîļđš çŕéđîţ ýöû ûñđéŕ å ñåɱé ţĥåţ îšñ’ţ ļîñķéđ ţö ýöûŕ åççöûñţ, ƒîñđ ţĥåţ ñåɱé åñđ çĥööšé “Åšķ ţö ƀé çŕéđîţéđ”." +
+        "···············································]"
+      );
+  }
+}
+
+/** Find your name */
+export function settingsClaimsFind(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Find your name";
+    case "zh-CN":
+      return "查找你的名字";
+    case "en-XA":
+      return "[" + "Ƒîñđ ýöûŕ ñåɱé" + "······]";
+  }
+}
+
+/** { $count -> [one] 1 credit *[other] { NUMBER($count) } credits } */
+export function settingsClaimCredits(
+  args: { count: number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return select(
+        locale,
+        args.count,
+        { one: "1 credit", other: formatNumber(locale, args.count) + " credits" },
+        "other",
+      );
+    case "zh-CN":
+      return formatNumber(locale, args.count) + " 项署名";
+    case "en-XA":
+      return (
+        "[" +
+        select(
+          locale,
+          args.count,
+          { one: "1 çŕéđîţ", other: formatNumber(locale, args.count) + " çŕéđîţš" },
+          "other",
+        ) +
+        "····]"
+      );
+  }
+}
+
+/** { NUMBER($approved) } of { NUMBER($count) } credits approved */
+export function settingsClaimApprovedSome(
+  args: { approved: number; count: number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return (
+        formatNumber(locale, args.approved) +
+        " of " +
+        formatNumber(locale, args.count) +
+        " credits approved"
+      );
+    case "zh-CN":
+      return (
+        "已批准 " +
+        formatNumber(locale, args.count) +
+        " 项署名中的 " +
+        formatNumber(locale, args.approved) +
+        " 项"
+      );
+    case "en-XA":
+      return (
+        "[" +
+        formatNumber(locale, args.approved) +
+        " öƒ " +
+        formatNumber(locale, args.count) +
+        " çŕéđîţš åþþŕöṽéđ" +
+        "·········]"
+      );
+  }
+}
+
+/** Follow the catalogue, which currently uses { $name }. */
+export function settingsBaselineDefaultDescription(
+  args: { name: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Follow the catalogue, which currently uses " + formatValue(locale, args.name) + ".";
+    case "zh-CN":
+      return "跟随目录设置，目前为 " + formatValue(locale, args.name) + "。";
+    case "en-XA":
+      return (
+        "[" +
+        "Ƒöļļöŵ ţĥé çåţåļöĝûé, ŵĥîçĥ çûŕŕéñţļý ûšéš " +
+        formatValue(locale, args.name) +
+        "." +
+        "··················]"
+      );
+  }
+}
+
+/** Show every restriction in titles. */
+export function settingsBaselineNoneDescription(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Show every restriction in titles.";
+    case "zh-CN":
+      return "在标题中显示所有限制条件。";
+    case "en-XA":
+      return "[" + "Šĥöŵ éṽéŕý ŕéšţŕîçţîöñ îñ ţîţļéš." + "··············]";
+  }
+}
+
+/** Leave it out of titles. Builds that break it say “{ $opposite }”. */
+export function settingsBaselineOptionDescription(
+  args: { opposite: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return (
+        "Leave it out of titles. Builds that break it say “" +
+        formatValue(locale, args.opposite) +
+        "”."
+      );
+    case "zh-CN":
+      return "在标题中省略此条件。不满足它的作品标为“" + formatValue(locale, args.opposite) + "”。";
+    case "en-XA":
+      return (
+        "[" +
+        "Ļéåṽé îţ öûţ öƒ ţîţļéš. Ɓûîļđš ţĥåţ ƀŕéåķ îţ šåý “" +
+        formatValue(locale, args.opposite) +
+        "”." +
+        "·····················]"
+      );
+  }
+}
+
+/** Find a restriction */
+export function settingsBaselineSearch(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Find a restriction";
+    case "zh-CN":
+      return "查找限制条件";
+    case "en-XA":
+      return "[" + "Ƒîñđ å ŕéšţŕîçţîöñ" + "········]";
+  }
+}
+
+/** No restriction matches. */
+export function settingsBaselineSearchEmpty(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "No restriction matches.";
+    case "zh-CN":
+      return "没有匹配的限制条件。";
+    case "en-XA":
+      return "[" + "Ñö ŕéšţŕîçţîöñ ɱåţçĥéš." + "··········]";
+  }
+}
+
+/** On this device */
+export function settingsDevice(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "On this device";
+    case "zh-CN":
+      return "本设备";
+    case "en-XA":
+      return "[" + "Öñ ţĥîš đéṽîçé" + "······]";
+  }
+}
+
+/** Saved in this browser only, so other devices keep their own. */
+export function settingsDeviceDescription(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Saved in this browser only, so other devices keep their own.";
+    case "zh-CN":
+      return "仅保存在此浏览器中，其他设备各自保留自己的设置。";
+    case "en-XA":
+      return (
+        "[" +
+        "Šåṽéđ îñ ţĥîš ƀŕöŵšéŕ öñļý, šö öţĥéŕ đéṽîçéš ķééþ ţĥéîŕ öŵñ." +
+        "························]"
+      );
+  }
+}
+
+/** Where notifications go */
+export function settingsChannels(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Where notifications go";
+    case "zh-CN":
+      return "通知方式";
+    case "en-XA":
+      return "[" + "Ŵĥéŕé ñöţîƒîçåţîöñš ĝö" + "·········]";
+  }
+}
+
+/** Inbox on this site */
+export function settingsChannelInbox(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Inbox on this site";
+    case "zh-CN":
+      return "站内收件箱";
+    case "en-XA":
+      return "[" + "Îñƀöẋ öñ ţĥîš šîţé" + "········]";
+  }
+}
+
+/** Notifications collect under the bell in the header. */
+export function settingsChannelInboxHint(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Notifications collect under the bell in the header.";
+    case "zh-CN":
+      return "通知会汇集在页眉的铃铛下。";
+    case "en-XA":
+      return "[" + "Ñöţîƒîçåţîöñš çöļļéçţ ûñđéŕ ţĥé ƀéļļ îñ ţĥé ĥéåđéŕ." + "·····················]";
+  }
+}
+
+/** Discord direct messages */
+export function settingsChannelDiscord(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Discord direct messages";
+    case "zh-CN":
+      return "Discord 私信";
+    case "en-XA":
+      return "[" + "Đîšçöŕđ đîŕéçţ ɱéššåĝéš" + "··········]";
+  }
+}
+
+/** The bot also sends each notification to you on Discord. */
+export function settingsChannelDiscordHint(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "The bot also sends each notification to you on Discord.";
+    case "zh-CN":
+      return "机器人也会在 Discord 上把每条通知私信给你。";
+    case "en-XA":
+      return (
+        "[" + "Ţĥé ƀöţ åļšö šéñđš éåçĥ ñöţîƒîçåţîöñ ţö ýöû öñ Đîšçöŕđ." + "······················]"
+      );
+  }
+}
+
+/** Discord messages are paused */
+export function settingsDmSuspendedTitle(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Discord messages are paused";
+    case "zh-CN":
+      return "Discord 私信已暂停";
+    case "en-XA":
+      return "[" + "Đîšçöŕđ ɱéššåĝéš åŕé þåûšéđ" + "···········]";
+  }
+}
+
+/** Discord refused the bot’s last messages, usually because you don’t accept direct messages from server members. Allow them in the server’s privacy settings, then turn this back on. */
+export function settingsDmSuspended(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Discord refused the bot’s last messages, usually because you don’t accept direct messages from server members. Allow them in the server’s privacy settings, then turn this back on.";
+    case "zh-CN":
+      return "Discord 拒绝了机器人最近的私信，通常是因为你不接受服务器成员的私信。请在服务器的隐私设置中允许私信，然后重新打开此开关。";
+    case "en-XA":
+      return (
+        "[" +
+        "Đîšçöŕđ ŕéƒûšéđ ţĥé ƀöţ’š ļåšţ ɱéššåĝéš, ûšûåļļý ƀéçåûšé ýöû đöñ’ţ åççéþţ đîŕéçţ ɱéššåĝéš ƒŕöɱ šéŕṽéŕ ɱéɱƀéŕš. Åļļöŵ ţĥéɱ îñ ţĥé šéŕṽéŕ’š þŕîṽåçý šéţţîñĝš, ţĥéñ ţûŕñ ţĥîš ƀåçķ öñ." +
+        "········································································]"
+      );
+  }
+}
+
+/** Sent without following anything */
+export function settingsAutomatic(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Sent without following anything";
+    case "zh-CN":
+      return "无需关注也会收到";
+    case "en-XA":
+      return "[" + "Šéñţ ŵîţĥöûţ ƒöļļöŵîñĝ åñýţĥîñĝ" + "·············]";
+  }
+}
+
+/** You always hear about things that involve you. */
+export function settingsAutomaticDescription(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "You always hear about things that involve you.";
+    case "zh-CN":
+      return "与你有关的事情总会通知你。";
+    case "en-XA":
+      return "[" + "Ýöû åļŵåýš ĥéåŕ åƀöûţ ţĥîñĝš ţĥåţ îñṽöļṽé ýöû." + "···················]";
+  }
+}
+
+/** Decisions on builds you submitted */
+export function settingsAutomaticReviews(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Decisions on builds you submitted";
+    case "zh-CN":
+      return "你提交的作品的审核结果";
+    case "en-XA":
+      return "[" + "Đéçîšîöñš öñ ƀûîļđš ýöû šûƀɱîţţéđ" + "··············]";
+  }
+}
+
+/** Records your builds gain or lose */
+export function settingsAutomaticRecords(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Records your builds gain or lose";
+    case "zh-CN":
+      return "你的作品获得或失去纪录";
+    case "en-XA":
+      return "[" + "Ŕéçöŕđš ýöûŕ ƀûîļđš ĝåîñ öŕ ļöšé" + "·············]";
+  }
+}
+
+/** Drafts someone shares with you */
+export function settingsAutomaticDrafts(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Drafts someone shares with you";
+    case "zh-CN":
+      return "有人与你共享草稿";
+    case "en-XA":
+      return "[" + "Đŕåƒţš šöɱéöñé šĥåŕéš ŵîţĥ ýöû" + "············]";
+  }
+}
+
+/** New submissions waiting for review */
+export function settingsAutomaticSubmissions(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "New submissions waiting for review";
+    case "zh-CN":
+      return "等待审核的新提交";
+    case "en-XA":
+      return "[" + "Ñéŵ šûƀɱîššîöñš ŵåîţîñĝ ƒöŕ ŕéṽîéŵ" + "··············]";
+  }
+}
+
+/** Following */
+export function settingsFollowing(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Following";
+    case "zh-CN":
+      return "关注";
+    case "en-XA":
+      return "[" + "Ƒöļļöŵîñĝ" + "····]";
+  }
+}
+
+/** { $count -> [one] 1 follow *[other] { NUMBER($count) } follows } */
+export function settingsFollowingCount(
+  args: { count: number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return select(
+        locale,
+        args.count,
+        { one: "1 follow", other: formatNumber(locale, args.count) + " follows" },
+        "other",
+      );
+    case "zh-CN":
+      return "共关注 " + formatNumber(locale, args.count) + " 项";
+    case "en-XA":
+      return (
+        "[" +
+        select(
+          locale,
+          args.count,
+          { one: "1 ƒöļļöŵ", other: formatNumber(locale, args.count) + " ƒöļļöŵš" },
+          "other",
+        ) +
+        "····]"
+      );
+  }
+}
+
+/** You’re not following anything */
+export function settingsFollowingEmpty(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "You’re not following anything";
+    case "zh-CN":
+      return "你还没有关注任何内容";
+    case "en-XA":
+      return "[" + "Ýöû’ŕé ñöţ ƒöļļöŵîñĝ åñýţĥîñĝ" + "············]";
+  }
+}
+
+/** Follow a creator, a record, or a set of record filters from its page to hear when something changes. */
+export function settingsFollowingEmptyHint(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Follow a creator, a record, or a set of record filters from its page to hear when something changes.";
+    case "zh-CN":
+      return "在创作者、纪录或一组纪录筛选条件的页面上关注它，有变化时就会通知你。";
+    case "en-XA":
+      return (
+        "[" +
+        "Ƒöļļöŵ å çŕéåţöŕ, å ŕéçöŕđ, öŕ å šéţ öƒ ŕéçöŕđ ƒîļţéŕš ƒŕöɱ îţš þåĝé ţö ĥéåŕ ŵĥéñ šöɱéţĥîñĝ çĥåñĝéš." +
+        "········································]"
+      );
+  }
+}
+
+/** Creators */
+export function settingsFollowCreators(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Creators";
+    case "zh-CN":
+      return "创作者";
+    case "en-XA":
+      return "[" + "Çŕéåţöŕš" + "····]";
+  }
+}
+
+/** Records */
+export function settingsFollowRecords(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Records";
+    case "zh-CN":
+      return "纪录";
+    case "en-XA":
+      return "[" + "Ŕéçöŕđš" + "···]";
+  }
+}
+
+/** Record filters */
+export function settingsFollowFilters(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Record filters";
+    case "zh-CN":
+      return "纪录筛选";
+    case "en-XA":
+      return "[" + "Ŕéçöŕđ ƒîļţéŕš" + "······]";
+  }
+}
+
+/** Something you follow */
+export function settingsFollowUnnamed(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Something you follow";
+    case "zh-CN":
+      return "你关注的内容";
+    case "en-XA":
+      return "[" + "Šöɱéţĥîñĝ ýöû ƒöļļöŵ" + "········]";
+  }
+}
+
+/** Unfollow */
+export function settingsFollowRemove(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Unfollow";
+    case "zh-CN":
+      return "取消关注";
+    case "en-XA":
+      return "[" + "Ûñƒöļļöŵ" + "····]";
+  }
+}
+
+/** Unfollow { $name } */
+export function settingsFollowRemoveNamed(
+  args: { name: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Unfollow " + formatValue(locale, args.name);
+    case "zh-CN":
+      return "取消关注 " + formatValue(locale, args.name);
+    case "en-XA":
+      return "[" + "Ûñƒöļļöŵ " + formatValue(locale, args.name) + "····]";
+  }
+}
+
+/** Unfollowed */
+export function settingsFollowRemoved(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Unfollowed";
+    case "zh-CN":
+      return "已取消关注";
+    case "en-XA":
+      return "[" + "Ûñƒöļļöŵéđ" + "····]";
+  }
+}
+
+/** Undo */
+export function settingsFollowUndo(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Undo";
+    case "zh-CN":
+      return "撤销";
+    case "en-XA":
+      return "[" + "Ûñđö" + "··]";
+  }
+}
+
+/** Unfollowed. */
+export function settingsFollowRemovedNotice(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Unfollowed.";
+    case "zh-CN":
+      return "已取消关注。";
+    case "en-XA":
+      return "[" + "Ûñƒöļļöŵéđ." + "·····]";
+  }
+}
+
+/** Following again. */
+export function settingsFollowRestoredNotice(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Following again.";
+    case "zh-CN":
+      return "已重新关注。";
+    case "en-XA":
+      return "[" + "Ƒöļļöŵîñĝ åĝåîñ." + "·······]";
+  }
+}
+
+/** Linked accounts */
+export function settingsLinkedAccounts(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Linked accounts";
+    case "zh-CN":
+      return "关联账号";
+    case "en-XA":
+      return "[" + "Ļîñķéđ åççöûñţš" + "······]";
+  }
+}
+
+/** Accounts that sign you in or prove which Minecraft player you are. */
+export function settingsLinkedAccountsDescription(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Accounts that sign you in or prove which Minecraft player you are.";
+    case "zh-CN":
+      return "用于登录或证明你是哪个 Minecraft 玩家的账号。";
+    case "en-XA":
+      return (
+        "[" +
+        "Åççöûñţš ţĥåţ šîĝñ ýöû îñ öŕ þŕöṽé ŵĥîçĥ Ṁîñéçŕåƒţ þļåýéŕ ýöû åŕé." +
+        "···························]"
+      );
+  }
+}
+
+/** Link Discord account */
+export function settingsLinkDiscord(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Link Discord account";
+    case "zh-CN":
+      return "关联 Discord 账号";
+    case "en-XA":
+      return "[" + "Ļîñķ Đîšçöŕđ åççöûñţ" + "········]";
+  }
+}
+
+/** That account already belongs to someone else’s Redstone Squid account. */
+export function settingsLinkInUse(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "That account already belongs to someone else’s Redstone Squid account.";
+    case "zh-CN":
+      return "该账号已属于其他人的 Redstone Squid 账号。";
+    case "en-XA":
+      return (
+        "[" +
+        "Ţĥåţ åççöûñţ åļŕéåđý ƀéļöñĝš ţö šöɱéöñé éļšé’š Ŕéđšţöñé Šǫûîđ åççöûñţ." +
+        "····························]"
+      );
+  }
+}
+
+/** Linked { DATETIME($date, dateStyle: "medium") } */
+export function settingsLinkedOn(
+  args: { date: Date | string },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Linked " + formatDateTime(locale, args.date, { dateStyle: "medium" });
+    case "zh-CN":
+      return "关联于 " + formatDateTime(locale, args.date, { dateStyle: "medium" });
+    case "en-XA":
+      return "[" + "Ļîñķéđ " + formatDateTime(locale, args.date, { dateStyle: "medium" }) + "···]";
+  }
+}
+
+/** Your only way to sign in */
+export function settingsOnlySignIn(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Your only way to sign in";
+    case "zh-CN":
+      return "你唯一的登录方式";
+    case "en-XA":
+      return "[" + "Ýöûŕ öñļý ŵåý ţö šîĝñ îñ" + "··········]";
+  }
+}
+
+/** Show on my profile */
+export function settingsShowOnProfile(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Show on my profile";
+    case "zh-CN":
+      return "在我的资料中显示";
+    case "en-XA":
+      return "[" + "Šĥöŵ öñ ɱý þŕöƒîļé" + "········]";
+  }
+}
+
+/** Refresh name */
+export function settingsRefreshName(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Refresh name";
+    case "zh-CN":
+      return "刷新名称";
+    case "en-XA":
+      return "[" + "Ŕéƒŕéšĥ ñåɱé" + "·····]";
+  }
+}
+
+/** Updated your Minecraft name. */
+export function settingsRenamed(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Updated your Minecraft name.";
+    case "zh-CN":
+      return "已更新你的 Minecraft 名称。";
+    case "en-XA":
+      return "[" + "Ûþđåţéđ ýöûŕ Ṁîñéçŕåƒţ ñåɱé." + "············]";
+  }
+}
+
+/** Your Minecraft name is already up to date. */
+export function settingsNameCurrent(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Your Minecraft name is already up to date.";
+    case "zh-CN":
+      return "你的 Minecraft 名称已是最新。";
+    case "en-XA":
+      return "[" + "Ýöûŕ Ṁîñéçŕåƒţ ñåɱé îš åļŕéåđý ûþ ţö đåţé." + "·················]";
+  }
+}
+
+/** Unlink */
+export function settingsUnlink(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Unlink";
+    case "zh-CN":
+      return "取消关联";
+    case "en-XA":
+      return "[" + "Ûñļîñķ" + "···]";
+  }
+}
+
+/** Unlink { $name } */
+export function settingsUnlinkNamed(
+  args: { name: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Unlink " + formatValue(locale, args.name);
+    case "zh-CN":
+      return "取消关联 " + formatValue(locale, args.name);
+    case "en-XA":
+      return "[" + "Ûñļîñķ " + formatValue(locale, args.name) + "···]";
+  }
+}
+
+/** Unlink { $name }? */
+export function settingsUnlinkTitle(
+  args: { name: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Unlink " + formatValue(locale, args.name) + "?";
+    case "zh-CN":
+      return "取消关联 " + formatValue(locale, args.name) + "？";
+    case "en-XA":
+      return "[" + "Ûñļîñķ " + formatValue(locale, args.name) + "?" + "····]";
+  }
+}
+
+/** Your builds stay credited to you. To use this { $provider } account again, link it again. */
+export function settingsUnlinkDescription(
+  args: { provider: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return (
+        "Your builds stay credited to you. To use this " +
+        formatValue(locale, args.provider) +
+        " account again, link it again."
+      );
+    case "zh-CN":
+      return (
+        "你的作品署名不变。要再次使用这个 " +
+        formatValue(locale, args.provider) +
+        " 账号，需要重新关联。"
+      );
+    case "en-XA":
+      return (
+        "[" +
+        "Ýöûŕ ƀûîļđš šţåý çŕéđîţéđ ţö ýöû. Ţö ûšé ţĥîš " +
+        formatValue(locale, args.provider) +
+        " åççöûñţ åĝåîñ, ļîñķ îţ åĝåîñ." +
+        "·······························]"
+      );
+  }
+}
+
+/** Account unlinked. */
+export function settingsUnlinked(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Account unlinked.";
+    case "zh-CN":
+      return "已取消关联。";
+    case "en-XA":
+      return "[" + "Åççöûñţ ûñļîñķéđ." + "·······]";
+  }
+}
+
+/** Link a Minecraft: Java Edition player */
+export function settingsLinkJava(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Link a Minecraft: Java Edition player";
+    case "zh-CN":
+      return "关联 Minecraft：Java 版玩家";
+    case "en-XA":
+      return "[" + "Ļîñķ å Ṁîñéçŕåƒţ: Ĵåṽå Éđîţîöñ þļåýéŕ" + "···············]";
+  }
+}
+
+/** Prove which player is yours, so builds credited to them count as yours. */
+export function settingsLinkJavaDescription(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Prove which player is yours, so builds credited to them count as yours.";
+    case "zh-CN":
+      return "证明哪个玩家是你，署名该玩家的作品就会算作你的。";
+    case "en-XA":
+      return (
+        "[" +
+        "Þŕöṽé ŵĥîçĥ þļåýéŕ îš ýöûŕš, šö ƀûîļđš çŕéđîţéđ ţö ţĥéɱ çöûñţ åš ýöûŕš." +
+        "·····························]"
+      );
+  }
+}
+
+/** Join the Redstone Squid community server. */
+export function settingsLinkJavaStepJoin(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Join the Redstone Squid community server.";
+    case "zh-CN":
+      return "进入 Redstone Squid 社区服务器。";
+    case "en-XA":
+      return "[" + "Ĵöîñ ţĥé Ŕéđšţöñé Šǫûîđ çöɱɱûñîţý šéŕṽéŕ." + "·················]";
+  }
+}
+
+/** In chat, run /link. */
+export function settingsLinkJavaStepCommand(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "In chat, run /link.";
+    case "zh-CN":
+      return "在聊天栏中运行 /link。";
+    case "en-XA":
+      return "[" + "Îñ çĥåţ, ŕûñ /ļîñķ." + "········]";
+  }
+}
+
+/** Enter the code it shows you below. Codes last ten minutes. */
+export function settingsLinkJavaStepCode(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Enter the code it shows you below. Codes last ten minutes.";
+    case "zh-CN":
+      return "在下方输入显示的代码。代码十分钟内有效。";
+    case "en-XA":
+      return (
+        "[" +
+        "Éñţéŕ ţĥé çöđé îţ šĥöŵš ýöû ƀéļöŵ. Çöđéš ļåšţ ţéñ ɱîñûţéš." +
+        "························]"
+      );
+  }
+}
+
+/** Code from /link */
+export function settingsLinkJavaCode(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Code from /link";
+    case "zh-CN":
+      return "/link 显示的代码";
+    case "en-XA":
+      return "[" + "Çöđé ƒŕöɱ /ļîñķ" + "······]";
+  }
+}
+
+/** We’ll hold this code for you until { DATETIME($date, timeStyle: "short") }. */
+export function settingsLinkJavaHeld(
+  args: { date: Date | string },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return (
+        "We’ll hold this code for you until " +
+        formatDateTime(locale, args.date, { timeStyle: "short" }) +
+        "."
+      );
+    case "zh-CN":
+      return "此代码为你保留到 " + formatDateTime(locale, args.date, { timeStyle: "short" }) + "。";
+    case "en-XA":
+      return (
+        "[" +
+        "Ŵé’ļļ ĥöļđ ţĥîš çöđé ƒöŕ ýöû ûñţîļ " +
+        formatDateTime(locale, args.date, { timeStyle: "short" }) +
+        "." +
+        "···············]"
+      );
+  }
+}
+
+/** I agree to Redstone Squid storing this player’s name and UUID as described in the privacy notice. */
+export function settingsLinkJavaConsent(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "I agree to Redstone Squid storing this player’s name and UUID as described in the privacy notice.";
+    case "zh-CN":
+      return "我同意 Redstone Squid 按照隐私声明保存该玩家的名称和 UUID。";
+    case "en-XA":
+      return (
+        "[" +
+        "Î åĝŕéé ţö Ŕéđšţöñé Šǫûîđ šţöŕîñĝ ţĥîš þļåýéŕ’š ñåɱé åñđ ÛÛÎĐ åš đéšçŕîƀéđ îñ ţĥé þŕîṽåçý ñöţîçé." +
+        "·······································]"
+      );
+  }
+}
+
+/** Link { $name } */
+export function settingsLinkJavaConfirm(
+  args: { name: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Link " + formatValue(locale, args.name);
+    case "zh-CN":
+      return "关联 " + formatValue(locale, args.name);
+    case "en-XA":
+      return "[" + "Ļîñķ " + formatValue(locale, args.name) + "··]";
+  }
+}
+
+/** Minecraft player linked. */
+export function settingsJavaLinked(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Minecraft player linked.";
+    case "zh-CN":
+      return "已关联 Minecraft 玩家。";
+    case "en-XA":
+      return "[" + "Ṁîñéçŕåƒţ þļåýéŕ ļîñķéđ." + "··········]";
+  }
+}
+
+/** Merge the other account into this one? */
+export function settingsMergeOfferTitle(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Merge the other account into this one?";
+    case "zh-CN":
+      return "将另一个账号合并到此账号？";
+    case "en-XA":
+      return "[" + "Ṁéŕĝé ţĥé öţĥéŕ åççöûñţ îñţö ţĥîš öñé?" + "················]";
+  }
+}
+
+/** The account you just linked already belongs to another Redstone Squid account of yours. Merging moves everything into this account: */
+export function settingsMergeOfferDescription(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "The account you just linked already belongs to another Redstone Squid account of yours. Merging moves everything into this account:";
+    case "zh-CN":
+      return "你刚关联的账号已属于你的另一个 Redstone Squid 账号。合并会把以下内容全部移到此账号：";
+    case "en-XA":
+      return (
+        "[" +
+        "Ţĥé åççöûñţ ýöû ĵûšţ ļîñķéđ åļŕéåđý ƀéļöñĝš ţö åñöţĥéŕ Ŕéđšţöñé Šǫûîđ åççöûñţ öƒ ýöûŕš. Ṁéŕĝîñĝ ɱöṽéš éṽéŕýţĥîñĝ îñţö ţĥîš åççöûñţ:" +
+        "·····················································]"
+      );
+  }
+}
+
+/** Credited names: { $names } */
+export function settingsMergeNames(
+  args: { names: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Credited names: " + formatValue(locale, args.names);
+    case "zh-CN":
+      return "署名：" + formatValue(locale, args.names);
+    case "en-XA":
+      return "[" + "Çŕéđîţéđ ñåɱéš: " + formatValue(locale, args.names) + "·······]";
+  }
+}
+
+/** { $count -> [one] 1 linked account *[other] { NUMBER($count) } linked accounts } */
+export function settingsMergeIdentities(
+  args: { count: number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return select(
+        locale,
+        args.count,
+        { one: "1 linked account", other: formatNumber(locale, args.count) + " linked accounts" },
+        "other",
+      );
+    case "zh-CN":
+      return formatNumber(locale, args.count) + " 个关联账号";
+    case "en-XA":
+      return (
+        "[" +
+        select(
+          locale,
+          args.count,
+          { one: "1 ļîñķéđ åççöûñţ", other: formatNumber(locale, args.count) + " ļîñķéđ åççöûñţš" },
+          "other",
+        ) +
+        "·······]"
+      );
+  }
+}
+
+/** { $count -> [one] 1 build *[other] { NUMBER($count) } builds } */
+export function settingsMergeBuilds(args: { count: number }, locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return select(
+        locale,
+        args.count,
+        { one: "1 build", other: formatNumber(locale, args.count) + " builds" },
+        "other",
+      );
+    case "zh-CN":
+      return formatNumber(locale, args.count) + " 个作品";
+    case "en-XA":
+      return (
+        "[" +
+        select(
+          locale,
+          args.count,
+          { one: "1 ƀûîļđ", other: formatNumber(locale, args.count) + " ƀûîļđš" },
+          "other",
+        ) +
+        "···]"
+      );
+  }
+}
+
+/** The other account’s profile is deleted, and its address leads here. This can’t be undone. */
+export function settingsMergeProfileDeleted(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "The other account’s profile is deleted, and its address leads here. This can’t be undone.";
+    case "zh-CN":
+      return "另一个账号的资料将被删除，其地址会转到这里。此操作无法撤销。";
+    case "en-XA":
+      return (
+        "[" +
+        "Ţĥé öţĥéŕ åççöûñţ’š þŕöƒîļé îš đéļéţéđ, åñđ îţš åđđŕéšš ļéåđš ĥéŕé. Ţĥîš çåñ’ţ ƀé ûñđöñé." +
+        "····································]"
+      );
+  }
+}
+
+/** merge */
+export function settingsMergeWord(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "merge";
+    case "zh-CN":
+      return "合并";
+    case "en-XA":
+      return "[" + "ɱéŕĝé" + "··]";
+  }
+}
+
+/** Merge accounts */
+export function settingsMergeConfirm(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Merge accounts";
+    case "zh-CN":
+      return "合并账号";
+    case "en-XA":
+      return "[" + "Ṁéŕĝé åççöûñţš" + "······]";
+  }
+}
+
+/** Accounts merged. */
+export function settingsMerged(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Accounts merged.";
+    case "zh-CN":
+      return "账号已合并。";
+    case "en-XA":
+      return "[" + "Åççöûñţš ɱéŕĝéđ." + "·······]";
+  }
+}
+
+/** Signed-in browsers */
+export function settingsBrowsers(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Signed-in browsers";
+    case "zh-CN":
+      return "已登录的浏览器";
+    case "en-XA":
+      return "[" + "Šîĝñéđ-îñ ƀŕöŵšéŕš" + "········]";
+  }
+}
+
+/** Sign out any browser you don’t recognize. */
+export function settingsBrowsersDescription(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Sign out any browser you don’t recognize.";
+    case "zh-CN":
+      return "如有不认识的浏览器，请将其退出登录。";
+    case "en-XA":
+      return "[" + "Šîĝñ öûţ åñý ƀŕöŵšéŕ ýöû đöñ’ţ ŕéçöĝñîžé." + "·················]";
+  }
+}
+
+/** { $browser } on { $platform } */
+export function settingsSessionBrowserOn(
+  args: { browser: string | number; platform: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return formatValue(locale, args.browser) + " on " + formatValue(locale, args.platform);
+    case "zh-CN":
+      return formatValue(locale, args.platform) + " 上的 " + formatValue(locale, args.browser);
+    case "en-XA":
+      return (
+        "[" +
+        formatValue(locale, args.browser) +
+        " öñ " +
+        formatValue(locale, args.platform) +
+        "··]"
+      );
+  }
+}
+
+/** Unknown browser */
+export function settingsSessionUnknown(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Unknown browser";
+    case "zh-CN":
+      return "未知浏览器";
+    case "en-XA":
+      return "[" + "Ûñķñöŵñ ƀŕöŵšéŕ" + "······]";
+  }
+}
+
+/** This browser */
+export function settingsSessionCurrent(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "This browser";
+    case "zh-CN":
+      return "此浏览器";
+    case "en-XA":
+      return "[" + "Ţĥîš ƀŕöŵšéŕ" + "·····]";
+  }
+}
+
+/** Signed in { DATETIME($date, dateStyle: "medium") } */
+export function settingsSessionSignedIn(
+  args: { date: Date | string },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Signed in " + formatDateTime(locale, args.date, { dateStyle: "medium" });
+    case "zh-CN":
+      return "登录于 " + formatDateTime(locale, args.date, { dateStyle: "medium" });
+    case "en-XA":
+      return (
+        "[" + "Šîĝñéđ îñ " + formatDateTime(locale, args.date, { dateStyle: "medium" }) + "····]"
+      );
+  }
+}
+
+/** Last active { DATETIME($date, dateStyle: "medium") } */
+export function settingsSessionLastSeen(
+  args: { date: Date | string },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Last active " + formatDateTime(locale, args.date, { dateStyle: "medium" });
+    case "zh-CN":
+      return "上次活动 " + formatDateTime(locale, args.date, { dateStyle: "medium" });
+    case "en-XA":
+      return (
+        "[" + "Ļåšţ åçţîṽé " + formatDateTime(locale, args.date, { dateStyle: "medium" }) + "·····]"
+      );
+  }
+}
+
+/** Sign out { $name } */
+export function settingsSignOutNamed(
+  args: { name: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Sign out " + formatValue(locale, args.name);
+    case "zh-CN":
+      return "退出登录：" + formatValue(locale, args.name);
+    case "en-XA":
+      return "[" + "Šîĝñ öûţ " + formatValue(locale, args.name) + "····]";
+  }
+}
+
+/** Sign out other browsers */
+export function settingsSignOutOthers(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Sign out other browsers";
+    case "zh-CN":
+      return "退出其他浏览器";
+    case "en-XA":
+      return "[" + "Šîĝñ öûţ öţĥéŕ ƀŕöŵšéŕš" + "··········]";
+  }
+}
+
+/** Sign out every other browser? */
+export function settingsSignOutOthersTitle(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Sign out every other browser?";
+    case "zh-CN":
+      return "退出所有其他浏览器？";
+    case "en-XA":
+      return "[" + "Šîĝñ öûţ éṽéŕý öţĥéŕ ƀŕöŵšéŕ?" + "············]";
+  }
+}
+
+/** { $count -> [one] 1 other browser will need to sign in again. *[other] { NUMBER($count) } other browsers will need to sign in again. } */
+export function settingsSignOutOthersDescription(
+  args: { count: number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return select(
+        locale,
+        args.count,
+        {
+          one: "1 other browser will need to sign in again.",
+          other: formatNumber(locale, args.count) + " other browsers will need to sign in again.",
+        },
+        "other",
+      );
+    case "zh-CN":
+      return formatNumber(locale, args.count) + " 个其他浏览器需要重新登录。";
+    case "en-XA":
+      return (
+        "[" +
+        select(
+          locale,
+          args.count,
+          {
+            one: "1 öţĥéŕ ƀŕöŵšéŕ ŵîļļ ñééđ ţö šîĝñ îñ åĝåîñ.",
+            other: formatNumber(locale, args.count) + " öţĥéŕ ƀŕöŵšéŕš ŵîļļ ñééđ ţö šîĝñ îñ åĝåîñ.",
+          },
+          "other",
+        ) +
+        "··················]"
+      );
+  }
+}
+
+/** Signed out of that browser. */
+export function settingsSignedOut(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Signed out of that browser.";
+    case "zh-CN":
+      return "已退出该浏览器。";
+    case "en-XA":
+      return "[" + "Šîĝñéđ öûţ öƒ ţĥåţ ƀŕöŵšéŕ." + "···········]";
+  }
+}
+
+/** Signed out of every other browser. */
+export function settingsSignedOutOthers(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Signed out of every other browser.";
+    case "zh-CN":
+      return "已退出所有其他浏览器。";
+    case "en-XA":
+      return "[" + "Šîĝñéđ öûţ öƒ éṽéŕý öţĥéŕ ƀŕöŵšéŕ." + "··············]";
+  }
+}
+
+/** Command-line devices */
+export function settingsCliDevices(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Command-line devices";
+    case "zh-CN":
+      return "命令行设备";
+    case "en-XA":
+      return "[" + "Çöɱɱåñđ-ļîñé đéṽîçéš" + "········]";
+  }
+}
+
+/** Computers where you signed in to the Squid CLI. */
+export function settingsCliDevicesDescription(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Computers where you signed in to the Squid CLI.";
+    case "zh-CN":
+      return "你登录过 Squid CLI 的电脑。";
+    case "en-XA":
+      return "[" + "Çöɱþûţéŕš ŵĥéŕé ýöû šîĝñéđ îñ ţö ţĥé Šǫûîđ ÇĻÎ." + "···················]";
+  }
+}
+
+/** No devices yet */
+export function settingsCliEmpty(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "No devices yet";
+    case "zh-CN":
+      return "还没有设备";
+    case "en-XA":
+      return "[" + "Ñö đéṽîçéš ýéţ" + "······]";
+  }
+}
+
+/** To sign in from a terminal, run */
+export function settingsCliEmptyHint(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "To sign in from a terminal, run";
+    case "zh-CN":
+      return "要在终端中登录，请运行";
+    case "en-XA":
+      return "[" + "Ţö šîĝñ îñ ƒŕöɱ å ţéŕɱîñåļ, ŕûñ" + "·············]";
+  }
+}
+
+/** The CLI on that device is signed out at once and must be approved again. */
+export function settingsRevokeDeviceConsequence(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "The CLI on that device is signed out at once and must be approved again.";
+    case "zh-CN":
+      return "该设备上的 CLI 会立即退出登录，需要重新批准。";
+    case "en-XA":
+      return (
+        "[" +
+        "Ţĥé ÇĻÎ öñ ţĥåţ đéṽîçé îš šîĝñéđ öûţ åţ öñçé åñđ ɱûšţ ƀé åþþŕöṽéđ åĝåîñ." +
+        "·····························]"
+      );
+  }
+}
+
+/** Minecraft access */
+export function settingsGrants(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Minecraft access";
+    case "zh-CN":
+      return "Minecraft 访问权限";
+    case "en-XA":
+      return "[" + "Ṁîñéçŕåƒţ åççéšš" + "·······]";
+  }
+}
+
+/** Servers and mods that can act as your Minecraft player, such as submitting builds from in game. */
+export function settingsGrantsDescription(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Servers and mods that can act as your Minecraft player, such as submitting builds from in game.";
+    case "zh-CN":
+      return "可以代表你的 Minecraft 玩家操作的服务器和模组，例如在游戏内提交作品。";
+    case "en-XA":
+      return (
+        "[" +
+        "Šéŕṽéŕš åñđ ɱöđš ţĥåţ çåñ åçţ åš ýöûŕ Ṁîñéçŕåƒţ þļåýéŕ, šûçĥ åš šûƀɱîţţîñĝ ƀûîļđš ƒŕöɱ îñ ĝåɱé." +
+        "······································]"
+      );
+  }
+}
+
+/** Nothing has access */
+export function settingsGrantsEmpty(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Nothing has access";
+    case "zh-CN":
+      return "没有任何访问权限";
+    case "en-XA":
+      return "[" + "Ñöţĥîñĝ ĥåš åççéšš" + "········]";
+  }
+}
+
+/** When you approve a Paper server or the Fabric mod from in game, it shows here. */
+export function settingsGrantsEmptyHint(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "When you approve a Paper server or the Fabric mod from in game, it shows here.";
+    case "zh-CN":
+      return "你在游戏内批准 Paper 服务器或 Fabric 模组后，它会显示在这里。";
+    case "en-XA":
+      return (
+        "[" +
+        "Ŵĥéñ ýöû åþþŕöṽé å Þåþéŕ šéŕṽéŕ öŕ ţĥé Ƒåƀŕîç ɱöđ ƒŕöɱ îñ ĝåɱé, îţ šĥöŵš ĥéŕé." +
+        "································]"
+      );
+  }
+}
+
+/** Fabric mod */
+export function settingsGrantFabric(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Fabric mod";
+    case "zh-CN":
+      return "Fabric 模组";
+    case "en-XA":
+      return "[" + "Ƒåƀŕîç ɱöđ" + "····]";
+  }
+}
+
+/** Mod */
+export function settingsGrantFabricKind(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Mod";
+    case "zh-CN":
+      return "模组";
+    case "en-XA":
+      return "[" + "Ṁöđ" + "··]";
+  }
+}
+
+/** Paper server */
+export function settingsGrantPaper(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Paper server";
+    case "zh-CN":
+      return "Paper 服务器";
+    case "en-XA":
+      return "[" + "Þåþéŕ šéŕṽéŕ" + "·····]";
+  }
+}
+
+/** Paper server */
+export function settingsGrantPaperKind(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Paper server";
+    case "zh-CN":
+      return "Paper 服务器";
+    case "en-XA":
+      return "[" + "Þåþéŕ šéŕṽéŕ" + "·····]";
+  }
+}
+
+/** It can no longer act as your player until you approve it again. */
+export function settingsRevokeGrantConsequence(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "It can no longer act as your player until you approve it again.";
+    case "zh-CN":
+      return "除非你再次批准，它将不能再代表你的玩家操作。";
+    case "en-XA":
+      return (
+        "[" +
+        "Îţ çåñ ñö ļöñĝéŕ åçţ åš ýöûŕ þļåýéŕ ûñţîļ ýöû åþþŕöṽé îţ åĝåîñ." +
+        "··························]"
+      );
+  }
+}
+
+/** Your servers */
+export function settingsServersList(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Your servers";
+    case "zh-CN":
+      return "你的服务器";
+    case "en-XA":
+      return "[" + "Ýöûŕ šéŕṽéŕš" + "·····]";
+  }
+}
+
+/** Paper servers running the Redstone Squid plugin, which lets players submit builds from in game. */
+export function settingsServersDescription(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Paper servers running the Redstone Squid plugin, which lets players submit builds from in game.";
+    case "zh-CN":
+      return "运行 Redstone Squid 插件的 Paper 服务器，玩家可以在游戏内提交作品。";
+    case "en-XA":
+      return (
+        "[" +
+        "Þåþéŕ šéŕṽéŕš ŕûññîñĝ ţĥé Ŕéđšţöñé Šǫûîđ þļûĝîñ, ŵĥîçĥ ļéţš þļåýéŕš šûƀɱîţ ƀûîļđš ƒŕöɱ îñ ĝåɱé." +
+        "······································]"
+      );
+  }
+}
+
+/** No servers yet */
+export function settingsServersEmpty(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "No servers yet";
+    case "zh-CN":
+      return "还没有服务器";
+    case "en-XA":
+      return "[" + "Ñö šéŕṽéŕš ýéţ" + "······]";
+  }
+}
+
+/** Install the Redstone Squid plugin on your Paper server, then add it below to get its key. */
+export function settingsServersEmptyHint(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Install the Redstone Squid plugin on your Paper server, then add it below to get its key.";
+    case "zh-CN":
+      return "在你的 Paper 服务器上安装 Redstone Squid 插件，然后在下方添加它以获取密钥。";
+    case "en-XA":
+      return (
+        "[" +
+        "Îñšţåļļ ţĥé Ŕéđšţöñé Šǫûîđ þļûĝîñ öñ ýöûŕ Þåþéŕ šéŕṽéŕ, ţĥéñ åđđ îţ ƀéļöŵ ţö ĝéţ îţš ķéý." +
+        "····································]"
+      );
+  }
+}
+
+/** Listed publicly */
+export function settingsServerListed(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Listed publicly";
+    case "zh-CN":
+      return "公开列出";
+    case "en-XA":
+      return "[" + "Ļîšţéđ þûƀļîçļý" + "······]";
+  }
+}
+
+/** Key changed { DATETIME($date, dateStyle: "medium") } */
+export function settingsKeyRotatedOn(
+  args: { date: Date | string },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Key changed " + formatDateTime(locale, args.date, { dateStyle: "medium" });
+    case "zh-CN":
+      return "密钥更换于 " + formatDateTime(locale, args.date, { dateStyle: "medium" });
+    case "en-XA":
+      return (
+        "[" + "Ķéý çĥåñĝéđ " + formatDateTime(locale, args.date, { dateStyle: "medium" }) + "·····]"
+      );
+  }
+}
+
+/** Public listing */
+export function settingsServerListing(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Public listing";
+    case "zh-CN":
+      return "公开信息";
+    case "en-XA":
+      return "[" + "Þûƀļîç ļîšţîñĝ" + "······]";
+  }
+}
+
+/** List on the About page */
+export function settingsServerListOnAbout(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "List on the About page";
+    case "zh-CN":
+      return "在“关于”页面列出";
+    case "en-XA":
+      return "[" + "Ļîšţ öñ ţĥé Åƀöûţ þåĝé" + "·········]";
+  }
+}
+
+/** Shows the details below to everyone, so players can find your server. */
+export function settingsServerListOnAboutHint(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Shows the details below to everyone, so players can find your server.";
+    case "zh-CN":
+      return "向所有人显示以下信息，方便玩家找到你的服务器。";
+    case "en-XA":
+      return (
+        "[" +
+        "Šĥöŵš ţĥé đéţåîļš ƀéļöŵ ţö éṽéŕýöñé, šö þļåýéŕš çåñ ƒîñđ ýöûŕ šéŕṽéŕ." +
+        "····························]"
+      );
+  }
+}
+
+/** Public name */
+export function settingsServerDisplayName(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Public name";
+    case "zh-CN":
+      return "公开名称";
+    case "en-XA":
+      return "[" + "Þûƀļîç ñåɱé" + "·····]";
+  }
+}
+
+/** Address */
+export function settingsServerAddress(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Address";
+    case "zh-CN":
+      return "地址";
+    case "en-XA":
+      return "[" + "Åđđŕéšš" + "···]";
+  }
+}
+
+/** Description */
+export function settingsServerDescription(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Description";
+    case "zh-CN":
+      return "简介";
+    case "en-XA":
+      return "[" + "Đéšçŕîþţîöñ" + "·····]";
+  }
+}
+
+/** Website */
+export function settingsServerWebsite(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Website";
+    case "zh-CN":
+      return "网站";
+    case "en-XA":
+      return "[" + "Ŵéƀšîţé" + "···]";
+  }
+}
+
+/** Credit this server on builds submitted from it */
+export function settingsServerSponsor(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Credit this server on builds submitted from it";
+    case "zh-CN":
+      return "在从此服务器提交的作品上注明服务器";
+    case "en-XA":
+      return "[" + "Çŕéđîţ ţĥîš šéŕṽéŕ öñ ƀûîļđš šûƀɱîţţéđ ƒŕöɱ îţ" + "···················]";
+  }
+}
+
+/** Only for listed servers. Builds say “Submitted from” and your server’s name. */
+export function settingsServerSponsorHint(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Only for listed servers. Builds say “Submitted from” and your server’s name.";
+    case "zh-CN":
+      return "仅限公开列出的服务器。作品会显示“提交自”和你的服务器名称。";
+    case "en-XA":
+      return (
+        "[" +
+        "Öñļý ƒöŕ ļîšţéđ šéŕṽéŕš. Ɓûîļđš šåý “Šûƀɱîţţéđ ƒŕöɱ” åñđ ýöûŕ šéŕṽéŕ’š ñåɱé." +
+        "·······························]"
+      );
+  }
+}
+
+/** Change key */
+export function settingsRotate(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Change key";
+    case "zh-CN":
+      return "更换密钥";
+    case "en-XA":
+      return "[" + "Çĥåñĝé ķéý" + "····]";
+  }
+}
+
+/** Change key for { $name } */
+export function settingsRotateNamed(
+  args: { name: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Change key for " + formatValue(locale, args.name);
+    case "zh-CN":
+      return "更换密钥：" + formatValue(locale, args.name);
+    case "en-XA":
+      return "[" + "Çĥåñĝé ķéý ƒöŕ " + formatValue(locale, args.name) + "······]";
+  }
+}
+
+/** Change the key for { $name }? */
+export function settingsRotateTitle(
+  args: { name: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Change the key for " + formatValue(locale, args.name) + "?";
+    case "zh-CN":
+      return "更换 " + formatValue(locale, args.name) + " 的密钥？";
+    case "en-XA":
+      return "[" + "Çĥåñĝé ţĥé ķéý ƒöŕ " + formatValue(locale, args.name) + "?" + "········]";
+  }
+}
+
+/** The current key stops working at once, so the plugin goes offline until you give it the new one. */
+export function settingsRotateConsequence(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "The current key stops working at once, so the plugin goes offline until you give it the new one.";
+    case "zh-CN":
+      return "当前密钥会立即失效，插件在你填入新密钥之前会离线。";
+    case "en-XA":
+      return (
+        "[" +
+        "Ţĥé çûŕŕéñţ ķéý šţöþš ŵöŕķîñĝ åţ öñçé, šö ţĥé þļûĝîñ ĝöéš öƒƒļîñé ûñţîļ ýöû ĝîṽé îţ ţĥé ñéŵ öñé." +
+        "·······································]"
+      );
+  }
+}
+
+/** Every player access granted through this server ends. */
+export function settingsRevokeServerConsequence(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Every player access granted through this server ends.";
+    case "zh-CN":
+      return "通过此服务器授予的所有玩家访问权限都会终止。";
+    case "en-XA":
+      return (
+        "[" + "Éṽéŕý þļåýéŕ åççéšš ĝŕåñţéđ ţĥŕöûĝĥ ţĥîš šéŕṽéŕ éñđš." + "······················]"
+      );
+  }
+}
+
+/** Add a server */
+export function settingsServerAdd(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Add a server";
+    case "zh-CN":
+      return "添加服务器";
+    case "en-XA":
+      return "[" + "Åđđ å šéŕṽéŕ" + "·····]";
+  }
+}
+
+/** You get a key that connects the plugin to your account. */
+export function settingsServerAddDescription(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "You get a key that connects the plugin to your account.";
+    case "zh-CN":
+      return "你会得到一个把插件连接到你账号的密钥。";
+    case "en-XA":
+      return (
+        "[" + "Ýöû ĝéţ å ķéý ţĥåţ çöññéçţš ţĥé þļûĝîñ ţö ýöûŕ åççöûñţ." + "······················]"
+      );
+  }
+}
+
+/** Name */
+export function settingsServerLabel(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Name";
+    case "zh-CN":
+      return "名称";
+    case "en-XA":
+      return "[" + "Ñåɱé" + "··]";
+  }
+}
+
+/** Only you see this name. Pick one you’ll recognize, such as “Survival”. */
+export function settingsServerLabelHint(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Only you see this name. Pick one you’ll recognize, such as “Survival”.";
+    case "zh-CN":
+      return "只有你能看到此名称。取一个你认得出的名字，例如“生存服”。";
+    case "en-XA":
+      return (
+        "[" +
+        "Öñļý ýöû šéé ţĥîš ñåɱé. Þîçķ öñé ýöû’ļļ ŕéçöĝñîžé, šûçĥ åš “Šûŕṽîṽåļ”." +
+        "····························]"
+      );
+  }
+}
+
+/** Add server */
+export function settingsServerAddButton(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Add server";
+    case "zh-CN":
+      return "添加服务器";
+    case "en-XA":
+      return "[" + "Åđđ šéŕṽéŕ" + "····]";
+  }
+}
+
+/** Key for { $name } */
+export function settingsServerKeyTitle(
+  args: { name: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Key for " + formatValue(locale, args.name);
+    case "zh-CN":
+      return formatValue(locale, args.name) + " 的密钥";
+    case "en-XA":
+      return "[" + "Ķéý ƒöŕ " + formatValue(locale, args.name) + "····]";
+  }
+}
+
+/** Key */
+export function settingsServerKey(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Key";
+    case "zh-CN":
+      return "密钥";
+    case "en-XA":
+      return "[" + "Ķéý" + "··]";
+  }
+}
+
+/** Copy this key now. It won’t be shown again; if you lose it, change the key. */
+export function settingsServerKeyWarning(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Copy this key now. It won’t be shown again; if you lose it, change the key.";
+    case "zh-CN":
+      return "请立即复制此密钥。它不会再次显示；如果丢失，请更换密钥。";
+    case "en-XA":
+      return (
+        "[" +
+        "Çöþý ţĥîš ķéý ñöŵ. Îţ ŵöñ’ţ ƀé šĥöŵñ åĝåîñ; îƒ ýöû ļöšé îţ, çĥåñĝé ţĥé ķéý." +
+        "······························]"
+      );
+  }
+}
+
+/** I’ve saved it */
+export function settingsServerKeyDone(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "I’ve saved it";
+    case "zh-CN":
+      return "我已保存";
+    case "en-XA":
+      return "[" + "Î’ṽé šåṽéđ îţ" + "······]";
+  }
+}
+
+/** Server ID */
+export function settingsServerId(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Server ID";
+    case "zh-CN":
+      return "服务器 ID";
+    case "en-XA":
+      return "[" + "Šéŕṽéŕ ÎĐ" + "····]";
+  }
+}
+
+/** Give the plugin these values in its environment variables: */
+export function settingsServerKeyHowTo(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Give the plugin these values in its environment variables:";
+    case "zh-CN":
+      return "在插件的环境变量中填入以下值：";
+    case "en-XA":
+      return (
+        "[" +
+        "Ĝîṽé ţĥé þļûĝîñ ţĥéšé ṽåļûéš îñ îţš éñṽîŕöñɱéñţ ṽåŕîåƀļéš:" +
+        "························]"
+      );
+  }
+}
+
+/** Your account */
+export function settingsAccountDetails(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Your account";
+    case "zh-CN":
+      return "你的账号";
+    case "en-XA":
+      return "[" + "Ýöûŕ åççöûñţ" + "·····]";
+  }
+}
+
+/** Account ID */
+export function settingsAccountId(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Account ID";
+    case "zh-CN":
+      return "账号 ID";
+    case "en-XA":
+      return "[" + "Åççöûñţ ÎĐ" + "····]";
+  }
+}
+
+/** Created */
+export function settingsAccountCreated(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Created";
+    case "zh-CN":
+      return "创建于";
+    case "en-XA":
+      return "[" + "Çŕéåţéđ" + "···]";
+  }
+}
+
+/** Download your data */
+export function settingsExport(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Download your data";
+    case "zh-CN":
+      return "下载你的数据";
+    case "en-XA":
+      return "[" + "Đöŵñļöåđ ýöûŕ đåţå" + "········]";
+  }
+}
+
+/** Your profile, linked accounts, credits, claims, submissions, drafts and settings, as one file. */
+export function settingsExportDescription(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Your profile, linked accounts, credits, claims, submissions, drafts and settings, as one file.";
+    case "zh-CN":
+      return "你的资料、关联账号、署名、认领、提交、草稿和设置，打包为一个文件。";
+    case "en-XA":
+      return (
+        "[" +
+        "Ýöûŕ þŕöƒîļé, ļîñķéđ åççöûñţš, çŕéđîţš, çļåîɱš, šûƀɱîššîöñš, đŕåƒţš åñđ šéţţîñĝš, åš öñé ƒîļé." +
+        "······································]"
+      );
+  }
+}
+
+/** JSON */
+export function settingsExportJson(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "JSON";
+    case "zh-CN":
+      return "JSON";
+    case "en-XA":
+      return "[" + "ĴŠÖÑ" + "··]";
+  }
+}
+
+/** Spreadsheets (ZIP of CSV) */
+export function settingsExportCsv(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Spreadsheets (ZIP of CSV)";
+    case "zh-CN":
+      return "表格（CSV 压缩包）";
+    case "en-XA":
+      return "[" + "Šþŕéåđšĥééţš (ŽÎÞ öƒ ÇŠṼ)" + "··········]";
+  }
+}
+
+/** Merge accounts */
+export function settingsMerge(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Merge accounts";
+    case "zh-CN":
+      return "合并账号";
+    case "en-XA":
+      return "[" + "Ṁéŕĝé åççöûñţš" + "······]";
+  }
+}
+
+/** Have two Redstone Squid accounts? Merge one into the other, with a code from the one you’re giving up. */
+export function settingsMergeDescription(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Have two Redstone Squid accounts? Merge one into the other, with a code from the one you’re giving up.";
+    case "zh-CN":
+      return "有两个 Redstone Squid 账号？用要放弃的账号生成的代码，把它合并到另一个账号。";
+    case "en-XA":
+      return (
+        "[" +
+        "Ĥåṽé ţŵö Ŕéđšţöñé Šǫûîđ åççöûñţš? Ṁéŕĝé öñé îñţö ţĥé öţĥéŕ, ŵîţĥ å çöđé ƒŕöɱ ţĥé öñé ýöû’ŕé ĝîṽîñĝ ûþ." +
+        "·········································]"
+      );
+  }
+}
+
+/** Merge another account into this one */
+export function settingsMergeIn(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Merge another account into this one";
+    case "zh-CN":
+      return "将另一个账号合并到此账号";
+    case "en-XA":
+      return "[" + "Ṁéŕĝé åñöţĥéŕ åççöûñţ îñţö ţĥîš öñé" + "··············]";
+  }
+}
+
+/** Enter the code you made while signed in to the other account. You’ll see what moves before anything changes. */
+export function settingsMergeInDescription(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Enter the code you made while signed in to the other account. You’ll see what moves before anything changes.";
+    case "zh-CN":
+      return "输入你在另一个账号中生成的代码。确认前会先显示要移动的内容。";
+    case "en-XA":
+      return (
+        "[" +
+        "Éñţéŕ ţĥé çöđé ýöû ɱåđé ŵĥîļé šîĝñéđ îñ ţö ţĥé öţĥéŕ åççöûñţ. Ýöû’ļļ šéé ŵĥåţ ɱöṽéš ƀéƒöŕé åñýţĥîñĝ çĥåñĝéš." +
+        "············································]"
+      );
+  }
+}
+
+/** Merge this account into another */
+export function settingsMergeOut(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Merge this account into another";
+    case "zh-CN":
+      return "将此账号合并到另一个账号";
+    case "en-XA":
+      return "[" + "Ṁéŕĝé ţĥîš åççöûñţ îñţö åñöţĥéŕ" + "·············]";
+  }
+}
+
+/** Make a code here, then sign in to the account you’re keeping and enter it there. */
+export function settingsMergeOutDescription(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Make a code here, then sign in to the account you’re keeping and enter it there.";
+    case "zh-CN":
+      return "在这里生成代码，然后登录要保留的账号并在那里输入。";
+    case "en-XA":
+      return (
+        "[" +
+        "Ṁåķé å çöđé ĥéŕé, ţĥéñ šîĝñ îñ ţö ţĥé åççöûñţ ýöû’ŕé ķééþîñĝ åñđ éñţéŕ îţ ţĥéŕé." +
+        "································]"
+      );
+  }
+}
+
+/** Make a merge code */
+export function settingsMergeCreateCode(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Make a merge code";
+    case "zh-CN":
+      return "生成合并代码";
+    case "en-XA":
+      return "[" + "Ṁåķé å ɱéŕĝé çöđé" + "·······]";
+  }
+}
+
+/** Merge code */
+export function settingsMergeCode(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Merge code";
+    case "zh-CN":
+      return "合并代码";
+    case "en-XA":
+      return "[" + "Ṁéŕĝé çöđé" + "····]";
+  }
+}
+
+/** Anyone with this code can take over this account’s builds and names. Only enter it in your other account. */
+export function settingsMergeCodeWarning(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Anyone with this code can take over this account’s builds and names. Only enter it in your other account.";
+    case "zh-CN":
+      return "持有此代码的人可以接管此账号的作品和署名。请只在你的另一个账号中输入。";
+    case "en-XA":
+      return (
+        "[" +
+        "Åñýöñé ŵîţĥ ţĥîš çöđé çåñ ţåķé öṽéŕ ţĥîš åççöûñţ’š ƀûîļđš åñđ ñåɱéš. Öñļý éñţéŕ îţ îñ ýöûŕ öţĥéŕ åççöûñţ." +
+        "··········································]"
+      );
+  }
+}
+
+/** Expires { DATETIME($date, dateStyle: "medium", timeStyle: "short") } */
+export function settingsMergeCodeExpires(
+  args: { date: Date | string },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return (
+        "Expires " + formatDateTime(locale, args.date, { dateStyle: "medium", timeStyle: "short" })
+      );
+    case "zh-CN":
+      return (
+        formatDateTime(locale, args.date, { dateStyle: "medium", timeStyle: "short" }) + " 过期"
+      );
+    case "en-XA":
+      return (
+        "[" +
+        "Éẋþîŕéš " +
+        formatDateTime(locale, args.date, { dateStyle: "medium", timeStyle: "short" }) +
+        "····]"
+      );
+  }
+}
+
+/** Merging moves into this account: */
+export function settingsMergePreviewTitle(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Merging moves into this account:";
+    case "zh-CN":
+      return "合并会把以下内容移到此账号：";
+    case "en-XA":
+      return "[" + "Ṁéŕĝîñĝ ɱöṽéš îñţö ţĥîš åççöûñţ:" + "·············]";
+  }
+}
+
+/** Delete account */
+export function settingsDelete(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Delete account";
+    case "zh-CN":
+      return "删除账号";
+    case "en-XA":
+      return "[" + "Đéļéţé åççöûñţ" + "······]";
+  }
+}
+
+/** Deleting your account can’t be undone. */
+export function settingsDeleteDescription(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Deleting your account can’t be undone.";
+    case "zh-CN":
+      return "删除账号后无法恢复。";
+    case "en-XA":
+      return "[" + "Đéļéţîñĝ ýöûŕ åççöûñţ çåñ’ţ ƀé ûñđöñé." + "················]";
+  }
+}
+
+/** Your profile, linked accounts, drafts and settings are erased. */
+export function settingsDeleteErased(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Your profile, linked accounts, drafts and settings are erased.";
+    case "zh-CN":
+      return "你的资料、关联账号、草稿和设置会被清除。";
+    case "en-XA":
+      return (
+        "[" +
+        "Ýöûŕ þŕöƒîļé, ļîñķéđ åççöûñţš, đŕåƒţš åñđ šéţţîñĝš åŕé éŕåšéđ." +
+        "·························]"
+      );
+  }
+}
+
+/** Approved builds, votes and reviews stay in the catalogue without your account. */
+export function settingsDeleteKept(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Approved builds, votes and reviews stay in the catalogue without your account.";
+    case "zh-CN":
+      return "已批准的作品、投票和审核会保留在目录中，但不再关联你的账号。";
+    case "en-XA":
+      return (
+        "[" +
+        "Åþþŕöṽéđ ƀûîļđš, ṽöţéš åñđ ŕéṽîéŵš šţåý îñ ţĥé çåţåļöĝûé ŵîţĥöûţ ýöûŕ åççöûñţ." +
+        "································]"
+      );
+  }
+}
+
+/** Every browser and device is signed out. */
+export function settingsDeleteSignedOut(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Every browser and device is signed out.";
+    case "zh-CN":
+      return "所有浏览器和设备都会退出登录。";
+    case "en-XA":
+      return "[" + "Éṽéŕý ƀŕöŵšéŕ åñđ đéṽîçé îš šîĝñéđ öûţ." + "················]";
+  }
+}
+
+/** You may want to download your data first. */
+export function settingsDeleteExportFirst(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "You may want to download your data first.";
+    case "zh-CN":
+      return "你可能需要先下载你的数据。";
+    case "en-XA":
+      return "[" + "Ýöû ɱåý ŵåñţ ţö đöŵñļöåđ ýöûŕ đåţå ƒîŕšţ." + "·················]";
+  }
+}
+
+/** Your credits */
+export function settingsDeleteCredits(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Your credits";
+    case "zh-CN":
+      return "你的署名";
+    case "en-XA":
+      return "[" + "Ýöûŕ çŕéđîţš" + "·····]";
+  }
+}
+
+/** Keep my names on builds */
+export function settingsDeleteKeepNames(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Keep my names on builds";
+    case "zh-CN":
+      return "在作品上保留我的名字";
+    case "en-XA":
+      return "[" + "Ķééþ ɱý ñåɱéš öñ ƀûîļđš" + "··········]";
+  }
+}
+
+/** Builds still show the names they credit, as plain text. */
+export function settingsDeleteKeepNamesHint(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Builds still show the names they credit, as plain text.";
+    case "zh-CN":
+      return "作品仍以纯文本显示署名。";
+    case "en-XA":
+      return (
+        "[" + "Ɓûîļđš šţîļļ šĥöŵ ţĥé ñåɱéš ţĥéý çŕéđîţ, åš þļåîñ ţéẋţ." + "······················]"
+      );
+  }
+}
+
+/** Remove my credits */
+export function settingsDeleteRemoveCredits(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Remove my credits";
+    case "zh-CN":
+      return "删除我的署名";
+    case "en-XA":
+      return "[" + "Ŕéɱöṽé ɱý çŕéđîţš" + "·······]";
+  }
+}
+
+/** Builds no longer list you at all. */
+export function settingsDeleteRemoveCreditsHint(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Builds no longer list you at all.";
+    case "zh-CN":
+      return "作品不再列出你。";
+    case "en-XA":
+      return "[" + "Ɓûîļđš ñö ļöñĝéŕ ļîšţ ýöû åţ åļļ." + "··············]";
+  }
+}
+
+/** delete */
+export function settingsDeleteWord(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "delete";
+    case "zh-CN":
+      return "删除";
+    case "en-XA":
+      return "[" + "đéļéţé" + "···]";
+  }
+}
+
+/** Delete my account */
+export function settingsDeleteConfirm(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Delete my account";
+    case "zh-CN":
+      return "删除我的账号";
+    case "en-XA":
+      return "[" + "Đéļéţé ɱý åççöûñţ" + "·······]";
+  }
+}
+
+/** Confirm it’s you */
+export function signInReauthTitle(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Confirm it’s you";
+    case "zh-CN":
+      return "确认是你本人";
+    case "en-XA":
+      return "[" + "Çöñƒîŕɱ îţ’š ýöû" + "·······]";
+  }
+}
+
+/** Sign in again to finish what you started. You’ll go straight back. */
+export function signInReauthDescription(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Sign in again to finish what you started. You’ll go straight back.";
+    case "zh-CN":
+      return "请重新登录以完成刚才的操作，之后会直接返回。";
+    case "en-XA":
+      return (
+        "[" +
+        "Šîĝñ îñ åĝåîñ ţö ƒîñîšĥ ŵĥåţ ýöû šţåŕţéđ. Ýöû’ļļ ĝö šţŕåîĝĥţ ƀåçķ." +
+        "···························]"
+      );
   }
 }
 

@@ -1,6 +1,7 @@
 <script lang="ts">
   import * as m from "@/locales/messages-content.gen";
   import Hammer from "@lucide/svelte/icons/hammer";
+  import BulletList from "@/ui/content/BulletList.svelte";
   import Code from "@/ui/content/Code.svelte";
   import CodeBlock from "@/ui/content/CodeBlock.svelte";
   import DiscordLogo from "@/ui/content/DiscordLogo.svelte";
@@ -101,6 +102,15 @@
     <Icon icon={DiscordLogo} size="md" />
     <Icon icon={DiscordLogo} size="lg" />
   </div>
+</Story>
+
+<Story name="BulletList" source="content/BulletList">
+  <Variant label={m.storyBulleted()}>
+    <BulletList items={[m.storyBulletErased(), m.storyBulletKept()]} />
+  </Variant>
+  <Variant label={m.storyNumbered()}>
+    <BulletList ordered items={[m.storyBulletErased(), m.storyBulletKept()]} />
+  </Variant>
 </Story>
 
 <Story name="Code" source="content/Code">

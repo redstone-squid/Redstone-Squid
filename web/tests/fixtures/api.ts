@@ -3,6 +3,7 @@ import { createServer } from "node:http";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { pick } from "es-toolkit";
 import { routeDrafts } from "./drafts";
+import { creatorFollow, routeSettings } from "./settings";
 
 import type {
   BuildDetail,
@@ -639,15 +640,14 @@ function cookie(request: Request, name: string): string | undefined {
   return undefined;
 }
 
-const indexing = new Map<string, boolean>();
 const titleBaselines = new Map<string, number | null>();
 /** Sessions that have claimed CircuitSage's unowned credit. */
 const claimed = new Set<string>();
 /** Each session's subscription to the fixture creator. */
-const creatorFollows = new Map<string, number>();
 /** Each session's read notifications, by ID, and whether it turned its inbox on. */
 const notificationsRead = new Map<string, Set<number>>();
 const inboxTurnedOn = new Set<string>();
+const directMessages = new Map<string, boolean>();
 
 /**
  * The member's inbox, newest first: Copper Bolt's new record, unread, and its acceptance,
@@ -764,6 +764,8 @@ async function routeRequest(request: Request): Promise<Response> {
       : null,
   );
   if (drafted !== undefined) return drafted;
+  const settings = await routeSettings(request, url, signedIn, problem);
+  if (settings !== undefined) return settings;
 
   const profileId = "00000000-0000-4000-8000-000000000007";
   const hiddenProfileId = "00000000-0000-4000-8000-000000000008";
@@ -850,7 +852,7 @@ async function routeRequest(request: Request): Promise<Response> {
   }
   if (url.pathname === `/v1/accounts/${profileId}`) {
     const user = cookie(request, "__Host-squid_session");
-    const subscription = user === undefined ? undefined : creatorFollows.get(user);
+    const subscription = user === undefined ? undefined : creatorFollow(user, profileId);
     return json({
       id: profileId,
       hidden: false,
@@ -933,31 +935,16 @@ async function routeRequest(request: Request): Promise<Response> {
     const user = cookie(request, "__Host-squid_session") ?? "";
     if (request.method === "PATCH") {
       if (!csrfMatches(request)) return problem(request, 403, "FORBIDDEN");
-      inboxTurnedOn.add(user);
+      const body = (await request.json()) as { web_enabled?: boolean; dm_enabled?: boolean };
+      if (body.web_enabled === true) inboxTurnedOn.add(user);
+      if (body.dm_enabled !== undefined) directMessages.set(user, body.dm_enabled);
     }
     return json({
       revision: 1,
       web_enabled: !user.startsWith("stale:") || inboxTurnedOn.has(user),
-      dm_enabled: false,
+      dm_enabled: directMessages.get(user) ?? false,
       dm_suspended: false,
     });
-  }
-  if (url.pathname === "/v1/accounts/me/notifications/subscriptions" && request.method === "POST") {
-    const user = cookie(request, "__Host-squid_session");
-    if (user === undefined || session(request).user === null)
-      return problem(request, 401, "AUTHENTICATION_REQUIRED");
-    if (!csrfMatches(request)) return problem(request, 403, "FORBIDDEN");
-    creatorFollows.set(user, 31);
-    return json({ id: 31, kind: "creator", creator_id: profileId }, 201);
-  }
-  if (
-    url.pathname === "/v1/accounts/me/notifications/subscriptions/31" &&
-    request.method === "DELETE"
-  ) {
-    const user = cookie(request, "__Host-squid_session");
-    if (user === undefined || !csrfMatches(request)) return problem(request, 403, "FORBIDDEN");
-    creatorFollows.delete(user);
-    return new Response(null, { status: 204 });
   }
   if (
     ["/v1/records/categories", "/v1/records/series", "/v1/records/choices", "/v1/builds"].includes(
@@ -1061,13 +1048,41 @@ async function routeRequest(request: Request): Promise<Response> {
     });
   if (url.pathname === "/v1/accounts/me/builds")
     return json({
-      items: [{ build_id: 1, title: "Copper Bolt", roles: ["creator"] }],
-      total: 1,
+      items: [
+        {
+          build_id: 1,
+          catalogue_name: fixtureName("Copper Bolt"),
+          author_name: null,
+          roles: ["creator"],
+        },
+        {
+          build_id: 2,
+          catalogue_name: fixtureName("Seamless 3×3 piston door"),
+          author_name: null,
+          roles: ["designer", "layout"],
+        },
+      ],
+      total: 2,
       prev: null,
       next: null,
     });
   if (url.pathname === "/v1/accounts/me/claims")
-    return json({ items: [], total: 0, next: null, prev: null });
+    return json({
+      items: claimed.has(cookie(request, "__Host-squid_session") ?? "")
+        ? [
+            {
+              id: 1,
+              name: "CircuitSage",
+              status: "pending",
+              credits: [{ credit_id: creditId, build_id: 2 }],
+              approved_credit_ids: [],
+            },
+          ]
+        : [],
+      total: 0,
+      next: null,
+      prev: null,
+    });
   if (
     url.pathname === "/v1/creator-aliases/7/claims" &&
     request.method === "POST" &&
@@ -1132,27 +1147,6 @@ async function routeRequest(request: Request): Promise<Response> {
       title: "Privacy notice",
       body: "Redstone Squid stores your Discord user ID.\n\nAutomatic indexing is off by default.",
     } satisfies PrivacyNoticeDetail);
-  }
-  if (
-    url.pathname === "/v1/accounts/me" ||
-    url.pathname === "/v1/accounts/me/discord-build-indexing"
-  ) {
-    const user = cookie(request, "__Host-squid_session");
-    if (user === undefined || session(request).user === null)
-      return problem(request, 401, "AUTHENTICATION_REQUIRED");
-    if (request.method === "PUT") {
-      if (!csrfMatches(request)) return problem(request, 403, "FORBIDDEN");
-      const body: unknown = await request.json();
-      if (
-        typeof body !== "object" ||
-        body === null ||
-        !("enabled" in body) ||
-        typeof body.enabled !== "boolean"
-      )
-        return problem(request, 422, "INVALID_SETTING");
-      indexing.set(user, body.enabled);
-    }
-    return json({ discord_build_indexing_enabled: indexing.get(user) ?? false });
   }
   if (url.pathname === "/v1/auth/logout" && request.method === "POST") {
     if (!csrfMatches(request)) return problem(request, 403, "FORBIDDEN");

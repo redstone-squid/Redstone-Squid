@@ -81,7 +81,7 @@ test.describe("with JavaScript disabled", () => {
     await signInAs(context, "member");
     await page.goto("/settings/connections");
     const discord = page.getByRole("region", { name: m.settingsDiscord("en") });
-    const toggle = discord.getByRole("checkbox", { name: m.indexingTitle("en") });
+    const toggle = discord.getByRole("switch", { name: m.indexingTitle("en") });
     await toggle.check();
     await discord.getByRole("button", { name: m.settingsSave("en") }).click();
     await expect(toggle).toBeChecked();
@@ -100,16 +100,16 @@ test.describe("with JavaScript disabled", () => {
     }) => {
       await signInAs(context, "member");
       // The fixture API keeps each session's choice, so start from the catalogue default.
-      const choose = async (value: string) => {
+      const choose = async (name: string) => {
         await page.goto(`${prefix}/settings/preferences`);
         const titles = page.getByRole("region", { name: m.titleBaseline(locale) });
-        await titles.getByRole("combobox").selectOption(value);
+        await titles.getByRole("radio", { name, exact: true }).check();
         await titles.getByRole("button", { name: m.settingsSave(locale) }).click();
       };
-      await choose("default");
+      await choose(m.baselineDefault(locale));
       await page.goto(`${prefix}/search`);
       await expect(page.getByText("NOT restriction:", { exact: false })).toHaveCount(0);
-      await choose("21");
+      await choose("No Slime Blocks");
       await page.goto(`${prefix}/search?q=door`);
       await expect(
         page.getByRole("link", { name: "Slimeful Copper Bolt 5×5 · Copper Bolt", exact: true }),

@@ -1,48 +1,191 @@
 ---
 import { settingRoute } from "@/navigation/accounts";
-import { accountBuildIndexingSet, accountGet } from "@/generated/sdk.gen";
+import Connections, {
+  type JavaLinkPreview,
+  type MergeOffer,
+} from "@/features/settings/Connections.svelte";
+import {
+  accountBuildIndexingSet,
+  accountGet,
+  accountIdentityUnlink,
+  accountIdentityVisibilitySet,
+  accountMergeOfferComplete,
+  accountMergeOfferPreview,
+  accountMinecraftLink,
+  accountMinecraftLinkPreview,
+  accountMinecraftRefresh,
+  browserProviderLink,
+  privacyPolicyGet,
+} from "@/generated/sdk.gen";
 import SettingsLayout from "@/layouts/SettingsLayout.astro";
 import * as m from "@/locales/messages.gen";
 import { ApiError } from "@/api-client/api-error";
 import { load } from "@/server/api";
-import { requireSession, writeHeaders } from "@/server/session";
-import Button from "@/ui/actions/Button.svelte";
-import CheckField from "@/ui/forms/CheckField.svelte";
-import FormActions from "@/ui/forms/FormActions.svelte";
-import Layout from "@/ui/layout/Layout.svelte";
-import Section from "@/ui/patterns/Section.svelte";
+import { requireSession } from "@/server/session";
+import { handleSettingsPost, reauthHref, signedInRecently } from "@/server/settings";
 
 const cookie = requireSession(Astro);
 const client = Astro.locals.api;
-if (Astro.request.method === "POST") {
-  const headers = writeHeaders(Astro);
-  if (!headers) throw new ApiError(403);
-  const enabled = (await Astro.request.formData()).get("indexing") === "on";
-  await load(accountBuildIndexingSet({ client, headers, body: { enabled } }));
-  return Astro.redirect(
-    settingRoute({ section: "connections" }).href({ fragment: "discord" }),
-    303,
-  );
-}
+const route = settingRoute({ section: "connections" });
+const query = settingRoute.read(Astro.url);
+
+const result = await handleSettingsPost<string, JavaLinkPreview>(Astro, "connections", {
+  visibility: async (form) => {
+    await load(
+      accountIdentityVisibilitySet({
+        client,
+        headers: form.headers,
+        path: { identity_id: form.id("id") },
+        body: { public: form.checked("enabled") },
+      }),
+    );
+    return { done: "saved", fragment: "accounts" };
+  },
+  indexing: async (form) => {
+    const enabled = form.checked("enabled");
+    await load(accountBuildIndexingSet({ client, headers: form.headers, body: { enabled } }));
+    return { done: "saved", fragment: "discord" };
+  },
+  unlink: async (form) => {
+    await load(
+      accountIdentityUnlink({
+        client,
+        headers: form.headers,
+        path: { identity_id: form.id("id") },
+      }),
+    );
+    return { done: "unlinked", fragment: "accounts" };
+  },
+  refresh: async (form) => {
+    const account = await load(accountGet({ client, headers: { Cookie: cookie } }));
+    const refreshed = await load(
+      accountMinecraftRefresh({ client, headers: form.headers, path: { account_id: account.id } }),
+    );
+    return { done: refreshed.renamed ? "renamed" : "current", fragment: "accounts" };
+  },
+  "link-discord": async (form) => {
+    const link = await load(
+      browserProviderLink({
+        client,
+        headers: form.headers,
+        path: { provider: "discord" },
+        query: { redirect_to: route.href() },
+      }),
+    );
+    return Astro.redirect(link.authorization_url, 303);
+  },
+  "java-preview": async (form) => {
+    const code = form.required("code");
+    const [preview, notice] = await Promise.all([
+      load(accountMinecraftLinkPreview({ client, headers: form.headers, body: { code } })),
+      load(privacyPolicyGet({ client })),
+    ]);
+    return {
+      shown: {
+        code,
+        token: preview.reservation_token,
+        ign: preview.ign,
+        uuid: preview.minecraft_uuid,
+        expiresAt: preview.expires_at,
+        noticeVersion: notice.version,
+        noticeTitle: notice.title,
+      },
+    };
+  },
+  "java-link": async (form) => {
+    if (!form.checked("consent")) throw new ApiError(400);
+    await load(
+      accountMinecraftLink({
+        client,
+        headers: form.headers,
+        body: {
+          code: form.required("code"),
+          reservation_token: form.required("token"),
+          privacy_notice_version: form.required("notice"),
+        },
+      }),
+    );
+    return { done: "java-linked", fragment: "accounts" };
+  },
+  "merge-offer": async (form) => {
+    form.confirm(m.settingsMergeWord());
+    await load(
+      accountMergeOfferComplete({
+        client,
+        headers: form.headers,
+        path: { absorbed_account_id: form.required("account") },
+      }),
+    );
+    return { done: "merged", fragment: "accounts" };
+  },
+});
+if (result instanceof Response) return result;
+const { failure, shown } = result;
+
 const account = await load(accountGet({ client, headers: { Cookie: cookie } }));
+
+// Linking found an account that is already someone's: offer it while the offer lasts.
+let mergeOffer: MergeOffer | null = null;
+const offered =
+  failure?.intent === "merge-offer" ? failure.form.text("account") : query.merge_offer;
+if (offered !== undefined && offered !== "") {
+  const preview = await accountMergeOfferPreview({
+    client,
+    headers: { Cookie: cookie },
+    path: { absorbed_account_id: offered },
+  });
+  if (preview.data !== undefined)
+    mergeOffer = {
+      id: offered,
+      preview: preview.data,
+      recent: signedInRecently(Astro),
+      reauthHref: reauthHref(route.href({ query: { merge_offer: offered }, fragment: "merge" })),
+      ...(failure?.intent === "merge-offer" && failure.fields.confirm_text !== undefined
+        ? { error: null, typo: failure.fields.confirm_text }
+        : { error: failure?.intent === "merge-offer" ? failure.message : null, typo: null }),
+    };
+}
+const authErrors: Record<string, () => string> = {
+  cancelled: m.signInErrorCancelled,
+  invalid_state: m.signInErrorInvalidState,
+  provider_unavailable: m.signInErrorProviderUnavailable,
+  identity_in_use: m.settingsLinkInUse,
+};
+// The merge offer explains an identity in use itself.
+const authError =
+  query.auth_error === undefined || mergeOffer !== null
+    ? null
+    : (authErrors[query.auth_error] ?? m.signInErrorGeneric)();
+const javaFailure =
+  failure?.intent === "java-preview" || failure?.intent === "java-link" ? failure : null;
+const pageError =
+  failure !== null && javaFailure === null && failure.intent !== "merge-offer"
+    ? failure.message
+    : authError;
 ---
 
-<SettingsLayout>
-  <Section id="discord" title={m.settingsDiscord()} surface>
-    <form method="post">
-      <Layout pattern="stack" gap="md">
-        <CheckField
-          name="indexing"
-          label={m.indexingTitle()}
-          hint={m.indexingDescription()}
-          checked={account.discord_build_indexing_enabled}
-        />
-        <FormActions>
-          <Button slot="primary" type="submit" variant="primary">
-            {m.settingsSave()}
-          </Button>
-        </FormActions>
-      </Layout>
-    </form>
-  </Section>
+<SettingsLayout
+  notices={{
+    saved: m.settingsSaved,
+    unlinked: m.settingsUnlinked,
+    renamed: m.settingsRenamed,
+    current: m.settingsNameCurrent,
+    "java-linked": m.settingsJavaLinked,
+    merged: m.settingsMerged,
+  }}
+  error={pageError}
+>
+  <Connections
+    client:load
+    identities={account.identities}
+    indexing={account.discord_build_indexing_enabled}
+    confirming={query.confirm}
+    java={{
+      code: javaFailure?.form.text("code") ?? "",
+      error: javaFailure?.message ?? null,
+      // A failed link starts over from the code, which the API no longer holds for long.
+      preview: shown?.value ?? null,
+    }}
+    {mergeOffer}
+  />
 </SettingsLayout>

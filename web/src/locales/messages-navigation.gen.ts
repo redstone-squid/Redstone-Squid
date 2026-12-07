@@ -182,18 +182,6 @@ export function storyFirstPage(locale: Locale = getLocale()): string {
   }
 }
 
-/** numbered */
-export function storyNumbered(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "numbered";
-    case "zh-CN":
-      return "带页码";
-    case "en-XA":
-      return "[" + "ñûɱƀéŕéđ" + "····]";
-  }
-}
-
 /** Doors */
 export function storyDoors(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -375,6 +363,7 @@ export {
   storyCards,
   storyCopperBolt55,
   storyNotifications,
+  storyNumbered,
   storyPreview,
   storyReject,
   storyTable,

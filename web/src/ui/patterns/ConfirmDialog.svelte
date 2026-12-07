@@ -1,5 +1,6 @@
 <script lang="ts">
   import Button from "@/ui/actions/Button.svelte";
+  import BulletList from "@/ui/content/BulletList.svelte";
   import Notice from "@/ui/feedback/Notice.svelte";
   import TextField from "@/ui/forms/TextField.svelte";
   import Dialog from "@/ui/overlays/Dialog.svelte";
@@ -100,9 +101,7 @@
 >
   <div class="grid gap-4 text-sm">
     {#if consequences.length > 0}
-      <ul class="grid list-disc gap-1 ps-5">
-        {#each consequences as consequence (consequence)}<li>{consequence}</li>{/each}
-      </ul>
+      <BulletList items={consequences} />
     {/if}
     {#if requireText}
       <TextField

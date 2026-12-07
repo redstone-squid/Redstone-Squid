@@ -17,4 +17,16 @@ export const creditedNameRoute = defineDynamicRoute("/credits/:name", {
 /** The owner filter for builds no public profile owns. */
 export const UNATTRIBUTED = "none";
 
-export const settingRoute = defineDynamicRoute("/settings/:section");
+/**
+ * A settings page. After a form succeeds, `done` names the notice to show; `confirm` names the
+ * action a page without JavaScript is asking the visitor to confirm. Linking a sign-in account
+ * comes back with the API's `auth_error`, and `merge_offer` when the account it found belongs
+ * to another of the visitor's accounts.
+ */
+export const settingRoute = defineDynamicRoute("/settings/:section", {
+  done: text,
+  confirm: text,
+  page: integer,
+  auth_error: text,
+  merge_offer: text,
+});

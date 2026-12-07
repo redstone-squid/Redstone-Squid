@@ -5,6 +5,7 @@ import { SETTINGS_GROUPS, SETTINGS_SECTIONS, settingsHref } from "@/features/set
 import * as m from "@/locales/messages.gen";
 import Layout from "@/ui/layout/Layout.svelte";
 import NavList from "@/ui/navigation/NavList.svelte";
+import FlashNotice from "@/ui/patterns/FlashNotice.svelte";
 import PageHeader from "@/ui/patterns/PageHeader.svelte";
 import SplitLayout from "@/ui/patterns/SplitLayout.svelte";
 
@@ -13,7 +14,14 @@ import SplitLayout from "@/ui/patterns/SplitLayout.svelte";
  * content. The page is found from the route,
  * `/settings/<id>`, so a route file needs only a registry entry. Pages still call
  * `requireSession` themselves, because their frontmatter loads data before this renders.
+ *
+ * After a form succeeds the page comes back with `done`, which picks the notice from `notices`.
+ * `error` is a failed form's message, for forms with no place of their own to show it.
  */
+type Props = { notices?: Record<string, () => string>; error?: string | null };
+const { notices = {}, error = null } = Astro.props;
+const { done } = settingRoute.read(Astro.url);
+const notice = done !== undefined && Object.hasOwn(notices, done) ? notices[done]?.() : undefined;
 const section = SETTINGS_SECTIONS.find(
   (entry) => Astro.url.pathname === settingRoute({ section: entry.id }).path,
 );
@@ -22,7 +30,13 @@ const title = section.label();
 ---
 
 <CatalogueLayout {title} noindex>
-  <PageHeader {title} />
+  <PageHeader {title}>
+    {error !== null ? (
+      <FlashNotice slot="notice" message={error} tone="danger" client:load />
+    ) : (
+      notice !== undefined && <FlashNotice slot="notice" message={notice} client:load />
+    )}
+  </PageHeader>
   <SplitLayout
     sidebarLabel={m.settingsMenu()}
     closeLabel={m.settingsMenuClose()}

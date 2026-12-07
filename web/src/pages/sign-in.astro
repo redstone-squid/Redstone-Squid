@@ -11,8 +11,11 @@ import Link from "@/ui/content/Link.svelte";
 import PageHeader from "@/ui/patterns/PageHeader.svelte";
 
 const { session, config } = Astro.locals;
-const redirectTo = returnPath(signInRoute.read(Astro.url).redirect_to);
-if (session?.user != null) return Astro.redirect(redirectTo);
+const query = signInRoute.read(Astro.url);
+const redirectTo = returnPath(query.redirect_to);
+// Merging and deleting need a fresh sign-in, so `reauth` lets a signed-in visitor sign in again.
+const reauth = query.reauth === "1" && session?.user != null;
+if (session?.user != null && !reauth) return Astro.redirect(redirectTo);
 const loaded = await load(browserProvidersList({ client: Astro.locals.api }));
 // The API redirects to the relative `redirect_to` on its own origin, which is this site's
 // (api-gaps.md item 52).
@@ -20,7 +23,7 @@ const providers = loaded.map((provider) => ({
   provider,
   href: `${config.apiBaseUrl}/v1/auth/${encodeURIComponent(provider.id)}?locale=${getLocale()}&redirect_to=${encodeURIComponent(redirectTo)}`,
 }));
-const title = m.signInTitle();
+const title = reauth ? m.signInReauthTitle() : m.signInTitle();
 ---
 
 <CatalogueLayout {title} canonicalPath={signInRoute.path} noindex>
@@ -29,5 +32,5 @@ const title = m.signInTitle();
     {m.signInAgreement()} <Link href={termsRoute.href()}>{m.termsTitle()}</Link>.{" "}
     <Link href={privacyRoute.href()}>{m.privacyTitle()}</Link>
   </p>
-  <SignInPanel {providers} authError={signInRoute.read(Astro.url).auth_error ?? null} />
+  <SignInPanel {providers} {reauth} authError={query.auth_error ?? null} />
 </CatalogueLayout>

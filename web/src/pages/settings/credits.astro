@@ -1,45 +1,34 @@
 ---
-import { accountCreditClaims } from "@/generated/sdk.gen";
+import { buildHref, buildName } from "@/features/catalogue/presentation";
+import { searchRoute } from "@/features/catalogue/search-route";
+import CreditsOverview from "@/features/settings/CreditsOverview.svelte";
+import { accountCreditClaims, accountCreditedBuilds } from "@/generated/sdk.gen";
 import SettingsLayout from "@/layouts/SettingsLayout.astro";
-import * as m from "@/locales/messages.gen";
 import { load } from "@/server/api";
-import { pageHref, readPageAddress } from "@/server/pagination";
+import { pageLinks, readPageAddress } from "@/server/pagination";
 import { requireSession } from "@/server/session";
-import Pagination from "@/ui/navigation/Pagination.svelte";
-import Section from "@/ui/patterns/Section.svelte";
 
-const cookie = requireSession(Astro);
-const claims = await load(
-  accountCreditClaims({
-    client: Astro.locals.api,
-    query: readPageAddress(Astro.url.searchParams),
-    headers: { Cookie: cookie },
-  }),
-);
+const headers = { Cookie: requireSession(Astro) };
+const client = Astro.locals.api;
+const address = readPageAddress(Astro.url.searchParams);
+const [builds, claims] = await Promise.all([
+  load(accountCreditedBuilds({ client, headers, query: address })),
+  // Few people claim more than a handful of names, so claims are not paged.
+  load(accountCreditClaims({ client, headers, query: { page_size: 50 } })),
+]);
+const pagination = pageLinks(Astro.url, address, builds);
 ---
 
 <SettingsLayout>
-  <Section id="claims" title={m.creatorClaims()}>
-    {claims.items.length === 0 ? (
-      <p>{m.creatorClaimsEmpty()}</p>
-    ) : (
-      <ul>
-        {claims.items.map((claim) => (
-          <li>
-            {claim.name} ·{" "}
-            {claim.status === "approved"
-              ? m.creatorClaimApproved()
-              : claim.status === "rejected"
-                ? m.creatorClaimRejected()
-                : m.creatorClaimPending()}
-          </li>
-        ))}
-      </ul>
-    )}
-    <Pagination
-      prevHref={claims.prev ? pageHref(Astro.url, claims.prev) : null}
-      nextHref={claims.next ? pageHref(Astro.url, claims.next) : null}
-      labels={{ nav: m.navPagination(), previous: m.commonPrevious(), next: m.commonNext() }}
-    />
-  </Section>
+  <CreditsOverview
+    builds={builds.items.map((build) => ({
+      id: build.build_id,
+      name: buildName(build),
+      href: buildHref(build.build_id),
+      roles: build.roles,
+    }))}
+    {pagination}
+    claims={claims.items}
+    searchHref={searchRoute.href()}
+  />
 </SettingsLayout>

@@ -1,13 +1,57 @@
 ---
-import Construction from "@lucide/svelte/icons/construction";
+import { settingRoute } from "@/navigation/accounts";
+import AppsAndDevices from "@/features/settings/AppsAndDevices.svelte";
+import {
+  cliDeviceRevoke,
+  cliDevicesList,
+  minecraftGrantRevoke,
+  minecraftGrantsList,
+} from "@/generated/sdk.gen";
 import SettingsLayout from "@/layouts/SettingsLayout.astro";
 import * as m from "@/locales/messages.gen";
+import { load } from "@/server/api";
 import { requireSession } from "@/server/session";
-import EmptyState from "@/ui/feedback/EmptyState.svelte";
+import { handleSettingsPost } from "@/server/settings";
 
-requireSession(Astro);
+const cookie = requireSession(Astro);
+const client = Astro.locals.api;
+
+const result = await handleSettingsPost(Astro, "apps", {
+  "revoke-device": async (form) => {
+    await load(
+      cliDeviceRevoke({ client, headers: form.headers, path: { device_id: form.required("id") } }),
+    );
+    return { done: "revoked", fragment: "cli" };
+  },
+  "revoke-grant": async (form) => {
+    await load(
+      minecraftGrantRevoke({
+        client,
+        headers: form.headers,
+        path: { grant_id: form.required("id") },
+      }),
+    );
+    return { done: "revoked", fragment: "minecraft" };
+  },
+});
+if (result instanceof Response) return result;
+
+// People rarely hold more than a few of either, so neither list is paged.
+const headers = { Cookie: cookie };
+const [devices, grants] = await Promise.all([
+  load(cliDevicesList({ client, headers, query: { page_size: 50 } })),
+  load(minecraftGrantsList({ client, headers, query: { page_size: 50 } })),
+]);
 ---
 
-<SettingsLayout>
-  <EmptyState icon={Construction} title={m.settingsUnbuilt()} />
+<SettingsLayout
+  notices={{ revoked: m.settingsRevokedNotice }}
+  error={result.failure?.message ?? null}
+>
+  <AppsAndDevices
+    client:load
+    devices={devices.items}
+    grants={grants.items}
+    confirming={settingRoute.read(Astro.url).confirm}
+  />
 </SettingsLayout>

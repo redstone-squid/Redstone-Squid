@@ -1,64 +1,47 @@
 ---
-import { settingRoute } from "@/navigation/accounts";
+import Preferences from "@/features/settings/Preferences.svelte";
 import { titleBaselineSet } from "@/generated/sdk.gen";
 import SettingsLayout from "@/layouts/SettingsLayout.astro";
+import { LOCALES, PUBLIC_LOCALES, localizePath } from "@/locales/locale";
 import * as m from "@/locales/messages.gen";
 import { ApiError } from "@/api-client/api-error";
 import { load } from "@/server/api";
-import { requireSession, writeHeaders } from "@/server/session";
-import Button from "@/ui/actions/Button.svelte";
-import FormActions from "@/ui/forms/FormActions.svelte";
-import SelectField from "@/ui/forms/SelectField.svelte";
-import Layout from "@/ui/layout/Layout.svelte";
-import Section from "@/ui/patterns/Section.svelte";
+import { requireSession } from "@/server/session";
+import { handleSettingsPost } from "@/server/settings";
 
 requireSession(Astro);
-const baselines = Astro.locals.baselines!;
-if (Astro.request.method === "POST") {
-  const headers = writeHeaders(Astro);
-  if (!headers) throw new ApiError(403);
-  const value = (await Astro.request.formData()).get("baseline");
-  if (
-    typeof value !== "string" ||
-    !(
+const { baselines, locale, requestedPath, theme, contrast } = Astro.locals;
+if (baselines === undefined) throw new ApiError(503);
+
+const result = await handleSettingsPost(Astro, "preferences", {
+  baseline: async (form) => {
+    const value = form.text("baseline");
+    const known =
       value === "default" ||
       value === "0" ||
-      baselines.options.some((option) => String(option.id) === value)
-    )
-  )
-    return new Response(null, { status: 400 });
-  const selection = value === "default" ? null : Number(value);
-  await load(titleBaselineSet({ client: Astro.locals.api, headers, body: { selection } }));
-  return Astro.redirect(settingRoute({ section: "preferences" }).href({ fragment: "titles" }), 303);
-}
-const catalogueDefault =
-  baselines.options.find((option) => option.id === baselines.default)?.name ?? m.baselineNone();
+      baselines.options.some((option) => String(option.id) === value);
+    if (!known) throw new ApiError(400);
+    const selection = value === "default" ? null : Number(value);
+    await load(
+      titleBaselineSet({ client: Astro.locals.api, headers: form.headers, body: { selection } }),
+    );
+    return { done: "saved", fragment: "titles" };
+  },
+});
+if (result instanceof Response) return result;
 ---
 
-<SettingsLayout>
-  <Section id="titles" title={m.titleBaseline()} description={m.baselineDescription()} surface>
-    <form method="post">
-      <Layout pattern="stack" gap="md">
-        <SelectField
-          name="baseline"
-          label={m.titleBaseline()}
-          labelVisibility="hidden"
-          value={String(baselines.selection ?? "default")}
-          options={[
-            { value: "default", label: `${m.baselineDefault()} (${catalogueDefault})` },
-            { value: "0", label: m.baselineNone() },
-            ...baselines.options.map((option) => ({
-              value: String(option.id),
-              label: option.name,
-            })),
-          ]}
-        />
-        <FormActions>
-          <Button slot="primary" type="submit" variant="primary">
-            {m.settingsSave()}
-          </Button>
-        </FormActions>
-      </Layout>
-    </form>
-  </Section>
+<SettingsLayout notices={{ saved: m.settingsSaved }} error={result.failure?.message ?? null}>
+  <Preferences
+    {baselines}
+    {theme}
+    {contrast}
+    back={requestedPath}
+    languages={PUBLIC_LOCALES.map((language) => ({
+      label: LOCALES[language].label,
+      href: localizePath(requestedPath, language),
+      lang: language,
+      current: language === locale,
+    }))}
+  />
 </SettingsLayout>

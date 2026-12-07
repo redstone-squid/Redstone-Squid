@@ -1,13 +1,81 @@
 ---
-import Construction from "@lucide/svelte/icons/construction";
+import { settingRoute } from "@/navigation/accounts";
+import Servers from "@/features/settings/Servers.svelte";
+import {
+  paperInstallationCreate,
+  paperInstallationProfileUpdate,
+  paperInstallationRevoke,
+  paperInstallationRotate,
+  paperInstallationsList,
+} from "@/generated/sdk.gen";
+import type { IssuedInstallationResponse } from "@/generated/types.gen";
 import SettingsLayout from "@/layouts/SettingsLayout.astro";
 import * as m from "@/locales/messages.gen";
+import { load } from "@/server/api";
 import { requireSession } from "@/server/session";
-import EmptyState from "@/ui/feedback/EmptyState.svelte";
+import { handleSettingsPost } from "@/server/settings";
 
-requireSession(Astro);
+const cookie = requireSession(Astro);
+const client = Astro.locals.api;
+
+// Adding a server and rotating its key render the new key in the POST response instead of
+// redirecting, so it never lands in a URL or the browser's history.
+const result = await handleSettingsPost<string, IssuedInstallationResponse>(Astro, "servers", {
+  create: async (form) => {
+    const label = form.required("label");
+    const shown = await load(
+      paperInstallationCreate({ client, headers: form.headers, body: { label } }),
+    );
+    return { shown };
+  },
+  rotate: async (form) => {
+    const path = { installation_id: form.required("id") };
+    return { shown: await load(paperInstallationRotate({ client, headers: form.headers, path })) };
+  },
+  revoke: async (form) => {
+    const path = { installation_id: form.required("id") };
+    await load(paperInstallationRevoke({ client, headers: form.headers, path }));
+    return { done: "revoked", fragment: "servers" };
+  },
+  listing: async (form) => {
+    const enabled = form.checked("enabled");
+    await load(
+      paperInstallationProfileUpdate({
+        client,
+        headers: form.headers,
+        path: { installation_id: form.required("id") },
+        body: {
+          enabled,
+          display_name: form.optional("display_name"),
+          address: form.optional("address"),
+          description: form.optional("description"),
+          website_url: form.optional("website_url"),
+          // Only a listed server can be credited.
+          sponsor_opt_in: enabled && form.checked("sponsor"),
+        },
+      }),
+    );
+    return { done: "saved", fragment: `server:${form.text("id")}` };
+  },
+});
+if (result instanceof Response) return result;
+const { failure, shown } = result;
+
+const servers = await load(
+  paperInstallationsList({ client, headers: { Cookie: cookie }, query: { page_size: 50 } }),
+);
 ---
 
-<SettingsLayout>
-  <EmptyState icon={Construction} title={m.settingsUnbuilt()} />
+<SettingsLayout notices={{ saved: m.settingsSaved, revoked: m.settingsRevokedNotice }}>
+  <Servers
+    client:load
+    servers={servers.items}
+    issued={shown?.value ?? null}
+    confirming={settingRoute.read(Astro.url).confirm}
+    failure={
+      failure === null
+        ? null
+        : { intent: failure.intent, id: failure.form.text("id"), message: failure.message }
+    }
+  />
 </SettingsLayout>

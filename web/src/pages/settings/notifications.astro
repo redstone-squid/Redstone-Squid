@@ -1,13 +1,107 @@
 ---
-import Construction from "@lucide/svelte/icons/construction";
+import NotificationSettings from "@/features/settings/NotificationSettings.svelte";
+import {
+  notificationPreferencesGet,
+  notificationPreferencesUpdate,
+  notificationSubscriptionCreate,
+  notificationSubscriptionDelete,
+  notificationSubscriptionsList,
+} from "@/generated/sdk.gen";
+import type { NotificationSubscriptionCreate, SubscriptionKind } from "@/generated/types.gen";
 import SettingsLayout from "@/layouts/SettingsLayout.astro";
+import { localizePath } from "@/locales/locale";
 import * as m from "@/locales/messages.gen";
+import { ApiError } from "@/api-client/api-error";
+import { load } from "@/server/api";
+import { pageLinks, readPageAddress } from "@/server/pagination";
 import { requireSession } from "@/server/session";
-import EmptyState from "@/ui/feedback/EmptyState.svelte";
+import { handleSettingsPost, type SettingsForm } from "@/server/settings";
 
-requireSession(Astro);
+const cookie = requireSession(Astro);
+const client = Astro.locals.api;
+
+const KINDS = ["creator", "record", "record_filter"] as const satisfies SubscriptionKind[];
+
+/** The follow an Undo button posts back, as the list described it. */
+function follow(form: SettingsForm): NotificationSubscriptionCreate {
+  const kind = KINDS.find((known) => known === form.text("kind"));
+  if (kind === undefined) throw new ApiError(400);
+  const recordId = form.text("record_id");
+  let filter: NotificationSubscriptionCreate["filter"];
+  try {
+    filter = form.text("filter") === "" ? null : JSON.parse(form.text("filter"));
+  } catch {
+    throw new ApiError(400);
+  }
+  return {
+    kind,
+    creator_id: form.optional("creator_id"),
+    record_id: recordId === "" ? null : form.id("record_id"),
+    record_scope: form.optional("record_scope"),
+    filter,
+  };
+}
+
+const result = await handleSettingsPost(Astro, "notifications", {
+  web: async (form) => {
+    const web_enabled = form.checked("enabled");
+    await load(
+      notificationPreferencesUpdate({ client, headers: form.headers, body: { web_enabled } }),
+    );
+    return { done: "saved", fragment: "channels" };
+  },
+  dm: async (form) => {
+    const dm_enabled = form.checked("enabled");
+    await load(
+      notificationPreferencesUpdate({ client, headers: form.headers, body: { dm_enabled } }),
+    );
+    return { done: "saved", fragment: "channels" };
+  },
+  unfollow: async (form) => {
+    await load(
+      notificationSubscriptionDelete({
+        client,
+        headers: form.headers,
+        path: { subscription_id: form.id("id") },
+      }),
+    );
+    return { done: "unfollowed", fragment: "following" };
+  },
+  follow: async (form) => {
+    await load(
+      notificationSubscriptionCreate({ client, headers: form.headers, body: follow(form) }),
+    );
+    return { done: "followed", fragment: "following" };
+  },
+});
+if (result instanceof Response) return result;
+
+const headers = { Cookie: cookie };
+const address = readPageAddress(Astro.url.searchParams);
+const [preferences, follows] = await Promise.all([
+  load(notificationPreferencesGet({ client, headers })),
+  load(notificationSubscriptionsList({ client, headers, query: address })),
+]);
+const pagination = pageLinks(Astro.url, address, follows);
 ---
 
-<SettingsLayout>
-  <EmptyState icon={Construction} title={m.settingsUnbuilt()} />
+<SettingsLayout
+  notices={{
+    saved: m.settingsSaved,
+    unfollowed: m.settingsFollowRemovedNotice,
+    followed: m.settingsFollowRestoredNotice,
+  }}
+  error={result.failure?.message ?? null}
+>
+  <NotificationSettings
+    client:load
+    {preferences}
+    follows={follows.items.map((item) => ({
+      ...item,
+      href: item.subject_href === null ? null : localizePath(item.subject_href),
+    }))}
+    total={follows.total}
+    {pagination}
+    reviewer={Astro.locals.session?.counts.review_queue != null}
+  />
 </SettingsLayout>

@@ -1,13 +1,55 @@
 ---
-import Construction from "@lucide/svelte/icons/construction";
+import { settingRoute } from "@/navigation/accounts";
+import SignIns from "@/features/settings/SignIns.svelte";
+import {
+  browserSessionSignOut,
+  browserSessionsList,
+  browserSessionsSignOutOthers,
+} from "@/generated/sdk.gen";
 import SettingsLayout from "@/layouts/SettingsLayout.astro";
 import * as m from "@/locales/messages.gen";
+import { load } from "@/server/api";
+import { pageLinks, readPageAddress } from "@/server/pagination";
 import { requireSession } from "@/server/session";
-import EmptyState from "@/ui/feedback/EmptyState.svelte";
+import { handleSettingsPost } from "@/server/settings";
 
-requireSession(Astro);
+const cookie = requireSession(Astro);
+const client = Astro.locals.api;
+
+const result = await handleSettingsPost(Astro, "security", {
+  "sign-out": async (form) => {
+    await load(
+      browserSessionSignOut({
+        client,
+        headers: form.headers,
+        path: { session_id: form.required("id") },
+      }),
+    );
+    return { done: "signed-out", fragment: "browsers" };
+  },
+  others: async (form) => {
+    await load(browserSessionsSignOutOthers({ client, headers: form.headers }));
+    return { done: "signed-out-others", fragment: "browsers" };
+  },
+});
+if (result instanceof Response) return result;
+
+const address = readPageAddress(Astro.url.searchParams);
+const sessions = await load(
+  browserSessionsList({ client, headers: { Cookie: cookie }, query: address }),
+);
+const pagination = pageLinks(Astro.url, address, sessions);
 ---
 
-<SettingsLayout>
-  <EmptyState icon={Construction} title={m.settingsUnbuilt()} />
+<SettingsLayout
+  notices={{ "signed-out": m.settingsSignedOut, "signed-out-others": m.settingsSignedOutOthers }}
+  error={result.failure?.message ?? null}
+>
+  <SignIns
+    client:load
+    sessions={sessions.items}
+    total={sessions.total}
+    {pagination}
+    confirming={settingRoute.read(Astro.url).confirm}
+  />
 </SettingsLayout>
