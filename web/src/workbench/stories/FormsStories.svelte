@@ -56,9 +56,11 @@
       dayPeriod: m.storyDateDayPeriod(),
       empty: m.storyDateEmpty(),
     },
+    clear: m.storyClearField(),
     calendar: m.storyChooseDate(),
     previousMonth: m.storyPreviousMonth(),
     nextMonth: m.storyNextMonth(),
+    today: m.storyToday(),
   };
   const delayUnits = [
     { id: "gt", label: m.storyGameTicks(), factor: 1 },

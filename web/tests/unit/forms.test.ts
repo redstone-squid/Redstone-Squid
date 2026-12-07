@@ -1,3 +1,4 @@
+import { getLocalTimeZone, today } from "@internationalized/date";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { createRawSnippet } from "svelte";
@@ -479,9 +480,17 @@ describe("date fields", () => {
       dayPeriod: "AM or PM",
       empty: "Not set",
     },
+    clear: "Clear",
     calendar: "Choose date",
     previousMonth: "Previous month",
     nextMonth: "Next month",
+    today: "Today",
+  };
+  const paste = (target: HTMLElement, text: string) => {
+    const event = new Event("paste", { bubbles: true, cancelable: true });
+    Object.assign(event, { clipboardData: { getData: () => text } });
+    target.dispatchEvent(event);
+    return event;
   };
   const hidden = (container: HTMLElement, name: string) =>
     container.querySelector<HTMLInputElement>(`input[type="hidden"][name="${name}"]`);
@@ -522,6 +531,55 @@ describe("date fields", () => {
     expect(onchange).toHaveBeenLastCalledWith("2024-04-12");
   });
 
+  it("jumps to a month and year, and picks today", async () => {
+    const user = userEvent.setup();
+    const onchange = vi.fn();
+    render(DateField, { label: "Built on", name: "built", value: "2024-03-05", labels, onchange });
+    await user.click(await screen.findByRole("button", { name: "Choose date" }));
+    await user.selectOptions(await screen.findByLabelText("Year", { selector: "select" }), "2015");
+    await user.selectOptions(screen.getByLabelText("Month", { selector: "select" }), "7");
+    await user.click(
+      screen.getByText("9", { selector: "[data-bits-day]:not([data-outside-month])" }),
+    );
+    expect(onchange).toHaveBeenLastCalledWith("2015-07-09");
+
+    await user.click(screen.getByRole("button", { name: "Choose date" }));
+    await user.click(await screen.findByText("Today"));
+    expect(onchange).toHaveBeenLastCalledWith(today(getLocalTimeZone()).toString());
+  });
+
+  it("disables today outside the allowed dates", async () => {
+    const user = userEvent.setup();
+    render(DateField, { label: "Built on", name: "built", max: "2001-01-01", labels });
+    await user.click(await screen.findByRole("button", { name: "Choose date" }));
+    expect(await screen.findByText("Today")).toBeDisabled();
+  });
+
+  it("clears the value and reads pasted ISO text", async () => {
+    const user = userEvent.setup();
+    const onchange = vi.fn();
+    const { container } = render(DateField, {
+      label: "Voting closes",
+      name: "closes",
+      time: true,
+      value: "2024-03-05T09:30",
+      labels,
+      onchange,
+    });
+    await user.click(await screen.findByRole("button", { name: "Clear" }));
+    expect(onchange).toHaveBeenLastCalledWith("");
+    expect(hidden(container, "closes")).toHaveValue("");
+    expect(screen.queryByRole("button", { name: "Clear" })).toBeNull();
+
+    const group = screen.getByRole("group", { name: "Voting closes" });
+    const day = within(group).getByRole("spinbutton", { name: "Day" });
+    expect(paste(day, " 2025-12-24 18:30 ").defaultPrevented).toBe(true);
+    await waitFor(() => expect(onchange).toHaveBeenLastCalledWith("2025-12-24T18:30"));
+    paste(day, "not a date");
+    expect(onchange).toHaveBeenCalledTimes(2);
+    expect(day).toHaveTextContent("24");
+  });
+
   it("submits a date and time as wall-clock text beside its time zone", async () => {
     const user = userEvent.setup();
     const onchange = vi.fn();
@@ -557,6 +615,10 @@ describe("date fields", () => {
     await user.keyboard("{ArrowDown}");
     expect(onchange).toHaveBeenLastCalledWith("18:04");
     expect(hidden(container, "starts")).toHaveValue("18:04");
+    paste(within(group).getByRole("spinbutton", { name: "Hour" }), "07:45");
+    await waitFor(() => expect(onchange).toHaveBeenLastCalledWith("07:45"));
+    await user.click(screen.getByRole("button", { name: "Clear" }));
+    expect(hidden(container, "starts")).toHaveValue("");
   });
 
   it("keeps each end of a span from crossing the other", async () => {

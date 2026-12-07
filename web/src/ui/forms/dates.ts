@@ -67,14 +67,26 @@ export type DateSegmentLabels = {
   empty: string;
 };
 
-/** The text every date field needs: segment names and the calendar's buttons. */
+/** The text every date field needs: segment names and the buttons around them. */
 export type DateLabels = {
   segments: DateSegmentLabels;
+  /** Names the button that empties the field. */
+  clear: string;
   /** Names the button that opens the calendar, and the calendar itself. */
   calendar: string;
   previousMonth: string;
   nextMonth: string;
+  /** The calendar button that picks today. */
+  today: string;
 };
+
+/**
+ * Pasted text as a date field reads it: trimmed, with a space between date and time read as
+ * the ISO `T`, so `2024-03-05 18:30` pastes as it would from a spreadsheet.
+ */
+export function pastedText(event: ClipboardEvent): string {
+  return (event.clipboardData?.getData("text") ?? "").trim().replace(" ", "T");
+}
 
 /**
  * Attributes that replace the ones bits-ui puts on a segment, whose names are hard-coded

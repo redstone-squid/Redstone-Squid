@@ -27,6 +27,11 @@ export const boxClass = cn(
   "has-focus-visible:outline-3 has-focus-visible:outline-offset-3 has-focus-visible:outline-focus",
   "data-disabled:bg-surface-muted data-disabled:text-fg-muted data-readonly:bg-surface-muted",
 );
+/** An icon button inside `boxClass`, such as clear. Callers add the width. */
+export const boxButtonClass = cn(
+  "grid shrink-0 cursor-pointer place-items-center text-fg-muted hover:text-fg focus-visible:-outline-offset-3",
+  "disabled:cursor-not-allowed disabled:hover:text-fg-muted",
+);
 /** The input inside `boxClass`. Callers add the padding, which depends on what shares the box. */
 export const boxInputClass = cn(
   "min-w-0 flex-1 bg-transparent placeholder:text-fg-muted focus-visible:outline-none",

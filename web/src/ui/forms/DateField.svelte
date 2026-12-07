@@ -2,9 +2,18 @@
   import CalendarIcon from "@lucide/svelte/icons/calendar";
   import ChevronLeft from "@lucide/svelte/icons/chevron-left";
   import ChevronRight from "@lucide/svelte/icons/chevron-right";
-  import { getLocalTimeZone, toCalendarDateTime, today } from "@internationalized/date";
+  import X from "@lucide/svelte/icons/x";
+  import {
+    getLocalTimeZone,
+    now,
+    toCalendarDate,
+    toCalendarDateTime,
+    today,
+    type DateValue,
+  } from "@internationalized/date";
   import { DatePicker } from "bits-ui";
   import { onMount } from "svelte";
+  import Button from "@/ui/actions/Button.svelte";
   import { cn } from "@/ui/cn";
   import type { FieldMessages } from "@/ui/forms/field";
   import { floatingPanelClass } from "@/ui/overlays/styles";
@@ -12,19 +21,27 @@
     formatDateText,
     pageLocale,
     parseDateText,
+    pastedText,
     segmentAttributes,
     type DateLabels,
   } from "./dates";
   import FieldFrame from "./FieldFrame.svelte";
-  import { boxClass, boxInputClass, segmentClass, segmentGroupClass } from "./styles";
+  import {
+    boxButtonClass,
+    boxClass,
+    boxInputClass,
+    segmentClass,
+    segmentGroupClass,
+  } from "./styles";
 
   /**
-   * A calendar date, typed in the page locale's order or picked from a calendar. `time` adds
-   * hours and minutes. `value`, `min`, `max` and the submitted `name` are ISO text:
+   * A calendar date, typed in the page locale's order, pasted as ISO text, or picked from a
+   * calendar whose month and year can be chosen directly. `time` adds hours and minutes. `value`, `min`, `max` and the submitted `name` are ISO text:
    * `YYYY-MM-DD`, or `YYYY-MM-DDTHH:mm` with `time`, and empty until every part is filled.
    *
    * A time is wall-clock time. `timeZone` names the zone it is read in, such as
-   * `Europe/Berlin`, beside the value; the server converts it to an instant. Before
+   * `Europe/Berlin`, beside the value; the server converts it to an instant, and the calendar's
+   * "today" is today there. Before
    * hydration the field is a native date or `datetime-local` input submitting the same text.
    * Validate in the feature; `min` and `max` only disable days outside them.
    */
@@ -65,12 +82,30 @@
     hydrated = true;
   });
   const zoneId = $props.id();
+  const zone = $derived(timeZone ?? getLocalTimeZone());
   // A date-time field needs a date-time placeholder, or bits-ui builds date-only segments.
-  const placeholder = $derived(time ? toCalendarDateTime(today(getLocalTimeZone())) : undefined);
+  const placeholder = $derived(time ? toCalendarDateTime(today(zone)) : undefined);
+  const minValue = $derived(parseDateText(min, time));
+  const maxValue = $derived(parseDateText(max, time));
+  let open = $state(false);
+  let segmentGroup = $state<HTMLElement | null>(null);
 
-  const buttonClass = cn(
-    "grid w-control shrink-0 cursor-pointer place-items-center text-fg-muted hover:text-fg focus-visible:-outline-offset-3",
-    "disabled:cursor-not-allowed disabled:hover:text-fg-muted",
+  /** Today, at the time already entered or else the current minute. */
+  const todayValue = $derived.by((): DateValue => {
+    const day = today(zone);
+    if (!time) return day;
+    const clock = parseDateText(value, true) ?? now(zone);
+    return toCalendarDateTime(day).set({ hour: clock.hour, minute: clock.minute });
+  });
+  const todayAvailable = $derived(
+    (minValue === undefined || toCalendarDate(minValue).compare(todayValue) <= 0) &&
+      (maxValue === undefined || toCalendarDate(maxValue).compare(todayValue) >= 0),
+  );
+
+  const buttonClass = cn(boxButtonClass, "w-control");
+  const selectClass = cn(
+    "min-h-control-sm cursor-pointer rounded-sm border border-line-strong bg-surface px-1 text-sm",
+    "font-semibold text-fg hover:border-fg-muted",
   );
   const monthButtonClass = cn(buttonClass, "size-control-sm rounded-sm hover:bg-surface-muted");
   const dayClass = cn(
@@ -96,12 +131,31 @@
   }
 
   function changed(next: string): void {
+    if (next === value) return;
     value = next;
     onchange?.(next);
   }
+
+  function pickToday(): void {
+    changed(formatDateText(todayValue));
+    open = false;
+  }
+
+  function clear(): void {
+    changed("");
+    segmentGroup?.querySelector<HTMLElement>("[data-segment]:not([data-segment=literal])")?.focus();
+  }
+
+  // bits-ui ignores paste, which would leave the text inside a segment.
+  function paste(event: ClipboardEvent): void {
+    event.preventDefault();
+    if (readonly === true) return;
+    const pasted = parseDateText(pastedText(event), time);
+    if (pasted !== undefined) changed(formatDateText(pasted));
+  }
 </script>
 
-{#snippet zone()}{#if timeZone !== undefined}<span
+{#snippet zoneLabel()}{#if timeZone !== undefined}<span
       id={zoneId}
       class="flex shrink-0 items-center pe-3 text-fg-muted select-none">{timeZone}</span
     >{/if}{/snippet}
@@ -126,15 +180,16 @@
           {readonly}
           class={cn(boxInputClass, "px-3 py-2")}
         />
-        {@render zone()}
+        {@render zoneLabel()}
       {:else}
         <DatePicker.Root
           value={parseDateText(value, time)}
           onValueChange={(next) => changed(formatDateText(next))}
+          bind:open
           {placeholder}
           granularity={time ? "minute" : "day"}
-          minValue={parseDateText(min, time)}
-          maxValue={parseDateText(max, time)}
+          {minValue}
+          {maxValue}
           {locale}
           {required}
           {disabled}
@@ -146,9 +201,11 @@
             {#snippet child({ props, segments })}
               <div
                 {...props}
+                bind:this={segmentGroup}
                 id={attributes.id}
                 aria-labelledby={`${attributes.id}-label`}
                 class={segmentGroupClass}
+                onpaste={paste}
               >
                 {#each segments as { part, value: text }, index (index)}
                   <DatePicker.Segment {part}>
@@ -161,7 +218,13 @@
               </div>
             {/snippet}
           </DatePicker.Input>
-          {@render zone()}
+          {@render zoneLabel()}
+          {#if value !== "" && disabled !== true && readonly !== true}<button
+              type="button"
+              class={buttonClass}
+              aria-label={labels.clear}
+              onclick={clear}><X class="size-4" aria-hidden="true" /></button
+            >{/if}
           <DatePicker.Trigger aria-label={labels.calendar} class={buttonClass}
             ><CalendarIcon class="size-4" aria-hidden="true" /></DatePicker.Trigger
           >
@@ -188,7 +251,17 @@
                           ><ChevronLeft class="size-4" aria-hidden="true" /></button
                         >{/snippet}
                     </DatePicker.PrevButton>
-                    <DatePicker.Heading class="text-sm font-semibold text-fg" />
+                    <div class="flex min-w-0 gap-1">
+                      <DatePicker.MonthSelect
+                        aria-label={labels.segments.month}
+                        monthFormat="short"
+                        class={selectClass}
+                      />
+                      <DatePicker.YearSelect
+                        aria-label={labels.segments.year}
+                        class={selectClass}
+                      />
+                    </div>
                     <DatePicker.NextButton>
                       {#snippet child({ props })}<button
                           {...props}
@@ -225,6 +298,11 @@
                   {/each}
                 {/snippet}
               </DatePicker.Calendar>
+              <div class="mt-2 flex justify-end">
+                <Button variant="quiet" size="xs" disabled={!todayAvailable} onclick={pickToday}
+                  >{labels.today}</Button
+                >
+              </div>
             </DatePicker.Content>
           </DatePicker.Portal>
         </DatePicker.Root>

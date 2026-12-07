@@ -1846,6 +1846,30 @@ export function storyNextMonth(locale: Locale = getLocale()): string {
   }
 }
 
+/** Today */
+export function storyToday(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Today";
+    case "zh-CN":
+      return "今天";
+    case "en-XA":
+      return "[" + "Ţöđåý" + "··]";
+  }
+}
+
+/** Clear */
+export function storyClearField(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Clear";
+    case "zh-CN":
+      return "清除";
+    case "en-XA":
+      return "[" + "Çļéåŕ" + "··]";
+  }
+}
+
 /** Built on */
 export function storyBuiltOn(locale: Locale = getLocale()): string {
   switch (locale) {

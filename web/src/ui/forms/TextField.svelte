@@ -7,7 +7,7 @@
   import type { FieldMessages } from "@/ui/forms/field";
   import FieldFrame from "./FieldFrame.svelte";
   import CharacterCount from "./CharacterCount.svelte";
-  import { boxClass, boxInputClass } from "./styles";
+  import { boxButtonClass, boxClass, boxInputClass } from "./styles";
 
   /**
    * A single-line text input. Numbers use `inputmode="numeric"` (or `decimal`) with the
@@ -119,10 +119,7 @@
         >{/if}
       {#if clearable && hydrated && text !== "" && disabled !== true && readonly !== true}<button
           type="button"
-          class={cn(
-            "grid shrink-0 cursor-pointer place-items-center text-fg-muted hover:text-fg focus-visible:-outline-offset-3",
-            size === "sm" ? "w-control-sm" : "w-control",
-          )}
+          class={cn(boxButtonClass, size === "sm" ? "w-control-sm" : "w-control")}
           aria-label={clearLabel}
           onclick={clear}><X class="size-4" aria-hidden="true" /></button
         >{/if}
