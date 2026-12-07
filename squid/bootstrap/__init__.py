@@ -128,7 +128,7 @@ from squid.core.permissions.infrastructure.repository import (
 from squid.core.persistence.engine import DatabaseEngine
 from squid.core.persistence.topic_bridge import open_topic_bridge
 from squid.core.persistence.unit_of_work import ExportSnapshots, UnitOfWorkBuilder, export_snapshot
-from squid.core.persistence.wake_listener import PostgresWakeListener
+from squid.core.persistence.wake_listener import WORKER_JOBS_CHANNEL, PostgresWakeListener
 from squid.core.posts.application import PostService
 from squid.core.records.application import (
     PublicRecordQueryService,
@@ -1009,8 +1009,10 @@ def create_worker_applications(
 ) -> Callable[[ActingContext], WorkerApplication]:
     """Return an opener for applications with only background jobs' capabilities."""
     infra = Infrastructure(db, config, resources_stack)
-    event_wake_listener = (
-        None if config.database.listener_url is None else DomainEventWakeListener(config.database.listener_url)
+    listener_url = config.database.listener_url
+    event_wake_listener = None if listener_url is None else DomainEventWakeListener(listener_url)
+    job_wake_listener = (
+        None if listener_url is None else PostgresWakeListener(listener_url, channel=WORKER_JOBS_CHANNEL)
     )
     media_base_url = str(config.media.public_base_url or config.schematics.render_public_base_url)
     queue_health = PostgresQueueHealthMonitor(db.async_session)
@@ -1049,6 +1051,7 @@ def create_worker_applications(
             records=services.record_computation,
             events=services.domain_events,
             event_wake_listener=event_wake_listener,
+            job_wake_listener=job_wake_listener,
             notifications=services.notifications,
             schematics=services.schematics,
             schematic_jobs=services.schematic_jobs,

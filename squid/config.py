@@ -606,11 +606,12 @@ class WorkerConfig(_FrozenModel):
     event_interval_seconds: float = Field(default=15, gt=0)
     maintenance_interval_seconds: float = Field(default=30, gt=0)
     keepalive_interval_seconds: float = Field(default=86_400, gt=0)
-    schematic_job_interval_seconds: float = Field(default=0.25, gt=0)
-    media_job_interval_seconds: float = Field(default=0.25, gt=0)
+    # Queue polls back up LISTEN wake hints, so they can be slow; without a listener URL they set the latency.
+    schematic_job_interval_seconds: float = Field(default=5, gt=0)
+    media_job_interval_seconds: float = Field(default=5, gt=0)
     media_cleanup_interval_seconds: float = Field(default=60, ge=1)
     media_job_concurrency: int = Field(default=1, ge=1, le=8)
-    submission_finalization_interval_seconds: float = Field(default=0.25, gt=0)
+    submission_finalization_interval_seconds: float = Field(default=5, gt=0)
 
     _empty_log_file = field_validator("log_file", mode="before")(_empty_to_none)
     _validate_log_file = field_validator("log_file")(_validate_relative_log_file)

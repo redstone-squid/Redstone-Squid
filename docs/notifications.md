@@ -20,8 +20,9 @@ event name in its consumer's handler map. Workers poll for deliveries even when 
   follow the normal retry policy. Shutdown cancellation leaves the claim to expire without counting a failed attempt.
 
 The optional `SQUID_DATABASE_LISTENER_URL` must point directly at PostgreSQL and support long-lived `LISTEN`
-connections. `SQUID_DATABASE_URL` may continue to use the normal application pooler. Without a listener URL, polling
-alone provides the same correctness with up to the configured worker event interval of additional latency.
+connections. `SQUID_DATABASE_URL` may continue to use the normal application pooler. Compose defaults it to
+`SQUID_DATABASE_URL`. Domain events and the schematic, render, media and finalization queues listen on it. Without
+one, polling alone gives the same correctness, adding up to each job's poll interval of latency.
 
 ## Event contracts
 

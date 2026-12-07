@@ -17,6 +17,9 @@ from sqlalchemy import make_url
 
 logger = logging.getLogger(__name__)
 
+WORKER_JOBS_CHANNEL = "squid_worker_jobs"
+"""Channel notified when a worker job queue receives a row; see `notify_worker_jobs.sql`."""
+
 
 class PostgresWakeListener:
     """Own one direct PostgreSQL connection used only for wake hints on a channel."""

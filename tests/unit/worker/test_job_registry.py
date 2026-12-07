@@ -8,7 +8,7 @@ import pytest
 from squid.config import WorkerConfig
 from squid.core.actors import ActingContext
 from squid.core.media.application.jobs import MediaProcessingJobRunner
-from squid.worker.app import WorkerJobSpec
+from squid.worker.app import QUEUED_JOBS, WorkerJobSpec
 from squid.worker.rendering import SchematicPreviewWorker
 from tests.support.services import worker_application as checked_worker_application
 from tests.unit.worker.fakes import DraftSchematicsRecorder, SupervisorRecorder, make_worker, worker_application
@@ -54,6 +54,8 @@ async def test_worker_scheduling_and_readiness_derive_from_the_same_registry(med
     registered_names = tuple(spec.name for spec in worker.job_specs)
     assert tuple(job.name for job in supervisor.jobs) == registered_names
     assert ("media-processing" in registered_names) is media_enabled
+    # A queue name missing from the registry would silently lose its wake hints.
+    assert {name for name in QUEUED_JOBS if media_enabled or name != "media-processing"} <= set(registered_names)
     supervisor.handles["record-backstop"].finished.set()
     assert worker.is_ready()
     supervisor.handles["record-maintenance"].finished.set()
@@ -79,7 +81,7 @@ async def test_media_job_captures_the_runner_registered_at_construction() -> Non
     )
     media_job = next(spec for spec in worker.job_specs if spec.name == "media-processing")
 
-    await media_job.run()
+    await media_job.operation(ActingContext.worker(media_job.name))
 
     assert runner.limits == [3]
 
@@ -93,7 +95,7 @@ async def test_preview_cleanup_is_registered_with_worker_maintenance() -> None:
     )
     cleanup = next(spec for spec in worker.job_specs if spec.name == "schematic-preview-cleanup")
 
-    await cleanup.run()
+    await cleanup.operation(ActingContext.worker(cleanup.name))
 
     assert cleanup.interval_seconds == 300
     assert previews.calls == 1
@@ -111,5 +113,5 @@ async def test_draft_schematic_processing_runs_independently_of_native_jobs() ->
     processing = next(spec for spec in worker.job_specs if spec.name == "submission-schematics")
     assert not processing.critical
     assert "schematic-jobs" in {spec.name for spec in worker.job_specs}
-    await processing.run()
+    await processing.operation(ActingContext.worker(processing.name))
     assert calls == ["processed"]

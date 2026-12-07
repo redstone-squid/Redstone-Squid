@@ -18,10 +18,10 @@ from squid.core.events import DomainEvent
 from squid.core.events.dispatcher import DomainEventRunner
 from squid.core.events.infrastructure.listener import DomainEventWakeListener
 from squid.core.observability import TraceSurface, record_histogram, trace_span
+from squid.core.persistence.wake_listener import PostgresWakeListener
 from squid.core.schematics.infrastructure.capability import NullSchematicAnalyzer, engine_installed
 from squid.core.schematics.infrastructure.durable import SchematicJobRunner
 from squid.core.schematics.infrastructure.worker import SchematicWorkerPool
-from squid.core.worker_context import worker_execution
 from squid.health import ProcessHealthServer
 from squid.logging_config import configure_service_worker_logging
 from squid.observability import configure_observability
@@ -35,6 +35,9 @@ from squid_reactivity import LocalTopicBus
 
 logger = logging.getLogger(__name__)
 
+QUEUED_JOBS = ("schematic-jobs", "schematic-renders", "media-processing", "submission-finalization")
+"""Jobs woken by `WORKER_JOBS_CHANNEL`; their polls are only a backstop for missed notifications."""
+
 
 @dataclass(frozen=True, slots=True)
 class WorkerJobSpec:
@@ -45,11 +48,6 @@ class WorkerJobSpec:
     critical: bool
     operation: Callable[[ActingContext], Awaitable[None]]
     run_immediately: bool = True
-
-    async def run(self) -> None:
-        """Run the job once outside the supervisor's schedule, as on a wake hint."""
-        with worker_execution(self.name) as context:
-            await self.operation(context)
 
 
 class DatabaseWorker:
@@ -70,6 +68,7 @@ class DatabaseWorker:
         schematic_renders: Callable[[ActingContext], SchematicPreviewWorker],
         *,
         event_wake_listener: DomainEventWakeListener | None = None,
+        job_wake_listener: PostgresWakeListener | None = None,
         supervisor: BackgroundTaskSupervisor | None = None,
         schematic_pool: SchematicWorkerPool | None = None,
     ) -> None:
@@ -79,10 +78,10 @@ class DatabaseWorker:
         self._schematic_jobs = schematic_jobs
         self._schematic_renders = schematic_renders
         self._event_wake_listener = event_wake_listener
+        self._job_wake_listener = job_wake_listener
         self._schematic_pool = schematic_pool
         self._supervisor = supervisor or BackgroundTaskSupervisor()
         self._supervisor.capture_failures_into(lambda context: open(context).error_reports)
-        self._event_lock = asyncio.Lock()
         self._events = DomainEventRunner(
             lambda context: open(context).events,
             "core",
@@ -122,11 +121,19 @@ class DatabaseWorker:
                 run_immediately=spec.run_immediately,
             )
         if self._event_wake_listener is not None:
-            event_job = next(spec for spec in self._job_specs if spec.name == "core-domain-events")
-            self._supervisor.start(
-                self._event_wake_listener.run(event_job.run),
-                name="domain-event-listener",
-            )
+            self._wake_on(self._event_wake_listener, ("core-domain-events",))
+        if self._job_wake_listener is not None:
+            self._wake_on(self._job_wake_listener, QUEUED_JOBS)
+
+    def _wake_on(self, listener: PostgresWakeListener, names: tuple[str, ...]) -> None:
+        """Wake the named jobs, those that are registered, whenever the listener is notified."""
+        handles = tuple(self._jobs[name] for name in names if name in self._jobs)
+
+        async def wake() -> None:
+            for handle in handles:
+                handle.wake()
+
+        self._supervisor.start(listener.run(wake), name=f"{listener.channel}-listener")
 
     @property
     def job_specs(self) -> tuple[WorkerJobSpec, ...]:
@@ -193,7 +200,7 @@ class DatabaseWorker:
         if probe.mirror_build_image is not None:
             jobs.append(job("build-image-mirrors", 5, self._mirror_build_images, critical=False))
         if probe.preview_retained_image is not None:
-            jobs.append(job("retained-image-previews", 1, self._preview_retained_images, critical=False))
+            jobs.append(job("retained-image-previews", 5, self._preview_retained_images, critical=False))
         if probe.media_runner is not None:
             jobs.append(job("media-processing", self._config.media_job_interval_seconds, self._process_media_jobs))
         jobs.extend(
@@ -277,12 +284,10 @@ class DatabaseWorker:
         return tuple(jobs)
 
     async def _process_events(self, context: ActingContext) -> None:
-        # Polling and database wake hints share this path; only one batch runs at a time.
-        async with self._event_lock:
-            with trace_span("squid.worker.domain_events", {"squid.surface": TraceSurface.BACKGROUND_LOOP}):
-                await self._events.process_batch(context)
+        with trace_span("squid.worker.domain_events", {"squid.surface": TraceSurface.BACKGROUND_LOOP}):
+            await self._events.process_batch(context)
 
-    # Sub-second queue polls have no span of their own: worker_execution traces each claimed job,
+    # Queue polls have no span of their own: worker_execution traces each claimed job,
     # so a poll that finds nothing leaves no trace.
     async def _process_schematic_jobs(self, context: ActingContext) -> None:
         await self._schematic_jobs(context).process_batch()
@@ -481,6 +486,7 @@ async def _run_worker(config: WorkerProcessConfig, *, stop_event: asyncio.Event 
             schematic_jobs,
             schematic_renders,
             event_wake_listener=startup.event_wake_listener,
+            job_wake_listener=startup.job_wake_listener,
             schematic_pool=native_analyzer if isinstance(native_analyzer, SchematicWorkerPool) else None,
         )
 

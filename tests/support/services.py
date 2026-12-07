@@ -160,6 +160,7 @@ def worker_application(**overrides: object) -> WorkerApplication:
     """
     defaults: dict[str, Any] = {
         "event_wake_listener": None,
+        "job_wake_listener": None,
         "media_runner": None,
         "mirror_build_image": None,
         "preview_retained_image": None,
