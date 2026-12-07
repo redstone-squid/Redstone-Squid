@@ -12,10 +12,19 @@ import { misalignedRows } from "./alignment";
  * so pages can show their broken-image fallback. `toHaveAlignedControls()` fails when controls
  * side by side start at different heights (see `misalignedRows`). `toPassAxe` takes
  * `disableRules` for a page that breaks a rule on purpose; say why where it is used.
+ * `test.use({ expectedStatuses: [422] })` lets a spec load pages with those error statuses,
+ * such as a form answered with its validation errors, which browsers log as console errors.
  */
 const fixtureImage = readFileSync("public/fixtures/copper-door.svg");
 
-export const test = base.extend<{ browserDiagnostics: undefined; fixtureMedia: undefined }>({
+const FAILED_LOAD = /^Failed to load resource: the server responded with a status of (\d+)/;
+
+export const test = base.extend<{
+  browserDiagnostics: undefined;
+  fixtureMedia: undefined;
+  expectedStatuses: number[];
+}>({
+  expectedStatuses: [[], { option: true }],
   fixtureMedia: [
     async ({ page }, use) => {
       await page.route("https://media.fixture.invalid/**", (route) =>
@@ -30,8 +39,10 @@ export const test = base.extend<{ browserDiagnostics: undefined; fixtureMedia: u
     { auto: true },
   ],
   browserDiagnostics: [
-    async ({ page }, use) => {
+    async ({ page, expectedStatuses }, use) => {
       const errors: string[] = [];
+      const expected = (text: string) =>
+        expectedStatuses.includes(Number(FAILED_LOAD.exec(text)?.[1]));
       page.on("pageerror", (error) => {
         // fixtureMedia's route makes Playwright intercept every request, and Chromium then
         // sometimes reveals the next page before it sees its view transition opt-in and
@@ -41,8 +52,13 @@ export const test = base.extend<{ browserDiagnostics: undefined; fixtureMedia: u
       page.on("console", (message) => {
         // WebKit refuses speculation-rule prefetches over HTTP and logs it as an error. The test
         // servers are HTTP, and production is HTTPS, so this says nothing about the page.
-        if (message.type() === "error" && !message.text().startsWith("Prefetch request denied"))
-          errors.push(message.text());
+        const text = message.text();
+        if (
+          message.type() === "error" &&
+          !text.startsWith("Prefetch request denied") &&
+          !expected(text)
+        )
+          errors.push(text);
       });
       await use(undefined);
       baseExpect(errors, "Unexpected browser or hydration errors").toEqual([]);
