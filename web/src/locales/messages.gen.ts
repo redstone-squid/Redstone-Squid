@@ -2369,18 +2369,6 @@ export function doorOpeningLabel(locale: Locale = getLocale()): string {
   }
 }
 
-/** Filter by opening */
-export function doorOpeningLandmark(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Filter by opening";
-    case "zh-CN":
-      return "按门洞筛选";
-    case "en-XA":
-      return "[" + "Ƒîļţéŕ ƀý öþéñîñĝ" + "·······]";
-  }
-}
-
 /** 3x3, 3-5x4, 4+x4+, nx(n+1)… */
 export function doorOpeningPlaceholder(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -2390,18 +2378,6 @@ export function doorOpeningPlaceholder(locale: Locale = getLocale()): string {
       return "3x3、3-5x4、4+x4+、nx(n+1)…";
     case "en-XA":
       return "[" + "3ẋ3, 3-5ẋ4, 4+ẋ4+, ñẋ(ñ+1)…" + "···········]";
-  }
-}
-
-/** Apply */
-export function doorOpeningApply(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Apply";
-    case "zh-CN":
-      return "应用";
-    case "en-XA":
-      return "[" + "Åþþļý" + "··]";
   }
 }
 

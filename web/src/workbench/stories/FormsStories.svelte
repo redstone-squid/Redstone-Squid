@@ -155,6 +155,15 @@
         clearLabel={m.storyClearSearch()}
       />
     </Variant>
+    <Variant label={m.storySmallBesideLabel()}>
+      <TextField
+        label={m.storyChannel()}
+        labelVisibility="beside"
+        size="sm"
+        width="sm"
+        value="door-records"
+      />
+    </Variant>
     <Variant label={m.storyCounter()}>
       <TextField
         label={m.storyShortTitle()}

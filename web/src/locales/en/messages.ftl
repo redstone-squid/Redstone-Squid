@@ -197,9 +197,7 @@ offline-body = This page needs a connection. Reconnect and try again.
 records-empty = No records have been published yet.
 records-category = Category
 door-opening-label = Opening
-door-opening-landmark = Filter by opening
 door-opening-placeholder = 3x3, 3-5x4, 4+x4+, nx(n+1)…
-door-opening-apply = Apply
 door-opening-clear = Clear opening
 door-opening-help-label = Opening syntax help
 door-opening-hint = Write width x height, as in 3x3. Use 3-5 for a range, 4+ for 4 or more, and n for sides that grow together, as in nx(n+1), n>=3.
@@ -583,6 +581,7 @@ story-blocks = blocks
 story-prefix = prefix
 story-channel = Channel
 story-icon-and-clear-button = icon and clear button
+story-small-beside-label = small, label beside
 story-search-builds = Search builds
 story-piston-door = piston door
 story-clear-search = Clear search

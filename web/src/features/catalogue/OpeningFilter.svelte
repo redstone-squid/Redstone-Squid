@@ -1,17 +1,17 @@
 <script lang="ts">
   import type { OpeningChoice } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
+  import TextField from "@/ui/forms/TextField.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import SegmentedControl from "@/ui/navigation/SegmentedControl.svelte";
-  import SearchBox from "@/ui/patterns/SearchBox.svelte";
   import { openingLabel } from "./door-opening";
 
   /**
-   * The door opening filter of a listing, on a row of its own above the other filters: an
-   * expression field and the listing's suggested openings, with build counts when supplied. Picking
-   * a suggestion replaces the expression. The field is a GET form and the suggestions are
-   * links, so it works without JavaScript; inside a hydrated `FilterBar`, typed text applies on
-   * Enter or blur.
+   * The door opening filter of a listing, on a line of its own above the other filters: an
+   * expression field and the listing's suggested openings, with build counts when supplied.
+   * Picking a suggestion replaces the expression. The field is a GET form that Enter submits
+   * and the suggestions are links, so it works without JavaScript; inside a hydrated
+   * `FilterBar`, typed text also applies on blur.
    */
   type Props = {
     /** The expression in the URL; empty for any opening. */
@@ -43,23 +43,33 @@
   ]);
 </script>
 
-<!-- A row of its own: the opening is the listing's main axis, not one pill among the others. -->
+<!-- A line of its own: the opening is the listing's main axis, not one pill among the others.
+     It is still a filter, so it stays compact rather than a second search bar. -->
 <div class="basis-full">
-  <Layout pattern="stack" gap="sm">
-    <SearchBox
-      action={form.action}
-      hidden={form.hidden}
-      name="opening"
-      value={opening}
-      label={m.doorOpeningLabel()}
-      help={{ label: m.doorOpeningHelpLabel(), text: m.doorOpeningHint() }}
-      aria-label={m.doorOpeningLandmark()}
-      placeholder={m.doorOpeningPlaceholder()}
-      submitLabel={m.doorOpeningApply()}
-      clearLabel={m.doorOpeningClear()}
-      {error}
-    />
-    <!-- Kept with only "Any" when nothing is suggested, so the bar doesn't jump. -->
+  <Layout pattern="cluster" gap="sm" align="start">
+    <form method="get" action={form.action} class="min-w-0">
+      {#each form.hidden as [key, value], index (index)}
+        <input type="hidden" name={key} {value} />
+      {/each}
+      <TextField
+        name="opening"
+        value={opening}
+        label={m.doorOpeningLabel()}
+        labelVisibility="beside"
+        help={{ label: m.doorOpeningHelpLabel(), text: m.doorOpeningHint() }}
+        placeholder={m.doorOpeningPlaceholder()}
+        width="md"
+        size="sm"
+        enterkeyhint="go"
+        autocapitalize="none"
+        autocorrect="off"
+        spellcheck={false}
+        clearable
+        clearLabel={m.doorOpeningClear()}
+        {error}
+      />
+    </form>
+    <!-- Kept with only "Any" when nothing is suggested, so the line doesn't jump. -->
     <SegmentedControl label={m.doorOpeningSuggestions()} items={picks} />
   </Layout>
 </div>

@@ -153,7 +153,7 @@ test("lists every kind together on the All tab, without door filters or series",
   await expect(table.getByRole("row", { name: /5×5 seamless door/ })).toBeVisible();
   await expect(table.getByRole("row", { name: /Piston extender/ })).toBeVisible();
   await expect(page.getByRole("navigation", { name: m.recordsView("en") })).toHaveCount(0);
-  await expect(page.getByRole("searchbox", { name: m.doorOpeningLabel("en") })).toHaveCount(0);
+  await expect(page.getByRole("textbox", { name: m.doorOpeningLabel("en") })).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: new RegExp(`^${m.recordsFilterCreator("en")}`) }),
   ).toBeVisible();
@@ -272,7 +272,7 @@ test("old release pages lead to the list and the record at that release", async 
 
 test("applies a typed opening on Enter and shows why the API rejects one", async ({ page }) => {
   await page.goto("/records/java?tag=flush");
-  const field = page.getByRole("searchbox", { name: m.doorOpeningLabel("en") });
+  const field = page.getByRole("textbox", { name: m.doorOpeningLabel("en") });
   // Before the filters hydrate, Enter would load the page instead of swapping the results.
   await expect(page.locator("astro-island[ssr]").filter({ has: field })).toHaveCount(0);
   await field.fill("nxn");

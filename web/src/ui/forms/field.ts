@@ -13,8 +13,12 @@ export type FieldMessages = {
    * anything the reader needs to act in `hint`.
    */
   help?: FieldHelp;
-  /** Hide the label only where a visible heading names the field, such as a table cell. */
-  labelVisibility?: "visible" | "hidden";
+  /**
+   * `beside` puts a single control's label on its line, for a field among filters or in a
+   * toolbar; a group keeps its label above. Hide the label only where a visible heading names
+   * the field, such as a table cell.
+   */
+  labelVisibility?: "visible" | "beside" | "hidden";
   /** Size the control to its expected value: `md`, `sm` and `xs` fit 30, 16 and 8 characters. */
   width?: "full" | "md" | "sm" | "xs";
 };

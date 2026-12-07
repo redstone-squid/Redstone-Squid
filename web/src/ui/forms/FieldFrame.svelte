@@ -45,6 +45,8 @@
   const control = $derived(fieldAttributes(id ?? autoId, { hint, error, ...aria }));
   const hasHint = $derived(hint != null && hint !== "");
   const widths = { full: "", md: "max-w-field-md", sm: "max-w-field-sm", xs: "max-w-field-xs" };
+  // Beside its label, a field takes its width outright, since a filter row gives it no width.
+  const besideWidths = { full: "flex-1", md: "w-field-md", sm: "w-field-sm", xs: "w-field-xs" };
 </script>
 
 {#snippet caption()}{label}{#if detail !== undefined}
@@ -57,6 +59,17 @@
         >{@render children(control)}<span class={labelClass}>{@render caption()}</span></label
       >
       <FieldHelp {help} />
+    </div>
+  {:else if labelVisibility === "beside"}
+    <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5">
+      <div class="flex items-center gap-1">
+        <label id={`${control.id}-label`} class={labelClass} for={control.id}
+          >{@render caption()}</label
+        ><FieldHelp {help} />
+      </div>
+      <div class={cn("relative max-w-full min-w-0", besideWidths[width])}>
+        {@render children(control)}
+      </div>
     </div>
   {:else}
     <div class={cn("flex items-start gap-1", labelVisibility === "hidden" && "sr-only")}>

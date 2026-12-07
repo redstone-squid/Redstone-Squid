@@ -158,6 +158,18 @@ export function storyIconAndClearButton(locale: Locale = getLocale()): string {
   }
 }
 
+/** small, label beside */
+export function storySmallBesideLabel(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "small, label beside";
+    case "zh-CN":
+      return "小号，标签在旁";
+    case "en-XA":
+      return "[" + "šɱåļļ, ļåƀéļ ƀéšîđé" + "········]";
+  }
+}
+
 /** Search builds */
 export function storySearchBuilds(locale: Locale = getLocale()): string {
   switch (locale) {
