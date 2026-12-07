@@ -12,8 +12,12 @@
    * checkboxes. Arrow keys move between radios natively.
    *
    * With `search`, a `list` of more than eight options gains a box once hydrated that narrows
-   * the options shown by label, and the options scroll. Hidden options keep their state and still submit. Prefer
-   * this to `Combobox` in a panel that is itself a popup, such as a filter's.
+   * the options shown by label, and the options scroll. Chosen options stay shown, and hidden
+   * ones keep their state and still submit. Enter in the box picks the first radio shown rather
+   * than submitting the form. Prefer this to `Combobox` in a panel that is itself a popup, such
+   * as a filter's.
+   *
+   * Consecutive options with the same `group` are listed under that group's heading.
    *
    * `list` stacks the options, `inline` wraps short ones in a row, and `cards` shows each
    * option as a selectable tile, optionally in fixed `columns` from the small breakpoint.
@@ -59,11 +63,36 @@
   let query = $state("");
   const searching = $derived(search !== undefined && hydrated && options.length > 8);
   const shown = (option: ChoiceOption) =>
-    !searching || option.label.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase());
+    !searching ||
+    isChecked(option.value) ||
+    option.label.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase());
   const none = $derived(searching && !options.some(shown));
+  // Runs of options sharing a group, keeping each option's index for its id.
+  const sections = $derived(
+    options.reduce<{ group?: string; items: { option: ChoiceOption; index: number }[] }[]>(
+      (runs, option, index) => {
+        const last = runs.at(-1);
+        if (last !== undefined && last.group === option.group) last.items.push({ option, index });
+        else runs.push({ group: option.group, items: [{ option, index }] });
+        return runs;
+      },
+      [],
+    ),
+  );
 
   const isChecked = (option: string) =>
     Array.isArray(value) ? value.includes(option) : value === option;
+
+  function pickFirst(event: KeyboardEvent): void {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    if (type !== "radio" || query.trim() === "") return;
+    const index = options.findIndex(
+      (option) => option.disabled !== true && shown(option) && !isChecked(option.value),
+    );
+    // A click checks the radio and fires its change event, as picking it by hand would.
+    if (index !== -1) document.getElementById(`${groupId}-${index}`)?.click();
+  }
 
   function toggle(option: string, checked: boolean): void {
     if (type === "radio") value = option;
@@ -79,6 +108,57 @@
   }
 </script>
 
+{#snippet choice(option: ChoiceOption, index: number)}
+  {@const optionId = `${groupId}-${index}`}
+  <label
+    for={optionId}
+    hidden={!shown(option)}
+    class={cn(
+      !shown(option) && "hidden",
+      "flex min-w-0 items-start gap-2.5",
+      option.disabled === true || disabled === true
+        ? "cursor-not-allowed text-fg-muted"
+        : "cursor-pointer",
+      variant === "cards" && [
+        "rounded-md border bg-surface p-4",
+        invalid ? "border-danger" : "border-line-strong",
+        "transition-[border-color,background-color] duration-fast ease-standard",
+        "hover:not-has-disabled:border-fg-muted",
+        "has-checked:border-accent has-checked:bg-accent-soft",
+        "has-focus-visible:outline-3 has-focus-visible:outline-offset-3 has-focus-visible:outline-focus",
+      ],
+    )}
+  >
+    <input
+      id={optionId}
+      {type}
+      {name}
+      value={option.value}
+      checked={isChecked(option.value)}
+      required={type === "radio" ? required : undefined}
+      disabled={option.disabled === true || disabled === true}
+      aria-invalid={invalid}
+      aria-labelledby={`${optionId}-label`}
+      aria-describedby={option.description !== undefined ? `${optionId}-description` : undefined}
+      class={cn(checkboxClass, variant === "cards" && "focus-visible:outline-none")}
+      onchange={(event) => toggle(option.value, event.currentTarget.checked)}
+    />
+    <span class="grid min-w-0 gap-0.5">
+      <span id={`${optionId}-label`} class="flex items-center gap-2 font-medium">
+        {#if option.icon}<option.icon
+            class="size-4 shrink-0 text-fg-muted"
+            aria-hidden="true"
+          />{/if}
+        {option.label}
+      </span>
+      {#if option.description !== undefined}<span
+          id={`${optionId}-description`}
+          class="text-xs text-fg-muted">{option.description}</span
+        >{/if}
+    </span>
+  </label>
+{/snippet}
+
 <FieldGroup {...frame} compound id={groupId} {hint} {error} class={cn("@container", className)}>
   {#if searching}
     <div class={cn(boxClass, "mb-3 items-center gap-2 ps-3")}>
@@ -88,6 +168,9 @@
         type="search"
         bind:value={query}
         aria-label={search?.label}
+        placeholder={search?.label}
+        {disabled}
+        onkeydown={pickFirst}
         aria-controls={`${groupId}-options`}
         class={cn(boxInputClass, "py-2 pe-3")}
       />
@@ -105,57 +188,25 @@
       variant === "cards" && columns !== undefined && columnClass[columns],
     )}
   >
-    {#each options as option, index (option.value)}
-      {@const optionId = `${groupId}-${index}`}
-      <label
-        for={optionId}
-        hidden={!shown(option)}
-        class={cn(
-          !shown(option) && "hidden",
-          "flex min-w-0 items-start gap-2.5",
-          option.disabled === true || disabled === true
-            ? "cursor-not-allowed text-fg-muted"
-            : "cursor-pointer",
-          variant === "cards" && [
-            "rounded-md border bg-surface p-4",
-            invalid ? "border-danger" : "border-line-strong",
-            "transition-[border-color,background-color] duration-fast ease-standard",
-            "hover:not-has-disabled:border-fg-muted",
-            "has-checked:border-accent has-checked:bg-accent-soft",
-            "has-focus-visible:outline-3 has-focus-visible:outline-offset-3 has-focus-visible:outline-focus",
-          ],
-        )}
-      >
-        <input
-          id={optionId}
-          {type}
-          {name}
-          value={option.value}
-          checked={isChecked(option.value)}
-          required={type === "radio" ? required : undefined}
-          disabled={option.disabled === true || disabled === true}
-          aria-invalid={invalid}
-          aria-labelledby={`${optionId}-label`}
-          aria-describedby={option.description !== undefined
-            ? `${optionId}-description`
-            : undefined}
-          class={cn(checkboxClass, variant === "cards" && "focus-visible:outline-none")}
-          onchange={(event) => toggle(option.value, event.currentTarget.checked)}
-        />
-        <span class="grid min-w-0 gap-0.5">
-          <span id={`${optionId}-label`} class="flex items-center gap-2 font-medium">
-            {#if option.icon}<option.icon
-                class="size-4 shrink-0 text-fg-muted"
-                aria-hidden="true"
-              />{/if}
-            {option.label}
-          </span>
-          {#if option.description !== undefined}<span
-              id={`${optionId}-description`}
-              class="text-xs text-fg-muted">{option.description}</span
-            >{/if}
-        </span>
-      </label>
+    {#each sections as section, sectionIndex (sectionIndex)}
+      {#if section.group === undefined}
+        {#each section.items as { option, index } (option.value)}
+          {@render choice(option, index)}
+        {/each}
+      {:else}
+        {@const headingId = `${groupId}-group-${sectionIndex}`}
+        <div
+          role="group"
+          aria-labelledby={headingId}
+          hidden={!section.items.some(({ option }) => shown(option))}
+          class="grid gap-3 not-first:mt-2"
+        >
+          <p id={headingId} class="text-xs font-semibold text-fg-muted">{section.group}</p>
+          {#each section.items as { option, index } (option.value)}
+            {@render choice(option, index)}
+          {/each}
+        </div>
+      {/if}
     {/each}
     {#if none}<p class="text-sm text-fg-muted">{search?.empty}</p>{/if}
   </div>

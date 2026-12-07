@@ -45,7 +45,8 @@ export function fieldAttributes(
 
 export type SelectOption = { value: string; label: string; disabled?: boolean };
 export type ComboboxOption = SelectOption & { description?: string };
-export type ChoiceOption = ComboboxOption & { icon?: LucideIcon };
+/** `group` lists the option under that heading in a `ChoiceGroup`. */
+export type ChoiceOption = ComboboxOption & { icon?: LucideIcon; group?: string };
 
 type Suggestion = { value: string; label: string; description?: string | null };
 export type Suggestions = {

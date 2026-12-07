@@ -148,27 +148,65 @@ describe("ChoiceGroup", () => {
     expect(onchange).toHaveBeenLastCalledWith(["seamless"]);
   });
 
-  it("narrows a long list by label while hidden picks still submit", async () => {
+  const many = ["Alice", "Bob", "Carol", "Dan", "Erin", "Frank", "Grace", "Heidi", "Ivan"];
+  const search = { label: "Search creators", empty: "Nothing matches" };
+
+  it("narrows a long list by label but keeps picks shown", async () => {
     const user = userEvent.setup();
-    const many = ["Alice", "Bob", "Carol", "Dan", "Erin", "Frank", "Grace", "Heidi", "Ivan"];
     render(ChoiceGroup, {
       type: "checkbox",
       label: "Creator",
       name: "creator",
       options: many.map((name) => ({ value: name, label: name })),
-      value: ["Alice"],
-      search: { label: "Search creators", empty: "Nothing matches" },
+      value: ["Alice", "Ivan"],
+      search,
     });
     await user.type(screen.getByRole("searchbox", { name: "Search creators" }), "ra");
     expect(screen.getAllByRole("checkbox").map((box) => box.getAttribute("value"))).toEqual([
+      "Alice",
       "Frank",
       "Grace",
+      "Ivan",
     ]);
-    const form = document.body.appendChild(document.createElement("form"));
-    form.append(screen.getByRole("group", { name: "Creator" }));
-    expect(new FormData(form).getAll("creator")).toEqual(["Alice"]);
     await user.type(screen.getByRole("searchbox", { name: "Search creators" }), "zz");
-    expect(screen.getByText("Nothing matches")).toBeVisible();
+    expect(screen.queryByText("Nothing matches")).toBeNull();
+  });
+
+  it("picks the first match on Enter instead of submitting", async () => {
+    const user = userEvent.setup();
+    const onchange = vi.fn();
+    const submit = vi.fn((event: Event) => event.preventDefault());
+    const form = document.body.appendChild(document.createElement("form"));
+    form.addEventListener("submit", submit);
+    render(ChoiceGroup, {
+      target: form,
+      props: {
+        label: "Creator",
+        name: "creator",
+        options: many.map((name) => ({ value: name, label: name })),
+        search,
+        onchange,
+      },
+    });
+    await user.type(screen.getByRole("searchbox", { name: "Search creators" }), "ra{Enter}");
+    expect(onchange).toHaveBeenLastCalledWith("Frank");
+    expect(screen.getByRole("radio", { name: "Frank" })).toBeChecked();
+    expect(submit).not.toHaveBeenCalled();
+  });
+
+  it("lists grouped options under their heading", () => {
+    render(ChoiceGroup, {
+      type: "checkbox",
+      label: "Restrictions",
+      name: "restriction",
+      options: [
+        { value: "flush", label: "Flush", group: "Wiring placement" },
+        { value: "no-observers", label: "No Observers", group: "Components" },
+      ],
+    });
+    expect(
+      within(screen.getByRole("group", { name: "Components" })).getByRole("checkbox"),
+    ).toHaveAccessibleName("No Observers");
   });
 });
 
