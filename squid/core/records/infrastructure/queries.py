@@ -310,7 +310,9 @@ class PostgresRecordQueries:
 
     async def _search_match(self, query: str) -> ColumnElement[bool]:
         keys = await PostgresSearchBackend(self._session).matching_record_keys(query)
-        key = func.concat("record:", TimelineCurrent.title_id, func.coalesce("@" + sql_cast(Version.id, String), ""))
+        key = func.concat(
+            "record:", TimelineCurrent.title_id, func.coalesce(literal("@") + sql_cast(Version.id, String), "")
+        )
         return key.in_(keys)
 
     async def _grouped(

@@ -144,6 +144,22 @@ async def test_listing_filters_sorts_and_reports_holder_facts(
         assert {record.standing.category_id for record in first_category} == {two.category_id}
         criteria = [record.standing.criterion for record in first_category]
         assert criteria == sorted(criteria, key=list(RecordCriterion).index)
+        while True:
+            indexed, failed = await uow.search_projection.process_batch(limit=100)
+            assert failed == 0
+            if indexed < 100:
+                break
+        search = replace(all_time, query="Woven criterion:smallest")
+        grid = await records.list_record_categories(filters=search, page_size=1)
+        assert grid.total == 1
+        (row,) = grid.items
+        assert [record.standing.title_id for record in row if record.search_match] == [two.title_id]
+        assert any(not record.search_match for record in row)
+        series = await records.list_record_series(filters=replace(search, criteria=smallest.criteria), page_size=1)
+        assert series.total == 1
+        assert [record.standing.title_id for record in series.items[0][1]] == [two.title_id]
+        conflict = replace(search, criteria=(RecordCriterion.FASTEST,))
+        assert (await records.list_record_categories(filters=conflict, page_size=1)).total == 0
         three = replace(all_time, door_opening=DoorOpeningFilter.parse("3x1-3"))
         (sized,) = (await records.list_record_categories(filters=three, page_size=5)).items
         sized_shape = sized[0].standing.category.shape

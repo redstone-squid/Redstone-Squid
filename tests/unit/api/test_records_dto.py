@@ -87,7 +87,7 @@ _STANDING = TitleStanding(
 
 async def test_record_categories_serialize_names_and_records() -> None:
     name = catalogue_name("2x3 door")
-    category = RecordCategorySummary.of((GroupedStanding(_STANDING, name, name),), {})
+    category = RecordCategorySummary.of((GroupedStanding(_STANDING, name, name, search_match=True),), {})
     records = create_autospec(PublicRecordQueryService, instance=True)
     records.list_categories.return_value = (
         Page(items=(category,), total=3, next=PageAnchor(offset=1), prev=None),
@@ -101,7 +101,9 @@ async def test_record_categories_serialize_names_and_records() -> None:
     # Litestar annotates ASGI scopes more narrowly than httpx's mutable dictionaries.
     transport = httpx.ASGITransport(app=app)  # type: ignore[bad-argument-type]
     async with httpx.AsyncClient(transport=transport, base_url="https://test") as client:
-        response = await client.get("/categories", params={"sort": "recently_changed", "offset": 1})
+        response = await client.get(
+            "/categories", params={"sort": "recently_changed", "offset": 1, "q": "slime criterion:fastest"}
+        )
         rejected = await client.get("/categories", params={"opening": "3x3x3x3"})
 
     assert response.status_code == 200
@@ -109,9 +111,11 @@ async def test_record_categories_serialize_names_and_records() -> None:
     (item,) = body["items"]
     assert item["catalogue_name"]["formal"]["first_line"] == "2x3 door"
     assert [record["record_id"] for record in item["records"]] == [2222]
+    assert item["records"][0]["search_match"] is True
     assert body["next"] == {"offset": 1, "cursor": None}
     assert body["criteria"] == ["smallest", "fastest"]
     kwargs = records.list_categories.call_args.kwargs
+    assert kwargs["filters"].query == "slime criterion:fastest"
     assert kwargs["sort"] is RecordCategorySort.RECENTLY_CHANGED
     assert kwargs["selector"] == PageSelector(offset=1)
     assert rejected.status_code == 400
