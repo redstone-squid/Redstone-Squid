@@ -36,12 +36,14 @@ from squid.core.builds.domain import (
     OpeningChoice,
     ShowcaseTag,
 )
+from squid.core.builds.domain.compatibility import CompatibilityChoice
 from squid.core.builds.domain.credits import name_credits
 from squid.core.builds.errors import InvalidBuildError
 from squid.core.builds.infrastructure.repository import BuildRepository
 from squid.core.builds.models import BUILD_CLASS_BY_CATEGORY, Build, BuildLink, Door, Entrance, Extender, OtherBuild
 from squid.core.cache import TtlCache
 from squid.core.errors import InvalidStateError, ValidationError
+from squid.core.filters import MatchMode
 from squid.core.messages.domain import MessageRef, MessageSnapshot
 from squid.core.settings.models import ServerSetting
 from squid.core.sync.models import DiscordSyncQueueItem
@@ -608,9 +610,10 @@ async def test_name_listing_filters_by_the_owner_of_that_credit(
     account_id = await _seed_catalogue(migrated_session_factory)
     factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER, verification_code_pepper="test")
     async with migrated_session_factory.begin() as session:
-        owner, hidden = Account(), Account()
-        session.add_all((owner, hidden))
+        owner, other_owner, hidden = Account(), Account(), Account()
+        session.add_all((owner, other_owner, hidden))
         await session.flush()
+        other_id = other_owner.public_account_id
         owner_id, hidden_id = owner.public_account_id, hidden.public_account_id
     ids: dict[str, int] = {}
     # "elsewhere" credits the owner under another name and leaves this one unowned.
@@ -618,6 +621,8 @@ async def test_name_listing_filters_by_the_owner_of_that_credit(
         ("owned", ["Shared"], [owner_id]),
         ("elsewhere", ["Other", "Shared"], [owner_id, None]),
         ("hidden", ["Shared"], [hidden_id]),
+        ("both", ["Shared", "Other"], [owner_id, other_id]),
+        ("unrelated", ["Shared", "Outside"], [owner_id, other_id]),
     ):
         build = _make_build(BuildCategory.UTILITY, account_id)
         build.credits = [
@@ -637,19 +642,73 @@ async def test_name_listing_filters_by_the_owner_of_that_credit(
         alias = await uow.accounts.get_alias_by_name("Shared")
         assert alias is not None
 
-        async def listed(**filters: Any) -> set[str]:
+        async def listed(names: tuple[int, ...] = (alias.id,), **filters: Any) -> set[str]:
             page = await uow.builds.list_page(
                 statuses=frozenset({BuildStatus.APPROVED}),
-                filters=BuildListFilters(creator_name_ids=(alias.id,), **filters),
+                filters=BuildListFilters(creator_name_ids=names, **filters),
                 page_size=10,
             )
             return {label for label, build_id in ids.items() if build_id in {build.id for build in page.items}}
 
-        assert await listed(public_account_ids=(owner_id,)) == {"owned"}
+        assert await listed(public_account_ids=(owner_id,)) == {"owned", "both", "unrelated"}
         assert await listed(unattributed=True) == {"elsewhere", "hidden"}
+        other = await uow.accounts.get_alias_by_name("Other")
+        assert other is not None
+        accounts = (owner_id, other_id)
+        names = (alias.id, other.id)
+        assert await listed(names, public_account_ids=accounts, account_match=MatchMode.ALL) == {"both"}
+        assert await listed(names, public_account_ids=accounts, creator_match=MatchMode.ALL) == {"both"}
+        assert await listed(
+            names, public_account_ids=accounts, creator_match=MatchMode.ALL, account_match=MatchMode.ALL
+        ) == {"both"}
         ownership = await uow.accounts.credit_ownership(alias.id, viewer_account_id=None)
     assert [owner.account_id for owner in ownership.owners] == [owner_id]
     assert ownership.unattributed_build_count == 2
+
+
+async def test_listing_combines_selections_within_each_field(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    account = await _seed_catalogue(migrated_session_factory)
+    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER, verification_code_pepper="test")
+    door = _make_build(BuildCategory.DOOR, account)
+    utility = _make_build(BuildCategory.UTILITY, account)
+    door.credits = name_credits(["Alice", "Bob"])
+    utility.credits = name_credits(["Alice"])
+    utility.component_restrictions = []
+    for build in (door, utility):
+        build.compatibility_attestation = CompatibilityChoice("Java 1.21.0")
+        await _resolve_and_save(migrated_session_factory, factory, build)
+        await transact(factory, lambda uow, build=build: uow.builds.approve(build), commit=True)
+
+    async with migrated_session_factory() as session:
+        observerless = (
+            await session.scalars(select(TagDefinition.id).where(TagDefinition.stable_key == "observerless"))
+        ).one()
+        seamless = (await session.scalars(select(TagDefinition.id).where(TagDefinition.stable_key == "seamless"))).one()
+        version = (await session.scalars(select(Version.id).where(Version.data_version == 3953))).one()
+    async with factory() as uow:
+
+        async def listed(filters: BuildListFilters) -> set[int]:
+            page = await uow.builds.list_page(filters=filters, statuses=frozenset({BuildStatus.APPROVED}), page_size=10)
+            assert page.total == len(page.items)
+            return {build.id for build in page.items}
+
+        both = {door.id, utility.id}
+        assert await listed(BuildListFilters(categories=(BuildCategory.DOOR, BuildCategory.UTILITY))) == both
+        alice = await uow.accounts.get_alias_by_name("Alice")
+        bob = await uow.accounts.get_alias_by_name("Bob")
+        assert alice is not None
+        assert bob is not None
+        creators = BuildListFilters(creator_name_ids=(alice.id, bob.id))
+        assert await listed(creators) == both
+        assert await listed(replace(creators, creator_match=MatchMode.ALL)) == {door.id}
+        tags = BuildListFilters(tag_ids=(seamless, observerless))
+        assert await listed(tags) == {door.id}
+        assert await listed(replace(tags, tag_match=MatchMode.ANY)) == both
+        versions = BuildListFilters(version_ids=(version, -1))
+        assert await listed(versions) == both
+        assert await listed(replace(versions, version_match=MatchMode.ALL)) == set()
 
 
 async def test_alias_resolves_to_canonical_display_name(

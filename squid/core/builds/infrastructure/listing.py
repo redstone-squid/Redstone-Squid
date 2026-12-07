@@ -35,22 +35,23 @@ def filter_build_listing[S: Select[*tuple[Any, ...]]](
         statement = statement.where(Build.submitter_account_id == submitter_account_id)
     if filters.categories:
         statement = statement.where(Build.category.in_(filters.categories))
-    for version_id in filters.version_ids:
+    for versions in filters.version_match.groups(filters.version_ids):
         statement = statement.where(
             select(BuildCompatibleVersion.build_id)
-            .where(BuildCompatibleVersion.build_id == Build.id, BuildCompatibleVersion.version_id == version_id)
+            .where(BuildCompatibleVersion.build_id == Build.id, BuildCompatibleVersion.version_id.in_(versions))
             .exists()
         )
-    for creator_name_id in filters.creator_name_ids:
-        credit = select(BuildCredit.id).where(BuildCredit.build_id == Build.id, BuildCredit.alias_id == creator_name_id)
-        for public_account_id in filters.public_account_ids:
-            credit = credit.where(_owned_by(public_account_id, BuildCredit.build_id, BuildCredit.position))
-        if filters.unattributed:
-            credit = credit.where(~_owned_by(None, BuildCredit.build_id, BuildCredit.position))
-        statement = statement.where(credit.exists())
-    if not filters.creator_name_ids:
-        for public_account_id in filters.public_account_ids:
-            statement = statement.where(_owned_by(public_account_id, Build.id))
+    # A name and an account must describe the same credit. Each required name
+    # or account can use a different credit to satisfy its own group.
+    credit_groups = dict.fromkeys(
+        [(names, filters.public_account_ids) for names in filters.creator_match.groups(filters.creator_name_ids)]
+        + [
+            (filters.creator_name_ids, accounts)
+            for accounts in filters.account_match.groups(filters.public_account_ids)
+        ]
+    )
+    for names, accounts in credit_groups:
+        statement = statement.where(_has_credit(names, accounts, unattributed=filters.unattributed))
     entrance, door = Entrance.__table__, Door.__table__
     if conditions := door_opening_conditions(
         filters.door_opening,
@@ -71,34 +72,35 @@ def filter_build_listing[S: Select[*tuple[Any, ...]]](
         select(TagDefinition.id).join(TagSlug, TagSlug.tag_id == TagDefinition.id).where(TagSlug.slug == slug)
         for slug in filters.tag_slugs
     )
-    for requested in requested_tags:
-        statement = statement.where(
-            select(TagAssignment.tag_id)
-            .where(TagAssignment.build_id == Build.id, TagAssignment.tag_id.in_(TagRelation.subtype_ids(requested)))
-            .exists()
-        )
+    tag_conditions = tuple(
+        select(TagAssignment.tag_id)
+        .where(TagAssignment.build_id == Build.id, TagAssignment.tag_id.in_(TagRelation.subtype_ids(requested)))
+        .exists()
+        for requested in requested_tags
+    )
+    for group in filters.tag_match.groups(tag_conditions):
+        statement = statement.where(or_(*group))
     return statement
 
 
-def _owned_by(
-    public_account_id: uuid.UUID | None,
-    build_id: SQLColumnExpression[int],
-    position: SQLColumnExpression[int] | None = None,
-) -> ColumnElement[bool]:
-    """Whether a credit on `build_id`, at `position` when given, publicly belongs to the account.
-
-    With no account, whether any public account owns the credit.
-    """
-    linked = attributed_credits()
-    owned = select(linked.c.build_id).where(linked.c.build_id == build_id)
-    if position is not None:
-        owned = owned.where(linked.c.position == position)
-    if public_account_id is not None:
-        identifiers = public_account_ids()
-        owned = owned.join(identifiers, identifiers.c.account_id == linked.c.account_id).where(
-            identifiers.c.public_id == public_account_id
+def _has_credit(names: tuple[int, ...], accounts: tuple[uuid.UUID, ...], *, unattributed: bool) -> ColumnElement[bool]:
+    credit = select(BuildCredit.id).where(BuildCredit.build_id == Build.id)
+    if names:
+        credit = credit.where(BuildCredit.alias_id.in_(names))
+    if accounts or unattributed:
+        linked = attributed_credits()
+        owned = select(linked.c.build_id).where(
+            linked.c.build_id == BuildCredit.build_id, linked.c.position == BuildCredit.position
         )
-    return owned.exists()
+        if unattributed:
+            credit = credit.where(~owned.exists())
+        if accounts:
+            identifiers = public_account_ids()
+            selected = owned.join(identifiers, identifiers.c.account_id == linked.c.account_id).where(
+                identifiers.c.public_id.in_(accounts)
+            )
+            credit = credit.where(selected.exists())
+    return credit.exists()
 
 
 async def count_opening_choices(session: AsyncSession, rows: Subquery) -> tuple[OpeningChoice, ...]:
