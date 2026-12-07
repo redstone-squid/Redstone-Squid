@@ -113,3 +113,37 @@
       becomes a data-compatibility project.
   - UUIDv7 keeps index locality while removing the enumerable, guessable IDs currently exposed through the REST API.
   - Slugs give stable, shareable URLs that survive re-keying; `permission_roles.slug` is the pattern to follow.
+
+### Build description fields
+
+Inventory from 4,773 live descriptions on 2026-12-07. Counts below are builds with the named
+label. The examples also cover shorthand, formulas, and captions with no fixed label.
+
+- [ ] **Timings.** `Opening:` (898), `Closing:` (838), open/close pairs, visible and full movement,
+  extension/retraction, reset by direction, seamless time, input delay, and clocking or cooldown.
+  Check unit conventions, timing ranges, approximation, and which events a measurement includes.
+- [ ] **Dimensions and volume.** `Reported volume:` (158), size, dimensions, height, base or slice
+  measurements, alternate layouts, planned sizes, and floor, ceiling, and wall inclusion.
+  Preserve the distinction between bounding volume, counted blocks, and record-rule volume.
+- [ ] **Parameterized builds.** Size, volume, and timing formulas, variable definitions, valid width
+  and layer ranges, per-layer measurements, sample sizes, and claimed record-breaking ranges.
+- [ ] **Entities, components, and setup inventories.** `Entities:` (104), entity types and counts,
+  minecart and mob breakdowns, required versus optional entities, component counts and exclusions,
+  jukebox disc lists, and hopper ROM contents and order.
+- [ ] **Other build metrics.** Density, throughput, capacity, function and input counts, block motions,
+  and utility-specific measurements such as decay rate and half-life.
+- [ ] **Build identity and restrictions.** Alternate names, categories, variant names, pattern and
+  layout labels, and repeated wiring, animation, component, or operation restrictions.
+- [ ] **Compatibility and operating conditions.** Edition and releases, mods and server settings,
+  update suppression and other mechanics, initialization, input pulse or edge, location and
+  direction dependence, unload or relog behavior, reliability, and variant-specific fixes.
+- [ ] **Dates, revisions, and record claims.** Start, completion, achievement, and update dates,
+  differences from earlier versions, outdated or broken markers, planned changes, previous
+  records, ties, improvement deltas, and challenge results.
+- [ ] **Credits, references, and world locations.** Byline, layout and ROM credits, thanks and
+  inspiration, `Reference:` (80), bare URLs, and captions for schematics, demos, screenshots,
+  documentation, related builds, and record evidence. Server addresses, plot coordinates,
+  and teleport commands also appear in descriptions.
+- [ ] **Generic note labels.** Review `Note:`, `Extra details:`, `Additional information:`,
+  warnings, limitations, and feature headings for facts above. Keep the author's prose and
+  verify the original posts before removing generated labels or migrating values.
