@@ -199,25 +199,38 @@ class BuildMediaWorker:
             await uow.commit()
 
     async def process_retained(self) -> None:
-        async with self._uow_factory() as uow:
-            claim = await uow.media_jobs.claim_retained_preview()
-            await uow.commit()
-        if claim is None:
-            return
-        try:
-            with tempfile.TemporaryDirectory() as directory:
-                source = Path(directory) / "source"
-                downloaded = await self.artifacts.get_path(claim.object_key, source, max_bytes=claim.byte_size)
-                if downloaded is None or downloaded.byte_size != claim.byte_size or downloaded.sha256 != claim.sha256:
-                    logger.warning("Retained preview source %s is missing or has changed", claim.artifact_id)
-                    return
-                square, medium = await self._encode_previews(source)
-        except ValueError, MediaProcessingError, TimeoutError:
-            logger.warning("Retained preview %s attempt %s failed", claim.artifact_id, claim.attempts, exc_info=True)
-            return
-        async with self._uow_factory() as uow:
-            await uow.media_jobs.store_retained_previews(claim, square, medium)
-            await uow.commit()
+        """Preview every retained upload that needs it.
+
+        Finding the next one costs a scan of all retained media, so one run drains the backlog
+        and the worker polls rarely. A failed claim waits before it can be claimed again, so
+        the loop ends.
+        """
+        while True:
+            async with self._uow_factory() as uow:
+                claim = await uow.media_jobs.claim_retained_preview()
+                await uow.commit()
+            if claim is None:
+                return
+            try:
+                with tempfile.TemporaryDirectory() as directory:
+                    source = Path(directory) / "source"
+                    downloaded = await self.artifacts.get_path(claim.object_key, source, max_bytes=claim.byte_size)
+                    if (
+                        downloaded is None
+                        or downloaded.byte_size != claim.byte_size
+                        or downloaded.sha256 != claim.sha256
+                    ):
+                        logger.warning("Retained preview source %s is missing or has changed", claim.artifact_id)
+                        continue
+                    square, medium = await self._encode_previews(source)
+            except ValueError, MediaProcessingError, TimeoutError:
+                logger.warning(
+                    "Retained preview %s attempt %s failed", claim.artifact_id, claim.attempts, exc_info=True
+                )
+                continue
+            async with self._uow_factory() as uow:
+                await uow.media_jobs.store_retained_previews(claim, square, medium)
+                await uow.commit()
 
     async def _encode_previews(self, source: Path) -> tuple[bytes, bytes]:
         square = source.with_name("square.webp")

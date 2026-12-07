@@ -200,7 +200,7 @@ class DatabaseWorker:
         if probe.mirror_build_image is not None:
             jobs.append(job("build-image-mirrors", 5, self._mirror_build_images, critical=False))
         if probe.preview_retained_image is not None:
-            jobs.append(job("retained-image-previews", 5, self._preview_retained_images, critical=False))
+            jobs.append(job("retained-image-previews", 60, self._preview_retained_images, critical=False))
         if probe.media_runner is not None:
             jobs.append(job("media-processing", self._config.media_job_interval_seconds, self._process_media_jobs))
         jobs.extend(
