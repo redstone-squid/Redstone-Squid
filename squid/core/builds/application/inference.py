@@ -230,7 +230,7 @@ class InferredBuild(BaseModel):
         description=(
             "Verbatim primary-message excerpts containing additional concrete facts, such as required mods/plugins, "
             "other operating requirements, proposed measurements or version modifications, "
-            "limitations with their conditions, measurement qualifications (including/excluding floor), record-width ranges, "
+            "limitations with their conditions, measurements and qualifications without a structured field, record-width ranges, "
             "explicit revision changes, or credits. Never write your own prose, compare posts, "
             "or calculate changes. Omit facts captured elsewhere and promotional text. Empty when none."
         )
@@ -246,7 +246,8 @@ class InferredBuild(BaseModel):
         default=None,
         description=(
             "Author-reported current bounding-box volume, preserving approximation and units such as ~96 blocks. "
-            "Never calculate from dimensions or use a count of placed blocks. Keep a formula verbatim."
+            "Never calculate from dimensions or use a count of placed blocks. Quote formulas without a stated total "
+            "in author_notes unless captured in door_expansion."
         ),
     )
     completion_time: str | None = Field(default=None, description="Explicit completion/design date, not a record date.")
@@ -628,17 +629,16 @@ class BuildInferenceService:
                 continue
             if excerpt not in notes:
                 notes.append(excerpt)
-        quoted_notes = tuple(notes)
         represented_ticks: Counter[int] = Counter()
-        for label, timing, attribute in (
-            ("Opening", inferred.opening_time, "normal_opening_time"),
-            ("Closing", inferred.closing_time, "normal_closing_time"),
-            ("Visible opening", inferred.visible_opening_time, "visible_opening_time"),
-            ("Visible closing", inferred.visible_closing_time, "visible_closing_time"),
-            ("Opening reset", inferred.opening_reset_time, "opening_reset_time"),
-            ("Closing reset", inferred.closing_reset_time, "closing_reset_time"),
-            ("Extension", inferred.extension_time, "extension_time"),
-            ("Retraction", inferred.retraction_time, "retraction_time"),
+        for timing, attribute in (
+            (inferred.opening_time, "normal_opening_time"),
+            (inferred.closing_time, "normal_closing_time"),
+            (inferred.visible_opening_time, "visible_opening_time"),
+            (inferred.visible_closing_time, "visible_closing_time"),
+            (inferred.opening_reset_time, "opening_reset_time"),
+            (inferred.closing_reset_time, "closing_reset_time"),
+            (inferred.extension_time, "extension_time"),
+            (inferred.retraction_time, "retraction_time"),
         ):
             if timing is None:
                 continue
@@ -652,18 +652,9 @@ class BuildInferenceService:
             else:
                 entrance_values[attribute] = parsed
                 entrance_values[f"{attribute}_approximate"] = parsed is not None and approximate
-            if parsed is not None:
-                represented_ticks[parsed] += 1
             supported = spec.extender is not None if extender_timing else spec.entrance is not None
-            unrepresented = timing.value is not None and not supported
-            if timing.qualifier or approximate or unrepresented or (timing.value is not None and parsed is None):
-                # Keep qualifications and unparseable measurements through form prefill,
-                # including durations without a timing field in the selected category.
-                parts = [" ".join(part.split()) for part in (timing.value, timing.qualifier) if part]
-                if not any(
-                    label.casefold() in note.casefold() and all(part in note for part in parts) for note in quoted_notes
-                ):
-                    notes.append(f"{label}: {'; '.join(parts)}")
+            if parsed is not None and supported:
+                represented_ticks[parsed] += 1
         if (door := spec.door) is not None:
             orientation = inferred.door_orientation
             spec = replace(
@@ -741,36 +732,37 @@ class BuildInferenceService:
         reported_volume = int(volume_match[1].replace(",", "")) if volume_match is not None else None
         if reported_volume is not None and not 0 < reported_volume <= MAX_REPORTED_VOLUME:
             reported_volume = None
-        if raw_volume and reported_volume is None:
-            notes.append(f"Reported volume: {raw_volume}")
-        links: list[MediaLink] = []
+        source_links: dict[str, Literal["image", "video", "world-download"] | None] = {}
         for link in inferred.links:
+            if link.url not in source_links or source_links[link.url] is None:
+                source_links[link.url] = link.media_type
+        links: list[MediaLink] = []
+        for url, media_type in source_links.items():
             try:
-                parsed_url = urlsplit(link.url)
+                parsed_url = urlsplit(url)
                 valid_url = (
                     parsed_url.scheme in {"https", "http"}
                     and bool(parsed_url.hostname)
                     and not any(
-                        character.isspace() or ord(character) < 32 or ord(character) == 127 for character in link.url
+                        character.isspace() or ord(character) < 32 or ord(character) == 127 for character in url
                     )
                 )
             except ValueError:
                 valid_url = False
             if not valid_url:
                 continue
-            if not any(link.url in (message.content or "") for message in source_messages):
+            if not any(url in (message.content or "") for message in source_messages):
                 continue
-            if link.media_type is not None and all(existing.url != link.url for existing in links):
-                links.append(MediaLink(link.url, link.media_type))
-            # Untyped references have no media field, so keep their URLs in the description too.
-            if not any(link.url in note for note in notes):
-                notes.append(f"Reference: {link.url}")
+            if media_type is not None:
+                links.append(MediaLink(url, media_type))
+            elif not any(url in note for note in notes):
+                notes.append(url)
         spec = replace(
             spec,
             dimensions=(inferred.build_width, inferred.build_height, inferred.build_depth),
             dimensions_approximate=inferred.dimensions_approximate,
             reported_volume=reported_volume,
-            reported_volume_approximate=reported_volume_approximate,
+            reported_volume_approximate=reported_volume is not None and reported_volume_approximate,
             version_spec=version_spec,
             versions=versions,
             display_name=inferred.display_name,

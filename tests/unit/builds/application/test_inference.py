@@ -227,6 +227,8 @@ async def test_invalid_version_preserves_candidates_for_review(
 
 
 async def test_qualified_timings_and_volume_survive_submission_prefill() -> None:
+    opening = "1.05s open with no input delay"
+    closing = "1.35s close + 3-gt input delay"
     service = BuildInferenceService(
         FakeTextGenerator(
             InferenceResult(
@@ -234,6 +236,7 @@ async def test_qualified_timings_and_volume_survive_submission_prefill() -> None
                     inferred(
                         opening_time={"value": "1.05s", "qualifier": "no input delay"},
                         closing_time={"value": "1.35s", "qualifier": "+ 3-gt input delay"},
+                        author_notes=[{"source_message_id": 10, "text": text} for text in (closing, opening)],
                         volume="about 936 blocks",
                         completion_time="Feb 2, 2020",
                         display_name="Smallest 1.05s Seamless 5x5 Piston Door",
@@ -246,27 +249,29 @@ async def test_qualified_timings_and_volume_survive_submission_prefill() -> None
         "prompt",
     )
 
-    (build,) = await service.infer(source(), model="model")
+    inputs = replace(source(), primary=(ContextMessage(10, "Builder", 20, f"{closing}, {opening}", "", "primary"),))
+    (build,) = await service.infer(inputs, model="model")
     prefill = project_submission(build.spec, build_submission_manifest(), {}, origin=SubmissionOrigin.DISCORD)
 
     assert prefill.answers["opening_time"] == 21
     assert prefill.answers["closing_time"] == 27
     assert prefill.answers["completion"] == "Feb 2, 2020"
     assert prefill.answers["display_name"] == "Smallest 1.05s Seamless 5x5 Piston Door"
-    assert "Opening: 1.05s; no input delay" in str(prefill.answers["description"])
-    assert "Closing: 1.35s; + 3-gt input delay" in str(prefill.answers["description"])
+    assert prefill.answers["description"] == f"{closing}\n{opening}"
     assert prefill.answers["reported_volume"] == 936
     assert prefill.answers["reported_volume_approximate"] is True
     assert not any("936 blocks" in note for note in build.review_notes)
 
 
 async def test_unparseable_timings_preserve_source_facts_without_model_review_commentary() -> None:
+    text = "opens in between 1 and 2 seconds"
     service = BuildInferenceService(
         FakeTextGenerator(
             InferenceResult(
                 builds=[
                     inferred(
                         opening_time={"value": "between 1 and 2 seconds", "qualifier": None},
+                        author_notes=[{"source_message_id": 10, "text": text}],
                         review_notes=["Unclear whether flush + funnel describes one build or two variants."],
                     )
                 ]
@@ -277,17 +282,15 @@ async def test_unparseable_timings_preserve_source_facts_without_model_review_co
         "prompt",
     )
 
-    (build,) = await service.infer(source(), model="model")
+    inputs = replace(source(), primary=(ContextMessage(10, "Builder", 20, text, "", "primary"),))
+    (build,) = await service.infer(inputs, model="model")
 
     assert isinstance(build.spec.details, DoorSpec)
     assert build.spec.details.normal_opening_time is None
-    assert build.spec.description is not None
-    assert "Opening: between 1 and 2 seconds" in build.spec.description
-    assert "Needs review:" not in build.spec.description
-    assert "Unclear whether" not in build.spec.description
+    assert build.spec.description == text
     assert build.review_notes == ("Unclear whether flush + funnel describes one build or two variants.",)
     prefill = project_submission(build.spec, build_submission_manifest(), {}, origin=SubmissionOrigin.DISCORD)
-    assert prefill.answers["description"] == "Opening: between 1 and 2 seconds"
+    assert prefill.answers["description"] == text
 
 
 async def test_source_links_survive_prefill_without_inventing_or_inheriting_urls() -> None:
@@ -299,7 +302,7 @@ async def test_source_links_survive_prefill_without_inventing_or_inheriting_urls
                 builds=[
                     inferred(
                         links=[
-                            {"url": url, "media_type": "video"},
+                            {"url": url, "media_type": None},
                             {"url": url, "media_type": "video"},
                             {"url": reddit, "media_type": None},
                             {"url": "https://example.com/invented", "media_type": "image"},
@@ -325,9 +328,29 @@ async def test_source_links_survive_prefill_without_inventing_or_inheriting_urls
     prefill = project_submission(build.spec, build_submission_manifest(), {}, origin=SubmissionOrigin.DISCORD)
 
     assert [(link.url, link.media_type) for link in build.spec.links] == [(url, "video")]
-    assert str(prefill.answers["description"]).count(url) == 1
-    assert reddit in str(prefill.answers["description"])
-    assert "invented" not in str(prefill.answers["description"])
+    assert prefill.answers["links"] == [{"url": url, "kind": "video"}]
+    assert prefill.answers["description"] == reddit
+
+
+async def test_measurement_fields_cannot_inject_public_description_text() -> None:
+    text = "size is ~40+20x blocks"
+    value = inferred(
+        volume="~40+20x blocks",
+        opening_time={"value": "0.3s", "qualifier": "+ invented input delay"},
+        author_notes=[
+            {"source_message_id": 10, "text": "Reported volume: ~40+20x blocks"},
+            {"source_message_id": 10, "text": text},
+        ],
+    )
+    service = BuildInferenceService(
+        FakeTextGenerator(InferenceResult(builds=[value])), FakeTags(), FakeVersions(), "system"
+    )
+    inputs = replace(source(), primary=(ContextMessage(10, "Builder", 20, text, "", "primary"),))
+
+    [build] = await service.infer(inputs, model="test")
+
+    assert build.spec.reported_volume is None
+    assert build.spec.description == text
 
 
 async def test_utility_does_not_acquire_a_door_orientation() -> None:
@@ -599,7 +622,7 @@ async def test_visible_and_true_timings_are_kept_separately_through_prefill() ->
     ] == [27, 27, 25, 25]
 
 
-async def test_approximate_minutes_keep_both_ticks_and_the_qualification() -> None:
+async def test_approximate_minutes_use_structured_timing_only() -> None:
     service = BuildInferenceService(
         FakeTextGenerator(InferenceResult(builds=[inferred(opening_time={"value": "~42 minutes", "qualifier": None})])),
         FakeTags(),
@@ -610,8 +633,7 @@ async def test_approximate_minutes_keep_both_ticks_and_the_qualification() -> No
     assert isinstance(build.spec.details, DoorSpec)
     assert build.spec.details.normal_opening_time == 50400
     assert build.spec.details.normal_opening_time_approximate
-    assert build.spec.description is not None
-    assert "~42 minutes" in build.spec.description
+    assert build.spec.description is None
 
 
 async def test_measurement_qualifications_and_variant_ranges_remain_source_excerpts() -> None:
@@ -759,25 +781,28 @@ async def test_timings_without_a_category_field_survive_retention_and_prefill(
             "retraction_time",
         )
     )
+    text = f"{label}: {duration}"
     value = inferred(
         build_category=category,
+        author_notes=[{"source_message_id": 10, "text": text}],
         **{**timings, timing_field: {"value": duration, "qualifier": None}},
     )
     service = BuildInferenceService(
         FakeTextGenerator(InferenceResult(builds=[value])), FakeTags(), FakeVersions(), "system"
     )
     inputs = BuildInferenceInput.from_single_message(
-        author_name="Builder", content=f"{label}: {duration}", message_id=10, author_id=20, channel_id=30, server_id=40
+        author_name="Builder", content=text, message_id=10, author_id=20, channel_id=30, server_id=40
     )
 
     [build] = await service.infer(inputs, model="test")
     retained = TypeAdapter(InferredSpec).validate_json(TypeAdapter(InferredSpec).dump_json(build)).spec
     projected = project_submission(retained, build_submission_manifest(), {}, origin=SubmissionOrigin.DISCORD)
 
-    assert projected.answers["description"] == f"{label}: {duration}"
+    assert projected.answers["description"] == text
 
 
 async def test_extender_stroke_and_timings_survive_retained_candidates_and_prefill() -> None:
+    text = "0.25s retract, 6gt clockable"
     value = inferred(
         build_category="Piston Extender",
         door_type=[],
@@ -790,33 +815,38 @@ async def test_extender_stroke_and_timings_survive_retained_candidates_and_prefi
         extender_orientation="Upward",
         extension_length=2,
         extension_time={"value": "0s", "qualifier": None},
+        author_notes=[{"source_message_id": 10, "text": text}],
         retraction_time={"value": "0.25s", "qualifier": "6gt clockable"},
     )
     service = BuildInferenceService(
         FakeTextGenerator(InferenceResult(builds=[value])), FakeTags(), FakeVersions(), "system"
     )
-    [build] = await service.infer(source(), model="test")
+    inputs = replace(source(), primary=(ContextMessage(10, "Builder", 20, text, "", "primary"),))
+    [build] = await service.infer(inputs, model="test")
     retained = TypeAdapter(InferredSpec).validate_json(TypeAdapter(InferredSpec).dump_json(build)).spec
     projected = project_submission(retained, build_submission_manifest(), {}, origin=SubmissionOrigin.DISCORD)
     assert projected.answers["movement_orientation"] == "vertical_up"
     assert projected.answers["extension_length"] == 2
     assert projected.answers["extension_time"] == 0
     assert projected.answers["retraction_time"] == 5
-    description = projected.answers["description"]
-    assert isinstance(description, str)
-    assert "Retraction: 0.25s; 6gt clockable" in description
+    assert projected.answers["description"] == text
 
 
 async def test_seamless_and_reset_measurements_remain_separate_from_the_duration() -> None:
-    value = inferred(opening_time={"value": "0.1s", "qualifier": "0.25s seamless, 0.05s reset"})
+    text = "0.1s open (0.25s seamless, 0.05s reset)"
+    value = inferred(
+        opening_time={"value": "0.1s", "qualifier": "0.25s seamless, 0.05s reset"},
+        author_notes=[{"source_message_id": 10, "text": text}],
+    )
     service = BuildInferenceService(
         FakeTextGenerator(InferenceResult(builds=[value])), FakeTags(), FakeVersions(), "system"
     )
-    [build] = await service.infer(source(), model="test")
+    inputs = replace(source(), primary=(ContextMessage(10, "Builder", 20, text, "", "primary"),))
+    [build] = await service.infer(inputs, model="test")
     assert isinstance(build.spec.details, DoorSpec)
     assert build.spec.details.normal_opening_time == 2
     assert build.spec.details.visible_opening_time is None
-    assert build.spec.description == "Opening: 0.1s; 0.25s seamless, 0.05s reset"
+    assert build.spec.description == text
 
 
 async def test_inference_keeps_valid_links_when_the_model_invents_an_empty_or_malformed_url() -> None:
@@ -828,7 +858,7 @@ async def test_inference_keeps_valid_links_when_the_model_invents_an_empty_or_ma
     )
     [build] = await service.infer(BuildInferenceInput((message,), (), (), 30, 40), model="test")
     assert [link.url for link in build.spec.links] == [urls[-1]]
-    assert build.spec.description == "Reference: https://example.test/video.mp4"
+    assert build.spec.description is None
     prefill = project_submission(build.spec, build_submission_manifest(), {}, origin=SubmissionOrigin.DISCORD)
     assert prefill.unresolved == ()
     assert prefill.answers["links"] == [{"url": urls[-1], "kind": "video"}]
@@ -962,18 +992,26 @@ def test_self_attribution_uses_the_observed_author_name_instead_of_the_word_me()
     assert credit.subject == "20"
 
 
-async def test_equal_qualified_opening_and_closing_times_keep_both_direction_labels() -> None:
+async def test_shared_timing_qualification_keeps_the_authors_direction_wording() -> None:
+    text = "0.45s open and close, 0 gt input delay, 0 gt reset"
     timing = {"value": "0.45s", "qualifier": "0 gt input delay, 0 gt reset"}
     service = BuildInferenceService(
-        FakeTextGenerator(InferenceResult(builds=[inferred(opening_time=timing, closing_time=timing)])),
+        FakeTextGenerator(
+            InferenceResult(
+                builds=[
+                    inferred(
+                        opening_time=timing, closing_time=timing, author_notes=[{"source_message_id": 10, "text": text}]
+                    )
+                ]
+            )
+        ),
         FakeTags(),
         FakeVersions(),
         "system",
     )
-    [build] = await service.infer(source(), model="test")
-    assert build.spec.description == (
-        "Opening: 0.45s; 0 gt input delay, 0 gt reset\nClosing: 0.45s; 0 gt input delay, 0 gt reset"
-    )
+    inputs = replace(source(), primary=(ContextMessage(10, "Builder", 20, text, "", "primary"),))
+    [build] = await service.infer(inputs, model="test")
+    assert build.spec.description == text
 
 
 async def test_equal_pair_values_are_not_both_covered_by_one_assigned_measurement() -> None:
@@ -1059,20 +1097,29 @@ async def test_numeric_edge_shorthand_is_seconds_without_combining_reset(value: 
 
 
 async def test_reset_only_qualification_does_not_become_a_movement_duration() -> None:
+    text = "10s reset on closing"
     service = BuildInferenceService(
         FakeTextGenerator(
-            InferenceResult(builds=[inferred(closing_time={"value": None, "qualifier": "10s reset on closing"})])
+            InferenceResult(
+                builds=[
+                    inferred(
+                        closing_time={"value": None, "qualifier": text},
+                        author_notes=[{"source_message_id": 10, "text": text}],
+                    )
+                ]
+            )
         ),
         FakeTags(),
         FakeVersions(),
         "system prompt",
     )
 
-    (build,) = await service.infer(source(), model="test")
+    inputs = replace(source(), primary=(ContextMessage(10, "Builder", 20, text, "", "primary"),))
+    (build,) = await service.infer(inputs, model="test")
 
     assert isinstance(build.spec.details, DoorSpec)
     assert build.spec.details.normal_closing_time is None
-    assert "10s reset on closing" in (build.spec.description or "")
+    assert build.spec.description == text
 
 
 @pytest.mark.parametrize("mention", ["<@123456789012345678>", "<@!123456789012345678>"])
@@ -1192,6 +1239,7 @@ async def test_instant_edge_labels_keep_zero_durations_and_separate_reset_qualif
     value = inferred(
         opening_time={"value": opening, "qualifier": "0.15s seamless, 0.35s reset"},
         closing_time={"value": closing, "qualifier": "6.5s reset"},
+        author_notes=[{"source_message_id": 10, "text": line} for line in text.splitlines()],
     )
     service = BuildInferenceService(
         FakeTextGenerator(InferenceResult(builds=[value])), FakeTags(), FakeVersions(), "system"
@@ -1201,9 +1249,7 @@ async def test_instant_edge_labels_keep_zero_durations_and_separate_reset_qualif
 
     assert isinstance(build.spec.details, DoorSpec)
     assert (build.spec.details.normal_opening_time, build.spec.details.normal_closing_time) == (0, 0)
-    assert build.spec.description is not None
-    assert "0.15s seamless, 0.35s reset" in build.spec.description
-    assert "6.5s reset" in build.spec.description
+    assert build.spec.description == text
 
 
 @pytest.mark.parametrize("value", ["not instant", "instant reset", "instant after reset", "not insta", "insta reset"])
