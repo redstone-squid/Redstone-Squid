@@ -142,7 +142,7 @@ def record_category_filters(
 @get(
     "/export",
     operation_id="records_export",
-    responses=responses(400, 401, 403, 422, 503),
+    responses=responses(400, 401, 403, 422, 429, 503),
     security=[ANONYMOUS],
     opt={**contract(cli=transport_only()), "responses": export_contract()},
     media_type="application/octet-stream",

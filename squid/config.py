@@ -481,6 +481,8 @@ class RateLimitConfig(_FrozenModel):
     """Typeahead runs per keystroke, so it needs headroom the generic read quota does not give."""
     render_requests: int = Field(default=20, ge=1)
     """Render requests allowed per window; rendering has a lower quota than ordinary reads."""
+    export_requests: int = Field(default=2, ge=1)
+    """Downloads one account or anonymous IP may start per rate limit window."""
     minecraft_challenge_start_requests: int = Field(default=10, ge=1)
     minecraft_challenge_exchange_requests: int = Field(default=120, ge=1)
     minecraft_challenge_approval_requests: int = Field(default=20, ge=1)

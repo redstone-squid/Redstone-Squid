@@ -330,3 +330,19 @@ def test_health_and_preflight_requests_bypass_rate_limiting() -> None:
     assert "RateLimit" not in first.headers
     assert preflight.status_code != 429
     assert "RateLimit" not in preflight.headers
+
+
+def test_catalogue_exports_share_a_quota() -> None:
+    app, _database = build_app()
+
+    with TestClient(app) as client:
+        for path in ("/v1/builds/export", "/v1/records/export"):
+            # Route metering runs before generation, even when validation fails.
+            response = client.get(path, params={"format": "invalid"})
+            assert response.status_code in (400, 422)
+            assert '"export";q=2;w=300' in response.headers["RateLimit-Policy"]
+        denied = client.get("/v1/search/export", params={"q": "door"})
+
+    assert denied.status_code == 429
+    assert int(denied.headers["Retry-After"]) > 0
+    assert denied.json()["code"] == ErrorCode.RATE_LIMITED

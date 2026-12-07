@@ -196,7 +196,7 @@ async def get_me(accounts: Accounts, caller: UserCaller) -> Response[AccountDeta
     operation_id="account_export",
     security=[WEB],
     opt={**contract(cli=browser_only()), "responses": export_contract(archive=True)},
-    responses=responses(401, 403, 422, 503),
+    responses=responses(401, 403, 422, 429, 503),
     guards=[requires(ACCOUNT_SELF_READ)],
     media_type="application/octet-stream",
 )

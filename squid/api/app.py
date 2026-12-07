@@ -174,6 +174,7 @@ def create_api_app(
         limiter, policies = create_rate_limiter(resolved_config.rate_limit)
         app.state.rate_limiter = limiter
         app.state.rate_limit_policies = policies
+        app.state.active_exports = set()
         try:
             async with runtime_factory(resolved_config.runtime) as runtime:
                 app.state.runtime = runtime

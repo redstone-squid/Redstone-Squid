@@ -310,3 +310,11 @@ def test_account_export_delivers_the_selected_file_to_its_owner(login: BrowserLo
     assert "no-store" in response.headers["cache-control"]
     assert response.headers["content-disposition"] == 'attachment; filename="squid-account.zip"'
     assert exports.download.await_args.args == ("csv",)
+
+    active: set[object] = login.client.app.state.active_exports
+    assert not active
+    active.add(login.accounts.account_id)
+    denied = login.client.get(endpoint)
+    assert denied.status_code == 429
+    assert denied.headers["Retry-After"] == "5"
+    exports.download.assert_awaited_once()

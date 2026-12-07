@@ -30,6 +30,7 @@ from redis.backoff import NoBackoff
 from redis.exceptions import RedisError, ResponseError
 
 from squid.api.errors import handle_squid_error
+from squid.api.exports import EXPORT_PATHS
 from squid.api.security import Caller, current_caller
 from squid.config import RateLimitConfig
 from squid.core.errors import RateLimitedError
@@ -171,6 +172,7 @@ class ApiRateLimitPolicies:
     vote: RateLimitPolicy
     suggest: RateLimitPolicy
     render: RateLimitPolicy
+    export: RateLimitPolicy
     minecraft_challenge_start: RateLimitPolicy
     minecraft_challenge_exchange: RateLimitPolicy
     minecraft_challenge_approval: RateLimitPolicy
@@ -188,6 +190,7 @@ class ApiRateLimitPolicies:
             vote=RateLimitPolicy("vote", config.vote_requests, window),
             suggest=RateLimitPolicy("suggest", config.suggest_requests, window),
             render=RateLimitPolicy("render", config.render_requests, window),
+            export=RateLimitPolicy("export", config.export_requests, window),
             minecraft_challenge_start=RateLimitPolicy(
                 "minecraft-challenge-start",
                 config.minecraft_challenge_start_requests,
@@ -473,7 +476,7 @@ async def enforce_route_rate_limits(
     request: Request,
     caller: NamedDependency[SkipValidation[Caller]],
 ) -> None:
-    """Apply caller quotas and any write, suggestion, render, report, or authorization quota for this route."""
+    """Apply caller quotas and the quota for this operation."""
     if request.state.get("route_rate_limits_checked", False):
         return
     request.state.route_rate_limits_checked = True
@@ -507,6 +510,9 @@ async def enforce_route_rate_limits(
         # A read by HTTP method, but each miss occupies the native engine for seconds, so it
         # is metered like a write rather than like the listing next to it.
         checks.append(RateLimitRequest(policies.render, identity))
+    if request.method == "GET" and route_path in EXPORT_PATHS:
+        export_identity = f"account:{caller.account_id}" if caller.account_id is not None else identity
+        checks.append(RateLimitRequest(policies.export, export_identity))
     if not checks:
         return
 
