@@ -54765,6 +54765,10 @@
               "miscellaneous",
               null
             ]
+          },
+          "available": {
+            "type": "boolean",
+            "default": true
           }
         },
         "type": "object",

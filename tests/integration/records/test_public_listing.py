@@ -430,6 +430,14 @@ async def test_pattern_restriction_showcase_and_creator_filters(
             filters=replace(smallest, any_pattern_slugs=(full.slug,))
         )
         assert {option.value for option in one.patterns} == {full.slug, funnel.slug}
+        # Patterns the other filters rule out stay listed, unavailable.
+        silent_only = await uow.record_queries.record_category_choices(
+            filters=replace(smallest, tag_slugs=(silent.slug,))
+        )
+        assert {(option.value, option.available) for option in silent_only.patterns} >= {
+            (full.slug, True),
+            (funnel.slug, False),
+        }
 
 
 async def test_reclassifying_a_holder_keeps_the_java_record_id(

@@ -138,20 +138,26 @@ class RecordCategorySort(StrEnum):
 
 @dataclass(frozen=True, slots=True)
 class RecordFilterOption:
-    """A selectable tag slug or creator alias ID, with its display name."""
+    """A selectable tag slug or creator alias ID, with its display name.
+
+    An unavailable option matches nothing once the listing's other filters apply.
+    """
 
     value: str
     name: str
     restriction_type: RestrictionTypeLiteral | None = None
+    available: bool = True
 
 
 @dataclass(frozen=True, slots=True)
 class RecordCategoryChoices:
     """What a category listing could be narrowed to.
 
-    Each choice ignores its own filter, so a listing can offer the alternatives. Tags and
-    creator names come in name order; `tags` holds showcase tags on current holders' builds,
-    and `creators` the names credited on them.
+    Each choice ignores its own filter, so a listing can offer the alternatives. Patterns and
+    restrictions list every one used in the listing's edition, release and build kinds, so a
+    filter can keep its options in place and mark the unavailable ones. Tags and creator names
+    list only available options: `tags` holds showcase tags on current holders' builds, and
+    `creators` the names credited on them. Options come in name order.
     """
 
     criteria: tuple[RecordCriterion, ...]

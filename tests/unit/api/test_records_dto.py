@@ -127,7 +127,7 @@ async def test_record_choices_serialize_options_and_pass_filters() -> None:
         criteria=(RecordCriterion.FASTEST,),
         openings=("2x3",),
         door_orientations=("Door",),
-        patterns=(RecordFilterOption("full", "Full"),),
+        patterns=(RecordFilterOption("full", "Full", available=False),),
         restrictions=(RecordFilterOption("glass", "Glass", "component"),),
         tags=(),
         creators=(RecordFilterOption("7", "Alice"),),
@@ -158,10 +158,10 @@ async def test_record_choices_serialize_options_and_pass_filters() -> None:
         "criteria": ["fastest"],
         "openings": ["2x3"],
         "door_orientations": ["Door"],
-        "patterns": [{"value": "full", "name": "Full", "restriction_type": None}],
-        "restrictions": [{"value": "glass", "name": "Glass", "restriction_type": "component"}],
+        "patterns": [{"value": "full", "name": "Full", "restriction_type": None, "available": False}],
+        "restrictions": [{"value": "glass", "name": "Glass", "restriction_type": "component", "available": True}],
         "tags": [],
-        "creators": [{"value": "7", "name": "Alice", "restriction_type": None}],
+        "creators": [{"value": "7", "name": "Alice", "restriction_type": None, "available": True}],
     }
     kwargs = records.choices.call_args.kwargs
     assert kwargs["filters"] == RecordListFilters(

@@ -3729,6 +3729,7 @@ export type RecordFilterOption = {
     value: string;
     name: string;
     restriction_type?: 'wiring-placement' | 'animated' | 'component' | 'miscellaneous' | null;
+    available?: boolean;
 };
 
 /**

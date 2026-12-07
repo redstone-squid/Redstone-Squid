@@ -425,21 +425,37 @@ class PostgresRecordQueries:
     async def _tag_options(self, filters: RecordListFilters) -> dict[str, tuple[RecordFilterOption, ...]]:
         """The published patterns, restrictions and showcase tags the listing could be narrowed to.
 
-        Patterns and restrictions come from the matching categories, each ignoring its own filter.
-        A door category with an expansion subtype also offers the generic Expandable tag.
-        Showcase tags come from current holders' builds.
+        Patterns and restrictions come from the categories in the listing's scope, available when
+        a category matching the filters other than their own has them. A door category with an
+        expansion subtype also offers the generic Expandable tag. Showcase tags come from current
+        holders' builds.
         """
         session = self._session()
         # Adding an alternative can bring back categories excluded by the current tag selection.
         tag_filters = filters
         if filters.tag_match is MatchMode.ANY and (filters.tag_ids or filters.tag_slugs):
             tag_filters = replace(filters, tag_ids=(), tag_slugs=(), exact_tags=False)
+        scope = RecordListFilters(
+            build_kinds=filters.build_kinds,
+            version_scope=filters.version_scope,
+            statuses=filters.statuses,
+            edition=filters.edition,
+            version=filters.version,
+        )
+        tags = (await session.scalars(select(TagDefinition).where(~TagDefinition.withdrawn))).all()
+        expandable = OFFICIAL_TAGS.expansion(Expansion.EXPANDABLE).key
+        subtypes = {tag.id for tag in tags if tag.stable_key in OFFICIAL_TAGS.expansion_keys - {expandable}}
+        expandable_ids = {tag.id for tag in tags if tag.stable_key == expandable}
         pattern_filters = replace(tag_filters, any_pattern_slugs=())
         restriction_filters = replace(tag_filters, unrestricted=False)
-        types, _, _ = found = await self._category_tags(pattern_filters)
-        if restriction_filters != pattern_filters:
-            found = await self._category_tags(restriction_filters)
-        _, restrictions, door_restrictions = found
+        found: dict[RecordListFilters, tuple[set[int], set[int]]] = {}
+        for each in (scope, pattern_filters, restriction_filters):
+            if each not in found:
+                types, restrictions, door_restrictions = await self._category_tags(each)
+                found[each] = types, restrictions | (expandable_ids if door_restrictions & subtypes else set())
+        known_types, known_restrictions = found[scope]
+        types = found[pattern_filters][0]
+        restrictions = found[restriction_filters][1]
         outcomes = (
             (await self._current(tag_filters)).with_only_columns(TimelineCurrent.outcome_id).distinct().subquery()
         )
@@ -453,27 +469,25 @@ class PostgresRecordQueries:
                 .distinct()
             )
         )
-        tags = (await session.scalars(select(TagDefinition).where(~TagDefinition.withdrawn))).all()
-        expandable = OFFICIAL_TAGS.expansion(Expansion.EXPANDABLE).key
-        subtypes = {tag.id for tag in tags if tag.stable_key in OFFICIAL_TAGS.expansion_keys - {expandable}}
-        if door_restrictions & subtypes:
-            restrictions |= {tag.id for tag in tags if tag.stable_key == expandable}
 
-        def options(role: TagSemanticKind, available: set[int]) -> tuple[RecordFilterOption, ...]:
+        def options(role: TagSemanticKind, known: set[int], available: set[int]) -> tuple[RecordFilterOption, ...]:
             return tuple(
                 RecordFilterOption(
-                    tag.slug, tag.display_name, cast(RestrictionTypeLiteral | None, tag.restriction_type)
+                    tag.slug,
+                    tag.display_name,
+                    cast(RestrictionTypeLiteral | None, tag.restriction_type),
+                    available=tag.id in available,
                 )
                 for tag in sorted(tags, key=lambda tag: (tag.display_name, tag.id))
-                if tag.id in available
+                if tag.id in known
                 and tag.semantic_kind == role
                 and tag.moderation_status == TagModerationStatus.APPROVED
             )
 
         return {
-            "patterns": options(TagSemanticKind.PATTERN, types),
-            "restrictions": options(TagSemanticKind.RESTRICTION, restrictions),
-            "tags": options(TagSemanticKind.SHOWCASE, showcase),
+            "patterns": options(TagSemanticKind.PATTERN, known_types | types, types),
+            "restrictions": options(TagSemanticKind.RESTRICTION, known_restrictions | restrictions, restrictions),
+            "tags": options(TagSemanticKind.SHOWCASE, showcase, showcase),
         }
 
     async def _category_tags(self, filters: RecordListFilters) -> tuple[set[int], set[int], set[int]]:
