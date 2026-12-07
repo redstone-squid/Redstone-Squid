@@ -43,6 +43,8 @@ CREATE UNIQUE INDEX submission_finalization_jobs_one_active_attempt ON public.su
 
 CREATE INDEX submission_finalization_jobs_ready_idx ON public.submission_finalization_jobs USING btree (available_at) WHERE (status = ANY (ARRAY['pending'::text, 'claimed'::text]));
 
+CREATE TRIGGER submission_finalization_jobs_notify_worker AFTER INSERT ON public.submission_finalization_jobs FOR EACH STATEMENT EXECUTE FUNCTION public.notify_worker_jobs();
+
 CREATE TRIGGER submission_finalization_jobs_work_activity AFTER INSERT OR DELETE OR UPDATE ON public.submission_finalization_jobs FOR EACH ROW EXECUTE FUNCTION public.record_work_activity('queue', 'id');
 
 ALTER TABLE ONLY public.submission_finalization_jobs

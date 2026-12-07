@@ -41,6 +41,7 @@ SELECT pg_catalog.set_config('search_path', '', false);
 \ir public/TRIGGER_FUNCTIONS/finish_build_edit_trigger.sql
 \ir public/FUNCTIONS/get_quantified_version_names.sql
 \ir public/FUNCTIONS/minecraft_spec_excludes.sql
+\ir public/TRIGGER_FUNCTIONS/notify_worker_jobs.sql
 \ir public/FUNCTIONS/publish_domain_event.sql
 \ir public/TRIGGER_FUNCTIONS/record_submission_decision.sql
 \ir public/TRIGGER_FUNCTIONS/record_work_activity.sql

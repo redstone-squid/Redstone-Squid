@@ -1246,6 +1246,24 @@ CREATE FUNCTION public.minecraft_spec_excludes(spec text, edition text, release 
 
 
 --
+-- Name: notify_worker_jobs(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.notify_worker_jobs() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+    -- Same contract as squid_domain_events: NOTIFY arrives only after commit and
+    -- is a latency hint. Workers still poll their queues as the durable signal.
+    -- Only inserts notify: claims are updates, so notifying on them would wake
+    -- the worker into another claim, forever.
+    PERFORM pg_notify('squid_worker_jobs', TG_TABLE_NAME);
+    RETURN NULL;
+END;
+$$;
+
+
+--
 -- Name: publish_domain_event(text, integer, text, bigint, jsonb); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -10599,6 +10617,13 @@ CREATE INDEX record_timeline_periods_outcome_idx ON public.record_timeline_perio
 
 
 --
+-- Name: record_timeline_publications_time_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX record_timeline_publications_time_idx ON public.record_timeline_publications USING btree (published_at);
+
+
+--
 -- Name: record_timeline_publications_title_time_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -11502,6 +11527,13 @@ CREATE CONSTRAINT TRIGGER generic_vote_sessions_kind_subtype_check AFTER INSERT 
 
 
 --
+-- Name: media_normalization_jobs media_normalization_jobs_notify_worker; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER media_normalization_jobs_notify_worker AFTER INSERT ON public.media_normalization_jobs FOR EACH STATEMENT EXECUTE FUNCTION public.notify_worker_jobs();
+
+
+--
 -- Name: media_normalization_jobs media_normalization_jobs_work_activity; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -11663,10 +11695,24 @@ CREATE TRIGGER record_version_aliases_enqueue_search_update AFTER UPDATE ON publ
 
 
 --
+-- Name: schematic_jobs schematic_jobs_notify_worker; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER schematic_jobs_notify_worker AFTER INSERT ON public.schematic_jobs FOR EACH STATEMENT EXECUTE FUNCTION public.notify_worker_jobs();
+
+
+--
 -- Name: schematic_jobs schematic_jobs_work_activity; Type: TRIGGER; Schema: public; Owner: -
 --
 
 CREATE TRIGGER schematic_jobs_work_activity AFTER INSERT OR DELETE OR UPDATE ON public.schematic_jobs FOR EACH ROW EXECUTE FUNCTION public.record_work_activity('queue', 'id');
+
+
+--
+-- Name: schematic_render_queue schematic_render_queue_notify_worker; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER schematic_render_queue_notify_worker AFTER INSERT ON public.schematic_render_queue FOR EACH STATEMENT EXECUTE FUNCTION public.notify_worker_jobs();
 
 
 --
@@ -11744,6 +11790,13 @@ CREATE TRIGGER submission_drafts_work_activity AFTER UPDATE OF preparation_retry
 --
 
 CREATE TRIGGER submission_finalization_inputs_immutable BEFORE UPDATE ON public.submission_finalization_inputs FOR EACH ROW EXECUTE FUNCTION public.reject_submission_finalization_input_update();
+
+
+--
+-- Name: submission_finalization_jobs submission_finalization_jobs_notify_worker; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER submission_finalization_jobs_notify_worker AFTER INSERT ON public.submission_finalization_jobs FOR EACH STATEMENT EXECUTE FUNCTION public.notify_worker_jobs();
 
 
 --
