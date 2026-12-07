@@ -334,6 +334,30 @@ export function storyFilterbuttonPanel(locale: Locale = getLocale()): string {
   }
 }
 
+/** Any */
+export function storyFilterbuttonAny(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Any";
+    case "zh-CN":
+      return "任意";
+    case "en-XA":
+      return "[" + "Åñý" + "··]";
+  }
+}
+
+/** The other filters leave nothing to choose here. */
+export function storyFilterbuttonMutedPanel(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "The other filters leave nothing to choose here.";
+    case "zh-CN":
+      return "其他筛选条件已排除这里的所有选项。";
+    case "en-XA":
+      return "[" + "Ţĥé öţĥéŕ ƒîļţéŕš ļéåṽé ñöţĥîñĝ ţö çĥööšé ĥéŕé." + "···················]";
+  }
+}
+
 /** Filter fields for a listing. */
 export function storyFilterpanelDescription(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -1811,6 +1835,7 @@ export {
   storyCopied,
   storyCopperBolt55,
   storyCopyFailed,
+  storyDepth,
   storyDone,
   storyDoorEvidence,
   storyDropFilesHereOr,

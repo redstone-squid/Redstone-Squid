@@ -4753,6 +4753,18 @@ export function storyEdition(locale: Locale = getLocale()): string {
   }
 }
 
+/** Depth */
+export function storyDepth(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Depth";
+    case "zh-CN":
+      return "深度";
+    case "en-XA":
+      return "[" + "Đéþţĥ" + "··]";
+  }
+}
+
 /** Title */
 export function storyTitle(locale: Locale = getLocale()): string {
   switch (locale) {

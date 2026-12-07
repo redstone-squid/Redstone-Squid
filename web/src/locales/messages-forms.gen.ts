@@ -866,18 +866,6 @@ export function storyHeight(locale: Locale = getLocale()): string {
   }
 }
 
-/** Depth */
-export function storyDepth(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Depth";
-    case "zh-CN":
-      return "深度";
-    case "en-XA":
-      return "[" + "Đéþţĥ" + "··]";
-  }
-}
-
 /** Contact */
 export function storyContact(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -2459,6 +2447,7 @@ export {
   storyChooseFiles,
   storyCopperBolt,
   storyCreator,
+  storyDepth,
   storyDropFilesHereOr,
   storyEdition,
   storyError,
