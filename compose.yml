@@ -221,7 +221,8 @@ services:
     command:
       - --config=/etc/otelcol-contrib/config.yaml
     ports:
-      - "4318:4318"
+      # Services reach the collector on the compose network; the host port is for local processes.
+      - "127.0.0.1:4318:4318"
       - "127.0.0.1:13133:13133"
     volumes:
       - ./deploy/otel-collector.yaml:/etc/otelcol-contrib/config.yaml:ro
