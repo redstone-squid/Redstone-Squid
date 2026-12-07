@@ -1,6 +1,6 @@
 # Acting context across Squid
 
-Public application operations receive a required, keyword-only `context: ActingContext`. The HTTP adapter, Discord dispatcher or worker establishes it once per invocation. A service calling another service forwards that context. Use `context.scope()` or `@application_operation` when the operation opens a unit of work or invokes callbacks that read the current context.
+Every invocation has one `ActingContext`. The HTTP adapter, Discord dispatcher or worker establishes it, then opens that process's application for it. The application's services act for its effective actor; its units of work carry the whole context for attribution. See [invocation-scoped services](invocation-scoped-services.md).
 
 ## Identity and authority
 
@@ -8,7 +8,7 @@ Public application operations receive a required, keyword-only `context: ActingC
 
 The `Actor` type is a union of `UserActor`, `ServiceActor`, `WorkerActor`, `AnonymousActor` and `GuestActor`. Construct the concrete principal at the entry point. A user has a verified account ID, Discord ID, or both. Each other identified principal carries its own required identifier. Anonymous browsing uses no cookie. The guest variant reserves an identity namespace for future work. This refactor adds no guest credentials, sessions or application features.
 
-Derive the caller from the context. Keep a resource owner, recipient or voter being recounted as an explicit argument when the operation can legitimately act on someone else's behalf. Enforce access in the application operation, checking current grants inside the writing transaction where the authorization and mutation must be atomic. Credential scopes limit the permissions available to an account.
+Derive the caller from the actor the service was opened with. Keep a resource owner, recipient or voter being recounted as an explicit argument when the operation can legitimately act on someone else's behalf. Enforce access in the application operation, checking current grants inside the writing transaction where the authorization and mutation must be atomic. Credential scopes limit the permissions available to an account.
 
 ## Worker attribution
 
@@ -18,4 +18,4 @@ Apply the database migration before deploying the attributed producers and consu
 
 ## Adding an operation
 
-Start at the service bundles in `../../../squid/runtime.py` and `squid/bootstrap/submissions.py`. Add the context parameter to the service, its port, adapters and test doubles. Cover the caller's allowed and denied paths, including credentials or worker execution where relevant. The architecture tests enumerate the bundled service methods and exercise worker-only operations. Credential verification, subject lookup, immutable registries and external I/O have separate contracts documented in the inventory test.
+Start at the application classes in `squid/runtime.py` and their construction in `squid/bootstrap/__init__.py`. A service that authorizes takes the `actor` it acts for; others need only the bound unit-of-work factory. Cover the caller's allowed and denied paths, including credentials or worker execution where relevant. The architecture tests check that no bundled service takes an `ActingContext` and that worker-only operations refuse other principals.
