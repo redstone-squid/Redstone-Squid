@@ -407,6 +407,12 @@ class SearchProjectionLoader:
             canonical_subtitle = name.formal.second_line
             title_diagnostics = [diagnostic.as_dict() for diagnostic in formatted.diagnostics]
         except DataIntegrityError, InvalidBuildError, NotImplementedError, TypeError, ValueError:
+            logger.warning(
+                "Using fallback search title for build %s",
+                build.id,
+                extra={"build_id": build.id},
+                exc_info=True,
+            )
             title = f"{build.category or 'Build'} #{build.id}"
         description = build.description
         approved_assignments = tuple(

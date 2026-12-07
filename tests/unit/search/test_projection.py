@@ -1,8 +1,9 @@
 """Tests for the field values that builds, records and tags project."""
 
+import logging
 from dataclasses import replace
 from decimal import Decimal
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, patch
 
 import pytest
 from sqlalchemy.engine import IteratorResult
@@ -254,3 +255,22 @@ async def test_build_projection_indexes_its_name_orientation_and_extender_fields
     assert FieldValue("extender_length", Decimal(4)) in projection.values
     assert FieldValue("type", "Double") in projection.values
     assert FieldValue("extension_time", Decimal(6)) in projection.values
+
+
+async def test_failed_title_formatting_logs_the_build_and_keeps_it_searchable(caplog: pytest.LogCaptureFixture) -> None:
+    build = Door(door_width=3, door_height=4)
+    build.id = 42
+    build.submission_status = BuildStatus.APPROVED
+    build.submission_time = build.edited_time = Instant.now()
+    failure = ValueError("invalid title")
+
+    with patch("squid.core.search.infrastructure.projection.format_build_category", side_effect=failure):
+        projection = await _project_build(build)
+
+    assert projection is not None
+    assert projection.title == f"{build.category} #42"
+    assert FieldValue("door_width", Decimal(3)) in projection.values
+    (warning,) = [record for record in caplog.records if vars(record).get("build_id") == build.id]
+    assert warning.levelno == logging.WARNING
+    assert warning.exc_info
+    assert warning.exc_info[1] is failure
