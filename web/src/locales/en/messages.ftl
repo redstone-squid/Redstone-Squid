@@ -1399,6 +1399,7 @@ build-report-invalid-hint = A meme, a joke or a test post.
 build-report-category = Category it belongs in
 build-report-category-hint = Only for a wrong category.
 build-report-note = Details
+build-report-optional = optional
 build-report-note-hint = Needed for incorrect data, such as “The door is 3x3, not 2x2.”
 build-report-versions-hint = To say whether it works in a Minecraft release, use Versions instead.
 build-report-send = Send report

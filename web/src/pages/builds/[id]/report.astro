@@ -118,7 +118,7 @@ const buildPath = buildRoute({ id });
           <SelectField
             name="category"
             label={m.buildReportCategory()}
-            detail={m.draftOptional()}
+            detail={m.buildReportOptional()}
             hint={m.buildReportCategoryHint()}
             placeholder=""
             value={values.category}
@@ -129,7 +129,7 @@ const buildPath = buildRoute({ id });
           <TextareaField
             name="note"
             label={m.buildReportNote()}
-            detail={m.draftOptional()}
+            detail={m.buildReportOptional()}
             hint={m.buildReportNoteHint()}
             maxlength={2000}
             value={values.note}

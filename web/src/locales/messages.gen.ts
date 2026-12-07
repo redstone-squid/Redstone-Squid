@@ -8489,6 +8489,18 @@ export function buildReportNote(locale: Locale = getLocale()): string {
   }
 }
 
+/** optional */
+export function buildReportOptional(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "optional";
+    case "zh-CN":
+      return "可选";
+    case "en-XA":
+      return "[" + "öþţîöñåļ" + "····]";
+  }
+}
+
 /** Needed for incorrect data, such as “The door is 3x3, not 2x2.” */
 export function buildReportNoteHint(locale: Locale = getLocale()): string {
   switch (locale) {

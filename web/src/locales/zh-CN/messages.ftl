@@ -1360,6 +1360,7 @@ build-report-invalid-hint = 梗图、玩笑或测试帖。
 build-report-category = 应属类别
 build-report-category-hint = 仅用于类别错误。
 build-report-note = 详情
+build-report-optional = 可选
 build-report-note-hint = 数据有误时必填，例如“这扇门是 3x3，不是 2x2。”
 build-report-versions-hint = 若要说明它能否在某个 Minecraft 版本中运行，请改用“版本”。
 build-report-send = 发送举报
