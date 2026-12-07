@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from litestar import Response, Router, get, post, put
 from litestar.di import Provide
@@ -71,6 +71,9 @@ from squid.core.records.domain import BuildKind, RecordCriterion, RecordVersionS
 from squid.core.records.errors import RecordNotFoundError
 from squid.core.versions.domain import Edition
 
+CreatorMatch = Literal["any", "all"]
+"""Whether creator_name_id keeps records crediting any of the names or every one."""
+
 
 @dataclass
 class RecordCategoryPage:
@@ -110,6 +113,7 @@ def record_filters(
     any_pattern_slug: list[str] | None = None,
     unrestricted: bool = False,
     creator_name_id: list[int] | None = None,
+    creator_match: CreatorMatch = "any",
 ) -> RecordListFilters:
     return RecordListFilters(
         tuple(dict.fromkeys(build_kind or ())),
@@ -125,6 +129,7 @@ def record_filters(
         any_pattern_slugs=tuple(dict.fromkeys(any_pattern_slug or ())),
         unrestricted=unrestricted,
         creator_name_ids=tuple(dict.fromkeys(creator_name_id or ())),
+        all_creators=creator_match == "all",
         version=version,
     )
 
@@ -153,6 +158,7 @@ async def export_records(
     any_pattern_slug: FromQuery[list[str] | None] = None,
     unrestricted: FromQuery[bool] = False,
     creator_name_id: FromQuery[list[Annotated[int, Meta(ge=1)]] | None] = None,
+    creator_match: FromQuery[CreatorMatch] = "any",
     version: FromQuery[str | None] = None,
     sort: FromQuery[RecordListSort] = RecordListSort.ID,
     file_format: FormatParam = ExportFormat.JSON,
@@ -175,6 +181,7 @@ async def export_records(
             any_pattern_slug=any_pattern_slug,
             unrestricted=unrestricted,
             creator_name_id=creator_name_id,
+            creator_match=creator_match,
         ),
         sort=sort,
     )
@@ -236,6 +243,7 @@ async def list_records(
     any_pattern_slug: FromQuery[list[str] | None] = None,
     unrestricted: FromQuery[bool] = False,
     creator_name_id: FromQuery[list[Annotated[int, Meta(ge=1)]] | None] = None,
+    creator_match: FromQuery[CreatorMatch] = "any",
     version: FromQuery[str | None] = None,
     sort: FromQuery[RecordListSort] = RecordListSort.ID,
     page_size: PageSizeParam = 20,
@@ -247,7 +255,8 @@ async def list_records(
     Every tag_id and tag_slug must be one of the record's patterns or restrictions, or a showcase
     tag on a current holder's build; with exact_tags, the record must also have no other pattern or
     restriction. any_pattern_slug keeps records with at least one of those patterns, unrestricted
-    those without restrictions, and creator_name_id those whose current holders credit every name.
+    those without restrictions, and creator_name_id those whose current holders credit any of the
+    names, or every name with creator_match=all.
     An opening or door orientation keeps only door records.
     Retired records are not listed; search finds them with `record_state:retired`.
     Door evidence is left out, so it is always null here; read it from the record.
@@ -270,6 +279,7 @@ async def list_records(
             any_pattern_slug=any_pattern_slug,
             unrestricted=unrestricted,
             creator_name_id=creator_name_id,
+            creator_match=creator_match,
         ),
         page_size=page_size,
     )
@@ -299,6 +309,7 @@ async def list_record_categories(
     any_pattern_slug: FromQuery[list[str] | None] = None,
     unrestricted: FromQuery[bool] = False,
     creator_name_id: FromQuery[list[Annotated[int, Meta(ge=1)]] | None] = None,
+    creator_match: FromQuery[CreatorMatch] = "any",
     version: FromQuery[str | None] = None,
     sort: FromQuery[RecordCategorySort] = RecordCategorySort.CATALOGUE,
     page_size: PageSizeParam = 20,
@@ -320,6 +331,7 @@ async def list_record_categories(
         any_pattern_slugs=tuple(dict.fromkeys(any_pattern_slug or ())),
         unrestricted=unrestricted,
         creator_name_ids=tuple(dict.fromkeys(creator_name_id or ())),
+        all_creators=creator_match == "all",
         version=version,
     )
     page, criteria = await records.list_categories(
@@ -355,6 +367,7 @@ async def get_record_choices(
     any_pattern_slug: FromQuery[list[str] | None] = None,
     unrestricted: FromQuery[bool] = False,
     creator_name_id: FromQuery[list[Annotated[int, Meta(ge=1)]] | None] = None,
+    creator_match: FromQuery[CreatorMatch] = "any",
     version: FromQuery[str | None] = None,
 ) -> RecordCategoryChoices:
     """List what `/categories` or `/series` with the same filters could be narrowed to.
@@ -377,6 +390,7 @@ async def get_record_choices(
         any_pattern_slug=any_pattern_slug,
         unrestricted=unrestricted,
         creator_name_id=creator_name_id,
+        creator_match=creator_match,
     )
     return await records.choices(version_scope=version_scope, filters=filters)
 
@@ -404,6 +418,7 @@ async def list_record_series(
     any_pattern_slug: FromQuery[list[str] | None] = None,
     unrestricted: FromQuery[bool] = False,
     creator_name_id: FromQuery[list[Annotated[int, Meta(ge=1)]] | None] = None,
+    creator_match: FromQuery[CreatorMatch] = "any",
     version: FromQuery[str | None] = None,
     sort: FromQuery[RecordCategorySort] = RecordCategorySort.CATALOGUE,
     page_size: PageSizeParam = 10,
@@ -424,6 +439,7 @@ async def list_record_series(
         any_pattern_slugs=tuple(dict.fromkeys(any_pattern_slug or ())),
         unrestricted=unrestricted,
         creator_name_ids=tuple(dict.fromkeys(creator_name_id or ())),
+        all_creators=creator_match == "all",
         version=version,
     )
     page, criteria = await records.list_series(
@@ -460,6 +476,7 @@ async def list_holder_changes(
     any_pattern_slug: FromQuery[list[str] | None] = None,
     unrestricted: FromQuery[bool] = False,
     creator_name_id: FromQuery[list[Annotated[int, Meta(ge=1)]] | None] = None,
+    creator_match: FromQuery[CreatorMatch] = "any",
     version: FromQuery[str | None] = None,
     limit: Annotated[int, QueryParameter(ge=1, le=20, description="Maximum number of changes to return.")] = 5,
 ) -> list[RecordHolderChange]:
@@ -481,6 +498,7 @@ async def list_holder_changes(
         any_pattern_slugs=tuple(dict.fromkeys(any_pattern_slug or ())),
         unrestricted=unrestricted,
         creator_name_ids=tuple(dict.fromkeys(creator_name_id or ())),
+        all_creators=creator_match == "all",
         version=version,
     )
     return list(await records.holder_changes(version_scope=version_scope, filters=filters, limit=limit))

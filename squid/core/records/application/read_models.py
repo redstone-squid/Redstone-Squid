@@ -101,7 +101,9 @@ class RecordListFilters:
     unrestricted: bool = False
     """Keeps records without restrictions."""
     creator_name_ids: tuple[int, ...] = ()
-    """Keeps records whose current holders' builds credit every one of these creator names."""
+    """Keeps records whose current holders' builds credit any of these creator names."""
+    all_creators: bool = False
+    """Requires every one of `creator_name_ids` rather than any."""
 
     @property
     def narrows_records(self) -> bool:

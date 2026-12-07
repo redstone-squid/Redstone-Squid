@@ -20882,6 +20882,22 @@
             "allowReserved": false
           },
           {
+            "name": "creator_match",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "any",
+                "all"
+              ],
+              "default": "any"
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
             "name": "version",
             "in": "query",
             "schema": {
@@ -21248,7 +21264,7 @@
           "records"
         ],
         "summary": "ListRecords",
-        "description": "List current record results with their visible holders.\n\nEvery tag_id and tag_slug must be one of the record's patterns or restrictions, or a showcase\ntag on a current holder's build; with exact_tags, the record must also have no other pattern or\nrestriction. any_pattern_slug keeps records with at least one of those patterns, unrestricted\nthose without restrictions, and creator_name_id those whose current holders credit every name.\nAn opening or door orientation keeps only door records.\nRetired records are not listed; search finds them with `record_state:retired`.\nDoor evidence is left out, so it is always null here; read it from the record.",
+        "description": "List current record results with their visible holders.\n\nEvery tag_id and tag_slug must be one of the record's patterns or restrictions, or a showcase\ntag on a current holder's build; with exact_tags, the record must also have no other pattern or\nrestriction. any_pattern_slug keeps records with at least one of those patterns, unrestricted\nthose without restrictions, and creator_name_id those whose current holders credit any of the\nnames, or every name with creator_match=all.\nAn opening or door orientation keeps only door records.\nRetired records are not listed; search finds them with `record_state:retired`.\nDoor evidence is left out, so it is always null here; read it from the record.",
         "operationId": "records_list",
         "parameters": [
           {
@@ -21514,6 +21530,22 @@
                   "type": "null"
                 }
               ]
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "creator_match",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "any",
+                "all"
+              ],
+              "default": "any"
             },
             "required": false,
             "deprecated": false,
@@ -21944,6 +21976,22 @@
             "allowReserved": false
           },
           {
+            "name": "creator_match",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "any",
+                "all"
+              ],
+              "default": "any"
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
             "name": "version",
             "in": "query",
             "schema": {
@@ -22347,6 +22395,22 @@
             "allowReserved": false
           },
           {
+            "name": "creator_match",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "any",
+                "all"
+              ],
+              "default": "any"
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
             "name": "version",
             "in": "query",
             "schema": {
@@ -22663,6 +22727,22 @@
                   "type": "null"
                 }
               ]
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "creator_match",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "any",
+                "all"
+              ],
+              "default": "any"
             },
             "required": false,
             "deprecated": false,
@@ -23066,6 +23146,22 @@
                   "type": "null"
                 }
               ]
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "creator_match",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "any",
+                "all"
+              ],
+              "default": "any"
             },
             "required": false,
             "deprecated": false,

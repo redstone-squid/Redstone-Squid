@@ -140,7 +140,8 @@ async def test_record_choices_serialize_options_and_pass_filters() -> None:
                 "opening": "2+x1-3, tall",
                 "any_pattern_slug": ["full", "funnel"],
                 "unrestricted": "true",
-                "creator_name_id": 7,
+                "creator_name_id": [7, 8],
+                "creator_match": "all",
             },
         )
 
@@ -160,7 +161,8 @@ async def test_record_choices_serialize_options_and_pass_filters() -> None:
         door_opening=DoorOpeningFilter.parse("2+x1-3, tall"),
         any_pattern_slugs=("full", "funnel"),
         unrestricted=True,
-        creator_name_ids=(7,),
+        creator_name_ids=(7, 8),
+        all_creators=True,
     )
 
 

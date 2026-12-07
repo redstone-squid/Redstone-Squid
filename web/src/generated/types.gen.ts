@@ -11914,6 +11914,7 @@ export type RecordsExportData = {
         any_pattern_slug?: Array<string> | null;
         unrestricted?: boolean;
         creator_name_id?: Array<number> | null;
+        creator_match?: 'any' | 'all';
         version?: string | null;
         /**
          * A named display order for record listings.
@@ -12045,6 +12046,7 @@ export type RecordsListData = {
         any_pattern_slug?: Array<string> | null;
         unrestricted?: boolean;
         creator_name_id?: Array<number> | null;
+        creator_match?: 'any' | 'all';
         version?: string | null;
         /**
          * A named display order for record listings.
@@ -12124,6 +12126,7 @@ export type RecordsCategoriesData = {
         any_pattern_slug?: Array<string> | null;
         unrestricted?: boolean;
         creator_name_id?: Array<number> | null;
+        creator_match?: 'any' | 'all';
         version?: string | null;
         /**
          * Display orders for record categories.
@@ -12196,6 +12199,7 @@ export type RecordsChoicesData = {
         any_pattern_slug?: Array<string> | null;
         unrestricted?: boolean;
         creator_name_id?: Array<number> | null;
+        creator_match?: 'any' | 'all';
         version?: string | null;
     };
     url: '/v1/records/choices';
@@ -12258,6 +12262,7 @@ export type RecordsSeriesData = {
         any_pattern_slug?: Array<string> | null;
         unrestricted?: boolean;
         creator_name_id?: Array<number> | null;
+        creator_match?: 'any' | 'all';
         version?: string | null;
         /**
          * Display orders for record categories.
@@ -12330,6 +12335,7 @@ export type RecordsChangesData = {
         any_pattern_slug?: Array<string> | null;
         unrestricted?: boolean;
         creator_name_id?: Array<number> | null;
+        creator_match?: 'any' | 'all';
         version?: string | null;
         /**
          * Maximum number of changes to return.

@@ -2207,7 +2207,8 @@ export const recordsGet = <ThrowOnError extends boolean = false>(options: Option
  * Every tag_id and tag_slug must be one of the record's patterns or restrictions, or a showcase
  * tag on a current holder's build; with exact_tags, the record must also have no other pattern or
  * restriction. any_pattern_slug keeps records with at least one of those patterns, unrestricted
- * those without restrictions, and creator_name_id those whose current holders credit every name.
+ * those without restrictions, and creator_name_id those whose current holders credit any of the
+ * names, or every name with creator_match=all.
  * An opening or door orientation keeps only door records.
  * Retired records are not listed; search finds them with `record_state:retired`.
  * Door evidence is left out, so it is always null here; read it from the record.

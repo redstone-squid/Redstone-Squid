@@ -634,18 +634,19 @@ class PostgresRecordQueries:
             statement = statement.where(category.only_tags(tag_ids))
         if filters.unrestricted:
             statement = statement.where(func.cardinality(category.restriction_ids) == 0)
-        for creator_name_id in filters.creator_name_ids:
-            statement = statement.where(
+        if filters.creator_name_ids:
+            credited = (
                 select(TimelineOutcomeBuild.build_id)
                 .join(BuildCredit, BuildCredit.build_id == TimelineOutcomeBuild.build_id)
-                .where(
-                    TimelineOutcomeBuild.outcome_id == current.outcome_id,
-                    ~TimelineOutcomeBuild.tied,
-                    BuildCredit.alias_id == creator_name_id,
-                )
+                .where(TimelineOutcomeBuild.outcome_id == current.outcome_id, ~TimelineOutcomeBuild.tied)
                 .correlate(current)
-                .exists()
             )
+            # A holder needs a credit from each group: one group of every name, or a group per name.
+            groups = (
+                [(name,) for name in filters.creator_name_ids] if filters.all_creators else [filters.creator_name_ids]
+            )
+            for group in groups:
+                statement = statement.where(credited.where(BuildCredit.alias_id.in_(group)).exists())
         if filters.door_orientations:
             statement = statement.where(category.orientation.in_(filters.door_orientations))
         return statement

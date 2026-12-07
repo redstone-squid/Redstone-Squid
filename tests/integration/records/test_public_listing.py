@@ -357,6 +357,7 @@ async def test_pattern_restriction_showcase_and_creator_filters(
             "funnel": door(3, "Door", bob, funnel, no_slime),
             "trapdoor": door(2, "Trapdoor", bob, full),
         }
+        builds["trapdoor"].build_credits.append(BuildCredit(position=1, name=alice.name, alias_id=alice.id))
         session.add_all(builds.values())
         await session.flush()
         ids = {name: build.id for name, build in builds.items()}
@@ -386,13 +387,15 @@ async def test_pattern_restriction_showcase_and_creator_filters(
     assert await holders(replace(smallest, creator_name_ids=(bob.id,))) == sorted(
         [ids["funnel"], ids["funnel"], ids["trapdoor"]]
     )
-    assert await holders(replace(smallest, creator_name_ids=(alice.id, bob.id))) == []
+    both = replace(smallest, creator_name_ids=(alice.id, bob.id))
+    assert await holders(both) == await holders()
+    assert await holders(replace(both, all_creators=True)) == [ids["trapdoor"]]
 
     async with factory() as uow:
         trapdoors = replace(smallest, door_orientations=("Trapdoor",))
         choices = await uow.record_queries.record_category_choices(filters=trapdoors)
         assert choices.door_orientations == ("Door", "Trapdoor")
-        assert choices.creators == (RecordFilterOption(str(bob.id), "Bob"),)
+        assert choices.creators == (RecordFilterOption(str(alice.id), "Alice"), RecordFilterOption(str(bob.id), "Bob"))
         assert choices.tags == ()
         # The creator choices ignore the creator filter.
         bobs = await uow.record_queries.record_category_choices(filters=replace(smallest, creator_name_ids=(bob.id,)))
