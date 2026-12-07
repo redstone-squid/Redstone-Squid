@@ -155,6 +155,7 @@ SELECT pg_catalog.set_config('search_path', '', false);
 \ir public/TABLES/notifications.sql
 \ir public/SEQUENCES/notifications_id_seq.sql
 \ir public/TABLES/oauth_states.sql
+\ir public/TABLES/official_tag_syncs.sql
 \ir public/TABLES/other_builds.sql
 \ir public/TABLES/permission_audit_log.sql
 \ir public/SEQUENCES/permission_audit_log_id_seq.sql

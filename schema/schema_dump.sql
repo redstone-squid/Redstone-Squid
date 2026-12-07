@@ -4786,6 +4786,23 @@ COMMENT ON COLUMN public.oauth_states.provider IS 'The namespace this state was 
 
 
 --
+-- Name: official_tag_syncs; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.official_tag_syncs (
+    revision text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: TABLE official_tag_syncs; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.official_tag_syncs IS 'A revision of the official tag definitions that a deploy applied, newest by `created_at`.';
+
+
+--
 -- Name: other_builds; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -8621,6 +8638,14 @@ ALTER TABLE ONLY public.notifications
 
 ALTER TABLE ONLY public.oauth_states
     ADD CONSTRAINT oauth_states_pkey PRIMARY KEY (state);
+
+
+--
+-- Name: official_tag_syncs official_tag_syncs_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.official_tag_syncs
+    ADD CONSTRAINT official_tag_syncs_pkey PRIMARY KEY (revision);
 
 
 --
