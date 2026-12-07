@@ -5,6 +5,7 @@
   import { cn } from "@/ui/cn";
   import type { FieldMessages } from "@/ui/forms/field";
   import {
+    focusFirstSegment,
     formatTimeText,
     pageLocale,
     parseTimeText,
@@ -71,7 +72,7 @@
 
   function clear(): void {
     changed("");
-    segmentGroup?.querySelector<HTMLElement>("[data-segment]:not([data-segment=literal])")?.focus();
+    focusFirstSegment(segmentGroup);
   }
 
   // bits-ui ignores paste, which would leave the text inside a segment.

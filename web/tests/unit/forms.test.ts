@@ -621,20 +621,65 @@ describe("date fields", () => {
     expect(hidden(container, "starts")).toHaveValue("");
   });
 
-  it("keeps each end of a span from crossing the other", async () => {
-    const user = userEvent.setup();
-    render(DateRangeField, {
-      label: "Submitted",
-      separator: "to",
-      start: { name: "from", value: "2024-03-10", label: "From" },
-      end: { name: "until", value: "2024-03-20", label: "Until" },
-      labels,
+  describe("DateRangeField", () => {
+    const renderRange = (from = "", until = "") =>
+      render(DateRangeField, {
+        label: "Submitted",
+        separator: "to",
+        start: { name: "from", value: from, label: "From" },
+        end: { name: "until", value: until, label: "Until" },
+        labels,
+      });
+    const day = (date: string) => {
+      const found = document.querySelector<HTMLElement>(`[data-bits-day][data-value="${date}"]`);
+      if (found === null) throw new Error(`The calendar shows no ${date}.`);
+      return found;
+    };
+
+    it("picks a span from one calendar and shades the days between", async () => {
+      const user = userEvent.setup();
+      const { container } = renderRange("2024-03-01");
+      await user.click(await screen.findByRole("button", { name: "Choose date" }));
+      // The start is set, so one click ends the span and closes the calendar.
+      await user.click(await waitFor(() => day("2024-03-10")));
+      expect(hidden(container, "from")).toHaveValue("2024-03-01");
+      expect(hidden(container, "until")).toHaveValue("2024-03-10");
+      await user.click(screen.getByRole("button", { name: "Choose date" }));
+      await waitFor(() => expect(day("2024-03-05")).toHaveAttribute("data-range-middle"));
+
+      // In a full span, a click starts a new one; picking backwards still orders the ends.
+      await user.click(day("2024-03-20"));
+      await user.click(day("2024-03-15"));
+      expect(hidden(container, "from")).toHaveValue("2024-03-15");
+      expect(hidden(container, "until")).toHaveValue("2024-03-20");
     });
-    const opensFrom = (await screen.findAllByRole("button", { name: "Choose date" }))[0];
-    if (opensFrom === undefined) throw new Error("The start field has no calendar button.");
-    await user.click(opensFrom);
-    const day = (date: string) => document.querySelector(`[data-bits-day][data-value="${date}"]`);
-    await waitFor(() => expect(day("2024-03-21")).toHaveAttribute("data-disabled"));
-    expect(day("2024-03-20")).not.toHaveAttribute("data-disabled");
+
+    it("names each end after the field and types an open span", async () => {
+      const user = userEvent.setup();
+      const { container } = renderRange();
+      const until = await within(
+        await screen.findByRole("group", { name: "Submitted" }),
+      ).findByRole("group", { name: "Until" });
+      await user.click(within(until).getByRole("spinbutton", { name: "Month" }));
+      await user.keyboard("03052024");
+      expect(hidden(container, "until")).toHaveValue("2024-03-05");
+      expect(hidden(container, "from")).toHaveValue("");
+    });
+
+    it("shows a pasted end with no start, and clears both ends", async () => {
+      const user = userEvent.setup();
+      const { container } = renderRange();
+      const until = await within(
+        await screen.findByRole("group", { name: "Submitted" }),
+      ).findByRole("group", { name: "Until" });
+      paste(within(until).getByRole("spinbutton", { name: "Day" }), "2024-03-05");
+      await waitFor(() => expect(hidden(container, "until")).toHaveValue("2024-03-05"));
+      const pasted = screen.getByRole("group", { name: "Until" });
+      expect(within(pasted).getByRole("spinbutton", { name: "Day" })).toHaveTextContent("05");
+
+      await user.click(screen.getByRole("button", { name: "Clear" }));
+      expect(hidden(container, "until")).toHaveValue("");
+      expect(screen.queryByRole("button", { name: "Clear" })).toBeNull();
+    });
   });
 });

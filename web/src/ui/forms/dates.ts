@@ -55,6 +55,24 @@ export function pageLocale(): string {
   return lang === "" ? "en" : lang;
 }
 
+/** Focus the first typed part of a date or time, such as after clearing it. */
+export function focusFirstSegment(group: HTMLElement | null): void {
+  group?.querySelector<HTMLElement>("[data-segment]:not([data-segment=literal])")?.focus();
+}
+
+/**
+ * Focus the chosen day, today, or the first open day of a calendar that just opened, so arrow
+ * keys move through the grid. bits-ui focuses before the panel is positioned, which scrolls
+ * the page to its top, so this replaces its focus.
+ */
+export function focusCalendarDay(event: Event, panel: HTMLElement | null): void {
+  event.preventDefault();
+  const day = ["[data-selected]", "[data-today]", ":not([data-disabled])"]
+    .map((state) => panel?.querySelector<HTMLElement>(`[data-bits-day]${state}`))
+    .find((found) => found != null);
+  day?.focus({ preventScroll: true });
+}
+
 /** Names of the segments a date or time is typed into, read by screen readers. */
 export type DateSegmentLabels = {
   year: string;

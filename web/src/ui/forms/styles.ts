@@ -50,6 +50,23 @@ export const segmentClass = cn(
   "rounded-xs px-0.5 caret-transparent focus-visible:forced-highlight focus-visible:bg-accent-soft focus-visible:outline-none",
   "data-empty:text-fg-muted data-[segment=literal]:px-0 data-[segment=literal]:text-fg-muted",
 );
+/** The month and year selects and the page buttons in a calendar's header. */
+export const calendarSelectClass = cn(
+  "min-h-control-sm cursor-pointer rounded-sm border border-line-strong bg-surface px-1 text-sm",
+  "font-semibold text-fg hover:border-fg-muted",
+);
+export const calendarPageClass = cn(
+  boxButtonClass,
+  "size-control-sm rounded-sm hover:bg-surface-muted",
+);
+/** A day in a calendar grid. Callers add how a selected day looks. */
+export const calendarDayClass = cn(
+  "grid size-control-sm cursor-pointer place-items-center rounded-sm text-sm text-fg tabular-nums",
+  "hover:bg-surface-muted data-outside-month:text-fg-muted data-today:font-bold data-today:underline",
+  "data-disabled:cursor-not-allowed data-disabled:text-fg-muted data-disabled:not-data-outside-month:line-through data-disabled:hover:bg-transparent",
+  "data-unavailable:cursor-not-allowed data-unavailable:text-fg-muted data-unavailable:line-through",
+  "focus-visible:outline-offset-1",
+);
 /** Hint and error text under a control. */
 export const fieldMessageClass = cn("text-xs text-fg-muted");
 export const fieldErrorClass = cn("flex items-start gap-1.5 text-xs font-medium text-danger");

@@ -18,9 +18,12 @@
   import type { FieldMessages } from "@/ui/forms/field";
   import { floatingPanelClass } from "@/ui/overlays/styles";
   import {
+    focusCalendarDay,
+    focusFirstSegment,
     formatDateText,
     pageLocale,
     parseDateText,
+    parseTimeText,
     pastedText,
     segmentAttributes,
     type DateLabels,
@@ -29,6 +32,9 @@
   import {
     boxButtonClass,
     boxClass,
+    calendarDayClass,
+    calendarPageClass,
+    calendarSelectClass,
     boxInputClass,
     segmentClass,
     segmentGroupClass,
@@ -94,7 +100,8 @@
   const todayValue = $derived.by((): DateValue => {
     const day = today(zone);
     if (!time) return day;
-    const clock = parseDateText(value, true) ?? now(zone);
+    // The time is the text after `YYYY-MM-DDT`.
+    const clock = parseTimeText(value.slice(11)) ?? now(zone);
     return toCalendarDateTime(day).set({ hour: clock.hour, minute: clock.minute });
   });
   const todayAvailable = $derived(
@@ -103,32 +110,11 @@
   );
 
   const buttonClass = cn(boxButtonClass, "w-control");
-  const selectClass = cn(
-    "min-h-control-sm cursor-pointer rounded-sm border border-line-strong bg-surface px-1 text-sm",
-    "font-semibold text-fg hover:border-fg-muted",
-  );
-  const monthButtonClass = cn(buttonClass, "size-control-sm rounded-sm hover:bg-surface-muted");
   const dayClass = cn(
-    "grid size-control-sm cursor-pointer place-items-center rounded-sm text-sm text-fg tabular-nums",
-    "hover:bg-surface-muted data-outside-month:text-fg-muted data-today:font-bold data-today:underline",
+    calendarDayClass,
     "data-selected:forced-highlight data-selected:bg-accent data-selected:text-on-accent",
-    "data-disabled:cursor-not-allowed data-disabled:text-fg-muted data-disabled:not-data-outside-month:line-through data-disabled:hover:bg-transparent",
-    "data-unavailable:cursor-not-allowed data-unavailable:text-fg-muted data-unavailable:line-through",
-    "focus-visible:outline-offset-1",
   );
-
   let panel = $state<HTMLElement | null>(null);
-  /**
-   * Focus the chosen day, today, or the first open day, so arrow keys move through the grid.
-   * bits-ui focuses before the panel is positioned, which scrolls the page to its top.
-   */
-  function focusDay(event: Event): void {
-    event.preventDefault();
-    const day = ["[data-selected]", "[data-today]", ":not([data-disabled])"]
-      .map((state) => panel?.querySelector<HTMLElement>(`[data-bits-day]${state}`))
-      .find((found) => found != null);
-    day?.focus({ preventScroll: true });
-  }
 
   function changed(next: string): void {
     if (next === value) return;
@@ -143,7 +129,7 @@
 
   function clear(): void {
     changed("");
-    segmentGroup?.querySelector<HTMLElement>("[data-segment]:not([data-segment=literal])")?.focus();
+    focusFirstSegment(segmentGroup);
   }
 
   // bits-ui ignores paste, which would leave the text inside a segment.
@@ -236,7 +222,7 @@
               collisionPadding={16}
               role="dialog"
               aria-label={labels.calendar}
-              onOpenAutoFocus={focusDay}
+              onOpenAutoFocus={(event) => focusCalendarDay(event, panel)}
               class={cn(floatingPanelClass, "p-3")}
             >
               <DatePicker.Calendar>
@@ -247,7 +233,7 @@
                       {#snippet child({ props })}<button
                           {...props}
                           aria-label={labels.previousMonth}
-                          class={monthButtonClass}
+                          class={calendarPageClass}
                           ><ChevronLeft class="size-4" aria-hidden="true" /></button
                         >{/snippet}
                     </DatePicker.PrevButton>
@@ -255,18 +241,18 @@
                       <DatePicker.MonthSelect
                         aria-label={labels.segments.month}
                         monthFormat="short"
-                        class={selectClass}
+                        class={calendarSelectClass}
                       />
                       <DatePicker.YearSelect
                         aria-label={labels.segments.year}
-                        class={selectClass}
+                        class={calendarSelectClass}
                       />
                     </div>
                     <DatePicker.NextButton>
                       {#snippet child({ props })}<button
                           {...props}
                           aria-label={labels.nextMonth}
-                          class={monthButtonClass}
+                          class={calendarPageClass}
                           ><ChevronRight class="size-4" aria-hidden="true" /></button
                         >{/snippet}
                     </DatePicker.NextButton>
