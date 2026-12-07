@@ -1,4 +1,4 @@
-"""Offset pagination against live PostgreSQL.
+"""Search ranking and offset pagination against live PostgreSQL.
 
 Documents can have several values for a sort field. The SQL join must still count and page
 each document once.
@@ -408,6 +408,40 @@ async def test_ranked_offsets_are_stable_across_requests(
         *((hit.title if hit.resource_kind == "metadata" else hit.catalogue_name.inline) for hit in second.hits),
     ]
     assert first.total == whole.total == 3
+
+
+async def test_exact_and_full_text_ranks_fuse_ahead_of_close_spellings(
+    search_tables: None,
+    async_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    async with async_session_factory.begin() as session:
+        # Insert the lowest-ranked matches first so ID order cannot make the test pass.
+        await _index(session, "build", "1", "Pistom", status="approved")
+        await _index(
+            session,
+            "build",
+            "2",
+            "Flush door",
+            status="approved",
+            values=(FieldValue("description", "An exposed piston controls the door"),),
+        )
+        await _index(session, "build", "3", "Piston door", status="approved")
+        await _index(session, "build", "4", "Piston", status="approved")
+        await _index(session, "build", "5", "Redstone clock", status="approved")
+    backend = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
+
+    page = await search(backend, request("piston", page_size=10))
+
+    assert page.total == 4
+    assert [hit.source_id for hit in page.hits] == ["4", "3", "2", "1"]
+    # Both title matches tie in full text. The exact heading also earns its rank-one
+    # contribution from the exact branch (weight 4 and RRF constant 60).
+    assert page.hits[0].score == pytest.approx(6 / 61)
+    assert page.hits[1].score == pytest.approx(2 / 61)
+
+    quoted = await search(backend, request('"piston"', page_size=10))
+
+    assert [hit.source_id for hit in quoted.hits] == ["4", "3", "2"]
 
 
 async def test_public_title_suggestions_share_search_visibility(
