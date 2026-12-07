@@ -268,7 +268,11 @@ class TimelinePublication(Base, kw_only=True):
     """A snapshot of the releases and outcomes shown for a title."""
 
     __tablename__ = "record_timeline_publications"
-    __table_args__ = (Index("record_timeline_publications_title_time_idx", "title_id", "published_at", "id"),)
+    __table_args__ = (
+        Index("record_timeline_publications_title_time_idx", "title_id", "published_at", "id"),
+        # Recent holder changes walk publications newest first.
+        Index("record_timeline_publications_time_idx", "published_at"),
+    )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True, init=False)
     title_id: Mapped[int] = mapped_column(ForeignKey("record_timeline_titles.id", ondelete="RESTRICT"))

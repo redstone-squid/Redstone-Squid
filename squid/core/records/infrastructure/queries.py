@@ -21,6 +21,8 @@ from sqlalchemy import (
     or_,
     select,
     text,
+    true,
+    tuple_,
 )
 from sqlalchemy import cast as sql_cast
 from sqlalchemy.dialects.postgresql import JSONPATH
@@ -514,40 +516,44 @@ class PostgresRecordQueries:
         did not have there, so a title's first publication in a scope is new. Lost holders and
         new measurements of the same holders are left out.
         """
-        scope = await self._scope(filters)
-        publication, published = TimelinePublication, TimelinePublishedOutcome
-        title, release = aliased(TimelineTitle), aliased(Version)
-        in_scope = (
-            published.releases.is_(None)
-            if scope is None
-            else published.releases.contains(sql_cast(release.id, Integer))
-        )
-        statement = (
-            select(
-                publication.title_id,
-                publication.published_at,
-                published.outcome_id,
-                func.lag(published.outcome_id)
-                .over(partition_by=publication.title_id, order_by=(publication.published_at, publication.id))
-                .label("previous_id"),
-            )
-            .join(title, title.id == publication.title_id)
-            .outerjoin(release, and_(release.id.in_(scope or ()), release.edition == title.edition))
-            .outerjoin(published, and_(published.publication_id == publication.id, in_scope))
-        )
-        changes = statement.subquery()
+        all_time = await self._scope(filters) is None
+        standings = await self._standings(filters)
+        publication, earlier = TimelinePublication, aliased(TimelinePublication)
+        published, previously_published = TimelinePublishedOutcome, aliased(TimelinePublishedOutcome)
         outcome, previous = aliased(TimelineOutcome), aliased(TimelineOutcome)
+
+        def in_scope(model: type[TimelinePublishedOutcome]) -> ColumnElement[bool]:
+            # The standings already joined the release each title is read at.
+            return model.releases.is_(None) if all_time else model.releases.contains(sql_cast(Version.id, Integer))
+
+        # Walking publications newest first and looking up each one's predecessor lets the
+        # query stop after `limit` changes instead of comparing every publication ever made.
+        predecessor = (
+            select(earlier.id)
+            .where(
+                earlier.title_id == publication.title_id,
+                tuple_(earlier.published_at, earlier.id) < tuple_(publication.published_at, publication.id),
+            )
+            .order_by(earlier.published_at.desc(), earlier.id.desc())
+            .limit(1)
+            .lateral()
+        )
         build_ids = literal("$.holders[*].build_id", JSONPATH)
         holder_ids = func.jsonb_path_query_array(outcome.payload, build_ids)
         previous_ids = func.coalesce(func.jsonb_path_query_array(previous.payload, build_ids), text("'[]'::jsonb"))
         listing = (
-            (await self._standings(filters))
-            .add_columns(changes.c.published_at, outcome.payload, previous.payload)
-            .join(changes, changes.c.title_id == TimelineTitle.id)
-            .join(outcome, outcome.id == changes.c.outcome_id)
-            .outerjoin(previous, previous.id == changes.c.previous_id)
+            standings.add_columns(publication.published_at, outcome.payload, previous.payload)
+            .join(publication, publication.title_id == TimelineCurrent.title_id)
+            .join(published, and_(published.publication_id == publication.id, in_scope(published)))
+            .join(outcome, outcome.id == published.outcome_id)
+            .outerjoin(predecessor, true())
+            .outerjoin(
+                previously_published,
+                and_(previously_published.publication_id == predecessor.c.id, in_scope(previously_published)),
+            )
+            .outerjoin(previous, previous.id == previously_published.outcome_id)
             .where(func.jsonb_array_length(holder_ids) > 0, not_(previous_ids.op("@>")(holder_ids)))
-            .order_by(changes.c.published_at.desc(), TimelineTitle.id)
+            .order_by(publication.published_at.desc(), TimelineTitle.id)
             .limit(limit)
         )
         rows = (await self._session().execute(listing)).all()
