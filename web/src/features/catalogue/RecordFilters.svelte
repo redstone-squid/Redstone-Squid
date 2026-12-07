@@ -1,5 +1,6 @@
 <script lang="ts">
   import { createQuery, keepPreviousData } from "@tanstack/svelte-query";
+  import { partition } from "es-toolkit";
   import type { Snippet } from "svelte";
   import { unwrap } from "@/api-client/api-error";
   import { BrowserApi } from "@/api-client/mutation";
@@ -109,19 +110,43 @@
     chosen: string[],
     unknown?: string,
   ): ChoiceOption[] => [
-    ...list.map((option) => ({
-      value: option.value,
-      label: option.name,
-      description:
-        option.restriction_type == null ? undefined : restrictionTypeLabel(option.restriction_type),
-    })),
     ...chosen
       .filter((value) => !list.some((option) => option.value === value))
       .map((value) => ({ value, label: unknown ?? value })),
+    ...list.map((option) => ({
+      value: option.value,
+      label: option.name,
+      group:
+        option.restriction_type == null ? undefined : restrictionTypeLabel(option.restriction_type),
+    })),
   ];
-  const restrictionOptions = $derived(options(choices.restrictions, filters.restrictions));
+  // Restrictions are listed by kind, broadest first, so related ones sit together.
+  const restrictionOrder: Record<NonNullable<RecordFilterOption["restriction_type"]>, number> = {
+    "wiring-placement": 0,
+    component: 1,
+    animated: 2,
+    miscellaneous: 3,
+  };
+  const restrictionOptions = $derived(
+    options(
+      choices.restrictions.toSorted(
+        (a, b) =>
+          (a.restriction_type == null ? 4 : restrictionOrder[a.restriction_type]) -
+          (b.restriction_type == null ? 4 : restrictionOrder[b.restriction_type]),
+      ),
+      filters.restrictions,
+    ),
+  );
+  // The chosen creator comes first, rather than somewhere in hundreds of names.
+  const creatorOptions = $derived(
+    options(
+      partition(choices.creators, ({ value }) => Number(value) === filters.creator).flat(),
+      filters.creator === null ? [] : [String(filters.creator)],
+      pending ? m.recordsFilterPending() : m.recordsFilterUnknownCreator(),
+    ),
+  );
   const status = $derived(loaded.isError ? m.recordsFilterFailed() : m.recordsFilterLoading());
-  const search = $derived({ label: m.recordsFilterSearch(), empty: m.recordsFilterNoChoices() });
+  const search = (label: string) => ({ label, empty: m.recordsFilterNoChoices() });
 
   const door = $derived(filters.kind === "door");
   const creator = $derived(choices.creators.find(({ value }) => Number(value) === filters.creator));
@@ -199,7 +224,7 @@
     labelVisibility="hidden"
     options={options(choices.patterns, filters.patterns)}
     value={filters.patterns}
-    {search}
+    search={search(m.recordsFilterSearch())}
   />
   {@render pendingNote()}
 {/snippet}
@@ -217,13 +242,11 @@
       type="checkbox"
       name="restriction"
       label={m.recordsFilterRequiredRestrictions()}
-      help={{
-        text: m.recordsFilterRequiredRestrictionsHint(),
-        label: m.recordsFilterRequiredRestrictionsHelp(),
-      }}
+      hint={m.recordsFilterRequiredRestrictionsHint()}
       options={restrictionOptions}
+      disabled={filters.unrestricted}
       value={filters.restrictions}
-      {search}
+      search={search(m.recordsFilterSearchRestrictions())}
     />
   {/if}
   {@render pendingNote()}
@@ -233,20 +256,11 @@
   <ChoiceGroup
     name="creator"
     label={m.recordsFilterCreator()}
-    help={{
-      text: m.recordsFilterCreatorHint(),
-      label: m.recordsFilterCreatorHelp(),
-    }}
-    options={[
-      any,
-      ...options(
-        choices.creators,
-        filters.creator === null ? [] : [String(filters.creator)],
-        pending ? m.recordsFilterPending() : m.recordsFilterUnknownCreator(),
-      ),
-    ]}
+    labelVisibility="hidden"
+    hint={m.recordsFilterCreatorHint()}
+    options={[any, ...creatorOptions]}
     value={filters.creator === null ? "" : String(filters.creator)}
-    {search}
+    search={search(m.recordsFilterSearchCreators())}
   />
   {@render pendingNote()}
 {/snippet}
@@ -259,7 +273,7 @@
     labelVisibility="hidden"
     options={options(choices.tags, filters.tags)}
     value={filters.tags}
-    {search}
+    search={search(m.recordsFilterSearch())}
   />
   {@render pendingNote()}
 {/snippet}

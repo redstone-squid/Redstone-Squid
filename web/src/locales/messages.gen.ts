@@ -2990,18 +2990,6 @@ export function recordsFilterRequiredRestrictionsHint(locale: Locale = getLocale
   }
 }
 
-/** About required restrictions */
-export function recordsFilterRequiredRestrictionsHelp(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "About required restrictions";
-    case "zh-CN":
-      return "关于必需的限制";
-    case "en-XA":
-      return "[" + "Åƀöûţ ŕéǫûîŕéđ ŕéšţŕîçţîöñš" + "···········]";
-  }
-}
-
 /** Creator */
 export function recordsFilterCreator(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -3023,18 +3011,6 @@ export function recordsFilterCreatorHint(locale: Locale = getLocale()): string {
       return "当前持有作品署名了此作者的纪录。";
     case "en-XA":
       return "[" + "Ŕéçöŕđš ŵĥöšé çûŕŕéñţ ĥöļđéŕ çŕéđîţš ţĥîš çŕéåţöŕ." + "····················]";
-  }
-}
-
-/** About the creator filter */
-export function recordsFilterCreatorHelp(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "About the creator filter";
-    case "zh-CN":
-      return "关于作者筛选";
-    case "en-XA":
-      return "[" + "Åƀöûţ ţĥé çŕéåţöŕ ƒîļţéŕ" + "··········]";
   }
 }
 
@@ -3074,6 +3050,30 @@ export function recordsFilterSearch(locale: Locale = getLocale()): string {
       return "搜索选项";
     case "en-XA":
       return "[" + "Šéåŕçĥ çĥöîçéš" + "······]";
+  }
+}
+
+/** Search creators */
+export function recordsFilterSearchCreators(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Search creators";
+    case "zh-CN":
+      return "搜索作者";
+    case "en-XA":
+      return "[" + "Šéåŕçĥ çŕéåţöŕš" + "······]";
+  }
+}
+
+/** Search restrictions */
+export function recordsFilterSearchRestrictions(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Search restrictions";
+    case "zh-CN":
+      return "搜索限制";
+    case "en-XA":
+      return "[" + "Šéåŕçĥ ŕéšţŕîçţîöñš" + "········]";
   }
 }
 
