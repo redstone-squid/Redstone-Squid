@@ -406,8 +406,11 @@ class SearchProjectionLoader:
             canonical_title = name.formal.first_line
             canonical_subtitle = name.formal.second_line
             title_diagnostics = [diagnostic.as_dict() for diagnostic in formatted.diagnostics]
-        except DataIntegrityError, InvalidBuildError, NotImplementedError, TypeError, ValueError:
-            logger.warning(
+        except (DataIntegrityError, InvalidBuildError, NotImplementedError, TypeError, ValueError) as error:
+            logger.log(
+                logging.WARNING
+                if isinstance(error, (DataIntegrityError, InvalidBuildError, NotImplementedError))
+                else logging.ERROR,
                 "Using fallback search title for build %s",
                 build.id,
                 extra={"build_id": build.id},

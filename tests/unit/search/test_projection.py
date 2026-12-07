@@ -12,8 +12,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from whenever import Instant
 
 from squid.core.builds.domain import BuildStatus
+from squid.core.builds.errors import InvalidBuildError
 from squid.core.builds.models import Build, Door, Extender, OtherBuild
 from squid.core.catalogue.domain.titles import StoredTitleTerm
+from squid.core.errors import DataIntegrityError
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.records.domain.models import RecordRelease
 from squid.core.search.application.results import RecordDocumentKey
@@ -257,12 +259,24 @@ async def test_build_projection_indexes_its_name_orientation_and_extender_fields
     assert FieldValue("extension_time", Decimal(6)) in projection.values
 
 
-async def test_failed_title_formatting_logs_the_build_and_keeps_it_searchable(caplog: pytest.LogCaptureFixture) -> None:
+@pytest.mark.parametrize(
+    ("exception_type", "level"),
+    [
+        (TypeError, logging.ERROR),
+        (ValueError, logging.ERROR),
+        (InvalidBuildError, logging.WARNING),
+        (DataIntegrityError, logging.WARNING),
+        (NotImplementedError, logging.WARNING),
+    ],
+)
+async def test_failed_title_formatting_logs_the_build_and_keeps_it_searchable(
+    caplog: pytest.LogCaptureFixture, exception_type: type[Exception], level: int
+) -> None:
     build = Door(door_width=3, door_height=4)
     build.id = 42
     build.submission_status = BuildStatus.APPROVED
     build.submission_time = build.edited_time = Instant.now()
-    failure = ValueError("invalid title")
+    failure = exception_type("invalid title")
 
     with patch("squid.core.search.infrastructure.projection.format_build_category", side_effect=failure):
         projection = await _project_build(build)
@@ -270,7 +284,7 @@ async def test_failed_title_formatting_logs_the_build_and_keeps_it_searchable(ca
     assert projection is not None
     assert projection.title == f"{build.category} #42"
     assert FieldValue("door_width", Decimal(3)) in projection.values
-    (warning,) = [record for record in caplog.records if vars(record).get("build_id") == build.id]
-    assert warning.levelno == logging.WARNING
-    assert warning.exc_info
-    assert warning.exc_info[1] is failure
+    (report,) = [record for record in caplog.records if vars(record).get("build_id") == build.id]
+    assert report.levelno == level
+    assert report.exc_info
+    assert report.exc_info[1] is failure
