@@ -62,11 +62,12 @@ async def test_sync_refuses_undeclared_official_tags(
             text("""
                 INSERT INTO tag_definitions (stable_key, display_name, normalized_name, authority, semantic_kind,
                                              value_type, moderation_status, render_template)
-                VALUES ('glass', 'Glass', 'glass', 'official', 'pattern', 'none', 'approved', '{name}')
+                VALUES ('unknown_pattern', 'Unknown Pattern', 'unknown pattern',
+                        'official', 'pattern', 'none', 'approved', '{name}')
             """)
         )
     async with migrated_session_factory() as session:
         with pytest.raises(DataIntegrityError) as caught:
             await sync_official_tags(session, OFFICIAL_TAGS)
 
-    assert caught.value.context["keys"] == ["glass"]
+    assert caught.value.context["keys"] == ["unknown_pattern"]
