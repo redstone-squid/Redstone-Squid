@@ -540,7 +540,7 @@ class PostgresRecordQueries:
 
     async def _scope(self, filters: RecordListFilters) -> frozenset[int] | None:
         """Resolve a release, edition-specific alias, or all-time scope."""
-        key = filters.version or filters.version_scope
+        key = filters.version if filters.version is not None else filters.version_scope
         if key == RecordVersionShortcut.ALL_TIME:
             return None
         if RELEASE_KEY.fullmatch(key):
