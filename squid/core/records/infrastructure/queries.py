@@ -4,7 +4,7 @@ from collections import defaultdict
 from collections.abc import Callable, Collection, Sequence
 from dataclasses import replace
 from datetime import datetime
-from typing import Any, cast, get_args
+from typing import Any, ClassVar, cast, get_args
 
 from sqlalchemy import (
     ColumnElement,
@@ -96,9 +96,20 @@ from squid.core.tags.official import OFFICIAL_TAGS
 from squid.core.versions.domain import Edition
 from squid.core.versions.models import Version
 
+# Current rows are only inserted and deleted, so their count and largest ID change whenever the
+# releases they cover can. The database's OID keeps separately created databases apart.
+_CURRENT_ROWS_FINGERPRINT = text("""
+    SELECT (SELECT oid FROM pg_database WHERE datname = current_database()), count(*), max(id)
+    FROM record_timeline_current
+""")
+
 
 class PostgresRecordQueries:
     """Public reads of published standings: listings, series, filter choices and holder changes."""
+
+    # Every records listing asks which releases have standings, and answering means scanning
+    # every current row, so each process keeps the last answer until the rows change.
+    _covered_releases: ClassVar[tuple[tuple[Any, ...], frozenset[int]] | None] = None
 
     def __init__(self, session: Callable[[], AsyncSession]) -> None:
         self._session = session
@@ -113,10 +124,38 @@ class PostgresRecordQueries:
                 .order_by((RecordVersionAlias.name == "up_to_date").desc(), RecordVersionAlias.name)
             )
         ).all()
-        releases = (
+        covered = await self._covered_release_ids()
+        releases = await session.scalars(
+            select(Version)
+            .where(Version.id.in_(covered))
+            .order_by(Version.major_version.desc(), Version.minor_version.desc(), Version.patch_number.desc())
+        )
+        by_edition: dict[str, list[RecordRelease]] = defaultdict(list)
+        for release in releases:
+            by_edition[release.edition].append(RecordRelease(release.id, *release.number))
+        return tuple(
+            RecordEditionReleases(
+                edition,
+                tuple(
+                    RecordReleaseAlias(name, RecordRelease(release.id, *release.number))
+                    for name, release in aliases
+                    if release.edition == edition
+                ),
+                tuple(by_edition[edition]),
+            )
+            for edition in get_args(Edition)
+        )
+
+    async def _covered_release_ids(self) -> frozenset[int]:
+        """The IDs of releases with current standings in their edition."""
+        session = self._session()
+        fingerprint = tuple((await session.execute(_CURRENT_ROWS_FINGERPRINT)).one())
+        cached = PostgresRecordQueries._covered_releases
+        if cached is not None and cached[0] == fingerprint:
+            return cached[1]
+        covered = frozenset(
             await session.scalars(
-                select(Version)
-                .where(
+                select(Version.id).where(
                     select(TimelineCurrent.id)
                     .join(TimelineTitle, TimelineTitle.id == TimelineCurrent.title_id)
                     .where(
@@ -126,21 +165,10 @@ class PostgresRecordQueries:
                     .correlate(Version)
                     .exists()
                 )
-                .order_by(Version.major_version.desc(), Version.minor_version.desc(), Version.patch_number.desc())
             )
-        ).all()
-        return tuple(
-            RecordEditionReleases(
-                edition,
-                tuple(
-                    RecordReleaseAlias(name, RecordRelease(release.id, *release.number))
-                    for name, release in aliases
-                    if release.edition == edition
-                ),
-                tuple(RecordRelease(release.id, *release.number) for release in releases if release.edition == edition),
-            )
-            for edition in get_args(Edition)
         )
+        PostgresRecordQueries._covered_releases = fingerprint, covered
+        return covered
 
     async def get_title_standing(
         self, title_id: int, version: str, *, at: datetime | None = None, as_published_at: datetime | None = None
