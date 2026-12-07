@@ -45,3 +45,18 @@ async def test_non_mention_unknown_commands_are_ignored() -> None:
     await BuildCommands.mention_fallback_search(cast(Any, cog), cast(Any, context), commands.CommandNotFound())
 
     cog.ui.request.assert_not_awaited()
+
+
+async def test_unknown_subcommand_of_a_mentioned_group_is_ignored() -> None:
+    context = SimpleNamespace(
+        command=Command(qualified_name="build"),
+        message=SimpleNamespace(content="<@42> build unknown"),
+        bot=SimpleNamespace(user=SimpleNamespace(id=42)),
+        invoked_parents=["build"],
+        invoked_subcommand=None,
+    )
+    cog = SimpleNamespace(ui=SimpleNamespace(request=AsyncMock()))
+
+    await BuildCommands.mention_fallback_search(cast(Any, cog), cast(Any, context), commands.CommandNotFound())
+
+    cog.ui.request.assert_not_awaited()

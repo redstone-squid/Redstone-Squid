@@ -1,7 +1,6 @@
 """Discord commands for build search, browsing, editing, and submission."""
 
 import asyncio
-import logging
 from enum import StrEnum
 from typing import TYPE_CHECKING, Literal, Self, override
 
@@ -40,8 +39,6 @@ from squid_i18n import md_tr, tr
 
 if TYPE_CHECKING:
     import squid.bot.app
-
-logger = logging.getLogger(__name__)
 
 
 class SearchModeChoice(StrEnum):
@@ -236,18 +233,14 @@ class BuildCommands[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
     @sd.Cog.listener("on_command_error")
     async def mention_fallback_search(self, ctx: Context[BotT], exception: commands.CommandError, /) -> None:  # type: ignore[override]
         """Search when the bot is mentioned without a command."""
-        if not isinstance(exception, commands.CommandNotFound):
+        if not isinstance(exception, commands.CommandNotFound) or ctx.command is not None:
             return
-        assert ctx.command is None, "This listener should only handle non-commands."
         content = ctx.message.content
         for mention in when_mentioned(ctx.bot, ctx.message):
             if content.startswith(mention):
                 trimmed_content = content[len(mention) :].strip()
                 break
         else:
-            return
-        if ctx.invoked_parents or ctx.invoked_subcommand:  # pragma: no cover
-            logger.warning("A CommandNotFound is being raised despite a subcommand being invoked.")
             return
         assert trimmed_content != "", "Trimmed content should not be empty."
         request = await self.ui.request(ctx)
