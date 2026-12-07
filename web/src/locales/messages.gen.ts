@@ -2892,7 +2892,7 @@ export function recordsFilterPatternCount(
 }
 
 /** Match */
-export function recordsFilterPatternMatch(locale: Locale = getLocale()): string {
+export function recordsFilterMatch(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
       return "Match";
@@ -3002,15 +3002,34 @@ export function recordsFilterCreator(locale: Locale = getLocale()): string {
   }
 }
 
-/** Records whose current holder credits this creator. */
+/** Records whose current holder credits the chosen creators. */
 export function recordsFilterCreatorHint(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
-      return "Records whose current holder credits this creator.";
+      return "Records whose current holder credits the chosen creators.";
     case "zh-CN":
-      return "当前持有作品署名了此作者的纪录。";
+      return "当前持有作品署名了所选作者的纪录。";
     case "en-XA":
-      return "[" + "Ŕéçöŕđš ŵĥöšé çûŕŕéñţ ĥöļđéŕ çŕéđîţš ţĥîš çŕéåţöŕ." + "····················]";
+      return (
+        "[" +
+        "Ŕéçöŕđš ŵĥöšé çûŕŕéñţ ĥöļđéŕ çŕéđîţš ţĥé çĥöšéñ çŕéåţöŕš." +
+        "·······················]"
+      );
+  }
+}
+
+/** { NUMBER($count) } creators */
+export function recordsFilterCreatorCount(
+  args: { count: number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return formatNumber(locale, args.count) + " creators";
+    case "zh-CN":
+      return formatNumber(locale, args.count) + " 位作者";
+    case "en-XA":
+      return "[" + formatNumber(locale, args.count) + " çŕéåţöŕš" + "····]";
   }
 }
 

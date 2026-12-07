@@ -194,6 +194,23 @@ describe("ChoiceGroup", () => {
     expect(submit).not.toHaveBeenCalled();
   });
 
+  it("ticks the first match on Enter and clears the search for the next", async () => {
+    const user = userEvent.setup();
+    render(ChoiceGroup, {
+      type: "checkbox",
+      label: "Creator",
+      name: "creator",
+      options: many.map((name) => ({ value: name, label: name })),
+      search,
+    });
+    const box = screen.getByRole("searchbox", { name: "Search creators" });
+    await user.type(box, "ra{Enter}");
+    expect(screen.getByRole("checkbox", { name: "Frank" })).toBeChecked();
+    expect(box).toHaveValue("");
+    await user.type(box, "ra{Enter}");
+    expect(screen.getByRole("checkbox", { name: "Grace" })).toBeChecked();
+  });
+
   it("lists grouped options under their heading", () => {
     render(ChoiceGroup, {
       type: "checkbox",

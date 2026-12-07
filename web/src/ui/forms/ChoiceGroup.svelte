@@ -13,8 +13,8 @@
    *
    * With `search`, a `list` of more than eight options gains a box once hydrated that narrows
    * the options shown by label, and the options scroll. Chosen options stay shown, and hidden
-   * ones keep their state and still submit. Enter in the box picks the first radio shown rather
-   * than submitting the form. Prefer this to `Combobox` in a panel that is itself a popup, such
+   * ones keep their state and still submit. Enter in the box picks the first match and clears
+   * the box, rather than submitting the form. Prefer this to `Combobox` in a panel that is itself a popup, such
    * as a filter's.
    *
    * Consecutive options with the same `group` are listed under that group's heading.
@@ -86,12 +86,14 @@
   function pickFirst(event: KeyboardEvent): void {
     if (event.key !== "Enter") return;
     event.preventDefault();
-    if (type !== "radio" || query.trim() === "") return;
+    if (query.trim() === "") return;
     const index = options.findIndex(
       (option) => option.disabled !== true && shown(option) && !isChecked(option.value),
     );
-    // A click checks the radio and fires its change event, as picking it by hand would.
-    if (index !== -1) document.getElementById(`${groupId}-${index}`)?.click();
+    if (index === -1) return;
+    // A click checks the option and fires its change event, as picking it by hand would.
+    document.getElementById(`${groupId}-${index}`)?.click();
+    query = "";
   }
 
   function toggle(option: string, checked: boolean): void {

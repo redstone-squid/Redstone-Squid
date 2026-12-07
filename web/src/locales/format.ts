@@ -42,6 +42,15 @@ export function formatList(items: string[], locale: Locale = getLocale()): strin
   return cached(listFormats, locale, () => new Intl.ListFormat(locale)).format(items);
 }
 
+/** Join items any one of which will do, the way the locale writes it: "A, B or C", "A、B或C". */
+export function formatAlternatives(items: string[], locale: Locale = getLocale()): string {
+  return cached(
+    listFormats,
+    `${locale}|or`,
+    () => new Intl.ListFormat(locale, { type: "disjunction" }),
+  ).format(items);
+}
+
 /** The pieces of `formatList`, so each item can render as its own element, such as a link. */
 export function formatListParts(
   items: string[],

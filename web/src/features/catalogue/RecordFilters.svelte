@@ -6,7 +6,7 @@
   import { BrowserApi } from "@/api-client/mutation";
   import { recordsChoices } from "@/generated/sdk.gen";
   import type { RecordFilterOption } from "@/generated/types.gen";
-  import { formatList } from "@/locales/format";
+  import { formatAlternatives, formatList } from "@/locales/format";
   import * as m from "@/locales/messages.gen";
   import { doorOrientationLabel, restrictionTypeLabel } from "@/locales/vocabulary.gen";
   import Link from "@/ui/content/Link.svelte";
@@ -48,6 +48,7 @@
     openingError?: string;
   };
   let props: Props = $props();
+  type NameOptions = { match?: "any" | "all"; name?: (value: string) => string };
 
   // The bar keeps its own address, since swapping the results doesn't reload it. It asks for
   // the choices of what the page listed, so a rejected opening or a series' fallback criterion
@@ -100,10 +101,18 @@
       ]),
     ),
   );
-  const named = (slugs: string[], many: (count: number) => string) =>
-    slugs.length > 2
-      ? many(slugs.length)
-      : formatList(slugs.map((slug) => names.get(slug) ?? slug));
+  const creatorNames = $derived(new Map(choices.creators.map(({ value, name }) => [value, name])));
+  const unknownCreator = $derived(
+    pending ? m.recordsFilterPending() : m.recordsFilterUnknownCreator(),
+  );
+  const named = (
+    values: string[],
+    many: (count: number) => string,
+    { match = "all", name = (value) => names.get(value) ?? value }: NameOptions = {},
+  ) =>
+    values.length > 2
+      ? many(values.length)
+      : (match === "any" ? formatAlternatives : formatList)(values.map(name));
   // A chosen value missing from the list still gets a box, so applying the panel keeps it.
   const options = (
     list: RecordFilterOption[],
@@ -137,19 +146,18 @@
       filters.restrictions,
     ),
   );
-  // The chosen creator comes first, rather than somewhere in hundreds of names.
+  // Chosen creators come first, rather than somewhere in hundreds of names.
   const creatorOptions = $derived(
     options(
-      partition(choices.creators, ({ value }) => Number(value) === filters.creator).flat(),
-      filters.creator === null ? [] : [String(filters.creator)],
-      pending ? m.recordsFilterPending() : m.recordsFilterUnknownCreator(),
+      partition(choices.creators, ({ value }) => filters.creators.includes(value)).flat(),
+      filters.creators,
+      unknownCreator,
     ),
   );
   const status = $derived(loaded.isError ? m.recordsFilterFailed() : m.recordsFilterLoading());
   const search = (label: string) => ({ label, empty: m.recordsFilterNoChoices() });
 
   const door = $derived(filters.kind === "door");
-  const creator = $derived(choices.creators.find(({ value }) => Number(value) === filters.creator));
   const doorTypes = $derived(
     pending
       ? DOOR_TYPES
@@ -167,7 +175,7 @@
       choices.restrictions.length > 0 ||
       filters.unrestricted ||
       filters.restrictions.length > 0,
-    creator: pending || choices.creators.length > 1 || filters.creator !== null,
+    creator: pending || choices.creators.length > 1 || filters.creators.length > 0,
     tags: pending || choices.tags.length > 0 || filters.tags.length > 0,
   });
   const any = { value: "", label: m.recordsFilterAny() };
@@ -206,17 +214,21 @@
   />
 {/snippet}
 
-{#snippet patternFields()}
+{#snippet match(name: string, value: "any" | "all")}
   <SegmentedControl
     mode="radio"
-    label={m.recordsFilterPatternMatch()}
-    name="pattern_match"
-    value={filters.patternMatch === "all" ? "all" : ""}
+    label={m.recordsFilterMatch()}
+    {name}
+    value={value === "all" ? "all" : ""}
     items={[
       { value: "", label: m.recordsFilterMatchAny() },
       { value: "all", label: m.recordsFilterMatchAll() },
     ]}
   />
+{/snippet}
+
+{#snippet patternFields()}
+  {@render match("pattern_match", filters.patternMatch)}
   <ChoiceGroup
     type="checkbox"
     name="pattern"
@@ -253,13 +265,15 @@
 {/snippet}
 
 {#snippet creatorFields()}
+  {@render match("creator_match", filters.creatorMatch)}
   <ChoiceGroup
+    type="checkbox"
     name="creator"
     label={m.recordsFilterCreator()}
     labelVisibility="hidden"
     hint={m.recordsFilterCreatorHint()}
-    options={[any, ...creatorOptions]}
-    value={filters.creator === null ? "" : String(filters.creator)}
+    options={creatorOptions}
+    value={filters.creators}
     search={search(m.recordsFilterSearchCreators())}
   />
   {@render pendingNote()}
@@ -314,7 +328,9 @@
       label={m.recordsFilterPattern()}
       value={filters.patterns.length === 0
         ? m.recordsFilterAny()
-        : named(filters.patterns, (count) => m.recordsFilterPatternCount({ count }))}
+        : named(filters.patterns, (count) => m.recordsFilterPatternCount({ count }), {
+            match: filters.patternMatch,
+          })}
       active={filters.patterns.length > 0}
       clearHref={go({ pattern: null, pattern_match: null })}
       labels={{ clear: m.recordsFilterClear({ filter: m.recordsFilterPattern() }) }}
@@ -344,16 +360,17 @@
   {#if shown.creator}
     <FilterButton
       label={m.recordsFilterCreator()}
-      value={filters.creator === null
+      value={filters.creators.length === 0
         ? m.recordsFilterAny()
-        : pending
-          ? m.recordsFilterPending()
-          : (creator?.name ?? m.recordsFilterUnknownCreator())}
-      active={filters.creator !== null}
-      clearHref={go({ creator: null })}
+        : named(filters.creators, (count) => m.recordsFilterCreatorCount({ count }), {
+            match: filters.creatorMatch,
+            name: (value) => creatorNames.get(value) ?? unknownCreator,
+          })}
+      active={filters.creators.length > 0}
+      clearHref={go({ creator: null, creator_match: null })}
       labels={{ clear: m.recordsFilterClear({ filter: m.recordsFilterCreator() }) }}
     >
-      {@render panel(["creator"], m.recordsFilterCreator(), creatorFields)}
+      {@render panel(["creator", "creator_match"], m.recordsFilterCreator(), creatorFields)}
     </FilterButton>
   {/if}
   {#if shown.tags}

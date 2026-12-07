@@ -135,8 +135,12 @@ export type RecordsState = {
   restrictions: string[];
   /** Other tag slugs, such as showcase labels, every one of which a record must have. */
   tags: string[];
-  /** The creator name ID credited on the current holder; null for anyone. */
-  creator: number | null;
+  /**
+   * Creator name IDs credited on the current holder; `creatorMatch` says whether it needs any or
+   * all of them.
+   */
+  creators: string[];
+  creatorMatch: "any" | "all";
 };
 
 /** A query update that removes every filter, keeping the kind, scope, view and sort. */
@@ -149,6 +153,7 @@ export const NO_FILTERS = {
   restriction: null,
   tag: null,
   creator: null,
+  creator_match: null,
 } as const;
 
 /** Whether `state` narrows the listing beyond its kind and scope. */
@@ -160,7 +165,7 @@ export function hasFilters(state: RecordsState): boolean {
     state.unrestricted ||
     state.restrictions.length > 0 ||
     state.tags.length > 0 ||
-    state.creator !== null
+    state.creators.length > 0
   );
 }
 
@@ -179,7 +184,8 @@ const listing = defineDynamicRoute(
     restrictions: oneOf(["none"]),
     restriction: repeated,
     tag: repeated,
-    creator: scalar((value) => (/^[1-9]\d{0,8}$/.test(value ?? "") ? Number(value) : undefined)),
+    creator: repeatedIds,
+    creator_match: oneOf(["all"]),
     page: integer,
   },
   ({ recordScope }, { edition }) =>
@@ -191,6 +197,10 @@ const listing = defineDynamicRoute(
 function repeatedCriteria(params: URLSearchParams, key: string): readonly RecordCriterion[] {
   const values = repeated(params, key);
   return CRITERION_COLUMNS.filter((criterion) => values.includes(criterion));
+}
+
+function repeatedIds(params: URLSearchParams, key: string): readonly string[] {
+  return repeated(params, key).filter((value) => /^[1-9]\d{0,8}$/.test(value));
 }
 
 /** The records listing of one edition. */
@@ -215,7 +225,8 @@ export function readRecordsState(edition: Edition, params: URLSearchParams): Rec
     unrestricted: restrictions.length === 0 && query.restrictions === "none",
     restrictions,
     tags: [...new Set(query.tag)],
-    creator: query.creator ?? null,
+    creators: [...new Set(query.creator)],
+    creatorMatch: query.creator_match ?? "any",
   };
 }
 
@@ -234,6 +245,8 @@ export function recordsFilterQuery(state: RecordsState) {
     any_pattern_slug:
       state.patternMatch === "any" && state.patterns.length > 0 ? state.patterns : undefined,
     unrestricted: state.unrestricted || undefined,
-    creator_name_id: state.creator === null ? undefined : [state.creator],
+    creator_name_id: state.creators.length > 0 ? state.creators.map(Number) : undefined,
+    creator_match:
+      state.creatorMatch === "all" && state.creators.length > 1 ? ("all" as const) : undefined,
   };
 }

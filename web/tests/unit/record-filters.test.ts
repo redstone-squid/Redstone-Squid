@@ -55,6 +55,16 @@ it("asks the API for any chosen pattern unless the visitor wants all of them", (
   });
 });
 
+it("asks for records by any chosen creator unless the visitor wants all of them", () => {
+  expect(query("creator=1&creator=2")).toMatchObject({
+    creator_name_id: [1, 2],
+    creator_match: undefined,
+  });
+  expect(query("creator=1&creator=2&creator_match=all").creator_match).toBe("all");
+  // With one creator, any and all are the same question.
+  expect(query("creator=1&creator_match=all").creator_match).toBeUndefined();
+});
+
 it("lets chosen restrictions override unrestricted and ignores a malformed creator", () => {
   expect(query("restrictions=none")).toMatchObject({ unrestricted: true });
   expect(query("restrictions=none&restriction=flush&creator=2x")).toMatchObject({
@@ -103,6 +113,13 @@ it.each([
       `${m.recordsTags()} ${m.recordsFilterTagCount({ count: 3 })}`,
       `${m.recordsFilterCreator()} ${m.recordsFilterUnknownCreator()}`,
       `${m.recordsFilterPattern()} ${m.recordsFilterPatternCount({ count: 3 })}`,
+    ],
+  ],
+  [
+    "creator=1&creator=2&pattern=regular&pattern=funnel&pattern_match=all",
+    () => [
+      `${m.recordsFilterCreator()} Alice or Bob`,
+      `${m.recordsFilterPattern()} Regular and Funnel`,
     ],
   ],
 ])("names the chosen values on each pill for %s", async (search, pills) => {
