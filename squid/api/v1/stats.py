@@ -39,4 +39,4 @@ class CatalogueStatsDetail(BaseModel):
 )
 async def catalogue_stats(statistics: CatalogueStatistics, caller: CurrentCaller) -> CatalogueStatsDetail:
     """Count approved builds, current records, and credited creators."""
-    return CatalogueStatsDetail.from_domain(await statistics.stats(context=caller.context()))
+    return CatalogueStatsDetail.from_domain(await statistics.stats())

@@ -9,7 +9,7 @@ The queue is bounded, so a burst of failures can discard older reports.
 import contextlib
 import logging
 from collections import deque
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, override
 from uuid import uuid4
@@ -139,11 +139,12 @@ class ErrorReportLogHandler(logging.Handler):
         with contextlib.suppress(RuntimeError):
             loop.call_soon_threadsafe(wake.set)
 
-    async def run(self, service: ErrorReportService) -> None:
+    async def run(self, reports: Callable[[ActingContext], ErrorReportService]) -> None:
         """Store queued failures until cancelled, then detach the handler.
 
         Run this through the process supervisor. Cancellation does not flush the
-        remaining queue; those reports may be lost during shutdown.
+        remaining queue; those reports may be lost during shutdown. Each report is
+        stored by the service `reports` opens for the context that logged it.
         """
         import asyncio
 
@@ -151,27 +152,26 @@ class ErrorReportLogHandler(logging.Handler):
         self._wake = asyncio.Event()
         try:
             # Drain failures logged before startup without waiting for another log record.
-            await self._store_queued(service)
+            await self._store_queued(reports)
             while True:
                 await self._wake.wait()
                 self._wake.clear()
-                await self._store_queued(service)
+                await self._store_queued(reports)
         finally:
             self._loop = None
             self._wake = None
             self.detach()
 
-    async def _store_queued(self, service: ErrorReportService) -> None:
+    async def _store_queued(self, reports: Callable[[ActingContext], ErrorReportService]) -> None:
         while self._pending:
             pending = self._pending.popleft()
             try:
-                await service.record(
+                await reports(pending.acting).record(
                     pending.error,
                     correlation_id=pending.correlation,
                     reference=correlation_reference(pending.correlation),
                     surface=LOG_SURFACE,
                     origin=pending.origin,
-                    context=pending.acting,
                     details=pending.context,
                     log_tail=pending.log_tail,
                     work_lost=pending.work_lost,

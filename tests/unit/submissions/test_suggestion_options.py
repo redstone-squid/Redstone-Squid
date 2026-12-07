@@ -9,7 +9,7 @@ from typing import Any, cast
 
 import pytest
 
-from squid.core.actors import ActingContext, AnonymousActor
+from squid.core.cache import TtlCache
 from squid.core.submissions.infrastructure.options import ApprovedSubmissionOptionCatalog
 from squid.core.submissions.infrastructure.suggestion_options import SuggestionFormOptionCatalog
 from squid.core.suggestions.application import SuggestionService
@@ -18,6 +18,7 @@ from squid.core.suggestions.infrastructure.repository import TagEntry
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
 from squid.core.tags.models import TagDefinition
 from squid.core.versions.domain import MinecraftVersion, VersionEntry
+from tests.support.database import TEST_WORKER
 
 TAGS = (
     ("seamless", "Seamless", TagSemanticKind.PATTERN, TagValueType.NONE),
@@ -48,15 +49,15 @@ def _definition(index: int, key: str, name: str, kind: TagSemanticKind, value_ty
 
 
 class FakeTags:
-    async def public_definitions(self, *, context: ActingContext) -> tuple[TagDefinition, ...]:
+    async def public_definitions(self) -> tuple[TagDefinition, ...]:
         return tuple(_definition(index, *tag) for index, tag in enumerate(TAGS, start=1))
 
-    async def pending(self, *, context: ActingContext) -> tuple[TagDefinition, ...]:
+    async def pending(self) -> tuple[TagDefinition, ...]:
         return ()
 
 
 class FakeVersions:
-    async def list_all(self, *, context: ActingContext) -> tuple[VersionEntry, ...]:
+    async def list_all(self) -> tuple[VersionEntry, ...]:
         return tuple(VersionEntry(index, version) for index, version in enumerate(VERSIONS))
 
 
@@ -97,27 +98,28 @@ def catalogues() -> tuple[ApprovedSubmissionOptionCatalog, SuggestionFormOptionC
     repository = FakeSuggestionRepository()
     registry = build_registry(
         repository=cast(Any, repository),
+        cache=TtlCache(),
         search=cast(Any, None),
         versions=versions,
         tags=tags,
     )
-    return ApprovedSubmissionOptionCatalog(tags, versions), SuggestionFormOptionCatalog(SuggestionService(registry))
+    return ApprovedSubmissionOptionCatalog(tags, versions), SuggestionFormOptionCatalog(
+        SuggestionService(registry, actor=TEST_WORKER.effective), TtlCache()
+    )
 
 
 @pytest.mark.parametrize("source", ["approved_patterns", "approved_restrictions", "approved_showcase_tags"])
 async def test_tag_options_match_the_catalogue_they_replace(source: str) -> None:
     existing, replacement = catalogues()
-    before = await existing.options(source, "door", locale="en", context=ActingContext.direct(AnonymousActor()))
-    after = await replacement.options(source, "door", locale="en", context=ActingContext.direct(AnonymousActor()))
+    before = await existing.options(source, "door", locale="en")
+    after = await replacement.options(source, "door", locale="en")
     assert after.options == before.options
     assert after.revision == before.revision
 
 
 async def test_showcase_options_carry_the_value_each_tag_takes() -> None:
     _, catalogue = catalogues()
-    options = await catalogue.options(
-        "approved_showcase_tags", "door", locale="en", context=ActingContext.direct(AnonymousActor())
-    )
+    options = await catalogue.options("approved_showcase_tags", "door", locale="en")
     assert [(option.value, option.value_type) for option in options.options] == [
         ("showcase_fast", None),
         ("showcase_speed", "numeric"),
@@ -126,12 +128,8 @@ async def test_showcase_options_carry_the_value_each_tag_takes() -> None:
 
 async def test_version_options_match_the_catalogue_they_replace() -> None:
     existing, replacement = catalogues()
-    before = await existing.options(
-        "approved_source_versions", "door", locale="en", context=ActingContext.direct(AnonymousActor())
-    )
-    after = await replacement.options(
-        "approved_source_versions", "door", locale="en", context=ActingContext.direct(AnonymousActor())
-    )
+    before = await existing.options("approved_source_versions", "door", locale="en")
+    after = await replacement.options("approved_source_versions", "door", locale="en")
     assert after.options == before.options
     assert after.revision == before.revision
 
@@ -139,11 +137,11 @@ async def test_version_options_match_the_catalogue_they_replace() -> None:
 async def test_an_unregistered_source_is_still_rejected_as_a_value_error() -> None:
     _, replacement = catalogues()
     with pytest.raises(ValueError, match="unknown submission option source"):
-        await replacement.options("untrusted", "door", locale="en", context=ActingContext.direct(AnonymousActor()))
+        await replacement.options("untrusted", "door", locale="en")
 
 
 async def test_a_queried_source_is_not_readable_as_form_options() -> None:
     """A form needs the whole set; `builds` has no whole set to give."""
     _, replacement = catalogues()
     with pytest.raises(ValueError, match="unknown submission option source"):
-        await replacement.options("builds", "door", locale="en", context=ActingContext.direct(AnonymousActor()))
+        await replacement.options("builds", "door", locale="en")

@@ -3,7 +3,6 @@
 from collections.abc import Sequence
 from typing import Protocol, override
 
-from squid.core.actors import ActingContext, application_operation
 from squid.core.builds.form import ChoiceOption
 from squid.core.option_revision import content_revision
 from squid.core.submissions.application import FormOptionCatalog, FormOptionSet
@@ -21,13 +20,13 @@ _SOURCES = {
 class ApprovedTagDefinitions(Protocol):
     """Read the tag definitions approved for public clients."""
 
-    async def public_definitions(self, *, context: ActingContext) -> Sequence[TagDefinition]: ...
+    async def public_definitions(self) -> Sequence[TagDefinition]: ...
 
 
 class CanonicalMinecraftVersions(Protocol):
     """Read canonical versions recognized by build persistence."""
 
-    async def list_all(self, *, context: ActingContext) -> Sequence[VersionEntry]: ...
+    async def list_all(self) -> Sequence[VersionEntry]: ...
 
 
 class ApprovedSubmissionOptionCatalog(FormOptionCatalog):
@@ -38,15 +37,7 @@ class ApprovedSubmissionOptionCatalog(FormOptionCatalog):
         self._versions = versions
 
     @override
-    @application_operation
-    async def options(
-        self,
-        source: str,
-        category: str,
-        *,
-        locale: str | None,
-        context: ActingContext,
-    ) -> FormOptionSet:
+    async def options(self, source: str, category: str, *, locale: str | None) -> FormOptionSet:
         """Return approved options and a revision derived from their values and labels.
 
         This adapter does not filter by category or localize labels. Versions are
@@ -58,7 +49,7 @@ class ApprovedSubmissionOptionCatalog(FormOptionCatalog):
             choices = tuple(
                 ChoiceOption(value, value)
                 for value in sorted(
-                    {str(version) for version in await self._versions.list_all(context=ActingContext.current())},
+                    {str(version) for version in await self._versions.list_all()},
                     key=_version_sort_key,
                 )
             )
@@ -70,7 +61,7 @@ class ApprovedSubmissionOptionCatalog(FormOptionCatalog):
             raise ValueError(msg) from error
         definitions = tuple(
             definition
-            for definition in await self._tags.public_definitions(context=ActingContext.current())
+            for definition in await self._tags.public_definitions()
             if definition.semantic_kind is semantic_kind
         )
         choices = tuple(

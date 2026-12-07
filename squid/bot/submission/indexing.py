@@ -10,7 +10,7 @@ from squid.bot.routes import AppRequest, AppRoutes
 from squid.bot.ui import render_payload, text_node, tr
 from squid.bot.utils.sticky_message import StickyMessage
 from squid.core.accounts.domain import IdentityProvider
-from squid.core.actors import ActingContext, UserActor
+from squid.core.actors import UserActor
 
 router = AppRoutes()
 indexing = router.group("/build-indexing")
@@ -23,21 +23,23 @@ _DESCRIPTION = tr(
 
 @indexing.route("/enable")
 async def enable_indexing(request: AppRequest) -> None:
-    context = ActingContext.for_actor(UserActor(discord_user_id=request.user.id))
-    await request.client.services.accounts.set_discord_build_indexing(context=context, enabled=True)
+    await request.client.application_for(
+        UserActor(discord_user_id=request.user.id)
+    ).accounts.set_discord_build_indexing(enabled=True)
     await request.respond(text_node(tr(t"discord-indexing-on = Automatic indexing is on.")), audience="personal")
 
 
 @indexing.route("/disable")
 async def disable_indexing(request: AppRequest) -> None:
-    context = ActingContext.for_actor(UserActor(discord_user_id=request.user.id))
-    await request.client.services.accounts.set_discord_build_indexing(context=context, enabled=False)
+    await request.client.application_for(
+        UserActor(discord_user_id=request.user.id)
+    ).accounts.set_discord_build_indexing(enabled=False)
     await request.respond(text_node(tr(t"discord-indexing-off = Automatic indexing is off.")), audience="personal")
 
 
 @indexing.route("/settings")
 async def open_indexing_settings(request: AppRequest) -> None:
-    account = await request.client.services.accounts.get_account_by_identity(
+    account = await request.client.current_application().accounts.get_account_by_identity(
         IdentityProvider.DISCORD, str(request.user.id)
     )
     enabled = account is not None and account.discord_build_indexing_enabled

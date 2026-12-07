@@ -5,7 +5,7 @@ from typing import cast, override
 from whenever import Instant
 
 from squid.config import WorkerConfig
-from squid.core.actors import ActingContext
+from squid.core.actors import ActingContext, current_acting_context
 from squid.core.builds.application import BuildService
 from squid.core.builds.history import HistoryOperation
 from squid.core.builds.models import Build
@@ -18,6 +18,7 @@ from squid.worker.events import (
     ApplyBuildVoteOutcomeHandler,
     MaterializeNotificationHandler,
 )
+from tests.support.database import TEST_WORKER
 from tests.support.voting import build_snapshot
 from tests.unit.worker.fakes import SupervisorRecorder, make_worker, worker_application
 
@@ -28,7 +29,7 @@ class VoteRecorder(VoteService):
         self.requested_ids: list[int] = []
 
     @override
-    async def get_session(self, vote_session_id: int, *, context: ActingContext) -> VoteSessionSnapshot:
+    async def get_session(self, vote_session_id: int) -> VoteSessionSnapshot:
         self.requested_ids.append(vote_session_id)
         return self.snapshot
 
@@ -48,7 +49,6 @@ class BuildRecorder(BuildService):
         operation: HistoryOperation = "moderation",
         correlation_kind: str | None = None,
         correlation_id: str | None = None,
-        context: ActingContext,
     ) -> Build:
         self.confirmed.append(build_id)
         return cast(Build, object())
@@ -63,7 +63,6 @@ class BuildRecorder(BuildService):
         operation: HistoryOperation = "moderation",
         correlation_kind: str | None = None,
         correlation_id: str | None = None,
-        context: ActingContext,
     ) -> Build:
         self.denied.append(build_id)
         return cast(Build, object())
@@ -77,21 +76,21 @@ class EventRecorder(DomainEventService):
         self.rejected: list[tuple[DomainEventDelivery, Exception]] = []
 
     @override
-    async def claim(self, consumer: str, limit: int = 20, *, context: ActingContext) -> tuple[DomainEventDelivery, ...]:
+    async def claim(self, consumer: str, limit: int = 20) -> tuple[DomainEventDelivery, ...]:
         return self.deliveries
 
     @override
-    async def complete(self, delivery: DomainEventDelivery, *, context: ActingContext) -> bool:
+    async def complete(self, delivery: DomainEventDelivery) -> bool:
         self.completed.append(delivery)
         return True
 
     @override
-    async def fail(self, delivery: DomainEventDelivery, error: Exception, *, context: ActingContext) -> bool:
+    async def fail(self, delivery: DomainEventDelivery, error: Exception) -> bool:
         self.failed.append((delivery, error))
         return False
 
     @override
-    async def reject(self, delivery: DomainEventDelivery, error: Exception, *, context: ActingContext) -> bool:
+    async def reject(self, delivery: DomainEventDelivery, error: Exception) -> bool:
         self.rejected.append((delivery, error))
         return True
 
@@ -100,7 +99,7 @@ class FailingHandler:
     def __init__(self, error: Exception) -> None:
         self.error = error
 
-    async def handle(self, event: DomainEvent) -> None:
+    async def handle(self, event: DomainEvent, context: ActingContext) -> None:
         raise self.error
 
 
@@ -109,7 +108,7 @@ class NotificationRecorder(NotificationService):
         self.materialized: list[DomainEvent] = []
 
     @override
-    async def materialize(self, event: DomainEvent, *, context: ActingContext) -> None:
+    async def materialize(self, event: DomainEvent) -> None:
         self.materialized.append(event)
 
 
@@ -141,8 +140,7 @@ async def test_apply_build_vote_outcome_names_no_chat_client() -> None:
     builds = BuildRecorder()
     handler = ApplyBuildVoteOutcomeHandler(votes, builds)
 
-    with ActingContext.worker("events.core.vote_session.closed").scope():
-        await handler.handle(_event())
+    await handler.handle(_event())
 
     assert builds.confirmed == [42]
     assert builds.denied == []
@@ -151,9 +149,9 @@ async def test_apply_build_vote_outcome_names_no_chat_client() -> None:
 async def test_core_runner_acknowledges_unhandled_events() -> None:
     delivery = DomainEventDelivery(event=_event(), consumer="core", attempts=0, claimed_at=Instant.now())
     events = EventRecorder(delivery)
-    runner = DomainEventRunner(events, "core", {})
+    runner = DomainEventRunner(lambda _context: events, "core", {})
 
-    await runner.process_batch(context=ActingContext.worker("test-worker"))
+    await runner.process_batch(ActingContext.worker("test-worker"))
 
     assert events.completed == [delivery]
     assert events.failed == []
@@ -163,9 +161,9 @@ async def test_core_runner_retries_handler_failure() -> None:
     delivery = DomainEventDelivery(event=_event(), consumer="core", attempts=0, claimed_at=Instant.now())
     events = EventRecorder(delivery)
     handler = FailingHandler(RuntimeError("boom"))
-    runner = DomainEventRunner(events, "core", {"vote_session.closed": (handler.handle,)})
+    runner = DomainEventRunner(lambda _context: events, "core", {"vote_session.closed": (handler.handle,)})
 
-    await runner.process_batch(context=ActingContext.worker("test-worker"))
+    await runner.process_batch(ActingContext.worker("test-worker"))
 
     assert len(events.failed) == 1
     assert events.failed[0][0] == delivery
@@ -178,9 +176,9 @@ async def test_core_runner_rejects_unsupported_event_versions_without_retry() ->
     events = EventRecorder(delivery)
     error = UnsupportedEventVersionError("future")
     handler = FailingHandler(error)
-    runner = DomainEventRunner(events, "core", {"vote_session.closed": (handler.handle,)})
+    runner = DomainEventRunner(lambda _context: events, "core", {"vote_session.closed": (handler.handle,)})
 
-    await runner.process_batch(context=ActingContext.worker("test-worker"))
+    await runner.process_batch(ActingContext.worker("test-worker"))
 
     assert events.rejected == [(delivery, error)]
     assert events.failed == []
@@ -206,7 +204,7 @@ async def test_notification_handler_accepts_current_account_keyed_build_event_ve
         )
     )
 
-    with ActingContext.worker("notifications").scope():
+    with current_acting_context.set(ActingContext.worker("notifications")):
         for event in events:
             await handler.handle(event)
 
@@ -234,7 +232,7 @@ async def test_periodic_poll_materializes_an_event_without_a_listen_wake_hint() 
 
     worker.start()
     periodic_poll = supervisor.job("core-domain-events")
-    await periodic_poll.operation()
+    await periodic_poll.operation(TEST_WORKER)
 
     assert periodic_poll.interval == 7
     assert notifications.materialized == [event]

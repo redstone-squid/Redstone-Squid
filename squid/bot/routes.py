@@ -66,7 +66,7 @@ async def deliver(request: AppRequest, match: RouteMatch[AppRequest], proceed: P
         actor = UserActor(discord_user_id=request.user.id, guild_id=request.guild.id if request.guild else None)
         context = ActingContext.direct(actor)
     with (
-        context.scope(),
+        current_acting_context.set(context),
         localization_scope(request.localization),
         trace_span("ui.route", attributes),
         correlation_scope(),

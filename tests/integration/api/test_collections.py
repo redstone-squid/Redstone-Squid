@@ -1,10 +1,9 @@
 from dataclasses import replace
 from functools import partial
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
 
+import anyio
 import httpx
-import pytest
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from squid.api import security
@@ -12,7 +11,7 @@ from squid.api.security import UNBOUNDED, Caller
 from squid.api.v1.collections import router
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.models import Account, AccountProfile
-from squid.core.actors import ActingContext, AnonymousActor
+from squid.core.actors import AnonymousActor
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import Door
 from squid.core.collections.service import CollectionService
@@ -21,12 +20,13 @@ from squid.core.records.domain import BuildKind
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
 from squid.core.tags.models import TagDefinition
 from tests.support.build_edits import build_edit_session
+from tests.support.database import TEST_WORKER
 from tests.support.litestar import asgi_transport, route_app
 from tests.unit.api.fakes import build_application
 
 
 async def test_mixed_collection_through_rest(
-    migrated_session_factory: async_sessionmaker[AsyncSession], monkeypatch: pytest.MonkeyPatch
+    migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     sessions = migrated_session_factory
     async with build_edit_session(sessions) as session:
@@ -52,18 +52,24 @@ async def test_mixed_collection_through_rest(
             moderation_status=TagModerationStatus.APPROVED,
         )
         session.add_all([door, tag])
-    factory = partial(SqlAlchemyUnitOfWork, sessions)
-    await RecordComputationService(uow_factory=factory).rebuild(
-        kinds=(BuildKind.DOOR,), context=ActingContext.direct(AnonymousActor())
-    )
+    factory = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
+    await RecordComputationService(
+        uow_factory=factory, actor=AnonymousActor(), compute_limiter=anyio.CapacityLimiter(1)
+    ).rebuild(kinds=(BuildKind.DOOR,))
     async with factory() as uow:
         record = (await uow.record_queries.list_published_records(page_size=1)).items[0]
-    application = replace(build_application(), collections=CollectionService(factory))
-    app = route_app([router], overrides={})
-    app.state.runtime = SimpleNamespace(services=application)
-    who = AsyncMock(return_value=Caller(kind="account", subject="owner", account_id=owner.id, nodes=UNBOUNDED))
-    monkeypatch.setattr(security, "authenticated_caller", who)
-    async with httpx.AsyncClient(transport=asgi_transport(app), base_url="http://test") as client:
+
+    def client_for(caller: Caller) -> httpx.AsyncClient:
+        app = route_app([router], overrides={}, caller=caller)
+        app.state.runtime = SimpleNamespace(
+            open=lambda context: replace(
+                build_application(), collections=CollectionService(factory, actor=context.effective)
+            )
+        )
+        return httpx.AsyncClient(transport=asgi_transport(app), base_url="http://test")
+
+    owner_caller = Caller(kind="account", subject="owner", account_id=owner.id, nodes=UNBOUNDED)
+    async with client_for(owner_caller) as client, client_for(security.ANONYMOUS) as visitor:
         created = await client.post("/collections", json={"title": "Examples"})
         assert created.status_code == 201, created.text
         path = f"/collections/{created.json()['id']}"
@@ -87,13 +93,10 @@ async def test_mixed_collection_through_rest(
             f"{path}/entries/{first}/note", json={"note": "changed"}, headers={"If-Match": created.headers["etag"]}
         )
         assert stale.status_code == 412
-        who.return_value = security.ANONYMOUS
-        assert (await client.get(path)).status_code == 404
-        who.return_value = Caller(kind="account", subject="owner", account_id=owner.id, nodes=UNBOUNDED)
+        assert (await visitor.get(path)).status_code == 404
         assert (await client.put(path, json={"title": "Examples", "public": True})).status_code == 200
         async with sessions.begin() as session:
             session.add(AccountProfile(account_id=owner.id, hidden=True))
-        who.return_value = security.ANONYMOUS
-        shared = (await client.get(path)).json()["entries"]
+        shared = (await visitor.get(path)).json()["entries"]
         assert shared[-1]["target"] is None
         assert shared[-1]["title"] is None

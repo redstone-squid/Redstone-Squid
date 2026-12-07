@@ -22,8 +22,6 @@ from typing import TYPE_CHECKING
 import discord
 from discord.ext import commands
 
-from squid.core.actors import ActingContext
-
 if TYPE_CHECKING:
     import squid.bot.app
 
@@ -35,14 +33,12 @@ class GuildStateCog[BotT: squid.bot.app.RedstoneSquid](commands.Cog):
 
     def __init__(self, bot: BotT) -> None:
         self.bot = bot
-        self.settings = bot.services.settings
-        self.starboards = bot.services.starboards
 
     @commands.Cog.listener()
     async def on_ready(self) -> None:
         """Make stored guild presence match the guilds in this gateway session."""
-        joined, left = await self.settings.sync_presence(
-            (guild.id for guild in self.bot.guilds), context=ActingContext.current()
+        joined, left = await self.bot.current_application().settings.sync_presence(
+            guild.id for guild in self.bot.guilds
         )
         if joined or left:
             logger.info(
@@ -53,12 +49,12 @@ class GuildStateCog[BotT: squid.bot.app.RedstoneSquid](commands.Cog):
     @commands.Cog.listener()
     async def on_guild_join(self, guild: discord.Guild) -> None:
         # Settings survive leaving a guild, so a rejoined guild may point at channels deleted since.
-        await self.settings.guild_joined(guild.id, context=ActingContext.current())
+        await self.bot.current_application().settings.guild_joined(guild.id)
         await self.reconcile_channels(guild)
 
     @commands.Cog.listener()
     async def on_guild_remove(self, guild: discord.Guild) -> None:
-        await self.settings.guild_removed(guild.id, context=ActingContext.current())
+        await self.bot.current_application().settings.guild_removed(guild.id)
 
     @commands.Cog.listener()
     async def on_guild_available(self, guild: discord.Guild) -> None:
@@ -81,9 +77,10 @@ class GuildStateCog[BotT: squid.bot.app.RedstoneSquid](commands.Cog):
         """
         if guild.unavailable:
             return
-        referenced = await self.settings.referenced_channels(
-            guild.id, context=ActingContext.current()
-        ) | await self.starboards.referenced_channels(guild.id, context=ActingContext.current())
+        application = self.bot.current_application()
+        referenced = await application.settings.referenced_channels(
+            guild.id
+        ) | await application.starboards.referenced_channels(guild.id)
         uncached = [channel_id for channel_id in referenced if guild.get_channel_or_thread(channel_id) is None]
         gone = {channel_id for channel_id in uncached if await self._is_deleted(channel_id)}
         if gone:
@@ -95,8 +92,9 @@ class GuildStateCog[BotT: squid.bot.app.RedstoneSquid](commands.Cog):
 
     async def forget_channels(self, guild_id: int, channel_ids: set[int]) -> None:
         """Clear settings that name the channels and stop starboards using them."""
-        await self.settings.forget_channels(guild_id, channel_ids, context=ActingContext.current())
-        await self.starboards.forget_channels(guild_id, channel_ids, context=ActingContext.current())
+        application = self.bot.current_application()
+        await application.settings.forget_channels(guild_id, channel_ids)
+        await application.starboards.forget_channels(guild_id, channel_ids)
 
     async def _is_deleted(self, channel_id: int) -> bool:
         """Ask Discord whether an uncached channel is gone, treating any doubt as present."""

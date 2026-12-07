@@ -16,7 +16,7 @@ from squid.bot.members import DiscordMembers
 from squid.bot.ui import HOST_DEFAULTS
 from squid.bot.utils.autocomplete import BotInteraction
 from squid.core.accounts.application import AccountService
-from squid.core.actors import ActingContext, Actor
+from squid.core.actors import ActingContext, Actor, current_acting_context
 from squid.core.diagnostics.application import ErrorReportService
 from squid.core.permissions.application import PermissionService
 from squid.core.permissions.application.ports import PermissionUnitOfWork
@@ -29,6 +29,8 @@ from squid_ui.content.text import NEUTRAL, Localization
 from squid_ui.ext.discord.testing import AsyncCallRecorder
 from squid_ui.ext.discord.testing import InteractionHarness as UIInteractionHarness
 from squid_ui.routing import MountedRouter
+from tests.support.acting import bind_actor
+from tests.support.diagnostics import RecordingReports
 from tests.support.services import bot_application, is_configured
 
 if TYPE_CHECKING:
@@ -107,13 +109,12 @@ def make_interaction(
 ) -> InteractionHarness:
     """Create the minimal interaction contract used by shared error handling.
 
-    The client carries the installed layout host a real interaction always names. It has no
-    services by default; pass `error_reports` to assert that a failure was captured.
+    The client carries the installed layout host a real interaction always names. Pass
+    `error_reports` to assert that a failure was captured.
     """
     send_initial = AsyncCallRecorder(result=_InitialResponseResult())
     send_followup = AsyncCallRecorder(result=_FollowupResult())
-    application = bot_application(error_reports=error_reports) if error_reports is not None else None
-    client = make_layout_bot(services=application)
+    client = make_layout_bot(application=bot_application(error_reports=error_reports or RecordingReports()))
     interaction = cast(
         discord.Interaction[discord.Client],
         _InteractionSource(
@@ -223,7 +224,7 @@ def make_autocomplete_interaction(
         return False
 
     client = make_layout_bot(
-        services=bot_application(
+        application=bot_application(
             suggestions=suggestions,
             permissions=_AutocompletePermissions(allowed_nodes),
             accounts=_AutocompleteAccounts(),
@@ -334,6 +335,12 @@ def make_reaction_bot(
     return ReactionBotHarness(bot, get_or_fetch_message)
 
 
+def serve(client: object, application: Any) -> None:
+    """Make `client` open `application` for every acting context, as `FakeClient` does."""
+    for name in ("open", "current_application", "application_for"):
+        setattr(client, name, getattr(FakeClient(application=application), name))
+
+
 class FakeClient:
     """A bot double with caller-supplied attributes that sd.install can register.
 
@@ -343,9 +350,27 @@ class FakeClient:
     def __init__(self, **attributes: Any) -> None:
         self.__dict__.update(attributes)
 
+    @classmethod
+    def serving(cls, application: BotApplication, **attributes: Any) -> squid.bot.app.RedstoneSquid:
+        """Return a bot double that opens `application` for every actor."""
+        return cast("squid.bot.app.RedstoneSquid", cls(application=application, **attributes))
+
     def open(self, context: ActingContext) -> Any:
-        """Return the supplied `services` for any acting context, as a bot opens its application."""
-        return self.__dict__["services"]
+        """Return the supplied `application`, acting for `context`, as a bot opens its own."""
+        return self.application_for(context.effective)
+
+    def current_application(self) -> Any:
+        context = current_acting_context.get()
+        return self.__dict__["application"] if context is None else self.open(context)
+
+    def application_for(self, actor: Actor) -> Any:
+        application = self.__dict__["application"]
+        bind_actor(application, actor)
+        return application
+
+    def get_guild(self, guild_id: int) -> None:
+        """See no guild unless a test passes its own `get_guild`."""
+        del guild_id
 
     @override
     def __repr__(self) -> str:
@@ -362,17 +387,20 @@ def make_layout_bot(*, routes: MountedRouter[sd.Request[Any, Any]] | None = None
     service when present and NEUTRAL otherwise. Expose the runtime as ui and its manager as
     sessions, matching the attributes application code reads from the bot.
 
-    A supplied `services` must be a real `BotApplication`; build it with
+    A supplied `application` must be a real `BotApplication`; build it with
     `tests.support.services.bot_application` so its doubles are checked against production.
+    By default the bot serves one that only records error reports.
     """
-    application = attributes.get("services")
-    if application is not None and not isinstance(application, BotApplication):
-        raise TypeError(f"services must be a BotApplication from bot_application(), got {type(application).__name__}")
+    application = attributes.setdefault("application", bot_application(error_reports=RecordingReports()))
+    if not isinstance(application, BotApplication):
+        raise TypeError(
+            f"application must be a BotApplication from bot_application(), got {type(application).__name__}"
+        )
     bus = attributes.get("topic_bus") or LocalTopicBus()
     client = FakeClient(topic_bus=bus, **{k: v for k, v in attributes.items() if k != "topic_bus"})
 
     async def resolve(source: sd.contracts.RequestSource) -> Localization:
-        if application is None or not is_configured(application.settings):
+        if not is_configured(application.settings):
             return NEUTRAL
         return await localization_resolver(source)
 

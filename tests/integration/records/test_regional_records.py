@@ -2,11 +2,12 @@
 
 from functools import partial
 
+import anyio
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.models import Account
-from squid.core.actors import ActingContext, AnonymousActor
+from squid.core.actors import ActingContext, AnonymousActor, WorkerActor
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.expansion import DoorParameterization, ExpansionBranch, ExpansionParameter
 from squid.core.builds.models import Door
@@ -16,17 +17,18 @@ from squid.core.records.application.doors.queries import DoorPointQuery, DoorRec
 from squid.core.records.application.read_models import RecordListFilters
 from squid.core.tags.models import TagAuthority, TagDefinition, TagModerationStatus, TagSemanticKind, TagValueType
 from tests.support.build_edits import build_edit_session
+from tests.support.database import TEST_WORKER
 
 
 async def test_worker_tracks_a_family_before_and_after_a_fixed_door_enters(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     sessions = migrated_session_factory
-    factory = partial(SqlAlchemyUnitOfWork, sessions)
-    worker = RecordComputationService(uow_factory=factory)
+    factory = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
+    worker = partial(RecordComputationService, uow_factory=factory, compute_limiter=anyio.CapacityLimiter(1))
     context = ActingContext.worker("test-worker")
     query = DoorRecordQuery()
-    queries = DoorRecordQueryService(uow_factory=factory)
+    queries = DoorRecordQueryService(uow_factory=factory, lookups=anyio.CapacityLimiter(2))
     visitor = ActingContext.direct(AnonymousActor())
     async with build_edit_session(sessions) as session:
         submitter = Account()
@@ -50,7 +52,7 @@ async def test_worker_tracks_a_family_before_and_after_a_fixed_door_enters(
         await session.flush()
         family_id = family.id
 
-    await worker.process_queue(context=context)
+    await worker(actor=context.effective).process_queue()
     async with factory() as uow:
         publication = await uow.record_regions.current(query)
         assert publication is not None
@@ -64,7 +66,7 @@ async def test_worker_tracks_a_family_before_and_after_a_fixed_door_enters(
         assert first.at((8, 8, 1)) is None
         assert not (await uow.record_queries.list_published_records(page_size=1)).items
 
-    unseen = await queries.lookup(DoorPointQuery(opening=(8, 8, 2)), context=visitor)
+    unseen = await queries.lookup(DoorPointQuery(opening=(8, 8, 2)))
     assert unseen.evaluation.resolution == region.resolution
 
     async with build_edit_session(sessions) as session:
@@ -83,19 +85,19 @@ async def test_worker_tracks_a_family_before_and_after_a_fixed_door_enters(
         await session.flush()
         fixed_id = fixed.id
 
-    await worker.process_queue(context=context)
+    await worker(actor=context.effective).process_queue()
     async with factory() as uow:
         at_eight = await uow.record_regions.history(query, (8, 8, 2))
         at_nine = await uow.record_regions.history(query, (9, 9, 2))
         assert [entry.holder_ids for entry in at_eight] == [(family_id,), (fixed_id,)]
         assert [entry.holder_ids for entry in at_nine] == [(family_id,)]
 
-    challenger = await queries.lookup(DoorPointQuery(opening=(8, 8, 2)), context=visitor)
+    challenger = await queries.lookup(DoorPointQuery(opening=(8, 8, 2)))
     assert challenger.evaluation.resolution.holder_ids == at_eight[-1].holder_ids
     async with build_edit_session(sessions) as session:
         family = await session.get_one(Door, family_id)
         family.submission_status = BuildStatus.REJECTED
-    await worker.process_queue(context=context)
+    await worker(actor=context.effective).process_queue()
     async with factory() as uow:
         at_eight = await uow.record_regions.history(query, (8, 8, 2))
         at_nine = await uow.record_regions.history(query, (9, 9, 2))
@@ -105,11 +107,11 @@ async def test_worker_tracks_a_family_before_and_after_a_fixed_door_enters(
     async with build_edit_session(sessions) as session:
         fixed = await session.get_one(Door, fixed_id)
         fixed.submission_status = BuildStatus.REJECTED
-    await worker.process_queue(context=context)
+    await worker(actor=context.effective).process_queue()
     async with build_edit_session(sessions) as session:
         fixed = await session.get_one(Door, fixed_id)
         fixed.submission_status = BuildStatus.APPROVED
-    await worker.process_queue(context=context)
+    await worker(actor=context.effective).process_queue()
     async with factory() as uow:
         revived = await uow.record_regions.history(query, (8, 8, 2))
         assert [entry.holder_ids for entry in revived] == [(family_id,), (fixed_id,), (), (fixed_id,)]
@@ -120,7 +122,7 @@ async def test_expandable_catalogue_lists_open_and_inherited_categories(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     sessions = migrated_session_factory
-    factory = partial(SqlAlchemyUnitOfWork, sessions)
+    factory = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
     async with build_edit_session(sessions) as session:
         submitter = Account()
         session.add(submitter)
@@ -171,7 +173,9 @@ async def test_expandable_catalogue_lists_open_and_inherited_categories(
         await session.flush()
         family_id = family.id
 
-    await RecordComputationService(uow_factory=factory).process_queue(context=ActingContext.worker("test-worker"))
+    await RecordComputationService(
+        uow_factory=factory, actor=WorkerActor(worker_name="test-worker"), compute_limiter=anyio.CapacityLimiter(1)
+    ).process_queue()
     async with factory() as uow:
         listing = await uow.record_queries.list_record_categories(page_size=20)
         assert len(listing.items) == 3

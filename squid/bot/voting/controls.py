@@ -15,7 +15,7 @@ import squid_ui.ext.discord as sd
 from squid.bot.routes import AppRequest, AppRoutes
 from squid.bot.ui import text_node
 from squid.bot.voting.actors import describe_rejection, resolve_actor
-from squid.core.actors import ActingContext, Actor, UserActor
+from squid.core.actors import Actor, UserActor
 from squid.core.i18n import tr
 from squid.core.voting.domain import VoteChoice, Voter, VoteRejection, VoteSelection, VoteSessionSnapshot
 from squid_i18n import md_tr
@@ -106,7 +106,7 @@ async def my_vote(request: AppRequest) -> None:
 async def withdraw_vote(request: AppRequest, vote_session_id: int) -> None:
     """Remove the caller's ballot from an open session and update its cards."""
     bot = request.client
-    snapshot = await bot.services.votes.get_session(vote_session_id, context=ActingContext.current())
+    snapshot = await bot.current_application().votes.get_session(vote_session_id)
     if snapshot is None:
         await _refuse(request, VoteRejection.NOT_FOUND)
         return
@@ -117,7 +117,7 @@ async def withdraw_vote(request: AppRequest, vote_session_id: int) -> None:
     if selection is None:
         await request.respond(text_node(tr(t"vote-mine-withdrawn = Your vote was withdrawn.")), audience="personal")
         return
-    result = await bot.services.votes.clear_vote(snapshot.id, context=ActingContext.for_actor(actor))
+    result = await bot.application_for(actor).votes.clear_vote(snapshot.id)
     if result.rejection is not None:
         await _refuse(request, result.rejection)
         return
@@ -137,10 +137,8 @@ async def close_poll(request: AppRequest) -> None:
     # every voter can outlast Discord's three-second reply window, hence the deferral.
     vote_cog = cast("VoteCog | None", bot.get_cog("VoteCog"))
     await request.defer()
-    result = await bot.services.votes.close(
-        snapshot.id,
-        recount=vote_cog.reactions.count_cards if vote_cog else None,
-        context=ActingContext.for_actor(actor),
+    result = await bot.application_for(actor).votes.close(
+        snapshot.id, recount=vote_cog.reactions.count_cards if vote_cog else None
     )
     if result.rejection is not None or result.session is None:
         await _refuse(request, result.rejection or VoteRejection.NOT_FOUND)
@@ -166,12 +164,12 @@ async def _authorize(
         await _refuse(request, VoteRejection.WRONG_GUILD)
         return None
 
-    snapshot = await bot.services.votes.get_session_for_message(message.id, context=ActingContext.current())
+    snapshot = await bot.current_application().votes.get_session_for_message(message.id)
     if snapshot is None:
         await _refuse(request, VoteRejection.NOT_FOUND)
         return None
 
-    account_id = await bot.account_ids.resolve(bot.services.accounts, interaction.user.id)
+    account_id = await bot.account_ids.resolve(bot.current_application().accounts, interaction.user.id)
     actor = await resolve_actor(bot, interaction.user, account_id=account_id or 0)
     rejection = snapshot.can_close(actor)
     if rejection is not None:
@@ -195,7 +193,7 @@ async def _clicked_session(request: AppRequest) -> VoteSessionSnapshot | None:
     snapshot = (
         None
         if message is None
-        else await request.client.services.votes.get_session_for_message(message.id, context=ActingContext.current())
+        else await request.client.current_application().votes.get_session_for_message(message.id)
     )
     if snapshot is None:
         await _refuse(request, VoteRejection.NOT_FOUND)
@@ -209,7 +207,7 @@ async def _ballot(request: AppRequest, snapshot: VoteSessionSnapshot) -> tuple[U
         await _refuse(request, VoteRejection.WRONG_GUILD)
         return None
     bot = request.client
-    account_id = await bot.account_ids.resolve(bot.services.accounts, member.id)
+    account_id = await bot.account_ids.resolve(bot.current_application().accounts, member.id)
     actor = await resolve_actor(bot, member, account_id=account_id)
     selection = snapshot.selection_for(Voter.of(actor))
     if selection is None and account_id is not None:

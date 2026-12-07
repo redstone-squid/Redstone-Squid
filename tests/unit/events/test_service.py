@@ -7,9 +7,10 @@ from typing import override
 import pytest
 from whenever import Instant
 
-from squid.core.actors import ActingContext, UserActor
+from squid.core.actors import UserActor, WorkerActor
 from squid.core.errors import AuthorizationError, InvalidStateError
 from squid.core.events import DomainEvent, DomainEventDelivery, DomainEventRepository, DomainEventService
+from tests.support.database import TEST_WORKER
 from tests.support.delivery_uow import DomainEventUnitOfWork
 
 
@@ -54,9 +55,11 @@ async def test_service_truncates_failure_and_applies_attempt_ceiling() -> None:
     delivery = _delivery()
 
     assert (
-        await DomainEventService(max_attempts=3, uow_factory=lambda: DomainEventUnitOfWork(repository)).fail(
-            delivery, RuntimeError("x" * 5000), context=ActingContext.worker("test-worker")
-        )
+        await DomainEventService(
+            max_attempts=3,
+            uow_factory=lambda: DomainEventUnitOfWork(repository),
+            actor=WorkerActor(worker_name="test-worker"),
+        ).fail(delivery, RuntimeError("x" * 5000))
         is False
     )
     assert repository.failures == [(delivery, "x" * 4000, 3)]
@@ -67,9 +70,9 @@ async def test_service_truncates_permanent_rejection_details() -> None:
     delivery = _delivery()
 
     assert (
-        await DomainEventService(uow_factory=lambda: DomainEventUnitOfWork(repository)).reject(
-            delivery, ValueError("x" * 5000), context=ActingContext.worker("test-worker")
-        )
+        await DomainEventService(
+            uow_factory=lambda: DomainEventUnitOfWork(repository), actor=WorkerActor(worker_name="test-worker")
+        ).reject(delivery, ValueError("x" * 5000))
         is True
     )
     assert repository.rejections == [(delivery, "x" * 4000)]
@@ -78,24 +81,33 @@ async def test_service_truncates_permanent_rejection_details() -> None:
 @pytest.mark.parametrize("limit", [0, 101])
 async def test_claim_rejects_unsafe_batch_sizes(limit: int) -> None:
     with pytest.raises(InvalidStateError, match="between 1 and 100"):
-        await DomainEventService(uow_factory=lambda: DomainEventUnitOfWork(EventRepositoryRecorder())).claim(
-            "discord", limit, context=ActingContext.worker("test-worker")
-        )
+        await DomainEventService(
+            uow_factory=lambda: DomainEventUnitOfWork(EventRepositoryRecorder()),
+            actor=WorkerActor(worker_name="test-worker"),
+        ).claim("discord", limit)
 
 
 async def test_claim_rejects_an_empty_consumer() -> None:
     with pytest.raises(InvalidStateError, match="non-empty name"):
-        await DomainEventService(uow_factory=lambda: DomainEventUnitOfWork(EventRepositoryRecorder())).claim(
-            "", context=ActingContext.worker("test-worker")
-        )
+        await DomainEventService(
+            uow_factory=lambda: DomainEventUnitOfWork(EventRepositoryRecorder()),
+            actor=WorkerActor(worker_name="test-worker"),
+        ).claim("")
 
 
 def test_service_rejects_a_non_positive_attempt_ceiling() -> None:
     with pytest.raises(InvalidStateError, match="must be positive"):
-        DomainEventService(max_attempts=0, uow_factory=lambda: DomainEventUnitOfWork(EventRepositoryRecorder()))
+        DomainEventService(
+            max_attempts=0,
+            uow_factory=lambda: DomainEventUnitOfWork(EventRepositoryRecorder()),
+            actor=TEST_WORKER.effective,
+        )
 
 
 async def test_user_cannot_lease_worker_deliveries() -> None:
-    service = DomainEventService(uow_factory=lambda: DomainEventUnitOfWork(EventRepositoryRecorder()))
+    service = DomainEventService(
+        uow_factory=lambda: DomainEventUnitOfWork(EventRepositoryRecorder()),
+        actor=UserActor(account_id=42),
+    )
     with pytest.raises(AuthorizationError):
-        await service.claim("discord", context=ActingContext.direct(UserActor(account_id=42)))
+        await service.claim("discord")

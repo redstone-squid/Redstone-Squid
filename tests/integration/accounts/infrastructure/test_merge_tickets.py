@@ -20,10 +20,11 @@ from squid.core.accounts.errors import AccountNotFoundError
 from squid.core.accounts.infrastructure.repository import AccountRepository
 from squid.core.accounts.models import AccountIdentity as AccountIdentityValue
 from squid.core.accounts.models import MergeTicket as AccountMergeTicketModel
-from squid.core.actors import ActingContext, UserActor
+from squid.core.actors import UserActor
 from squid.core.unit_of_work import UnitOfWorkFactory
 from tests.support.build_edits import build_edit_session
 from tests.support.build_edits import transact_build_edit as transact
+from tests.support.database import TEST_WORKER
 
 CONSENT = PrivacyNoticeReceipt(PRIVACY_NOTICE_VERSION, Instant.from_utc(2026, 8, 4))
 
@@ -38,7 +39,7 @@ def async_session_factory(
 
 @pytest.fixture
 def repository(async_session_factory: async_sessionmaker[AsyncSession]) -> UnitOfWorkFactory[SqlAlchemyUnitOfWork]:
-    return partial(SqlAlchemyUnitOfWork, async_session_factory, verification_code_pepper="pepper")
+    return partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER, verification_code_pepper="pepper")
 
 
 async def _account(repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork], discord_id: int):
@@ -189,8 +190,8 @@ async def test_failed_merge_restores_the_ticket_and_account_resources(
     async def unused_lookup(_uuid: object) -> str | None:
         return None
 
-    service = AccountService(unused_lookup, lambda: 123456, uow_factory=repository)
-    code, _ticket = await service.create_merge_code(context=ActingContext.direct(UserActor(account_id=absorbed.id)))
+    service = partial(AccountService, unused_lookup, lambda: 123456, uow_factory=repository)
+    code, _ticket = await service(actor=UserActor(account_id=absorbed.id)).create_merge_code()
     merge = AccountRepository.merge
 
     async def fail_after_merge(self: AccountRepository, surviving_id: int, absorbed_id: int) -> AccountMerge:
@@ -200,12 +201,12 @@ async def test_failed_merge_restores_the_ticket_and_account_resources(
     with monkeypatch.context() as patch:
         patch.setattr(AccountRepository, "merge", fail_after_merge)
         with pytest.raises(RuntimeError, match="transferring account resources"):
-            await service.complete_merge(code, context=ActingContext.direct(UserActor(account_id=survivor.id)))
+            await service(actor=UserActor(account_id=survivor.id)).complete_merge(code)
 
-    assert await service.get_account_by_id(absorbed.id) is not None
+    assert await service(actor=TEST_WORKER.effective).get_account_by_id(absorbed.id) is not None
     assert await transact(repository, lambda uow: uow.accounts.peek_merge_ticket(code)) is not None
-    await service.complete_merge(code, context=ActingContext.direct(UserActor(account_id=survivor.id)))
-    assert await service.get_account_by_id(absorbed.id) is None
+    await service(actor=UserActor(account_id=survivor.id)).complete_merge(code)
+    assert await service(actor=TEST_WORKER.effective).get_account_by_id(absorbed.id) is None
     assert await transact(repository, lambda uow: uow.accounts.peek_merge_ticket(code)) is None
 
 

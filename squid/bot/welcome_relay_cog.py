@@ -9,7 +9,7 @@ from discord.ext.commands import Cog
 
 from squid.bot._types import GuildMessageable
 from squid.bot.ui import render_payload, text_node
-from squid.core.actors import ActingContext
+from squid.core.community.application import WelcomeRelayService
 from squid.core.community.domain import WelcomeRelayDecision, WelcomeRelayPolicy
 from squid.core.settings.domain.runtime import RuntimeSettings
 from squid_i18n import Text, mention
@@ -26,31 +26,29 @@ class WelcomeRelay[BotT: squid.bot.app.RedstoneSquid](Cog):
 
     def __init__(self, bot: BotT):
         self.bot = bot
-        self.service = bot.services.welcome_relay
 
-    async def _settings(self, context: ActingContext) -> RuntimeSettings:
-        settings = await self.bot.services.settings.get_runtime(context=context)
-        self.service.configure(
+    async def _relay(self) -> tuple[WelcomeRelayService, RuntimeSettings]:
+        """The relay, configured from the current runtime settings."""
+        application = self.bot.current_application()
+        settings = await application.settings.get_runtime()
+        application.welcome_relay.configure(
             WelcomeRelayPolicy(settings.welcome_channel_id, settings.welcome_forward_chance),
             enabled=settings.welcome_enabled,
-            context=context,
         )
-        return settings
+        return application.welcome_relay, settings
 
     @Cog.listener(name="on_message")
     async def maybe_forward_welcome_message(self, message: discord.Message):
         """Forward some welcome system messages to the general channel."""
         if message.type is not discord.MessageType.new_member:
             return
-        context = ActingContext.current()
-        settings = await self._settings(context)
+        relay, settings = await self._relay()
         if not settings.welcome_enabled:
             return
-        decision = self.service.record_message(
+        decision = relay.record_message(
             channel_id=message.channel.id,
             is_new_member_message=message.type is discord.MessageType.new_member,
             system_content=message.system_content,
-            context=context,
         )
         if decision is not None:
             await self._forward(decision, settings.welcome_relay_channel_id)
@@ -60,11 +58,10 @@ class WelcomeRelay[BotT: squid.bot.app.RedstoneSquid](Cog):
         """Track a new member who joined, so we can match them to the welcome message later."""
         if member.guild.id != self.bot.owner_server_id:
             return
-        context = ActingContext.current()
-        settings = await self._settings(context)
+        relay, settings = await self._relay()
         if not settings.welcome_enabled:
             return
-        decision = self.service.record_join(member.id, member.name, context=context)
+        decision = relay.record_join(member.id, member.name)
         if decision is not None:
             await self._forward(decision, settings.welcome_relay_channel_id)
 

@@ -18,6 +18,7 @@ from squid.core.submissions.domain.finalization import SchematicArtifactState, S
 from squid.core.submissions.domain.schematics import DraftSchematic, DraftSchematicState
 from squid.core.submissions.models.entities import SubmissionDraft
 from squid.core.submissions.models.schematics import DraftSchematicSource
+from tests.support.database import TEST_WORKER
 from tests.support.submission_targets import seed_account_and_version
 from tests.support.unit_of_work import transact
 from tests.unit.schematics.fakes import make_analysis
@@ -33,13 +34,15 @@ async def create_draft(sessions: async_sessionmaker[AsyncSession], owner: int) -
         expires_at=now.add(days=7, days_assumed_24h_ok=True),
     )
     return await transact(
-        partial(SqlAlchemyUnitOfWork, sessions), lambda uow: uow.submission_drafts.create(draft), commit=True
+        partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER),
+        lambda uow: uow.submission_drafts.create(draft),
+        commit=True,
     )
 
 
 async def reload(sessions: async_sessionmaker[AsyncSession], draft: StoredDraft) -> StoredDraft:
     current = await transact(
-        partial(SqlAlchemyUnitOfWork, sessions), lambda uow: uow.submission_drafts.get(draft.snapshot.id)
+        partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER), lambda uow: uow.submission_drafts.get(draft.snapshot.id)
     )
     assert current is not None
     return current
@@ -51,7 +54,7 @@ async def test_schematics_require_explicit_primary_and_completed_analysis(
     sessions = migrated_session_factory
     owner = await seed_account_and_version(sessions)
     draft = await create_draft(sessions, owner)
-    repo = partial(SqlAlchemyUnitOfWork, sessions)
+    repo = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
     first = DraftSchematic(uuid4(), "first.schem", "a" * 64, 3, DraftSchematicState.UPLOADING)
     second = DraftSchematic(uuid4(), "second.schem", "b" * 64, 4, DraftSchematicState.UPLOADING)
     assert (await transact(repo, lambda uow: uow.draft_schematics.register(draft, first, owner), commit=True)).primary
@@ -105,7 +108,7 @@ async def test_failed_reserved_download_can_retry_but_cannot_change_known_bytes(
     sessions = migrated_session_factory
     owner = await seed_account_and_version(sessions)
     draft = await create_draft(sessions, owner)
-    repo = partial(SqlAlchemyUnitOfWork, sessions)
+    repo = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
     source_id = uuid4()
     await transact(
         repo,
@@ -147,7 +150,7 @@ async def test_cleanup_preserves_shared_source_until_every_reference_is_discarde
     owner = await seed_account_and_version(sessions)
     first = await create_draft(sessions, owner)
     second = await create_draft(sessions, owner)
-    repo = partial(SqlAlchemyUnitOfWork, sessions)
+    repo = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
     source = DraftSchematic(uuid4(), "source.schem", "a" * 64, 3, DraftSchematicState.UPLOADING)
     await transact(repo, lambda uow: uow.draft_schematics.register(first, source, owner), commit=True)
     await transact(repo, lambda uow: uow.draft_schematics.finish_upload(source.id, succeeded=True), commit=True)

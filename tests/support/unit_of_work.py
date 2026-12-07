@@ -7,9 +7,11 @@ from dataclasses import dataclass, field, fields, is_dataclass
 from types import TracebackType
 from typing import Self, override
 
+from squid.core.actors import ActingContext
 from squid.core.builds.application.queries import ListedBuild
 from squid.core.builds.history import BuildEditActor, HistoryOperation
 from squid.core.unit_of_work import EventFact, UnitOfWork, UnitOfWorkFactory
+from tests.support.database import TEST_WORKER
 
 
 @dataclass
@@ -54,9 +56,10 @@ class FakeUnitOfWork[StateT]:
     not model locking, concurrent writers, or a database transaction's closed-state checks.
     """
 
-    def __init__(self, committed: CommittedState[StateT]) -> None:
+    def __init__(self, committed: CommittedState[StateT], *, context: ActingContext = TEST_WORKER) -> None:
         self._pending_events: list[EventFact] = []
         self._committed = committed
+        self.context = context
         self.state = committed.clone(committed.value)
 
     @property
@@ -98,9 +101,11 @@ class PublishingFakeUnitOfWork[StateT](FakeUnitOfWork[StateT]):
     keys deleted from a regular object's working copy are not removed from the fixture.
     """
 
-    def __init__(self, state: StateT, *, clone: Callable[[StateT], StateT] = deepcopy) -> None:
+    def __init__(
+        self, state: StateT, *, clone: Callable[[StateT], StateT] = deepcopy, context: ActingContext = TEST_WORKER
+    ) -> None:
         self._published = state
-        super().__init__(CommittedState(state, clone=clone))
+        super().__init__(CommittedState(state, clone=clone), context=context)
 
     @override
     async def commit(self) -> None:

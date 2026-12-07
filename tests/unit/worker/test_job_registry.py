@@ -10,7 +10,8 @@ from squid.core.actors import ActingContext
 from squid.core.media.application.jobs import MediaProcessingJobRunner
 from squid.worker.app import WorkerJobSpec
 from squid.worker.rendering import SchematicPreviewWorker
-from tests.unit.worker.fakes import SupervisorRecorder, make_worker, worker_application
+from tests.support.services import worker_application as checked_worker_application
+from tests.unit.worker.fakes import DraftSchematicsRecorder, SupervisorRecorder, make_worker, worker_application
 
 
 class MediaRunnerRecorder(MediaProcessingJobRunner):
@@ -20,7 +21,7 @@ class MediaRunnerRecorder(MediaProcessingJobRunner):
         self.limits: list[int] = []
 
     @override
-    async def process_batch(self, *, context: ActingContext, limit: int = 8) -> None:
+    async def process_batch(self, *, limit: int = 8) -> None:
         self.limits.append(limit)
 
 
@@ -29,7 +30,7 @@ class PreviewCleanupRecorder(SchematicPreviewWorker):
         self.calls = 0
 
     @override
-    async def cleanup(self, *, context: ActingContext, retention_hours: int = 24, limit: int = 50) -> int:
+    async def cleanup(self, *, retention_hours: int = 24, limit: int = 50) -> int:
         self.calls += 1
         return 1
 
@@ -60,7 +61,7 @@ async def test_worker_scheduling_and_readiness_derive_from_the_same_registry(med
 
 
 def test_worker_job_specs_are_frozen_values() -> None:
-    async def run(*, context: ActingContext) -> None:
+    async def run(_context: ActingContext) -> None:
         pass
 
     spec = WorkerJobSpec("example", 1, critical=True, operation=run)
@@ -101,10 +102,12 @@ async def test_preview_cleanup_is_registered_with_worker_maintenance() -> None:
 async def test_draft_schematic_processing_runs_independently_of_native_jobs() -> None:
     calls: list[str] = []
 
-    async def process(*, context: ActingContext) -> None:
-        calls.append("processed")
+    class Schematics(DraftSchematicsRecorder):
+        @override
+        async def process_pending(self, *, limit: int = 4) -> None:
+            calls.append("processed")
 
-    worker = make_worker(replace(worker_application(), process_submission_schematics=process))
+    worker = make_worker(checked_worker_application(submission_schematics=Schematics()))
     processing = next(spec for spec in worker.job_specs if spec.name == "submission-schematics")
     assert not processing.critical
     assert "schematic-jobs" in {spec.name for spec in worker.job_specs}

@@ -47,8 +47,8 @@ async def get_runtime_settings(application: Application, caller: ViewCaller) -> 
     the ID; when Discord is unavailable, `names_resolved` is false.
     """
     response_headers: dict[str, str] = {}
-    settings, revision = await application.settings.runtime_snapshot(context=caller.context())
-    names = await application.settings.runtime_names(settings, context=caller.context())
+    settings, revision = await application.settings.runtime_snapshot()
+    names = await application.settings.runtime_names(settings)
     response_headers["ETag"] = revision_etag(Revision(RUNTIME_TARGET, revision))
     return Response(
         content=RuntimeSettingsDetail.from_domain(settings, revision=revision, names=names),
@@ -93,15 +93,14 @@ async def update_runtime_settings(
     caller.require_account_id()
     version = expected_revision(RUNTIME_TARGET, if_match)
     result = await application.edits.execute(
-        EditCommand(RUNTIME_EDIT, (version,), EditValues.of(data.model_dump(exclude_unset=True)), operation_id),
-        context=caller.context(),
+        EditCommand(RUNTIME_EDIT, (version,), EditValues.of(data.model_dump(exclude_unset=True)), operation_id)
     )
     if result.receipt is None:
-        settings, revision = await application.settings.runtime_snapshot(context=caller.context(), for_edit=True)
+        settings, revision = await application.settings.runtime_snapshot(for_edit=True)
     else:
         settings = RuntimeSettings.model_validate(result.receipt.after.unpack())
         revision = result.outcome.revisions[0].value
-    names = await application.settings.runtime_names(settings, context=caller.context())
+    names = await application.settings.runtime_names(settings)
     response_headers["ETag"] = revision_etag(Revision(RUNTIME_TARGET, revision))
     return Response(
         content=RuntimeSettingsDetail.from_domain(settings, revision=revision, names=names),
@@ -121,7 +120,7 @@ async def update_runtime_settings(
 )
 async def list_setting_channels(application: Application, caller: ViewCaller) -> list[DiscordChannelDetail]:
     """List the owner guild's channels, for picking a channel setting."""
-    return DiscordChannelDetail.listing(await application.settings.owner_guild_channels(context=caller.context()))
+    return DiscordChannelDetail.listing(await application.settings.owner_guild_channels())
 
 
 @get(
@@ -135,7 +134,7 @@ async def list_setting_channels(application: Application, caller: ViewCaller) ->
 )
 async def list_setting_roles(application: Application, caller: ViewCaller) -> list[DiscordRoleDetail]:
     """List the owner guild's roles, highest first, for picking a role setting."""
-    return DiscordRoleDetail.listing(await application.settings.owner_guild_roles(context=caller.context()))
+    return DiscordRoleDetail.listing(await application.settings.owner_guild_roles())
 
 
 router = Router(

@@ -8,7 +8,7 @@ import pytest
 from squid.api.security import ANONYMOUS
 from squid.api.v1.schemas.search import BuildSearchResult, MetadataSearchResult, RecordSearchResult, SearchCounts
 from squid.api.v1.search import build_hit_id, search, suggest_terms
-from squid.core.actors import ActingContext
+from squid.core.actors import current_acting_context
 from squid.core.builds.application import BuildQueryService
 from squid.core.builds.application.queries import PublicBuildSummary
 from squid.core.builds.domain import BuildStatus
@@ -37,17 +37,17 @@ class SearchRecorder(SearchService):
         self.suggestions: list[tuple[str, int]] = []
 
     @override
-    async def search(self, request: SearchRequest, *, context: ActingContext) -> SearchPage:
+    async def search(self, request: SearchRequest) -> SearchPage:
         self.requests.append(request)
         return self.page
 
     @override
-    async def counts(self, request: SearchRequest, *, context: ActingContext) -> dict[SearchScope, int | None]:
+    async def counts(self, request: SearchRequest) -> dict[SearchScope, int | None]:
         self.requests.append(request)
         return {SearchScope.ALL: 7, SearchScope.BUILDS: 4, SearchScope.RECORDS: None, SearchScope.METADATA: 3}
 
     @override
-    async def suggest(self, query: str | SearchQuery, *, limit: int = 5, context: ActingContext) -> tuple[str, ...]:
+    async def suggest(self, query: str | SearchQuery, *, limit: int = 5) -> tuple[str, ...]:
         self.suggestions.append((str(query), limit))
         return ("piston",)
 
@@ -58,9 +58,7 @@ class BuildQueryFake(BuildQueryService):
         self.requested: list[tuple[int, ...]] = []
 
     @override
-    async def get_public_summaries(
-        self, build_ids: Sequence[int], *, context: ActingContext
-    ) -> Sequence[PublicBuildSummary]:
+    async def get_public_summaries(self, build_ids: Sequence[int]) -> Sequence[PublicBuildSummary]:
         self.requested.append(tuple(build_ids))
         return [PublicBuildSummary.from_build(b) for b in self.builds if b.submission_status is BuildStatus.APPROVED]
 
@@ -201,7 +199,7 @@ async def test_search_drops_hits_whose_build_has_vanished() -> None:
 async def test_suggest_passes_the_caller_limit_through() -> None:
     graph = fakes(empty_page())
 
-    with ANONYMOUS.context().scope():
+    with current_acting_context.set(ANONYMOUS.context()):
         result = await suggest_terms.fn(graph.search, q="pist", limit=3)
 
     assert result.suggestions == ["piston"]

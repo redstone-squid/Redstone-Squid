@@ -1,7 +1,7 @@
 """Historical imports preserve authors, bound work, and keep previews read-only."""
 
 import asyncio
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from typing import cast
@@ -55,6 +55,19 @@ class Channel:
             yield item
 
 
+def opening(
+    application: BotApplication, opened: list[ActingContext] | None = None
+) -> Callable[[ActingContext], BotApplication]:
+    """Open `application` for every acting context, as the runtime opens one per author, recording each context."""
+
+    def open_for(context: ActingContext) -> BotApplication:
+        if opened is not None:
+            opened.append(context)
+        return application
+
+    return open_for
+
+
 def application(*, consent: bool = True) -> BotApplication:
     account = Account(id=7, discord_build_indexing_enabled=consent)
     return cast(
@@ -103,7 +116,7 @@ async def test_dry_run_only_calls_unretained_inference() -> None:
     runtime = application()
     result = await importer.process_group(
         importer.MessageBundle((message(2),), (message(1, author=8),)),
-        runtime,
+        opening(runtime),
         importer.ImportOptions("x", dry_run=True),
     )
     assert result.inferred_candidates == 2
@@ -123,7 +136,7 @@ async def test_dry_run_only_calls_unretained_inference() -> None:
 async def test_unconsented_author_is_skipped_before_inference() -> None:
     runtime = application(consent=False)
     result = await importer.process_group(
-        importer.MessageBundle((message(1),), ()), runtime, importer.ImportOptions("x")
+        importer.MessageBundle((message(1),), ()), opening(runtime), importer.ImportOptions("x")
     )
     assert result.skipped_indexing_disabled == 1
     cast(AsyncMock, runtime.submission_inference.public_status).assert_not_awaited()
@@ -134,13 +147,17 @@ async def test_real_import_uses_the_shared_retained_run() -> None:
     bundle = importer.MessageBundle((message(1),), ())
     runtime = application()
     run_id = importer.message_bundle_run_id(bundle.primary)
-    result = await importer.process_group(bundle, runtime, importer.ImportOptions("x", include_images=False))
+    opened: list[ActingContext] = []
+    result = await importer.process_group(
+        bundle, opening(runtime, opened), importer.ImportOptions("x", include_images=False)
+    )
 
     assert result.processed == 1
     assert result.inferred_candidates == 2
-    cast(AsyncMock, runtime.submission_inference.resume).assert_awaited_once_with(
-        run_id,
-        context=ActingContext(WorkerActor(worker_name="historical-import"), UserActor(account_id=7, discord_user_id=1)),
+    cast(AsyncMock, runtime.submission_inference.resume).assert_awaited_once_with(run_id)
+    assert (opened[-1].operator, opened[-1].effective) == (
+        WorkerActor(worker_name="historical-import"),
+        UserActor(account_id=7, discord_user_id=1),
     )
     infer = cast(AsyncMock, runtime.submission_inference.infer)
     infer.assert_awaited_once()
@@ -151,15 +168,9 @@ async def test_real_import_uses_the_shared_retained_run() -> None:
     assert isinstance(inputs, BuildInferenceInput)
     assert [item.message_id for item in inputs.primary] == [1]
     assert not inputs.images
-    resume = cast(AsyncMock, runtime.submission_inference.resume).await_args
-    assert resume is not None
-    assert call.kwargs == {
-        "model": "x",
-        "reasoning_effort": None,
-        "source_files": (),
-        "context": resume.kwargs["context"],
-    }
-    assert call.kwargs["context"].invocation_id == resume.kwargs["context"].invocation_id
+    assert call.kwargs == {"model": "x", "reasoning_effort": None, "source_files": ()}
+    # Resuming and inferring share the author's one invocation.
+    assert len({context.invocation_id for context in opened if context.effective != context.operator}) == 1
 
 
 @pytest.mark.parametrize(("existing", "skipped", "failed"), [([True, True], 1, 0), ([True, False], 0, 1)])
@@ -171,7 +182,7 @@ async def test_existing_builds_do_not_create_new_bundle_identities(
     ingest = AsyncMock()
     monkeypatch.setattr(importer, "ingest_message_bundle", ingest)
     result = await importer.process_group(
-        importer.MessageBundle((message(1), message(2)), ()), runtime, importer.ImportOptions("x")
+        importer.MessageBundle((message(1), message(2)), ()), opening(runtime), importer.ImportOptions("x")
     )
     assert (result.skipped_existing, result.failed) == (skipped, failed)
     ingest.assert_not_awaited()
@@ -197,7 +208,7 @@ async def test_worker_pool_drains_in_flight_work_and_reports_earliest_failure(mo
     channel = Channel([message(i, i) for i in range(1, 21)])
     with pytest.raises(importer.ImportStopped) as stopped:
         await importer.process_channel(
-            cast(discord.TextChannel, channel), application(), importer.ImportOptions("x", concurrency=2)
+            cast(discord.TextChannel, channel), opening(application()), importer.ImportOptions("x", concurrency=2)
         )
     assert calls == [1, 2]
     assert stopped.value.message_id == 1
@@ -234,7 +245,7 @@ async def test_retained_run_resumes_even_when_a_candidate_is_already_saved(monke
     ingest = AsyncMock(return_value=uuid4())
     monkeypatch.setattr(importer, "ingest_message_bundle", ingest)
     result = await importer.process_group(
-        importer.MessageBundle((message(1), message(2)), ()), runtime, importer.ImportOptions("x")
+        importer.MessageBundle((message(1), message(2)), ()), opening(runtime), importer.ImportOptions("x")
     )
     assert result.processed == 1
     assert result.inferred_candidates == 2
@@ -252,7 +263,9 @@ async def test_credit_exhaustion_stops_before_later_bundles(dry_run: bool) -> No
     channel = Channel([message(i, i) for i in range(1, 10)])
     with pytest.raises(importer.ImportStopped) as stopped:
         await importer.process_channel(
-            cast(discord.TextChannel, channel), runtime, importer.ImportOptions("x", concurrency=1, dry_run=dry_run)
+            cast(discord.TextChannel, channel),
+            opening(runtime),
+            importer.ImportOptions("x", concurrency=1, dry_run=dry_run),
         )
     assert stopped.value.message_id == 1
     infer.assert_awaited_once()
@@ -270,7 +283,7 @@ async def test_resume_keeps_original_grouping_context_and_history_limit(monkeypa
 
     monkeypatch.setattr(importer, "process_group", process)
     options = importer.ImportOptions("x", resume_channel=42, resume_from=3, limit=5)
-    await importer.process_channel(cast(discord.TextChannel, channel), application(), options)
+    await importer.process_channel(cast(discord.TextChannel, channel), opening(application()), options)
     assert [[item.id for item in bundle.primary] for bundle in processed] == [[3, 4], [5]]
     assert [item.id for item in processed[0].preceding] == [1, 2]
     assert channel.history_options["limit"] == 5
@@ -287,7 +300,7 @@ async def test_resume_rejects_missing_or_changed_bundle_boundary(
     with pytest.raises(ValueError, match="Resume message"):
         await importer.process_channel(
             cast(discord.TextChannel, channel),
-            application(),
+            opening(application()),
             importer.ImportOptions("x", resume_channel=42, resume_from=resume_from),
         )
     process.assert_not_awaited()
@@ -310,7 +323,7 @@ async def test_resume_skips_completed_channels_and_continues_to_later_channels(m
     monkeypatch.setattr(importer, "process_channel", process)
 
     result = await importer.run_import(
-        client, application(), [41, 42, 43], importer.ImportOptions("x", resume_channel=42, resume_from=3)
+        client, opening(application()), [41, 42, 43], importer.ImportOptions("x", resume_channel=42, resume_from=3)
     )
 
     assert [call.args[0] for call in fetch.await_args_list] == [42, 43]
@@ -326,7 +339,7 @@ async def test_channel_failure_stops_later_channels(monkeypatch: pytest.MonkeyPa
     monkeypatch.setattr(importer, "process_channel", AsyncMock(side_effect=stopped))
 
     with pytest.raises(importer.ImportStopped):
-        await importer.run_import(client, application(), [42, 43], importer.ImportOptions("x"))
+        await importer.run_import(client, opening(application()), [42, 43], importer.ImportOptions("x"))
 
     fetch.assert_awaited_once_with(42)
 
@@ -345,7 +358,7 @@ async def test_retry_failed_reuses_intake_and_reports_retained_candidates() -> N
     with wrapture.timeline(intake):
         summary = await importer.process_group(
             importer.MessageBundle((message(1),), ()),
-            runtime,
+            opening(runtime),
             importer.ImportOptions("x", retry_failed=arguments.retry_failed),
         )
         intake.events.finished().with_args(retry_failed=True).assert_once()

@@ -10,7 +10,7 @@ from whenever import Instant
 import squid_ui as sl
 import squid_ui.ext.discord as sd
 from squid.bot.notifications_view import NotificationPanel
-from squid.core.actors import ActingContext, Actor, UserActor
+from squid.core.actors import Actor, UserActor
 from squid.core.notifications import (
     DEFAULT_INBOX_VISIBILITY,
     InboxVisibility,
@@ -38,11 +38,14 @@ from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.ext.discord.testing import stage
 from squid_ui.selectors import query, select
 from squid_ui.testing import RecordingResponder, choose, labels, press, render_index, render_tree, submit
+from tests.support.acting import ActorBound
 from tests.support.catalogue import catalogue_name
-from tests.support.notification_edits import NotificationEditRecorder
+from tests.support.discord import FakeClient
+from tests.support.notification_edits import NotificationEditRecorder, NotificationWrites
+from tests.support.services import bot_application
 
 
-class NotificationRecorder(NotificationService):
+class NotificationRecorder(ActorBound, NotificationService, NotificationWrites):
     def __init__(self) -> None:
         self.subscription_reads = 0
         self.subscribe_calls: list[tuple[int, SubscriptionTarget]] = []
@@ -50,19 +53,21 @@ class NotificationRecorder(NotificationService):
         self.read_changes: list[tuple[int, int, bool, InboxVisibility]] = []
 
     @override
-    async def editor_snapshot(self, *, context: ActingContext) -> NotificationEditorSnapshot:
+    async def editor_snapshot(self) -> NotificationEditorSnapshot:
         return NotificationEditorSnapshot(
-            await self.preferences(context=context),
-            tuple(FollowedSubject(row) for row in await self.subscriptions(context=context)),
+            await self.preferences(),
+            tuple(FollowedSubject(row) for row in await self.subscriptions()),
         )
 
     @override
-    async def preferences(self, *, context: ActingContext) -> NotificationPreferences:
-        return NotificationPreferences(context.effective.require_account_id())
+    async def preferences(self) -> NotificationPreferences:
+        actor = self.acting_actor()
+        return NotificationPreferences(actor.require_account_id())
 
     @override
-    async def subscriptions(self, *, context: ActingContext) -> tuple[NotificationSubscription, ...]:
-        assert context.effective.linked_account_id == 7
+    async def subscriptions(self) -> tuple[NotificationSubscription, ...]:
+        actor = self.acting_actor()
+        assert actor.linked_account_id == 7
         self.subscription_reads += 1
         return ()
 
@@ -83,14 +88,10 @@ class NotificationRecorder(NotificationService):
 
     @override
     async def inbox(
-        self,
-        *,
-        context: ActingContext,
-        selector: PageSelector = FIRST_PAGE,
-        page_size: int = 20,
-        filters: InboxListFilters = ALL_INBOX_ITEMS,
+        self, *, selector: PageSelector = FIRST_PAGE, page_size: int = 20, filters: InboxListFilters = ALL_INBOX_ITEMS
     ) -> Inbox:
-        self.inbox_reads.append(context.effective)
+        actor = self.acting_actor()
+        self.inbox_reads.append(actor)
         read = bool(self.read_changes and self.read_changes[-1][2])
         item = InboxEntry(
             3,
@@ -137,8 +138,9 @@ def make_screen(
 
     return ScreenHarness(
         NotificationPanel(
-            notifications=notifications,
-            edits=NotificationEditRecorder(notifications, visibility),
+            client=FakeClient.serving(
+                bot_application(notifications=notifications, edits=NotificationEditRecorder(notifications, visibility))
+            ),
             actor=actor,
             account_id=7,
         ),

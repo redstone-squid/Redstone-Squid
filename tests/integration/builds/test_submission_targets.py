@@ -1,5 +1,6 @@
 """PostgreSQL coverage for account-keyed synchronized build targets."""
 
+import math
 import uuid
 from collections.abc import Sequence
 from dataclasses import replace
@@ -17,9 +18,9 @@ from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.domain import PRIVACY_NOTICE_VERSION, IdentityProvider
 from squid.core.accounts.models import Account, AccountIdentity
 from squid.core.accounts.models import AccountIdentity as AccountIdentityValue
-from squid.core.actors import ActingContext, UserActor
+from squid.core.actors import UserActor, WorkerActor
 from squid.core.builds.application import BuildService
-from squid.core.builds.application.locks import BuildLockService
+from squid.core.builds.application.locks import BuildLockService, BuildLockTracker
 from squid.core.builds.application.restrictions import RestrictionService
 from squid.core.builds.application.tag_service import BuildTagService
 from squid.core.builds.domain import BuildCategory, BuildListFilters, BuildStatus, DoorSpec, ExtenderSpec, MediaLink
@@ -29,6 +30,7 @@ from squid.core.builds.errors import InvalidBuildError
 from squid.core.builds.form import SubmissionOrigin
 from squid.core.builds.infrastructure.repository import BuildRepository
 from squid.core.builds.models import Build, BuildLink, Door, Extender
+from squid.core.cache import TtlCache
 from squid.core.errors import DataIntegrityError
 from squid.core.events.models import DomainEvent
 from squid.core.media.models import BuildImageMirror
@@ -78,12 +80,13 @@ from squid.core.versions.application import VersionService
 from squid.core.versions.domain import MinecraftVersion
 from tests.support.build_edits import build_edit_session
 from tests.support.build_edits import transact_build_edit as transact
+from tests.support.database import TEST_WORKER
 from tests.support.expansion import expansion_document
 from tests.support.submission_targets import normalized_submission, seed_account_and_version, submission_build
 
 
 class NoApprovedTags:
-    async def public_definitions(self, *, context: ActingContext) -> tuple[TagDefinition, ...]:
+    async def public_definitions(self) -> tuple[TagDefinition, ...]:
         return ()
 
 
@@ -100,7 +103,7 @@ async def test_repository_round_trips_and_updates_every_manifest_category(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     account_id = await seed_account_and_version(migrated_session_factory)
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     draft_id = uuid.UUID("11111111-1111-1111-1111-111111111111")
     builds = [
         submission_build(category, account_id, draft_id=draft_id if category is BuildCategory.OTHER else None)
@@ -170,7 +173,7 @@ async def test_repository_round_trips_immutable_public_sponsor_snapshot(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     account_id = await seed_account_and_version(migrated_session_factory)
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     installation_id = uuid.UUID("77777777-7777-4777-8777-777777777777")
     sponsor = PublicSponsor(
         installation_id,
@@ -208,7 +211,7 @@ async def test_public_summaries_select_only_allowlisted_fields_and_preserve_requ
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     account_id = await seed_account_and_version(migrated_session_factory)
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     confirmed = submission_build(BuildCategory.OTHER, account_id)
     confirmed.submission_status = BuildStatus.APPROVED
     confirmed.display_name = "Public prototype"
@@ -274,9 +277,11 @@ async def _claim_submission(
         source_installation_id=payload.source_installation_id,
     )
     await transact(
-        partial(SqlAlchemyUnitOfWork, sessions), lambda uow: uow.submission_drafts.create(draft), commit=True
+        partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER),
+        lambda uow: uow.submission_drafts.create(draft),
+        commit=True,
     )
-    jobs = partial(SqlAlchemyUnitOfWork, sessions)
+    jobs = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
     await transact(
         jobs,
         lambda uow: uow.finalization_jobs.enqueue(
@@ -292,9 +297,11 @@ async def _execute_submission(
     preparation: SubmissionBuildPreparation, sessions: async_sessionmaker[AsyncSession], payload: NormalizedSubmission
 ) -> FinalizedBuild | BuildSubmissionRejected:
     claim = await _claim_submission(sessions, payload)
-    result = await BuildSubmissionExecutor(preparation, uow_factory=partial(SqlAlchemyUnitOfWork, sessions)).execute(
-        claim, now=Instant.now(), context=ActingContext.worker("submission-finalization")
-    )
+    result = await BuildSubmissionExecutor(
+        preparation,
+        uow_factory=partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER),
+        actor=WorkerActor(worker_name="submission-finalization"),
+    ).execute(claim, now=Instant.now())
     assert result is not None
     return result
 
@@ -303,14 +310,25 @@ async def test_submission_target_persists_only_the_exact_canonical_source_versio
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     account_id = await seed_account_and_version(migrated_session_factory)
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
-    versions = VersionService(uow_factory=partial(SqlAlchemyUnitOfWork, migrated_session_factory))
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
+    versions = VersionService(
+        uow_factory=partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER), actor=TEST_WORKER.effective
+    )
     builds = BuildService(
-        BuildLockService(uow_factory=partial(SqlAlchemyUnitOfWork, migrated_session_factory)),
-        RestrictionService(uow_factory=partial(SqlAlchemyUnitOfWork, migrated_session_factory)),
+        BuildLockService(
+            uow_factory=partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER), tracker=BuildLockTracker()
+        ),
+        RestrictionService(
+            uow_factory=partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER),
+            definitions=TtlCache(ttl_seconds=math.inf),
+        ),
         versions,
-        BuildTagService(uow_factory=partial(SqlAlchemyUnitOfWork, migrated_session_factory)),
+        BuildTagService(
+            uow_factory=partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER),
+            restrictions=TtlCache(ttl_seconds=math.inf),
+        ),
         uow_factory=repository,
+        actor=TEST_WORKER.effective,
     )
     target = SubmissionBuildPreparation(builds, NoApprovedTags(), versions)
     canonical_draft_id = uuid.UUID("77777777-7777-4777-8777-777777777777")
@@ -354,15 +372,27 @@ async def test_concurrent_source_draft_writes_publish_and_materialize_one_submis
 ) -> None:
     account_id = await seed_account_and_version(migrated_session_factory)
     draft_id = uuid.UUID("99999999-9999-4999-8999-999999999999")
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
-    versions = VersionService(uow_factory=partial(SqlAlchemyUnitOfWork, migrated_session_factory))
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
+    versions = VersionService(
+        uow_factory=partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER), actor=TEST_WORKER.effective
+    )
     writer = SubmissionBuildPreparation(
         BuildService(
-            BuildLockService(uow_factory=partial(SqlAlchemyUnitOfWork, migrated_session_factory)),
-            RestrictionService(uow_factory=partial(SqlAlchemyUnitOfWork, migrated_session_factory)),
+            BuildLockService(
+                uow_factory=partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER),
+                tracker=BuildLockTracker(),
+            ),
+            RestrictionService(
+                uow_factory=partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER),
+                definitions=TtlCache(ttl_seconds=math.inf),
+            ),
             versions,
-            BuildTagService(uow_factory=partial(SqlAlchemyUnitOfWork, migrated_session_factory)),
+            BuildTagService(
+                uow_factory=partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER),
+                restrictions=TtlCache(ttl_seconds=math.inf),
+            ),
             uow_factory=repository,
+            actor=TEST_WORKER.effective,
         ),
         NoApprovedTags(),
         versions,
@@ -370,12 +400,16 @@ async def test_concurrent_source_draft_writes_publish_and_materialize_one_submis
     claim = await _claim_submission(
         migrated_session_factory, normalized_submission(account_id, draft_id, "Java 1.21.0")
     )
-    executor = BuildSubmissionExecutor(writer, uow_factory=partial(SqlAlchemyUnitOfWork, migrated_session_factory))
+    executor = partial(
+        BuildSubmissionExecutor,
+        writer,
+        uow_factory=partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER),
+    )
     results: list[FinalizedBuild | BuildSubmissionRejected | None] = []
 
     async def create() -> None:
         results.append(
-            await executor.execute(claim, now=Instant.now(), context=ActingContext.worker("submission-finalization"))
+            await executor(actor=WorkerActor(worker_name="submission-finalization")).execute(claim, now=Instant.now())
         )
 
     async with anyio.create_task_group() as tasks:
@@ -426,7 +460,7 @@ async def test_concurrent_source_draft_writes_publish_and_materialize_one_submis
         payload=event.payload,
         schema_version=event.schema_version,
     )
-    notifications = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    notifications = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
 
     await transact(notifications, lambda uow: uow.notifications.materialize(notification_event), commit=True)
     await transact(notifications, lambda uow: uow.notifications.materialize(notification_event), commit=True)
@@ -450,7 +484,7 @@ async def test_notification_materialize_merge_and_replay_coalesces_recipient_sta
     build = submission_build(BuildCategory.OTHER, owner_id)
     build.ai_generated = True
     await transact(
-        partial(SqlAlchemyUnitOfWork, migrated_session_factory),
+        partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER),
         lambda uow: uow.builds.save(build),
         commit=True,
     )
@@ -498,7 +532,7 @@ async def test_notification_materialize_merge_and_replay_coalesces_recipient_sta
             schema_version=event.schema_version,
         )
 
-    notifications = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    notifications = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     await transact(notifications, lambda uow: uow.notifications.materialize(notification_event), commit=True)
     claimed = await transact(notifications, lambda uow: uow.notifications.claim_deliveries(limit=10), commit=True)
     assert len(claimed) == 2
@@ -537,7 +571,7 @@ async def test_notification_materialize_merge_and_replay_coalesces_recipient_sta
                 delivery.sent_at = seeded_at
 
     await transact(
-        partial(SqlAlchemyUnitOfWork, migrated_session_factory, verification_code_pepper="test-pepper"),
+        partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER, verification_code_pepper="test-pepper"),
         lambda uow: uow.accounts.merge(survivor_id, absorbed_id),
         commit=True,
     )
@@ -573,7 +607,9 @@ async def test_notification_materialize_merge_and_replay_coalesces_recipient_sta
 async def test_account_merge_transfers_submission_and_minecraft_authorization_ownership(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    accounts = partial(SqlAlchemyUnitOfWork, migrated_session_factory, verification_code_pepper="test-pepper")
+    accounts = partial(
+        SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER, verification_code_pepper="test-pepper"
+    )
     java_uuid = uuid.UUID("33333333-3333-3333-3333-333333333333")
     survivor = await transact(accounts, lambda uow: uow.accounts.create(), commit=True)
     absorbed = await transact(
@@ -590,7 +626,7 @@ async def test_account_merge_transfers_submission_and_minecraft_authorization_ow
     build = submission_build(BuildCategory.UTILITY, absorbed.id)
     build.versions = []
     await transact(
-        partial(SqlAlchemyUnitOfWork, migrated_session_factory),
+        partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER),
         lambda uow: uow.builds.save(build),
         commit=True,
     )
@@ -760,7 +796,9 @@ async def test_account_merge_transfers_submission_and_minecraft_authorization_ow
 async def test_account_merge_rewrites_pending_payloads_and_fences_claimed_work(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    accounts = partial(SqlAlchemyUnitOfWork, migrated_session_factory, verification_code_pepper="test-pepper")
+    accounts = partial(
+        SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER, verification_code_pepper="test-pepper"
+    )
     survivor = await transact(accounts, lambda uow: uow.accounts.create(), commit=True)
     absorbed = await transact(accounts, lambda uow: uow.accounts.create(), commit=True)
     assert survivor.id is not None
@@ -791,7 +829,7 @@ async def test_account_merge_rewrites_pending_payloads_and_fences_claimed_work(
 
     pending_draft = draft(pending_draft_id)
     claimed_draft = draft(claimed_draft_id)
-    drafts = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    drafts = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     await transact(drafts, lambda uow: uow.submission_drafts.create(pending_draft), commit=True)
     await transact(drafts, lambda uow: uow.submission_drafts.create(claimed_draft), commit=True)
     pending_payload = replace(
@@ -806,7 +844,7 @@ async def test_account_merge_rewrites_pending_payloads_and_fences_claimed_work(
         source_installation_id=installation_id,
         sponsor=sponsor,
     )
-    finalizations = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    finalizations = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     # Delay one job so the pre-merge claim selects only the other draft.
     await transact(
         finalizations,
@@ -838,7 +876,7 @@ async def test_account_merge_rewrites_pending_payloads_and_fences_claimed_work(
     build = submission_build(BuildCategory.OTHER, absorbed.id, draft_id=claimed_draft_id, sponsor=sponsor)
     build.versions = []
     await transact(
-        partial(SqlAlchemyUnitOfWork, migrated_session_factory),
+        partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER),
         lambda uow: uow.builds.save(build),
         commit=True,
     )
@@ -927,7 +965,9 @@ async def test_account_merge_rewrites_pending_payloads_and_fences_claimed_work(
 async def test_account_merge_refuses_to_bless_a_conflicting_finalization_digest(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    accounts = partial(SqlAlchemyUnitOfWork, migrated_session_factory, verification_code_pepper="test-pepper")
+    accounts = partial(
+        SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER, verification_code_pepper="test-pepper"
+    )
     survivor = await transact(accounts, lambda uow: uow.accounts.create(), commit=True)
     absorbed = await transact(accounts, lambda uow: uow.accounts.create(), commit=True)
     assert survivor.id is not None
@@ -948,12 +988,12 @@ async def test_account_merge_refuses_to_bless_a_conflicting_finalization_digest(
         expires_at=queued_at.add(days=7, days_assumed_24h_ok=True),
     )
     await transact(
-        partial(SqlAlchemyUnitOfWork, migrated_session_factory),
+        partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER),
         lambda uow: uow.submission_drafts.create(draft),
         commit=True,
     )
     await transact(
-        partial(SqlAlchemyUnitOfWork, migrated_session_factory),
+        partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER),
         lambda uow: uow.finalization_jobs.enqueue(
             draft,
             normalized_submission(absorbed.id, draft_id, "Java 1.21.0"),
@@ -988,7 +1028,9 @@ async def test_account_merge_refuses_to_bless_a_conflicting_finalization_digest(
 async def test_account_merge_carries_permission_rules_and_keeps_the_stricter_effect(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    accounts = partial(SqlAlchemyUnitOfWork, migrated_session_factory, verification_code_pepper="test-pepper")
+    accounts = partial(
+        SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER, verification_code_pepper="test-pepper"
+    )
     survivor = await transact(accounts, lambda uow: uow.accounts.create(), commit=True)
     absorbed = await transact(accounts, lambda uow: uow.accounts.create(), commit=True)
     assert survivor.id is not None
@@ -1123,14 +1165,15 @@ async def test_imported_door_with_unknown_facts_commits_and_reloads(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     owner = await seed_account_and_version(migrated_session_factory)
-    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
-    versions = VersionService(uow_factory=factory)
+    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
+    versions = VersionService(uow_factory=factory, actor=TEST_WORKER.effective)
     builds = BuildService(
-        BuildLockService(uow_factory=factory),
-        RestrictionService(uow_factory=factory),
+        BuildLockService(uow_factory=factory, tracker=BuildLockTracker()),
+        RestrictionService(uow_factory=factory, definitions=TtlCache(ttl_seconds=math.inf)),
         versions,
-        BuildTagService(uow_factory=factory),
+        BuildTagService(uow_factory=factory, restrictions=TtlCache(ttl_seconds=math.inf)),
         uow_factory=factory,
+        actor=TEST_WORKER.effective,
     )
     payload = normalized_submission(owner, uuid.UUID(int=555), "Java 1.21.0")
     payload = replace(
@@ -1163,14 +1206,15 @@ async def test_external_links_and_separate_timings_survive_durable_finalization(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     owner = await seed_account_and_version(migrated_session_factory)
-    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
-    versions = VersionService(uow_factory=factory)
+    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
+    versions = VersionService(uow_factory=factory, actor=TEST_WORKER.effective)
     builds = BuildService(
-        BuildLockService(uow_factory=factory),
-        RestrictionService(uow_factory=factory),
+        BuildLockService(uow_factory=factory, tracker=BuildLockTracker()),
+        RestrictionService(uow_factory=factory, definitions=TtlCache(ttl_seconds=math.inf)),
         versions,
-        BuildTagService(uow_factory=factory),
+        BuildTagService(uow_factory=factory, restrictions=TtlCache(ttl_seconds=math.inf)),
         uow_factory=factory,
+        actor=TEST_WORKER.effective,
     )
     payload = normalized_submission(owner, uuid.uuid4(), "Java 1.21.0")
     payload = replace(
@@ -1217,15 +1261,16 @@ async def test_ingested_versions_and_restriction_categories_survive_durable_fina
     migrated_session_factory: async_sessionmaker[AsyncSession], category: SubmissionCategory
 ) -> None:
     owner = await seed_account_and_version(migrated_session_factory)
-    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
-    versions = VersionService(uow_factory=factory)
-    await versions.add("Java 1.21.1", context=ActingContext.direct(UserActor(account_id=1, is_bot_owner=True)))
+    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
+    versions = VersionService(uow_factory=factory, actor=UserActor(account_id=1, is_bot_owner=True))
+    await versions.add("Java 1.21.1")
     builds = BuildService(
-        BuildLockService(uow_factory=factory),
-        RestrictionService(uow_factory=factory),
+        BuildLockService(uow_factory=factory, tracker=BuildLockTracker()),
+        RestrictionService(uow_factory=factory, definitions=TtlCache(ttl_seconds=math.inf)),
         versions,
-        BuildTagService(uow_factory=factory),
+        BuildTagService(uow_factory=factory, restrictions=TtlCache(ttl_seconds=math.inf)),
         uow_factory=factory,
+        actor=TEST_WORKER.effective,
     )
     payload = normalized_submission(owner, uuid.uuid4(), "Java 1.21.0")
     payload = replace(
@@ -1322,7 +1367,9 @@ async def test_review_outcome_notifies_every_maintainer(
         Credit(name="Designer", kind=CreditKind.DISCORD, subject="700000000000000012", role=CreditRole.DESIGNER),
     ]
     await transact(
-        partial(SqlAlchemyUnitOfWork, migrated_session_factory), lambda uow: uow.builds.save(build), commit=True
+        partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER),
+        lambda uow: uow.builds.save(build),
+        commit=True,
     )
     assert build.id is not None
     async with migrated_session_factory.begin() as session:
@@ -1334,7 +1381,7 @@ async def test_review_outcome_notifies_every_maintainer(
         stored = await session.get_one(DomainEvent, event_id)
         session.expunge(stored)
 
-    notifications = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    notifications = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     await transact(notifications, lambda uow: uow.notifications.materialize(stored), commit=True)
 
     async with migrated_session_factory() as session:
@@ -1386,7 +1433,7 @@ async def test_draft_invitations_reach_editors_who_still_hold_them(
         now,
         now.add(days=7, days_assumed_24h_ok=True),
     )
-    uow = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    uow = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     await transact(uow, lambda uow: uow.submission_drafts.create(draft), commit=True)
 
     async def invite(account_id: int) -> None:
@@ -1427,7 +1474,7 @@ async def test_compatibility_tracks_attestations_failures_and_breaking_releases(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     account = await seed_account_and_version(migrated_session_factory)
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     starting_version = "Java 1.21.0"
     build = submission_build(BuildCategory.DOOR, account)
     build.versions = [starting_version]

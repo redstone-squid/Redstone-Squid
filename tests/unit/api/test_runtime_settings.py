@@ -39,19 +39,17 @@ async def test_every_account_credential_audits_the_internal_account(kind: str, e
             )
         )
     )
-    services = cast(
+    application = cast(
         Any, SimpleNamespace(edits=edits, settings=SimpleNamespace(runtime_names=AsyncMock(return_value={})))
     )
     caller = Caller(kind=cast(Any, kind), subject="test", nodes=UNBOUNDED, account_id=7)
     response = Response(content=None)
     response = await update_runtime_settings.fn(
-        RuntimeSettingsPatch(welcome_forward_chance=0.5), services, caller, uuid4(), etag, _reservation=None
+        RuntimeSettingsPatch(welcome_forward_chance=0.5), application, caller, uuid4(), etag, _reservation=None
     )
     (command,) = edits.execute.call_args.args
-    actor = edits.execute.call_args.kwargs["context"].effective
     assert command.expected == (LatestRevision(RUNTIME_TARGET) if etag is None else Revision(RUNTIME_TARGET, 1),)
     assert command.values.unpack() == {"welcome_forward_chance": 0.5}
-    assert actor.account_id == 7
     assert response.headers["ETag"] == '"runtime-settings-1-r2"'
 
 

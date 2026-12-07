@@ -177,7 +177,6 @@ async def export_records(
             creator_name_id=creator_name_id,
         ),
         sort=sort,
-        context=caller.context(),
     )
     return export_response("records", download)
 
@@ -206,9 +205,7 @@ async def get_record(
     without holders keeps the history of who held it.
     """
     _check_moments(at, as_published_at)
-    detail = await records.get(
-        record_id, version=version, at=at, as_published_at=as_published_at, context=caller.context()
-    )
+    detail = await records.get(record_id, version=version, at=at, as_published_at=as_published_at)
     if detail is None:
         raise RecordNotFoundError(record_id)
     return await BrowserViews(application, caller).record(detail, version)
@@ -275,7 +272,6 @@ async def list_records(
             creator_name_id=creator_name_id,
         ),
         page_size=page_size,
-        context=caller.context(),
     )
     return Page[PublicRecordSummary].from_domain(page)
 
@@ -332,7 +328,6 @@ async def list_record_categories(
         sort=sort,
         filters=filters,
         page_size=page_size,
-        context=caller.context(),
     )
     listing = Page[RecordCategorySummary].from_domain(page)
     return RecordCategoryPage(listing.items, listing.total, listing.next, listing.prev, list(criteria))
@@ -383,7 +378,7 @@ async def get_record_choices(
         unrestricted=unrestricted,
         creator_name_id=creator_name_id,
     )
-    return await records.choices(version_scope=version_scope, filters=filters, context=caller.context())
+    return await records.choices(version_scope=version_scope, filters=filters)
 
 
 @get(
@@ -438,7 +433,6 @@ async def list_record_series(
         sort=sort,
         filters=filters,
         page_size=page_size,
-        context=caller.context(),
     )
     listing = Page[RecordSeries].from_domain(page)
     return RecordSeriesPage(listing.items, listing.total, listing.next, listing.prev, list(criteria))
@@ -489,11 +483,7 @@ async def list_holder_changes(
         creator_name_ids=tuple(dict.fromkeys(creator_name_id or ())),
         version=version,
     )
-    return list(
-        await records.holder_changes(
-            version_scope=version_scope, filters=filters, limit=limit, context=caller.context()
-        )
-    )
+    return list(await records.holder_changes(version_scope=version_scope, filters=filters, limit=limit))
 
 
 @get(
@@ -506,7 +496,7 @@ async def list_holder_changes(
 )
 async def list_record_versions(records: PublicRecords, caller: CurrentCaller) -> tuple[RecordEditionReleases, ...]:
     """List release aliases and which releases have published records or stored standings."""
-    return await records.releases(context=caller.context())
+    return await records.releases()
 
 
 @dataclass
@@ -533,7 +523,7 @@ async def set_record_version_alias(
     edition: FromQuery[Edition] = "Java",
 ) -> RecordReleaseAlias:
     """Assign or move a custom alias for an edition."""
-    return await administration.set_version_alias(edition, name, data.version_id, context=caller.context())
+    return await administration.set_version_alias(edition, name, data.version_id)
 
 
 def _check_moments(at: datetime | None, as_published_at: datetime | None) -> None:
@@ -564,8 +554,8 @@ async def lookup_record(
 ) -> DoorPointResult | DoorRangeResult:
     """Calculate live door records. Supply an opening for one record or a height and optional width bounds for a range."""
     if isinstance(data.root, DoorPointQuery):
-        return await application.door_record_queries.lookup(data.root, context=caller.context())
-    return await application.range_publication.lookup(data.root, context=caller.context())
+        return await application.door_record_queries.lookup(data.root)
+    return await application.range_publication.lookup(data.root)
 
 
 @post(
@@ -581,8 +571,8 @@ async def lookup_published_record(
 ) -> DoorRegionPublication | tuple[PointPublication, ...] | None:
     """Read the regional publication, or supply an opening for its published award history, oldest first."""
     if isinstance(data.root, DoorPointQuery):
-        return await application.door_record_queries.history(data.root, context=caller.context())
-    return await application.door_record_queries.current(data.root, context=caller.context())
+        return await application.door_record_queries.history(data.root)
+    return await application.door_record_queries.current(data.root)
 
 
 @get(
@@ -610,7 +600,6 @@ async def list_door_ranges(
         RangeListFilters(tuple(orientation or ()), tuple(height or ()), tuple(depth or ())),
         selector=resolve_selector(offset=offset, cursor=cursor, sort=sort),
         page_size=page_size,
-        context=caller.context(),
     )
     return Page[RangeRegistration].from_domain(page)
 
@@ -627,7 +616,7 @@ async def get_door_ranges(
     query_id: FromPath[int], publications: RangePublications, caller: CurrentCaller
 ) -> RangePublication:
     """Read a registered query's active publication and latest computation attempt."""
-    publication = await publications.get(query_id, context=caller.context())
+    publication = await publications.get(query_id)
     if publication is None:
         raise RecordNotFoundError(query_id)
     return publication
@@ -657,7 +646,7 @@ async def register_door_ranges(
     Only a new registration queues initial computation. Use refresh to request
     another attempt for an existing query.
     """
-    return DoorRangeReference(await publications.register(data, context=caller.context()))
+    return DoorRangeReference(await publications.register(data))
 
 
 @post(
@@ -675,7 +664,7 @@ async def refresh_door_ranges(
     query_id: FromPath[int], publications: RangePublications, caller: CurrentCaller
 ) -> DoorRangeReference:
     """Queue recomputation; the current publication remains readable until replacement."""
-    if not await publications.request_refresh(query_id, context=caller.context()):
+    if not await publications.request_refresh(query_id):
         raise RecordNotFoundError(query_id)
     return DoorRangeReference(query_id)
 
@@ -695,7 +684,7 @@ async def get_door_range_point(
     caller: CurrentCaller,
 ) -> PublishedDoorPoint:
     """Read one opening from saved regions, with publication and latest-attempt origin."""
-    point = await publications.get_point(query_id, width, context=caller.context())
+    point = await publications.get_point(query_id, width)
     if point is None:
         raise RecordNotFoundError(query_id)
     return point
@@ -713,7 +702,7 @@ async def get_door_range_point(
 )
 async def recompute_record(record_id: FromPath[int], records: Records, caller: CurrentCaller) -> None:
     """Queue every criterion of the record's category for recomputation."""
-    if not await records.request_recompute(record_id, context=caller.context()):
+    if not await records.request_recompute(record_id):
         raise RecordNotFoundError(record_id)
 
 
@@ -736,7 +725,7 @@ async def inspect_record(
 
     `version` is `all_time`, a version ID or an alias such as `up_to_date`.
     """
-    inspection = await records.inspect(record_id, version=version, context=caller.context())
+    inspection = await records.inspect(record_id, version=version)
     if inspection is None:
         raise RecordNotFoundError(record_id)
     return inspection
@@ -762,7 +751,7 @@ async def request_backstop(
     data: JSONBody[RecomputeRequest], administration: RecordAdministration, caller: CurrentCaller
 ) -> None:
     """Queue a full recompute that reports each difference no pending change explains as drift."""
-    await administration.request_backstop(kinds=data.kinds, context=caller.context())
+    await administration.request_backstop(kinds=data.kinds)
 
 
 @get(
@@ -785,9 +774,7 @@ async def recompute_queue(
     """List pending and failed recompute requests, oldest first, with each one's last error."""
     return Page.from_domain(
         await records.recompute_queue(
-            selector=resolve_selector(offset=offset, cursor=cursor, sort=sort),
-            page_size=page_size,
-            context=caller.context(),
+            selector=resolve_selector(offset=offset, cursor=cursor, sort=sort), page_size=page_size
         )
     )
 
@@ -814,7 +801,7 @@ async def list_drift(
     Each entry means the affected-set calculation missed a case.
     """
     selector = resolve_selector(offset=offset, cursor=cursor, sort=sort)
-    page = await records.drift(selector=selector, page_size=page_size, context=caller.context())
+    page = await records.drift(selector=selector, page_size=page_size)
     return Page[RecordDrift].from_domain(page)
 
 

@@ -2,7 +2,6 @@
 
 from whenever import Instant
 
-from squid.core.actors import ActingContext
 from squid.core.schematics.application.attachments import SchematicPublication, StoredSchematic
 from squid.core.schematics.application.commands import RenderRequest, SimulationRequest
 from squid.core.schematics.application.previews import PreviewObjectReservation, StoredRender
@@ -23,6 +22,7 @@ from squid.core.schematics.domain.models import (
     VersionLossEntry,
 )
 from squid.core.schematics.domain.values import VerifiedResourcePack
+from tests.support.acting import ActorBound
 
 
 def make_analysis(
@@ -155,7 +155,7 @@ class FakeSchematicAnalyzer:
         self.closed = True
 
 
-class FakeSchematicStore:
+class FakeSchematicStore(ActorBound):
     """Store attachments and preview metadata in memory.
 
     Preview reservations always require upload; object readiness and cleanup are not modeled.
@@ -192,11 +192,11 @@ class FakeSchematicStore:
         *,
         primary: bool,
         original_filename: str | None = None,
-        context: ActingContext,
         publication: SchematicPublication | None = None,
     ) -> int:
+        actor = self.acting_actor()
         self.records.append((build_id, sha256, analysis, primary))
-        self.uploaded_by_account_ids.append(context.effective.linked_account_id)
+        self.uploaded_by_account_ids.append(actor.linked_account_id)
         if primary:
             self.stored = [
                 StoredSchematic(
@@ -223,7 +223,7 @@ class FakeSchematicStore:
             original_filename=original_filename,
             analysis=analysis,
             publication=publication or SchematicPublication(),
-            uploaded_by_account_id=context.effective.linked_account_id,
+            uploaded_by_account_id=actor.linked_account_id,
             attached_at=Instant.now(),
         )
         self.stored.append(stored)
@@ -346,8 +346,8 @@ class FakeVersionResolver:
     def __init__(self, known: dict[str, int] | None = None) -> None:
         self.known = known if known is not None else {"Java 1.16.5": 2586}
 
-    async def data_version_for(self, version_label: str, *, context: ActingContext) -> int | None:
+    async def data_version_for(self, version_label: str) -> int | None:
         return self.known.get(version_label)
 
-    async def label_for_data_version(self, data_version: int, *, context: ActingContext) -> str | None:
+    async def label_for_data_version(self, data_version: int) -> str | None:
         return next((label for label, value in self.known.items() if value == data_version), None)

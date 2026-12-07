@@ -10,6 +10,8 @@ from squid.bot.utils.autocomplete import CHOICE_NAME_LIMIT, suggests
 from squid.core.suggestions.application import Candidate, SuggestionRegistry, SuggestionService, SuggestionSource
 from squid.core.suggestions.domain import Suggestion, SuggestionRequest, ValueType, Visibility
 from squid.core.suggestions.infrastructure.providers import StaticProvider
+from tests.support.acting import FollowsOpener
+from tests.support.database import TEST_WORKER
 from tests.support.discord import make_autocomplete_interaction
 
 VIEW_PENDING = "build.submission.view_pending"
@@ -49,8 +51,12 @@ class RecordingProvider:
         return self.returned
 
 
+class Suggestions(FollowsOpener, SuggestionService):
+    pass
+
+
 def service_with(*sources: SuggestionSource, timeout_seconds: float = 2.0) -> SuggestionService:
-    return SuggestionService(SuggestionRegistry.of(sources), timeout_seconds=timeout_seconds)
+    return Suggestions(SuggestionRegistry.of(sources), timeout_seconds=timeout_seconds, actor=TEST_WORKER.effective)
 
 
 def restriction_source() -> SuggestionSource:

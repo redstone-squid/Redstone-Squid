@@ -36,6 +36,7 @@ from squid.core.errors import ErrorCode
 from squid.core.idempotency import IdempotencyService, PendingRequest, StoredResponse
 from squid.core.idempotency.application import IdempotencyRepository
 from squid.core.idempotency.domain import ExistingRequest, IdempotencyInProgressError, Reservation, UnsafeHttpMethod
+from tests.support.database import TEST_WORKER
 from tests.support.unit_of_work import CommittedState, PublishingFakeUnitOfWork
 from tests.unit.api.fakes import (
     TEST_CONFIG,
@@ -104,7 +105,7 @@ class CountingAccounts(MockAccountManager):
         self.calls = 0
 
     @override
-    async def generate_verification_code(self, minecraft_uuid: UUID, *, context: ActingContext) -> int:
+    async def generate_verification_code(self, minecraft_uuid: UUID) -> int:
         self.calls += 1
         return 100_000 + self.calls
 
@@ -119,9 +120,7 @@ class CompletionRecorder:
         self.release = asyncio.Event()
         self.release.set()
 
-    async def complete(
-        self, _request: PendingRequest, response: StoredResponse, *, context: ActingContext
-    ) -> StoredResponse:
+    async def complete(self, _request: PendingRequest, response: StoredResponse) -> StoredResponse:
         self.started.set()
         await self.release.wait()
         if self.error is not None:
@@ -157,7 +156,6 @@ async def run_completion_middleware(
                 "squid_idempotency": IdempotencyReservationState(
                     cast(IdempotencyService, recorder),
                     PendingRequest(uuid4()),
-                    ActingContext.direct(UserActor(account_id=1)),
                 )
             },
         },
@@ -177,7 +175,9 @@ async def run_completion_middleware(
 def idempotent_client() -> Iterator[tuple[TestClient, CountingAccounts]]:
     accounts = CountingAccounts()
     repository = MemoryIdempotencyRepository()
-    service = IdempotencyService(uow_factory=lambda: MemoryIdempotencyUnitOfWork(repository))
+    service = IdempotencyService(
+        uow_factory=lambda: MemoryIdempotencyUnitOfWork(repository), actor=TEST_WORKER.effective
+    )
     app, database = build_app(idempotency=service, accounts=accounts)
     with TestClient(app) as client:
         client.headers.update({"Authorization": TEST_SYNERGY_SECRET})
@@ -221,7 +221,9 @@ def test_reusing_key_for_different_payload_returns_conflict(
 
 def test_resource_path_is_part_of_the_request_fingerprint() -> None:
     repository = MemoryIdempotencyRepository()
-    service = IdempotencyService(uow_factory=lambda: MemoryIdempotencyUnitOfWork(repository))
+    service = IdempotencyService(
+        uow_factory=lambda: MemoryIdempotencyUnitOfWork(repository), actor=TEST_WORKER.effective
+    )
     app, _database = build_app(idempotency=service)
     mutations: list[int] = []
 
@@ -287,12 +289,14 @@ def test_request_without_key_retains_normal_non_idempotent_behavior(
 async def test_pending_key_blocks_concurrent_duplicate_but_is_scoped_per_caller() -> None:
     """Check the pending-request rule with sequential calls, without simulating a database race."""
     repository = MemoryIdempotencyRepository()
-    service = IdempotencyService(uow_factory=lambda: MemoryIdempotencyUnitOfWork(repository))
 
     async def reserve_for(caller: str) -> PendingRequest | StoredResponse:
+        context = ActingContext.direct(UserActor(account_id=int(caller.split(":")[1])))
+        service = IdempotencyService(
+            uow_factory=lambda: MemoryIdempotencyUnitOfWork(repository, context=context), actor=context.effective
+        )
         return await service.reserve(
             caller=caller,
-            context=ActingContext.direct(UserActor(account_id=int(caller.split(":")[1]))),
             key="concurrent-request",
             fingerprint=b"same-request",
             method=UnsafeHttpMethod.POST,
@@ -424,7 +428,9 @@ async def test_response_body_limit_stops_capturing_at_the_first_oversized_chunk(
 def test_configured_response_body_limit_is_applied() -> None:
     accounts = CountingAccounts()
     repository = MemoryIdempotencyRepository()
-    service = IdempotencyService(uow_factory=lambda: MemoryIdempotencyUnitOfWork(repository))
+    service = IdempotencyService(
+        uow_factory=lambda: MemoryIdempotencyUnitOfWork(repository), actor=TEST_WORKER.effective
+    )
     config = TEST_CONFIG.model_copy(
         update={"api": TEST_CONFIG.api.model_copy(update={"idempotency_max_response_bytes": 1})}
     )
@@ -467,10 +473,12 @@ def test_streaming_idempotent_route_is_rejected_at_startup() -> None:
 
 def test_lost_edit_response_reuses_the_original_outcome_and_checks_if_match() -> None:
     repository = MemoryIdempotencyRepository()
-    service = IdempotencyService(uow_factory=lambda: MemoryIdempotencyUnitOfWork(repository))
+    service = IdempotencyService(
+        uow_factory=lambda: MemoryIdempotencyUnitOfWork(repository), actor=TEST_WORKER.effective
+    )
     app, _database = build_app(idempotency=service)
     state = CommittedState(Store())
-    executor = EditExecutor(partial(Work, state), {"example": Handler()})
+    executor = EditExecutor(partial(Work, state, context=ActingContext.direct(ACTOR)), {"example": Handler()})
     attempts = []
 
     @post(
@@ -481,9 +489,7 @@ def test_lost_edit_response_reuses_the_original_outcome_and_checks_if_match() ->
     )
     async def mutate(operation_id: NamedDependency[UUID]) -> Response:
         attempts.append(operation_id)
-        result = await executor.execute(
-            replace(command(), operation_id=operation_id), context=ActingContext.direct(ACTOR)
-        )
+        result = await executor.execute(replace(command(), operation_id=operation_id))
         if len(attempts) == 1:
             return Response({"error": "response rendering failed after commit"}, status_code=503)
         return Response({"revision": result.outcome.revisions[0].value})
@@ -508,7 +514,9 @@ def test_lost_edit_response_reuses_the_original_outcome_and_checks_if_match() ->
 @pytest.mark.parametrize("recoverable", [False, True])
 def test_unhandled_failure_replays_without_repeating_an_ordinary_write(recoverable: bool) -> None:
     repository = MemoryIdempotencyRepository()
-    service = IdempotencyService(uow_factory=lambda: MemoryIdempotencyUnitOfWork(repository))
+    service = IdempotencyService(
+        uow_factory=lambda: MemoryIdempotencyUnitOfWork(repository), actor=TEST_WORKER.effective
+    )
     app, _database = build_app(idempotency=service)
     calls = 0
 

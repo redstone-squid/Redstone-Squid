@@ -22,6 +22,7 @@ from squid_reactivity import EventLedger, LocalTopicBus, transaction
 from squid_ui.content.text import Localization, current_localization
 from squid_ui.ext.discord.devtools import DevTools
 from squid_ui.ext.discord.testing import AsyncCallRecorder, ContextHarness, MessageHarness
+from tests.support.database import TEST_WORKER
 from tests.support.runtime import SchedulingRecorder
 from tests.support.services import bot_application
 
@@ -86,12 +87,11 @@ async def test_run_bot_starts_log_capture(mocker: MockerFixture) -> None:
 
     await bot_app._run_bot(config)
 
-    start.assert_called_once_with(
-        bot.background_tasks,
-        application.error_reports,
-        enabled=True,
-        capacity=16,
-    )
+    start.assert_called_once()
+    (supervisor, reports), options = start.call_args
+    assert supervisor is bot.background_tasks
+    assert reports(TEST_WORKER) is application.error_reports
+    assert options == {"enabled": True, "capacity": 16}
 
 
 async def test_prefix_invoke_establishes_localization_scope(mocker: MockerFixture) -> None:

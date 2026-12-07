@@ -8,7 +8,7 @@ from math import isfinite
 import anyio
 from whenever import Instant
 
-from squid.core.actors import ActingContext, Actor, UserActor, application_operation
+from squid.core.actors import Actor, UserActor
 from squid.core.errors import AuthorizationError
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector
 from squid.core.permissions.application import PermissionService
@@ -54,7 +54,6 @@ from squid.core.voting.domain import (
 )
 from squid.core.voting.domain.models import VoteConfiguration
 from squid.core.voting.errors import InvalidVoteConfigurationError
-from squid.core.worker_context import worker_scope
 
 logger = logging.getLogger(__name__)
 
@@ -85,12 +84,12 @@ class VoteService:
         *,
         uow_factory: UnitOfWorkFactory[VoteUnitOfWork],
         build_owner_guild_id: int | None = None,
+        actor: Actor,
     ):
+        self._actor = actor
         self._uow_factory = uow_factory
         self._permissions = PermissionService(uow_factory=uow_factory)
-        self._policy = policy or RoleVoteWeightPolicy(
-            lambda guild, kind: self.get_role_weights(guild, kind, context=ActingContext.current())
-        )
+        self._policy = policy or RoleVoteWeightPolicy(lambda guild, kind: self.get_role_weights(guild, kind))
         self._build_owner_guild_id = build_owner_guild_id
 
     def _owner_guild_id(self, snapshot: VoteSessionSnapshot) -> int | None:
@@ -153,21 +152,17 @@ class VoteService:
             raise InvalidVoteConfigurationError(msg)
         return calculated
 
-    @application_operation
-    async def base_weight(self, vote_session_id: int, *, context: ActingContext) -> float | VoteRejection:
+    async def base_weight(self, vote_session_id: int) -> float | VoteRejection:
         """Return the weight a ballot from the actor would get now, or why they cannot vote."""
-        snapshot = await self.get_session(vote_session_id, context=context)
+        snapshot = await self.get_session(vote_session_id)
         if snapshot is None:
             return VoteRejection.NOT_FOUND
         if not snapshot.is_open:
             return VoteRejection.CLOSED
         async with self._uow_factory() as uow:
-            return await self._weigh(uow, context.effective.require_user(), snapshot)
+            return await self._weigh(uow, self._actor.require_user(), snapshot)
 
-    @application_operation
-    async def record_members(
-        self, guild_id: int, members: Sequence[GuildMember], *, complete: bool = False, context: ActingContext
-    ) -> None:
+    async def record_members(self, guild_id: int, members: Sequence[GuildMember], *, complete: bool = False) -> None:
         """Store what an adapter saw of guild members' roles, for weighing their ballots.
 
         Only members with an account are kept. With `complete`, `members`
@@ -177,14 +172,12 @@ class VoteService:
             await uow.votes.record_members(guild_id, members, complete=complete)
             await uow.commit()
 
-    @application_operation
-    async def forget_member(self, guild_id: int, discord_user_id: int, *, context: ActingContext) -> None:
+    async def forget_member(self, guild_id: int, discord_user_id: int) -> None:
         """Forget a member who left a guild; their later ballots weigh as a non-member's."""
         async with self._uow_factory() as uow:
             await uow.votes.forget_member(guild_id, discord_user_id)
             await uow.commit()
 
-    @application_operation
     async def start_build_vote(
         self,
         *,
@@ -194,10 +187,9 @@ class VoteService:
         build_id: int,
         changes: Sequence[VoteChange],
         menu: VoteMenu = DEFAULT_VOTE_MENU,
-        context: ActingContext,
     ) -> int:
         """Create a build vote and its target atomically."""
-        context.require_worker()
+        self._actor.require_worker()
         async with self._uow_factory() as uow:
             result = await uow.votes.create_build_session(
                 author_account_id=author_account_id,
@@ -210,7 +202,6 @@ class VoteService:
             await uow.commit()
             return result
 
-    @application_operation
     async def ensure_build_submission_vote(
         self,
         *,
@@ -220,14 +211,13 @@ class VoteService:
         build_id: int,
         changes: Sequence[VoteChange],
         menu: VoteMenu = DEFAULT_VOTE_MENU,
-        context: ActingContext,
     ) -> int:
         """Return the earliest review session for a build, creating one if none exists.
 
         The repository serializes creation per build so event retries and concurrent
         submission paths reuse the same session, including after it has closed.
         """
-        context.require_worker()
+        self._actor.require_worker()
         async with self._uow_factory() as uow:
             result = await uow.votes.get_or_create_build_submission_session(
                 author_account_id=author_account_id,
@@ -240,7 +230,6 @@ class VoteService:
             await uow.commit()
             return result
 
-    @application_operation
     async def start_delete_log_vote(
         self,
         *,
@@ -250,14 +239,13 @@ class VoteService:
         channel_id: int,
         server_id: int,
         menu: VoteMenu = DEFAULT_VOTE_MENU,
-        context: ActingContext,
     ) -> int:
         """Create a message-deletion vote and its target atomically."""
-        author_account_id = context.effective.require_account_id()
-        if context.effective.require_user().guild_id != server_id:
+        author_account_id = self._actor.require_account_id()
+        if self._actor.require_user().guild_id != server_id:
             raise AuthorizationError
         async with self._uow_factory() as uow:
-            await self._permissions.require(context.effective, VOTE_POLL_CREATE, uow=uow)
+            await self._permissions.require(self._actor, VOTE_POLL_CREATE, uow=uow)
             result = await uow.votes.create_delete_log_session(
                 author_account_id=author_account_id,
                 pass_threshold=pass_threshold,
@@ -273,7 +261,6 @@ class VoteService:
     async def create_generic_poll(
         self,
         *,
-        context: ActingContext,
         question: str,
         visibility: VoteVisibility,
         duration_seconds: int,
@@ -288,69 +275,63 @@ class VoteService:
         A server poll belongs to the actor's guild. A network poll belongs to no guild
         and needs aliases usable in every guild.
         """
-        actor = context.effective.require_user()
+        actor = self._actor.require_user()
         author_account_id = actor.require_account_id()
         if scope is PollScope.GUILD and actor.guild_id != guild_id:
             raise AuthorizationError
-        with context.scope():
-            async with self._uow_factory() as uow:
-                if not question.strip():
-                    msg = "Poll question cannot be empty."
+        async with self._uow_factory() as uow:
+            if not question.strip():
+                msg = "Poll question cannot be empty."
+                raise InvalidVoteConfigurationError(msg)
+            if not MIN_POLL_DURATION_SECONDS <= duration_seconds <= MAX_POLL_DURATION_SECONDS:
+                msg = "Poll duration must be between 1 minute and 30 days."
+                raise InvalidVoteConfigurationError(msg, context={"duration_seconds": duration_seconds})
+            menu = menu.validated(VoteKind.GENERIC)
+            if guild_id is not None and any(alias.guild_id not in (None, guild_id) for alias in menu.aliases):
+                msg = "Poll options must belong to the poll guild."
+                raise InvalidVoteConfigurationError(msg)
+            if scope is PollScope.NETWORK:
+                if guild_id is not None:
+                    # No guild may weigh or manage a poll every guild votes in.
+                    msg = "A network poll belongs to no guild."
                     raise InvalidVoteConfigurationError(msg)
-                if not MIN_POLL_DURATION_SECONDS <= duration_seconds <= MAX_POLL_DURATION_SECONDS:
-                    msg = "Poll duration must be between 1 minute and 30 days."
-                    raise InvalidVoteConfigurationError(msg, context={"duration_seconds": duration_seconds})
-                menu = menu.validated(VoteKind.GENERIC)
-                if guild_id is not None and any(alias.guild_id not in (None, guild_id) for alias in menu.aliases):
-                    msg = "Poll options must belong to the poll guild."
+                if any(alias.guild_id is not None for alias in menu.aliases):
+                    # Guild-scoped aliases would leave the other guilds' cards unvotable.
+                    msg = "Network poll options must not be scoped to one guild."
                     raise InvalidVoteConfigurationError(msg)
-                if scope is PollScope.NETWORK:
-                    if guild_id is not None:
-                        # No guild may weigh or manage a poll every guild votes in.
-                        msg = "A network poll belongs to no guild."
-                        raise InvalidVoteConfigurationError(msg)
-                    if any(alias.guild_id is not None for alias in menu.aliases):
-                        # Guild-scoped aliases would leave the other guilds' cards unvotable.
-                        msg = "Network poll options must not be scoped to one guild."
-                        raise InvalidVoteConfigurationError(msg)
-                    await self._permissions.require(actor, VOTE_NETWORK_CREATE, uow=uow)
-                await self._permissions.require(actor, VOTE_POLL_CREATE, uow=uow)
-                result = await uow.votes.create_generic_session(
-                    author_account_id=author_account_id,
-                    question=question.strip(),
-                    visibility=visibility,
-                    deadline=(now or Instant.now()).add(seconds=duration_seconds),
-                    menu=menu,
-                    guild_id=guild_id,
-                    scope=scope,
-                )
-                await uow.commit()
-                return result
+                await self._permissions.require(actor, VOTE_NETWORK_CREATE, uow=uow)
+            await self._permissions.require(actor, VOTE_POLL_CREATE, uow=uow)
+            result = await uow.votes.create_generic_session(
+                author_account_id=author_account_id,
+                question=question.strip(),
+                visibility=visibility,
+                deadline=(now or Instant.now()).add(seconds=duration_seconds),
+                menu=menu,
+                guild_id=guild_id,
+                scope=scope,
+            )
+            await uow.commit()
+            return result
 
-    @application_operation
-    async def get_session(self, vote_session_id: int, *, context: ActingContext) -> VoteSessionSnapshot | None:
+    async def get_session(self, vote_session_id: int) -> VoteSessionSnapshot | None:
         async with self._uow_factory() as uow:
             return await uow.votes.get_by_id(vote_session_id)
 
-    @application_operation
-    async def get_session_for_message(self, message_id: int, *, context: ActingContext) -> VoteSessionSnapshot | None:
+    async def get_session_for_message(self, message_id: int) -> VoteSessionSnapshot | None:
         """Return the session a Discord card displays, so the bot can turn a message into a session."""
         async with self._uow_factory() as uow:
             return await uow.votes.get_by_message(message_id)
 
-    @application_operation
-    async def attach_message(self, vote_session_id: int, message_id: int, *, context: ActingContext) -> None:
+    async def attach_message(self, vote_session_id: int, message_id: int) -> None:
         """Attach an observed presentation message to a session idempotently."""
         async with self._uow_factory() as uow:
             await uow.votes.attach_message(vote_session_id, message_id)
             await uow.commit()
 
-    @application_operation
-    async def list_open(self, kind: VoteKind, *, context: ActingContext) -> Sequence[VoteSessionSnapshot]:
+    async def list_open(self, kind: VoteKind) -> Sequence[VoteSessionSnapshot]:
         async with self._uow_factory() as uow:
             return await uow.votes.list_open(kind)
 
-    @application_operation
     async def list_reviews(
         self,
         filters: ReviewFilters,
@@ -358,14 +339,12 @@ class VoteService:
         sort: ReviewSort = ReviewSort.NEWEST,
         selector: PageSelector = FIRST_PAGE,
         page_size: int = 20,
-        context: ActingContext,
     ) -> Page[VoteSessionSnapshot]:
         """Page build submission and edit votes for reviewers who can see unreviewed builds."""
         async with self._uow_factory() as uow:
-            await self._permissions.require(context.effective, BUILD_SUBMISSION_VIEW_PENDING, uow=uow)
+            await self._permissions.require(self._actor, BUILD_SUBMISSION_VIEW_PENDING, uow=uow)
             return await uow.votes.list_reviews(filters, sort=sort, selector=selector, page_size=page_size)
 
-    @application_operation
     async def cast_vote(
         self,
         vote_session_id: int,
@@ -374,7 +353,6 @@ class VoteService:
         emoji: str | None = None,
         toggle: bool = True,
         count_revision: int | None = None,
-        context: ActingContext,
     ) -> CastVoteResult:
         """Validate eligibility, weigh the ballot, and toggle or replace the actor's ballot.
 
@@ -390,35 +368,20 @@ class VoteService:
         The repository serializes the mutation and any threshold closure.
         """
         return await self._apply_ballot(
-            context.effective.require_user(),
+            self._actor.require_user(),
             vote_session_id,
             option_id,
             emoji=emoji,
             toggle=toggle,
             count_revision=count_revision,
-            context=context,
         )
 
-    @application_operation
     async def _record_observed_reaction(
-        self,
-        voter: UserActor,
-        vote_session_id: int,
-        option_id: str,
-        *,
-        emoji: str,
-        count_revision: int | None,
-        context: ActingContext,
+        self, voter: UserActor, vote_session_id: int, option_id: str, *, emoji: str, count_revision: int | None
     ) -> CastVoteResult:
         """Reconcile a verified card reaction while retaining the recount's executor."""
         return await self._apply_ballot(
-            voter,
-            vote_session_id,
-            option_id,
-            emoji=emoji,
-            toggle=False,
-            count_revision=count_revision,
-            context=context,
+            voter, vote_session_id, option_id, emoji=emoji, toggle=False, count_revision=count_revision
         )
 
     async def _apply_ballot(
@@ -430,10 +393,9 @@ class VoteService:
         emoji: str | None,
         toggle: bool,
         count_revision: int | None,
-        context: ActingContext,
     ) -> CastVoteResult:
         voter = Voter.of(actor)
-        snapshot = await self.get_session(vote_session_id, context=context)
+        snapshot = await self.get_session(vote_session_id)
         if snapshot is None:
             return CastVoteResult(session=None, rejection=VoteRejection.NOT_FOUND)
         if not snapshot.is_open and not (
@@ -470,7 +432,7 @@ class VoteService:
             await uow.commit()
         if mutation is None:
             # The session closed or vanished after it was read above.
-            latest = await self.get_session(vote_session_id, context=context)
+            latest = await self.get_session(vote_session_id)
             rejection = VoteRejection.CLOSED if latest is not None else VoteRejection.NOT_FOUND
             return CastVoteResult(session=latest, rejection=rejection)
         return CastVoteResult(
@@ -480,12 +442,11 @@ class VoteService:
             just_closed=mutation.just_closed,
         )
 
-    @application_operation
-    async def clear_vote(self, vote_session_id: int, *, context: ActingContext) -> CastVoteResult:
+    async def clear_vote(self, vote_session_id: int) -> CastVoteResult:
         """Remove the actor's ballot while the session is open, without toggling it back on."""
-        actor = context.effective.require_user()
+        actor = self._actor.require_user()
         voter = Voter.of(actor)
-        snapshot = await self.get_session(vote_session_id, context=context)
+        snapshot = await self.get_session(vote_session_id)
         if snapshot is None:
             return CastVoteResult(session=None, rejection=VoteRejection.NOT_FOUND)
         if not snapshot.is_open:
@@ -498,7 +459,7 @@ class VoteService:
             mutation = await uow.votes.clear_vote(vote_session_id, voter)
             await uow.commit()
         if mutation is None:
-            latest = await self.get_session(vote_session_id, context=context)
+            latest = await self.get_session(vote_session_id)
             rejection = VoteRejection.CLOSED if latest is not None else VoteRejection.NOT_FOUND
             return CastVoteResult(session=latest, rejection=rejection)
         return CastVoteResult(
@@ -508,10 +469,7 @@ class VoteService:
             just_closed=mutation.just_closed,
         )
 
-    @application_operation
-    async def void_ballots(
-        self, voter: Voter, guild_id: int, *, context: ActingContext
-    ) -> tuple[VoteSessionSnapshot, ...]:
+    async def void_ballots(self, voter: Voter, guild_id: int) -> tuple[VoteSessionSnapshot, ...]:
         """Void a voter's ballots in the open sessions `guild_id` weighs, after it bans them.
 
         Ballots keep their weight when roles change, so a ban is the one membership
@@ -520,7 +478,7 @@ class VoteService:
         """
         changed: list[VoteSessionSnapshot] = []
         for kind in VoteKind:
-            for snapshot in await self.list_open(kind, context=context):
+            for snapshot in await self.list_open(kind):
                 if self._owner_guild_id(snapshot) != guild_id or snapshot.selection_for(voter) is None:
                     continue
                 async with self._uow_factory() as uow:
@@ -530,14 +488,11 @@ class VoteService:
                     changed.append(mutation.session)
         return tuple(changed)
 
-    @application_operation
-    async def close(
-        self, vote_session_id: int, *, recount: FinalRecount | None = None, context: ActingContext
-    ) -> CastVoteResult:
+    async def close(self, vote_session_id: int, *, recount: FinalRecount | None = None) -> CastVoteResult:
         """Count and close a generic poll if its author or an authorized actor requests it."""
-        actor = context.effective.require_user()
+        actor = self._actor.require_user()
         actor.require_account_id()
-        snapshot = await self.get_session(vote_session_id, context=context)
+        snapshot = await self.get_session(vote_session_id)
         if snapshot is None:
             return CastVoteResult(None, VoteRejection.NOT_FOUND)
         if not snapshot.is_open:
@@ -589,7 +544,7 @@ class VoteService:
                 rejection = await self._poll_authority(
                     uow,
                     snapshot,
-                    ActingContext.current().effective,
+                    self._actor,
                     review_action="retry" if snapshot.status is VoteStatus.REVIEW else None,
                 )
                 if rejection is not None:
@@ -627,28 +582,26 @@ class VoteService:
         return CastVoteResult(result, just_closed=status is VoteStatus.CLOSED)
 
     async def close_due(
-        self, now: Instant | None = None, *, context: ActingContext, recount: FinalRecount | None = None
+        self, now: Instant | None = None, *, recount: FinalRecount | None = None
     ) -> Sequence[VoteSessionSnapshot]:
         """Count due polls and resume interrupted counts after their retry time."""
-        with worker_scope(context):
-            async with self._uow_factory() as uow:
-                due = await uow.votes.list_due(now or Instant.now())
-            closed: list[VoteSessionSnapshot] = []
-            for snapshot in due:
-                result = await self._count_and_close(snapshot, recount)
-                if result.just_closed and result.session is not None:
-                    closed.append(result.session)
-            return closed
-
-    @application_operation
-    async def pending_reviews(self, guild_id: int, *, context: ActingContext) -> Sequence[int]:
+        self._actor.require_worker()
         async with self._uow_factory() as uow:
-            if not isinstance(context.effective, UserActor) or context.effective.guild_id != guild_id:
+            due = await uow.votes.list_due(now or Instant.now())
+        closed: list[VoteSessionSnapshot] = []
+        for snapshot in due:
+            result = await self._count_and_close(snapshot, recount)
+            if result.just_closed and result.session is not None:
+                closed.append(result.session)
+        return closed
+
+    async def pending_reviews(self, guild_id: int) -> Sequence[int]:
+        async with self._uow_factory() as uow:
+            if not isinstance(self._actor, UserActor) or self._actor.guild_id != guild_id:
                 raise AuthorizationError
-            await self._permissions.require(context.effective, *_POLL_STAFF_NODES, mode="any", uow=uow)
+            await self._permissions.require(self._actor, *_POLL_STAFF_NODES, mode="any", uow=uow)
             return await uow.votes.pending_reviews(guild_id)
 
-    @application_operation
     async def review_poll(
         self,
         snapshot: VoteSessionSnapshot,
@@ -657,10 +610,9 @@ class VoteService:
         reason: str,
         deadline: Instant | None = None,
         recount: FinalRecount | None = None,
-        context: ActingContext,
     ) -> CastVoteResult:
         """Apply a staff decision to the exact review revision the actor inspected."""
-        actor = context.effective.require_user()
+        actor = self._actor.require_user()
         if snapshot.poll is None or snapshot.status is not VoteStatus.REVIEW:
             return CastVoteResult(snapshot, VoteRejection.CLOSED)
         account = actor.require_account_id()
@@ -690,8 +642,7 @@ class VoteService:
             return CastVoteResult(snapshot, VoteRejection.CLOSED)
         return CastVoteResult(updated, just_closed=status is VoteStatus.CLOSED)
 
-    @application_operation
-    async def configuration(self, guild_id: int, kind: VoteKind, *, context: ActingContext) -> VoteConfiguration:
+    async def configuration(self, guild_id: int, kind: VoteKind) -> VoteConfiguration:
         """Read a consistent snapshot of stored configuration, without applying defaults."""
         async with self._uow_factory() as uow:
             await uow.votes.lock_configuration(guild_id)
@@ -702,14 +653,10 @@ class VoteService:
             await uow.commit()
             return result
 
-    @application_operation
-    async def emoji_preset(self, guild_id: int, kind: VoteKind, *, context: ActingContext) -> EmojiPreset:
-        return (await self.emoji_presets((guild_id,), kind, context=context))[guild_id]
+    async def emoji_preset(self, guild_id: int, kind: VoteKind) -> EmojiPreset:
+        return (await self.emoji_presets((guild_id,), kind))[guild_id]
 
-    @application_operation
-    async def emoji_presets(
-        self, guild_ids: Sequence[int], kind: VoteKind, *, context: ActingContext
-    ) -> dict[int, EmojiPreset]:
+    async def emoji_presets(self, guild_ids: Sequence[int], kind: VoteKind) -> dict[int, EmojiPreset]:
         """Read one preset snapshot for distinct guilds, applying defaults where unset."""
         guilds = tuple(sorted(set(guild_ids)))
         if not guilds:
@@ -738,7 +685,6 @@ class VoteService:
             )
         return EmojiPreset(guild_id, kind, menu)
 
-    @application_operation
-    async def get_role_weights(self, guild_id: int, kind: VoteKind, *, context: ActingContext) -> Sequence[RoleWeight]:
+    async def get_role_weights(self, guild_id: int, kind: VoteKind) -> Sequence[RoleWeight]:
         async with self._uow_factory() as uow:
             return await uow.votes.get_role_weights(guild_id, kind)

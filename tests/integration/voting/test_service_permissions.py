@@ -9,11 +9,12 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.models import Account
-from squid.core.actors import ActingContext, UserActor
+from squid.core.actors import UserActor
 from squid.core.errors import AuthorizationError
 from squid.core.permissions.models import PermissionGrant
 from squid.core.voting.application import VoteService
 from squid.core.voting.domain import PollScope, VoteRejection, VoteStatus, VoteVisibility
+from tests.support.database import TEST_WORKER
 from tests.support.voting import generic_menu
 
 
@@ -21,7 +22,7 @@ async def test_poll_creation_and_closure_recheck_grants_and_credential_scope(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     sessions = migrated_session_factory
-    service = VoteService(uow_factory=partial(SqlAlchemyUnitOfWork, sessions))
+    service = partial(VoteService, uow_factory=partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER))
     async with sessions.begin() as session:
         creator, moderator = Account(), Account()
         session.add_all([creator, moderator])
@@ -30,9 +31,8 @@ async def test_poll_creation_and_closure_recheck_grants_and_credential_scope(
         session.add(PermissionGrant(pattern="vote.poll.close_any", effect=1, subject_account_id=moderator.id))
     operator = UserActor(account_id=creator.id, guild_id=10, capabilities=frozenset({"vote.network.create"}))
 
-    async def create(context: ActingContext, scope: PollScope) -> int:
-        return await service.create_generic_poll(
-            context=context,
+    async def create(actor: UserActor, scope: PollScope) -> int:
+        return await service(actor=actor).create_generic_poll(
             question="Ready?",
             visibility=VoteVisibility.VISIBLE_LIVE,
             duration_seconds=3600,
@@ -42,16 +42,14 @@ async def test_poll_creation_and_closure_recheck_grants_and_credential_scope(
         )
 
     with pytest.raises(AuthorizationError):
-        await create(ActingContext.direct(operator), PollScope.NETWORK)
+        await create(operator, PollScope.NETWORK)
     with pytest.raises(AuthorizationError):
-        await create(
-            ActingContext.direct(replace(operator, credential_scopes=frozenset({"vote.poll.cast"}))), PollScope.GUILD
-        )
-    session_id = await create(ActingContext.direct(operator), PollScope.GUILD)
+        await create(replace(operator, credential_scopes=frozenset({"vote.poll.cast"})), PollScope.GUILD)
+    session_id = await create(operator, PollScope.GUILD)
     reviewer = UserActor(account_id=moderator.id, guild_id=10, capabilities=frozenset({"vote.poll.close_any"}))
     async with sessions.begin() as session:
         await session.execute(delete(PermissionGrant).where(PermissionGrant.subject_account_id == moderator.id))
-    refusal = await service.close(session_id, context=ActingContext.direct(reviewer))
+    refusal = await service(actor=reviewer).close(session_id)
     assert refusal.rejection is VoteRejection.NOT_AUTHORIZED
     assert refusal.session is not None
     assert refusal.session.status is VoteStatus.OPEN

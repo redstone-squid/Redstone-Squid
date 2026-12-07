@@ -7,7 +7,9 @@ repository. WebScope also publishes account changes when it commits.
 from copy import deepcopy
 from typing import override
 
+from squid.core.actors import ActingContext
 from squid.core.permissions.application.ports import PermissionRepository, PermissionSubject, SubjectRecords
+from tests.support.database import TEST_WORKER
 from tests.support.unit_of_work import PublishingFakeUnitOfWork
 
 
@@ -28,8 +30,8 @@ class AccountScope[AccountsT](PublishingFakeUnitOfWork[AccountsT]):
 
 
 class CliScope[RepositoryT, AccountsT](PublishingFakeUnitOfWork[RepositoryT]):
-    def __init__(self, repository: RepositoryT, accounts: AccountsT) -> None:
-        super().__init__(repository)
+    def __init__(self, repository: RepositoryT, accounts: AccountsT, *, context: ActingContext = TEST_WORKER) -> None:
+        super().__init__(repository, context=context)
         self.accounts = deepcopy(accounts)
 
     @property
@@ -38,8 +40,8 @@ class CliScope[RepositoryT, AccountsT](PublishingFakeUnitOfWork[RepositoryT]):
 
 
 class MinecraftScope[RepositoryT, AccountsT](PublishingFakeUnitOfWork[RepositoryT]):
-    def __init__(self, repository: RepositoryT, accounts: AccountsT) -> None:
-        super().__init__(repository)
+    def __init__(self, repository: RepositoryT, accounts: AccountsT, *, context: ActingContext = TEST_WORKER) -> None:
+        super().__init__(repository, context=context)
         self.accounts = deepcopy(accounts)
 
     @property
@@ -48,8 +50,8 @@ class MinecraftScope[RepositoryT, AccountsT](PublishingFakeUnitOfWork[Repository
 
 
 class WebScope[RepositoryT, AccountsT](PublishingFakeUnitOfWork[RepositoryT]):
-    def __init__(self, repository: RepositoryT, accounts: AccountsT) -> None:
-        super().__init__(repository)
+    def __init__(self, repository: RepositoryT, accounts: AccountsT, *, context: ActingContext = TEST_WORKER) -> None:
+        super().__init__(repository, context=context)
         self._accounts = accounts
         self.accounts = deepcopy(accounts)
 

@@ -23,7 +23,6 @@ from squid.api.links import relative_url_for
 from squid.api.pagination import CursorParam, ListResponse, OffsetParam, Page, PageSizeParam, resolve_selector
 from squid.api.private_responses import private_response
 from squid.api.v1.schemas.schematics import SchematicSummary, VideoCreateRequest, VideoResponse
-from squid.core.actors import ActingContext
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.errors import BuildNotFoundError
 from squid.core.pagination import ChronologicalSort
@@ -58,11 +57,9 @@ async def list_build_schematics(
     sort: FromQuery[AttachmentListSort] = AttachmentListSort.ID,
 ) -> Page[SchematicSummary]:
     """List analyzed schematics attached to a approved build."""
-    await build_queries.require_public(build_id, context=ActingContext.current())
+    await build_queries.require_public(build_id)
     selector = resolve_selector(offset=offset, cursor=cursor)
-    page = await schematics.list_public_page(
-        build_id, selector=selector, page_size=page_size, sort=sort, context=ActingContext.current()
-    )
+    page = await schematics.list_public_page(build_id, selector=selector, page_size=page_size, sort=sort)
     return Page[SchematicSummary].from_domain(
         page,
         lambda schematic: SchematicSummary.from_domain(
@@ -104,10 +101,10 @@ async def get_schematic_content(
 
     The submitter and reviewers can also download them while the build awaits review.
     """
-    build = await build_queries.get_access(build_id, context=caller.context())
+    build = await build_queries.get_access(build_id)
     if build is None:
         raise BuildNotFoundError(build_id)
-    download = await schematics.public_download(build_id, schematic_id, context=ActingContext.current())
+    download = await schematics.public_download(build_id, schematic_id)
     # Generate the filename from IDs and the known format so user-supplied names
     # cannot introduce characters into the response header.
     filename = f"build-{build_id}-schematic-{schematic_id}.{download.source_format.value}"
@@ -165,11 +162,9 @@ async def render_build_schematic(
     Omitted camera parameters use deployment defaults. Reuse a stored preview
     when its recipe matches; otherwise render it during this request.
     """
-    await build_queries.require_public(build_id, context=ActingContext.current())
+    await build_queries.require_public(build_id)
     rendered = await schematics.render_now(
-        build_id,
-        request=schematics.render_recipe(width=width, height=height, yaw=yaw, pitch=pitch, zoom=zoom),
-        context=ActingContext.current(),
+        build_id, request=schematics.render_recipe(width=width, height=height, yaw=yaw, pitch=pitch, zoom=zoom)
     )
     return Response(
         content=rendered.png,
@@ -204,7 +199,7 @@ async def get_schematic_render_content(
     recipe_hash: Annotated[str, PathParameter(pattern=r"^[0-9a-f]{64}$")], schematics: Schematics
 ) -> Response[bytes]:
     """Return a content-addressed PNG preview from private object storage."""
-    content = await schematics.render_content(recipe_hash, context=ActingContext.current())
+    content = await schematics.render_content(recipe_hash)
     return Response(
         content=content,
         media_type="image/png",
@@ -222,7 +217,7 @@ async def get_schematic_render_content(
 )
 async def get_schematic_resource_pack(request: Request, schematics: Schematics) -> Redirect:
     """Redirect to the content-addressed resource pack that server renders use."""
-    pack = await schematics.previews.resource_pack(context=ActingContext.current())
+    pack = await schematics.previews.resource_pack()
     return Redirect(
         relative_url_for(request, "schematic_resource_pack_content", sha256=pack.sha256),
         status_code=307,
@@ -251,7 +246,7 @@ async def get_schematic_resource_pack_content(
     sha256: Annotated[str, PathParameter(pattern=r"^[0-9a-f]{64}$")], schematics: Schematics
 ) -> Response[bytes]:
     """Return the configured resource pack while its digest still matches."""
-    pack = await schematics.previews.resource_pack(context=ActingContext.current())
+    pack = await schematics.previews.resource_pack()
     if pack.sha256 != sha256:
         raise SchematicNotFoundError(context={"sha256": sha256})
     return Response(
@@ -283,14 +278,9 @@ async def submit_schematic_video(
     caller.require_account_id()
     if schematics.videos is None:
         raise SchematicSupportUnavailableError
-    await build_queries.require_public(build_id, context=caller.context())
-    status = await schematics.videos.submit_video(
-        build_id,
-        schematic_id,
-        data.to_request(),
-        context=caller.context(),
-    )
-    await build_queries.require_public(status.build_id, context=caller.context())
+    await build_queries.require_public(build_id)
+    status = await schematics.videos.submit_video(build_id, schematic_id, data.to_request())
+    await build_queries.require_public(status.build_id)
     result = VideoResponse.from_status(
         status,
         status_url=relative_url_for(request, "get_schematic_video", video_id=status.id),
@@ -328,7 +318,6 @@ async def list_own_schematic_videos(
         filters=VideoListFilters(tuple(schematic_id or ())),
         selector=resolve_selector(offset=offset, cursor=cursor, sort=sort),
         page_size=page_size,
-        context=caller.context(),
     )
     return Page[VideoResponse].from_domain(
         page,
@@ -359,11 +348,8 @@ async def get_schematic_video(
     caller.require_account_id()
     if schematics.videos is None:
         raise SchematicSupportUnavailableError
-    status = await schematics.videos.get_video(
-        video_id,
-        context=caller.context(),
-    )
-    await build_queries.require_public(status.build_id, context=caller.context())
+    status = await schematics.videos.get_video(video_id)
+    await build_queries.require_public(status.build_id)
     result = VideoResponse.from_status(
         status,
         status_url=relative_url_for(request, "get_schematic_video", video_id=status.id),
@@ -395,15 +381,9 @@ async def get_schematic_video_content(
     caller.require_account_id()
     if schematics.videos is None:
         raise SchematicSupportUnavailableError
-    status = await schematics.videos.get_video(
-        video_id,
-        context=caller.context(),
-    )
-    await build_queries.require_public(status.build_id, context=caller.context())
-    content = await schematics.videos.open_video_content(
-        video_id,
-        context=caller.context(),
-    )
+    status = await schematics.videos.get_video(video_id)
+    await build_queries.require_public(status.build_id)
+    content = await schematics.videos.open_video_content(video_id)
     return Response(
         content,
         media_type="video/mp4",

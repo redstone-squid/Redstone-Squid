@@ -1,6 +1,6 @@
 """Adapters and the registered source catalogue for suggestions."""
 
-from squid.core.suggestions.infrastructure.cache import TtlCache
+from squid.core.suggestions.infrastructure.cache import SuggestionCache
 from squid.core.suggestions.infrastructure.catalogue import build_registry
 from squid.core.suggestions.infrastructure.repository import (
     DocumentEntry,
@@ -11,7 +11,7 @@ from squid.core.suggestions.infrastructure.repository import (
 __all__ = [
     "DocumentEntry",
     "PostgresSuggestionRepository",
+    "SuggestionCache",
     "TagEntry",
-    "TtlCache",
     "build_registry",
 ]

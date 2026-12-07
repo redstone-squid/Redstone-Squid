@@ -7,7 +7,7 @@ import pytest
 
 from squid.api.security import Caller
 from squid.api.v1.votes import VoteInput, cast_vote, clear_vote
-from squid.core.actors import ActingContext, Actor
+from squid.core.actors import Actor
 from squid.core.errors import AuthenticationError, AuthorizationError, ConflictError, ValidationError
 from squid.core.voting.application import VoteService
 from squid.core.voting.domain import (
@@ -20,6 +20,7 @@ from squid.core.voting.domain import (
     VoteSessionSnapshot,
 )
 from squid.core.voting.errors import VoteSessionNotFoundError
+from tests.support.acting import ActorBound
 from tests.support.voting import build_snapshot
 from tests.unit.api.fakes import credential_nodes
 
@@ -55,14 +56,18 @@ class CastCall:
     option_id: str
 
 
-class VoteRecorder(VoteService):
-    def __init__(self, session: VoteSessionSnapshot, *, rejection: VoteRejection | None = None) -> None:
+class VoteRecorder(ActorBound, VoteService):
+    def __init__(
+        self, session: VoteSessionSnapshot, *, rejection: VoteRejection | None = None, caller: Caller | None = None
+    ) -> None:
+        """Record votes as the service the request opens for `caller` would cast them."""
+        self.actor = (caller or account()).to_actor()
         self.session = session
         self.rejection = rejection
         self.cast_calls: list[CastCall] = []
 
     @override
-    async def get_session(self, vote_session_id: int, *, context: ActingContext) -> VoteSessionSnapshot | None:
+    async def get_session(self, vote_session_id: int) -> VoteSessionSnapshot | None:
         assert vote_session_id == 12
         return self.session
 
@@ -75,17 +80,16 @@ class VoteRecorder(VoteService):
         emoji: str | None = None,
         toggle: bool = True,
         count_revision: int | None = None,
-        context: ActingContext,
     ) -> CastVoteResult:
-        actor = context.effective
+        actor = self.acting_actor()
         assert emoji is None
         assert not toggle
         self.cast_calls.append(CastCall(vote_session_id, actor, option_id))
         return CastVoteResult(self.session, rejection=self.rejection)
 
     @override
-    async def clear_vote(self, vote_session_id: int, *, context: ActingContext) -> CastVoteResult:
-        actor = context.effective
+    async def clear_vote(self, vote_session_id: int) -> CastVoteResult:
+        actor = self.acting_actor()
         self.cast_calls.append(CastCall(vote_session_id, actor, "clear"))
         return CastVoteResult(self.session, rejection=self.rejection)
 
@@ -103,8 +107,8 @@ async def test_a_web_vote_names_only_the_option() -> None:
 
 @pytest.mark.asyncio
 async def test_a_cli_caller_with_no_discord_identity_can_vote() -> None:
-    votes = VoteRecorder(snapshot())
     cli = Caller(kind="cli", subject="account:1", nodes=credential_nodes("vote.poll.cast"), account_id=1)
+    votes = VoteRecorder(snapshot(), caller=cli)
 
     response = await cast_vote.fn(12, VoteInput(option_id="approve"), votes, cli)
 
@@ -138,10 +142,11 @@ async def test_every_vote_rejection_maps_to_a_typed_api_error(
     error_type: type[Exception],
 ) -> None:
     session = snapshot()
-    votes = VoteRecorder(session, rejection=rejection)
+    caller = account(f"account:{rejection.value}")
+    votes = VoteRecorder(session, rejection=rejection, caller=caller)
 
     with pytest.raises(error_type):
-        await cast_vote.fn(12, VoteInput(option_id="approve"), votes, account(f"account:{rejection.value}"))
+        await cast_vote.fn(12, VoteInput(option_id="approve"), votes, caller)
 
 
 async def test_clear_acts_as_the_authenticated_caller() -> None:

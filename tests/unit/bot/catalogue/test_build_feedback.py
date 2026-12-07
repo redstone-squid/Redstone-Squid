@@ -3,7 +3,6 @@
 from unittest.mock import AsyncMock, create_autospec
 
 from squid.bot.catalogue.build_feedback import BuildReportScreen, BuildVersionsScreen
-from squid.core.actors import ActingContext, UserActor
 from squid.core.builds.application import BuildQueryService, BuildService
 from squid.core.builds.domain import BuildCategory, BuildStatus
 from squid.core.builds.domain.compatibility import PendingVersionResults, VersionCompatibility
@@ -12,8 +11,7 @@ from squid.core.reports.application import CatalogueReports
 from squid.core.reports.domain import ReportKind
 from squid.core.versions.domain import MinecraftVersion, ReleaseCatalogue
 from squid_ui.ext.discord.testing import stage
-
-CONTEXT = ActingContext.direct(UserActor(account_id=7))
+from tests.support.services import bot_application
 
 
 def _door() -> Door:
@@ -30,7 +28,7 @@ def _key(ui: object, suffix: str) -> str:
 
 async def test_report_sends_the_kind_and_its_details() -> None:
     reports = create_autospec(CatalogueReports, instance=True)
-    screen = BuildReportScreen(_door(), reports, AsyncMock(return_value=CONTEXT))
+    screen = BuildReportScreen(_door(), AsyncMock(return_value=bot_application(catalogue_reports=reports)))
     async with stage(screen, owner=object()) as ui:
         ui.assert_within_limits()
         assert any("use Versions instead" in text for text in ui.texts())
@@ -38,7 +36,7 @@ async def test_report_sends_the_kind_and_its_details() -> None:
         await form.submit({"category": "Extender", "note": "It pushes blocks"})
         assert any("Moderators will look at your report" in text for text in ui.texts())
     reports.submit.assert_awaited_once_with(
-        12, ReportKind.WRONG_CATEGORY, note="It pushes blocks", category=BuildCategory.EXTENDER, context=CONTEXT
+        12, ReportKind.WRONG_CATEGORY, note="It pushes blocks", category=BuildCategory.EXTENDER
     )
 
 
@@ -48,9 +46,12 @@ async def test_versions_show_confirmed_and_waiting_results() -> None:
         _door(),
         pending,
         may_decide=False,
-        builds=create_autospec(BuildService, instance=True),
-        queries=create_autospec(BuildQueryService, instance=True),
-        acting=AsyncMock(return_value=CONTEXT),
+        acting=AsyncMock(
+            return_value=bot_application(
+                builds=create_autospec(BuildService, instance=True),
+                build_queries=create_autospec(BuildQueryService, instance=True),
+            )
+        ),
     )
     async with stage(screen, owner=object()) as ui:
         ui.assert_within_limits()
@@ -72,18 +73,16 @@ async def test_maintainers_settle_a_release_and_members_add_results() -> None:
         build,
         [PendingVersionResults(12, "Java 1.21.4", works=0, fails=2)],
         may_decide=True,
-        builds=builds,
-        queries=queries,
-        acting=AsyncMock(return_value=CONTEXT),
+        acting=AsyncMock(return_value=bot_application(builds=builds, build_queries=queries)),
     )
     async with stage(screen, owner=object()) as ui:
         await ui.select(_key(ui, "decide"), ["Java 1.21.4"])
         ui.assert_within_limits()
         assert any("What is true for Java 1.21.4?" in text for text in ui.texts())
         await ui.press(_key(ui, "fails"))
-        builds.settle_version_results.assert_awaited_once_with(12, "Java 1.21.4", compatible=False, context=CONTEXT)
+        builds.settle_version_results.assert_awaited_once_with(12, "Java 1.21.4", compatible=False)
         assert any("Updated Java 1.21.4." in text for text in ui.texts())
 
         form = await ui.press_for_form(_key(ui, "add"))
         await form.submit({"version": "1.21.4", "works": "works"})
-    builds.report_compatibility.assert_awaited_once_with(12, "1.21.4", compatible=True, context=CONTEXT)
+    builds.report_compatibility.assert_awaited_once_with(12, "1.21.4", compatible=True)

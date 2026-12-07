@@ -9,13 +9,14 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.models import Account
-from squid.core.actors import ActingContext, UserActor
+from squid.core.actors import UserActor, WorkerActor
 from squid.core.auth.application import ApiKeyService
 from squid.core.auth.models.entities import ApiKey
 from squid.core.errors import AuthorizationError
 from squid.core.permissions.application import PermissionService, SubjectRuleCache
 from squid.core.permissions.application.ports import AuditEntry
 from squid.core.permissions.domain.models import AuditAction, AuditSubjectKind
+from tests.support.database import TEST_WORKER
 
 
 async def test_issuance_checks_current_authority_despite_a_cached_grant(
@@ -26,9 +27,14 @@ async def test_issuance_checks_current_authority_despite_a_cached_grant(
         session.add(account)
         await session.flush()
         account_id = account.id
-    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     permissions = PermissionService(uow_factory=factory, cache=SubjectRuleCache())
-    api_keys = ApiKeyService("test-pepper", uow_factory=factory, permissions=permissions)
+    api_keys = ApiKeyService(
+        "test-pepper",
+        uow_factory=factory,
+        permissions=permissions,
+        actor=UserActor(account_id=account_id),
+    )
     subject = UserActor(account_id=account_id)
     node = "build.submission.approve"
     async with factory() as uow:
@@ -48,12 +54,7 @@ async def test_issuance_checks_current_authority_despite_a_cached_grant(
         )
         await uow.commit()
     assert (await permissions.check(subject, node)).allowed
-    issued = await api_keys.issue(
-        label="Before revocation",
-        scopes=[node],
-        owner_account_id=account_id,
-        context=ActingContext.direct(UserActor(account_id=account_id)),
-    )
+    issued = await api_keys.issue(label="Before revocation", scopes=[node], owner_account_id=account_id)
     assert issued.key.id > 0
 
     async with factory() as uow:
@@ -70,12 +71,7 @@ async def test_issuance_checks_current_authority_despite_a_cached_grant(
     # Keep the cache stale: key issuance must read authority inside its own transaction.
     assert (await permissions.check(subject, node)).allowed
     with pytest.raises(AuthorizationError):
-        await api_keys.issue(
-            label="After revocation",
-            scopes=[node],
-            owner_account_id=account_id,
-            context=ActingContext.direct(UserActor(account_id=account_id)),
-        )
+        await api_keys.issue(label="After revocation", scopes=[node], owner_account_id=account_id)
     async with migrated_session_factory() as session:
         assert await session.scalar(select(func.count()).select_from(ApiKey)) == 1
 
@@ -98,10 +94,12 @@ async def test_failed_commit_rolls_back_the_flushed_key_before_returning_a_secre
         async def commit(self) -> None:
             raise RuntimeError("commit failed")
 
-    api_keys = ApiKeyService("test-pepper", uow_factory=partial(FailingCommit, migrated_session_factory))
+    api_keys = ApiKeyService(
+        "test-pepper",
+        uow_factory=partial(FailingCommit, migrated_session_factory, TEST_WORKER),
+        actor=WorkerActor(worker_name="api-key-bootstrap"),
+    )
     with pytest.raises(RuntimeError, match="commit failed"):
-        await api_keys.issue(
-            label="Abandoned", scopes=["build.submission.read"], context=ActingContext.worker("api-key-bootstrap")
-        )
+        await api_keys.issue(label="Abandoned", scopes=["build.submission.read"])
     async with migrated_session_factory() as session:
         assert await session.scalar(select(func.count()).select_from(ApiKey)) == 0

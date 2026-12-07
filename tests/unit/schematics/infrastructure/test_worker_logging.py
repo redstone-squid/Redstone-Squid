@@ -20,7 +20,6 @@ from pytest_mock import MockerFixture
 from pythonjsonlogger.json import JsonFormatter
 
 from squid.config import LogConfig, LoggingConfig, ObservabilityConfig, SchematicConfig
-from squid.core.actors import ActingContext
 from squid.core.artifacts import ArtifactStore
 from squid.core.schematics.application.jobs import ClaimedSchematicJob, SchematicJobService
 from squid.core.schematics.domain.models import AnalyzerCapabilities
@@ -40,6 +39,7 @@ from squid.core.schematics.infrastructure.worker import (
 from squid.core.schematics.infrastructure.worker_contracts import WorkerLimits
 from squid.logging_config import build_logging_config
 from squid_ui.ext.discord.testing import AsyncCallRecorder
+from tests.support.database import TEST_WORKER
 from tests.support.services import unconfigured
 
 
@@ -408,10 +408,12 @@ async def test_job_runner_publishes_the_job_id_to_the_worker(mocker: MockerFixtu
             self.completed = AsyncCallRecorder(result=True)
 
         @override
-        async def complete(self, *args: Any, context: ActingContext, **kwargs: Any) -> bool:
+        async def complete(self, *args: Any, **kwargs: Any) -> bool:
             return await self.completed(*args, **kwargs)
 
-    runner = SchematicJobRunner(Jobs(), unconfigured(ArtifactStore), Analyzer(), SchematicConfig())
+    runner = SchematicJobRunner(
+        Jobs(), unconfigured(ArtifactStore), Analyzer(), SchematicConfig(), actor=TEST_WORKER.effective
+    )
     job = ClaimedSchematicJob(
         id=4242, operation="capabilities", input_keys=(), params={}, attempts=1, claim_token=uuid4()
     )

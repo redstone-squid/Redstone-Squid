@@ -51,7 +51,7 @@ from squid.core.permissions.domain.catalogue import (
 )
 async def get_creator_alias(alias_id: FromPath[int], accounts: Accounts, caller: CurrentCaller) -> CreatorAliasDetail:
     """Return a creator credit without exposing its linked account."""
-    alias = await accounts.get_creator_alias(alias_id, context=caller.context())
+    alias = await accounts.get_creator_alias(alias_id)
     if alias is None:
         raise CreatorAliasNotFoundError(alias_id)
     return CreatorAliasDetail.from_domain(alias)
@@ -68,7 +68,7 @@ async def look_up_creator_alias(
     name: Annotated[str, QueryParameter(min_length=1, max_length=255)], accounts: Accounts, caller: CurrentCaller
 ) -> CreatorAliasDetail:
     """Find a creator credit by name, ignoring case and Unicode spelling differences."""
-    alias = await accounts.get_creator_alias(name, context=caller.context())
+    alias = await accounts.get_creator_alias(name)
     if alias is None:
         raise CreatorAliasNotFoundError(name)
     return CreatorAliasDetail.from_domain(alias)
@@ -134,17 +134,14 @@ async def creator_name_summary(
     caller: CurrentCaller,
 ) -> CreditedNameSummary:
     """Summarize the approved builds crediting this name, who owns those credits, and what the caller has claimed."""
-    alias = await accounts.get_creator_alias(name, context=caller.context())
+    alias = await accounts.get_creator_alias(name)
     if alias is None:
         raise CreatorAliasNotFoundError(name)
-    context = caller.context()
-    stats = await statistics.creator_stats(BuildListFilters(creator_name_ids=(alias.id,)), context=context)
-    ownership = await accounts.credit_ownership(alias.id, context=context)
+    stats = await statistics.creator_stats(BuildListFilters(creator_name_ids=(alias.id,)))
+    ownership = await accounts.credit_ownership(alias.id)
     builds = {
         mention.build_id: CreditedBuild(mention.build_id, mention.catalogue_name)
-        for mention in await build_queries.get_public_mentions(
-            [credit.build_id for credit in ownership.unlinked], context=context
-        )
+        for mention in await build_queries.get_public_mentions([credit.build_id for credit in ownership.unlinked])
     }
     return CreditedNameSummary(
         alias.id,
@@ -185,10 +182,10 @@ async def claim_credits(
 
     A moderator reviews the request and may approve only some of its credits.
     """
-    name = await accounts.get_creator_alias(alias_id, context=caller.context())
+    name = await accounts.get_creator_alias(alias_id)
     if name is None:
         raise CreatorAliasNotFoundError(alias_id)
-    claim = await accounts.request_alias_claim(name.name, context=caller.context())
+    claim = await accounts.request_alias_claim(name.name)
     return CreditClaimDetail.from_claim(claim)
 
 
@@ -210,9 +207,7 @@ async def claim_queue(
 ) -> Page[CreditClaimReview]:
     """List pending credit claims oldest first, with the claimant's identities and each credit's build and owner."""
     page = await accounts.claim_review_page(
-        context=caller.context(),
-        selector=resolve_selector(offset=offset, cursor=cursor, sort=sort),
-        page_size=page_size,
+        selector=resolve_selector(offset=offset, cursor=cursor, sort=sort), page_size=page_size
     )
     return Page.from_domain(page, CreditClaimReview.from_review)
 
@@ -237,9 +232,7 @@ async def approve_claim(
 ) -> CreditClaimDetail:
     """Approve selected credits and close the request."""
     return CreditClaimDetail.from_claim(
-        await accounts.approve_alias_claim(
-            claim_id, context=caller.context(), credit_ids=data.credit_ids, reassign=data.reassign
-        )
+        await accounts.approve_alias_claim(claim_id, credit_ids=data.credit_ids, reassign=data.reassign)
     )
 
 
@@ -261,7 +254,7 @@ async def reject_claim(
     _reservation: NamedDependency[SkipValidation[None]],
 ) -> CreditClaimDetail:
     """Close a claim without assigning its credits."""
-    return CreditClaimDetail.from_claim(await accounts.reject_alias_claim(claim_id, context=caller.context()))
+    return CreditClaimDetail.from_claim(await accounts.reject_alias_claim(claim_id))
 
 
 claims_router = Router(

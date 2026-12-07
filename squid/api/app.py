@@ -51,6 +51,8 @@ from squid.api.v1 import TAGS_METADATA
 from squid.api.v1 import router as v1_router
 from squid.bootstrap import create_api_runtime
 from squid.config import ApiProcessConfig, RuntimeConfig, load_api_process_config, load_or_exit
+from squid.core.actors import ActingContext
+from squid.core.diagnostics.application import ErrorReportService
 from squid.core.permissions.domain.catalogue import ACCOUNT_VERIFY_RELAY
 from squid.logging_config import configure_api_logging
 from squid.observability import configure_observability
@@ -124,7 +126,7 @@ class User(BaseModel):
 )
 async def get_verification_code(data: JSONBody[User], accounts: Accounts, caller: CurrentCaller) -> int:
     """Generate a verification code for a user."""
-    return await accounts.generate_verification_code(data.uuid, context=caller.context())
+    return await accounts.generate_verification_code(data.uuid)
 
 
 @post(
@@ -148,7 +150,7 @@ async def get_verification_code_compatibility(
     data: JSONBody[User],
     accounts: Accounts,
 ) -> int:
-    return await accounts.generate_verification_code(data.uuid, context=caller.context())
+    return await accounts.generate_verification_code(data.uuid)
 
 
 def create_api_app(
@@ -177,13 +179,19 @@ def create_api_app(
                 # The API holds its own rule cache, so it needs its own watcher:
                 # a grant made in Discord has to reach HTTP checks too.
                 supervisor = BackgroundTaskSupervisor()
-                supervisor.capture_failures_into(runtime.services.error_reports)
+
+                def reports(context: ActingContext) -> ErrorReportService:
+                    return runtime.open(context).error_reports
+
+                supervisor.capture_failures_into(reports)
                 async with supervisor.running():
                     app.state.background_tasks = supervisor
-                    start_permission_epoch_watch(supervisor, runtime.services.permission_epoch)
+                    start_permission_epoch_watch(
+                        supervisor, runtime.open(ActingContext.worker("permission-epoch")).permission_epoch
+                    )
                     start_log_capture(
                         supervisor,
-                        runtime.services.error_reports,
+                        reports,
                         enabled=resolved_config.diagnostics.capture_logged_errors,
                         capacity=resolved_config.diagnostics.log_capture_queue,
                     )

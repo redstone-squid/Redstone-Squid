@@ -38,10 +38,6 @@ class RecordingProvider:
         return (Candidate.create("seamless", "Seamless"),)
 
 
-def service(*sources: SuggestionSource) -> SuggestionService:
-    return SuggestionService(SuggestionRegistry.of(sources))
-
-
 def restrictions_source() -> SuggestionSource:
     return SuggestionSource(
         id="approved_restrictions",
@@ -83,21 +79,13 @@ class PermissionAnswer(PermissionService):
 
 
 @dataclass(frozen=True, slots=True)
-class Services:
+class Application:
+    suggestions: SuggestionService
     permissions: PermissionService
 
 
-@dataclass(frozen=True, slots=True)
-class Runtime:
-    services: Services
-
-
-def request_for(*, allowed: bool = False) -> Request:
-    app = Litestar([])
-    app.state.runtime = Runtime(Services(PermissionAnswer(allowed)))
-    scope = cast(Scope, {"type": "http", "litestar_app": app, "headers": []})
-
-    return Request(scope)
+def request_for() -> Request:
+    return Request(cast(Scope, {"type": "http", "litestar_app": Litestar([]), "headers": []}))
 
 
 def caller(*, anonymous: bool = True) -> Caller:
@@ -106,11 +94,17 @@ def caller(*, anonymous: bool = True) -> Caller:
     return Caller(kind="account", subject="account:1", nodes=UNBOUNDED, account_id=1)
 
 
+def opened(*sources: SuggestionSource, viewer: Caller | None = None, allowed: bool = False) -> Application:
+    """The application a request opens for `viewer`, serving `sources`."""
+    actor = (viewer or caller()).to_actor()
+    return Application(SuggestionService(SuggestionRegistry.of(sources), actor=actor), PermissionAnswer(allowed))
+
+
 async def test_a_source_returns_ranked_items() -> None:
     response = await suggest.fn(
         "approved_restrictions",
         request_for(),
-        service(restrictions_source()),
+        opened(restrictions_source()),
         caller(),
         q="seam",
     )
@@ -121,14 +115,14 @@ async def test_a_source_returns_ranked_items() -> None:
 
 async def test_an_unknown_source_is_a_not_found_because_it_is_a_bad_url() -> None:
     with pytest.raises(NotFoundError):
-        await suggest.fn("nope", request_for(), service(restrictions_source()), caller())
+        await suggest.fn("nope", request_for(), opened(restrictions_source()), caller())
 
 
 async def test_an_enumerable_source_carries_an_etag_a_client_can_cache_on() -> None:
     response = await suggest.fn(
         "approved_restrictions",
         request_for(),
-        service(restrictions_source()),
+        opened(restrictions_source()),
         caller(),
     )
     assert response.content.revision is not None
@@ -138,21 +132,21 @@ async def test_an_enumerable_source_carries_an_etag_a_client_can_cache_on() -> N
 
 async def test_a_queried_source_is_not_cached() -> None:
     queried = SuggestionSource(id="builds", provider=StaticProvider.of(["1"]))
-    response = await suggest.fn("builds", request_for(), service(queried), caller())
+    response = await suggest.fn("builds", request_for(), opened(queried), caller())
     assert response.content.revision is None
     assert "ETag" not in response.headers
 
 
 async def test_a_gated_source_is_empty_for_an_anonymous_caller() -> None:
-    response = await suggest.fn("builds_pending", request_for(), service(gated_source()), caller())
+    response = await suggest.fn("builds_pending", request_for(), opened(gated_source()), caller())
     assert response.content.items == []
 
 
 async def test_a_gated_source_is_served_to_a_caller_holding_the_node() -> None:
     response = await suggest.fn(
         "builds_pending",
-        request_for(allowed=True),
-        service(gated_source()),
+        request_for(),
+        opened(gated_source(), viewer=caller(anonymous=False), allowed=True),
         caller(anonymous=False),
     )
     assert [item.value for item in response.content.items] == ["7"]
@@ -161,7 +155,7 @@ async def test_a_gated_source_is_served_to_a_caller_holding_the_node() -> None:
 async def test_the_limit_is_passed_through_and_bounded() -> None:
     provider = RecordingProvider()
     source = SuggestionSource(id="approved_restrictions", provider=provider)
-    await suggest.fn("approved_restrictions", request_for(), service(source), caller(), q="s", limit=3)
+    await suggest.fn("approved_restrictions", request_for(), opened(source), caller(), q="s", limit=3)
     assert provider.requests[0].limit == 3
 
 
@@ -171,7 +165,7 @@ async def test_the_category_query_parameter_becomes_request_context() -> None:
     await suggest.fn(
         "approved_restrictions",
         request_for(),
-        service(source),
+        opened(source),
         caller(),
         q="s",
         category="door",
@@ -186,12 +180,14 @@ async def test_the_signed_in_account_reaches_viewer_scoped_providers() -> None:
         provider=provider,
         visibility=Visibility.VIEWER_SCOPED,
     )
-    await suggest.fn("approved_restrictions", request_for(), service(source), caller(anonymous=False))
+    await suggest.fn(
+        "approved_restrictions", request_for(), opened(source, viewer=caller(anonymous=False)), caller(anonymous=False)
+    )
     assert provider.requests[0].viewer.linked_account_id == 1
 
 
 async def test_sources_are_published_so_a_client_need_not_hardcode_them() -> None:
-    published = await list_sources.fn(service(restrictions_source(), gated_source()))
+    published = await list_sources.fn(opened(restrictions_source(), gated_source()).suggestions)
     by_id = {item.id: item for item in published}
     assert by_id["approved_restrictions"].kind == "enumerable"
     assert by_id["approved_restrictions"].requires_authentication is False

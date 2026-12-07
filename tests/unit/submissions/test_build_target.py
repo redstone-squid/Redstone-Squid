@@ -9,7 +9,6 @@ from uuid import UUID
 
 import pytest
 
-from squid.core.actors import ActingContext, AnonymousActor
 from squid.core.builds.domain import BuildCategory, BuildSpec, BuildStatus, MediaLink, ShowcaseTag, UnresolvedTags
 from squid.core.builds.domain.credits import Credit, CreditAttribution, CreditKind, CreditRole, name_credits
 from squid.core.builds.domain.tags import RestrictionField
@@ -55,7 +54,7 @@ class FakeBuilds:
         self.calls: list[tuple[Build, dict[str, object]]] = []
         self.created: dict[UUID, Build] = {}
 
-    async def get_by_source_submission_draft_id(self, draft_id: UUID, *, context: ActingContext) -> Build | None:
+    async def get_by_source_submission_draft_id(self, draft_id: UUID) -> Build | None:
         return self.created.get(draft_id)
 
     async def prepare_for_account(
@@ -66,7 +65,6 @@ class FakeBuilds:
         source_submission_draft_id: UUID,
         display_name: str | None,
         ai_generated: bool,
-        context: ActingContext,
     ) -> Build:
         if self.error is not None:
             raise self.error
@@ -92,7 +90,7 @@ class FakeTags:
     def __init__(self, definitions: tuple[TagDefinition, ...] = ()) -> None:
         self.definitions = definitions
 
-    async def public_definitions(self, *, context: ActingContext) -> tuple[TagDefinition, ...]:
+    async def public_definitions(self) -> tuple[TagDefinition, ...]:
         return self.definitions
 
 
@@ -100,10 +98,10 @@ class FakeVersions:
     def __init__(self, versions: tuple[MinecraftVersion, ...] | None = None) -> None:
         self.versions = versions or (MinecraftVersion("Java", 26, 1, 2),)
 
-    async def list_all(self, *, context: ActingContext) -> tuple[VersionEntry, ...]:
+    async def list_all(self) -> tuple[VersionEntry, ...]:
         return tuple(VersionEntry(index, version) for index, version in enumerate(self.versions))
 
-    async def resolve_spec(self, version_spec: str, *, context: ActingContext) -> list[str]:
+    async def resolve_spec(self, version_spec: str) -> list[str]:
         raise ValueError("No compatibility resolution configured")
 
 
@@ -187,7 +185,7 @@ async def test_adapter_creates_every_category_with_direct_account_ownership(
     builds = FakeBuilds()
 
     result = await SubmissionBuildPreparation(builds, FakeTags(), FakeVersions()).prepare(
-        _submission(submission_category), context=ActingContext.direct(AnonymousActor())
+        _submission(submission_category)
     )
 
     build, arguments = builds.calls[0]
@@ -240,9 +238,7 @@ async def test_general_patterns_survive_prefill_durable_payload_and_build(catego
     restored = decode_submission(payload)
     assert restored == normalized
 
-    build = await SubmissionBuildPreparation(FakeBuilds(), FakeTags((pattern,)), FakeVersions()).prepare(
-        restored, context=ActingContext.direct(AnonymousActor())
-    )
+    build = await SubmissionBuildPreparation(FakeBuilds(), FakeTags((pattern,)), FakeVersions()).prepare(restored)
     assert isinstance(build, Build)
     assert build.patterns == [pattern.display_name]
     assert build.extra_info.get("unknown_patterns") == ["Spiral Staircase"]
@@ -310,7 +306,7 @@ async def test_adapter_preserves_tags_timings_rights_and_opaque_artifact_origin(
         builds,
         FakeTags((restriction, pattern, showcase)),
         FakeVersions(),
-    ).prepare(submission, context=ActingContext.direct(AnonymousActor()))
+    ).prepare(submission)
 
     build = builds.calls[0][0]
     assert isinstance(build, Door)
@@ -350,9 +346,7 @@ async def test_showcase_tags_become_assignments_with_their_parsed_values() -> No
     )
     builds = FakeBuilds()
 
-    await SubmissionBuildPreparation(builds, FakeTags((speed, compact)), FakeVersions()).prepare(
-        submission, context=ActingContext.direct(AnonymousActor())
-    )
+    await SubmissionBuildPreparation(builds, FakeTags((speed, compact)), FakeVersions()).prepare(submission)
 
     build = builds.calls[0][0]
     assert [(tag.definition.stable_key, tag.value) for tag in build.tags] == [
@@ -370,9 +364,7 @@ async def test_a_showcase_value_its_tag_cannot_take_is_a_field_issue(tag: Showca
     submission = replace(_submission(SubmissionCategory.OTHER), tags=SubmissionTags(showcase_tags=(tag,)))
     builds = FakeBuilds()
 
-    result = await SubmissionBuildPreparation(builds, FakeTags((speed, compact)), FakeVersions()).prepare(
-        submission, context=ActingContext.direct(AnonymousActor())
-    )
+    result = await SubmissionBuildPreparation(builds, FakeTags((speed, compact)), FakeVersions()).prepare(submission)
 
     assert result == BuildSubmissionRejected(
         (SubmissionAttentionIssue("showcase_tags", SubmissionAttentionReason.WRONG_TYPE),)
@@ -416,9 +408,7 @@ async def test_adapter_persists_the_verified_public_sponsor_snapshot() -> None:
     )
     builds = FakeBuilds()
 
-    result = await SubmissionBuildPreparation(builds, FakeTags(), FakeVersions()).prepare(
-        submission, context=ActingContext.direct(AnonymousActor())
-    )
+    result = await SubmissionBuildPreparation(builds, FakeTags(), FakeVersions()).prepare(submission)
 
     build = builds.calls[0][0]
     origin = cast(Mapping[str, object], build.extra_info)["source_submission"]
@@ -445,7 +435,7 @@ async def test_retry_rejects_a_sponsor_snapshot_that_differs_from_the_existing_b
     )
     builds = FakeBuilds()
     target = SubmissionBuildPreparation(builds, FakeTags(), FakeVersions())
-    first = await target.prepare(submission, context=ActingContext.direct(AnonymousActor()))
+    first = await target.prepare(submission)
     assert isinstance(first, Build)
     builds.created[DRAFT_ID] = first
 
@@ -453,7 +443,7 @@ async def test_retry_rejects_a_sponsor_snapshot_that_differs_from_the_existing_b
         submission,
         sponsor=PublicSponsor(INSTALLATION_ID, display_name="Changed server"),
     )
-    result = await target.prepare(changed, context=ActingContext.direct(AnonymousActor()))
+    result = await target.prepare(changed)
 
     assert result == BuildSubmissionRejected(
         (SubmissionAttentionIssue("submission", SubmissionAttentionReason.TARGET_REJECTED),)
@@ -467,9 +457,7 @@ async def test_extender_timing_is_stored_on_the_extender() -> None:
     )
     builds = FakeBuilds()
 
-    await SubmissionBuildPreparation(builds, FakeTags(), FakeVersions()).prepare(
-        submission, context=ActingContext.direct(AnonymousActor())
-    )
+    await SubmissionBuildPreparation(builds, FakeTags(), FakeVersions()).prepare(submission)
 
     build = builds.calls[0][0]
     assert isinstance(build, Extender)
@@ -483,10 +471,10 @@ async def test_retries_delegate_the_source_draft_key_and_return_the_existing_bui
     target = SubmissionBuildPreparation(builds, FakeTags(), FakeVersions())
     submission = _submission(SubmissionCategory.OTHER)
 
-    first = await target.prepare(submission, context=ActingContext.direct(AnonymousActor()))
+    first = await target.prepare(submission)
     assert isinstance(first, Build)
     builds.created[DRAFT_ID] = first
-    second = await target.prepare(submission, context=ActingContext.direct(AnonymousActor()))
+    second = await target.prepare(submission)
 
     assert first == second
     assert len(builds.created) == 1
@@ -500,13 +488,13 @@ async def test_retry_returns_existing_build_after_a_tags_option_is_retired() -> 
     tags = FakeTags((pattern,))
     versions = FakeVersions()
     target = SubmissionBuildPreparation(builds, tags, versions)
-    first = await target.prepare(submission, context=ActingContext.direct(AnonymousActor()))
+    first = await target.prepare(submission)
     assert isinstance(first, Build)
     builds.created[DRAFT_ID] = first
     tags.definitions = ()
     versions.versions = ()
 
-    second = await target.prepare(submission, context=ActingContext.direct(AnonymousActor()))
+    second = await target.prepare(submission)
 
     assert second == first
     assert len(builds.calls) == 1
@@ -516,9 +504,7 @@ async def test_unknown_source_version_is_actionable_and_never_delegated_to_persi
     builds = FakeBuilds()
     submission = _with(_submission(SubmissionCategory.OTHER), versions=("Java 26.1.20",))
 
-    result = await SubmissionBuildPreparation(builds, FakeTags(), FakeVersions()).prepare(
-        submission, context=ActingContext.direct(AnonymousActor())
-    )
+    result = await SubmissionBuildPreparation(builds, FakeTags(), FakeVersions()).prepare(submission)
 
     assert result == BuildSubmissionRejected(
         (SubmissionAttentionIssue("source_version", SubmissionAttentionReason.UNKNOWN_OPTION),)
@@ -543,9 +529,7 @@ async def test_user_repairable_validation_failures_become_stable_attention_issue
     submission: NormalizedSubmission,
     expected_issue: SubmissionAttentionIssue,
 ) -> None:
-    result = await SubmissionBuildPreparation(FakeBuilds(), FakeTags(), FakeVersions()).prepare(
-        submission, context=ActingContext.direct(AnonymousActor())
-    )
+    result = await SubmissionBuildPreparation(FakeBuilds(), FakeTags(), FakeVersions()).prepare(submission)
 
     assert isinstance(result, BuildSubmissionRejected)
     assert expected_issue in result.issues
@@ -558,9 +542,7 @@ async def test_structured_build_rejection_becomes_target_attention() -> None:
         FakeVersions(),
     )
 
-    result = await target.prepare(
-        _submission(SubmissionCategory.UTILITY), context=ActingContext.direct(AnonymousActor())
-    )
+    result = await target.prepare(_submission(SubmissionCategory.UTILITY))
 
     assert result == BuildSubmissionRejected(
         (SubmissionAttentionIssue("submission", SubmissionAttentionReason.TARGET_REJECTED),)
@@ -582,9 +564,7 @@ async def test_a_door_without_depth_build_size_or_exported_version_still_becomes
     assert decode_submission(encode_submission(submission)) == submission
     builds = FakeBuilds()
 
-    result = await SubmissionBuildPreparation(builds, FakeTags(), FakeVersions()).prepare(
-        submission, context=ActingContext.direct(AnonymousActor())
-    )
+    result = await SubmissionBuildPreparation(builds, FakeTags(), FakeVersions()).prepare(submission)
 
     assert isinstance(result, Door)
     assert result.versions == []
@@ -657,9 +637,7 @@ async def test_unknown_metadata_survives_payload_build_and_title(category: Submi
     )
     restored = decode_submission(encode_submission(submission))
     assert restored == submission
-    build = await SubmissionBuildPreparation(FakeBuilds(), FakeTags(), FakeVersions()).prepare(
-        restored, context=ActingContext.direct(AnonymousActor())
-    )
+    build = await SubmissionBuildPreparation(FakeBuilds(), FakeTags(), FakeVersions()).prepare(restored)
     assert isinstance(build, Door | Extender)
     assert build.orientation is None
     assert build.creators_ign == []
@@ -684,9 +662,7 @@ async def test_typed_credits_survive_durable_payload_and_build_preparation() -> 
     submission = _with(_submission(SubmissionCategory.OTHER), credits=credits)
     decoded = decode_submission(encode_submission(submission))
     assert decoded.spec.credits == credits
-    build = await SubmissionBuildPreparation(FakeBuilds(), FakeTags(), FakeVersions()).prepare(
-        decoded, context=ActingContext.direct(AnonymousActor())
-    )
+    build = await SubmissionBuildPreparation(FakeBuilds(), FakeTags(), FakeVersions()).prepare(decoded)
     assert isinstance(build, Build)
     assert build.credits == list(credits)
     assert build.creators_ign == ["Alex"]
@@ -714,9 +690,7 @@ async def test_external_links_survive_payload_and_build_preparation_without_beco
     restored = decode_submission(encode_submission(submission))
     assert restored.spec.links == links
     assert restored.artifacts == VerifiedSubmissionArtifacts()
-    build = await SubmissionBuildPreparation(FakeBuilds(), FakeTags(), FakeVersions()).prepare(
-        restored, context=ActingContext.direct(AnonymousActor())
-    )
+    build = await SubmissionBuildPreparation(FakeBuilds(), FakeTags(), FakeVersions()).prepare(restored)
     assert isinstance(build, Door)
     assert [(link.url, link.media_type) for link in build.links] == [(link.url, link.media_type) for link in links]
     assert (build.normal_opening_time, build.visible_opening_time) == (27, 25)
@@ -734,9 +708,7 @@ async def test_expansion_survives_finalization_payload_and_build_preparation() -
     submission = _with(_submission(SubmissionCategory.DOOR), details={"parameterization": document})
     decoded = decode_submission(encode_submission(submission))
     assert decoded == submission
-    build = await SubmissionBuildPreparation(FakeBuilds(), FakeTags(), FakeVersions()).prepare(
-        decoded, context=ActingContext.direct(AnonymousActor())
-    )
+    build = await SubmissionBuildPreparation(FakeBuilds(), FakeTags(), FakeVersions()).prepare(decoded)
     assert isinstance(build, Door)
     assert build.parameterization == document
 
@@ -749,9 +721,7 @@ async def test_discord_compatibility_survives_durable_payload_without_a_capture_
         origin=SubmissionOrigin.DISCORD,
     )
     restored = decode_submission(encode_submission(submission))
-    result = await SubmissionBuildPreparation(FakeBuilds(), FakeTags(), versions).prepare(
-        restored, context=ActingContext.direct(AnonymousActor())
-    )
+    result = await SubmissionBuildPreparation(FakeBuilds(), FakeTags(), versions).prepare(restored)
     assert isinstance(result, Build)
     assert result.versions == ["Java 1.16.0", "Java 1.16.1"]
     assert result.version_spec == "Java 1.16+"
@@ -762,9 +732,7 @@ async def test_unparseable_compatibility_keeps_the_claim_without_failing_the_bui
     versions = FakeVersions()
     versions.resolve_spec = AsyncMock(side_effect=error)
     submission = _with(_submission(SubmissionCategory.DOOR), versions=(), version_spec="Java unknown")
-    result = await SubmissionBuildPreparation(FakeBuilds(), FakeTags(), versions).prepare(
-        submission, context=ActingContext.direct(AnonymousActor())
-    )
+    result = await SubmissionBuildPreparation(FakeBuilds(), FakeTags(), versions).prepare(submission)
     assert isinstance(result, Build)
     assert result.versions == []
     assert result.version_spec == "Java unknown"
@@ -782,9 +750,7 @@ async def test_restriction_categories_survive_durable_payload_and_preparation() 
     )
     restored = decode_submission(encode_submission(submission))
     assert restored == submission
-    build = await SubmissionBuildPreparation(FakeBuilds(), FakeTags(), FakeVersions()).prepare(
-        restored, context=ActingContext.direct(AnonymousActor())
-    )
+    build = await SubmissionBuildPreparation(FakeBuilds(), FakeTags(), FakeVersions()).prepare(restored)
     assert isinstance(build, Build)
     assert build.extra_info.get("unknown_restrictions") == {
         "wiring_placement_restrictions": ["Seamless"],
@@ -801,9 +767,7 @@ async def test_incompatible_showcase_tag_identifies_the_field() -> None:
         _with(_submission(SubmissionCategory.OTHER), version_spec="server-only:test:Java 1.21.0"),
         tags=SubmissionTags(showcase_tags=(ShowcaseTag("compact"),)),
     )
-    result = await SubmissionBuildPreparation(FakeBuilds(), FakeTags((tag,)), FakeVersions()).prepare(
-        submission, context=ActingContext.direct(AnonymousActor())
-    )
+    result = await SubmissionBuildPreparation(FakeBuilds(), FakeTags((tag,)), FakeVersions()).prepare(submission)
     assert result == BuildSubmissionRejected(
         (SubmissionAttentionIssue("showcase_tags", SubmissionAttentionReason.INCOMPATIBLE_EDITION),)
     )

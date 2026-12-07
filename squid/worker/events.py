@@ -2,7 +2,6 @@
 
 from typing import Protocol
 
-from squid.core.actors import ActingContext
 from squid.core.builds.history import HistoryOperation
 from squid.core.events import DomainEvent, UnsupportedEventVersionError
 from squid.core.notifications import NotificationService
@@ -20,7 +19,7 @@ _NOTIFICATION_EVENT_SCHEMA_VERSIONS = {
 class VoteOutcomeReader(Protocol):
     """Read the authoritative state of a closed vote session."""
 
-    async def get_session(self, vote_session_id: int, *, context: ActingContext) -> VoteSessionSnapshot | None: ...
+    async def get_session(self, vote_session_id: int) -> VoteSessionSnapshot | None: ...
 
 
 class BuildStatusWriter(Protocol):
@@ -32,7 +31,6 @@ class BuildStatusWriter(Protocol):
         *,
         author_account_id: int,
         vote_id: int,
-        context: ActingContext,
     ) -> bool: ...
 
     async def approve(
@@ -44,14 +42,12 @@ class BuildStatusWriter(Protocol):
         operation: HistoryOperation = "moderation",
         correlation_kind: str | None = None,
         correlation_id: str | None = None,
-        context: ActingContext,
     ) -> object: ...
 
     async def reject(
         self,
         build_id: int,
         *,
-        context: ActingContext,
         source: str,
         reviewed_revision: int | None = None,
         operation: HistoryOperation = "moderation",
@@ -68,14 +64,13 @@ class ApplyBuildVoteOutcomeHandler:
         self._builds = builds
 
     async def handle(self, event: DomainEvent) -> None:
-        context = ActingContext.current()
-        snapshot = await self._votes.get_session(event.aggregate_id, context=context)
+        snapshot = await self._votes.get_session(event.aggregate_id)
         if snapshot is None or snapshot.is_open:
             return
         if isinstance(snapshot.target, BuildEditVoteTarget):
             if snapshot.result is VoteSessionResult.APPROVED:
                 await self._builds.apply_reviewed_edit(
-                    snapshot.target, author_account_id=snapshot.author_account_id, vote_id=snapshot.id, context=context
+                    snapshot.target, author_account_id=snapshot.author_account_id, vote_id=snapshot.id
                 )
             return
         if not isinstance(snapshot.target, BuildVoteTarget) or snapshot.target.reviewed_revision is None:
@@ -83,7 +78,6 @@ class ApplyBuildVoteOutcomeHandler:
         if snapshot.result is VoteSessionResult.APPROVED:
             await self._builds.approve(
                 snapshot.target.build_id,
-                context=context,
                 operation="moderation",
                 source="vote_outcome",
                 reviewed_revision=snapshot.target.reviewed_revision,
@@ -93,7 +87,6 @@ class ApplyBuildVoteOutcomeHandler:
         elif snapshot.result is VoteSessionResult.DENIED:
             await self._builds.reject(
                 snapshot.target.build_id,
-                context=context,
                 operation="moderation",
                 source="vote_outcome",
                 reviewed_revision=snapshot.target.reviewed_revision,
@@ -112,4 +105,4 @@ class MaterializeNotificationHandler:
         if event.schema_version not in _NOTIFICATION_EVENT_SCHEMA_VERSIONS.get(event.event_type, frozenset()):
             msg = f"Unsupported {event.event_type} schema version {event.schema_version}"
             raise UnsupportedEventVersionError(msg)
-        await self._notifications.materialize(event, context=ActingContext.current())
+        await self._notifications.materialize(event)

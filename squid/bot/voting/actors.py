@@ -57,7 +57,7 @@ async def resolve_actor(
     """
     subject = replace(await bot.actors.resolve(member, account_id=account_id), account_id=account_id)
     capabilities = (
-        await bot.services.permissions.check(
+        await bot.current_application().permissions.check(
             subject,
             *(
                 VOTE_LOG_DELETE_CAST,

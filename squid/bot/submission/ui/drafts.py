@@ -31,7 +31,7 @@ from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass
 from enum import Enum, auto
 from functools import partial
-from typing import Any, Self, cast, override
+from typing import TYPE_CHECKING, Any, Self, cast, override
 from uuid import UUID
 
 import squid_ui as sl
@@ -56,7 +56,7 @@ from squid.bot.submission.ui.sections import (
 )
 from squid.bot.utils.accounts import get_or_create_discord_account_id
 from squid.core.accounts.domain import IdentityProvider
-from squid.core.actors import ActingContext, Actor
+from squid.core.actors import Actor
 from squid.core.builds.domain.compatibility import BuildEditions
 from squid.core.builds.form import ChoiceOption, FormField, FormManifest, FormSection, SubmissionOrigin
 from squid.core.errors import JSONValue, SquidError
@@ -82,6 +82,9 @@ from squid_reactivity import Topic, Transaction
 from squid_ui.content.text import TextLike, md
 from squid_ui.ext.discord.modal import FileField
 from squid_ui.ext.discord.target_types import ComponentsV2Target
+
+if TYPE_CHECKING:
+    from squid.bot.app import RedstoneSquid
 
 router = AppRoutes()
 
@@ -140,7 +143,7 @@ class DraftWorkspace(sl.Reactive):
 
     def __init__(
         self,
-        services: BotApplication,
+        client: RedstoneSquid,
         draft: StoredDraft,
         manifest: FormManifest,
         *,
@@ -149,14 +152,13 @@ class DraftWorkspace(sl.Reactive):
         resolve_actor: Callable[[], Awaitable[Actor]],
         viewer_account_id: int,
     ) -> None:
-        self.services = services
-
+        self.client = client
         self.resolve_actor = resolve_actor
-        self.edits = EditController(services.edits, resolve_actor, self.reload)
+        self.edits = EditController(client, resolve_actor, self.reload)
         self.manifest = manifest
         self.render_card = render_card
         self._draft_id = draft.snapshot.id
-        self.uploads = draft_intake.DraftUploads(services, self._draft_id, resolve_actor, self.edits)
+        self.uploads = draft_intake.DraftUploads(self._draft_id, self.edits)
         self._changes = changes
         self._seed: DraftProjection | None = DraftProjection(draft, viewer_account_id)
 
@@ -292,6 +294,10 @@ class DraftWorkspace(sl.Reactive):
                 missing = [field_id for field_id in missing if field_id not in group.field_ids] + [group.key]
         return tuple(missing)
 
+    async def application(self) -> BotApplication:
+        """Open the application acting for the draft's viewer as they are now."""
+        return self.client.application_for(await self.resolve_actor())
+
     async def reload(self) -> None:
         current = await self._read()
         if self._seed is not None:
@@ -301,10 +307,10 @@ class DraftWorkspace(sl.Reactive):
 
     async def _read(self) -> DraftProjection:
         actor = await self.resolve_actor()
-        context = ActingContext.for_actor(actor)
-        draft = await self.services.submission_drafts.get_accessible(self._draft_id, context=context)
-        attachments = await self.services.submission_intake.list(self._draft_id, context=context)
-        result = await self.services.submission_finalization.status(self._draft_id, context=context)
+        application = self.client.application_for(actor)
+        draft = await application.submission_drafts.get_accessible(self._draft_id)
+        attachments = await application.submission_intake.list(self._draft_id)
+        result = await application.submission_finalization.status(self._draft_id)
         return DraftProjection(
             draft,
             draft_actor_id(actor),
@@ -316,11 +322,9 @@ class DraftWorkspace(sl.Reactive):
         """Fetch the current catalogue for each catalogue field, replacing any earlier copy."""
         sources = {field.option_source for field in fields if field.option_source is not None}
         loaded = dict(self.option_sets)
-        context = ActingContext.for_actor(await self.resolve_actor())
+        forms = (await self.application()).submission_forms
         for source in sources:
-            loaded[source] = (
-                await self.services.submission_forms.options(source, self.category, locale=None, context=context)
-            ).options
+            loaded[source] = (await forms.options(source, self.category, locale=None)).options
         self.option_sets = loaded
 
     async def save_values(
@@ -342,18 +346,14 @@ class DraftWorkspace(sl.Reactive):
 
     async def may_edit(self) -> bool:
         try:
-            current = await self.services.submission_drafts.get_accessible(
-                self._draft_id, context=ActingContext.for_actor(await self.resolve_actor())
-            )
+            current = await (await self.application()).submission_drafts.get_accessible(self._draft_id)
         except SquidError:
             return False
         return current.snapshot.status in {DraftStatus.EDITING, DraftStatus.PROCESSING, DraftStatus.NEEDS_ATTENTION}
 
     async def submit(self) -> None:
         try:
-            await self.services.submission_finalization.submit(
-                self._draft_id, locale=None, context=ActingContext.for_actor(await self.resolve_actor())
-            )
+            await (await self.application()).submission_finalization.submit(self._draft_id, locale=None)
         except SquidError as error:
             self.notice = error.public_text()
         else:
@@ -362,10 +362,10 @@ class DraftWorkspace(sl.Reactive):
         await self.reload()
 
     async def add_editor(self, discord_user_id: int) -> None:
-        context = ActingContext.for_actor(await self.resolve_actor())
-        account_id = await get_or_create_discord_account_id(self.services.accounts, discord_user_id)
+        application = await self.application()
+        account_id = await get_or_create_discord_account_id(application.accounts, discord_user_id)
         try:
-            await self.services.submission_drafts.add_editor(self._draft_id, account_id, context=context)
+            await application.submission_drafts.add_editor(self._draft_id, account_id)
         except SquidError as error:
             self.notice = error.public_text()
             return
@@ -376,9 +376,7 @@ class DraftWorkspace(sl.Reactive):
         """Remove an editor. A viewer who removes themselves loses access, so the panel is not reloaded."""
         actor = await self.resolve_actor()
         try:
-            await self.services.submission_drafts.remove_editor(
-                self._draft_id, account_id, context=ActingContext.for_actor(actor)
-            )
+            await self.client.application_for(actor).submission_drafts.remove_editor(self._draft_id, account_id)
         except SquidError as error:
             self.notice = error.public_text()
             return
@@ -408,7 +406,7 @@ class DraftWorkspace(sl.Reactive):
     async def use_file(self, file_id: UUID) -> None:
         """Download a file found in the build-log post the draft was inferred from."""
         try:
-            await draft_intake.receive_retained_file(self.services, self._draft_id, await self.resolve_actor(), file_id)
+            await draft_intake.receive_retained_file(await self.application(), self._draft_id, file_id)
         except Exception:
             self.notice = tr(
                 t"draft-editor-file-download-failed = The file could not be downloaded. Replace or remove it."
@@ -420,19 +418,15 @@ class DraftWorkspace(sl.Reactive):
         self.hallway_report = None
         try:
             await self.reload()
-            context = ActingContext.for_actor(await self.resolve_actor())
-            sources = tuple(
-                source
-                for source in await self.services.submission_schematics.list(self._draft_id, context=context)
-                if not source.discarded
-            )
+            schematics = (await self.application()).submission_schematics
+            sources = tuple(source for source in await schematics.list(self._draft_id) if not source.discarded)
             primary = next((source for source in sources if source.primary or len(sources) == 1), None)
             if primary is None:
                 self.notice = tr(
                     t"draft-inference-choose-source = Add a schematic under Files and choose the main schematic first."
                 )
                 return
-            result = await self.services.submission_schematics.suggestions(self._draft_id, primary.id, context=context)
+            result = await schematics.suggestions(self._draft_id, primary.id)
             if result.state is not DraftSchematicState.READY:
                 self.notice = tr(
                     t"draft-inference-not-ready = The schematic is not ready for inference. "
@@ -534,7 +528,7 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
     @classmethod
     async def load(
         cls,
-        services: BotApplication,
+        client: RedstoneSquid,
         draft_id: UUID,
         *,
         changes: Topic,
@@ -555,16 +549,16 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
             ValueError: This server can no longer read the draft's form revision.
         """
         actor = await resolve_actor()
-        context = ActingContext.for_actor(actor)
-        draft = await services.submission_drafts.get_accessible(draft_id, context=context)
-        manifest = await services.submission_forms.manifest_revision(
-            draft.snapshot.schema_id, draft.snapshot.schema_revision, locale=None, context=context
+        application = client.application_for(actor)
+        draft = await application.submission_drafts.get_accessible(draft_id)
+        manifest = await application.submission_forms.manifest_revision(
+            draft.snapshot.schema_id, draft.snapshot.schema_revision, locale=None
         )
         if manifest is None:
             message = "This draft's form revision is unavailable."
             raise ValueError(message)
         workspace = DraftWorkspace(
-            services,
+            client,
             draft,
             manifest,
             changes=changes,
@@ -581,21 +575,15 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
     @classmethod
     async def open_draft(cls, request: AppRequest, draft_id: UUID, session: UUID | None = None) -> Self | None:
         """Open one of the opener's drafts."""
-        services = request.client.services
         resolve_actor = partial(request.client.actors.request_actor, request, session, f"draft:{draft_id}")
-        await ensure_account(request, services.accounts, resolve_actor=resolve_actor)
+        await ensure_account(request, resolve_actor=resolve_actor)
         try:
             screen = await cls.load(
-                services,
+                request.client,
                 draft_id,
                 changes=request.client.topic_bus.topic("submission_draft", str(draft_id)),
                 resolve_actor=resolve_actor,
-                render_card=lambda build: BuildCard(
-                    build,
-                    request.client.media_previews,
-                    schematic_summaries=services.schematic_summaries,
-                    published_media=services.published_build_media,
-                ),
+                render_card=partial(BuildCard.for_invocation, request.client),
             )
         except DraftNotFoundError, DraftAccessDeniedError:
             raise ScreenUnavailable(tr(t"navigation-draft-unavailable = That draft is unavailable.")) from None
@@ -933,7 +921,9 @@ class DraftEditorsScreen(sd.Screen[None]):
 
     async def load_names(self) -> None:
         """Name each account by its Discord mention, or by another identity's display name."""
-        accounts = await self.workspace.services.accounts.get_accounts(tuple(self.workspace.draft.account_ids))
+        accounts = await (await self.workspace.application()).accounts.get_accounts(
+            tuple(self.workspace.draft.account_ids)
+        )
         names: dict[int, TextLike] = {}
         for account_id, account in accounts.items():
             discord = account.identities_for(IdentityProvider.DISCORD)
@@ -1048,10 +1038,7 @@ class BuildPreviewScreen(sd.Screen[None]):
         ws = self.workspace
         answers = ws.manifest.visible_answers(ws.category, ws.draft.snapshot.answers, origin=ws.draft.origin)
         definitions = {
-            definition.stable_key: definition
-            for definition in await ws.services.tags.public_definitions(
-                context=ActingContext.for_actor(await ws.resolve_actor())
-            )
+            definition.stable_key: definition for definition in await (await ws.application()).tags.public_definitions()
         }
         build = preview_build(ws.category, answers, definitions, ai_generated=ws.draft.ingested)
         if build is None or ws.render_card is None:

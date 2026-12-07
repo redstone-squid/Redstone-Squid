@@ -33,7 +33,6 @@ from squid.bot.submission.ui.expandable_size import DoorSizeEditor
 from squid.bot.submission.ui.sections import form_sections, problem_text, section_text
 from squid.bot.ui import tr
 from squid.core.actors import Actor
-from squid.core.builds.application import BuildService
 from squid.core.builds.application.edit_answers import BuildAnswers
 from squid.core.builds.application.edit_values import BuildState
 from squid.core.builds.application.edits import BUILD_EDIT, build_target
@@ -44,7 +43,6 @@ from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.errors import BuildEditValidationError, InvalidBuildError
 from squid.core.builds.form import ChoiceOption, FormField, FormManifest, FormSection, SubmissionOrigin
 from squid.core.builds.models import Build, Door
-from squid.core.edits.application import EditRunner
 from squid.core.edits.domain import EditValues, RevisionConflictError
 from squid.core.errors import JSONValue
 from squid.core.suggestions.domain import Suggestion
@@ -294,12 +292,11 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
     def __init__(
         self,
         build: Build,
-        builds: BuildService,
+        client: RedstoneSquid,
         workspace: BuildEditWorkspace,
         *,
         node: sl.LayoutNode[ComponentsV2Target, sd.Request] | None = None,
         authorize: Callable[[], Awaitable[bool]],
-        edits: EditRunner,
         actor: Callable[[], Awaitable[Actor]],
         render_build: CardRenderer,
         refresh_posts: Callable[[int], Awaitable[None]],
@@ -315,10 +312,9 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
         self._changes = changes
         self._build_id: int = build.id
         self._base_revision = build.revision
-        self.builds = builds
         self.workspace = workspace
         self._authorize = authorize
-        self.controller = EditController(edits, actor, self._refresh_saved)
+        self.controller = EditController(client, actor, self._refresh_saved)
         self._render_build = render_build
         self._refresh_posts = refresh_posts
         self._recovered = recovered
@@ -332,7 +328,7 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
         seed, self._seed = self._seed, None
         if seed is not None:
             return seed
-        latest = await self.builds.get(self._build_id, context=await self.controller.context())
+        latest = await (await self.controller.application()).builds.get(self._build_id)
         if latest is None:
             message = f"build {self._build_id} no longer exists"
             raise LookupError(message)
@@ -642,7 +638,7 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
 
     async def _refresh_saved(self) -> None:
         """Start again from the saved build after a save, an undo of one, or a reload."""
-        current = await self.builds.get(self._build_id, context=await self.controller.context())
+        current = await (await self.controller.application()).builds.get(self._build_id)
         if current is None:
             raise LookupError(self._build_id)
         if current.category.value.lower() != self.workspace.category:

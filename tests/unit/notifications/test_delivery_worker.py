@@ -21,7 +21,9 @@ from squid.core.notifications import NotificationService, PendingNotificationDel
 from squid.core.notifications.application import NotificationRepository
 from squid.core.notifications.domain import NotificationKind
 from squid.core.permissions.application.services import PermissionService
+from tests.support.database import TEST_WORKER
 from tests.support.delivery_uow import NotificationUnitOfWork
+from tests.support.discord import serve
 from tests.support.services import bot_application
 
 
@@ -92,16 +94,15 @@ async def worker(mocker: MockerFixture) -> AsyncIterator[DeliveryWorker]:
         client._ready.set()  # pyright: ignore[reportPrivateUsage]
         user = mocker.Mock(spec=discord.User, id=repository.delivery.discord_id)
         client._connection._users[user.id] = user  # pyright: ignore[reportPrivateUsage]
-        mocker.patch.object(
+        serve(
             client,
-            "services",
             bot_application(
                 notifications=NotificationService(
                     permissions=AsyncMock(spec=PermissionService),
                     uow_factory=lambda: NotificationUnitOfWork(cast(NotificationRepository, repository)),
+                    actor=TEST_WORKER.effective,
                 )
             ),
-            create=True,
         )
         mocker.patch.object(client, "notification_site_url", "https://example.test", create=True)
         try:
@@ -111,8 +112,8 @@ async def worker(mocker: MockerFixture) -> AsyncIterator[DeliveryWorker]:
 
 
 async def test_delivery_disables_mentions_and_completes_the_claim_once(worker: DeliveryWorker) -> None:
-    await worker.cog.process_deliveries()
-    await worker.cog.process_deliveries()
+    await worker.cog.process_deliveries(ActingContext.worker("notifications"))
+    await worker.cog.process_deliveries(ActingContext.worker("notifications"))
 
     worker.send.assert_awaited_once()
     assert worker.send.await_args is not None
@@ -136,7 +137,7 @@ async def test_forbidden_delivery_suspends_dms_without_retrying(worker: Delivery
     forbidden = discord.Forbidden(response, "Cannot send messages to this user")
     worker.send.side_effect = forbidden
 
-    await worker.cog.process_deliveries()
+    await worker.cog.process_deliveries(ActingContext.worker("notifications"))
 
     assert worker.repository.status == "suspended"
     assert worker.repository.error == str(forbidden)
@@ -150,7 +151,7 @@ async def test_ambiguous_delivery_failure_is_retried_and_only_dead_letters_are_l
     worker.repository.dead_lettered = dead_lettered
     worker.send.side_effect = error
 
-    await worker.cog.process_deliveries()
+    await worker.cog.process_deliveries(ActingContext.worker("notifications"))
 
     assert worker.repository.status == "failed"
     assert worker.repository.error == str(error)
@@ -165,7 +166,7 @@ async def test_ambiguous_delivery_failure_is_retried_and_only_dead_letters_are_l
 async def test_delivery_claims_only_after_previous_send_settles(worker: DeliveryWorker, mocker: MockerFixture) -> None:
     attempts = 0
 
-    async def claim(*, limit: int, context: ActingContext) -> tuple[PendingNotificationDelivery, ...]:
+    async def claim(*, limit: int) -> tuple[PendingNotificationDelivery, ...]:
         nonlocal attempts
         assert limit == 1
         if attempts:
@@ -176,23 +177,25 @@ async def test_delivery_claims_only_after_previous_send_settles(worker: Delivery
         worker.repository.status = "claimed"
         return (worker.repository.delivery,)
 
-    mocker.patch.object(worker.cog.bot.services.notifications, "claim_deliveries", side_effect=claim)
+    mocker.patch.object(worker.cog.bot.current_application().notifications, "claim_deliveries", side_effect=claim)
 
-    await worker.cog.process_deliveries()
+    await worker.cog.process_deliveries(ActingContext.worker("notifications"))
 
     assert attempts == 2
     assert worker.send.await_count == 2
 
 
 async def test_delivery_stops_at_batch_limit(worker: DeliveryWorker, mocker: MockerFixture) -> None:
-    async def claim(*, limit: int, context: ActingContext) -> tuple[PendingNotificationDelivery, ...]:
+    async def claim(*, limit: int) -> tuple[PendingNotificationDelivery, ...]:
         assert limit == 1
         worker.repository.status = "claimed"
         return (worker.repository.delivery,)
 
-    claims = mocker.patch.object(worker.cog.bot.services.notifications, "claim_deliveries", side_effect=claim)
+    claims = mocker.patch.object(
+        worker.cog.bot.current_application().notifications, "claim_deliveries", side_effect=claim
+    )
 
-    await worker.cog.process_deliveries()
+    await worker.cog.process_deliveries(ActingContext.worker("notifications"))
 
     assert claims.await_count == notification_module.DELIVERY_BATCH_SIZE
     assert worker.send.await_count == notification_module.DELIVERY_BATCH_SIZE
@@ -212,7 +215,7 @@ async def test_stalled_discord_request_is_retried(
     else:
         worker.send.side_effect = stall
 
-    await worker.cog.process_deliveries()
+    await worker.cog.process_deliveries(ActingContext.worker("notifications"))
 
     assert worker.repository.status == "failed"
     assert worker.repository.error == "Discord notification delivery timed out"
@@ -226,7 +229,7 @@ async def test_shutdown_does_not_count_as_delivery_failure(worker: DeliveryWorke
             await anyio.sleep_forever()
 
         worker.send.side_effect = cancel
-        await worker.cog.process_deliveries()
+        await worker.cog.process_deliveries(ActingContext.worker("notifications"))
 
     assert scope.cancelled_caught
     assert worker.repository.status == "claimed"
@@ -235,7 +238,7 @@ async def test_shutdown_does_not_count_as_delivery_failure(worker: DeliveryWorke
 
 async def test_staff_delivery_carries_build_into_routed_button(worker: DeliveryWorker) -> None:
     worker.repository.delivery = replace(worker.repository.delivery, kind=NotificationKind.STAFF_BUILD_SUBMITTED)
-    await worker.cog.process_deliveries()
+    await worker.cog.process_deliveries(ActingContext.worker("notifications"))
     assert worker.send.await_args is not None
     view = worker.send.await_args.kwargs["view"]
     assert isinstance(view, discord.ui.LayoutView)

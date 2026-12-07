@@ -14,6 +14,7 @@ from testcontainers.postgres import PostgresContainer
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.actors import Actor, UserActor
 from squid.core.permissions.application import PermissionService
+from tests.support.database import TEST_WORKER
 
 BACKFILL_DATABASE = "redstone_squid_backfill"
 TABLES_REVISION = "d8e9f0a1b2c3"
@@ -145,7 +146,7 @@ async def test_the_new_resolver_matches_the_old_tiers(
     expected: bool,
 ) -> None:
     session_factory, accounts = backfilled
-    permissions = PermissionService(uow_factory=partial(SqlAlchemyUnitOfWork, session_factory))
+    permissions = PermissionService(uow_factory=partial(SqlAlchemyUnitOfWork, session_factory, TEST_WORKER))
 
     assert (await permissions.check(_subject(accounts, who), node)).allowed is expected
 

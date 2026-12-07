@@ -22,7 +22,7 @@ from uuid import UUID
 from whenever import Instant
 
 from squid.core.accounts.domain import MERGE_TICKET_TTL_SECONDS
-from squid.core.actors import ActingContext, UserActor, application_operation
+from squid.core.actors import ActingContext, UserActor
 from squid.core.auth.application.ports import WebSessionUnitOfWork
 from squid.core.auth.application.providers import OAuthProvider
 from squid.core.auth.domain.sessions import BrowserSession
@@ -99,15 +99,8 @@ class WebSessionService:
     def provider_ids(self) -> tuple[str, ...]:
         return tuple(self._providers)
 
-    @application_operation
     async def authorize_url(
-        self,
-        slug: str,
-        redirect_to: str | None,
-        *,
-        context: ActingContext,
-        link: bool = False,
-        locale: str | None = None,
+        self, slug: str, redirect_to: str | None, *, link: bool = False, locale: str | None = None
     ) -> str:
         """Store a ten-minute login attempt and return the provider's authorization URL.
 
@@ -118,7 +111,7 @@ class WebSessionService:
             provider = self._provider(slug)
             state = secrets.token_urlsafe(24)
             if link:
-                account_id = self._browser_account(context)
+                account_id = self._browser_account(uow.context)
                 if account_id is None:
                     raise AuthorizationError
                 binding = self._link_binding(account_id, state)
@@ -139,16 +132,8 @@ class WebSessionService:
             await uow.commit()
             return result
 
-    @application_operation
     async def callback(
-        self,
-        slug: str,
-        code: str | None,
-        state: str,
-        *,
-        user_agent: str | None,
-        error: str | None = None,
-        context: ActingContext,
+        self, slug: str, code: str | None, state: str, *, user_agent: str | None, error: str | None = None
     ) -> tuple[str, str | None]:
         """Consume OAuth state, exchange the code, and return a session token and redirect.
 
@@ -163,10 +148,11 @@ class WebSessionService:
         async with self._uow_factory() as uow:
             saved = await uow.web_sessions.consume_state(state, now=self._now())
             await uow.commit()
+            current_account_id = self._browser_account(uow.context)
         if saved is None or saved.provider is not provider.provider:
             msg = "invalid_state"
             raise CallbackFailure(msg)
-        current_account_id = self._browser_account(context)
+        current_account_id = self._browser_account(uow.context)
         linking = saved.state.startswith("link.")
         if linking:
             _, nonce, binding = saved.state.split(".")
@@ -229,38 +215,34 @@ class WebSessionService:
             await uow.commit()
             return result
 
-    @application_operation
-    async def list_sessions(self, *, context: ActingContext) -> tuple[BrowserSession, ...]:
+    async def list_sessions(self) -> tuple[BrowserSession, ...]:
         """List the caller's signed-in browsers, oldest sign-in first, marking the one asking."""
-        account_id, current = self._browser_session(context)
         async with self._uow_factory() as uow:
+            account_id, current = self._browser_session(uow.context)
             sessions = await uow.web_sessions.list_active(account_id, now=self._now())
             return tuple(BrowserSession.from_session(session, current=session.id == current) for session in sessions)
 
-    @application_operation
-    async def revoke_session(self, session_id: UUID, *, context: ActingContext) -> None:
+    async def revoke_session(self, session_id: UUID) -> None:
         """Sign out one of the caller's browsers, which may be the calling one.
 
         Raises:
             NotFoundError: The caller has no active session with this ID.
         """
-        account_id, _ = self._browser_session(context)
         async with self._uow_factory() as uow:
+            account_id, _ = self._browser_session(uow.context)
             if not await uow.web_sessions.revoke_owned(account_id, now=self._now(), session_id=session_id):
                 raise NotFoundError(resource="browser_session", public_context={"session_id": str(session_id)})
             await uow.commit()
 
-    @application_operation
-    async def revoke_other_sessions(self, *, context: ActingContext) -> int:
+    async def revoke_other_sessions(self) -> int:
         """Sign out every browser of the caller's account except the calling one; return how many."""
-        account_id, current = self._browser_session(context)
         async with self._uow_factory() as uow:
+            account_id, current = self._browser_session(uow.context)
             revoked = await uow.web_sessions.revoke_others(account_id, now=self._now(), keep_session_id=current)
             await uow.commit()
             return revoked
 
-    @application_operation
-    async def logout(self, token: str, *, context: ActingContext) -> None:
+    async def logout(self, token: str) -> None:
         """Revoke the matching session, doing nothing if the token is unknown."""
         async with self._uow_factory() as uow:
             await uow.web_sessions.revoke(self.hash_token(token), now=self._now())

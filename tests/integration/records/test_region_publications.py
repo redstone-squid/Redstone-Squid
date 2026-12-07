@@ -17,12 +17,13 @@ from squid.core.records.domain import BuildKind
 from squid.core.records.domain.regions.openings import DoorRegionResult
 from squid.core.records.domain.regions.widths import RegionAnalysisStatus
 from squid.core.records.models import DoorRegionAttemptRow, DoorRegionSnapshot
+from tests.support.database import TEST_WORKER
 
 
 async def test_publication_is_atomic_immutable_and_recovers_from_failures(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     query = DoorRecordQuery()
     async with factory() as uow:
         revision = await uow.record_settings.active_rules_revision_id()

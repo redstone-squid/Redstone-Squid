@@ -6,10 +6,8 @@ from uuid import UUID
 import squid_ui as sl
 import squid_ui.ext.discord as sd
 from squid.bot.ui import tr
-from squid.core.actors import ActingContext
 from squid.core.errors import SquidError
 from squid.core.submissions.application.recalculation_values import RecalculationProposal
-from squid.runtime import BotApplication
 from squid_i18n import md_tr
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
@@ -29,22 +27,18 @@ class RecalculationProposalScreen(sd.Screen[None, Any, "RedstoneSquid"]):
     proposal: RecalculationProposal = sl.state()
     notice: sl.TextLike = sl.state("")
 
-    def __init__(self, services: BotApplication, proposal: RecalculationProposal, targets: tuple[int, ...]) -> None:
-        self.services = services
+    def __init__(self, proposal: RecalculationProposal, targets: tuple[int, ...]) -> None:
         self.proposal = proposal
         self.targets = targets
 
     @classmethod
-    async def load(cls, services: BotApplication, proposal_id: UUID, request: sd.Request[Any, RedstoneSquid]) -> Self:
+    async def load(cls, proposal_id: UUID, request: sd.Request[Any, RedstoneSquid]) -> Self:
         """Reload retained review state and current target choices after restart."""
         actor = await request.client.actors.resolve(request)
-        proposal = await services.submission_recalculations.get(proposal_id, context=ActingContext.for_actor(actor))
-        targets = tuple(
-            await services.builds.list_ids_for_source_message(
-                proposal.source_message_id, context=ActingContext.current()
-            )
-        )
-        return cls(services, proposal, targets)
+        proposal = await request.client.application_for(actor).submission_recalculations.get(proposal_id)
+        builds = request.client.current_application().builds
+        targets = tuple(await builds.list_ids_for_source_message(proposal.source_message_id))
+        return cls(proposal, targets)
 
     @override
     def render(self) -> sl.DocumentLike[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]:
@@ -100,8 +94,8 @@ class RecalculationProposalScreen(sd.Screen[None, Any, "RedstoneSquid"]):
     async def _match(self, event: sd.ChoiceEvent[RedstoneSquid]) -> None:
         actor = await event.context.client.actors.resolve(event.context)
         try:
-            self.proposal = await self.services.submission_recalculations.match(
-                self.proposal.id, int(event.selected[0]), context=ActingContext.for_actor(actor)
+            self.proposal = await event.context.client.application_for(actor).submission_recalculations.match(
+                self.proposal.id, int(event.selected[0])
             )
         except SquidError as error:
             self.notice = error.public_text()
@@ -110,8 +104,8 @@ class RecalculationProposalScreen(sd.Screen[None, Any, "RedstoneSquid"]):
         await event.acknowledge()
         actor = await event.context.client.actors.resolve(event.context)
         try:
-            self.proposal = await self.services.submission_recalculations.approve(
-                self.proposal.id, context=ActingContext.for_actor(actor)
+            self.proposal = await event.context.client.application_for(actor).submission_recalculations.approve(
+                self.proposal.id
             )
         except SquidError as error:
             self.notice = error.public_text()
@@ -119,7 +113,7 @@ class RecalculationProposalScreen(sd.Screen[None, Any, "RedstoneSquid"]):
     async def _renew(self, event: sd.PressEvent[RedstoneSquid]) -> None:
         actor = await event.context.client.actors.resolve(event.context)
         if self.proposal.build_id is not None:
-            self.proposal = await self.services.submission_recalculations.match(
-                self.proposal.id, self.proposal.build_id, renew=True, context=ActingContext.for_actor(actor)
+            self.proposal = await event.context.client.application_for(actor).submission_recalculations.match(
+                self.proposal.id, self.proposal.build_id, renew=True
             )
             self.notice = tr(t"recalculation-renewed = Review the refreshed diff before approving.")

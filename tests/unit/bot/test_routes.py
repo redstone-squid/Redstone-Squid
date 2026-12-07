@@ -35,7 +35,7 @@ def test_production_actions_are_canonical_addresses(
 
 
 async def test_extension_setup_and_teardown_own_their_addresses() -> None:
-    bot = make_layout_bot(add_cog=AsyncMock(), services=bot_application())
+    bot = make_layout_bot(add_cog=AsyncMock(), application=bot_application())
     router = MountedRouter[AppRequest]()
     bot.ui_router = router
     await accounts.setup(bot)

@@ -5,7 +5,7 @@ from unittest.mock import create_autospec
 import pytest
 from litestar.testing import TestClient
 
-from squid.api.security import ANONYMOUS, Caller
+from squid.api.security import Caller
 from squid.core.door_ranges.application.analysis import DoorRangeQuery, analyze_door_widths
 from squid.core.door_ranges.application.points import (
     PublishedDoorPoint,
@@ -13,6 +13,7 @@ from squid.core.door_ranges.application.points import (
 from squid.core.door_ranges.application.publication import RangePublicationService
 from squid.core.door_ranges.application.snapshots import RangePublication
 from squid.core.idempotency import IdempotencyService
+from tests.support.database import TEST_WORKER
 from tests.unit.api.fakes import TEST_CONFIG, TEST_SYNERGY_SECRET, build_app
 from tests.unit.api.test_idempotency import MemoryIdempotencyRepository, MemoryIdempotencyUnitOfWork
 from tests.unit.door_ranges.test_points import publication
@@ -31,7 +32,9 @@ def test_registration_and_refresh_replay_without_repeating_queue_writes() -> Non
     publications.register.return_value = 7
     publications.request_refresh.return_value = True
     repository = MemoryIdempotencyRepository()
-    idempotency = IdempotencyService(uow_factory=lambda: MemoryIdempotencyUnitOfWork(repository))
+    idempotency = IdempotencyService(
+        uow_factory=lambda: MemoryIdempotencyUnitOfWork(repository), actor=TEST_WORKER.effective
+    )
     app, _ = build_app(config=CONFIG, range_publication=publications, idempotency=idempotency)
     with TestClient(app) as client:
         registration_headers = AUTH | {"Idempotency-Key": "register-range"}
@@ -39,7 +42,7 @@ def test_registration_and_refresh_replay_without_repeating_queue_writes() -> Non
         replay = client.post(BASE, json={"height": 3}, headers=registration_headers)
         assert first.status_code == replay.status_code == 200
         assert first.json() == replay.json() == {"query_id": 7}
-        publications.register.assert_awaited_once_with(DoorRangeQuery(height=3), context=PUBLISHER)
+        publications.register.assert_awaited_once_with(DoorRangeQuery(height=3))
         conflict = client.post(BASE, json={"height": 4}, headers=registration_headers)
         assert conflict.status_code == 409
         refresh_headers = AUTH | {"Idempotency-Key": "refresh-range"}
@@ -47,7 +50,7 @@ def test_registration_and_refresh_replay_without_repeating_queue_writes() -> Non
         replay = client.post(f"{BASE}/7/refresh", headers=refresh_headers)
         assert first.status_code == replay.status_code == 202
         assert first.json() == replay.json() == {"query_id": 7}
-        publications.request_refresh.assert_awaited_once_with(7, context=PUBLISHER)
+        publications.request_refresh.assert_awaited_once_with(7)
         publications.publish.assert_not_called()
 
 
@@ -75,7 +78,7 @@ def test_invalid_queries_and_unknown_refresh_are_rejected() -> None:
             assert response.status_code == 422
         assert client.post(f"{BASE}/99/refresh", headers=AUTH).status_code == 404
     publications.register.assert_not_called()
-    publications.request_refresh.assert_awaited_once_with(99, context=PUBLISHER)
+    publications.request_refresh.assert_awaited_once_with(99)
 
 
 def test_published_point_is_public_and_retains_saved_origin() -> None:
@@ -93,7 +96,7 @@ def test_published_point_is_public_and_retains_saved_origin() -> None:
         assert body["publication"]["id"] == 11
         assert body["publication"]["snapshot_hash"] == "snapshot-one"
         assert "result" not in body["publication"]
-        publications.get_point.assert_awaited_once_with(7, 9999, context=ANONYMOUS.context())
+        publications.get_point.assert_awaited_once_with(7, 9999)
         publications.get_point.reset_mock()
         for width in (0, 2**31):
             assert client.get(f"{BASE}/7/at/{width}").status_code == 422

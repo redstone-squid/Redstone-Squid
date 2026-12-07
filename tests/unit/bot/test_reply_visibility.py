@@ -13,7 +13,6 @@ from discord.ext.commands import Context
 
 import squid_ui.ext.discord as sd
 from squid.bot.ui import text_node
-from squid.core.actors import ActingContext
 from squid.core.settings.application import SettingsService
 from squid_ui.ext.discord.testing import AsyncCallRecorder, ContextHarness, InteractionHarness, MessageHarness
 from tests.support.discord import make_layout_bot
@@ -37,7 +36,7 @@ class SettingsRecorder(SettingsService):
         pass
 
     @override
-    async def get_locale(self, server_id: int, *, context: ActingContext) -> str | None:
+    async def get_locale(self, server_id: int) -> str | None:
         return None
 
 
@@ -55,7 +54,7 @@ def make_context(bot: Any, *, slash: bool = False, in_guild: bool = True, dm_rai
 
 
 def make_bot() -> Any:
-    return make_layout_bot(services=bot_application(settings=SettingsRecorder()))
+    return make_layout_bot(application=bot_application(settings=SettingsRecorder()))
 
 
 def _rendered(call: Any) -> str:

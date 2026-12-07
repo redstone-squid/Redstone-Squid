@@ -158,7 +158,7 @@ async def resolve_account(account_id: AccountPath, accounts: Accounts, caller: C
         if caller.account_id is None:
             raise AuthenticationError
         return caller.account_id
-    return await accounts.resolve_public_id(UUID(account_id), context=caller.context())
+    return await accounts.resolve_public_id(UUID(account_id))
 
 
 TargetAccount = NamedDependency[SkipValidation[int]]
@@ -183,7 +183,7 @@ async def get_me(accounts: Accounts, caller: UserCaller) -> Response[AccountDeta
     """
     if caller.account_id is None:
         raise AuthenticationError
-    snapshot = await accounts.editor_snapshot(caller.account_id, context=caller.context())
+    snapshot = await accounts.editor_snapshot(caller.account_id)
     content = AccountDetail.from_domain(snapshot.account, snapshot.profile)
     return Response(
         content, headers={"ETag": revision_etag(Revision(account_target(caller.account_id), content.revision))}
@@ -210,7 +210,7 @@ async def export_me(
     attachment references. Each download carries its schema version and generation time.
     """
     caller.browser_binding()
-    download = await application.account_exports.download(file_format, context=caller.context())
+    download = await application.account_exports.download(file_format)
     return export_response("account", download)
 
 
@@ -242,7 +242,7 @@ async def delete_me(
     either keeps the credited names as plain text or removes the credits. Offer
     `GET /accounts/me/export` first: nothing erased here can be recovered.
     """
-    await accounts.delete_account(caller.recent_account_proof(), credits, context=caller.context())
+    await accounts.delete_account(caller.recent_account_proof(), credits)
     return signed_out_response()
 
 
@@ -265,7 +265,7 @@ async def set_build_indexing(
     _reservation: NamedDependency[SkipValidation[None]],
 ) -> Response[AccountDetail]:
     """Set automatic indexing for the caller's builds in participating Discord channels."""
-    await accounts.set_discord_build_indexing(enabled=data.enabled, context=caller.context())
+    await accounts.set_discord_build_indexing(enabled=data.enabled)
     return await get_me.fn(accounts, caller)
 
 
@@ -307,10 +307,9 @@ async def update_profile(
             (expected_revision(account_target(caller.account_id), if_match),),
             ProfileValues.patch(data.to_domain()),
             operation_id=operation_id,
-        ),
-        context=caller.context(),
+        )
     )
-    snapshot = await accounts.editor_snapshot(caller.account_id, context=caller.context())
+    snapshot = await accounts.editor_snapshot(caller.account_id)
     response_headers["ETag"] = revision_etag(Revision(account_target(caller.account_id), snapshot.account.revision))
     return Response(
         content=ProfileEditorDetail.from_snapshot(snapshot),
@@ -343,7 +342,7 @@ async def list_identities(
     """
     if caller.account_id is None:
         raise AuthenticationError
-    snapshot = await accounts.editor_snapshot(caller.account_id, context=caller.context())
+    snapshot = await accounts.editor_snapshot(caller.account_id)
     page = sort.page(
         snapshot.account.identities,
         selector=resolve_selector(offset=offset, cursor=cursor),
@@ -391,10 +390,9 @@ async def set_identity_visibility(
             (expected_revision(account_target(caller.account_id), if_match),),
             EditValues.of({"identity_id": identity_id, "is_public": data.public}),
             operation_id=operation_id,
-        ),
-        context=caller.context(),
+        )
     )
-    snapshot = await accounts.editor_snapshot(caller.account_id, context=caller.context())
+    snapshot = await accounts.editor_snapshot(caller.account_id)
     response_headers["ETag"] = revision_etag(Revision(account_target(caller.account_id), snapshot.account.revision))
     identity = next((identity for identity in snapshot.account.identities if identity.id == identity_id), None)
     if identity is None:
@@ -436,8 +434,7 @@ async def unlink_identity(
         raise AuthenticationError
     expected = expected_revision(account_target(caller.account_id), if_match)
     result = await application.edits.execute(
-        EditCommand(UNLINK_EDIT, (expected,), EditValues.of({"identity_id": identity_id}), operation_id=operation_id),
-        context=caller.context(),
+        EditCommand(UNLINK_EDIT, (expected,), EditValues.of({"identity_id": identity_id}), operation_id=operation_id)
     )
     return Response(content=None, status_code=204, headers={"ETag": revision_etag(result.outcome.revisions[0])})
 
@@ -465,7 +462,7 @@ async def preview_minecraft_link(
     Java identities, or that another account holds, returns 409 `ACCOUNT_ALREADY_LINKED`.
     """
     caller.browser_binding()
-    return MinecraftLinkPreview.from_domain(await accounts.reserve_minecraft_link(data.code, context=caller.context()))
+    return MinecraftLinkPreview.from_domain(await accounts.reserve_minecraft_link(data.code))
 
 
 @post(
@@ -496,7 +493,6 @@ async def link_minecraft(
         data.code,
         consent=PrivacyNoticeReceipt(version=data.privacy_notice_version, granted_at=Instant.now()),
         reservation_token=data.reservation_token,
-        context=caller.context(),
     )
     return MinecraftIdentityRefresh.from_domain(refresh)
 
@@ -522,7 +518,7 @@ async def create_merge_code(
     """
     if caller.account_id is None:
         raise AuthenticationError
-    code, ticket = await accounts.create_merge_code(context=caller.context())
+    code, ticket = await accounts.create_merge_code()
     return MergeCodeDetail(code=code, expires_at=ticket.expires_at)
 
 
@@ -550,7 +546,7 @@ async def preview_merge(
     """
     if caller.account_id is None:
         raise AuthenticationError
-    return await accounts.preview_merge(data.code, context=caller.context())
+    return await accounts.preview_merge(data.code)
 
 
 @post(
@@ -577,7 +573,7 @@ async def complete_merge(
     """
     if caller.account_id is None:
         raise AuthenticationError
-    return await accounts.complete_merge(data.code, context=caller.context())
+    return await accounts.complete_merge(data.code)
 
 
 @get(
@@ -598,7 +594,7 @@ async def preview_merge_offer(
     complete it.
     """
     caller.browser_binding()
-    return await accounts.preview_merge_offer(absorbed_account_id, context=caller.context())
+    return await accounts.preview_merge_offer(absorbed_account_id)
 
 
 @post(
@@ -624,9 +620,7 @@ async def complete_merge_offer(
     Requires a browser sign-in from the last ten minutes (`signed_in_at` on `/session`);
     otherwise 403 `RECENT_SIGN_IN_REQUIRED` asks the user to sign in again.
     """
-    return await accounts.complete_merge_offer(
-        absorbed_account_id, caller.recent_account_proof(), context=caller.context()
-    )
+    return await accounts.complete_merge_offer(absorbed_account_id, caller.recent_account_proof())
 
 
 @get(
@@ -645,7 +639,7 @@ async def get_public_account(
     The account service applies profile and identity visibility before this route
     serializes the result. Your own ID returns the same public view; `/accounts/me` is the private one.
     """
-    profile = await accounts.get_public_profile(account_id, context=caller.context())
+    profile = await accounts.get_public_profile(account_id)
     if profile is None:
         raise AccountNotFoundError(public_id=account_id)
     return await BrowserViews(application, caller).creator(profile)
@@ -673,7 +667,7 @@ async def refresh_minecraft_identity(
     Another account's name needs `account.identity.refresh_any`. Rate limited and
     idempotency-gated because it reaches Mojang on every call.
     """
-    return MinecraftIdentityRefresh.from_domain(await accounts.refresh_java_identity(target, context=caller.context()))
+    return MinecraftIdentityRefresh.from_domain(await accounts.refresh_java_identity(target))
 
 
 @get(
@@ -694,7 +688,7 @@ async def get_profile(
     Another account's profile needs `account.profile.moderate`.
     """
     response_headers: dict[str, str] = {}
-    snapshot = await accounts.editor_snapshot(target, context=caller.context())
+    snapshot = await accounts.editor_snapshot(target)
     response_headers["ETag"] = revision_etag(Revision(account_target(target), snapshot.account.revision))
     return Response(
         content=ProfileEditorDetail.from_snapshot(snapshot),
@@ -737,10 +731,9 @@ async def clear_profile(
             (expected_revision(account_target(target), if_match),),
             EditValues.of({}),
             operation_id=operation_id,
-        ),
-        context=caller.context(),
+        )
     )
-    snapshot = await accounts.editor_snapshot(target, context=caller.context())
+    snapshot = await accounts.editor_snapshot(target)
     response_headers["ETag"] = revision_etag(Revision(account_target(target), snapshot.account.revision))
     return Response(
         content=ProfileEditorDetail.from_snapshot(snapshot),
@@ -761,8 +754,8 @@ async def account_creator_stats(
     account_id: FromPath[UUID], accounts: Accounts, statistics: CatalogueStatistics, caller: CurrentCaller
 ) -> CreatorStats:
     """Summarize the builds publicly attributed to an account, following merge redirects."""
-    await accounts.resolve_public_id(account_id, context=caller.context())
-    return await statistics.creator_stats(BuildListFilters(public_account_ids=(account_id,)), context=caller.context())
+    await accounts.resolve_public_id(account_id)
+    return await statistics.creator_stats(BuildListFilters(public_account_ids=(account_id,)))
 
 
 @get(
@@ -783,9 +776,7 @@ async def own_credit_claims(
 ) -> Page[CreditClaimDetail]:
     """Return the caller's credit claims and their outcomes."""
     page = await accounts.credit_claim_page(
-        context=caller.context(),
-        selector=resolve_selector(offset=offset, cursor=cursor, sort=sort),
-        page_size=page_size,
+        selector=resolve_selector(offset=offset, cursor=cursor, sort=sort), page_size=page_size
     )
     return Page.from_domain(page, CreditClaimDetail.from_claim)
 
@@ -810,9 +801,7 @@ async def credited_builds(
     if caller.kind != "account":
         raise AuthenticationError
     return Page.from_domain(
-        await application.viewer_queries.portfolio(
-            resolve_selector(offset=offset, cursor=cursor, sort=sort), page_size, context=caller.context()
-        )
+        await application.viewer_queries.portfolio(resolve_selector(offset=offset, cursor=cursor, sort=sort), page_size)
     )
 
 

@@ -18,7 +18,7 @@ from squid.core.persistence.base import Base
 from squid.core.unit_of_work import UnitOfWorkFactory
 from tests.support.build_edits import transact_build_edit as transact
 from tests.support.creator_credits import publish_credits
-from tests.support.database import assert_loaded_detached, record_queries
+from tests.support.database import TEST_WORKER, assert_loaded_detached, record_queries
 from tests.support.unit_of_work import transact as account_transaction
 
 CONSENT = PrivacyNoticeReceipt(PRIVACY_NOTICE_VERSION, Instant.from_utc(2026, 8, 4))
@@ -47,7 +47,7 @@ def async_session_factory(
 
 @pytest.fixture
 def repository(async_session_factory: async_sessionmaker[AsyncSession]) -> UnitOfWorkFactory[SqlAlchemyUnitOfWork]:
-    return partial(SqlAlchemyUnitOfWork, async_session_factory, verification_code_pepper="pepper")
+    return partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER, verification_code_pepper="pepper")
 
 
 @pytest.mark.parametrize("identity_count", [1, 3])

@@ -23,7 +23,6 @@ from squid.core.accounts.domain.profiles import PublicCreatorProfile
 from squid.core.accounts.errors import MinecraftAccountNotFoundError
 from squid.core.accounts.infrastructure.export import AccountExports
 from squid.core.accounts.models import AccountIdentity, AccountProfile, CreatorAlias
-from squid.core.actors import ActingContext
 from squid.core.auth.application.viewer import ViewerQueries
 from squid.core.auth.application.web import WebSessionService
 from squid.core.auth.impersonation import ImpersonationService
@@ -125,6 +124,8 @@ from squid.core.versions.application.services import VersionService
 from squid.core.voting.application import VoteService
 from squid.core.voting.domain.models import VoteSessionSnapshot
 from squid.runtime import ApiApplication, ApplicationRuntime
+from tests.support.acting import ActorBound
+from tests.support.database import TEST_WORKER
 from tests.support.permissions import permission_uow_factory
 from tests.support.public_builds import BuildQueryFake
 from tests.support.settings import RuntimeSettingsStub
@@ -170,27 +171,27 @@ class MockAccountManager(AccountService):
         """Answer from nothing; no repository is attached."""
 
     @override
-    async def get_creator_alias(self, alias: int | str, *, context: ActingContext) -> CreatorAlias | None:
+    async def get_creator_alias(self, alias: int | str) -> CreatorAlias | None:
         return None
 
     @override
-    async def get_creator_profile(self, public_id: UUID, *, context: ActingContext) -> CreatorProfile | None:
+    async def get_creator_profile(self, public_id: UUID) -> CreatorProfile | None:
         return None
 
     @override
-    async def get_public_profile(self, public_id: UUID, *, context: ActingContext) -> PublicCreatorProfile | None:
+    async def get_public_profile(self, public_id: UUID) -> PublicCreatorProfile | None:
         return None
 
     @override
-    async def get_profile(self, account_id: int, *, context: ActingContext) -> AccountProfile:
+    async def get_profile(self, account_id: int) -> AccountProfile:
         return AccountProfile.empty(account_id)
 
     @override
-    async def list_identities(self, *, context: ActingContext) -> tuple[AccountIdentity, ...]:
+    async def list_identities(self) -> tuple[AccountIdentity, ...]:
         return ()
 
     @override
-    async def generate_verification_code(self, minecraft_uuid: UUID, *, context: ActingContext) -> int:
+    async def generate_verification_code(self, minecraft_uuid: UUID) -> int:
         if minecraft_uuid == TEST_UUID:
             return TEST_VERIFICATION_CODE
         raise MinecraftAccountNotFoundError(minecraft_uuid)
@@ -226,11 +227,11 @@ class MockCliAuthorization(CliAuthorizationService):
         raise InvalidCliEnrollmentError
 
     @override
-    async def preview_enrollment(self, user_code: str, *, context: ActingContext) -> CliDeviceEnrollment:
+    async def preview_enrollment(self, user_code: str) -> CliDeviceEnrollment:
         raise InvalidCliEnrollmentError
 
     @override
-    async def approve_enrollment(self, *, context: ActingContext, user_code: str) -> CliDeviceEnrollment:
+    async def approve_enrollment(self, *, user_code: str) -> CliDeviceEnrollment:
         raise InvalidCliEnrollmentError
 
     @override
@@ -244,15 +245,15 @@ class MockCliAuthorization(CliAuthorizationService):
         raise InvalidCliEnrollmentError
 
     @override
-    async def list_devices(self, *, context: ActingContext) -> tuple[CliDevice, ...]:
+    async def list_devices(self) -> tuple[CliDevice, ...]:
         raise InvalidCliEnrollmentError
 
     @override
-    async def revoke_device(self, *, context: ActingContext, device_id: UUID) -> bool:
+    async def revoke_device(self, *, device_id: UUID) -> bool:
         raise InvalidCliEnrollmentError
 
     @override
-    async def revoke_current_session(self, identity: CliIdentity, *, context: ActingContext) -> bool:
+    async def revoke_current_session(self, identity: CliIdentity) -> bool:
         raise InvalidCliEnrollmentError
 
 
@@ -264,7 +265,7 @@ class MockEditRunner(EditRunner):
     """No persisted targets exist in the default transport-only application."""
 
     @override
-    async def execute(self, command: EditCommand, *, context: ActingContext) -> EditResult:
+    async def execute(self, command: EditCommand) -> EditResult:
         raise NotFoundError
 
 
@@ -283,7 +284,6 @@ class MockBuilds(BuildService):
         extra_info: Info | None = None,
         expected_revision: int | None = None,
         source: str = "build_edit",
-        context: ActingContext,
     ) -> Build:
         raise BuildNotFoundError(build_id)
 
@@ -293,26 +293,25 @@ class MockBuildQueries(BuildQueryFake):
         """Answer every read as a miss; no repository is attached."""
 
     @override
-    async def get(self, build_id: int, *, context: ActingContext) -> Build | None:
+    async def get(self, build_id: int) -> Build | None:
         return None
 
     @override
-    async def get_public(self, build_id: int, *, context: ActingContext) -> Build:
+    async def get_public(self, build_id: int) -> Build:
         raise BuildNotFoundError(build_id)
 
     @override
-    async def get_public_links(self, build_id: int, *, context: ActingContext) -> PublicBuildLinks:
+    async def get_public_links(self, build_id: int) -> PublicBuildLinks:
         return PublicBuildLinks(build_id, ())
 
     @override
-    async def get_many(self, build_ids: Sequence[int], *, context: ActingContext) -> list[Build]:
+    async def get_many(self, build_ids: Sequence[int]) -> list[Build]:
         return []
 
     @override
     async def list_page(
         self,
         *,
-        context: ActingContext,
         statuses: frozenset[BuildStatus],
         filters: BuildListFilters = EMPTY_BUILD_FILTERS,
         submitter_account_id: int | None = None,
@@ -326,7 +325,6 @@ class MockBuildQueries(BuildQueryFake):
     async def list_summaries(
         self,
         *,
-        context: ActingContext,
         statuses: frozenset[BuildStatus],
         filters: BuildListFilters = EMPTY_BUILD_FILTERS,
         submitter_account_id: int | None = None,
@@ -342,15 +340,15 @@ class MockSearch(SearchService):
         """Index nothing, so every query is an empty page."""
 
     @override
-    async def search(self, request: SearchRequest, *, context: ActingContext) -> SearchPage:
+    async def search(self, request: SearchRequest) -> SearchPage:
         return SearchPage(hits=(), total=0, next=None, prev=None)
 
     @override
-    async def suggest(self, query: str | SearchQuery, *, limit: int = 5, context: ActingContext) -> tuple[str, ...]:
+    async def suggest(self, query: str | SearchQuery, *, limit: int = 5) -> tuple[str, ...]:
         return ()
 
     @override
-    async def fields(self, *, context: ActingContext):
+    async def fields(self):
         return DEFAULT_FIELD_REGISTRY
 
 
@@ -360,17 +358,12 @@ class MockTags(TagService):
 
     @override
     async def public_definitions(
-        self,
-        *,
-        kind: TagSemanticKind | None = None,
-        authority: TagAuthority | None = None,
-        q: str = "",
-        context: ActingContext,
+        self, *, kind: TagSemanticKind | None = None, authority: TagAuthority | None = None, q: str = ""
     ) -> tuple[TagDefinition, ...]:
         return ()
 
     @override
-    async def public_definition(self, tag_id: int | str, *, context: ActingContext) -> TagDefinition | None:
+    async def public_definition(self, tag_id: int | str) -> TagDefinition | None:
         return None
 
 
@@ -379,7 +372,7 @@ class MockVersions(VersionService):
         """Know no game versions."""
 
     @override
-    async def list_all(self, *, context: ActingContext):
+    async def list_all(self):
         return []
 
 
@@ -401,7 +394,7 @@ class MockSchematics(SchematicService):
         """Attach no analyzer or repository; nothing here reaches one."""
 
     @override
-    async def list_public_for_build(self, build_id: int, *, context: ActingContext) -> list[StoredSchematic]:
+    async def list_public_for_build(self, build_id: int) -> list[StoredSchematic]:
         return []
 
     @override
@@ -409,7 +402,6 @@ class MockSchematics(SchematicService):
         self,
         build_id: int,
         *,
-        context: ActingContext,
         selector: PageSelector = FIRST_PAGE,
         page_size: int = 50,
         sort: AttachmentListSort = AttachmentListSort.ID,
@@ -417,21 +409,15 @@ class MockSchematics(SchematicService):
         return cast(Page[StoredSchematic], _EMPTY_PAGE)
 
     @override
-    async def public_download(
-        self, build_id: int, schematic_id: int, *, context: ActingContext
-    ) -> PublicSchematicDownload:
+    async def public_download(self, build_id: int, schematic_id: int) -> PublicSchematicDownload:
         raise SchematicNotFoundError
 
     @override
-    async def render_now(
-        self, build_id: int, *, context: ActingContext, request: RenderRequest | None = None
-    ) -> RenderedSchematic:
+    async def render_now(self, build_id: int, *, request: RenderRequest | None = None) -> RenderedSchematic:
         raise SchematicNotFoundError
 
     @override
-    async def render_content(
-        self, recipe_hash: str, *, context: ActingContext, max_bytes: int = 8 * 1024 * 1024
-    ) -> bytes:
+    async def render_content(self, recipe_hash: str, *, max_bytes: int = 8 * 1024 * 1024) -> bytes:
         raise SchematicNotFoundError
 
 
@@ -448,31 +434,27 @@ class MockMinecraftInstallations(InstallationCredentialService):
         raise InvalidInstallationCredentialError
 
     @override
-    async def register(
-        self, *, context: ActingContext, label: str, profile: PublicServerProfile | None = None
-    ) -> IssuedInstallationCredential:
+    async def register(self, *, label: str, profile: PublicServerProfile | None = None) -> IssuedInstallationCredential:
         raise InvalidInstallationCredentialError
 
     @override
-    async def list_owned(self, *, context: ActingContext) -> tuple[PaperInstallation, ...]:
+    async def list_owned(self) -> tuple[PaperInstallation, ...]:
         raise InvalidInstallationCredentialError
 
     @override
-    async def public_servers(self, *, context: ActingContext) -> tuple[PublishedPaperServer, ...]:
+    async def public_servers(self) -> tuple[PublishedPaperServer, ...]:
         return ()
 
     @override
-    async def rotate(self, *, context: ActingContext, installation_id: UUID) -> IssuedInstallationCredential:
+    async def rotate(self, *, installation_id: UUID) -> IssuedInstallationCredential:
         raise InvalidInstallationCredentialError
 
     @override
-    async def update_profile(
-        self, *, context: ActingContext, installation_id: UUID, profile: PublicServerProfile
-    ) -> PaperInstallation:
+    async def update_profile(self, *, installation_id: UUID, profile: PublicServerProfile) -> PaperInstallation:
         raise InvalidInstallationCredentialError
 
     @override
-    async def revoke(self, *, context: ActingContext, installation_id: UUID) -> PaperInstallation:
+    async def revoke(self, *, installation_id: UUID) -> PaperInstallation:
         raise InvalidInstallationCredentialError
 
 
@@ -513,15 +495,15 @@ class MockMinecraftPlayerAuthorization(PlayerAuthorizationService):
         raise InvalidChallengeError
 
     @override
-    async def approve(self, *, context: ActingContext, user_code: str) -> PlayerAuthorizationChallenge:
+    async def approve(self, *, user_code: str) -> PlayerAuthorizationChallenge:
         raise InvalidChallengeError
 
     @override
-    async def list_active_grants(self, *, context: ActingContext) -> tuple[PlayerGrantSummary, ...]:
+    async def list_active_grants(self) -> tuple[PlayerGrantSummary, ...]:
         return ()
 
     @override
-    async def revoke_grant(self, *, context: ActingContext, grant_id: UUID) -> bool:
+    async def revoke_grant(self, *, grant_id: UUID) -> bool:
         raise InvalidChallengeError
 
 
@@ -538,24 +520,20 @@ class MockMediaJobs(MediaProcessingJobService):
 
     @override
     async def submit_staged(
-        self,
-        submission: StagedMediaUploadSubmission,
-        *,
-        context: ActingContext,
-        authorization: MediaDraftUploadAuthorization | None = None,
+        self, submission: StagedMediaUploadSubmission, *, authorization: MediaDraftUploadAuthorization | None = None
     ) -> UUID:
         return submission.upload_id or uuid.uuid4()
 
     @override
-    async def get(self, upload_id: UUID, *, context: ActingContext) -> MediaJobSnapshot | None:
+    async def get(self, upload_id: UUID) -> MediaJobSnapshot | None:
         return None
 
     @override
-    async def list_for_draft(self, draft_id: UUID, *, context: ActingContext) -> Sequence[MediaJobSnapshot]:
+    async def list_for_draft(self, draft_id: UUID) -> Sequence[MediaJobSnapshot]:
         return ()
 
     @override
-    async def discard(self, draft_id: UUID, upload_id: UUID, *, context: ActingContext) -> bool:
+    async def discard(self, draft_id: UUID, upload_id: UUID) -> bool:
         return False
 
 
@@ -564,7 +542,7 @@ class MockVotes(VoteService):
         """Hold no vote sessions."""
 
     @override
-    async def get_session(self, vote_session_id: int, *, context: ActingContext) -> VoteSessionSnapshot | None:
+    async def get_session(self, vote_session_id: int) -> VoteSessionSnapshot | None:
         return None
 
 
@@ -573,7 +551,7 @@ class MockRangePublication(RangePublicationService):
         pass
 
     @override
-    async def get(self, query_id: int, *, context: ActingContext) -> RangePublication | None:
+    async def get(self, query_id: int) -> RangePublication | None:
         return None
 
 
@@ -587,7 +565,7 @@ class MockRecordAdministration(RecordAdministrationService):
         """Queue nothing."""
 
     @override
-    async def request_backstop(self, *, kinds: Sequence[BuildKind], context: ActingContext) -> None:
+    async def request_backstop(self, *, kinds: Sequence[BuildKind]) -> None:
         return None
 
 
@@ -596,7 +574,7 @@ class MockCatalogueStats(CatalogueStatsService):
         """Count an empty catalogue."""
 
     @override
-    async def stats(self, *, context: ActingContext) -> CatalogueStats:
+    async def stats(self) -> CatalogueStats:
         return CatalogueStats(builds=0, records=0, creators=0)
 
 
@@ -605,7 +583,7 @@ class MockPublicRecords(PublicRecordQueryService):
         """Publish no records."""
 
     @override
-    async def build_titles(self, build_id: int, *, context: ActingContext) -> BuildRecords:
+    async def build_titles(self, build_id: int) -> BuildRecords:
         return BuildRecords()
 
     @override
@@ -616,7 +594,6 @@ class MockPublicRecords(PublicRecordQueryService):
         version: str = "all_time",
         at: datetime | None = None,
         as_published_at: datetime | None = None,
-        context: ActingContext,
     ) -> PublicRecordDetail | None:
         return None
 
@@ -628,7 +605,6 @@ class MockPublicRecords(PublicRecordQueryService):
         sort: RecordListSort = RecordListSort.ID,
         filters: RecordListFilters = ALL_RECORDS,
         page_size: int = 20,
-        context: ActingContext,
     ) -> Page[PublicRecordSummary]:
         return cast(Page[PublicRecordSummary], _EMPTY_PAGE)
 
@@ -638,18 +614,18 @@ class MockSubmissionForms(SubmissionFormService):
         """Serve the built-in manifest without a tag repository."""
 
     @override
-    async def manifest(self, *, locale: str | None, context: ActingContext):
+    async def manifest(self, *, locale: str | None):
         return build_submission_manifest(locale)
 
     @override
-    async def manifest_revision(self, schema_id: str, revision: int, *, locale: str | None, context: ActingContext):
+    async def manifest_revision(self, schema_id: str, revision: int, *, locale: str | None):
         manifest = build_submission_manifest(locale)
         if manifest.schema_id == schema_id and manifest.revision == revision:
             return manifest
         return None
 
     @override
-    async def options(self, source: str, category: str, *, locale: str | None, context: ActingContext) -> FormOptionSet:
+    async def options(self, source: str, category: str, *, locale: str | None) -> FormOptionSet:
         del locale
         return FormOptionSet(source, category, 1, ())
 
@@ -665,7 +641,6 @@ class MockIdempotency(IdempotencyService):
         self,
         *,
         caller: str,
-        context: ActingContext,
         key: str,
         fingerprint: bytes,
         method: UnsafeHttpMethod,
@@ -675,32 +650,26 @@ class MockIdempotency(IdempotencyService):
         return PendingRequest(uuid.uuid4())
 
     @override
-    async def complete(
-        self, request: PendingRequest, response: StoredResponse, *, context: ActingContext
-    ) -> StoredResponse:
+    async def complete(self, request: PendingRequest, response: StoredResponse) -> StoredResponse:
         return response
 
 
-class MockNotifications(NotificationService):
+class MockNotifications(ActorBound, NotificationService):
     def __init__(self) -> None:
         """Hold no repository; preferences are computed per call."""
 
     @override
-    async def preferences(self, *, context: ActingContext) -> NotificationPreferences:
-        return NotificationPreferences(account_id=context.effective.require_account_id())
+    async def preferences(self) -> NotificationPreferences:
+        actor = self.acting_actor()
+        return NotificationPreferences(account_id=actor.require_account_id())
 
     @override
-    async def subscriptions(self, *, context: ActingContext) -> Sequence[NotificationSubscription]:
+    async def subscriptions(self) -> Sequence[NotificationSubscription]:
         return ()
 
     @override
     async def inbox(
-        self,
-        *,
-        context: ActingContext,
-        selector: PageSelector = FIRST_PAGE,
-        page_size: int = 20,
-        filters: InboxListFilters = ALL_INBOX_ITEMS,
+        self, *, selector: PageSelector = FIRST_PAGE, page_size: int = 20, filters: InboxListFilters = ALL_INBOX_ITEMS
     ) -> Inbox:
         return Inbox(Page(items=(), total=0, next=None, prev=None), unread_count=0)
 
@@ -738,21 +707,19 @@ class MockSubmissionDrafts(SubmissionDraftService):
         """Hold no repository; nothing here reaches one."""
 
     @override
-    async def list_active(self, *, limit: int = 10, context: ActingContext) -> tuple[StoredDraft, ...]:
+    async def list_active(self, *, limit: int = 10) -> tuple[StoredDraft, ...]:
         return ()
 
     @override
-    async def attention_inbox(
-        self, *, context: ActingContext, selector: PageSelector = FIRST_PAGE, page_size: int = 20
-    ) -> Page[StoredDraft]:
+    async def attention_inbox(self, *, selector: PageSelector = FIRST_PAGE, page_size: int = 20) -> Page[StoredDraft]:
         return offset_page((), offset=selector.offset, page_size=page_size)
 
     @override
-    async def get_accessible(self, draft_id: UUID, *, context: ActingContext, owner_only: bool = False) -> StoredDraft:
+    async def get_accessible(self, draft_id: UUID, *, owner_only: bool = False) -> StoredDraft:
         raise DraftNotFoundError(draft_id)
 
     @override
-    async def delete(self, draft_id: UUID, *, context: ActingContext) -> None:
+    async def delete(self, draft_id: UUID) -> None:
         raise DraftNotFoundError(draft_id)
 
 
@@ -763,18 +730,16 @@ class MockSubmissionFinalization(SubmissionFinalizationService):
         """Hold no queue; nothing here enqueues an attempt."""
 
     @override
-    async def status(self, draft_id: UUID, *, context: ActingContext) -> SubmissionRequestResult | None:
+    async def status(self, draft_id: UUID) -> SubmissionRequestResult | None:
         raise DraftNotFoundError(draft_id)
 
     @override
-    async def attempt(
-        self, draft_id: UUID, attempt_id: UUID, *, context: ActingContext
-    ) -> FinalizationJobSnapshot | None:
+    async def attempt(self, draft_id: UUID, attempt_id: UUID) -> FinalizationJobSnapshot | None:
         raise DraftNotFoundError(draft_id)
 
     @override
     async def attempts(
-        self, draft_id: UUID, *, context: ActingContext, selector: PageSelector = FIRST_PAGE, page_size: int = 20
+        self, draft_id: UUID, *, selector: PageSelector = FIRST_PAGE, page_size: int = 20
     ) -> Page[FinalizationJobSnapshot]:
         raise DraftNotFoundError(draft_id)
 
@@ -786,41 +751,33 @@ class MockSubmissionSchematics(DraftSchematicService):
         self.max_bytes = SCHEMATIC_FILE_SCHEMA_MAX_BYTES
 
     @override
-    async def list(self, draft_id: UUID, *, context: ActingContext) -> tuple[DraftSchematic, ...]:
+    async def list(self, draft_id: UUID) -> tuple[DraftSchematic, ...]:
         raise DraftNotFoundError(draft_id)
 
     @override
-    async def reserve(
-        self, draft_id: UUID, *, context: ActingContext, filename: str, upload_id: UUID
-    ) -> DraftSchematic:
+    async def reserve(self, draft_id: UUID, *, filename: str, upload_id: UUID) -> DraftSchematic:
         raise DraftNotFoundError(draft_id)
 
     @override
     async def upload(
-        self,
-        draft_id: UUID,
-        *,
-        context: ActingContext,
-        filename: str,
-        data: bytes,
-        upload_id: UUID | None = None,
+        self, draft_id: UUID, *, filename: str, data: bytes, upload_id: UUID | None = None
     ) -> DraftSchematic:
         raise DraftNotFoundError(draft_id)
 
     @override
-    async def fail(self, draft_id: UUID, upload_id: UUID, *, context: ActingContext) -> None:
+    async def fail(self, draft_id: UUID, upload_id: UUID) -> None:
         raise DraftNotFoundError(draft_id)
 
     @override
-    async def select_primary(self, draft_id: UUID, upload_id: UUID, *, context: ActingContext) -> None:
+    async def select_primary(self, draft_id: UUID, upload_id: UUID) -> None:
         raise DraftNotFoundError(draft_id)
 
     @override
-    async def discard(self, draft_id: UUID, upload_id: UUID, *, context: ActingContext) -> None:
+    async def discard(self, draft_id: UUID, upload_id: UUID) -> None:
         raise DraftNotFoundError(draft_id)
 
     @override
-    async def attach(self, source_id: UUID, destination_id: UUID, upload_id: UUID, *, context: ActingContext) -> None:
+    async def attach(self, source_id: UUID, destination_id: UUID, upload_id: UUID) -> None:
         raise DraftNotFoundError(destination_id)
 
 
@@ -835,7 +792,6 @@ class MockSubmissionRevisions(RecalculationProposalService):
         self,
         source_message_id: int,
         *,
-        context: ActingContext,
         sort: ChronologicalSort = ChronologicalSort.NEWEST,
         selector: PageSelector = FIRST_PAGE,
         page_size: int = 20,
@@ -843,17 +799,15 @@ class MockSubmissionRevisions(RecalculationProposalService):
         return Page((), 0, None, None)
 
     @override
-    async def get(self, proposal_id: UUID, *, context: ActingContext) -> RecalculationProposal:
+    async def get(self, proposal_id: UUID) -> RecalculationProposal:
         raise NotFoundError
 
     @override
-    async def match(
-        self, proposal_id: UUID, build_id: int, *, context: ActingContext, renew: bool = False
-    ) -> RecalculationProposal:
+    async def match(self, proposal_id: UUID, build_id: int, *, renew: bool = False) -> RecalculationProposal:
         raise NotFoundError
 
     @override
-    async def approve(self, proposal_id: UUID, *, context: ActingContext) -> RecalculationProposal:
+    async def approve(self, proposal_id: UUID) -> RecalculationProposal:
         raise NotFoundError
 
 
@@ -864,27 +818,25 @@ class MockSubmissionIntake(SubmissionAttachmentIntake):
         """Hold no repository; nothing here reaches one."""
 
     @override
-    async def list(self, draft_id: UUID, *, context: ActingContext) -> tuple[SuppliedAttachment, ...]:
+    async def list(self, draft_id: UUID) -> tuple[SuppliedAttachment, ...]:
         raise DraftNotFoundError(draft_id)
 
     @override
     async def reserve(
-        self, draft_id: UUID, source_id: UUID, filename: str, content_type: str | None, *, context: ActingContext
+        self, draft_id: UUID, source_id: UUID, filename: str, content_type: str | None
     ) -> SuppliedAttachment:
         raise DraftNotFoundError(draft_id)
 
     @override
-    async def register_file(
-        self, draft_id: UUID, source_id: UUID, path: Path, content_type: str | None, *, context: ActingContext
-    ) -> None:
+    async def register_file(self, draft_id: UUID, source_id: UUID, path: Path, content_type: str | None) -> None:
         raise DraftNotFoundError(draft_id)
 
     @override
-    async def discard(self, draft_id: UUID, source_id: UUID, *, context: ActingContext) -> None:
+    async def discard(self, draft_id: UUID, source_id: UUID) -> None:
         raise DraftNotFoundError(draft_id)
 
     @override
-    async def fail(self, draft_id: UUID, source_id: UUID, *, context: ActingContext) -> None:
+    async def fail(self, draft_id: UUID, source_id: UUID) -> None:
         raise DraftNotFoundError(draft_id)
 
 
@@ -945,7 +897,7 @@ def build_application(
         permission_epoch=MockPermissionEpoch(),
         search=MockSearch(),
         # An empty registry preserves the service's unknown-source error.
-        suggestions=SuggestionService(SuggestionRegistry.of(())),
+        suggestions=SuggestionService(SuggestionRegistry.of(()), actor=TEST_WORKER.effective),
         tags=MockTags(),
         versions=versions or MockVersions(),
         schematics=MockSchematics(),

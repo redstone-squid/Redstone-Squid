@@ -3,18 +3,20 @@
 from datetime import UTC, datetime
 from functools import partial
 
+import anyio
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from whenever import Instant
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.models import Account
-from squid.core.actors import ActingContext, AnonymousActor
+from squid.core.actors import AnonymousActor
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import Door
 from squid.core.records.application import RecordComputationService
 from squid.core.records.domain import BuildKind, CandidateGap, RecordCriterion, RecordFact
 from squid.core.records.infrastructure.reads import build_titles
 from tests.support.build_edits import build_edit_session
+from tests.support.database import TEST_WORKER
 
 
 async def test_publication_separates_holder_tied_builds_and_contenders(
@@ -48,10 +50,10 @@ async def test_publication_separates_holder_tied_builds_and_contenders(
         await session.flush()
         earliest_id, later_id, undated_id, beaten_id = earliest.id, later.id, undated.id, beaten.id
 
-    factory = partial(SqlAlchemyUnitOfWork, sessions)
-    await RecordComputationService(uow_factory=factory).rebuild(
-        kinds=(BuildKind.DOOR,), context=ActingContext.direct(AnonymousActor())
-    )
+    factory = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
+    await RecordComputationService(
+        uow_factory=factory, actor=AnonymousActor(), compute_limiter=anyio.CapacityLimiter(1)
+    ).rebuild(kinds=(BuildKind.DOOR,))
 
     async with factory() as uow:
         listing = (await uow.record_queries.list_published_records(page_size=50)).items

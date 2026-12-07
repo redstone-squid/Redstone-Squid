@@ -9,7 +9,7 @@ from pathlib import Path
 
 import squid.core
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
-from squid.core.unit_of_work import UnitOfWork
+from squid.core.unit_of_work import AttributedUnitOfWork, UnitOfWork
 from tests.support.source_tree import source_tree
 
 UNIT_OF_WORK_MODULES = {Path("squid/core/persistence/unit_of_work.py"), Path("squid/bootstrap/unit_of_work.py")}
@@ -110,7 +110,7 @@ def _repository_packages(protocol: type) -> frozenset[str]:
     if UnitOfWork not in protocol.__mro__ or not getattr(protocol, "_is_protocol", False):
         return frozenset()
     packages = set()
-    for name in typing.get_protocol_members(protocol) - typing.get_protocol_members(UnitOfWork):
+    for name in typing.get_protocol_members(protocol) - typing.get_protocol_members(AttributedUnitOfWork):
         build = inspect.getattr_static(SqlAlchemyUnitOfWork, name).func
         packages.add(typing.get_type_hints(build)["return"].__module__.split(".")[2])
     return frozenset(packages - SHARED_PACKAGES)

@@ -56,8 +56,8 @@ async def start_impersonation(
 ) -> UUID:
     """Start debugging as an account. Send the returned UUID in Squid-Impersonation-Session."""
     binding = caller.browser_binding()
-    target_id = await application.accounts.resolve_public_id(data.account_id, context=caller.context())
-    session = await application.impersonation.start(binding, target_id, data.reason, context=caller.context())
+    target_id = await application.accounts.resolve_public_id(data.account_id)
+    session = await application.impersonation.start(binding, target_id, data.reason)
     return session.id
 
 
@@ -80,7 +80,7 @@ async def inspect_impersonation(
     session_id: FromPath[UUID], caller: CurrentCaller, application: Application
 ) -> ImpersonationDetails:
     """Inspect a session belonging to the current browser login."""
-    session = await application.impersonation.inspect(caller.browser_binding(), session_id, context=caller.context())
+    session = await application.impersonation.inspect(caller.browser_binding(), session_id)
     target = await application.accounts.get_account_by_id(session.target_id)
     if target is None:
         raise AccountNotFoundError(session.target_id)
@@ -102,14 +102,14 @@ async def stop_impersonation(
     _reservation: NamedDependency[SkipValidation[None]],
 ) -> None:
     """Revoke a debugging session belonging to the current browser login."""
-    await application.impersonation.stop(caller.browser_binding(), session_id, context=caller.context())
+    await application.impersonation.stop(caller.browser_binding(), session_id)
 
 
 @get("/title-baseline", operation_id="title_baseline_get", security=[ANONYMOUS, WEB], opt=contract(cli=browser_only()))
 @private_response
 async def title_baseline(caller: CurrentCaller, application: Application) -> BaselinePreferences:
     """Return the available title conventions and the signed-in viewer's saved choice."""
-    return await application.settings.baseline_preferences(context=caller.context())
+    return await application.settings.baseline_preferences()
 
 
 @dataclass(frozen=True)
@@ -134,5 +134,5 @@ async def set_title_baseline(
 ) -> TitleBaselineChoice:
     """Save the selection for this browser account. Null follows the default, zero disables it."""
     caller.browser_binding()
-    await application.settings.save_title_preference(data.selection, context=caller.context())
+    await application.settings.save_title_preference(data.selection)
     return data

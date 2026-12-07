@@ -14,7 +14,7 @@ from squid.core.actors import (
     ServiceActor,
     UserActor,
     WorkerActor,
-    impersonation_use,
+    current_acting_context,
 )
 from squid.core.errors import AuthenticationError, InvalidStateError
 
@@ -45,15 +45,14 @@ def test_worker_invocation_isolates_impersonation_and_restores_the_caller() -> N
     audit_id = uuid4()
     user = ActingContext(UserActor(account_id=1), UserActor(account_id=2, audit_use_id=audit_id))
     worker = ActingContext.worker("finalize")
-    with user.scope():
-        with worker.scope():
-            assert ActingContext.current() is worker
+    with current_acting_context.set(user):
+        with current_acting_context.set(worker):
+            assert current_acting_context.get() is worker
             assert worker.effective.reference == "worker:finalize"
-            assert impersonation_use.get() is None
-        assert ActingContext.current() is user
-        assert impersonation_use.get() == audit_id
-    with pytest.raises(InvalidStateError):
-        ActingContext.current()
+            assert worker.effective.audit_reference is None
+        assert current_acting_context.get() is user
+        assert user.effective.audit_reference == audit_id
+    assert current_acting_context.get() is None
 
 
 def test_principals_have_distinct_namespaces() -> None:

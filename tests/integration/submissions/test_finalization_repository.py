@@ -68,6 +68,7 @@ from squid.core.submissions.models.intake import SubmissionSuppliedAttachment
 from squid.core.submissions.models.reviews import BuildSubmission
 from squid.core.submissions.models.schematics import DraftSchematicLink, DraftSchematicSource
 from squid.core.submissions.payload_integrity import submission_payload_digest
+from tests.support.database import TEST_WORKER
 from tests.support.schema import model_tables
 from tests.support.unit_of_work import transact
 
@@ -129,7 +130,7 @@ async def stored_draft(async_session_factory: async_sessionmaker[AsyncSession]) 
         expires_at=NOW.add(days=7, days_assumed_24h_ok=True),
     )
     await transact(
-        partial(SqlAlchemyUnitOfWork, async_session_factory),
+        partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER),
         lambda uow: uow.submission_drafts.create(draft),
         commit=True,
     )
@@ -166,7 +167,7 @@ async def test_enqueue_claim_fence_and_completion_are_atomic(
     stored_draft: StoredDraft,
     async_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    repository = partial(SqlAlchemyUnitOfWork, async_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
     payload = _payload(stored_draft)
     expires_at = NOW.add(days=7, days_assumed_24h_ok=True)
 
@@ -220,7 +221,7 @@ async def test_claim_refuses_a_payload_with_a_conflicting_digest(
     stored_draft: StoredDraft,
     async_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    repository = partial(SqlAlchemyUnitOfWork, async_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
     await transact(
         repository,
         lambda uow: uow.finalization_jobs.enqueue(
@@ -287,7 +288,7 @@ async def test_enqueue_rechecks_exact_completed_media_set_after_assessment(
     stored_draft: StoredDraft,
     async_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    repository = partial(SqlAlchemyUnitOfWork, async_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
     media_id = UUID("00000000-0000-4000-8000-000000000511")
     payload_before_concurrent_upload = _payload(stored_draft)
     await _store_media(async_session_factory, media_id, MediaJobStatus.COMPLETED)
@@ -317,7 +318,7 @@ async def test_enqueue_requires_every_payload_media_id_to_remain_completed(
     async_session_factory: async_sessionmaker[AsyncSession],
     status: MediaJobStatus | None,
 ) -> None:
-    repository = partial(SqlAlchemyUnitOfWork, async_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
     media_id = UUID("00000000-0000-4000-8000-000000000512")
     await _store_media(async_session_factory, media_id, status)
 
@@ -339,7 +340,7 @@ async def test_enqueue_accepts_an_exact_completed_media_snapshot(
     stored_draft: StoredDraft,
     async_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    repository = partial(SqlAlchemyUnitOfWork, async_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
     media_id = UUID("00000000-0000-4000-8000-000000000513")
     await _store_media(async_session_factory, media_id, MediaJobStatus.COMPLETED)
 
@@ -362,8 +363,8 @@ async def test_delete_and_enqueue_race_cannot_remove_a_processing_draft(
     stored_draft: StoredDraft,
     async_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    finalizations = partial(SqlAlchemyUnitOfWork, async_session_factory)
-    drafts = partial(SqlAlchemyUnitOfWork, async_session_factory)
+    finalizations = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
+    drafts = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
     # Let both transactions settle: whichever loses must report the resulting draft state.
     enqueue_result, delete_result = await asyncio.gather(
         transact(
@@ -399,7 +400,7 @@ async def test_preparation_attention_can_be_repaired_without_changing_revision(
     stored_draft: StoredDraft,
     async_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    repository = partial(SqlAlchemyUnitOfWork, async_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
     expires_at = NOW.add(days=7, days_assumed_24h_ok=True)
     issue = SubmissionAttentionIssue("schematic", SubmissionAttentionReason.SCHEMATIC_PROCESSING)
 
@@ -436,7 +437,8 @@ async def test_preparation_attention_can_be_repaired_without_changing_revision(
     assert pending.issues == ()
     assert pending.attempt_number == 1
     current = await transact(
-        partial(SqlAlchemyUnitOfWork, async_session_factory), lambda uow: uow.submission_drafts.get(DRAFT_ID)
+        partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER),
+        lambda uow: uow.submission_drafts.get(DRAFT_ID),
     )
     assert current is not None
     assert current.preparation_issues == ()
@@ -447,7 +449,7 @@ async def test_retry_retains_failed_payload_and_rejects_its_stale_completion(
     stored_draft: StoredDraft,
     async_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    repository = partial(SqlAlchemyUnitOfWork, async_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
     expiry = NOW.add(days=7, days_assumed_24h_ok=True)
     payload = _payload(stored_draft)
     first = await transact(
@@ -533,7 +535,7 @@ async def test_repeated_preparation_issue_does_not_append_history(
     stored_draft: StoredDraft,
     async_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    repository = partial(SqlAlchemyUnitOfWork, async_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
     expiry = NOW.add(days=7, days_assumed_24h_ok=True)
     issues = (SubmissionAttentionIssue("creators", SubmissionAttentionReason.REQUIRED),)
     first = await transact(
@@ -562,7 +564,7 @@ async def test_status_translates_malformed_attention_entries_to_data_integrity_e
     stored_draft: StoredDraft,
     async_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    repository = partial(SqlAlchemyUnitOfWork, async_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
     await transact(
         repository,
         lambda uow: uow.finalization_jobs.record_preparation_attention(
@@ -582,7 +584,8 @@ async def test_status_translates_malformed_attention_entries_to_data_integrity_e
 
     with pytest.raises(DataIntegrityError, match="attention issues"):
         await transact(
-            partial(SqlAlchemyUnitOfWork, async_session_factory), lambda uow: uow.submission_drafts.get(DRAFT_ID)
+            partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER),
+            lambda uow: uow.submission_drafts.get(DRAFT_ID),
         )
 
 
@@ -590,7 +593,7 @@ async def test_unexpected_failures_dead_letter_without_deleting_draft(
     stored_draft: StoredDraft,
     async_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    repository = partial(SqlAlchemyUnitOfWork, async_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
     expires_at = NOW.add(days=7, days_assumed_24h_ok=True)
     await transact(
         repository,
@@ -650,7 +653,7 @@ async def test_attachment_wait_reservation_recovers_and_never_creates_an_attempt
     stored_draft: StoredDraft,
     async_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    jobs = partial(SqlAlchemyUnitOfWork, async_session_factory)
+    jobs = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
     await transact(
         jobs,
         lambda uow: uow.finalization_jobs.record_preparation_attention(
@@ -688,7 +691,7 @@ async def test_attachment_wait_reservation_recovers_and_never_creates_an_attempt
     )
     assert attempts.items == ()
     changed = await transact(
-        partial(SqlAlchemyUnitOfWork, async_session_factory),
+        partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER),
         lambda uow: uow.submission_drafts.apply_change(
             DRAFT_ID,
             stored_draft.snapshot.owner_account_id,
@@ -729,7 +732,7 @@ async def test_schema_reset_rewrites_both_payloads_and_digests_atomically(
     async_session_factory: async_sessionmaker[AsyncSession],
     corrupt_input: bool,
 ) -> None:
-    repository = partial(SqlAlchemyUnitOfWork, async_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
     normalized = _payload(stored_draft)
     # This reset produced schema 1, which the next migration turns into today's payloads.
     spec_migration = runpy.run_path(

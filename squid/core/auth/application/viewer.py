@@ -5,7 +5,7 @@ from typing import Protocol
 from uuid import UUID
 
 from squid.core.accounts.domain.profiles import CreatorViewer
-from squid.core.actors import ActingContext, application_operation
+from squid.core.actors import Actor
 from squid.core.builds.models import Build
 from squid.core.errors import NotFoundError
 from squid.core.notifications.domain import SubscriptionTarget
@@ -77,40 +77,37 @@ class ViewerUnitOfWork(PermissionUnitOfWork, Protocol):
 
 
 class ViewerQueries:
-    def __init__(self, uow_factory: UnitOfWorkFactory[ViewerUnitOfWork], permissions: PermissionService):
+    def __init__(
+        self,
+        uow_factory: UnitOfWorkFactory[ViewerUnitOfWork],
+        permissions: PermissionService,
+        *,
+        actor: Actor,
+    ):
+        self._actor = actor
         self._uow_factory = uow_factory
         self._permissions = permissions
 
-    async def _reader(self, context: ActingContext, uow: ViewerUnitOfWork) -> int:
-        account_id = context.effective.require_account_id()
-        await self._permissions.require(context.effective, ACCOUNT_SELF_READ, uow=uow)
+    async def _reader(self, uow: ViewerUnitOfWork) -> int:
+        account_id = self._actor.require_account_id()
+        await self._permissions.require(self._actor, ACCOUNT_SELF_READ, uow=uow)
         return account_id
 
-    @application_operation
-    async def portfolio(self, selector: PageSelector, page_size: int, *, context: ActingContext) -> Page[CreditedBuild]:
+    async def portfolio(self, selector: PageSelector, page_size: int) -> Page[CreditedBuild]:
         async with self._uow_factory() as uow:
-            return await uow.viewer.portfolio(await self._reader(context, uow), selector, page_size)
+            return await uow.viewer.portfolio(await self._reader(uow), selector, page_size)
 
-    @application_operation
     async def submissions(
-        self,
-        selector: PageSelector,
-        page_size: int,
-        *,
-        filters: SubmissionListFilters = ALL_SUBMISSIONS,
-        context: ActingContext,
+        self, selector: PageSelector, page_size: int, *, filters: SubmissionListFilters = ALL_SUBMISSIONS
     ) -> Page[SubmissionSummary]:
         async with self._uow_factory() as uow:
-            return await uow.viewer.submissions(await self._reader(context, uow), selector, page_size, filters=filters)
+            return await uow.viewer.submissions(await self._reader(uow), selector, page_size, filters=filters)
 
-    @application_operation
-    async def submission(
-        self, identifier: UUID, *, context: ActingContext, review_session_id: int | None = None
-    ) -> SubmissionDetail:
+    async def submission(self, identifier: UUID, *, review_session_id: int | None = None) -> SubmissionDetail:
         async with self._uow_factory() as uow:
-            owner = await self._reader(context, uow)
+            owner = await self._reader(uow)
             allowed = await self._permissions.check(
-                context.effective,
+                self._actor,
                 BUILD_SUBMISSION_VIEW_PENDING,
                 BUILD_SUBMISSION_APPROVE,
                 BUILD_SUBMISSION_REJECT,
@@ -135,27 +132,23 @@ class ViewerQueries:
                 can_reject=can_decide and BUILD_SUBMISSION_REJECT.name in allowed.allowed_nodes,
             )
 
-    @application_operation
-    async def session(self, *, context: ActingContext) -> tuple[SessionUser, SessionCounts, tuple[str, ...]]:
+    async def session(self) -> tuple[SessionUser, SessionCounts, tuple[str, ...]]:
         async with self._uow_factory() as uow:
-            account_id = await self._reader(context, uow)
+            account_id = await self._reader(uow)
             nodes = (node for node in self._permissions.catalogue.values() if node.scope == NodeScope.GLOBAL)
-            allowed = (await self._permissions.check(context.effective, *nodes, uow=uow)).allowed_nodes
+            allowed = (await self._permissions.check(self._actor, *nodes, uow=uow)).allowed_nodes
             user, counts = await uow.viewer.session(account_id, staff=BUILD_SUBMISSION_VIEW_PENDING.name in allowed)
             return user, counts, tuple(sorted(allowed))
 
-    @application_operation
-    async def build_state(self, build: Build, *, context: ActingContext) -> tuple[dict[UUID, int], ViewerBallot | None]:
+    async def build_state(self, build: Build) -> tuple[dict[UUID, int], ViewerBallot | None]:
         async with self._uow_factory() as uow:
-            return await uow.viewer.build_state(await self._reader(context, uow), build)
+            return await uow.viewer.build_state(await self._reader(uow), build)
 
-    @application_operation
-    async def subscription(self, target: SubscriptionTarget, *, context: ActingContext) -> int | None:
+    async def subscription(self, target: SubscriptionTarget) -> int | None:
         """The caller's enabled follow of a target, if any."""
         async with self._uow_factory() as uow:
-            return await uow.viewer.subscription(await self._reader(context, uow), target)
+            return await uow.viewer.subscription(await self._reader(uow), target)
 
-    @application_operation
-    async def creator(self, public_id: UUID, *, context: ActingContext) -> CreatorViewer:
+    async def creator(self, public_id: UUID) -> CreatorViewer:
         async with self._uow_factory() as uow:
-            return await uow.viewer.creator(await self._reader(context, uow), public_id)
+            return await uow.viewer.creator(await self._reader(uow), public_id)

@@ -17,7 +17,7 @@ from squid.bot.utils.web import MediaPreviewClient
 from squid.core.accounts.application import AccountService
 from squid.core.accounts.domain import IdentityProvider
 from squid.core.accounts.models import Account
-from squid.core.actors import ActingContext, Actor
+from squid.core.actors import Actor
 from squid.core.builds.application import BuildService
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.form import FormManifest, build_edit_manifest
@@ -54,7 +54,7 @@ class StubBuilds(BuildService):
         self.gets = 0
 
     @override
-    async def get(self, build_id: int, *, context: ActingContext) -> Any:
+    async def get(self, build_id: int) -> Any:
         self.gets += 1
         return self._build
 
@@ -64,11 +64,11 @@ class Forms(SubmissionFormService):
         pass
 
     @override
-    async def edit_manifest(self, *, locale: str | None, context: ActingContext) -> FormManifest:
+    async def edit_manifest(self, *, locale: str | None) -> FormManifest:
         return build_edit_manifest()
 
     @override
-    async def options(self, source: str, category: str, *, locale: str | None, context: ActingContext) -> FormOptionSet:
+    async def options(self, source: str, category: str, *, locale: str | None) -> FormOptionSet:
         return FormOptionSet(source, category, 1, EDIT_OPTIONS.get(source, ()))
 
 
@@ -77,7 +77,7 @@ class SettingsRecorder(SettingsService):
         pass
 
     @override
-    async def get_locale(self, server_id: int, *, context: ActingContext) -> str | None:
+    async def get_locale(self, server_id: int) -> str | None:
         return None
 
 
@@ -122,7 +122,7 @@ class OwnerCheck:
 
 def _bot(build: Any, *, allowed: bool = True, account_id: int | None = 1) -> Any:
     return make_layout_bot(
-        services=bot_application(
+        application=bot_application(
             settings=SettingsRecorder(),
             accounts=AccountRecorder(account_id),
             permissions=PermissionRecorder(allowed),
@@ -178,7 +178,7 @@ async def test_a_stored_editor_follows_its_build_without_rereading_it() -> None:
 
     interaction = await _run(bot)
 
-    assert cast(StubBuilds, bot.services.builds).gets == 1
+    assert cast(StubBuilds, bot.application.builds).gets == 1
     component = _component(_sent_view(interaction))
     assert component is not None
     message_root = cast(Any, _sent_view(interaction))._root
@@ -221,7 +221,7 @@ async def test_recovery_route_reloads_current_state_before_authorizing() -> None
     component = _component(_sent_view(interaction))
     assert component is not None
     assert component.build is latest
-    assert cast(StubBuilds, bot.services.builds).gets == 1
+    assert cast(StubBuilds, bot.application.builds).gets == 1
     assert "Unsaved changes from the previous editor were discarded" in str(component.render())
 
 
@@ -236,7 +236,7 @@ async def test_recovery_route_opens_the_creator_editor_for_a_confirmed_build() -
     assert component is not None
     assert not component.workspace.showcase_only
     assert not component.workspace.is_moderator
-    assert cast(StubBuilds, bot.services.builds).gets == 1
+    assert cast(StubBuilds, bot.application.builds).gets == 1
 
 
 async def test_in_session_reload_reauthorizes_after_ownership_changes() -> None:
@@ -245,7 +245,7 @@ async def test_in_session_reload_reauthorizes_after_ownership_changes() -> None:
     bot = _bot(latest, allowed=False, account_id=1)
     interaction = _interaction(bot)
     request = await sd.request(interaction)
-    screen = await prepare_build_editor(request, original, cast(BuildService, bot.services.builds))
+    screen = await prepare_build_editor(request, original)
     await screen.projection.reload()
     responder = RecordingResponder()
 
@@ -264,4 +264,4 @@ async def test_editor_routes_explain_a_deleted_build(endpoint: Endpoint[AppReque
     await endpoint(await sd.request(interaction), 1)
 
     assert _component(_sent_view(interaction)) is None
-    assert cast(StubBuilds, bot.services.builds).gets == 1
+    assert cast(StubBuilds, bot.application.builds).gets == 1

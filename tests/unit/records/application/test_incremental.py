@@ -13,6 +13,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from unittest.mock import Mock
 
+import anyio
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
@@ -24,6 +25,7 @@ from squid.core.records.application.computation.snapshots import PriorPublicatio
 from squid.core.records.domain import BuildKind, Candidate, DoorCategory, RecordCriterion, TimingVariant
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape, ScopedCategory
 from squid.core.records.domain.models import RecordTagRole
+from tests.support.database import TEST_WORKER
 
 _PIN = 2
 _TYPE = CandidateTag(id=20, kind=RecordTagRole.PATTERN, name="Regular")
@@ -138,6 +140,13 @@ def _snapshot(sources: dict[int, CandidateBuild], **changes: object) -> RecordSn
     return replace(snapshot, **changes)  # type: ignore[arg-type]
 
 
+def _computation() -> RecordComputationService:
+    """A service for its pure planning and computation, which never opens a unit of work."""
+    return RecordComputationService(
+        uow_factory=Mock(), compute_limiter=anyio.CapacityLimiter(1), actor=TEST_WORKER.effective
+    )
+
+
 def _published(computation: RecordComputationService, sources: dict[int, CandidateBuild]) -> _Publication:
     publication = _Publication()
     publication.apply(computation.compute_snapshot(_snapshot(sources)))
@@ -147,7 +156,7 @@ def _published(computation: RecordComputationService, sources: dict[int, Candida
 @settings(max_examples=300, deadline=None, suppress_health_check=[HealthCheck.too_slow])
 @given(st.data())
 def test_incremental_publication_matches_a_full_recompute(data: st.DataObject) -> None:
-    computation = RecordComputationService(uow_factory=lambda: None)  # type: ignore[arg-type,return-value]
+    computation = _computation()
     count = data.draw(st.integers(1, 5), label="population")
     sources = {build_id: data.draw(_builds(build_id), label=f"build {build_id}") for build_id in range(1, count + 1)}
     publication = _published(computation, sources)
@@ -173,7 +182,7 @@ def test_incremental_publication_matches_a_full_recompute(data: st.DataObject) -
 @settings(max_examples=300, deadline=None, suppress_health_check=[HealthCheck.too_slow])
 @given(st.data())
 def test_one_builds_categories_match_the_full_scope(data: st.DataObject) -> None:
-    planner = RecordComputationService(uow_factory=lambda: None).planner  # type: ignore[arg-type,return-value]
+    planner = _computation().planner
     count = data.draw(st.integers(1, 6), label="population")
     sources = {build_id: data.draw(_builds(build_id), label=f"build {build_id}") for build_id in range(1, count + 1)}
     snapshot = _snapshot(sources)
@@ -189,7 +198,7 @@ def test_one_builds_categories_match_the_full_scope(data: st.DataObject) -> None
 
 
 def test_a_new_threshold_reaches_categories_without_the_changed_build() -> None:
-    computation = RecordComputationService(uow_factory=lambda: None)  # type: ignore[arg-type,return-value]
+    computation = _computation()
     flush_door = CandidateBuild(
         kind=BuildKind.DOOR,
         candidate=Candidate(1, fixed_volume=10),
@@ -212,7 +221,7 @@ def test_a_new_threshold_reaches_categories_without_the_changed_build() -> None:
 
 
 def test_reclassifying_a_java_door_plans_both_openings() -> None:
-    service = RecordComputationService(uow_factory=Mock())
+    service = _computation()
     original = CandidateBuild(
         BuildKind.DOOR,
         Candidate(1, fixed_volume=24),

@@ -26,24 +26,20 @@ class Intake:
         self.data = b""
         self.source = SuppliedAttachment(uuid4(), "image.png", "image", IntakeStatus.READY)
 
-    async def reserve(
-        self, draft: UUID, source: UUID, filename: str, mime: str | None, *, context: ActingContext
-    ) -> None:
+    async def reserve(self, draft: UUID, source: UUID, filename: str, mime: str | None) -> None:
         self.events.append("reserve")
 
-    async def register_file(
-        self, draft: UUID, source: UUID, path: Path, mime: str | None, *, context: ActingContext
-    ) -> None:
+    async def register_file(self, draft: UUID, source: UUID, path: Path, mime: str | None) -> None:
         self.data = path.read_bytes()
         self.events.append("register")
 
-    async def discard(self, draft: UUID, source: UUID, *, context: ActingContext) -> None:
+    async def discard(self, draft: UUID, source: UUID) -> None:
         self.events.append("discard")
 
-    async def fail(self, draft: UUID, source: UUID, *, context: ActingContext) -> None:
+    async def fail(self, draft: UUID, source: UUID) -> None:
         self.events.append("fail")
 
-    async def list(self, draft: UUID, *, context: ActingContext) -> tuple[SuppliedAttachment, ...]:
+    async def list(self, draft: UUID) -> tuple[SuppliedAttachment, ...]:
         return (self.source,)
 
 

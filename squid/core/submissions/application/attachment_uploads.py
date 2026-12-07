@@ -2,7 +2,7 @@
 
 from uuid import UUID
 
-from squid.core.actors import ActingContext
+from squid.core.actors import Actor
 from squid.core.edits.domain import Revision, RevisionConflictError
 from squid.core.submissions.application.attachment_edits import AttachmentEditUnitOfWork, FileMembership
 from squid.core.submissions.application.drafts import SubmissionDraftService
@@ -17,18 +17,22 @@ class DraftAttachmentUploads:
     draft can still be edited (see `draft_keeps_file`).
     """
 
-    def __init__(self, drafts: SubmissionDraftService, factory: UnitOfWorkFactory[AttachmentEditUnitOfWork]) -> None:
+    def __init__(
+        self,
+        drafts: SubmissionDraftService,
+        factory: UnitOfWorkFactory[AttachmentEditUnitOfWork],
+        *,
+        actor: Actor,
+    ) -> None:
+        self._actor = actor
         self._drafts = drafts
         self._factory = factory
 
-    async def stage(
-        self, draft_id: UUID, revision: int, files: tuple[FileMembership, ...], *, context: ActingContext
-    ) -> None:
-        actor = context.effective
-        with context.scope():
-            async with self._factory() as uow:
-                draft = await self._drafts.get_accessible_in(uow, draft_id, actor)
-                if draft.snapshot.revision != revision:
-                    raise RevisionConflictError(Revision(draft_target(draft_id), revision), draft.snapshot.revision)
-                await uow.attachment_edits.stage(draft, files)
-                await uow.commit()
+    async def stage(self, draft_id: UUID, revision: int, files: tuple[FileMembership, ...]) -> None:
+        actor = self._actor
+        async with self._factory() as uow:
+            draft = await self._drafts.get_accessible_in(uow, draft_id, actor)
+            if draft.snapshot.revision != revision:
+                raise RevisionConflictError(Revision(draft_target(draft_id), revision), draft.snapshot.revision)
+            await uow.attachment_edits.stage(draft, files)
+            await uow.commit()

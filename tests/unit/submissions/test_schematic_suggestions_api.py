@@ -36,4 +36,3 @@ async def test_suggestion_response_includes_explicit_detection_failures(mocker: 
     assert payload["upload_id"] == str(upload_id)
     assert payload["detections"][0]["status"] == "not_detected"
     assert payload["detections"][0]["value"] is None
-    assert service.suggestions.call_args.kwargs["context"].effective.account_id == 42

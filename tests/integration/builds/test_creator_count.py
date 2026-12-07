@@ -13,6 +13,7 @@ from squid.core.builds.domain.credits import Credit, CreditAttribution, CreditKi
 from squid.core.builds.models import BuildCredit, OtherBuild
 from tests.support.build_edits import build_edit_session
 from tests.support.build_edits import transact_build_edit as transact
+from tests.support.database import TEST_WORKER
 
 LEGACY = CreditAttribution.LEGACY
 
@@ -20,7 +21,7 @@ LEGACY = CreditAttribution.LEGACY
 async def test_creators_count_each_person_on_approved_builds_once(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     async with build_edit_session(migrated_session_factory) as session:
         eve = Account()
         session.add(eve)

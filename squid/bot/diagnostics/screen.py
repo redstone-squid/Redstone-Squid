@@ -16,7 +16,6 @@ import squid_ui.ext.discord as sd
 import squid_ui_widgets as sp
 from squid.bot.diagnostics.refresh import ErrorReportRefresh
 from squid.bot.ui import CHROME, tr
-from squid.core.actors import ActingContext
 from squid.core.diagnostics.domain import EVERY_REPORT, ErrorReportFilters
 from squid.core.diagnostics.models import ErrorReport
 from squid.core.pagination import Page
@@ -31,15 +30,11 @@ RECENT_LIMIT = 100
 class ErrorReportOperations(Protocol):
     """Service operations required by the live diagnostics screen."""
 
-    async def lookup(
-        self, reference: str, *, context: ActingContext, prefix: bool = False
-    ) -> tuple[ErrorReport, int]: ...
+    async def lookup(self, reference: str, *, prefix: bool = False) -> tuple[ErrorReport, int]: ...
 
-    async def recent(
-        self, *, context: ActingContext, page_size: int = 20, filters: ErrorReportFilters = EVERY_REPORT
-    ) -> Page[ErrorReport]: ...
+    async def recent(self, *, page_size: int = 20, filters: ErrorReportFilters = EVERY_REPORT) -> Page[ErrorReport]: ...
 
-    async def clear_all(self, *, context: ActingContext) -> int: ...
+    async def clear_all(self) -> int: ...
 
 
 def _traceback_footer(ctx: sl.LayoutContext) -> sl.TextLike:
@@ -67,16 +62,14 @@ class _ReportUpdates(sl.Component[ComponentsV2Target, sd.Request]):
 
     def __init__(
         self,
-        operations: ErrorReportOperations,
+        open_reports: Callable[[], Awaitable[ErrorReportOperations]],
         shown: tuple[ErrorReport, ...],
         *,
-        context: Callable[[], Awaitable[ActingContext]],
         work_lost_only: bool,
         refresh: Callable[[sl.PressEvent], Awaitable[None]],
         list_actions: Callable[[], tuple[_ListAction, ...]],
     ) -> None:
-        self._operations = operations
-        self._context = context
+        self._open_reports = open_reports
         self._shown = tuple(report.id for report in shown)
         self._work_lost_only = work_lost_only
         self._notice = _ReportUpdateNotice()
@@ -88,8 +81,8 @@ class _ReportUpdates(sl.Component[ComponentsV2Target, sd.Request]):
         return self.monitor.changes
 
     async def _check(self) -> bool:
-        page = await self._operations.recent(
-            context=await self._context(),
+        reports = await self._open_reports()
+        page = await reports.recent(
             page_size=RECENT_LIMIT,
             filters=ErrorReportFilters(work_lost_only=self._work_lost_only),
         )
@@ -190,15 +183,13 @@ class ErrorReportScreen(sd.Screen[int]):
 
     def __init__(
         self,
-        operations: ErrorReportOperations,
+        open_reports: Callable[[], Awaitable[ErrorReportOperations]],
         *,
-        context: Callable[[], Awaitable[ActingContext]],
         reference: str | None = None,
         can_clear: bool = False,
         authorize_clear: Callable[[], Awaitable[bool]] | None = None,
     ) -> None:
-        self._operations = operations
-        self._context = context
+        self._open_reports = open_reports
         self._reference = reference
         self._can_clear = can_clear
         self._authorize_clear = authorize_clear
@@ -221,23 +212,21 @@ class ErrorReportScreen(sd.Screen[int]):
     async def on_load(self) -> None:
         """Load a requested reference or the recent-report list when the screen mounts."""
         if self._reference is not None:
-            self._detail, self._matches = await self._operations.lookup(
-                self._reference, context=await self._context(), prefix=True
-            )
+            reports = await self._open_reports()
+            self._detail, self._matches = await reports.lookup(self._reference, prefix=True)
             return
         await self._load_recent()
 
     async def _load_recent(self) -> None:
-        page = await self._operations.recent(
-            context=await self._context(),
+        reports = await self._open_reports()
+        page = await reports.recent(
             page_size=RECENT_LIMIT,
             filters=ErrorReportFilters(work_lost_only=self.work_lost_only),
         )
         self._reports = page.items
         self._updates = _ReportUpdates(
-            self._operations,
+            self._open_reports,
             self._reports,
-            context=self._context,
             work_lost_only=self.work_lost_only,
             refresh=self._refresh_reports,
             list_actions=self._list_actions,
@@ -345,7 +334,8 @@ class ErrorReportScreen(sd.Screen[int]):
                 tr(t"diagnostics-clear-forbidden = You are no longer allowed to clear error reports.")
             )
             return
-        self.cleared_count = await self._operations.clear_all(context=await self._context())
+        reports = await self._open_reports()
+        self.cleared_count = await reports.clear_all()
         self.confirming_clear = False
         self.complete(cast(sd.ActionEvent, event.source), self.cleared_count)
 

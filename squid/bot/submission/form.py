@@ -17,7 +17,6 @@ from squid.bot.submission.input import optional_text, split_values
 from squid.bot.submission.parse import parse_dimensions, parse_hallway_dimensions
 from squid.bot.submission.ui.drafts import DraftEditorScreen, field_names
 from squid.bot.ui import error_node
-from squid.core.actors import ActingContext
 from squid.core.builds.domain import BuildCategory, BuildSpec, DoorOrientationLiteral
 from squid.core.builds.domain.models import BuildCategoryLiteral
 from squid.core.builds.form import FormManifest, SubmissionOrigin
@@ -48,7 +47,7 @@ async def open_submission_form(
     file_4: discord.Attachment | None = None,
 ) -> DraftEditorScreen | sl.LayoutNode[ComponentsV2Target, sd.Request] | None:
     """Submit a build. Every option is optional; fill in the rest in the form that opens."""
-    uploader_account_id = await ensure_account(request, request.client.services.accounts)
+    uploader_account_id = await ensure_account(request)
 
     if category != "Door" and (door_size is not None or door_type is not None):
         return error_node(
@@ -94,9 +93,7 @@ async def open_submission_form(
     if creators is not None:
         spec = replace(spec, credits=tuple(parse_credit_lines("\n".join(split_values(creators)))))
     if restrictions is not None:
-        grouped = await request.client.services.builds.sort_restrictions(
-            split_values(restrictions), context=ActingContext.current()
-        )
+        grouped = await request.client.current_application().builds.sort_restrictions(split_values(restrictions))
         spec = replace(
             spec,
             wiring_placement_restrictions=tuple(grouped["wiring-placement"]),
@@ -107,16 +104,15 @@ async def open_submission_form(
     if description is not None and (parsed_description := optional_text(description)) is not None:
         spec = replace(spec, description=parsed_description)
 
-    services = request.client.services
-    manifest = await services.submission_forms.manifest(locale=None, context=ActingContext.current())
+    manifest = await request.client.current_application().submission_forms.manifest(locale=None)
     # Derive the draft ID from the interaction so a retried command reopens the same draft.
     draft_id = (
         discord_uuid7(request.interaction.id, f"discord-submission:{request.interaction.id}")
         if request.interaction is not None
         else uuid7()
     )
-    actor = await request.client.actors.resolve(request, refresh=True)
-    stored = await services.submission_drafts.create(
+    application = request.client.application_for(await request.client.actors.resolve(request, refresh=True))
+    stored = await application.submission_drafts.create(
         draft_id=draft_id,
         owner_account_id=uploader_account_id,
         category=category_code,
@@ -127,22 +123,21 @@ async def open_submission_form(
             if field.required_capability is not None
         ),
         locale=None,
-        context=ActingContext.for_actor(actor),
     )
     unresolved: tuple[str, ...] = ()
     if stored.snapshot.revision == 0:
-        prefill = await prefill_submission(spec, services.submission_forms, origin=SubmissionOrigin.DISCORD)
+        prefill = await prefill_submission(spec, application.submission_forms, origin=SubmissionOrigin.DISCORD)
         unresolved = prefill.unresolved
         answers = dict(prefill.answers)
         if versions is not None and (version := optional_text(versions)) is not None:
-            options = await services.submission_forms.options(
-                "build_compatibility_versions", category_code, locale=None, context=ActingContext.for_actor(actor)
+            options = await application.submission_forms.options(
+                "build_compatibility_versions", category_code, locale=None
             )
             if any(option.value == version for option in options.options):
                 answers["version_compatibility"] = version
             else:
                 unresolved = (*unresolved, "version_compatibility")
-        await services.submission_drafts.apply_change(
+        await application.submission_drafts.apply_change(
             draft_id,
             DraftChange(
                 0,
@@ -151,25 +146,18 @@ async def open_submission_form(
                 tuple(FieldOperation(uuid4(), key, FieldOperationKind.SET, value) for key, value in answers.items()),
             ),
             locale=None,
-            context=ActingContext.for_actor(actor),
         )
     await receive_attachments(
-        services,
+        application,
         draft_id,
-        actor,
         tuple(attachment for attachment in (file, file_2, file_3, file_4) if attachment is not None),
     )
     return await DraftEditorScreen.load(
-        services,
+        request.client,
         draft_id,
         changes=request.client.topic_bus.topic("submission_draft", str(draft_id)),
         resolve_actor=partial(request.client.actors.resolve, request, refresh=True),
-        render_card=lambda build: BuildCard(
-            build,
-            request.client.media_previews,
-            schematic_summaries=request.client.services.schematic_summaries,
-            published_media=request.client.services.published_build_media,
-        ),
+        render_card=partial(BuildCard.for_invocation, request.client),
         notice=_unused_values_notice(unresolved, manifest, category_code),
     )
 

@@ -21,6 +21,7 @@ from squid.core.submissions.domain import DraftStatus
 from squid.core.submissions.models.entities import SubmissionDraft
 from squid.core.sync.models import DiscordSyncQueueItem
 from tests.integration.submissions.test_schematics import create_draft
+from tests.support.database import TEST_WORKER
 from tests.support.submission_targets import seed_account_and_version
 from tests.support.unit_of_work import transact
 
@@ -43,7 +44,7 @@ async def test_run_and_draft_changes_enqueue_minimal_status(
         "purpose": "submission",
         "bundle": TypeAdapter(BuildInferenceInput).dump_python(bundle, mode="json"),
     }
-    runs = partial(SqlAlchemyUnitOfWork, sessions)
+    runs = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
     claim = await transact(runs, lambda uow: uow.inference_runs.begin(run, owner, inputs, capacity=1000), commit=True)
     claim_token = claim.token
     assert claim_token is not None
@@ -57,7 +58,9 @@ async def test_run_and_draft_changes_enqueue_minimal_status(
     initial = await create_draft(sessions, owner)
     draft = replace(initial, snapshot=replace(initial.snapshot, id=candidate_id(run, 0)), inference_run_id=run)
     await transact(
-        partial(SqlAlchemyUnitOfWork, sessions), lambda uow: uow.submission_drafts.create(draft), commit=True
+        partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER),
+        lambda uow: uow.submission_drafts.create(draft),
+        commit=True,
     )
     async with sessions.begin() as session:
         row = await session.get(SubmissionDraft, draft.snapshot.id)

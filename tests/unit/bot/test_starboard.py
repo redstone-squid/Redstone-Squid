@@ -12,11 +12,13 @@ import discord
 
 from squid.bot.starboard.cog import StarboardCog
 from squid.bot.starboard.debounce import EntryDebouncer, EntryKey
-from squid.core.actors import ActingContext, Actor, UserActor
+from squid.core.actors import ActingContext, Actor, UserActor, current_acting_context
 from squid.core.starboard.application import StarboardService
 from squid.core.starboard.models import OriginMessage
 from squid.runtime import BackgroundTaskSupervisor
 from squid_ui.ext.discord.testing import AsyncCallRecorder, MessageHarness
+from tests.support.discord import FakeClient
+from tests.support.services import bot_application
 
 
 @dataclass
@@ -183,20 +185,18 @@ async def test_recount_reads_relevant_reactions_from_humans_with_their_roles() -
     recounts: list[tuple[int, tuple[tuple[Actor, str], ...]]] = []
     scheduled: list[tuple[EntryKey, bool]] = []
 
-    async def is_relevant_emoji(guild_id: int, emoji: str, *, context: ActingContext) -> bool:
+    async def is_relevant_emoji(guild_id: int, emoji: str) -> bool:
         return emoji == "⭐"
 
-    async def recount(
-        origin: OriginMessage, reactions: tuple[tuple[Actor, str], ...], *, context: ActingContext
-    ) -> tuple[EntryKey]:
+    async def recount(origin: OriginMessage, reactions: tuple[tuple[Actor, str], ...]) -> tuple[EntryKey]:
         recounts.append((origin.id, reactions))
         return ((7, origin.id),)
 
     cog = cast(Any, StarboardCog).__new__(StarboardCog)
-    cog.service = RecountService(is_relevant_emoji, recount)
+    cog.bot = FakeClient.serving(bot_application(starboards=RecountService(is_relevant_emoji, recount)))
     cog._debouncer = ScheduledEntries(scheduled)
 
-    with ActingContext.worker("discord.recount").scope():
+    with current_acting_context.set(ActingContext.worker("discord.recount")):
         assert await cog.recount(message) == ((7, 100),)
 
     assert recounts == [

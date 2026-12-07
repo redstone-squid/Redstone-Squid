@@ -39,7 +39,7 @@ async def test_edit_operation_id_waits_for_dependency_reservation() -> None:
         return operation_id
 
     app = Litestar([edit])
-    app.state.runtime = SimpleNamespace(services=SimpleNamespace(idempotency=service))
+    app.state.runtime = SimpleNamespace(open=lambda _context: SimpleNamespace(idempotency=service))
     # Litestar annotates ASGI scopes more narrowly than httpx's mutable dictionaries.
     transport = httpx.ASGITransport(app=app)  # type: ignore[bad-argument-type]
     async with httpx.AsyncClient(transport=transport, base_url="https://test") as client:

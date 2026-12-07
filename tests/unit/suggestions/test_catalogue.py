@@ -4,6 +4,7 @@ from typing import Any, cast
 
 import pytest
 
+from squid.core.cache import TtlCache
 from squid.core.submissions.infrastructure.options import _SOURCES as FORM_OPTION_SOURCES
 from squid.core.suggestions.application import SuggestionRegistry, SuggestionSource
 from squid.core.suggestions.domain import SourceKind, Visibility
@@ -21,7 +22,7 @@ def registry(*, discord: bool = False) -> SuggestionRegistry:
     extras: dict[str, Any] = (
         {"starboards": stub, "permission_roles": stub, "notifications": stub, "accounts": stub} if discord else {}
     )
-    return build_registry(repository=stub, search=stub, versions=stub, tags=stub, **extras)
+    return build_registry(repository=stub, cache=TtlCache(), search=stub, versions=stub, tags=stub, **extras)
 
 
 def test_the_api_registry_omits_gateway_only_sources() -> None:
@@ -96,5 +97,7 @@ def test_enumerable_sources_are_not_viewer_scoped() -> None:
 def test_deployments_can_compose_additional_provider_owned_sources() -> None:
     stub = cast(Any, object())
     extra = SuggestionSource(id="extension", provider=StaticProvider.of(["value"]))
-    result = build_registry(repository=stub, search=stub, versions=stub, tags=stub, extra_sources=(extra,))
+    result = build_registry(
+        repository=stub, cache=TtlCache(), search=stub, versions=stub, tags=stub, extra_sources=(extra,)
+    )
     assert result.resolve("extension") is extra

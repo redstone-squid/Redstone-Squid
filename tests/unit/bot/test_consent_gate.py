@@ -41,6 +41,7 @@ from squid_ui.ext.discord.testing import (
 )
 from squid_ui.testing import RecordingResponder, press
 from tests.support.discord import make_layout_bot
+from tests.support.services import bot_application
 
 AFTER_CUTOFF = Instant.from_utc(2026, 8, 5)
 USER_ID = 123
@@ -86,9 +87,10 @@ def make_accounts(existing: Account | None) -> AccountRecorder:
     return AccountRecorder(existing)
 
 
-def make_context() -> Any:
-    """A prefix/hybrid context with recording message delivery."""
-    return ContextHarness(message=MessageHarness(message_id=1), bot=make_layout_bot(), user_id=USER_ID).source
+def make_context(accounts: AccountRecorder | None = None) -> Any:
+    """A prefix/hybrid context with recording message delivery, whose bot serves `accounts`."""
+    bot = make_layout_bot(application=bot_application(accounts=accounts)) if accounts else make_layout_bot()
+    return ContextHarness(message=MessageHarness(message_id=1), bot=bot, user_id=USER_ID).source
 
 
 def make_interaction(*, response_done: bool) -> Any:
@@ -158,8 +160,8 @@ async def test_cancel_and_privacy_never_record_consent() -> None:
 
 async def test_requested_operation_creates_account_without_prompting() -> None:
     accounts = make_accounts(None)
-    ctx = make_context()
-    assert await ensure_account(await gate(ctx), accounts) == 7
+    ctx = make_context(accounts)
+    assert await ensure_account(await gate(ctx)) == 7
     assert accounts.identity_creations == [IdentityCreation(IdentityProvider.DISCORD, str(USER_ID), None)]
     ctx.send.assert_not_awaited()
 

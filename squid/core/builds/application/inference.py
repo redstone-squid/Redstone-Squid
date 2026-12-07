@@ -12,7 +12,6 @@ from urllib.parse import urlsplit
 from pydantic import BaseModel, ConfigDict, Field
 from whenever import Instant
 
-from squid.core.actors import ActingContext, application_operation
 from squid.core.builds.application.inference_expansion import InferredDoorExpansion
 from squid.core.builds.domain import (
     BuildCategory,
@@ -372,49 +371,33 @@ class BuildTagVocabulary(Protocol):
     """Validate inferred names against recognized build metadata."""
 
     async def validate_restrictions(
-        self,
-        restrictions: list[str],
-        type: RestrictionTypeLiteral,
-        *,
-        context: ActingContext,
+        self, restrictions: list[str], type: RestrictionTypeLiteral
     ) -> tuple[list[str], list[str]]: ...
 
-    async def validate_door_types(
-        self, door_types: list[str], *, context: ActingContext
-    ) -> tuple[list[str], list[str]]: ...
+    async def validate_door_types(self, door_types: list[str]) -> tuple[list[str], list[str]]: ...
 
-    async def inference_vocabulary(self, *, context: ActingContext) -> str: ...
+    async def inference_vocabulary(self) -> str: ...
 
 
 class VersionResolver(Protocol):
     """Resolve build version specifications."""
 
-    async def resolve_spec(self, version_spec: str, *, context: ActingContext) -> list[str]: ...
+    async def resolve_spec(self, version_spec: str) -> list[str]: ...
 
 
 class BuildInferenceService:
     """Turn structured model output into build drafts with recognized tag names."""
 
     def __init__(
-        self,
-        generator: StructuredGenerator,
-        tags: BuildTagVocabulary,
-        versions: VersionResolver,
-        system_prompt: str,
+        self, generator: StructuredGenerator, tags: BuildTagVocabulary, versions: VersionResolver, system_prompt: str
     ) -> None:
         self._generator = generator
         self._tags = tags
         self._versions = versions
         self._system_prompt = system_prompt
 
-    @application_operation
     async def infer(
-        self,
-        source: BuildInferenceInput,
-        *,
-        model: str,
-        reasoning_effort: str | None = None,
-        context: ActingContext,
+        self, source: BuildInferenceInput, *, model: str, reasoning_effort: str | None = None
     ) -> list[InferredSpec]:
         """Infer build specs from the primary messages and their supporting context.
 
@@ -423,7 +406,7 @@ class BuildInferenceService:
         for review. A missing model result returns an empty list; provider and
         validation errors propagate to the caller.
         """
-        vocabulary = await self._tags.inference_vocabulary(context=context)
+        vocabulary = await self._tags.inference_vocabulary()
         result = await self._generator.generate(
             f"{self._system_prompt}\n\nAPPROVED TAGS\n{vocabulary}",
             self._render_user_message(source),
@@ -589,13 +572,11 @@ class BuildInferenceService:
         for values, restriction_type, destination in restriction_fields:
             if values:
                 destinations.append(destination)
-                validations.append(
-                    self._tags.validate_restrictions(values, restriction_type, context=ActingContext.current())
-                )
+                validations.append(self._tags.validate_restrictions(values, restriction_type))
 
         if inferred.door_type:
             destinations.append("patterns")
-            validations.append(self._tags.validate_door_types(inferred.door_type, context=ActingContext.current()))
+            validations.append(self._tags.validate_door_types(inferred.door_type))
 
         # Finish or cancel all validation calls before leaving this inference step.
         results = await run_all_awaitables(validations)
@@ -748,7 +729,7 @@ class BuildInferenceService:
         versions: tuple[str, ...] = ()
         if version_spec is not None:
             try:
-                versions = tuple(await self._versions.resolve_spec(version_spec, context=ActingContext.current()))
+                versions = tuple(await self._versions.resolve_spec(version_spec))
             except ValueError, InvalidVersionError:
                 # Keep the original claim available for correction instead of losing
                 # this build and every other candidate in the same model response.

@@ -1,6 +1,7 @@
 """Published records and links to their holder builds."""
 
 from collections.abc import Awaitable, Callable
+from typing import TYPE_CHECKING
 
 from discord.utils import format_dt
 
@@ -10,15 +11,16 @@ import squid_ui_widgets as sp
 from squid.bot.catalogue.record_display import record_result_line, record_standings
 from squid.bot.follows import follow_control
 from squid.bot.ui import tr, truncate_display_text
-from squid.core.actors import ActingContext
 from squid.core.notifications.domain import SubscriptionKind, SubscriptionTarget
 from squid.core.pagination import PageSelector
-from squid.core.records.application import PublicRecordQueryService
 from squid.core.records.application.read_models import PublicRecordSummary, RecordListFilters, RecordListSort
 from squid.core.records.domain.models import RecordVersionShortcut
 from squid_i18n import Text, md_tr
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.sources import batch_fingerprint
+
+if TYPE_CHECKING:
+    from squid.bot.app import RedstoneSquid
 
 CATALOGUE_PAGE_SIZE = 15
 """Rows per page in the catalogue's build, record, and search lists; viewers can change it."""
@@ -32,17 +34,16 @@ class RecordSource:
         count=sl.sources.CountPrecision.EXACT,
     )
 
-    def __init__(self, records: PublicRecordQueryService, version_scope: RecordVersionShortcut) -> None:
-        self._records = records
+    def __init__(self, client: RedstoneSquid, version_scope: RecordVersionShortcut) -> None:
+        self._client = client
         self._version_scope = version_scope
 
     async def fetch(self, position: sl.sources.Position, fetch_size: int) -> sl.sources.Batch[PublicRecordSummary]:
-        page = await self._records.list_page(
+        page = await self._client.current_application().public_records.list_page(
             selector=PageSelector(offset=position.offset),
             page_size=fetch_size,
             sort=RecordListSort.CATEGORY,
             filters=RecordListFilters(version_scopes=(self._version_scope,)),
-            context=ActingContext.current(),
         )
         # This source exposes offset jumps; the service may return cursor links at offset zero.
         return sl.sources.Batch(
@@ -64,7 +65,7 @@ def _record_label(record: PublicRecordSummary) -> str:
 
 
 def record_browser(
-    records: PublicRecordQueryService,
+    client: RedstoneSquid,
     open_build: Callable[[int, sl.PressEvent], Awaitable[None]],
     *,
     version_scope: RecordVersionShortcut,
@@ -100,7 +101,7 @@ def record_browser(
         )
 
     return sp.Browser(
-        RecordSource(records, version_scope),
+        RecordSource(client, version_scope),
         key="records",
         identity=lambda record: str(record.record_id),
         label=_record_label,

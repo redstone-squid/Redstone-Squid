@@ -14,7 +14,6 @@ import aiohttp
 import anyio
 from yarl import URL
 
-from squid.core.actors import ActingContext
 from squid.core.artifacts import ArtifactStore
 from squid.core.media.application.commands import MediaProcessingRequest
 from squid.core.media.application.services import MediaProcessingService
@@ -117,11 +116,11 @@ class BuildMediaWorker:
         self.processing = processing
         self._uow_factory = uow_factory
 
-    async def process_links(self, *, context: ActingContext) -> None:
-        await self._mirror_image(context=context)
+    async def process_links(self) -> None:
+        await self._mirror_image()
         await self._generate_link_previews()
 
-    async def _mirror_image(self, *, context: ActingContext) -> None:
+    async def _mirror_image(self) -> None:
         async with self._uow_factory() as uow:
             claim = await uow.image_mirrors.claim(read_embeds=self.read_embeds)
             await uow.commit()
@@ -132,9 +131,7 @@ class BuildMediaWorker:
                 source = Path(directory) / "source"
                 output = Path(directory) / "output"
                 await self.fetch(claim, source)
-                result = await self.processing.process(
-                    MediaProcessingRequest(MediaKind.IMAGE, source, output), context=context
-                )
+                result = await self.processing.process(MediaProcessingRequest(MediaKind.IMAGE, source, output))
                 content = await anyio.Path(output).read_bytes()
         except ImageMirrorDeferred:
             assert claim.retry_at is not None
@@ -201,33 +198,26 @@ class BuildMediaWorker:
             )
             await uow.commit()
 
-    async def process_retained(self, *, context: ActingContext) -> None:
-        with context.scope():
-            async with self._uow_factory() as uow:
-                claim = await uow.media_jobs.claim_retained_preview()
-                await uow.commit()
-            if claim is None:
-                return
-            try:
-                with tempfile.TemporaryDirectory() as directory:
-                    source = Path(directory) / "source"
-                    downloaded = await self.artifacts.get_path(claim.object_key, source, max_bytes=claim.byte_size)
-                    if (
-                        downloaded is None
-                        or downloaded.byte_size != claim.byte_size
-                        or downloaded.sha256 != claim.sha256
-                    ):
-                        logger.warning("Retained preview source %s is missing or has changed", claim.artifact_id)
-                        return
-                    square, medium = await self._encode_previews(source)
-            except ValueError, MediaProcessingError, TimeoutError:
-                logger.warning(
-                    "Retained preview %s attempt %s failed", claim.artifact_id, claim.attempts, exc_info=True
-                )
-                return
-            async with self._uow_factory() as uow:
-                await uow.media_jobs.store_retained_previews(claim, square, medium)
-                await uow.commit()
+    async def process_retained(self) -> None:
+        async with self._uow_factory() as uow:
+            claim = await uow.media_jobs.claim_retained_preview()
+            await uow.commit()
+        if claim is None:
+            return
+        try:
+            with tempfile.TemporaryDirectory() as directory:
+                source = Path(directory) / "source"
+                downloaded = await self.artifacts.get_path(claim.object_key, source, max_bytes=claim.byte_size)
+                if downloaded is None or downloaded.byte_size != claim.byte_size or downloaded.sha256 != claim.sha256:
+                    logger.warning("Retained preview source %s is missing or has changed", claim.artifact_id)
+                    return
+                square, medium = await self._encode_previews(source)
+        except ValueError, MediaProcessingError, TimeoutError:
+            logger.warning("Retained preview %s attempt %s failed", claim.artifact_id, claim.attempts, exc_info=True)
+            return
+        async with self._uow_factory() as uow:
+            await uow.media_jobs.store_retained_previews(claim, square, medium)
+            await uow.commit()
 
     async def _encode_previews(self, source: Path) -> tuple[bytes, bytes]:
         square = source.with_name("square.webp")

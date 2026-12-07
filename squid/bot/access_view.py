@@ -18,8 +18,7 @@ from squid.bot.ui import tr
 from squid.bot.utils.accounts import get_or_create_discord_account_id
 from squid.bot.utils.permissions import Grants, requires_grant
 from squid.core.accounts.domain import IdentityProvider
-from squid.core.actors import ActingContext, Actor
-from squid.core.edits.application import EditRunner
+from squid.core.actors import Actor
 from squid.core.permissions.application.administration import PermissionAdministrationService, effect_label
 from squid.core.permissions.application.edits import (
     ASSIGNMENT_EDIT,
@@ -125,8 +124,7 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
 
     def __init__(
         self,
-        admin: PermissionAdministrationService,
-        runner: EditRunner,
+        bot: RedstoneSquid,
         *,
         guild_id: int,
         account_id: int | None,
@@ -135,7 +133,6 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
         member_id: int | None = None,
         target_chosen: bool = True,
         guild_name: str = "this server",
-        bot: RedstoneSquid | None = None,
         grants: Grants,
         actor: ActorProvider,
     ) -> None:
@@ -144,13 +141,15 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
         self._target_chosen = target_chosen
         self._member_id = member_id
         self._guild_name = guild_name
-        self._admin = admin
         self._guild_id = guild_id
         self._account_id = account_id
         self._discord_role_id = discord_role_id
         self._subject_label = subject_label
         self.grants = grants
-        self.edits = EditController(runner, actor, self._refresh)
+        self.edits = EditController(bot, actor, self._refresh)
+
+    async def _admin(self) -> PermissionAdministrationService:
+        return (await self.edits.application()).permission_admin
 
     @override
     async def on_load(self) -> None:
@@ -159,7 +158,8 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
         await self._refresh()
 
     async def _refresh(self) -> None:
-        self._revision = await self._admin.revision(context=ActingContext.for_actor(await self._actor()))
+        admin = await self._admin()
+        self._revision = await admin.revision()
         page = self._page
         nodes: list[sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]] = []
         tasks = (
@@ -202,7 +202,7 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
                     )
                 )
             else:
-                if PERM_SUBJECT_INSPECT in self.grants and self._bot and await self.grants.allows(PERM_SUBJECT_INSPECT):
+                if PERM_SUBJECT_INSPECT in self.grants and await self.grants.allows(PERM_SUBJECT_INSPECT):
                     nodes.extend(await self._result())
                 nodes.extend(self._subject_forms())
                 if not self._may_grant and PERM_SUBJECT_INSPECT in self.grants:
@@ -240,24 +240,18 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
                     )
                 )
         elif page == "roles":
-            if self._bot:
-                self._rank = (
-                    await self._admin.resolve_actor(context=ActingContext.for_actor(await self._actor()))
-                ).require_permission_rank()
+            self._rank = (await admin.resolve_actor()).require_permission_rank()
             nodes.append(sl.note(f"Your management rank: {self._rank}"))
             nodes.extend(self._role_forms())
             nodes.append(
                 self._role_browser(
-                    await self._admin.roles(
-                        context=ActingContext.for_actor(await self._actor()),
+                    await admin.roles(
                         filters=GuildListFilters.for_guild(self._guild_id),
                     )
                 )
             )
         elif page in {"role-settings", "role-actions"}:
-            roles = await self._admin.roles(
-                context=ActingContext.for_actor(await self._actor()), filters=GuildListFilters.for_guild(self._guild_id)
-            )
+            roles = await admin.roles(filters=GuildListFilters.for_guild(self._guild_id))
             role = next((r for r in roles if r.id == self._role_tools), None)
             if role is None:
                 nodes.append(sl.note(tr(t"access-ui-this-role-has-been-deleted = This role has been deleted.")))
@@ -265,7 +259,7 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
                 nodes.append(sl.heading(role.name))
                 nodes.extend(self._role_editor(role, roles))
             else:
-                leaves = self._admin.resolved_leaves(role, roles)
+                leaves = admin.resolved_leaves(role, roles)
                 nodes.append(self._catalogue(leaves, role.name))
             nodes.append(
                 sl.actions(
@@ -288,13 +282,7 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
                 nodes.append(sl.note(CATALOGUE[self._action].description))
         elif page == "audit":
             if await self.grants.allows(PERM_AUDIT_VIEW):
-                nodes.append(
-                    await self._audit(
-                        await self._admin.audit(
-                            context=ActingContext.for_actor(await self._actor()), guild_id=self._guild_id, limit=50
-                        )
-                    )
-                )
+                nodes.append(await self._audit(await admin.audit(guild_id=self._guild_id, limit=50)))
             else:
                 nodes.append(sl.note(_DENIED))
         if page in {"edit", "reference"} and (self._selected_role or self._selected_pattern):
@@ -333,7 +321,7 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
         await self._refresh()
 
     async def _result(self) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]], ...]:
-        assert self._bot
+        admin = await self._admin()
         guild = self._bot.get_guild(self._guild_id)
         if guild is None:
             return (sl.note(tr(t"access-ui-this-server-is-unavailable = This server is unavailable.")),)
@@ -352,16 +340,14 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
             actor = await self._bot.actors.resolve(member, account_id=self._account_id)
         global_admin = await self.grants.allows(PERM_GRANT_GLOBAL, ROLE_DEFINITION_MANAGE)
         visible = tuple(n.name for n in CATALOGUE.values() if global_admin or n.scope is NodeScope.GUILD)
-        decisions = (await self._bot.services.permissions.check(actor, *visible)).decisions
+        decisions = (await self._bot.current_application().permissions.check(actor, *visible)).decisions
         role_only = self._discord_role_id is not None
         allowed = tuple(d for d in decisions if d.allowed and (not role_only or d.decisive_rule))
         target = PermissionSubjectFilters.for_subject(self._account_id, self._discord_role_id)
-        rules = await self._admin.rules_for(context=ActingContext.for_actor(await self._actor()), filters=target)
+        rules = await admin.rules_for(filters=target)
         assignments = tuple(
             row
-            for row in await self._admin.assignments_for(
-                context=ActingContext.for_actor(await self._actor()), filters=target
-            )
+            for row in await admin.assignments_for(filters=target)
             if global_admin or row.scope_guild_id in (None, self._guild_id)
         )
         rows = tuple(
@@ -469,7 +455,9 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
             self._member_id = None
             self._subject_label = role.name
         else:
-            account = await get_or_create_discord_account_id(event.context.client.services.accounts, target.id)
+            account = await get_or_create_discord_account_id(
+                event.context.client.current_application().accounts, target.id
+            )
             self._account_id, self._discord_role_id = account, None
             self._member_id = target.id
             member = guild.get_member(target.id)
@@ -580,26 +568,23 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
         if not await self.grants.confirm(event, *grants, denied=_DENIED):
             self._review = None
             return
-        if self._bot:
-            guild = self._bot.get_guild(self._guild_id)
-            role_id = review.values.discord_role_id
-            if guild is None or (role_id is not None and guild.get_role(role_id) is None):
-                self._review = None
-                await event.notice(
-                    tr(
-                        t"access-ui-the-server-or-discord-role-is-no-longer-available = The server or Discord role is no longer available."
-                    )
+        guild = self._bot.get_guild(self._guild_id)
+        role_id = review.values.discord_role_id
+        if guild is None or (role_id is not None and guild.get_role(role_id) is None):
+            self._review = None
+            await event.notice(
+                tr(
+                    t"access-ui-the-server-or-discord-role-is-no-longer-available = The server or Discord role is no longer available."
                 )
+            )
+            return
+        if review.member_id is not None:
+            try:
+                await guild.fetch_member(review.member_id)
+            except discord.NotFound:
+                self._review = None
+                await event.notice(tr(t"access-ui-this-member-has-left-the-server = This member has left the server."))
                 return
-            if review.member_id is not None:
-                try:
-                    await guild.fetch_member(review.member_id)
-                except discord.NotFound:
-                    self._review = None
-                    await event.notice(
-                        tr(t"access-ui-this-member-has-left-the-server = This member has left the server.")
-                    )
-                    return
         self._review = None
         label = f"{review.operation.capitalize()} · {review.item} · {review.subject}"
         await self._save(GRANT_EDIT if rule else ASSIGNMENT_EDIT, review.values, review.revision, label)
@@ -616,7 +601,7 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
                 return "All servers"
             if row.scope_guild_id == self._guild_id:
                 return self._guild_name
-            guild = self._bot.get_guild(row.scope_guild_id) if self._bot else None
+            guild = self._bot.get_guild(row.scope_guild_id)
             return guild.name if guild else "Another server"
 
         return sp.Browser(
@@ -731,11 +716,11 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
         revision = self._revision
 
         async def selected(_event: sd.ActionEvent, item: Suggestion) -> None:
+            admin = await self._admin()
             role = next(
                 (
                     role
-                    for role in await self._admin.roles(
-                        context=ActingContext.for_actor(await self._actor()),
+                    for role in await admin.roles(
                         filters=GuildListFilters.for_guild(self._guild_id),
                     )
                     if str(role.id) == item.value
@@ -791,7 +776,7 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
     ) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]], ...]:
         revision = self._revision
         if self._role_tools != role.id:
-            leaves = self._admin.resolved_leaves(role, roles)
+            leaves = self._bot.current_application().permission_admin.resolved_leaves(role, roles)
             return (
                 sl.note(_role_summary(role)),
                 sl.note(f"{len(leaves)} actions granted"),
@@ -867,7 +852,7 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
         await self._refresh()
 
     def _recipient_names(self) -> tuple[str, ...]:
-        guild = self._bot.get_guild(self._guild_id) if self._bot else None
+        guild = self._bot.get_guild(self._guild_id)
         names = []
         for ref in self._recipients:
             if ref.kind is sl.entity.EntityKind.ROLE:
@@ -918,7 +903,9 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
                 except discord.NotFound:
                     await event.notice("A selected member left the server. Update the recipients and try again.")
                     return
-                account_id = await get_or_create_discord_account_id(event.context.client.services.accounts, member)
+                account_id = await get_or_create_discord_account_id(
+                    event.context.client.current_application().accounts, member
+                )
             values[account_id, role_id] = AssignmentValues(
                 role_id=role.id,
                 present=present,
@@ -974,6 +961,7 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
         composing = operation in {"compose", "decompose"}
 
         async def selected(source: sd.ActionEvent, item: Suggestion) -> None:
+            admin = await self._admin()
             if not await self.grants.confirm(
                 source, ROLE_DEFINITION_MANAGE_GUILD, ROLE_DEFINITION_MANAGE, denied=_DENIED
             ):
@@ -983,8 +971,7 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
                 included = next(
                     (
                         role
-                        for role in await self._admin.roles(
-                            context=ActingContext.for_actor(await self._actor()),
+                        for role in await admin.roles(
                             filters=GuildListFilters.for_guild(self._guild_id),
                         )
                         if str(role.id) == item.value
@@ -1072,9 +1059,9 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
         )
 
     async def _account_names(self, ids: set[int]) -> dict[int, str]:
-        if not self._bot or not ids:
+        if not ids:
             return {}
-        accounts = await self._bot.services.accounts.get_accounts(tuple(ids))
+        accounts = await self._bot.current_application().accounts.get_accounts(tuple(ids))
         guild = self._bot.get_guild(self._guild_id)
         names = {}
         for key, account in accounts.items():
@@ -1094,6 +1081,7 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
         self,
         rows: tuple[PermissionAuditEntry, ...],
     ) -> sp.Browser[PermissionAuditEntry, ComponentsV2Target, sd.Request[Any, RedstoneSquid]]:
+        admin = await self._admin()
         accounts = await self._account_names(
             {
                 identity
@@ -1102,13 +1090,8 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
                 if identity is not None
             }
         )
-        roles = {
-            role.id: role.name
-            for role in await self._admin.roles(
-                context=ActingContext.for_actor(await self._actor()), filters=GuildListFilters.for_guild(self._guild_id)
-            )
-        }
-        guild = self._bot.get_guild(self._guild_id) if self._bot else None
+        roles = {role.id: role.name for role in await admin.roles(filters=GuildListFilters.for_guild(self._guild_id))}
+        guild = self._bot.get_guild(self._guild_id)
 
         def subject(row: PermissionAuditEntry) -> str:
             if row.subject_kind == "discord_role" and row.subject_id is not None:
@@ -1214,10 +1197,9 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
         target: AccessTarget,
         role: PermissionRole | None = None,
     ) -> None:
+        admin = await self._admin()
         if role is None:
-            role = await self._admin.role(
-                str(event.values["slug"]), context=ActingContext.for_actor(await self._actor()), guild_id=self._guild_id
-            )
+            role = await admin.role(str(event.values["slug"]), guild_id=self._guild_id)
         values = AssignmentValues(
             role_id=role.id,
             present=event.values["operation"] == "assign",
@@ -1240,6 +1222,7 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
     async def _create_role[ContextT](
         self, event: sl.SubmitEvent[ContextT], *, base_revision: int | None = None
     ) -> None:
+        admin = await self._admin()
         form = _CreateRoleForm.from_submission(event)
         scope = str(event.values.get("scope") or ("global" if ROLE_DEFINITION_MANAGE in self.grants else "guild"))
         slug = form.slug
@@ -1251,8 +1234,7 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
                 stem += "-role"
             existing = {
                 role.slug
-                for role in await self._admin.roles(
-                    context=ActingContext.for_actor(await self._actor()),
+                for role in await admin.roles(
                     filters=GuildListFilters.for_guild(_scope(scope, self._guild_id)),
                 )
             }
@@ -1266,7 +1248,7 @@ class AccessScreen(sd.Screen[None, Any, RedstoneSquid]):
         await self._save(
             ROLE_CREATE,
             RolePresenceValues(
-                role_id=await self._admin.reserve_role_identity(context=ActingContext.for_actor(await self._actor())),
+                role_id=await admin.reserve_role_identity(),
                 slug=slug,
                 name=form.name,
                 rank=form.rank,

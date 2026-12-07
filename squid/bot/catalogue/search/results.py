@@ -15,7 +15,6 @@ from squid.bot.catalogue.search.clauses import CatalogueQuery
 from squid.bot.catalogue.search.help import baseline_search_hint
 from squid.bot.submission.build_card import CardRenderer
 from squid.bot.ui import tr, truncate_display_text
-from squid.core.actors import ActingContext
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import Build
 from squid.core.records.domain.models import RecordCriterion, RecordVersionShortcut
@@ -45,11 +44,11 @@ from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.sources import BatchLoader, Position, batch_fingerprint
 
 if TYPE_CHECKING:
-    from squid.core.search.application import SearchService
+    pass
 
 
 class BuildLoader(Protocol):
-    async def __call__(self, build_id: int, *, context: ActingContext) -> Build | None: ...
+    async def __call__(self, build_id: int) -> Build | None: ...
 
 
 type BuildDetailFactory = Callable[[int], sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]]
@@ -81,8 +80,8 @@ class _SearchSource:
         count=sl.sources.CountPrecision.EXACT,
     )
 
-    def __init__(self, service: SearchService, request: SearchRequest, initial: SearchPage) -> None:
-        self._service = service
+    def __init__(self, client: RedstoneSquid, request: SearchRequest, initial: SearchPage) -> None:
+        self._client = client
         self.base_request = request
         self._initial: SearchPage | None = initial
         self._metadata: dict[tuple[int, str], SearchPage] = {}
@@ -115,7 +114,7 @@ class _SearchSource:
 
     async def fetch(self, position: sl.sources.Position, fetch_size: int) -> sl.sources.Batch[SearchHit]:
         request = replace(self.base_request, offset=position.offset, page_size=fetch_size)
-        page = await self._service.search(request, context=ActingContext.current())
+        page = await self._client.current_application().search.search(request)
         return self._loaded(page, position.offset).batch
 
     def page_for(self, loaded: sl.sources.LoadedBatch[SearchHit]) -> SearchPage:
@@ -180,7 +179,7 @@ class _SearchDetail(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqu
         if build_id is None or self._load_build is None or self._render_build is None:
             await event.notice(tr(t"build-search-build-unavailable = That build is no longer available."))
             return
-        build = await self._load_build(build_id, context=ActingContext.current())
+        build = await self._load_build(build_id)
         if build is None:
             await event.notice(tr(t"build-search-build-unavailable = That build is no longer available."))
             return
@@ -210,7 +209,7 @@ class _SearchBuildCard(sl.Component[ComponentsV2Target, sd.Request[Any, Redstone
         if self._load_build is None or self._render_build is None:
             self._node = sl.section(sl.paragraph(_detail_text(self.hit)), title=sl.heading(build_label(self.hit)))
             return
-        build = await self._load_build(self.build_id, context=ActingContext.current())
+        build = await self._load_build(self.build_id)
         if build is None or build.submission_status is not BuildStatus.APPROVED:
             self._node = sl.note(tr(t"build-search-build-unavailable = That build is no longer available."))
         else:
@@ -390,7 +389,7 @@ class SearchScreen(sd.Screen[None, Any, RedstoneSquid]):
 
     def __init__(
         self,
-        service: SearchService,
+        client: RedstoneSquid,
         request: SearchRequest,
         page: SearchPage,
         *,
@@ -403,7 +402,7 @@ class SearchScreen(sd.Screen[None, Any, RedstoneSquid]):
         self._open_holder = open_holder
         self._restored_detail: tuple[int, _GroupedBuildDetail] | None = None
         request = replace(request, offset=request.offset if page.offset is None else page.offset, anchor=None)
-        self._source = _SearchSource(service, request, page)
+        self._source = _SearchSource(client, request, page)
         self._load_build = load_build
         self._render_build = render_build
         title = tr(t"bot-submission-search-view-search-results = Search results")

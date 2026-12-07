@@ -11,7 +11,6 @@ import squid_ui as sl
 import squid_ui.ext.discord as sd
 from squid.bot.routes import AppRequest
 from squid.bot.ui import tr
-from squid.core.actors import ActingContext
 from squid.core.builds.domain.credits import Credit, CreditKind, CreditRole, read_credits
 from squid.core.suggestions.domain import SuggestionRequest
 from squid_reactivity import Transaction
@@ -225,13 +224,11 @@ class CreditEditor(sl.Component[ComponentsV2Target, sd.Request]):
         )
         profile_query = str(event.values.get("profile_query") or "").strip()
         if self.workspace.can_nominate_accounts and (kind is CreditKind.NAME or profile_query):
-            service = cast(AppRequest, event.context).client.services.suggestions
+            service = cast(AppRequest, event.context).client.current_application().suggestions
             choices = [] if profile_query else [(credit, credit.name)]
             sources = ("creator_profiles",) if profile_query else ("creators", "creator_profiles")
             for source in sources:
-                result = await service.suggest(
-                    SuggestionRequest(source, query=profile_query or name, limit=10), context=ActingContext.current()
-                )
+                result = await service.suggest(SuggestionRequest(source, query=profile_query or name, limit=10))
                 for match in result.items:
                     choice = (
                         replace(credit, proposed_account_id=UUID(match.value))

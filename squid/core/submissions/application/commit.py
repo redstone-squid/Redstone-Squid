@@ -5,7 +5,7 @@ from uuid import UUID
 
 from whenever import Instant
 
-from squid.core.actors import ActingContext, UserActor, application_operation
+from squid.core.actors import Actor, UserActor
 from squid.core.builds.application.ports import BuildUnitOfWork
 from squid.core.builds.models import Build
 from squid.core.errors import InvalidStateError
@@ -27,9 +27,7 @@ from squid.core.unit_of_work import UnitOfWorkFactory
 class SubmissionBuildPreparer(Protocol):
     """Resolve application-owned build facts before acquiring persistence locks."""
 
-    async def prepare(
-        self, submission: NormalizedSubmission, *, context: ActingContext
-    ) -> Build | BuildSubmissionRejected: ...
+    async def prepare(self, submission: NormalizedSubmission) -> Build | BuildSubmissionRejected: ...
 
 
 class BuildSubmissionExecutor:
@@ -49,31 +47,28 @@ class BuildSubmissionExecutor:
         drafts: SubmissionDraftService | None = None,
         *,
         uow_factory: UnitOfWorkFactory[SubmissionCommitUnitOfWork],
+        actor: Actor,
     ) -> None:
+        self._actor = actor
         self._uow_factory = uow_factory
         self._preparation = preparation
         self._drafts = drafts
 
-    @application_operation
     async def execute(
-        self,
-        job: ClaimedFinalizationJob,
-        *,
-        now: Instant,
-        context: ActingContext,
+        self, job: ClaimedFinalizationJob, *, now: Instant
     ) -> FinalizedBuild | BuildSubmissionRejected | None:
         """Return the committed build ID, a rejection, or None if the claim was lost.
 
         Revoked permission produces a rejection. An existing build with the same
         source draft is reused after checking its owner and sponsor details.
         """
-        context.require_worker()
+        self._actor.require_worker()
         actor_id = job.requested_by_account_id
         if actor_id is None or not await self._authorized(job):
             return BuildSubmissionRejected(
                 (SubmissionAttentionIssue("submission", SubmissionAttentionReason.PERMISSION_REVOKED),)
             )
-        candidate = await self._preparation.prepare(job.payload, context=context)
+        candidate = await self._preparation.prepare(job.payload)
         if isinstance(candidate, BuildSubmissionRejected):
             return candidate
         if (

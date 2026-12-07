@@ -10,7 +10,7 @@ finalization attempt that produces a build.
 from dataclasses import dataclass
 from hashlib import sha256
 from time import monotonic, time
-from typing import Annotated, Literal, Protocol, cast
+from typing import Annotated, Literal, Protocol
 from uuid import UUID
 
 from litestar import Request, Response, Router, delete, get, post
@@ -99,20 +99,11 @@ from squid.core.submissions.domain.build_edit import DraftEditResult
 class SubmissionFormReader(Protocol):
     """Form reads needed by the HTTP transport."""
 
-    async def manifest(self, *, locale: str | None, context: ActingContext) -> FormManifest: ...
+    async def manifest(self, *, locale: str | None) -> FormManifest: ...
 
-    async def manifest_revision(
-        self,
-        schema_id: str,
-        revision: int,
-        *,
-        locale: str | None,
-        context: ActingContext,
-    ) -> FormManifest | None: ...
+    async def manifest_revision(self, schema_id: str, revision: int, *, locale: str | None) -> FormManifest | None: ...
 
-    async def options(
-        self, source: str, category: str, *, locale: str | None, context: ActingContext
-    ) -> FormOptionSet: ...
+    async def options(self, source: str, category: str, *, locale: str | None) -> FormOptionSet: ...
 
 
 class SubmissionDraftCommands(Protocol):
@@ -127,34 +118,27 @@ class SubmissionDraftCommands(Protocol):
         client_capabilities: frozenset[str],
         locale: str | None,
         source_installation_id: UUID | None = None,
-        context: ActingContext,
     ) -> StoredDraft: ...
 
-    async def list_active(self, *, limit: int = 10, context: ActingContext) -> tuple[StoredDraft, ...]: ...
+    async def list_active(self, *, limit: int = 10) -> tuple[StoredDraft, ...]: ...
 
     async def attention_inbox(
-        self, *, context: ActingContext, selector: PageSelector = FIRST_PAGE, page_size: int = 20
+        self, *, selector: PageSelector = FIRST_PAGE, page_size: int = 20
     ) -> ResultPage[StoredDraft]: ...
 
-    async def get_accessible(self, draft_id: UUID, *, context: ActingContext) -> StoredDraft: ...
+    async def get_accessible(self, draft_id: UUID) -> StoredDraft: ...
 
     async def progress(self, draft: StoredDraft) -> FormProgress | None: ...
 
     async def upgrade_manifest(
-        self,
-        draft_id: UUID,
-        *,
-        expected_revision: int,
-        target_revision: int,
-        locale: str | None,
-        context: ActingContext,
+        self, draft_id: UUID, *, expected_revision: int, target_revision: int, locale: str | None
     ) -> AppliedDraftUpgrade: ...
 
-    async def delete(self, draft_id: UUID, *, context: ActingContext) -> None: ...
+    async def delete(self, draft_id: UUID) -> None: ...
 
-    async def add_editor(self, draft_id: UUID, account_id: int, *, context: ActingContext) -> StoredDraft: ...
+    async def add_editor(self, draft_id: UUID, account_id: int) -> StoredDraft: ...
 
-    async def remove_editor(self, draft_id: UUID, account_id: int, *, context: ActingContext) -> StoredDraft: ...
+    async def remove_editor(self, draft_id: UUID, account_id: int) -> StoredDraft: ...
 
 
 class SubmissionFinalizationCommands(Protocol):
@@ -163,24 +147,14 @@ class SubmissionFinalizationCommands(Protocol):
     @property
     def editor(self) -> DraftEditor | None: ...
 
-    async def submit(
-        self,
-        draft_id: UUID,
-        *,
-        context: ActingContext,
-        locale: str | None,
-    ) -> SubmissionRequestResult | DraftEditResult: ...
+    async def submit(self, draft_id: UUID, *, locale: str | None) -> SubmissionRequestResult | DraftEditResult: ...
 
-    async def status(
-        self, draft_id: UUID, *, context: ActingContext
-    ) -> SubmissionRequestResult | DraftEditResult | None: ...
+    async def status(self, draft_id: UUID) -> SubmissionRequestResult | DraftEditResult | None: ...
 
-    async def attempt(
-        self, draft_id: UUID, attempt_id: UUID, *, context: ActingContext
-    ) -> FinalizationJobSnapshot | None: ...
+    async def attempt(self, draft_id: UUID, attempt_id: UUID) -> FinalizationJobSnapshot | None: ...
 
     async def attempts(
-        self, draft_id: UUID, *, context: ActingContext, selector: PageSelector = FIRST_PAGE, page_size: int = 20
+        self, draft_id: UUID, *, selector: PageSelector = FIRST_PAGE, page_size: int = 20
     ) -> ResultPage[FinalizationJobSnapshot]: ...
 
 
@@ -193,35 +167,24 @@ class SubmissionApiApplication(Protocol):
     submission_finalization: SubmissionFinalizationCommands
 
 
-class _SubmissionRuntime(Protocol):
-    services: SubmissionApiApplication
+SubmissionApplication = NamedDependency[SkipValidation[SubmissionApiApplication]]
+"""The request's application, narrowed so this router does not depend on the global runtime type."""
 
 
-class _SubmissionAppState(Protocol):
-    runtime: _SubmissionRuntime
+def get_submission_forms(application: SubmissionApplication) -> SubmissionFormReader:
+    return application.submission_forms
 
 
-def get_submission_forms(request: Request) -> SubmissionFormReader:
-    """Resolve form reads without coupling this module to the global runtime type."""
-    state = cast(_SubmissionAppState, request.app.state)
-    return state.runtime.services.submission_forms
+def get_submission_edits(application: SubmissionApplication) -> EditRunner:
+    return application.edits
 
 
-def get_submission_edits(request: Request) -> EditRunner:
-    state = cast(_SubmissionAppState, request.app.state)
-    return state.runtime.services.edits
+def get_submission_drafts(application: SubmissionApplication) -> SubmissionDraftCommands:
+    return application.submission_drafts
 
 
-def get_submission_drafts(request: Request) -> SubmissionDraftCommands:
-    """Resolve draft commands without coupling this module to the global runtime type."""
-    state = cast(_SubmissionAppState, request.app.state)
-    return state.runtime.services.submission_drafts
-
-
-def get_submission_finalization(request: Request) -> SubmissionFinalizationCommands:
-    """Resolve finalization without coupling this module to the global runtime type."""
-    state = cast(_SubmissionAppState, request.app.state)
-    return state.runtime.services.submission_finalization
+def get_submission_finalization(application: SubmissionApplication) -> SubmissionFinalizationCommands:
+    return application.submission_finalization
 
 
 class SubmissionFinalizationNotFoundError(NotFoundError):
@@ -360,9 +323,7 @@ async def list_correction_inbox(
 ) -> Page[DraftSummaryResponse]:
     """List drafts needing staff correction oldest first, excluding attachment processing waits."""
     page = await drafts.attention_inbox(
-        selector=resolve_selector(offset=offset, cursor=cursor, sort=sort),
-        page_size=page_size,
-        context=context,
+        selector=resolve_selector(offset=offset, cursor=cursor, sort=sort), page_size=page_size
     )
     progress = {draft.snapshot.id: await drafts.progress(draft) for draft in page.items}
     account_id = context.effective.require_account_id()
@@ -388,7 +349,7 @@ async def list_correction_inbox(
 @private_response
 async def list_drafts(drafts: Drafts, context: SubmissionContext) -> DraftListResponse:
     """Return at most ten compact active drafts the signed-in account owns or edits."""
-    active = await drafts.list_active(context=context)
+    active = await drafts.list_active()
     account_id = context.effective.require_account_id()
     return DraftListResponse(
         drafts=[DraftSummaryResponse.from_domain(draft, await drafts.progress(draft), account_id) for draft in active]
@@ -406,7 +367,7 @@ async def list_drafts(drafts: Drafts, context: SubmissionContext) -> DraftListRe
 )
 async def current_form(request: Request, forms: Forms, caller: SubmissionCaller) -> FormManifestResponse:
     """Return the localized form and protocol bounds authored by this server."""
-    manifest = await forms.manifest(locale=locale_for_request(request), context=caller.context())
+    manifest = await forms.manifest(locale=locale_for_request(request))
     return FormManifestResponse.from_domain(manifest)
 
 
@@ -427,9 +388,7 @@ async def pinned_form(
     caller: SubmissionCaller,
 ) -> FormManifestResponse:
     """Return an exact immutable schema revision retained for an unexpired draft."""
-    manifest = await forms.manifest_revision(
-        schema_id, revision, locale=locale_for_request(request), context=caller.context()
-    )
+    manifest = await forms.manifest_revision(schema_id, revision, locale=locale_for_request(request))
     if manifest is None:
         raise SubmissionFormRevisionNotFoundError
     return FormManifestResponse.from_domain(manifest)
@@ -453,7 +412,7 @@ async def form_options(
     version_compatibility: FromQuery[str | None] = None,
 ) -> FormOptionSetResponse:
     """Return one revisioned dynamic option source for a build category."""
-    option_set = await forms.options(source, category, locale=locale_for_request(request), context=caller.context())
+    option_set = await forms.options(source, category, locale=locale_for_request(request))
     return FormOptionSetResponse.from_domain(
         option_set.for_editions(BuildEditions.from_compatibility(version_compatibility))
     )
@@ -496,16 +455,11 @@ async def create_draft(
         if origin is not SubmissionOrigin.WEB or editor is None:
             raise AuthorizationError
         draft = await editor.create(
-            data.source_build_id,
-            data.category,
-            frozenset(data.client_capabilities),
-            locale_for_request(request),
-            context=caller.context(),
+            data.source_build_id, data.category, frozenset(data.client_capabilities), locale_for_request(request)
         )
     else:
         draft = await drafts.create(
             owner_account_id=caller.require_account_id(),
-            context=caller.context(),
             category=data.category,
             origin=origin,
             client_capabilities=frozenset(data.client_capabilities),
@@ -539,7 +493,7 @@ async def get_draft(
 ) -> Response[StoredDraftResponse]:
     """Return a draft to its owner or an authorized correction editor."""
     response_headers: dict[str, str] = {}
-    draft = await drafts.get_accessible(draft_id, context=context)
+    draft = await drafts.get_accessible(draft_id)
     response_headers["ETag"] = revision_etag(Revision(draft_target(draft_id), draft.snapshot.revision))
     content = StoredDraftResponse.from_domain(
         draft, await drafts.progress(draft), context.effective.require_account_id()
@@ -581,8 +535,8 @@ async def change_draft(
     command = change_command(draft_id, data.to_domain())
     if if_match is not None and expected_revision(draft_target(draft_id), if_match) != command.expected[0]:
         raise InvalidRevisionError
-    result = await edits.execute(command, context=context)
-    draft = await drafts.get_accessible(draft_id, context=context)
+    result = await edits.execute(command)
+    draft = await drafts.get_accessible(draft_id)
     response_headers["ETag"] = revision_etag(Revision(draft_target(draft_id), draft.snapshot.revision))
     return Response(
         content=DraftChangeResponse(
@@ -625,7 +579,6 @@ async def upgrade_draft_manifest(
     """Upgrade an owned draft to the next checked-in form revision."""
     result = await drafts.upgrade_manifest(
         draft_id,
-        context=context,
         expected_revision=data.base_revision,
         target_revision=data.target_revision,
         locale=locale_for_request(request),
@@ -672,7 +625,7 @@ async def rebase_draft(
     editor = finalization.editor
     if editor is None:
         raise AuthorizationError
-    draft = await editor.rebase(draft_id, data.base_revision, context=context)
+    draft = await editor.rebase(draft_id, data.base_revision)
     content = StoredDraftResponse.from_domain(
         draft, await drafts.progress(draft), context.effective.require_account_id()
     )
@@ -709,7 +662,7 @@ async def submit_draft(
     If files are still processing or fields need correction, return preparation
     state. Otherwise return the durable attempt that performs finalization.
     """
-    snapshot = await finalization.submit(draft_id, context=context, locale=locale_for_request(request))
+    snapshot = await finalization.submit(draft_id, locale=locale_for_request(request))
     if isinstance(snapshot, DraftEditResult):
         return snapshot
     if isinstance(snapshot, DraftPreparationSnapshot):
@@ -748,7 +701,7 @@ async def get_draft_submission(
 ) -> Response[bytes]:
     """Return the current attempt or a conditional response after checking ownership."""
     started = monotonic()
-    snapshot = await finalization.status(draft_id, context=context)
+    snapshot = await finalization.status(draft_id)
     if snapshot is None:
         raise SubmissionFinalizationNotFoundError
     if isinstance(snapshot, DraftEditResult):
@@ -802,10 +755,7 @@ async def list_draft_attempts(
 ) -> Page[SubmissionAttemptResponse]:
     """List retained attempts newest first."""
     page = await finalization.attempts(
-        draft_id,
-        selector=resolve_selector(offset=offset, cursor=cursor, sort=sort),
-        page_size=page_size,
-        context=context,
+        draft_id, selector=resolve_selector(offset=offset, cursor=cursor, sort=sort), page_size=page_size
     )
     return Page[SubmissionAttemptResponse].from_domain(page, SubmissionAttemptResponse.from_domain)
 
@@ -827,7 +777,7 @@ async def get_draft_attempt(
     draft_id: FromPath[UUID], attempt_id: FromPath[UUID], finalization: Finalization, context: SubmissionContext
 ) -> SubmissionAttemptResponse:
     """Read one attempt without exposing execution credentials or its private payload."""
-    snapshot = await finalization.attempt(draft_id, attempt_id, context=context)
+    snapshot = await finalization.attempt(draft_id, attempt_id)
     if snapshot is None:
         raise SubmissionFinalizationNotFoundError
     return SubmissionAttemptResponse.from_domain(snapshot)
@@ -858,7 +808,7 @@ async def delete_draft(
     _reservation: NamedDependency[SkipValidation[None]],
 ) -> Response[None]:
     """Immediately delete a draft the caller owns, or an ingested draft staff discard."""
-    await drafts.delete(draft_id, context=context)
+    await drafts.delete(draft_id)
     return Response(content=None, status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -879,8 +829,8 @@ async def list_draft_editors(
     draft_id: FromPath[UUID], drafts: Drafts, application: Application, context: SubmissionContext
 ) -> DraftEditorsResponse:
     """Return the draft's owner and the accounts invited to edit its answers."""
-    draft = await drafts.get_accessible(draft_id, context=context)
-    public_ids = await application.accounts.public_ids(draft.account_ids, context=context)
+    draft = await drafts.get_accessible(draft_id)
+    public_ids = await application.accounts.public_ids(draft.account_ids)
     return DraftEditorsResponse.from_domain(draft, public_ids)
 
 
@@ -912,9 +862,9 @@ async def add_draft_editor(
     Inviting a current editor or the owner changes nothing. Drafts that edit a published build
     cannot be shared.
     """
-    account_id = await application.accounts.resolve_public_id(data.account_id, context=context)
-    draft = await drafts.add_editor(draft_id, account_id, context=context)
-    public_ids = await application.accounts.public_ids(draft.account_ids, context=context)
+    account_id = await application.accounts.resolve_public_id(data.account_id)
+    draft = await drafts.add_editor(draft_id, account_id)
+    public_ids = await application.accounts.public_ids(draft.account_ids)
     return DraftEditorsResponse.from_domain(draft, public_ids)
 
 
@@ -942,9 +892,9 @@ async def remove_draft_editor(
     _reservation: NamedDependency[SkipValidation[None]],
 ) -> DraftEditorsResponse:
     """Remove an editor. The owner can remove anyone; an editor can remove only themselves."""
-    target = await application.accounts.resolve_public_id(account_id, context=context)
-    draft = await drafts.remove_editor(draft_id, target, context=context)
-    public_ids = await application.accounts.public_ids(draft.account_ids, context=context)
+    target = await application.accounts.resolve_public_id(account_id)
+    draft = await drafts.remove_editor(draft_id, target)
+    public_ids = await application.accounts.public_ids(draft.account_ids)
     return DraftEditorsResponse.from_domain(draft, public_ids)
 
 
@@ -978,7 +928,6 @@ async def list_submissions(
         resolve_selector(offset=offset, cursor=cursor, sort=sort),
         page_size,
         filters=SubmissionListFilters(tuple(status or ())),
-        context=context,
     )
     return Page.from_domain(page)
 
@@ -1001,9 +950,7 @@ async def get_submission(
     review_session_id: FromQuery[int | None] = None,
 ) -> SubmissionView:
     """Open one submission as its submitter or an authorized reviewer, with the build under review."""
-    detail = await application.viewer_queries.submission(
-        submission_id, context=context, review_session_id=review_session_id
-    )
+    detail = await application.viewer_queries.submission(submission_id, review_session_id=review_session_id)
     return await BrowserViews(application, caller).submission(detail, request)
 
 
@@ -1037,7 +984,7 @@ async def decide_submission(
 ) -> SubmissionDetail:
     """Apply a review decision to the displayed candidate revision."""
     return await application.submission_reviews.decide(
-        submission_id, data.revision, data.decision, data.feedback, operation_id, context=context
+        submission_id, data.revision, data.decision, data.feedback, operation_id
     )
 
 
@@ -1056,7 +1003,7 @@ async def withdraw_submission(
     submission_id: FromPath[UUID], application: Application, context: SubmissionContext
 ) -> SubmissionDetail:
     """Withdraw the caller's pending submission, closing its review vote without a decision."""
-    return await application.submission_reviews.withdraw(submission_id, context=context)
+    return await application.submission_reviews.withdraw(submission_id)
 
 
 @get(
@@ -1072,7 +1019,7 @@ async def draft_record_preview(
     draft_id: FromPath[UUID], application: Application, context: SubmissionContext
 ) -> RecordPreview:
     """Preview records for the saved draft revision."""
-    return await application.record_previews.draft(draft_id, context=context)
+    return await application.record_previews.draft(draft_id)
 
 
 @get(
@@ -1091,7 +1038,7 @@ async def submission_record_preview(
     review_session_id: FromQuery[int | None] = None,
 ) -> RecordPreview:
     """Compare the reviewed revision with the current approved population."""
-    return await application.record_previews.submission(submission_id, review_session_id, context=context)
+    return await application.record_previews.submission(submission_id, review_session_id)
 
 
 router = Router(

@@ -52,7 +52,6 @@ from squid.api.v1.schemas.builds import (
     door_opening_filter,
 )
 from squid.api.v1.schemas.submissions import FormManifestResponse, SavedBuildFormResponse
-from squid.core.actors import ActingContext
 from squid.core.builds.application import (
     BuildListSort,
     PublicBuildSummary,
@@ -107,7 +106,6 @@ async def edit_build(
 ) -> Response[BuildDetail]:
     """Apply a permitted build edit or submit it for review."""
     caller.require_account_id()
-    context = caller.context()
     result = await application.edits.execute(
         EditCommand(
             BUILD_EDIT,
@@ -118,13 +116,12 @@ async def edit_build(
             ),
             EditValues.of(data.document()),
             operation_id,
-        ),
-        context=context,
+        )
     )
-    build = await application.builds.get(build_id, context=context)
+    build = await application.builds.get(build_id)
     if build is None:
         raise BuildNotFoundError(build_id)
-    detail = BuildDetail.from_domain(build, await application.public_records.build_titles(build_id, context=context))
+    detail = BuildDetail.from_domain(build, await application.public_records.build_titles(build_id))
     headers = {"ETag": build_etag(build)}
     if result.outcome.review_vote_id is not None:
         headers["Build-Edit-Vote"] = str(result.outcome.review_vote_id)
@@ -215,12 +212,7 @@ async def export_builds(
         unattributed=unattributed,
     )
     download = await application.catalogue_exports.builds(
-        file_format,
-        statuses=statuses,
-        submitter_account_id=submitter_id,
-        filters=filters,
-        sort=sort,
-        context=caller.context(),
+        file_format, statuses=statuses, submitter_account_id=submitter_id, filters=filters, sort=sort
     )
     return export_response("builds", download)
 
@@ -250,7 +242,7 @@ async def get_build(
     Pending and rejected builds return 404, as do missing builds. This endpoint does
     not expose unpublished submissions, even to callers who can view them elsewhere.
     """
-    build = await build_queries.get_public(build_id, context=caller.context())
+    build = await build_queries.get_public(build_id)
     detail = await BrowserViews(application, caller).build(build, request)
     return Response(detail, headers={"ETag": build_etag(build)})
 
@@ -275,16 +267,10 @@ async def get_build_history(
     page_size: PageSizeParam = 20,
 ) -> Page[PublicBuildRevision]:
     """List published revisions newest first, with changes to public build fields."""
-    manifest = await application.submission_forms.edit_manifest(
-        locale=locale_for_request(request), context=caller.context()
-    )
+    manifest = await application.submission_forms.edit_manifest(locale=locale_for_request(request))
     labels = {field.id: field.label for category in manifest.categories for field in manifest.fields_for(category.code)}
     history = await build_queries.public_history(
-        build_id,
-        labels,
-        selector=resolve_selector(offset=offset, cursor=cursor, sort=sort),
-        page_size=page_size,
-        context=caller.context(),
+        build_id, labels, selector=resolve_selector(offset=offset, cursor=cursor, sort=sort), page_size=page_size
     )
     return Page.from_domain(history)
 
@@ -306,10 +292,8 @@ async def get_build_form(
     caller: CurrentCaller,
 ) -> Response[SavedBuildFormResponse]:
     """Read an approved build in the moderator editor's form vocabulary."""
-    build = await build_queries.get_public(build_id, context=caller.context())
-    manifest = await application.submission_forms.edit_manifest(
-        locale=locale_for_request(request), context=caller.context()
-    )
+    build = await build_queries.get_public(build_id)
+    manifest = await application.submission_forms.edit_manifest(locale=locale_for_request(request))
     saved = BuildAnswers.of(build)
     content = SavedBuildFormResponse.model_validate(
         {
@@ -336,7 +320,7 @@ async def get_mirrored_image(
 ) -> Response[bytes]:
     """Serve the saved image while its build and source link are public."""
     media = application.published_build_media
-    result = await media.mirror_content(build_id, mirror_id, context=ActingContext.current()) if media else None
+    result = await media.mirror_content(build_id, mirror_id) if media else None
     if result is None:
         raise BuildNotFoundError(build_id)
     mime, content = result
@@ -361,11 +345,7 @@ async def get_thumbnail(
 ) -> Response[bytes]:
     """Serve a WebP preview of a public build link."""
     media = application.published_build_media
-    content = (
-        await media.thumbnail_content(build_id, mirror_id, medium=size == "medium", context=ActingContext.current())
-        if media
-        else None
-    )
+    content = await media.thumbnail_content(build_id, mirror_id, medium=size == "medium") if media else None
     return _thumbnail_response(build_id, content)
 
 
@@ -385,13 +365,7 @@ async def get_retained_thumbnail(
 ) -> Response[bytes]:
     """Serve a WebP preview of a retained image on an approved build."""
     media = application.published_build_media
-    content = (
-        await media.retained_preview_content(
-            build_id, upload_id, medium=size == "medium", context=ActingContext.current()
-        )
-        if media
-        else None
-    )
+    content = await media.retained_preview_content(build_id, upload_id, medium=size == "medium") if media else None
     return _thumbnail_response(build_id, content)
 
 
@@ -422,10 +396,9 @@ async def get_build_media(
 ) -> File:
     """Serve a retained media output while its build is approved, or to whoever can review it before then."""
     media = application.published_build_media
-    context = caller.context()
-    outputs = await media.outputs(build_id, upload_id=upload_id, context=context) if media else []
-    if media is not None and not outputs and await build_queries.get_access(build_id, context=context) is not None:
-        outputs = await media.outputs(build_id, upload_id=upload_id, context=context, unreviewed=True)
+    outputs = await media.outputs(build_id, upload_id=upload_id) if media else []
+    if media is not None and not outputs and await build_queries.get_access(build_id) is not None:
+        outputs = await media.outputs(build_id, upload_id=upload_id, unreviewed=True)
     if media is None or not outputs:
         raise BuildNotFoundError(build_id)
     artifact = outputs[0]
@@ -470,7 +443,7 @@ async def list_build_openings(
         public_account_ids=tuple(dict.fromkeys(account_id or ())),
         creator_name_ids=tuple(dict.fromkeys(creator_name_id or ())),
     )
-    return list(await build_queries.opening_choices(filters, context=caller.context()))
+    return list(await build_queries.opening_choices(filters))
 
 
 @get(
@@ -529,7 +502,6 @@ async def list_builds(
         sort=sort,
         selector=resolve_selector(offset=offset, cursor=cursor),
         page_size=page_size,
-        context=caller.context(),
     )
     personal = submitter_id is not None or statuses != {BuildStatus.APPROVED}
     return ListResponse(
@@ -583,9 +555,7 @@ async def report_compatibility(
 
     Maintainers' and moderators' results count at once; other members' wait for confirmation.
     """
-    counted = await application.builds.report_compatibility(
-        build_id, data.version, compatible=data.compatible, context=caller.context()
-    )
+    counted = await application.builds.report_compatibility(build_id, data.version, compatible=data.compatible)
     return CompatibilityReportResult(counted=counted)
 
 
@@ -600,12 +570,10 @@ async def pending_version_results(
     build_id: FromPath[int], application: Application, caller: CurrentCaller
 ) -> VersionResults:
     """Members' unconfirmed results on a build, per release."""
-    context = caller.context()
-    results = await application.builds.pending_version_results(build_id, context=context)
+    results = await application.builds.pending_version_results(build_id)
     return VersionResults(
         pending=[PendingVersionResultsView.model_validate(result) for result in results],
-        can_decide=caller.account_id is not None
-        and await application.builds.may_settle_version_results(build_id, context=context),
+        can_decide=caller.account_id is not None and await application.builds.may_settle_version_results(build_id),
     )
 
 
@@ -623,9 +591,7 @@ async def decide_version_results(
 ) -> None:
     """Confirm or reject members' results on a release of a build you maintain or moderate."""
     caller.require_account_id()
-    await application.builds.settle_version_results(
-        build_id, data.version, compatible=data.compatible, context=caller.context()
-    )
+    await application.builds.settle_version_results(build_id, data.version, compatible=data.compatible)
 
 
 router = Router(

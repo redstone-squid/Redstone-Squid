@@ -20,12 +20,13 @@ from squid.bot.submission.message_intake import BuildMessageIntake
 from squid.core.accounts.application import AccountService
 from squid.core.accounts.domain import PRIVACY_NOTICE_VERSION, IdentityProvider, PrivacyNoticeReceipt
 from squid.core.accounts.models import Account, AccountIdentity
-from squid.core.actors import ActingContext, UserActor
+from squid.core.actors import ActingContext, UserActor, current_acting_context
 from squid.core.settings.application import SettingsService
 from squid.core.settings.domain.runtime import RuntimeSettings
 from squid.core.submissions.errors import DraftCapacityExceededError
 from squid_ui.ext.discord.testing import AsyncCallRecorder, InteractionHarness, MessageHarness
-from tests.support.discord import make_layout_bot
+from tests.support.acting import ActorBound
+from tests.support.discord import make_layout_bot, serve
 from tests.support.services import bot_application
 
 BUILD_LOG_CHANNEL = 500
@@ -49,7 +50,7 @@ def _discord_account(*, account_id: int = 7, consented: bool) -> Account:
     )
 
 
-class AccountRecorder(AccountService):
+class AccountRecorder(ActorBound, AccountService):
     def __init__(self, account: Account | None) -> None:
         self.account = account
         self.reads: list[tuple[IdentityProvider, str]] = []
@@ -60,8 +61,9 @@ class AccountRecorder(AccountService):
         return self.account
 
     @override
-    async def set_discord_build_indexing(self, *, enabled: bool, context: ActingContext) -> None:
-        assert context.effective.require_discord_user_id() == USER_ID
+    async def set_discord_build_indexing(self, *, enabled: bool) -> None:
+        actor = self.acting_actor()
+        assert actor.require_discord_user_id() == USER_ID
         self.account = _discord_account(consented=enabled)
 
 
@@ -70,11 +72,11 @@ class SettingsRecorder(SettingsService):
         pass
 
     @override
-    async def get_locale(self, server_id: int, *, context: ActingContext) -> str | None:
+    async def get_locale(self, server_id: int) -> str | None:
         return None
 
     @override
-    async def get_runtime(self, *, context: ActingContext) -> RuntimeSettings:
+    async def get_runtime(self) -> RuntimeSettings:
         return RuntimeSettings(build_log_channel_ids=(BUILD_LOG_CHANNEL,))
 
 
@@ -99,7 +101,8 @@ class StickyRecorder(BuildIndexingStickyMessage):
 
 class InferenceBot:
     def __init__(self, accounts: AccountService) -> None:
-        self.services = bot_application(settings=SettingsRecorder(), accounts=accounts)
+        self.application = bot_application(settings=SettingsRecorder(), accounts=accounts)
+        serve(self, self.application)
         self.community_config = CommunityConfig(build_log_channel_ids={BUILD_LOG_CHANNEL})
         self.inference_model = "gpt-5.6-luna"
         self.inference_reasoning_effort = "low"
@@ -152,7 +155,7 @@ async def test_unknown_author_triggers_reminder_and_skips_indexing(
     mock_ingest = AsyncCallRecorder()
     monkeypatch.setattr("squid.bot.submission.message_intake.ingest_message_bundle", mock_ingest)
 
-    with ActingContext.direct(UserActor(discord_user_id=message.author.id)).scope():
+    with current_acting_context.set(ActingContext.direct(UserActor(discord_user_id=message.author.id))):
         await intake.infer_build_from_message(message)
 
     assert isinstance(intake.indexing_sticky, StickyRecorder)
@@ -169,7 +172,7 @@ async def test_enabled_indexing_records_activity_and_processes_message(
     mock_ingest = AsyncCallRecorder(result=[])
     monkeypatch.setattr("squid.bot.submission.message_intake.ingest_message_bundle", mock_ingest)
 
-    with ActingContext.direct(UserActor(discord_user_id=message.author.id)).scope():
+    with current_acting_context.set(ActingContext.direct(UserActor(discord_user_id=message.author.id))):
         await intake.infer_build_from_message(message)
 
     assert isinstance(intake.indexing_sticky, StickyRecorder)
@@ -187,7 +190,7 @@ async def test_full_inference_intake_logs_without_replying_to_the_source_channel
     mock_ingest = AsyncCallRecorder(error=DraftCapacityExceededError(1_000))
     monkeypatch.setattr("squid.bot.submission.message_intake.ingest_message_bundle", mock_ingest)
 
-    with ActingContext.direct(UserActor(discord_user_id=message.author.id)).scope():
+    with current_acting_context.set(ActingContext.direct(UserActor(discord_user_id=message.author.id))):
         await intake.infer_build_from_message(message)
 
     send = cast(AsyncCallRecorder, message.channel.send)
@@ -200,7 +203,7 @@ def _make_interaction(accounts: AccountService) -> Any:
     interaction = InteractionHarness(USER_ID, message_id=999)
     source = interaction.source
     source.client = make_layout_bot(
-        services=bot_application(settings=SettingsRecorder(), accounts=accounts),
+        application=bot_application(settings=SettingsRecorder(), accounts=accounts),
     )
     source.guild = None
     source.guild_id = None

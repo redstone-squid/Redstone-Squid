@@ -10,6 +10,7 @@ from litestar.di import Provide
 from squid.api.security import ANONYMOUS
 from squid.api.v1.search import list_search_fields
 from squid.api.v1.tags import get_tag, list_tags
+from squid.core.actors import current_acting_context
 from squid.core.search.application import SearchService
 from squid.core.search.application.fields import DEFAULT_FIELD_REGISTRY, FieldDefinition, FieldRegistry, FieldType
 from squid.core.tags.application import TagService
@@ -52,7 +53,7 @@ async def test_tag_dto_preserves_public_fields_and_decimal_precision() -> None:
             )(get_tag.fn),
         ]
     )
-    with ANONYMOUS.context().scope():
+    with current_acting_context.set(ANONYMOUS.context()):
         async with httpx.AsyncClient(transport=asgi_transport(app), base_url="https://test") as client:
             listing = await client.get("/tags")
             detail = await client.get("/tags/7")
@@ -111,7 +112,7 @@ async def test_search_fields_describe_syntax_without_storage_or_coercion_details
         dependencies={"search_service": Provide(lambda: service, sync_to_thread=False)},
     )(list_search_fields.fn)
     app = Litestar([handler])
-    with ANONYMOUS.context().scope():
+    with current_acting_context.set(ANONYMOUS.context()):
         async with httpx.AsyncClient(transport=asgi_transport(app), base_url="https://test") as client:
             response = await client.get("/fields")
 

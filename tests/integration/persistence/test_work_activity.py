@@ -16,6 +16,7 @@ from squid.core.events.models import DomainEvent
 from squid.core.persistence.provenance import WorkActivity, bind_work_attribution
 from squid.core.work_activity import WORK_ACTIVITY_RETENTION, purge_work_activity
 from squid.core.worker_context import worker_execution
+from tests.support.database import TEST_WORKER, acting_as
 
 
 class Fact:
@@ -31,27 +32,28 @@ class Fact:
 async def test_worker_effect_traces_to_impersonated_request_after_acknowledgement(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     context = ActingContext(UserActor(account_id=12), UserActor(account_id=34), session_id=uuid4())
     async with migrated_session_factory.begin() as session:
         await session.execute(text("INSERT INTO domain_event_consumers (name) VALUES ('audit_test')"))
 
-    with context.scope():
-        async with factory() as uow:
+    requesting = acting_as(factory, context)
+    async with requesting() as uow:
+        await uow.emit(Fact())
+        await uow.commit()
+    async with requesting() as uow:
+        await uow.emit(Fact())
+
+    async def publish_followup(_event: DomainEvent, attempt: ActingContext) -> None:
+        async with acting_as(factory, attempt)() as uow:
             await uow.emit(Fact())
             await uow.commit()
-        async with factory() as uow:
-            await uow.emit(Fact())
 
-    async def publish_followup(_event: DomainEvent) -> None:
-        async with factory() as uow:
-            await uow.emit(Fact())
-            await uow.commit()
+    def events(run: ActingContext) -> DomainEventService:
+        return DomainEventService(uow_factory=acting_as(factory, run), actor=run.effective)
 
-    runner = DomainEventRunner(
-        DomainEventService(uow_factory=factory), "audit_test", {"test.cause": (publish_followup,)}
-    )
-    await runner.process_batch(context=ActingContext.worker("dispatcher"))
+    runner = DomainEventRunner(events, "audit_test", {"test.cause": (publish_followup,)})
+    await runner.process_batch(ActingContext.worker("dispatcher"))
 
     async with migrated_session_factory() as session:
         (effect,) = (
@@ -154,8 +156,8 @@ async def test_purge_removes_only_activity_past_retention(
 
     # A batch smaller than the backlog makes the purge loop.
     deleted = await purge_work_activity(
-        partial(SqlAlchemyUnitOfWork, migrated_session_factory),
-        context=ActingContext.worker("test-worker"),
+        partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER),
+        actor=TEST_WORKER.effective,
         batch_size=2,
     )
 

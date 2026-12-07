@@ -6,7 +6,6 @@ Results include the character range to replace, preserving the rest of the query
 from collections.abc import Sequence
 from typing import Protocol
 
-from squid.core.actors import ActingContext
 from squid.core.search.application.completion import (
     BOOLEAN_KEYWORDS,
     CompletionContext,
@@ -29,7 +28,7 @@ from squid.core.suggestions.domain import (
     SuggestionRequest,
     SuggestionResult,
 )
-from squid.core.suggestions.infrastructure.cache import TtlCache
+from squid.core.suggestions.infrastructure.cache import SuggestionCache
 from squid.core.suggestions.infrastructure.providers.search_fields import (
     SearchFieldProvider,
     SearchSortProvider,
@@ -54,12 +53,12 @@ class SearchQueryProvider:
     suggested and what a chosen value replaces, neither of which a flat candidate list can carry.
     """
 
-    def __init__(self, search: SearchFields, filters: FilterValueReader) -> None:
+    def __init__(self, search: SearchFields, filters: FilterValueReader, cache: SuggestionCache) -> None:
         self._search = search
         self._filters = filters
-        self._tags = TtlCache(self._load_tags)
+        self._cache = cache
 
-    async def _load_tags(self, _key: None) -> tuple[Candidate, ...]:
+    async def _load_tags(self) -> tuple[Candidate, ...]:
         candidates = []
         for kind in TagSemanticKind:
             field = "tag" if kind is TagSemanticKind.SHOWCASE else kind.value
@@ -78,7 +77,7 @@ class SearchQueryProvider:
 
     async def suggest(self, request: SuggestionRequest) -> SuggestionResult:
         scope = suggestion_search_scope(request)
-        registry = (await self._search.fields(context=ActingContext.current())).for_scope(scope)
+        registry = (await self._search.fields()).for_scope(scope)
         context = analyze(request.query, request.cursor, registry)
         limit = request.limit or MAX_QUERY_SUGGESTIONS
         span = ReplacementSpan(context.start, context.end)
@@ -90,7 +89,11 @@ class SearchQueryProvider:
             case CompletionKind.FIELD_VALUE:
                 return SuggestionResult(items=await self._values(context, limit, scope), replacement=span)
             case CompletionKind.TERM:
-                tags = await self._tags.get(None) if context.prefix and scope != SearchScope.METADATA else ()
+                tags = (
+                    await self._cache.get("search-tags", self._load_tags)
+                    if context.prefix and scope != SearchScope.METADATA
+                    else ()
+                )
                 return SuggestionResult(items=_terms(context, registry, limit, tags), replacement=span)
 
     async def _values(self, context: CompletionContext, limit: int, scope: SearchScope) -> tuple[Suggestion, ...]:
@@ -154,22 +157,23 @@ def _terms(
 def search_sources(
     search: SearchFields,
     repository: SuggestionRepository,
+    cache: SuggestionCache,
 ) -> tuple[SuggestionSource, ...]:
     return (
         SuggestionSource(
             id="search_query",
-            provider=SearchQueryProvider(search, repository),
+            provider=SearchQueryProvider(search, repository, cache),
             kind_label="query",
         ),
         SuggestionSource(
             id="search_fields",
-            provider=SearchFieldProvider(search),
+            provider=SearchFieldProvider(search, cache),
             kind=SourceKind.ENUMERABLE,
             kind_label="field",
         ),
         SuggestionSource(
             id="search_sorts",
-            provider=SearchSortProvider(search),
+            provider=SearchSortProvider(search, cache),
             kind=SourceKind.ENUMERABLE,
             kind_label="sort",
         ),

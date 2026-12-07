@@ -8,6 +8,7 @@ including the relationships and enum types that ordinary scalar equality can mis
 # ruff: noqa: RUF001, RUF002  The case-folding regression below is about confusable
 # characters; they are its inputs, not typos.
 
+import math
 from dataclasses import fields as dataclass_fields
 from dataclasses import replace
 from functools import partial
@@ -23,7 +24,6 @@ from whenever import Instant
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.domain import ClaimStatus, ProfileUpdate
 from squid.core.accounts.models import Account, AccountIdentity, CreatorAlias
-from squid.core.actors import ActingContext, AnonymousActor
 from squid.core.builds.application.queries import CreatorCollaborator
 from squid.core.builds.application.tag_service import BuildTagService
 from squid.core.builds.application.tags import apply_build_tags, replace_showcase_tags
@@ -40,6 +40,7 @@ from squid.core.builds.domain.credits import name_credits
 from squid.core.builds.errors import InvalidBuildError
 from squid.core.builds.infrastructure.repository import BuildRepository
 from squid.core.builds.models import BUILD_CLASS_BY_CATEGORY, Build, BuildLink, Door, Entrance, Extender, OtherBuild
+from squid.core.cache import TtlCache
 from squid.core.errors import InvalidStateError, ValidationError
 from squid.core.messages.domain import MessageRef, MessageSnapshot
 from squid.core.settings.models import ServerSetting
@@ -50,6 +51,7 @@ from squid.core.unit_of_work import UnitOfWorkFactory
 from squid.core.versions.models import Version
 from tests.support.build_edits import build_edit_session
 from tests.support.build_edits import transact_build_edit as transact
+from tests.support.database import TEST_WORKER
 
 # Canonical display names of the official tags seeded below, one per
 # restriction type plus two patterns. Tests that expect a clean round trip
@@ -269,8 +271,10 @@ async def _resolve_and_save(
     """Persist the way the application service does: resolve tags, then save."""
     await apply_build_tags(
         build,
-        BuildTagService(uow_factory=partial(SqlAlchemyUnitOfWork, session_factory)),
-        context=ActingContext.direct(AnonymousActor()),
+        BuildTagService(
+            uow_factory=partial(SqlAlchemyUnitOfWork, session_factory, TEST_WORKER),
+            restrictions=TtlCache(ttl_seconds=math.inf),
+        ),
     )
     await transact(
         repository,
@@ -285,7 +289,7 @@ async def test_round_trip_is_identity_for_known_tags(
     category: BuildCategory,
 ) -> None:
     account_id = await _seed_catalogue(migrated_session_factory)
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
 
     build = _make_build(category, account_id)
     await _resolve_and_save(migrated_session_factory, repository, build)
@@ -300,7 +304,7 @@ async def test_attachment_enrichment_evidence_round_trips_as_nested_json(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     account_id = await _seed_catalogue(migrated_session_factory)
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     build = _make_build(BuildCategory.DOOR, account_id)
     build.extra_info["schematic_duplicates"] = [
         {
@@ -347,7 +351,7 @@ async def test_loaded_status_is_a_status_member(
     identity checks used by callers.
     """
     account_id = await _seed_catalogue(migrated_session_factory)
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
 
     build = _make_build(BuildCategory.DOOR, account_id)
     await _resolve_and_save(migrated_session_factory, repository, build)
@@ -372,7 +376,7 @@ async def test_persisting_a_build_creates_no_account(
 ) -> None:
     """Saving a build for an existing account must not create accounts or identities."""
     account_id = await _seed_catalogue(migrated_session_factory)
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     async with migrated_session_factory() as session:
         before = await session.scalar(select(func.count()).select_from(Account))
 
@@ -387,7 +391,7 @@ async def test_persisting_a_build_for_an_unknown_account_is_refused(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     await _seed_catalogue(migrated_session_factory)
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
 
     with pytest.raises(InvalidStateError):
         await _resolve_and_save(migrated_session_factory, repository, _make_build(BuildCategory.DOOR, 999_999))
@@ -399,7 +403,7 @@ async def test_update_round_trip_preserves_category_fields(
     category: BuildCategory,
 ) -> None:
     account_id = await _seed_catalogue(migrated_session_factory)
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
 
     build = _make_build(category, account_id)
     await _resolve_and_save(migrated_session_factory, repository, build)
@@ -424,7 +428,7 @@ async def test_credit_ids_follow_credits_through_edits(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     account_id = await _seed_catalogue(migrated_session_factory)
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     build = _make_build(BuildCategory.UTILITY, account_id)
     await _resolve_and_save(migrated_session_factory, repository, build)
     loaded = await transact(repository, lambda uow: uow.builds.get_by_id(build.id))
@@ -445,7 +449,7 @@ async def test_approval_and_claims_attribute_only_selected_credits(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     account_id = await _seed_catalogue(migrated_session_factory)
-    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, verification_code_pepper="test")
+    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER, verification_code_pepper="test")
     async with migrated_session_factory.begin() as session:
         creator = Account()
         session.add(creator)
@@ -513,7 +517,7 @@ async def test_creator_stats_rank_collaborators_by_shared_builds(
 ) -> None:
     """Collaborators leave out the subject and count a person once per shared build."""
     account_id = await _seed_catalogue(migrated_session_factory)
-    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, verification_code_pepper="test")
+    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER, verification_code_pepper="test")
     async with migrated_session_factory.begin() as session:
         creator = Account()
         session.add(creator)
@@ -545,7 +549,7 @@ async def test_credit_ownership_moves_unlinked_credits_to_the_owner_once_claimed
 ) -> None:
     """A claim covers only the credits under a name that the claimant does not already own."""
     account_id = await _seed_catalogue(migrated_session_factory)
-    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, verification_code_pepper="test")
+    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER, verification_code_pepper="test")
     async with migrated_session_factory.begin() as session:
         creator = Account()
         session.add(creator)
@@ -602,7 +606,7 @@ async def test_name_listing_filters_by_the_owner_of_that_credit(
 ) -> None:
     """An owner filter on a name matches the name's own credit; hidden owners count as unattributed."""
     account_id = await _seed_catalogue(migrated_session_factory)
-    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, verification_code_pepper="test")
+    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER, verification_code_pepper="test")
     async with migrated_session_factory.begin() as session:
         owner, hidden = Account(), Account()
         session.add_all((owner, hidden))
@@ -653,7 +657,7 @@ async def test_alias_resolves_to_canonical_display_name(
 ) -> None:
     """A restriction submitted under an alias canonicalizes at edit time."""
     account_id = await _seed_catalogue(migrated_session_factory)
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
 
     build = _make_build(BuildCategory.UTILITY, account_id)
     build.component_restrictions = [OBSERVERLESS_ALIAS]
@@ -671,7 +675,7 @@ async def test_source_messages_round_trip(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     account_id = await _seed_catalogue(migrated_session_factory)
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
 
     build = _make_build(BuildCategory.OTHER, account_id)
     request_id = 1_291_550_870_810_394_625
@@ -724,7 +728,7 @@ async def test_saving_a_build_keeps_newer_source_message_content(
 ) -> None:
     """A build edit must not roll back a Discord edit recorded after the build was loaded."""
     account_id = await _seed_catalogue(migrated_session_factory)
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     source = MessageSnapshot(id=6100, guild_id=4000, channel_id=5000, author_id=7000, content="original")
     build = OtherBuild(
         submission_status=BuildStatus.PENDING,
@@ -778,7 +782,7 @@ async def test_one_message_can_source_several_builds(
 ) -> None:
     """A build-log message can supply origin for every build in a submission bundle."""
     account_id = await _seed_catalogue(migrated_session_factory)
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     shared = MessageSnapshot(id=8000, guild_id=4000, channel_id=5000, author_id=7000, content="two doors")
 
     build_ids: list[int] = []
@@ -812,14 +816,16 @@ async def test_unknown_restriction_is_recorded_at_edit_time_and_round_trips(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     account_id = await _seed_catalogue(migrated_session_factory)
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
 
     build = _make_build(BuildCategory.UTILITY, account_id)
     build.component_restrictions = ["Imaginary Component"]
     await apply_build_tags(
         build,
-        BuildTagService(uow_factory=partial(SqlAlchemyUnitOfWork, migrated_session_factory)),
-        context=ActingContext.direct(AnonymousActor()),
+        BuildTagService(
+            uow_factory=partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER),
+            restrictions=TtlCache(ttl_seconds=math.inf),
+        ),
     )
 
     # Retain the unrecognized name in extra_info and remove it from the resolved
@@ -842,7 +848,7 @@ async def test_ambiguous_restriction_is_recorded_as_unknown(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     account_id = await _seed_catalogue(migrated_session_factory)
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
 
     build = _make_build(BuildCategory.UTILITY, account_id)
     # Matches two official definitions via their shared alias, so it resolves
@@ -862,7 +868,7 @@ async def test_save_persists_tags_verbatim_without_mutating_input(
 ) -> None:
     """Saving alone does not resolve restriction names or supply a default pattern."""
     account_id = await _seed_catalogue(migrated_session_factory)
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
 
     build = _make_build(BuildCategory.DOOR, account_id)
     build.patterns = []
@@ -888,14 +894,16 @@ async def test_apply_build_tags_defaults_door_pattern(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     account_id = await _seed_catalogue(migrated_session_factory)
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
 
     build = _make_build(BuildCategory.DOOR, account_id)
     build.patterns = []
     await apply_build_tags(
         build,
-        BuildTagService(uow_factory=partial(SqlAlchemyUnitOfWork, migrated_session_factory)),
-        context=ActingContext.direct(AnonymousActor()),
+        BuildTagService(
+            uow_factory=partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER),
+            restrictions=TtlCache(ttl_seconds=math.inf),
+        ),
     )
 
     # The default pattern is materialized visibly at edit time.
@@ -918,7 +926,7 @@ async def test_replacing_links_of_one_media_type_moves_a_shared_url(
 ) -> None:
     """Links are keyed by (build_id, url), so assigning another media type moves the URL."""
     account_id = await _seed_catalogue(migrated_session_factory)
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
 
     build = _make_build(BuildCategory.OTHER, account_id)
     build.replace_links("image", ["https://example.com/dual.png"])
@@ -938,7 +946,7 @@ async def test_an_unknown_door_size_stays_unknown_through_save_and_reload(
 ) -> None:
     """Historical posts can omit a door's size; saving must not substitute one."""
     account_id = await _seed_catalogue(migrated_session_factory)
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
 
     build = Door(
         submission_status=BuildStatus.PENDING,
@@ -966,7 +974,7 @@ async def test_listing_filters_doors_by_opening(
     An unknown opening or another kind never matches.
     """
     account_id = await _seed_catalogue(migrated_session_factory)
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     builds: dict[str, Build] = {}
     openings: dict[str, tuple[int | None, int | None, int | None, DoorOrientationLiteral | None]] = {
         "square": (3, 3, None, "Door"),
@@ -1094,7 +1102,7 @@ async def test_round_trip_property(
     its own build row.
     """
     session_factory, account_id = seeded_factory
-    repository = partial(SqlAlchemyUnitOfWork, session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, session_factory, TEST_WORKER)
     category, field_values = values
 
     build = BUILD_CLASS_BY_CATEGORY[category](
@@ -1120,7 +1128,7 @@ async def test_repeat_credit_of_a_case_folding_name_resolves_to_one_alias(
     sigma, causing a lookup miss followed by a uniqueness conflict.
     """
     account_id = await _seed_catalogue(migrated_session_factory)
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
 
     for spelling in ("ΣΣ", "ΣΣ", "Σς"):
         build = _make_build(BuildCategory.UTILITY, account_id)
@@ -1138,7 +1146,7 @@ async def test_detached_build_preview_changes_only_on_explicit_save(
     from tests.support.database import assert_loaded_detached
 
     account_id = await _seed_catalogue(migrated_session_factory)
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     submitted = _make_build(BuildCategory.DOOR, account_id)
     await _resolve_and_save(migrated_session_factory, repository, submitted)
     loaded = await transact(repository, lambda uow: uow.builds.get_by_id(submitted.id))
@@ -1185,7 +1193,7 @@ async def test_source_read_preserves_unclassified_links(
     draft_id = uuid4()
     build = OtherBuild(submitter_account_id=owner, source_submission_draft_id=draft_id)
     build.links = [BuildLink(url="https://example.com/unclassified", media_type=None)]
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     await transact(
         repository,
         lambda uow: uow.builds.save(build),
@@ -1208,7 +1216,7 @@ async def test_tracked_status_change_advances_the_revision_once(
     owner = await _seed_catalogue(migrated_session_factory)
     build = OtherBuild(submitter_account_id=owner)
     async with (
-        SqlAlchemyUnitOfWork(migrated_session_factory) as uow,
+        SqlAlchemyUnitOfWork(migrated_session_factory, TEST_WORKER) as uow,
         uow.builds.editing(actor="test_fixture", source="fixture"),
     ):
         await uow.builds.save(build)
@@ -1216,7 +1224,7 @@ async def test_tracked_status_change_advances_the_revision_once(
     assert build.id is not None
     previous_revision = build.revision
     async with (
-        SqlAlchemyUnitOfWork(migrated_session_factory) as uow,
+        SqlAlchemyUnitOfWork(migrated_session_factory, TEST_WORKER) as uow,
         uow.builds.editing(actor="test_fixture", source="fixture"),
     ):
         tracked = await uow.builds.get_for_update(build.id)
@@ -1224,7 +1232,7 @@ async def test_tracked_status_change_advances_the_revision_once(
         await uow.builds.approve(tracked)
         assert tracked.submission_status is BuildStatus.APPROVED
         await uow.commit()
-    async with SqlAlchemyUnitOfWork(migrated_session_factory) as uow:
+    async with SqlAlchemyUnitOfWork(migrated_session_factory, TEST_WORKER) as uow:
         loaded = await uow.builds.get_by_id(build.id)
         assert loaded is not None
         assert loaded.revision == previous_revision + 1
@@ -1235,7 +1243,7 @@ async def test_showcase_tags_are_replaced_by_key_beside_resolved_restrictions(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     account_id = await _seed_catalogue(migrated_session_factory)
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     build = _make_build(BuildCategory.UTILITY, account_id)
     await _resolve_and_save(migrated_session_factory, repository, build)
     assert build.id is not None
@@ -1243,8 +1251,11 @@ async def test_showcase_tags_are_replaced_by_key_beside_resolved_restrictions(
     assert loaded is not None
     restrictions = loaded.restrictions
 
-    tags = BuildTagService(uow_factory=partial(SqlAlchemyUnitOfWork, migrated_session_factory))
-    await replace_showcase_tags(loaded, [ShowcaseTag("compact")], tags, context=ActingContext.direct(AnonymousActor()))
+    tags = BuildTagService(
+        uow_factory=partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER),
+        restrictions=TtlCache(ttl_seconds=math.inf),
+    )
+    await replace_showcase_tags(loaded, [ShowcaseTag("compact")], tags)
     await _resolve_and_save(migrated_session_factory, repository, loaded)
 
     reloaded = await transact(repository, lambda uow: uow.builds.get_by_id(build.id))
@@ -1262,7 +1273,7 @@ async def test_edition_edit_rechecks_assigned_tags(migrated_session_factory: asy
         definition = await session.scalar(select(TagDefinition).where(TagDefinition.stable_key == "observerless"))
         assert definition is not None
         definition.edition = "Bedrock"
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     build = _make_build(BuildCategory.DOOR, account)
     build.versions = []
     build.version_spec = None

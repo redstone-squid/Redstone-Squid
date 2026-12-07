@@ -70,16 +70,15 @@ async def _capture(request: Request, error: Exception, request_id: str) -> None:
         runtime: ApplicationRuntime[ApiApplication] | None = request.app.state.get("runtime")
         if runtime is None:
             return
-        reports = runtime.services.error_reports
-        buffer = correlated_log_buffer()
         caller = request.scope.get("user")
-        await reports.record(
+        context = caller.context() if isinstance(caller, Caller) else ANONYMOUS.context()
+        buffer = correlated_log_buffer()
+        await runtime.open(context).error_reports.record(
             error,
             correlation_id=request_id,
             reference=correlation_reference(request_id),
             surface="http",
             origin=f"{request.method} {_route_template(request) or request.url.path}",
-            context=caller.context() if isinstance(caller, Caller) else ANONYMOUS.context(),
             details={"method": request.method, "route": _route_template(request)},
             log_tail=buffer.drain(request_id) if buffer is not None else (),
         )

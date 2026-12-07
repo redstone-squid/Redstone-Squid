@@ -1,7 +1,6 @@
 """Exercise message and reaction listeners through simulated Discord gateway events."""
 
 from dataclasses import replace
-from unittest.mock import ANY
 
 import pytest
 
@@ -9,7 +8,7 @@ from squid.bot.events.spec import extension as events_extension
 from squid.bot.starboard.spec import extension as starboard_extension
 from squid.bot.voting.spec import extension as vote_extension
 from squid.core.accounts.domain import PrivacyNoticeReceipt
-from squid.core.actors import ActingContext
+from squid.core.actors import Actor
 from squid.core.posts.domain import StarboardEntryKey
 from squid.core.starboard.application.services import StarboardVoteResult
 from squid.core.voting.domain import CastVoteResult, VoteMessage, Voter, VoteSelection, VoteVisibility
@@ -39,12 +38,12 @@ async def test_message_edit_and_delete_reach_tracking_and_starboard(monkeypatch:
         message = await builder.send(channel, "Original dimensions")
 
         await builder.edit(message, "Corrected dimensions")
-        edit.assert_awaited_once_with(message.id, "Corrected dimensions", context=ANY)
-        refresh.assert_awaited_once_with(message.id, force=True, context=ANY)
+        edit.assert_awaited_once_with(message.id, "Corrected dimensions")
+        refresh.assert_awaited_once_with(message.id, force=True)
 
         await builder.delete(message)
-        delete.assert_awaited_once_with(message.id, context=ANY)
-        delete_origin.assert_awaited_once_with(message.id, context=ANY)
+        delete.assert_awaited_once_with(message.id)
+        delete_origin.assert_awaited_once_with(message.id)
         assert not channel.history()
 
 
@@ -79,10 +78,10 @@ async def test_public_poll_reaction_casts_and_withdraws_a_ballot(monkeypatch: py
             messages=(VoteMessage(card.id, channel.id, env.guild.id),),
         )
 
-        def cast(session_id: int, option_id: str, *, emoji: str, context: ActingContext) -> CastVoteResult:
+        def cast(session_id: int, option_id: str, *, emoji: str) -> CastVoteResult:
             nonlocal session
             assert session_id == session.id
-            actor = context.effective.require_user()
+            actor = votes.acting_actor().require_user()
             previous = session.selection_for(Voter.of(actor))
             selections = () if previous else (VoteSelection(Voter.of(actor), actor.guild_id, option_id, emoji, 1),)
             session = replace(session, selections=selections)
@@ -93,12 +92,12 @@ async def test_public_poll_reaction_casts_and_withdraws_a_ballot(monkeypatch: py
         monkeypatch.setattr(
             votes,
             "get_session_for_message",
-            AsyncCallRecorder(callback=lambda message_id, *, context: session if message_id == card.id else None),
+            AsyncCallRecorder(callback=lambda message_id: session if message_id == card.id else None),
         )
         monkeypatch.setattr(
             votes,
             "get_session",
-            AsyncCallRecorder(callback=lambda session_id, *, context: session if session_id == session.id else None),
+            AsyncCallRecorder(callback=lambda session_id: session if session_id == session.id else None),
         )
 
         await voter.react(card, "👍")
@@ -115,14 +114,13 @@ async def test_public_poll_reaction_casts_and_withdraws_a_ballot(monkeypatch: py
 
 async def test_starboard_reaction_records_and_withdraws_a_vote(monkeypatch: pytest.MonkeyPatch) -> None:
     boards, posts = Boards(), VotePosts()
-    record = AsyncCallRecorder()
-    withdraw = AsyncCallRecorder()
+    voters: list[Actor] = []
+    record = AsyncCallRecorder(callback=lambda *_: (voters.append(boards.acting_actor()), record.result)[1])
+    withdraw = AsyncCallRecorder(callback=lambda *_: (voters.append(boards.acting_actor()), withdraw.result)[1])
     pending = AsyncCallRecorder()
     monkeypatch.setattr(boards, "record_vote", record)
     monkeypatch.setattr(boards, "withdraw_vote", withdraw)
-    monkeypatch.setattr(
-        boards, "is_relevant_emoji", AsyncCallRecorder(callback=lambda guild_id, emoji, *, context: emoji == "⭐")
-    )
+    monkeypatch.setattr(boards, "is_relevant_emoji", AsyncCallRecorder(callback=lambda guild_id, emoji: emoji == "⭐"))
     monkeypatch.setattr(posts, "pending_generation", pending)
     async with command_environment(
         starboard_extension, application=bot_application(starboards=boards, posts=posts)
@@ -143,7 +141,7 @@ async def test_starboard_reaction_records_and_withdraws_a_vote(monkeypatch: pyte
         await voter.react(message, "⭐")
         (vote,) = record.records
         origin, emoji = vote.args
-        actor = vote.kwargs["context"].effective
+        actor = voters[0].require_user()
         assert (origin.id, origin.message.guild_id, origin.message.channel_id, origin.message.author_id) == (
             message.id,
             env.guild.id,
@@ -153,11 +151,11 @@ async def test_starboard_reaction_records_and_withdraws_a_vote(monkeypatch: pyte
         assert (actor.discord_user_id, actor.guild_id, emoji) == (voter.id, env.guild.id, "⭐")
         await env.advance_time(2)
         key = str(StarboardEntryKey(4, message.id))
-        pending.assert_awaited_once_with("starboard_entry", key, context=ANY)
+        pending.assert_awaited_once_with("starboard_entry", key)
 
         await voter.unreact(message, "⭐")
-        withdraw.assert_awaited_once_with(message.id, "⭐", context=ANY)
-        withdrawn_by = withdraw.records[0].kwargs["context"].effective
+        withdraw.assert_awaited_once_with(message.id, "⭐")
+        withdrawn_by = voters[1].require_user()
         assert (withdrawn_by.discord_user_id, withdrawn_by.guild_id) == (voter.id, env.guild.id)
         await env.advance_time(2)
         assert pending.await_count == 2

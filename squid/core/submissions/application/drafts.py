@@ -8,7 +8,7 @@ from uuid import UUID, uuid7
 
 from whenever import Instant
 
-from squid.core.actors import ActingContext, Actor, application_operation
+from squid.core.actors import Actor
 from squid.core.builds.domain.credits import name_credits
 from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.form import IMPORT_PROVENANCE_REVISION, FormManifest, FormProgress, SubmissionOrigin
@@ -36,7 +36,6 @@ from squid.core.submissions.errors import (
 )
 from squid.core.unit_of_work import UnitOfWorkFactory
 from squid.core.validation import FieldErrorCode, SimpleIssue
-from squid.core.worker_context import worker_scope
 from squid_i18n import md_tr
 
 DEFAULT_DRAFT_RETENTION_DAYS = 7
@@ -367,7 +366,9 @@ class SubmissionDraftService:
         now: Callable[[], Instant] = Instant.now,
         inferred_capacity: int = DEFAULT_INFERRED_DRAFT_CAPACITY,
         permissions: DraftPermissions | None = None,
+        actor: Actor,
     ) -> None:
+        self._actor = actor
         if retention_days < 1 or inferred_capacity < 1:
             msg = tr(t"submissions-draft-retention-positive = draft retention must be positive")
             raise InvalidStateError(msg)
@@ -380,7 +381,6 @@ class SubmissionDraftService:
         self._inferred_capacity = inferred_capacity
         self._permissions = permissions
 
-    @application_operation
     async def create(
         self,
         *,
@@ -399,10 +399,9 @@ class SubmissionDraftService:
         source_files: tuple[SubmissionSourceFile, ...] = (),
         source_issues: tuple[str, ...] = (),
         inference_run_id: UUID | None = None,
-        context: ActingContext,
     ) -> StoredDraft:
         """Create an empty draft pinned to the current schema revision."""
-        requester = draft_actor_id(context.effective)
+        requester = draft_actor_id(self._actor)
         if requester != owner_account_id and not inferred:
             raise DraftAccessDeniedError(reason="owner_required")
         if (origin is SubmissionOrigin.PAPER) != (source_installation_id is not None):
@@ -451,15 +450,14 @@ class SubmissionDraftService:
         stored = replace(stored, expires_at=stored.expiry_after(created_at, self._retention_days))
         async with self._uow_factory() as uow:
             if requester != owner_account_id:
-                await self._require_staff(uow, context.effective)
+                await self._require_staff(uow, self._actor)
             result = await uow.submission_drafts.create(stored, capacity=limit)
             await uow.commit()
             return result
 
-    @application_operation
-    async def list_active(self, *, limit: int = 10, context: ActingContext) -> tuple[StoredDraft, ...]:
+    async def list_active(self, *, limit: int = 10) -> tuple[StoredDraft, ...]:
         """List a bounded newest-first view of the unexpired active drafts an account owns or edits."""
-        account_id = context.effective.require_account_id()
+        account_id = self._actor.require_account_id()
         async with self._uow_factory() as uow:
             if not 1 <= limit <= DEFAULT_ACCOUNT_DRAFT_CAPACITY:
                 maximum = DEFAULT_ACCOUNT_DRAFT_CAPACITY
@@ -470,33 +468,28 @@ class SubmissionDraftService:
                 )
             return await uow.submission_drafts.list_active_for_account(account_id, now=self._now(), limit=limit)
 
-    async def attention_inbox(
-        self, *, context: ActingContext, selector: PageSelector = FIRST_PAGE, page_size: int = 20
-    ) -> Page[StoredDraft]:
+    async def attention_inbox(self, *, selector: PageSelector = FIRST_PAGE, page_size: int = 20) -> Page[StoredDraft]:
         """Page correction work oldest first after checking current staff permission."""
-        actor = context.effective
-        with context.scope():
-            async with self._uow_factory() as uow:
-                draft_actor_id(actor)
-                await self._require_staff(uow, actor)
-                now = self._now()
-                return await uow.submission_drafts.list_attention(selector=selector, page_size=page_size, now=now)
-
-    @application_operation
-    async def get_owned(self, draft_id: UUID, *, context: ActingContext) -> StoredDraft:
-        """Return one unexpired draft under strict owner authority."""
-        account_id = context.effective.require_account_id()
+        actor = self._actor
         async with self._uow_factory() as uow:
-            draft = await self.get_accessible_in(uow, draft_id, context.effective)
+            draft_actor_id(actor)
+            await self._require_staff(uow, actor)
+            now = self._now()
+            return await uow.submission_drafts.list_attention(selector=selector, page_size=page_size, now=now)
+
+    async def get_owned(self, draft_id: UUID) -> StoredDraft:
+        """Return one unexpired draft under strict owner authority."""
+        account_id = self._actor.require_account_id()
+        async with self._uow_factory() as uow:
+            draft = await self.get_accessible_in(uow, draft_id, self._actor)
         self._require_owner(draft, account_id)
         return draft
 
-    async def get_accessible(self, draft_id: UUID, *, context: ActingContext, owner_only: bool = False) -> StoredDraft:
+    async def get_accessible(self, draft_id: UUID, *, owner_only: bool = False) -> StoredDraft:
         """Return one unexpired draft after checking the actor's role on it."""
-        actor = context.effective
-        with context.scope():
-            async with self._uow_factory() as uow:
-                return await self.get_accessible_in(uow, draft_id, actor, owner_only=owner_only)
+        actor = self._actor
+        async with self._uow_factory() as uow:
+            return await self.get_accessible_in(uow, draft_id, actor, owner_only=owner_only)
 
     async def get_accessible_in(
         self, uow: DraftUnitOfWork, draft_id: UUID, actor: Actor, *, owner_only: bool = False
@@ -526,16 +519,15 @@ class SubmissionDraftService:
             raise DraftAccessDeniedError(reason="permissions_unconfigured")
         await self._permissions.require(actor, BUILD_SUBMISSION_EDIT, uow=uow)
 
-    @application_operation
-    async def delete(self, draft_id: UUID, *, context: ActingContext) -> None:
+    async def delete(self, draft_id: UUID) -> None:
         """Delete a draft while it remains editable.
 
         Owners may delete their drafts. Staff may also discard ingested drafts, which never
         expire and would otherwise stay in the correction inbox.
         """
-        account_id = context.effective.require_account_id()
+        account_id = self._actor.require_account_id()
         async with self._uow_factory() as uow:
-            current = await self.get_accessible_in(uow, draft_id, context.effective)
+            current = await self.get_accessible_in(uow, draft_id, self._actor)
             if not (current.ingested and current.role_of(account_id) is DraftRole.STAFF):
                 self._require_owner(current, account_id)
             if current.snapshot.status not in {DraftStatus.EDITING, DraftStatus.NEEDS_ATTENTION}:
@@ -544,8 +536,7 @@ class SubmissionDraftService:
                 raise DraftNotFoundError(draft_id)
             await uow.commit()
 
-    @application_operation
-    async def add_editor(self, draft_id: UUID, account_id: int, *, context: ActingContext) -> StoredDraft:
+    async def add_editor(self, draft_id: UUID, account_id: int) -> StoredDraft:
         """Let the owner invite an account to edit answers, and notify the new editor.
 
         Inviting the owner or a current editor changes nothing.
@@ -554,7 +545,7 @@ class SubmissionDraftService:
         decide who maintains it.
         """
         async with self._uow_factory() as uow:
-            draft = await self.get_accessible_in(uow, draft_id, context.effective, owner_only=True)
+            draft = await self.get_accessible_in(uow, draft_id, self._actor, owner_only=True)
             if draft.edit_source is not None:
                 raise DraftNotShareableError
             if draft.snapshot.status not in {DraftStatus.EDITING, DraftStatus.NEEDS_ATTENTION}:
@@ -567,35 +558,28 @@ class SubmissionDraftService:
             await uow.commit()
             return result
 
-    @application_operation
-    async def remove_editor(self, draft_id: UUID, account_id: int, *, context: ActingContext) -> StoredDraft:
+    async def remove_editor(self, draft_id: UUID, account_id: int) -> StoredDraft:
         """Remove an editor. The owner can remove anyone; an editor can remove only themselves."""
-        actor = context.effective
+        actor = self._actor
         async with self._uow_factory() as uow:
             await self.get_accessible_in(uow, draft_id, actor, owner_only=draft_actor_id(actor) != account_id)
             result = await uow.submission_drafts.remove_editor(draft_id, account_id)
             await uow.commit()
             return result
 
-    async def expire_due(self, *, context: ActingContext, limit: int = 100, now: Instant | None = None) -> int:
+    async def expire_due(self, *, limit: int = 100, now: Instant | None = None) -> int:
         """Expire one bounded batch using the same authoritative service clock."""
-        with worker_scope(context):
-            async with self._uow_factory() as uow:
-                if not 1 <= limit <= 1_000:
-                    msg = tr(t"submissions-draft-expiry-limit = draft expiry limit must be between 1 and 1000")
-                    raise InvalidStateError(msg)
-                result = await uow.submission_drafts.expire_due(now=now or self._now(), limit=limit)
-                await uow.commit()
-                return result
+        self._actor.require_worker()
+        async with self._uow_factory() as uow:
+            if not 1 <= limit <= 1_000:
+                msg = tr(t"submissions-draft-expiry-limit = draft expiry limit must be between 1 and 1000")
+                raise InvalidStateError(msg)
+            result = await uow.submission_drafts.expire_due(now=now or self._now(), limit=limit)
+            await uow.commit()
+            return result
 
     async def apply_change(
-        self,
-        draft_id: UUID,
-        change: DraftChange,
-        *,
-        context: ActingContext,
-        locale: str | None,
-        now: Instant | None = None,
+        self, draft_id: UUID, change: DraftChange, *, locale: str | None, now: Instant | None = None
     ) -> AppliedDraftChange:
         """Validate and save an edit against the draft's expected revision.
 
@@ -603,26 +587,22 @@ class SubmissionDraftService:
         without applying the change again. New edits are checked against the pinned
         manifest, then permissions and revision are checked again before commit.
         """
-        actor = context.effective
-        with context.scope():
-            async with self._uow_factory() as uow:
-                current = await self.get_accessible_in(uow, draft_id, actor)
-                owner_id = current.snapshot.owner_account_id
-                replayed = await uow.submission_drafts.replayed_change(
-                    draft_id, owner_id, change, actor_account_id=draft_actor_id(actor)
-                )
-                if replayed is not None:
-                    return replayed
-            await self.validate_change(current, change, locale=locale, context=context)
-            async with self._uow_factory() as uow:
-                result = await self.persist_change_in(uow, current, actor, change, now=now)
-                await uow.commit()
-                return result
+        actor = self._actor
+        async with self._uow_factory() as uow:
+            current = await self.get_accessible_in(uow, draft_id, actor)
+            owner_id = current.snapshot.owner_account_id
+            replayed = await uow.submission_drafts.replayed_change(
+                draft_id, owner_id, change, actor_account_id=draft_actor_id(actor)
+            )
+            if replayed is not None:
+                return replayed
+        await self.validate_change(current, change, locale=locale)
+        async with self._uow_factory() as uow:
+            result = await self.persist_change_in(uow, current, actor, change, now=now)
+            await uow.commit()
+            return result
 
-    @application_operation
-    async def validate_change(
-        self, current: StoredDraft, change: DraftChange, *, locale: str | None, context: ActingContext
-    ) -> DraftSnapshot:
+    async def validate_change(self, current: StoredDraft, change: DraftChange, *, locale: str | None) -> DraftSnapshot:
         """Validate a candidate against its pinned manifest without writing."""
         manifest = await self._pinned_manifest(current, locale)
         if current.edit_source is not None and any(
@@ -667,7 +647,6 @@ class SubmissionDraftService:
             actor_account_id=draft_actor_id(actor),
         )
 
-    @application_operation
     async def upgrade_manifest(
         self,
         draft_id: UUID,
@@ -676,15 +655,14 @@ class SubmissionDraftService:
         target_revision: int,
         locale: str | None,
         now: Instant | None = None,
-        context: ActingContext,
     ) -> AppliedDraftUpgrade:
         """Upgrade to the next form revision without dropping answered fields.
 
         If the draft already uses target_revision, return it as a replay before
         checking its editability or expected revision.
         """
-        account_id = context.effective.require_account_id()
-        current = await self.get_owned(draft_id, context=context)
+        account_id = self._actor.require_account_id()
+        current = await self.get_owned(draft_id)
         if current.snapshot.schema_revision == target_revision:
             return AppliedDraftUpgrade(current, replayed=True)
         if current.snapshot.status not in {DraftStatus.EDITING, DraftStatus.NEEDS_ATTENTION}:
@@ -696,7 +674,7 @@ class SubmissionDraftService:
         answers = self._revision_migration.migrate(current, source, target)
         touched_at = now or self._now()
         async with self._uow_factory() as uow:
-            latest = await self.get_accessible_in(uow, draft_id, context.effective)
+            latest = await self.get_accessible_in(uow, draft_id, self._actor)
             self._require_owner(latest, account_id)
             result = await uow.submission_drafts.upgrade_manifest(
                 draft_id,
@@ -710,22 +688,16 @@ class SubmissionDraftService:
             await uow.commit()
             return result
 
-    async def validate_for_finalization(
-        self, draft_id: UUID, *, context: ActingContext, locale: str | None
-    ) -> ValidatedDraft:
+    async def validate_for_finalization(self, draft_id: UUID, *, locale: str | None) -> ValidatedDraft:
         """Validate a pinned manifest without trusting client artifact assertions.
 
         The finalization service performs backend-owned artifact checks and atomically
         changes the draft state while enqueuing its durable job.
         """
-        with context.scope():
-            current = await self.get_accessible(draft_id, context=context)
-            return await self.validate_snapshot(current, locale=locale, context=context)
+        current = await self.get_accessible(draft_id)
+        return await self.validate_snapshot(current, locale=locale)
 
-    @application_operation
-    async def validate_snapshot(
-        self, current: StoredDraft, *, locale: str | None, context: ActingContext
-    ) -> ValidatedDraft:
+    async def validate_snapshot(self, current: StoredDraft, *, locale: str | None) -> ValidatedDraft:
         """Validate answers against the manifest pinned by an accessible draft."""
         manifest = await self._pinned_manifest(current, locale)
         ingested = current.ingested

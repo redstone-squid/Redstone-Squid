@@ -6,7 +6,7 @@ its UI action transaction open while the user reads the notice.
 """
 
 from collections.abc import Awaitable, Callable
-from typing import Protocol, override
+from typing import TYPE_CHECKING, Protocol, override
 from uuid import UUID
 
 import discord
@@ -20,7 +20,6 @@ from squid.bot.accounts.profile_render import identity_label as _identity_label
 from squid.bot.accounts.profile_render import own_profile_avatar, own_profile_fields, provider_label
 from squid.bot.edit_controller import EditController
 from squid.bot.ui import CardField, tr
-from squid.core.accounts.application import AccountService
 from squid.core.accounts.application.edits import (
     PROFILE_EDIT,
     UNLINK_EDIT,
@@ -35,11 +34,13 @@ from squid.core.accounts.domain import (
     ProfileUpdate,
 )
 from squid.core.accounts.models import AccountIdentity, AccountProfile
-from squid.core.actors import ActingContext, Actor
-from squid.core.edits.application import EditRunner
+from squid.core.actors import Actor
 from squid.core.edits.domain import EditValues
 from squid_i18n import md_tr
 from squid_ui.ext.discord.target_types import ComponentsV2Target
+
+if TYPE_CHECKING:
+    from squid.bot.app import RedstoneSquid
 
 MAX_LISTED = 25
 """Maximum identities offered by one Discord select."""
@@ -80,23 +81,20 @@ class AccountOverview(sl.Component[ComponentsV2Target, sd.Request]):
     def __init__(
         self,
         *,
-        accounts: AccountService,
-        edits: EditRunner,
+        client: RedstoneSquid,
         actor: Callable[[], Awaitable[Actor]],
         account_id: int,
         actor_id: int,
         discord_username: str | None = None,
         on_access_changed: Callable[[], Awaitable[None]] | None = None,
     ) -> None:
-        self._accounts = accounts
         self._account_id = account_id
         self._actor_id = actor_id
         self._discord_username = discord_username
         self._on_access_changed = on_access_changed
         self._profile = AccountProfile.empty(account_id)
         self._profile_editor = None
-        self._edit_actor = actor
-        self.edits = EditController(edits, actor, self._refresh)
+        self.edits = EditController(client, actor, self._refresh)
 
     @override
     async def on_load(self) -> None:
@@ -104,9 +102,7 @@ class AccountOverview(sl.Component[ComponentsV2Target, sd.Request]):
 
     async def _refresh(self) -> None:
         """Reload account and profile data, clearing a selection that is no longer displayed."""
-        snapshot = await self._accounts.editor_snapshot(
-            self._account_id, context=ActingContext.for_actor(await self._edit_actor())
-        )
+        snapshot = await (await self.edits.application()).accounts.editor_snapshot(self._account_id)
         self._revision = snapshot.account.revision
         self._identities = snapshot.account.identities
         self._profile = snapshot.profile

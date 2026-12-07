@@ -3,7 +3,7 @@
 import hashlib
 from typing import Protocol
 
-from squid.core.actors import ActingContext
+from squid.core.actors import Actor
 from squid.core.artifacts import ArtifactStore
 from squid.core.builds.application.ports import BuildEditingUnitOfWork
 from squid.core.errors import DataIntegrityError
@@ -63,7 +63,14 @@ class SchematicStorageService:
     fails, the content-addressed object can remain in storage for a later upload to reuse.
     """
 
-    def __init__(self, artifacts: ArtifactStore, *, uow_factory: UnitOfWorkFactory[SchematicStorageUnitOfWork]) -> None:
+    def __init__(
+        self,
+        artifacts: ArtifactStore,
+        *,
+        uow_factory: UnitOfWorkFactory[SchematicStorageUnitOfWork],
+        actor: Actor,
+    ) -> None:
+        self._actor = actor
         self._artifacts = artifacts
         self._uow_factory = uow_factory
 
@@ -114,15 +121,14 @@ class SchematicStorageService:
         *,
         primary: bool,
         original_filename: str | None = None,
-        context: ActingContext,
         publication: SchematicPublication | None = None,
     ) -> int:
         async with (
             self._uow_factory() as uow,
             uow.builds.editing(
-                actor=context.effective.linked_account_id
-                if context.effective.linked_account_id is not None
-                else context.effective.reference,
+                actor=self._actor.linked_account_id
+                if self._actor.linked_account_id is not None
+                else self._actor.reference,
                 operation="schematic",
                 source="schematic_attachment",
             ),
@@ -133,7 +139,7 @@ class SchematicStorageService:
                 analysis,
                 primary=primary,
                 original_filename=original_filename,
-                uploaded_by_account_id=context.effective.linked_account_id,
+                uploaded_by_account_id=self._actor.linked_account_id,
                 publication=publication,
             )
             await uow.commit()

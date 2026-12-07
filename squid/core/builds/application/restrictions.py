@@ -4,10 +4,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
-from async_lru import alru_cache
-
-from squid.core.actors import ActingContext, application_operation
 from squid.core.builds.domain import RestrictionTypeLiteral
+from squid.core.cache import TtlCache
 from squid.core.edits.domain import Revision
 from squid.core.unit_of_work import UnitOfWork, UnitOfWorkFactory
 
@@ -39,32 +37,39 @@ class RestrictionRepository(RestrictionReader, Protocol):
 
 
 class RestrictionService:
-    """Application operations for restriction names and aliases."""
+    """Application operations for restriction names and aliases.
 
-    def __init__(self, *, uow_factory: UnitOfWorkFactory[RestrictionUnitOfWork]) -> None:
+    `definitions` caches the approved restrictions for the process; it never expires on its own.
+    """
+
+    def __init__(
+        self,
+        *,
+        uow_factory: UnitOfWorkFactory[RestrictionUnitOfWork],
+        definitions: TtlCache[None, Sequence[RestrictionDefinition]],
+    ) -> None:
         self._uow_factory = uow_factory
+        self._definitions = definitions
 
-    @application_operation
-    async def add_alias(self, restriction: str, alias: str, *, context: ActingContext) -> None:
-        """Save an alias and invalidate this service's cached restriction list."""
+    async def add_alias(self, restriction: str, alias: str) -> None:
+        """Save an alias and invalidate this process's cached restriction list."""
         async with self._uow_factory() as uow:
             await uow.restrictions.add_alias(restriction, alias)
             await uow.commit()
-        self.fetch_all_restrictions.cache_clear()
+        self._definitions.invalidate()
 
-    @application_operation
-    async def alias_revision(self, restriction: str, *, context: ActingContext) -> Revision:
+    async def alias_revision(self, restriction: str) -> Revision:
         async with self._uow_factory() as uow:
             return await uow.restrictions.alias_revision(restriction)
 
-    @application_operation
-    async def names(self, *, context: ActingContext) -> list[str]:
-        return [restriction.name for restriction in await self.fetch_all_restrictions(context=context)]
+    async def names(self) -> list[str]:
+        return [restriction.name for restriction in await self.fetch_all_restrictions()]
 
-    @alru_cache
-    @application_operation
-    async def fetch_all_restrictions(self, *, context: ActingContext) -> Sequence[RestrictionDefinition]:
+    async def fetch_all_restrictions(self) -> Sequence[RestrictionDefinition]:
         """Return cached approved restriction names and their classifications."""
+        return await self._definitions.get(None, self._load_definitions)
+
+    async def _load_definitions(self) -> Sequence[RestrictionDefinition]:
         async with self._uow_factory() as uow:
             return await uow.restrictions.fetch_all_restrictions()
 

@@ -2,6 +2,8 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from unittest.mock import Mock
 
+import anyio
+
 from squid.core.builds.domain.expansion import ExpansionParameter
 from squid.core.records.application import RecordComputationService
 from squid.core.records.application.candidates import CandidateBuild
@@ -10,6 +12,7 @@ from squid.core.records.application.computation.snapshots import RecordSnapshot
 from squid.core.records.application.measurements import metric_snapshot
 from squid.core.records.application.standings import StandingHolder
 from squid.core.records.domain import BuildKind, Candidate, DoorCategory, RecordCriterion
+from tests.support.database import TEST_WORKER
 from tests.unit.records.application.test_live import branch, family, fixed
 
 
@@ -38,7 +41,11 @@ def smallest(*sources: CandidateBuild, all_time: bool = False) -> list[ReleasePe
     )
     return [
         row
-        for row in RecordComputationService(uow_factory=Mock()).compute_snapshot(snapshot).release_periods
+        for row in RecordComputationService(
+            uow_factory=Mock(), compute_limiter=anyio.CapacityLimiter(1), actor=TEST_WORKER.effective
+        )
+        .compute_snapshot(snapshot)
+        .release_periods
         if row.criterion is RecordCriterion.SMALLEST and (row.releases is None) == all_time
     ]
 
@@ -103,7 +110,9 @@ def test_family_frontier_current_matches_live_configuration_standings() -> None:
         sources=(base, expandable, unresolved),
         full=True,
     )
-    service = RecordComputationService(uow_factory=Mock())
+    service = RecordComputationService(
+        uow_factory=Mock(), compute_limiter=anyio.CapacityLimiter(1), actor=TEST_WORKER.effective
+    )
     records = {record.criterion: record for record in service.compute_snapshot(snapshot).records if record.version_id}
     for period in service.compute_snapshot(snapshot).release_periods:
         if not period.current or period.releases is None:
@@ -138,7 +147,13 @@ def test_undated_frontier_holder_leaves_history_incomplete() -> None:
         sources=(dated, source(2, None, 10, 1)),
         full=True,
     )
-    periods = RecordComputationService(uow_factory=Mock()).compute_snapshot(snapshot).release_periods
+    periods = (
+        RecordComputationService(
+            uow_factory=Mock(), compute_limiter=anyio.CapacityLimiter(1), actor=TEST_WORKER.effective
+        )
+        .compute_snapshot(snapshot)
+        .release_periods
+    )
     frontier = next(
         period
         for period in periods

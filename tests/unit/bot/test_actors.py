@@ -13,7 +13,7 @@ from squid.bot.actors import AccountIdCache, DiscordActorResolver
 from squid.bot.app import RedstoneSquid
 from squid.core.accounts.domain import PrivacyNoticeReceipt
 from squid.core.accounts.models import Account, AccountIdentity
-from squid.core.actors import ActingContext, UserActor, current_acting_context, impersonation_use
+from squid.core.actors import ActingContext, UserActor, current_acting_context
 from squid.core.auth.impersonation import AuthorizedImpersonation
 from squid.core.errors import AuthorizationError
 
@@ -21,8 +21,10 @@ from squid.core.errors import AuthorizationError
 @pytest.fixture
 def bot() -> Mock:
     client = Mock(spec=RedstoneSquid)
-    client.services = Mock()
-    client.services.accounts.get_account_by_identity = AsyncMock(return_value=Account(id=42))
+    application = Mock()
+    client.open.return_value = application
+    client.current_application.return_value = application
+    application.accounts.get_account_by_identity = AsyncMock(return_value=Account(id=42))
     client.account_ids = AccountIdCache()
     client.is_owner = AsyncMock(return_value=True)
     client.actors = DiscordActorResolver(cast(RedstoneSquid, client))
@@ -67,7 +69,7 @@ async def test_refresh_replaces_membership_and_account_but_preserves_owner(bot: 
     current.roles = []
     current.guild_permissions = discord.Permissions.none()
     member.guild.fetch_member.return_value = current
-    bot.services.accounts.get_account_by_identity.return_value = Account(id=77)
+    bot.current_application().accounts.get_account_by_identity.return_value = Account(id=77)
 
     refreshed = await bot.actors.resolve(request, refresh=True)
 
@@ -78,21 +80,21 @@ async def test_refresh_replaces_membership_and_account_but_preserves_owner(bot: 
     assert refreshed.is_bot_owner
     assert refreshed.discord_user_id == 7
     member.guild.fetch_member.assert_awaited_once_with(7)
-    assert bot.services.accounts.get_account_by_identity.await_count == 2
+    assert bot.current_application().accounts.get_account_by_identity.await_count == 2
 
 
 async def test_refresh_bypasses_command_memo_without_replacing_it(bot: Mock, member: Mock) -> None:
     context = Mock(spec=Context, author=member, guild=member.guild)
     first = await bot.actors.resolve(context)
     assert await bot.actors.resolve(context) is first
-    bot.services.accounts.get_account_by_identity.return_value = None
+    bot.current_application().accounts.get_account_by_identity.return_value = None
 
     refreshed = await bot.actors.resolve(context, refresh=True)
 
     assert refreshed.account_id is None
     assert await bot.actors.resolve(context) is first
     assert bot.is_owner.await_count == 2
-    assert bot.services.accounts.get_account_by_identity.await_count == 2
+    assert bot.current_application().accounts.get_account_by_identity.await_count == 2
 
 
 @pytest.mark.parametrize("failure", [discord.NotFound, discord.Forbidden, discord.HTTPException])
@@ -107,13 +109,13 @@ async def test_failed_refresh_never_falls_back_to_cached_membership(
     expected = AuthorizationError if failure is discord.NotFound else failure
     with pytest.raises(expected):
         await bot.actors.resolve(request, refresh=True)
-    assert bot.services.accounts.get_account_by_identity.await_count == 1
+    assert bot.current_application().accounts.get_account_by_identity.await_count == 1
 
 
 async def test_refresh_in_a_dm_preserves_owner_and_unlinked_identity(bot: Mock) -> None:
     user = Mock(spec=discord.User, id=7)
     request = Mock(spec=sd.Request, user=user, guild=None)
-    bot.services.accounts.get_account_by_identity.return_value = None
+    bot.current_application().accounts.get_account_by_identity.return_value = None
 
     actor = await bot.actors.resolve(request, refresh=True)
 
@@ -134,7 +136,7 @@ async def test_foreign_guild_membership_is_rejected(bot: Mock, member: Mock, kin
     )
     with pytest.raises(AuthorizationError):
         await bot.actors.resolve(source)
-    bot.services.accounts.get_account_by_identity.assert_not_awaited()
+    bot.current_application().accounts.get_account_by_identity.assert_not_awaited()
 
 
 async def test_dm_discards_carried_membership_but_preserves_owner(bot: Mock, member: Mock) -> None:
@@ -156,7 +158,7 @@ async def test_debugger_uses_target_membership_for_every_callback(bot: Mock, mem
         id=100, consent=PrivacyNoticeReceipt.grant_current(), identities=(AccountIdentity.discord(target.id),)
     )
     use_id = uuid4()
-    bot.services.impersonation.use = AsyncMock(
+    bot.current_application().impersonation.use = AsyncMock(
         side_effect=[AuthorizedImpersonation(account, target.id, use_id), AuthorizationError()]
     )
     channel = Mock(spec=discord.TextChannel)
@@ -164,14 +166,13 @@ async def test_debugger_uses_target_membership_for_every_callback(bot: Mock, mem
     request = Mock(spec=sd.Request, user=member, guild=member.guild, channel=channel)
     session_id = uuid4()
     ingress = ActingContext.direct(UserActor(discord_user_id=member.id))
-    with ingress.scope():
+    with current_acting_context.set(ingress):
         effective = await bot.actors.request_actor(request, session_id, "draft:example")
-        context = ActingContext.current()
+        context = current_acting_context.get()
+        assert context is not None
         assert context.effective is effective
         assert context.invocation_id == ingress.invocation_id
-        assert impersonation_use.get() == use_id
     assert current_acting_context.get() is None
-    assert impersonation_use.get() is None
     assert context.operator.require_user().is_bot_owner
     assert context.effective.account_id == account.id
     assert context.effective.discord_role_ids == {55}

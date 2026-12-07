@@ -4,13 +4,14 @@ from datetime import UTC, datetime
 from functools import partial
 from typing import Any, cast
 
+import anyio
 from sqlalchemy import exists, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from whenever import Instant
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.models import Account
-from squid.core.actors import ActingContext, AnonymousActor
+from squid.core.actors import AnonymousActor, WorkerActor
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import Door
 from squid.core.events.models import DomainEvent
@@ -20,6 +21,7 @@ from squid.core.records.application import RecordComputationService
 from squid.core.records.domain import BuildKind, RecordCriterion
 from squid.core.records.timeline_models import TimelinePublication, TimelinePublishedOutcome
 from tests.support.build_edits import build_edit_session
+from tests.support.database import TEST_WORKER
 
 
 async def test_frontier_gain_displaces_two_points_and_replay_is_silent(
@@ -50,9 +52,9 @@ async def test_frontier_gain_displaces_two_points_and_replay_is_silent(
         await session.flush()
         winner = builds[-1].id
 
-    factory = partial(SqlAlchemyUnitOfWork, sessions)
-    service = RecordComputationService(uow_factory=factory)
-    rebuild = partial(service.rebuild, kinds=(BuildKind.DOOR,), context=ActingContext.direct(AnonymousActor()))
+    factory = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
+    service = partial(RecordComputationService, uow_factory=factory, compute_limiter=anyio.CapacityLimiter(1))
+    rebuild = partial(service(actor=AnonymousActor()).rebuild, kinds=(BuildKind.DOOR,))
     await rebuild()
     async with factory() as uow:
         listed = (await uow.record_queries.list_published_records(page_size=50)).items
@@ -69,7 +71,7 @@ async def test_frontier_gain_displaces_two_points_and_replay_is_silent(
                 ),
             ]
         )
-    await service.process_queue(context=ActingContext.worker("test-frontier"))
+    await service(actor=WorkerActor(worker_name="test-frontier")).process_queue()
     replay = await rebuild()
     assert replay.changed == 0
     async with factory() as uow:
@@ -115,10 +117,9 @@ async def test_frontier_inspection_and_revival_keep_achievement_identity(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     sessions = migrated_session_factory
-    factory = partial(SqlAlchemyUnitOfWork, sessions)
-    service = RecordComputationService(uow_factory=factory)
-    ctx = ActingContext.direct(AnonymousActor())
-    rebuild = partial(service.rebuild, kinds=(BuildKind.DOOR,), context=ctx)
+    factory = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
+    service = partial(RecordComputationService, uow_factory=factory, compute_limiter=anyio.CapacityLimiter(1))
+    rebuild = partial(service(actor=AnonymousActor()).rebuild, kinds=(BuildKind.DOOR,))
     async with build_edit_session(sessions) as session:
         owner = Account()
         session.add(owner)
@@ -150,7 +151,7 @@ async def test_frontier_inspection_and_revival_keep_achievement_identity(
         door = await session.get(Door, build_id)
         assert door is not None
         door.width = 9
-    inspection = await service.inspect(stored, context=ctx)
+    inspection = await service(actor=AnonymousActor()).inspect(stored)
     async with factory() as uow:
         assert await uow.record_diagnostics.stored_record(record_id, "up_to_date") is None
     assert inspection.published_holder_ids == inspection.computed_holder_ids

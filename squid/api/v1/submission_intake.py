@@ -19,6 +19,7 @@ from litestar.params import FromPath, FromQuery, QueryParameter, SkipValidation
 
 from squid.api.attachment_edits import AttachmentEdit, attachment_edit_request
 from squid.api.contract import DEVICE, MINECRAFT, WEB, WEB_WRITE, contract, transport_only
+from squid.api.dependencies import Application
 from squid.api.idempotency import edit_operation_id, reserve_edit_request
 from squid.api.request_body import streams_own_body
 from squid.api.v1.submissions import SubmissionContext, authenticated_submission_context, get_submission_edits
@@ -34,8 +35,8 @@ class SuppliedFileDTO(DataclassDTO[SuppliedAttachment]):
     config = DTOConfig(include={"id", "filename", "kind", "status"})
 
 
-def intake_service(request: Request) -> SubmissionAttachmentIntake:
-    return request.app.state.runtime.services.submission_intake
+def intake_service(application: Application) -> SubmissionAttachmentIntake:
+    return application.submission_intake
 
 
 Intake = NamedDependency[SkipValidation[SubmissionAttachmentIntake]]
@@ -56,7 +57,7 @@ _WRITE = contract(cli=transport_only())
 )
 async def list_files(draft_id: FromPath[UUID], context: SubmissionContext, intake: Intake) -> list[SuppliedAttachment]:
     """List unresolved, registered, and explicitly discarded supplied files."""
-    return list(await intake.list(draft_id, context=context))
+    return list(await intake.list(draft_id))
 
 
 @put(
@@ -95,16 +96,16 @@ async def upload_file(
         message = "A replacement requires a new source identifier."
         raise ValidationError(message)
     content_type = request.headers.get("content-type")
-    await intake.reserve(draft_id, source_id, filename, content_type, context=context)
+    await intake.reserve(draft_id, source_id, filename, content_type)
     try:
         with tempfile.TemporaryDirectory(prefix="squid-api-intake-") as directory:
             path = Path(directory) / "source"
             await _receive(request, path, max_bytes=intake.max_file_bytes(filename, content_type))
-            await intake.register_file(draft_id, source_id, path, content_type, context=context)
+            await intake.register_file(draft_id, source_id, path, content_type)
         if replaces is not None:
-            await intake.discard(draft_id, replaces, context=context)
+            await intake.discard(draft_id, replaces)
     except Exception:
-        await intake.fail(draft_id, source_id, context=context)
+        await intake.fail(draft_id, source_id)
         raise
     return await list_files.fn(draft_id, context, intake)
 

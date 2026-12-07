@@ -1,5 +1,7 @@
 """Build receipts preserve audit history and fence every aggregate change."""
 
+import math
+from collections.abc import Callable
 from decimal import Decimal
 from functools import partial
 from unittest.mock import AsyncMock
@@ -14,7 +16,7 @@ from whenever import Instant
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.config import EMBEDDING_DIMENSION
 from squid.core.accounts.models import Account, AccountIdentity
-from squid.core.actors import ActingContext, AnonymousActor, UserActor
+from squid.core.actors import ActingContext, Actor, AnonymousActor, UserActor, WorkerActor
 from squid.core.auth.application.viewer import ViewerQueries
 from squid.core.auth.infrastructure.viewer import PostgresViewerRepository
 from squid.core.builds.application import BuildService
@@ -27,7 +29,7 @@ from squid.core.builds.application.edits import (
     BuildStatusEdit,
     build_target,
 )
-from squid.core.builds.application.locks import BuildLockService
+from squid.core.builds.application.locks import BuildLockService, BuildLockTracker
 from squid.core.builds.application.restrictions import RestrictionService
 from squid.core.builds.application.tag_service import BuildTagService
 from squid.core.builds.domain import BuildStatus, UnresolvedTags
@@ -36,6 +38,7 @@ from squid.core.builds.errors import BuildNotFoundError
 from squid.core.builds.form import CheckedInFormManifestRegistry
 from squid.core.builds.history_models import BuildHistoryEntry
 from squid.core.builds.models import Build, Door, Entrance, Extender, OtherBuild
+from squid.core.cache import TtlCache
 from squid.core.edits.application import EditExecutor
 from squid.core.edits.domain import EditCommand, EditResult, EditValues, LatestRevision, Revision, RevisionConflictError
 from squid.core.errors import AuthorizationError, NotFoundError
@@ -60,23 +63,34 @@ from squid.core.voting.application.services import VoteService
 from squid.core.voting.domain import BuildEditVoteTarget, VoteChoice, VoteKind, Voter, VoteSessionResult
 from squid.worker.events import ApplyBuildVoteOutcomeHandler
 from tests.support.build_edits import build_edit_session
+from tests.support.database import TEST_WORKER, acting_as
 from tests.support.submission_form import Forms
 from tests.support.submission_targets import seed_account_and_version
 
 
 async def setup(
     sessions: async_sessionmaker[AsyncSession],
-) -> tuple[BuildService, EditExecutor[SqlAlchemyUnitOfWork], UserActor, Build]:
+) -> tuple[Callable[..., BuildService], Callable[..., EditExecutor[SqlAlchemyUnitOfWork]], UserActor, Build]:
+    """Seed a pending build and return openers for the build service and edit executor."""
     account_id = await seed_account_and_version(sessions)
-    factory = partial(SqlAlchemyUnitOfWork, sessions)
-    service = BuildService(
-        BuildLockService(uow_factory=factory),
-        RestrictionService(uow_factory=factory),
-        VersionService(uow_factory=factory),
-        BuildTagService(uow_factory=factory),
-        uow_factory=factory,
-        permissions=PermissionService(uow_factory=factory),
-    )
+    factory = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
+
+    def service(*, actor: Actor) -> BuildService:
+        return BuildService(
+            BuildLockService(uow_factory=factory, tracker=BuildLockTracker()),
+            RestrictionService(uow_factory=factory, definitions=TtlCache(ttl_seconds=math.inf)),
+            VersionService(uow_factory=factory, actor=actor),
+            BuildTagService(uow_factory=factory, restrictions=TtlCache(ttl_seconds=math.inf)),
+            uow_factory=factory,
+            permissions=PermissionService(uow_factory=factory),
+            actor=actor,
+        )
+
+    def executor(*, context: ActingContext) -> EditExecutor[SqlAlchemyUnitOfWork]:
+        return EditExecutor(
+            acting_as(factory, context), {BUILD_EDIT: BuildFieldsEdit(service(actor=context.effective))}
+        )
+
     build = OtherBuild(
         submitter_account_id=account_id,
         submission_status=BuildStatus.PENDING,
@@ -88,7 +102,7 @@ async def setup(
         await uow.commit()
     return (
         service,
-        EditExecutor(factory, {BUILD_EDIT: BuildFieldsEdit(service)}),
+        executor,
         UserActor(account_id=account_id),
         build,
     )
@@ -98,10 +112,13 @@ async def test_moderator_changes_category_in_place_and_archives_old_timings(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     sessions = migrated_session_factory
-    factory = partial(SqlAlchemyUnitOfWork, sessions)
+    factory = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
     account_id = await seed_account_and_version(sessions)
     actor = UserActor(account_id=account_id)
-    edits = EditExecutor(factory, {BUILD_CATEGORY_EDIT: BuildCategoryEdit(PermissionService(uow_factory=factory))})
+    edits = EditExecutor(
+        acting_as(factory, ActingContext.direct(actor)),
+        {BUILD_CATEGORY_EDIT: BuildCategoryEdit(PermissionService(uow_factory=factory))},
+    )
     door = Door(
         submitter_account_id=account_id,
         submission_status=BuildStatus.APPROVED,
@@ -121,19 +138,17 @@ async def test_moderator_changes_category_in_place_and_archives_old_timings(
     request = EditValues.of({"category": "Extender", "extender": {"extension_length": 5}})
     command = EditCommand(BUILD_CATEGORY_EDIT, (Revision(target, door.revision),), request)
     with pytest.raises(AuthorizationError):
-        await edits.execute(command, context=ActingContext.direct(actor))
+        await edits.execute(command)
 
     async with sessions.begin() as session:
         session.add(PermissionGrant(pattern=BUILD_SUBMISSION_RECLASSIFY.name, effect=1, subject_account_id=account_id))
 
-    result = await edits.execute(command, context=ActingContext.direct(actor))
+    result = await edits.execute(command)
     assert result.outcome.final
-    assert (await edits.execute(command, context=ActingContext.direct(actor))).replayed
+    assert (await edits.execute(command)).replayed
     assert result.outcome.revisions == (Revision(target, door.revision + 1),)
     with pytest.raises(RevisionConflictError):
-        await edits.execute(
-            EditCommand(BUILD_CATEGORY_EDIT, command.expected, request), context=ActingContext.direct(actor)
-        )
+        await edits.execute(EditCommand(BUILD_CATEGORY_EDIT, command.expected, request))
     async with factory() as uow:
         extender = await uow.builds.get_by_id(door.id)
         assert isinstance(extender, Extender)
@@ -159,7 +174,7 @@ async def test_reclassifying_an_entrance_preserves_shared_measurements(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     sessions = migrated_session_factory
-    factory = partial(SqlAlchemyUnitOfWork, sessions)
+    factory = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
     account_id = await seed_account_and_version(sessions)
     entrance = Entrance(
         submitter_account_id=account_id,
@@ -173,15 +188,15 @@ async def test_reclassifying_an_entrance_preserves_shared_measurements(
         await uow.commit()
     async with sessions.begin() as session:
         session.add(PermissionGrant(pattern=BUILD_SUBMISSION_RECLASSIFY.name, effect=1, subject_account_id=account_id))
-    edits = EditExecutor(factory, {BUILD_CATEGORY_EDIT: BuildCategoryEdit(PermissionService(uow_factory=factory))})
+    edits = EditExecutor(
+        acting_as(factory, ActingContext.direct(UserActor(account_id=account_id))),
+        {BUILD_CATEGORY_EDIT: BuildCategoryEdit(PermissionService(uow_factory=factory))},
+    )
     target = build_target(entrance.id)
     revision = Revision(target, entrance.revision)
     for category, expected_type in (("Door", Door), ("Entrance", Entrance)):
         request = EditValues.of({"category": category})
-        result = await edits.execute(
-            EditCommand(BUILD_CATEGORY_EDIT, (revision,), request),
-            context=ActingContext.direct(UserActor(account_id=account_id)),
-        )
+        result = await edits.execute(EditCommand(BUILD_CATEGORY_EDIT, (revision,), request))
         (revision,) = result.outcome.revisions
         async with factory() as uow:
             build = await uow.builds.get_by_id(entrance.id)
@@ -195,7 +210,7 @@ async def test_reclassifying_an_entrance_preserves_shared_measurements(
 async def test_credited_creator_proposes_published_changes_and_vote_applies_the_exact_patch(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     service, executor, owner, build = await setup(migrated_session_factory)
     async with migrated_session_factory.begin() as session:
         creator = Account()
@@ -210,17 +225,16 @@ async def test_credited_creator_proposes_published_changes_and_vote_applies_the_
         credited.credits = [Credit(name="Creator", kind=CreditKind.DISCORD, subject="123")]
         await uow.builds.save(credited)
         await uow.commit()
-    await service.approve(build.id, source="test", context=ActingContext.worker("events.core.vote_session.closed"))
+    await service(actor=WorkerActor(worker_name="events.core.vote_session.closed")).approve(build.id, source="test")
     actor = UserActor(account_id=creator.id)
-    current = await service.get(build.id, context=ActingContext.direct(AnonymousActor()))
+    current = await service(actor=AnonymousActor()).get(build.id)
     assert current is not None
     assert current.is_maintainer(actor.account_id)
     target = build_target(build.id)
 
     with pytest.raises(AuthorizationError):
-        await executor.execute(
-            EditCommand(BUILD_EDIT, (LatestRevision(target),), EditValues.of({"credits": []})),
-            context=ActingContext.direct(owner),
+        await executor(context=ActingContext.direct(owner)).execute(
+            EditCommand(BUILD_EDIT, (LatestRevision(target),), EditValues.of({"credits": []}))
         )
 
     command = EditCommand(
@@ -228,11 +242,11 @@ async def test_credited_creator_proposes_published_changes_and_vote_applies_the_
         (Revision(target, current.revision),),
         EditValues.of({"dimensions": [1, 2, 3], "description": "reviewed"}),
     )
-    result = await executor.execute(command, context=ActingContext.direct(actor))
+    result = await executor(context=ActingContext.direct(actor)).execute(command)
     vote_id = result.outcome.review_vote_id
     assert vote_id is not None
     assert not result.outcome.changed
-    assert (await executor.execute(command, context=ActingContext.direct(actor))).outcome.review_vote_id == vote_id
+    assert (await executor(context=ActingContext.direct(actor)).execute(command)).outcome.review_vote_id == vote_id
     async with migrated_session_factory() as session:
         submission = (
             await session.scalars(select(BuildSubmission).where(BuildSubmission.edit_vote_id == vote_id))
@@ -240,13 +254,11 @@ async def test_credited_creator_proposes_published_changes_and_vote_applies_the_
         assert submission.submitter_account_id == creator.id
         assert submission.base_revision == current.revision
         assert submission.content["patch"] == command.values.unpack()
-    published = await service.get(build.id, context=ActingContext.direct(AnonymousActor()))
+    published = await service(actor=AnonymousActor()).get(build.id)
     assert published is not None
     assert published.description == "original"
     assert published.revision == current.revision
-    snapshot = await VoteService(uow_factory=factory).get_session(
-        vote_id, context=ActingContext.direct(AnonymousActor())
-    )
+    snapshot = await VoteService(uow_factory=factory, actor=AnonymousActor()).get_session(vote_id)
     assert snapshot is not None
     assert snapshot.kind is VoteKind.BUILD_EDIT
     assert isinstance(snapshot.target, BuildEditVoteTarget)
@@ -256,10 +268,13 @@ async def test_credited_creator_proposes_published_changes_and_vote_applies_the_
         mutation = await uow.votes.cast_vote(vote_id, Voter.account(owner.account_id), option, 3)
         assert mutation is not None
         await uow.commit()
-    closed = await VoteService(uow_factory=factory).get_session(vote_id, context=ActingContext.direct(AnonymousActor()))
+    closed = await VoteService(uow_factory=factory, actor=AnonymousActor()).get_session(vote_id)
     assert closed is not None
     assert closed.result is VoteSessionResult.APPROVED
-    handler = ApplyBuildVoteOutcomeHandler(VoteService(uow_factory=factory), service)
+    worker = ActingContext.worker("events.core.vote_session.closed")
+    handler = ApplyBuildVoteOutcomeHandler(
+        VoteService(uow_factory=factory, actor=worker.effective), service(actor=worker.effective)
+    )
     event = DomainEvent(
         id=1,
         event_type="vote_session.closed",
@@ -267,10 +282,9 @@ async def test_credited_creator_proposes_published_changes_and_vote_applies_the_
         aggregate_id=vote_id,
         occurred_at=Instant.now(),
     )
-    with ActingContext.worker("events.core.vote_session.closed").scope():
-        await handler.handle(event)
-        await handler.handle(event)
-    updated = await service.get(build.id, context=ActingContext.direct(AnonymousActor()))
+    await handler.handle(event)
+    await handler.handle(event)
+    updated = await service(actor=AnonymousActor()).get(build.id)
     assert updated is not None
     assert updated.dimensions == (1, 2, 3)
     assert updated.description == "reviewed"
@@ -307,7 +321,7 @@ async def test_build_receipts_restore_children_and_unresolved_tags_in_one_audit_
     service, executor, actor, build = await setup(sessions)
     assert build.id is not None
     before = BuildState.of(build).values()
-    result = await executor.execute(
+    result = await executor(context=ActingContext.direct(actor)).execute(
         EditCommand(
             BUILD_EDIT,
             (LatestRevision(build_target(build.id)) if latest else Revision(build_target(build.id), build.revision),),
@@ -318,20 +332,19 @@ async def test_build_receipts_restore_children_and_unresolved_tags_in_one_audit_
                     "component_restrictions": ["Previously unknown restriction"],
                 }
             ),
-        ),
-        context=ActingContext.direct(actor),
+        )
     )
     assert result.receipt is not None
-    current = await service.get(build.id, context=ActingContext.direct(actor))
+    current = await service(actor=actor).get(build.id)
     assert current is not None
     assert current.revision == result.outcome.revisions[0].value
     assert UnresolvedTags.read(current.extra_info).restriction_names() == ("Previously unknown restriction",)
-    undone = await executor.execute(result.receipt.undo(result.outcome.revisions), context=ActingContext.direct(actor))
+    undone = await executor(context=ActingContext.direct(actor)).execute(result.receipt.undo(result.outcome.revisions))
     assert undone.receipt is not None
-    restored = await service.get(build.id, context=ActingContext.direct(actor))
+    restored = await service(actor=actor).get(build.id)
     assert restored is not None
     assert BuildState.of(restored).values() == before
-    redone = await executor.execute(result.receipt.redo(undone.outcome.revisions), context=ActingContext.direct(actor))
+    redone = await executor(context=ActingContext.direct(actor)).execute(result.receipt.redo(undone.outcome.revisions))
     assert redone.receipt is not None
     assert redone.receipt.after == result.receipt.after
     assert redone.outcome.revisions[0].value > undone.outcome.revisions[0].value > result.outcome.revisions[0].value
@@ -340,7 +353,7 @@ async def test_build_receipts_restore_children_and_unresolved_tags_in_one_audit_
         assert len(entries) == 4
         assert entries[1].correlation_kind == "edit_operation"
         assert entries[1].correlation_id == str(result.outcome.operation_id)
-    replay = await executor.execute(result.receipt.command, context=ActingContext.direct(actor))
+    replay = await executor(context=ActingContext.direct(actor)).execute(result.receipt.command)
     assert replay.replayed
     assert replay.outcome == result.outcome
 
@@ -365,11 +378,10 @@ async def test_unofficial_component_restriction_round_trips_through_build_edits(
     assert build.id is not None
     target = LatestRevision(build_target(build.id))
     for names in (["Cracked"], []):
-        await executor.execute(
-            EditCommand(BUILD_EDIT, (target,), EditValues.of({"component_restrictions": names})),
-            context=ActingContext.direct(actor),
+        await executor(context=ActingContext.direct(actor)).execute(
+            EditCommand(BUILD_EDIT, (target,), EditValues.of({"component_restrictions": names}))
         )
-        current = await service.get(build.id, context=ActingContext.direct(actor))
+        current = await service(actor=actor).get(build.id)
         assert current is not None
         assert current.component_restrictions == names
         assert not UnresolvedTags.read(current.extra_info).restrictions
@@ -390,8 +402,8 @@ async def test_competing_build_edits_and_unrelated_child_write_fence_undo(
     async def edit(changes: dict) -> None:
         try:
             results.append(
-                await executor.execute(
-                    EditCommand(BUILD_EDIT, expected, EditValues.of(changes)), context=ActingContext.direct(actor)
+                await executor(context=ActingContext.direct(actor)).execute(
+                    EditCommand(BUILD_EDIT, expected, EditValues.of(changes))
                 )
             )
         except RevisionConflictError as error:
@@ -411,19 +423,18 @@ async def test_competing_build_edits_and_unrelated_child_write_fence_undo(
             {"id": build.id},
         )
     with pytest.raises(RevisionConflictError):
-        await executor.execute(saved.receipt.undo(saved.outcome.revisions), context=ActingContext.direct(actor))
-    current = await service.get(build.id, context=ActingContext.direct(actor))
+        await executor(context=ActingContext.direct(actor)).execute(saved.receipt.undo(saved.outcome.revisions))
+    current = await service(actor=actor).get(build.id)
     assert current is not None
     async with sessions.begin() as session:
         other = Account()
         session.add(other)
         await session.flush()
         outsider = UserActor(account_id=other.id)
-    assert await service.get(build.id, context=ActingContext.direct(outsider)) is None
+    assert await service(actor=outsider).get(build.id) is None
     with pytest.raises(BuildNotFoundError):
-        await executor.execute(
-            saved.receipt.undo((Revision(build_target(build.id), current.revision),)),
-            context=ActingContext.direct(outsider),
+        await executor(context=ActingContext.direct(outsider)).execute(
+            saved.receipt.undo((Revision(build_target(build.id), current.revision),))
         )
 
 
@@ -436,27 +447,28 @@ async def test_preparation_does_not_lock_the_build_and_rechecks_after_another_co
 
     sessions = migrated_session_factory
     service, executor, actor, build = await setup(sessions)
-    prepare = service.prepare_edit
+    prepare = BuildService.prepare_edit
 
-    async def pause(build: Build, state: BuildState, *, suggestion: bool = False, context: ActingContext) -> Build:
-        result = await prepare(build, state, suggestion=suggestion, context=context)
+    async def pause(
+        self: BuildService, build: Build, state: BuildState, *, actor: Actor, suggestion: bool = False
+    ) -> Build:
+        result = await prepare(self, build, state, actor=actor, suggestion=suggestion)
         entered.set()
         await resume.wait()
         return result
 
-    monkeypatch.setattr(service, "prepare_edit", pause)
+    monkeypatch.setattr(BuildService, "prepare_edit", pause)
     assert build.id is not None
     conflicted: list[RevisionConflictError] = []
 
     async def edit() -> None:
         try:
-            await executor.execute(
+            await executor(context=ActingContext.direct(actor)).execute(
                 EditCommand(
                     BUILD_EDIT,
                     (Revision(build_target(build.id or 0), build.revision),),
                     EditValues.of({"description": "stale"}),
-                ),
-                context=ActingContext.direct(actor),
+                )
             )
         except RevisionConflictError as error:
             conflicted.append(error)
@@ -466,7 +478,7 @@ async def test_preparation_does_not_lock_the_build_and_rechecks_after_another_co
             group.start_soon(edit)
             await entered.wait()
             async with (
-                SqlAlchemyUnitOfWork(sessions) as uow,
+                SqlAlchemyUnitOfWork(sessions, TEST_WORKER) as uow,
                 uow.builds.editing(actor=actor.account_id or 0, source="test"),
             ):
                 current = await uow.builds.get_for_update(build.id)
@@ -476,7 +488,7 @@ async def test_preparation_does_not_lock_the_build_and_rechecks_after_another_co
                 await uow.commit()
             resume.set()
     assert len(conflicted) == 1
-    current = await service.get(build.id, context=ActingContext.direct(actor))
+    current = await service(actor=actor).get(build.id)
     assert current is not None
     assert current.description == "newer"
 
@@ -486,25 +498,32 @@ async def test_submission_decision_returns_the_reviewed_facts_and_feedback(
 ) -> None:
     sessions = migrated_session_factory
     _, _, owner, build = await setup(sessions)
-    factory = partial(SqlAlchemyUnitOfWork, sessions)
+    factory = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
     permissions = PermissionService(uow_factory=factory)
-    views = ViewerQueries(factory, permissions)
-    reviews = SubmissionReviews(
-        views, EditExecutor(factory, {BUILD_STATUS_EDIT: BuildStatusEdit(permissions)}), factory, permissions
-    )
+    views = ViewerQueries(factory, permissions, actor=owner)
+
+    def reviews(*, context: ActingContext) -> SubmissionReviews:
+        return SubmissionReviews(
+            ViewerQueries(factory, permissions, actor=context.effective),
+            EditExecutor(acting_as(factory, context), {BUILD_STATUS_EDIT: BuildStatusEdit(permissions)}),
+            factory,
+            permissions,
+            actor=context.effective,
+        )
+
     async with sessions() as session:
         identifier = await session.scalar(select(BuildSubmission.id).where(BuildSubmission.build_id == build.id))
     assert identifier is not None
     moderator = ActingContext.direct(UserActor(account_id=owner.account_id, is_bot_owner=True))
-    result = await reviews.decide(
-        identifier, build.revision, "reject", "Show the reset cycle.", uuid4(), context=moderator
+    result = await reviews(context=moderator).decide(
+        identifier, build.revision, "reject", "Show the reset cycle.", uuid4()
     )
     assert result.submission.status == "rejected"
     assert result.review_revision == build.revision
     assert result.reviewed_facts["description"] == "original"
-    assert (await views.submission(identifier, context=ActingContext.direct(owner))).feedback == "Show the reset cycle."
+    assert (await views.submission(identifier)).feedback == "Show the reset cycle."
     with pytest.raises(RevisionConflictError):
-        await reviews.decide(identifier, build.revision, "approve", None, uuid4(), context=moderator)
+        await reviews(context=moderator).decide(identifier, build.revision, "approve", None, uuid4())
 
 
 async def test_submitter_withdraws_a_pending_build_without_a_rejection_notice(
@@ -513,9 +532,14 @@ async def test_submitter_withdraws_a_pending_build_without_a_rejection_notice(
     sessions = migrated_session_factory
     service, _, owner, build = await setup(sessions)
     assert build.id is not None
-    factory = partial(SqlAlchemyUnitOfWork, sessions)
+    factory = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
     permissions = PermissionService(uow_factory=factory)
-    reviews = SubmissionReviews(ViewerQueries(factory, permissions), AsyncMock(), factory, permissions)
+
+    def reviews(*, actor: Actor) -> SubmissionReviews:
+        return SubmissionReviews(
+            ViewerQueries(factory, permissions, actor=actor), AsyncMock(), factory, permissions, actor=actor
+        )
+
     async with factory() as uow:
         vote_id = await uow.votes.create_build_session(
             author_account_id=owner.account_id or 0,
@@ -532,11 +556,11 @@ async def test_submitter_withdraws_a_pending_build_without_a_rejection_notice(
     assert identifier is not None
 
     with pytest.raises(NotFoundError):
-        await reviews.withdraw(identifier, context=ActingContext.direct(UserActor(account_id=stranger.id)))
-    result = await reviews.withdraw(identifier, context=ActingContext.direct(owner))
+        await reviews(actor=UserActor(account_id=stranger.id)).withdraw(identifier)
+    result = await reviews(actor=owner).withdraw(identifier)
 
     assert result.submission.status == "cancelled"
-    current = await service.get(build.id, context=ActingContext.direct(owner))
+    current = await service(actor=owner).get(build.id)
     assert current is not None
     assert current.submission_status is BuildStatus.REJECTED
     async with factory() as uow:
@@ -544,7 +568,7 @@ async def test_submitter_withdraws_a_pending_build_without_a_rejection_notice(
     assert vote is not None
     assert vote.result is VoteSessionResult.CANCELLED
     with pytest.raises(SubmissionNotPendingError):
-        await reviews.withdraw(identifier, context=ActingContext.direct(owner))
+        await reviews(actor=owner).withdraw(identifier)
 
 
 async def test_submitter_withdraws_a_pending_edit_by_cancelling_its_vote(
@@ -553,9 +577,15 @@ async def test_submitter_withdraws_a_pending_edit_by_cancelling_its_vote(
     sessions = migrated_session_factory
     _, _, owner, build = await setup(sessions)
     assert build.id is not None
-    factory = partial(SqlAlchemyUnitOfWork, sessions)
+    factory = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
     permissions = PermissionService(uow_factory=factory)
-    reviews = SubmissionReviews(ViewerQueries(factory, permissions), AsyncMock(), factory, permissions)
+    reviews = SubmissionReviews(
+        ViewerQueries(factory, permissions, actor=owner),
+        AsyncMock(),
+        factory,
+        permissions,
+        actor=owner,
+    )
     identifier = uuid4()
     async with factory() as uow:
         vote_id = await uow.votes.create_build_edit_session(
@@ -567,7 +597,7 @@ async def test_submitter_withdraws_a_pending_edit_by_cancelling_its_vote(
         )
         await uow.commit()
 
-    result = await reviews.withdraw(identifier, context=ActingContext.direct(owner))
+    result = await reviews.withdraw(identifier)
 
     assert (result.submission.kind, result.submission.status) == ("edit", "cancelled")
     async with factory() as uow:
@@ -584,30 +614,30 @@ async def test_review_undo_redo_preserves_history_and_rejects_stale_decisions(
     assert build.id is not None
     permissions = AsyncMock(spec=PermissionService)
     permissions.require.return_value = None
-    executor = EditExecutor(partial(SqlAlchemyUnitOfWork, sessions), {BUILD_STATUS_EDIT: BuildStatusEdit(permissions)})
+    executor = EditExecutor(
+        acting_as(partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER), ActingContext.direct(actor)),
+        {BUILD_STATUS_EDIT: BuildStatusEdit(permissions)},
+    )
     command = EditCommand(
         BUILD_STATUS_EDIT,
         (Revision(build_target(build.id), build.revision),),
         EditValues.of({"submission_status": BuildStatus.APPROVED}),
     )
-    result = await executor.execute(command, context=ActingContext.direct(actor))
+    result = await executor.execute(command)
     assert result.receipt is not None
-    current = await service.get(build.id, context=ActingContext.direct(actor))
+    current = await service(actor=actor).get(build.id)
     assert current is not None
     assert current.submission_status is BuildStatus.APPROVED
     with pytest.raises(RevisionConflictError):
         await executor.execute(
-            EditCommand(
-                BUILD_STATUS_EDIT, command.expected, EditValues.of({"submission_status": BuildStatus.REJECTED})
-            ),
-            context=ActingContext.direct(actor),
+            EditCommand(BUILD_STATUS_EDIT, command.expected, EditValues.of({"submission_status": BuildStatus.REJECTED}))
         )
-    undone = await executor.execute(result.receipt.undo(result.outcome.revisions), context=ActingContext.direct(actor))
-    current = await service.get(build.id, context=ActingContext.direct(actor))
+    undone = await executor.execute(result.receipt.undo(result.outcome.revisions))
+    current = await service(actor=actor).get(build.id)
     assert current is not None
     assert current.submission_status is BuildStatus.PENDING
-    await executor.execute(result.receipt.redo(undone.outcome.revisions), context=ActingContext.direct(actor))
-    current = await service.get(build.id, context=ActingContext.direct(actor))
+    await executor.execute(result.receipt.redo(undone.outcome.revisions))
+    current = await service(actor=actor).get(build.id)
     assert current is not None
     assert current.submission_status is BuildStatus.APPROVED
     async with sessions() as session:
@@ -628,24 +658,23 @@ async def test_typed_credit_edit_undo_and_redo_preserve_identity_and_role(
         Credit(name="Alex", kind=CreditKind.DISCORD, subject="123", username="alex_d"),
         Credit(name="Alex", role=CreditRole.LAYOUT),
     ]
-    result = await executor.execute(
+    result = await executor(context=ActingContext.direct(actor)).execute(
         EditCommand(
             BUILD_EDIT,
             (Revision(build_target(build.id), build.revision),),
             EditValues.of({"credits": [credit.to_json() for credit in credits]}),
-        ),
-        context=ActingContext.direct(actor),
+        )
     )
     assert result.receipt is not None
-    edited = await service.get(build.id, context=ActingContext.direct(actor))
+    edited = await service(actor=actor).get(build.id)
     assert edited is not None
     assert edited.credits == credits
-    undone = await executor.execute(result.receipt.undo(result.outcome.revisions), context=ActingContext.direct(actor))
-    restored = await service.get(build.id, context=ActingContext.direct(actor))
+    undone = await executor(context=ActingContext.direct(actor)).execute(result.receipt.undo(result.outcome.revisions))
+    restored = await service(actor=actor).get(build.id)
     assert restored is not None
     assert restored.credits == []
-    await executor.execute(result.receipt.redo(undone.outcome.revisions), context=ActingContext.direct(actor))
-    redone = await service.get(build.id, context=ActingContext.direct(actor))
+    await executor(context=ActingContext.direct(actor)).execute(result.receipt.redo(undone.outcome.revisions))
+    redone = await service(actor=actor).get(build.id)
     assert redone is not None
     assert redone.credits == credits
 
@@ -657,7 +686,7 @@ async def test_submitter_can_edit_showcase_tags_and_description_after_confirmati
     service, executor, actor, build = await setup(sessions)
     assert build.id is not None
     assert actor.account_id is not None
-    async with partial(SqlAlchemyUnitOfWork, sessions)() as uow:
+    async with partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)() as uow:
         tag = await uow.tags.create_showcase(
             stable_key="compact",
             display_name="Compact",
@@ -677,54 +706,51 @@ async def test_submitter_can_edit_showcase_tags_and_description_after_confirmati
         )
         await uow.tags.set_status(speed.id, TagModerationStatus.APPROVED)
         await uow.commit()
-    build = await service.approve(
-        build.id, source="test", context=ActingContext.worker("events.core.vote_session.closed")
+    build = await service(actor=WorkerActor(worker_name="events.core.vote_session.closed")).approve(
+        build.id, source="test"
     )
 
-    tagged = await executor.execute(
+    tagged = await executor(context=ActingContext.direct(actor)).execute(
         EditCommand(
             BUILD_EDIT,
             (Revision(build_target(build.id), build.revision),),
             EditValues.of({"showcase_tags": [{"key": "compact"}, {"key": "speed", "value": "1.5"}]}),
-        ),
-        context=ActingContext.direct(actor),
+        )
     )
     assert tagged.receipt is not None
     # Changing only a value is still a showcase-only edit.
-    revalued = await executor.execute(
+    revalued = await executor(context=ActingContext.direct(actor)).execute(
         EditCommand(
             BUILD_EDIT,
             tagged.outcome.revisions,
             EditValues.of({"showcase_tags": [{"key": "compact"}, {"key": "speed", "value": "2"}]}),
-        ),
-        context=ActingContext.direct(actor),
+        )
     )
     assert revalued.receipt is not None
-    current = await service.get(build.id, context=ActingContext.direct(AnonymousActor()))
+    current = await service(actor=AnonymousActor()).get(build.id)
     assert current is not None
     assert {tag.definition.stable_key: tag.value for tag in current.tags} == {"compact": None, "speed": Decimal(2)}
-    reverted = await executor.execute(
-        revalued.receipt.undo(revalued.outcome.revisions), context=ActingContext.direct(actor)
+    reverted = await executor(context=ActingContext.direct(actor)).execute(
+        revalued.receipt.undo(revalued.outcome.revisions)
     )
-    current = await service.get(build.id, context=ActingContext.direct(AnonymousActor()))
+    current = await service(actor=AnonymousActor()).get(build.id)
     assert current is not None
     assert {tag.definition.stable_key: tag.value for tag in current.tags} == {"compact": None, "speed": Decimal("1.5")}
     assert reverted.receipt is not None
     # Undo replays every field, which still changes only the tags.
-    undone = await executor.execute(
-        tagged.receipt.undo(reverted.outcome.revisions), context=ActingContext.direct(actor)
+    undone = await executor(context=ActingContext.direct(actor)).execute(
+        tagged.receipt.undo(reverted.outcome.revisions)
     )
-    current = await service.get(build.id, context=ActingContext.direct(AnonymousActor()))
+    current = await service(actor=AnonymousActor()).get(build.id)
     assert current is not None
     assert current.tags == []
 
-    edited = await executor.execute(
+    edited = await executor(context=ActingContext.direct(actor)).execute(
         EditCommand(
             BUILD_EDIT,
             (Revision(build_target(build.id), undone.outcome.revisions[0].value),),
             EditValues.of({"showcase_tags": [{"key": "compact"}], "description": "edited"}),
-        ),
-        context=ActingContext.direct(actor),
+        )
     )
     assert edited.outcome.review_vote_id is None
     assert edited.outcome.changed
@@ -735,7 +761,7 @@ async def test_build_events_and_vector_share_the_content_transaction(
 ) -> None:
     sessions = migrated_session_factory
     _, _, actor, build = await setup(sessions)
-    factory = partial(SqlAlchemyUnitOfWork, sessions)
+    factory = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
     vector = [1.0] * EMBEDDING_DIMENSION
     async with factory() as uow:
         assert await uow.build_vectors.fill_missing(build.id, build.revision, vector)
@@ -776,7 +802,7 @@ async def test_build_events_and_vector_share_the_content_transaction(
 async def test_finalize_edit_draft_once_or_retain_it_on_revision_conflict(
     migrated_session_factory: async_sessionmaker[AsyncSession], contributor: bool
 ) -> None:
-    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     builds, _, owner, build = await setup(migrated_session_factory)
     async with factory() as uow, uow.builds.editing(actor="review", source="test"):
         published = await uow.builds.get_for_update(build.id)
@@ -796,13 +822,22 @@ async def test_finalize_edit_draft_once_or_retain_it_on_revision_conflict(
         )
     registry = CheckedInFormManifestRegistry()
     permissions = PermissionService(uow_factory=factory)
-    drafts = SubmissionDraftService(registry, permissions=permissions, uow_factory=factory)
-    editor = BuildDraftEditor(drafts, builds, Forms(), permissions, factory)
+    drafts = partial(SubmissionDraftService, registry, permissions=permissions, uow_factory=factory)
+
+    def editor(*, actor: Actor) -> BuildDraftEditor:
+        return BuildDraftEditor(
+            drafts(actor=actor),
+            builds(actor=actor),
+            Forms(),
+            permissions,
+            factory,
+            actor=actor,
+        )
+
     manifest = await registry.edit(locale="en")
     caps = frozenset(f.required_capability for f in manifest.fields_for("other") if f.required_capability)
-    context = ActingContext.direct(actor)
-    draft = await editor.create(build.id, "other", caps, "en", context=context)
-    stale = await editor.create(build.id, "other", caps, "en", context=context)
+    draft = await editor(actor=actor).create(build.id, "other", caps, "en")
+    stale = await editor(actor=actor).create(build.id, "other", caps, "en")
     change = DraftChange(
         0,
         "web:browser",
@@ -812,26 +847,23 @@ async def test_finalize_edit_draft_once_or_retain_it_on_revision_conflict(
             FieldOperation(uuid4(), "details_verified", FieldOperationKind.SET, value=True),
         ),
     )
-    await drafts.apply_change(draft.snapshot.id, change, context=context, locale="en")
-    result = await editor.finish(draft.snapshot.id, "en", context=context)
-    assert await editor.finish(draft.snapshot.id, "en", context=context) == result
-    saved = await builds.get(build.id, context=context)
+    await drafts(actor=actor).apply_change(draft.snapshot.id, change, locale="en")
+    result = await editor(actor=actor).finish(draft.snapshot.id, "en")
+    assert await editor(actor=actor).finish(draft.snapshot.id, "en") == result
+    saved = await builds(actor=actor).get(build.id)
     assert saved is not None
     if contributor:
         assert result.review_vote_id is not None
         assert saved.display_name is None
         assert saved.ai_generated
-        vote = await VoteService(uow_factory=factory).get_session(result.review_vote_id, context=context)
+        vote = await VoteService(uow_factory=factory, actor=actor).get_session(result.review_vote_id)
         assert vote is not None
         assert isinstance(vote.target, BuildEditVoteTarget)
         assert actor.account_id is not None
-        assert await builds.apply_reviewed_edit(
-            vote.target,
-            author_account_id=actor.account_id,
-            vote_id=vote.id,
-            context=ActingContext.worker("events.core.vote_session.closed"),
+        assert await builds(actor=WorkerActor(worker_name="events.core.vote_session.closed")).apply_reviewed_edit(
+            vote.target, author_account_id=actor.account_id, vote_id=vote.id
         )
-        revised = await builds.get(build.id, context=context)
+        revised = await builds(actor=actor).get(build.id)
         assert revised is not None
         assert revised.display_name == "New name"
         assert not revised.ai_generated
@@ -840,22 +872,22 @@ async def test_finalize_edit_draft_once_or_retain_it_on_revision_conflict(
         assert saved.display_name == "New name"
         assert not saved.ai_generated
         with pytest.raises(RevisionConflictError) as conflict:
-            await editor.finish(stale.snapshot.id, "en", context=context)
+            await editor(actor=actor).finish(stale.snapshot.id, "en")
         assert conflict.value.public_context["changes"] == [
             {"field": "details_verified", "before": False, "after": None},
             {"field": "display_name", "before": None, "after": "New name"},
         ]
-        assert (await drafts.get_accessible(stale.snapshot.id, context=context)).snapshot == stale.snapshot
+        assert (await drafts(actor=actor).get_accessible(stale.snapshot.id)).snapshot == stale.snapshot
         described = DraftChange(
             stale.snapshot.revision,
             "web:browser",
             DraftChangeKey("change-description"),
             (FieldOperation(uuid4(), "description", FieldOperationKind.SET, "Faster"),),
         )
-        changed = (await drafts.apply_change(stale.snapshot.id, described, context=context, locale="en")).draft
-        rebased = await editor.rebase(stale.snapshot.id, changed.snapshot.revision, context=context)
+        changed = (await drafts(actor=actor).apply_change(stale.snapshot.id, described, locale="en")).draft
+        rebased = await editor(actor=actor).rebase(stale.snapshot.id, changed.snapshot.revision)
         assert rebased.edit_source is not None
         assert rebased.edit_source.revision == saved.revision
         assert rebased.snapshot.answers["display_name"] == "New name"
         assert rebased.snapshot.answers["description"] == "Faster"
-        assert (await editor.finish(stale.snapshot.id, "en", context=context)).review_vote_id is None
+        assert (await editor(actor=actor).finish(stale.snapshot.id, "en")).review_vote_id is None

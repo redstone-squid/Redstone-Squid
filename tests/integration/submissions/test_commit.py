@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from whenever import Instant
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
-from squid.core.actors import ActingContext, Actor, AnonymousActor, UserActor
+from squid.core.actors import Actor, UserActor, WorkerActor
 from squid.core.builds.domain import BuildCategory
 from squid.core.builds.form import SubmissionOrigin
 from squid.core.builds.models import Build
@@ -35,11 +35,12 @@ from squid.core.submissions.models.finalization import SubmissionFinalizationRes
 from squid.core.submissions.models.reviews import BuildSubmission
 from tests.support.build_edits import build_edit_session
 from tests.support.build_edits import transact_build_edit as transact
+from tests.support.database import TEST_WORKER
 from tests.support.submission_targets import normalized_submission, seed_account_and_version, submission_build
 
 
 class PreparedBuilds:
-    async def prepare(self, submission: NormalizedSubmission, *, context: ActingContext) -> Build:
+    async def prepare(self, submission: NormalizedSubmission) -> Build:
         return submission_build(BuildCategory.OTHER, submission.owner_account_id, draft_id=submission.source_draft_id)
 
 
@@ -58,9 +59,11 @@ async def claimed_submission(
         expires_at=now.add(days=7, days_assumed_24h_ok=True),
     )
     await transact(
-        partial(SqlAlchemyUnitOfWork, sessions), lambda uow: uow.submission_drafts.create(draft), commit=True
+        partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER),
+        lambda uow: uow.submission_drafts.create(draft),
+        commit=True,
     )
-    jobs = partial(SqlAlchemyUnitOfWork, sessions)
+    jobs = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
     payload = normalized_submission(owner, draft_id, "Java 1.21.0")
     if with_media:
         upload_id = UUID(int=992)
@@ -98,17 +101,17 @@ async def test_executor_commits_build_receipt_and_event_once(
     with_media: bool,
 ) -> None:
     claim = await claimed_submission(migrated_session_factory, with_media=with_media)
-    executor = BuildSubmissionExecutor(
-        PreparedBuilds(), uow_factory=partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    executor = partial(
+        BuildSubmissionExecutor,
+        PreparedBuilds(),
+        uow_factory=partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER),
     )
     with pytest.raises(AuthorizationError):
-        await executor.execute(
-            claim, now=Instant.now(), context=ActingContext.direct(UserActor(account_id=claim.requested_by_account_id))
-        )
-    result = await executor.execute(claim, now=Instant.now(), context=ActingContext.worker("submission-finalization"))
+        await executor(actor=UserActor(account_id=claim.requested_by_account_id)).execute(claim, now=Instant.now())
+    result = await executor(actor=WorkerActor(worker_name="submission-finalization")).execute(claim, now=Instant.now())
     assert isinstance(result, FinalizedBuild)
     assert (
-        await executor.execute(claim, now=Instant.now(), context=ActingContext.worker("submission-finalization"))
+        await executor(actor=WorkerActor(worker_name="submission-finalization")).execute(claim, now=Instant.now())
         is None
     )
     async with migrated_session_factory() as session:
@@ -139,7 +142,9 @@ async def test_receipt_failure_rolls_back_build_and_events(
 ) -> None:
     claim = await claimed_submission(migrated_session_factory)
     executor = BuildSubmissionExecutor(
-        PreparedBuilds(), uow_factory=partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+        PreparedBuilds(),
+        uow_factory=partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER),
+        actor=WorkerActor(worker_name="submission-finalization"),
     )
 
     # Fail after build persistence to verify that the enclosing transaction rolls it back.
@@ -149,7 +154,7 @@ async def test_receipt_failure_rolls_back_build_and_events(
     with monkeypatch.context() as patch:
         patch.setattr(commit_module.PostgresFinalizationJobRepository, "_complete", fail_receipt)
         with pytest.raises(RuntimeError, match="receipt unavailable"):
-            await executor.execute(claim, now=Instant.now(), context=ActingContext.worker("submission-finalization"))
+            await executor.execute(claim, now=Instant.now())
     async with migrated_session_factory() as session:
         assert await session.scalar(select(func.count()).select_from(Build)) == 0
         assert (
@@ -164,12 +169,13 @@ async def test_receipt_failure_rolls_back_build_and_events(
         )
         assert await session.get(SubmissionFinalizationResult, claim.job_id) is None
     job = await transact(
-        partial(SqlAlchemyUnitOfWork, migrated_session_factory), lambda uow: uow.finalization_jobs.get(claim.draft_id)
+        partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER),
+        lambda uow: uow.finalization_jobs.get(claim.draft_id),
     )
     assert job is not None
     assert job.status is FinalizationJobStatus.CLAIMED
     assert isinstance(
-        await executor.execute(claim, now=Instant.now(), context=ActingContext.worker("submission-finalization")),
+        await executor.execute(claim, now=Instant.now()),
         FinalizedBuild,
     )
 
@@ -178,21 +184,20 @@ async def test_reclaimed_worker_cannot_create_a_build(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     claim = await claimed_submission(migrated_session_factory)
-    jobs = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    jobs = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     (replacement,) = await transact(
         jobs, lambda uow: uow.finalization_jobs.claim(now=claim.claimed_at.add(minutes=6), limit=1), commit=True
     )
     executor = BuildSubmissionExecutor(
-        PreparedBuilds(), uow_factory=partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+        PreparedBuilds(),
+        uow_factory=partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER),
+        actor=WorkerActor(worker_name="submission-finalization"),
     )
-    assert (
-        await executor.execute(claim, now=Instant.now(), context=ActingContext.worker("submission-finalization"))
-        is None
-    )
+    assert await executor.execute(claim, now=Instant.now()) is None
     async with migrated_session_factory() as session:
         assert await session.scalar(select(func.count()).select_from(Build)) == 0
     assert isinstance(
-        await executor.execute(replacement, now=Instant.now(), context=ActingContext.worker("submission-finalization")),
+        await executor.execute(replacement, now=Instant.now()),
         FinalizedBuild,
     )
 
@@ -222,7 +227,7 @@ async def test_staff_permission_is_rechecked_after_build_preparation(
             .values(requested_by_account_id=staff.id)
         )
     (claim,) = await transact(
-        partial(SqlAlchemyUnitOfWork, migrated_session_factory),
+        partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER),
         lambda uow: uow.finalization_jobs.claim(now=original.claimed_at.add(minutes=6), limit=1),
         commit=True,
     )
@@ -243,19 +248,23 @@ async def test_staff_permission_is_rechecked_after_build_preparation(
 
     class RevokingPreparation(PreparedBuilds):
         @override
-        async def prepare(self, submission: NormalizedSubmission, *, context: ActingContext) -> Build:
+        async def prepare(self, submission: NormalizedSubmission) -> Build:
             permissions.allowed = False
-            return await super().prepare(submission, context=context)
+            return await super().prepare(submission)
 
     drafts = SubmissionDraftService(
         CheckedInFormManifestRegistry(),
         permissions=permissions,
-        uow_factory=partial(SqlAlchemyUnitOfWork, migrated_session_factory),
+        uow_factory=partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER),
+        actor=TEST_WORKER.effective,
     )
     executor = BuildSubmissionExecutor(
-        RevokingPreparation(), drafts=drafts, uow_factory=partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+        RevokingPreparation(),
+        drafts=drafts,
+        uow_factory=partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER),
+        actor=WorkerActor(worker_name="submission-finalization"),
     )
-    result = await executor.execute(claim, now=Instant.now(), context=ActingContext.worker("submission-finalization"))
+    result = await executor.execute(claim, now=Instant.now())
     assert isinstance(result, BuildSubmissionRejected)
     assert result.issues[0].reason is SubmissionAttentionReason.PERMISSION_REVOKED
     async with migrated_session_factory() as session:
@@ -271,7 +280,9 @@ async def test_merging_a_staff_requester_preserves_owner_and_fences_its_claim(
     from squid.core.submissions.models.finalization import SubmissionFinalizationJob
 
     claim = await claimed_submission(migrated_session_factory)
-    accounts = partial(SqlAlchemyUnitOfWork, migrated_session_factory, verification_code_pepper="test-pepper")
+    accounts = partial(
+        SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER, verification_code_pepper="test-pepper"
+    )
     staff = await transact(accounts, lambda uow: uow.accounts.create(), commit=True)
     survivor = await transact(accounts, lambda uow: uow.accounts.create(), commit=True)
     assert staff.id is not None
@@ -293,7 +304,7 @@ async def test_merging_a_staff_requester_preserves_owner_and_fences_its_claim(
         )
     claim = replace(claim, requested_by_account_id=staff.id)
     await transact(accounts, lambda uow: uow.accounts.merge(survivor.id, staff.id), commit=True)
-    jobs = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    jobs = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     async with build_edit_session(migrated_session_factory) as session:
         assert (
             await PostgresFinalizationJobRepository(lambda: session).complete(
@@ -308,7 +319,8 @@ async def test_merging_a_staff_requester_preserves_owner_and_fences_its_claim(
     assert replacement.payload.owner_account_id == claim.payload.owner_account_id
     assert replacement.claim_token != claim.claim_token
     draft = await transact(
-        partial(SqlAlchemyUnitOfWork, migrated_session_factory), lambda uow: uow.submission_drafts.get(claim.draft_id)
+        partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER),
+        lambda uow: uow.submission_drafts.get(claim.draft_id),
     )
     assert draft is not None
     assert draft.snapshot.owner_account_id == claim.payload.owner_account_id
@@ -329,10 +341,12 @@ async def test_source_messages_commit_with_build_and_survive_run_retention(
         draft = await session.get(SubmissionDraft, claim.draft_id)
         assert draft is not None
         draft.source_messages = TypeAdapter(tuple[MessageSnapshot, ...]).dump_python((source,), mode="json")
-    builds = partial(SqlAlchemyUnitOfWork, sessions)
+    builds = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
     result = await BuildSubmissionExecutor(
-        PreparedBuilds(), uow_factory=partial(SqlAlchemyUnitOfWork, sessions)
-    ).execute(claim, now=Instant.now(), context=ActingContext.worker("submission-finalization"))
+        PreparedBuilds(),
+        uow_factory=partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER),
+        actor=WorkerActor(worker_name="submission-finalization"),
+    ).execute(claim, now=Instant.now())
     assert isinstance(result, FinalizedBuild)
     saved = await transact(builds, lambda uow: uow.builds.get_by_id(result.build_id))
     assert saved is not None
@@ -346,8 +360,8 @@ async def test_executor_recovers_a_loaded_source_build(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     claim = await claimed_submission(migrated_session_factory)
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
-    existing = await PreparedBuilds().prepare(claim.payload, context=ActingContext.direct(AnonymousActor()))
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
+    existing = await PreparedBuilds().prepare(claim.payload)
     await transact(
         repository,
         lambda uow: uow.builds.save(existing),
@@ -355,7 +369,7 @@ async def test_executor_recovers_a_loaded_source_build(
     )
 
     class ExistingBuilds:
-        async def prepare(self, submission: NormalizedSubmission, *, context: ActingContext) -> Build:
+        async def prepare(self, submission: NormalizedSubmission) -> Build:
             loaded = await transact(
                 repository, lambda uow: uow.builds.get_by_source_submission_draft_id(submission.source_draft_id)
             )
@@ -363,9 +377,11 @@ async def test_executor_recovers_a_loaded_source_build(
             return loaded
 
     executor = BuildSubmissionExecutor(
-        ExistingBuilds(), uow_factory=partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+        ExistingBuilds(),
+        uow_factory=partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER),
+        actor=WorkerActor(worker_name="submission-finalization"),
     )
-    result = await executor.execute(claim, now=Instant.now(), context=ActingContext.worker("submission-finalization"))
+    result = await executor.execute(claim, now=Instant.now())
     assert isinstance(result, FinalizedBuild)
     assert result.build_id == existing.id
     async with migrated_session_factory() as session:

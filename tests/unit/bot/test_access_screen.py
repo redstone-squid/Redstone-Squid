@@ -2,18 +2,21 @@
 
 from dataclasses import replace
 from types import SimpleNamespace
-from typing import Any, cast
+from typing import Any, cast, override
 from unittest.mock import AsyncMock, MagicMock
 
+import discord
 import pytest
 
 import squid_ui as sl
 import squid_ui.ext.discord as sd
 from squid.bot.access_view import AccessScreen
+from squid.bot.app import RedstoneSquid
 from squid.bot.permissions_cog import ACCESS_NODES
+from squid.core.accounts.application import AccountService
 from squid.core.accounts.domain import IdentityProvider
 from squid.core.accounts.models import Account, AccountIdentity
-from squid.core.actors import ActingContext, Actor, UserActor
+from squid.core.actors import Actor, UserActor
 from squid.core.edits.application import EditRunner
 from squid.core.edits.domain import (
     EditCommand,
@@ -44,13 +47,16 @@ from squid.core.permissions.domain import CATALOGUE, Decision, PermissionCheck, 
 from squid.core.permissions.domain.catalogue import PERM_GRANT_GLOBAL, PERM_GRANT_GUILD, PERM_SUBJECT_INSPECT
 from squid.core.permissions.domain.models import RolePermissionSubject
 from squid.core.permissions.models import PermissionAuditEntry, PermissionRole, PermissionRoleAssignment
+from squid.runtime import BotApplication
 from squid_reactivity import transaction
 from squid_ui.ext.discord.testing import assert_within_limits, commit_render, delivered_to, message_harness, stage
 from squid_ui.interactions import Actor as UIActor
 from squid_ui.testing import RecordingResponder, choice_event, submit_event
-from tests.support.discord import make_layout_bot
+from tests.support.acting import ActorBound
+from tests.support.discord import FakeClient, make_layout_bot
 from tests.support.edits import bound_revisions
 from tests.support.grants import grants
+from tests.support.services import bot_application
 
 
 def submission(**values: object) -> sl.SubmitEvent[Any]:
@@ -58,17 +64,18 @@ def submission(**values: object) -> sl.SubmitEvent[Any]:
     return submit_event(values or defaults)
 
 
-class PermissionEdits:
+class PermissionEdits(ActorBound, EditRunner):
     def __init__(self, revision: int = 7) -> None:
         self.revision = revision
         self.commands: list[EditCommand] = []
         self.admin = AsyncMock(spec=PermissionAdministrationService)
-        self.admin.revision.side_effect = lambda *, context: self.revision
+        self.admin.revision.side_effect = lambda: self.revision
         self.admin.roles.return_value = ()
         self.admin.audit.return_value = ()
 
-    async def execute(self, command: EditCommand, *, context: ActingContext) -> EditResult:
-        actor = context.effective
+    @override
+    async def execute(self, command: EditCommand) -> EditResult:
+        actor = self.acting_actor()
         self.commands.append(command)
         (expected,) = bound_revisions(command)
         require_revision(expected, self.revision)
@@ -82,6 +89,12 @@ class PermissionEdits:
         )
 
 
+def in_guild(application: BotApplication) -> RedstoneSquid:
+    """A bot serving `application` in a guild where every role and member still exists."""
+    guild = MagicMock(spec=discord.Guild)
+    return FakeClient.serving(application, get_guild=lambda _guild_id: guild)
+
+
 async def admin_actor() -> Actor:
     return UserActor(account_id=1)
 
@@ -89,8 +102,7 @@ async def admin_actor() -> Actor:
 async def test_access_modal_does_not_rebase_and_final_delete_discards_graph_history() -> None:
     edits = PermissionEdits()
     screen = AccessScreen(
-        edits.admin,
-        edits,
+        in_guild(bot_application(permission_admin=edits.admin, edits=edits)),
         guild_id=42,
         account_id=2,
         discord_role_id=None,
@@ -122,8 +134,7 @@ async def test_access_modal_does_not_rebase_and_final_delete_discards_graph_hist
 async def test_selected_role_assignment_does_not_resolve_a_new_role_with_the_same_slug() -> None:
     edits = PermissionEdits()
     screen = AccessScreen(
-        edits.admin,
-        edits,
+        in_guild(bot_application(permission_admin=edits.admin, edits=edits)),
         guild_id=42,
         account_id=2,
         discord_role_id=None,
@@ -149,8 +160,7 @@ async def test_selected_role_assignment_does_not_resolve_a_new_role_with_the_sam
 async def test_selected_rank_change_rechecks_permission() -> None:
     edits = PermissionEdits()
     screen = AccessScreen(
-        edits.admin,
-        edits,
+        FakeClient.serving(bot_application(permission_admin=edits.admin, edits=edits)),
         guild_id=42,
         account_id=2,
         discord_role_id=None,
@@ -168,8 +178,7 @@ async def test_selected_rank_change_rechecks_permission() -> None:
 async def test_custom_role_pattern_uses_selected_identity_and_rechecks_permission(authorized: bool) -> None:
     edits = PermissionEdits()
     screen = AccessScreen(
-        edits.admin,
-        edits,
+        FakeClient.serving(bot_application(permission_admin=edits.admin, edits=edits)),
         guild_id=42,
         account_id=2,
         discord_role_id=None,
@@ -200,8 +209,7 @@ async def test_role_creation_derives_available_slug(name: str, expected: str) ->
     edits.admin.roles.return_value = (PermissionRole(id=15, slug="review-crew", name="Review Crew"),)
     edits.admin.reserve_role_identity.return_value = 16
     screen = AccessScreen(
-        edits.admin,
-        edits,
+        FakeClient.serving(bot_application(permission_admin=edits.admin, edits=edits)),
         guild_id=42,
         account_id=2,
         discord_role_id=None,
@@ -221,8 +229,7 @@ async def test_role_creation_derives_available_slug(name: str, expected: str) ->
 async def test_rule_form_keeps_subject_and_scope_after_switching_targets() -> None:
     edits = PermissionEdits()
     screen = AccessScreen(
-        edits.admin,
-        edits,
+        in_guild(bot_application(permission_admin=edits.admin, edits=edits)),
         guild_id=42,
         account_id=2,
         discord_role_id=None,
@@ -262,8 +269,7 @@ async def test_access_tasks_render_in_discord(page: str) -> None:
     admin.audit.return_value = ()
     admin.revision.return_value = 7
     screen = AccessScreen(
-        admin,
-        AsyncMock(spec=EditRunner),
+        FakeClient.serving(bot_application(permission_admin=admin, edits=AsyncMock(spec=EditRunner))),
         guild_id=42,
         subject_label="Alex",
         account_id=2,
@@ -295,14 +301,16 @@ async def test_check_uses_selected_membership_or_only_the_selected_role(role_id:
     actor = UserActor(account_id=2, discord_user_id=123, guild_id=42, discord_role_ids=frozenset({8, 99}))
     client.actors.resolve = AsyncMock(return_value=actor)
     node = next(iter(CATALOGUE))
-    client.services.permissions.check = AsyncMock(
+    application = client.current_application.return_value
+    client.application_for.return_value = application
+    application.permissions.check = AsyncMock(
         return_value=PermissionCheck((Decision(node, allowed=False, reason=Reason.DEFAULT),))
     )
     admin = AsyncMock(spec=PermissionAdministrationService)
     admin.revision.return_value = 7
+    application.permission_admin = admin
     screen = AccessScreen(
-        admin,
-        AsyncMock(),
+        client,
         guild_id=42,
         guild_name="Redstone Lab",
         account_id=2 if role_id is None else None,
@@ -310,7 +318,6 @@ async def test_check_uses_selected_membership_or_only_the_selected_role(role_id:
         discord_role_id=role_id,
         subject_label="Helpers" if role_id else "Alex",
         grants=grants(PERM_SUBJECT_INSPECT),
-        bot=client,
         actor=admin_actor,
     )
     with transaction():
@@ -321,22 +328,21 @@ async def test_check_uses_selected_membership_or_only_the_selected_role(role_id:
     rendered = str(commit_render(make_layout_bot().ui.mount(screen, access=sd.Owner(7), timeout=300)).to_components())
     assert "Redstone Lab" in rendered
     if role_id:
-        client.services.permissions.check.assert_awaited_once_with(
+        application.permissions.check.assert_awaited_once_with(
             RolePermissionSubject(guild_id=42, discord_role_ids=frozenset({99})), *(n.name for n in CATALOGUE.values())
         )
         assert "contributes no rule" in rendered
         guild.fetch_member.assert_not_awaited()
     else:
         guild.fetch_member.assert_awaited_once_with(123)
-        client.services.permissions.check.assert_awaited_once_with(actor, *(n.name for n in CATALOGUE.values()))
+        application.permissions.check.assert_awaited_once_with(actor, *(n.name for n in CATALOGUE.values()))
         assert "No. The default" in rendered
 
 
 async def test_revoked_grant_cannot_confirm_review() -> None:
     edits = PermissionEdits()
     screen = AccessScreen(
-        edits.admin,
-        edits,
+        FakeClient.serving(bot_application(permission_admin=edits.admin, edits=edits)),
         guild_id=42,
         account_id=2,
         discord_role_id=None,
@@ -359,18 +365,20 @@ async def test_subject_overview_displays_inherited_privileges_next_to_recorded_a
     guild = client.get_guild.return_value
     guild.fetch_member = AsyncMock()
     client.actors.resolve = AsyncMock(return_value=UserActor(account_id=2, discord_user_id=123, guild_id=42))
-    client.services.permissions.check = AsyncMock(
+    application = client.current_application.return_value
+    client.application_for.return_value = application
+    application.permissions.check = AsyncMock(
         return_value=PermissionCheck(tuple(Decision(node, allowed=True, reason=Reason.OWNER) for node in CATALOGUE))
     )
     admin = AsyncMock(spec=PermissionAdministrationService)
     admin.revision.return_value = 7
     admin.rules_for.return_value = ()
+    application.permission_admin = admin
     admin.assignments_for.return_value = tuple(
         PermissionRoleAssignment(id=i, role_id=i, role_slug=f"reviewers-{i}", scope_guild_id=42) for i in range(1, 6)
     )
     screen = AccessScreen(
-        admin,
-        AsyncMock(),
+        client,
         guild_id=42,
         guild_name="Lab",
         account_id=2,
@@ -378,7 +386,6 @@ async def test_subject_overview_displays_inherited_privileges_next_to_recorded_a
         member_id=123,
         subject_label="Alex",
         grants=grants(*ACCESS_NODES),
-        bot=client,
         actor=AsyncMock(return_value=UserActor(account_id=1)),
     )
     root = make_layout_bot().ui.mount(screen, access=sd.Owner(7), timeout=300)
@@ -399,7 +406,8 @@ async def test_subject_overview_displays_inherited_privileges_next_to_recorded_a
 async def test_audit_list_and_picker_identify_role_and_recipient() -> None:
     edits = PermissionEdits()
     admin = edits.admin
-    accounts = SimpleNamespace(
+    accounts = AsyncMock(spec=AccountService)
+    accounts.configure_mock(
         get_accounts=AsyncMock(
             return_value={
                 1: Account(
@@ -415,15 +423,13 @@ async def test_audit_list_and_picker_identify_role_and_recipient() -> None:
     )
     admin.roles.return_value = (PermissionRole(id=15, slug="review", name="Review Crew"),)
     screen = AccessScreen(
-        admin,
-        edits,
+        FakeClient.serving(bot_application(permission_admin=admin, edits=edits, accounts=accounts)),
         guild_id=42,
         account_id=None,
         discord_role_id=123,
         subject_label="Helpers",
         grants=grants(*ACCESS_NODES),
         actor=admin_actor,
-        bot=cast(Any, SimpleNamespace(services=SimpleNamespace(accounts=accounts), get_guild=lambda _: None)),
     )
     admin.audit.return_value = (
         PermissionAuditEntry(
@@ -446,8 +452,7 @@ async def test_multi_recipient_picker_saves_one_role_for_a_member_and_discord_ro
     role = PermissionRole(id=7, slug="reviewers", name="Reviewers")
     edits = PermissionEdits(revision=9)
     screen = AccessScreen(
-        edits.admin,
-        edits,
+        FakeClient.serving(bot_application(permission_admin=edits.admin, edits=edits)),
         guild_id=42,
         account_id=1,
         discord_role_id=None,
@@ -468,9 +473,7 @@ async def test_multi_recipient_picker_saves_one_role_for_a_member_and_discord_ro
         id=42, get_role=lambda _: SimpleNamespace(id=456), fetch_member=AsyncMock(return_value=SimpleNamespace(id=123))
     )
     accounts = SimpleNamespace(get_or_create_identity=AsyncMock(return_value=Account(id=77)))
-    context = cast(
-        Any, SimpleNamespace(guild=guild, client=SimpleNamespace(services=SimpleNamespace(accounts=accounts)))
-    )
+    context = cast(Any, SimpleNamespace(guild=guild, client=FakeClient(application=SimpleNamespace(accounts=accounts))))
     event = replace(submission(operation="assign", scope="global"), context=context)
     with transaction():
         await screen._apply_role(role, 9, refs, event)

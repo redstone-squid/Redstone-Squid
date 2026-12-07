@@ -11,12 +11,10 @@ from squid.bot.submission.ingestion import admit_candidates
 from squid.bot.submission.ui import controls as build_controls
 from squid.bot.submission.ui.drafts import DraftEditorScreen
 from squid.bot.ui import tr
-from squid.core.actors import ActingContext
 from squid.core.builds.domain import BuildCategory
 from squid.core.errors import SquidError
 from squid.core.submissions.application.inference_runs import InferenceCandidate
 from squid.core.submissions.application.inferred_drafts import materialize_candidate
-from squid.runtime import BotApplication
 from squid_i18n import md_tr
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.selectors import select
@@ -36,13 +34,11 @@ class InferenceCandidatesScreen(sd.Screen[None, Any, "RedstoneSquid"]):
 
     def __init__(
         self,
-        services: BotApplication,
         run_id: UUID,
         candidates: tuple[InferenceCandidate, ...],
         *,
         awaiting_review: bool = False,
     ) -> None:
-        self.services = services
         self.run_id = run_id
         self.candidates = candidates
         self.awaiting_review = awaiting_review
@@ -150,12 +146,11 @@ class InferenceCandidatesScreen(sd.Screen[None, Any, "RedstoneSquid"]):
         await event.acknowledge()
         actor = await event.context.client.actors.resolve(event.context)
         try:
-            candidates = await self.services.submission_inference.resume(
-                self.run_id, context=ActingContext.for_actor(actor)
-            )
+            application = event.context.client.application_for(actor)
+            candidates = await application.submission_inference.resume(self.run_id)
             if candidates is not None:
                 self.candidates = candidates
-                await admit_candidates(self.services, candidates, actor=actor)
+                await admit_candidates(application, candidates)
                 self.notice = tr(
                     t"inference-candidates-recovered = Retained inference recovered. Open a candidate to continue."
                 )
@@ -165,7 +160,7 @@ class InferenceCandidatesScreen(sd.Screen[None, Any, "RedstoneSquid"]):
     async def _finish_review(self, event: sd.PressEvent[RedstoneSquid]) -> None:
         actor = await event.context.client.actors.resolve(event.context)
         try:
-            await self.services.submission_inference.finish_review(self.run_id, context=ActingContext.for_actor(actor))
+            await event.context.client.application_for(actor).submission_inference.finish_review(self.run_id)
         except SquidError as error:
             self.notice = error.public_text()
         else:
@@ -185,17 +180,17 @@ class InferenceCandidatesScreen(sd.Screen[None, Any, "RedstoneSquid"]):
 
     async def _open(self, event: sd.PressEvent[RedstoneSquid]) -> None:
         actor = await event.context.client.actors.resolve(event.context)
-        retained = await self.services.submission_inference.get(self.run_id, context=ActingContext.for_actor(actor))
+        application = event.context.client.application_for(actor)
+        retained = await application.submission_inference.get(self.run_id)
         current = next((item for item in retained.candidates if str(item.id) == self.selected), None)
         if current is None:
             return
         try:
             draft = await materialize_candidate(
                 current,
-                self.services.submission_drafts,
-                self.services.submission_forms,
+                application.submission_drafts,
+                application.submission_forms,
                 category=BuildCategory(self.category) if self.category else None,
-                actor=actor,
             )
         except SquidError as error:
             self.notice = error.public_text()
@@ -213,9 +208,7 @@ def _candidate_label(number: int, candidate: InferenceCandidate) -> sl.TextLike:
 @build_controls.builds.route("/inference/{run_id}/reopen")
 async def reopen_inference(request: AppRequest, run_id: UUID) -> InferenceCandidatesScreen | None:
     """Recover candidates for the owner or authorized staff."""
-    await ensure_account(request, request.client.services.accounts)
+    await ensure_account(request)
     actor = await request.client.actors.resolve(request)
-    retained = await request.client.services.submission_inference.get(run_id, context=ActingContext.for_actor(actor))
-    return InferenceCandidatesScreen(
-        request.client.services, run_id, retained.candidates, awaiting_review=retained.awaiting_review
-    )
+    retained = await request.client.application_for(actor).submission_inference.get(run_id)
+    return InferenceCandidatesScreen(run_id, retained.candidates, awaiting_review=retained.awaiting_review)

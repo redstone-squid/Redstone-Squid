@@ -7,7 +7,6 @@ import signal
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import AsyncExitStack, asynccontextmanager
 from dataclasses import dataclass
-from functools import partial
 
 import anyio
 from whenever import Instant
@@ -15,13 +14,14 @@ from whenever import Instant
 from squid.bootstrap import create_worker_runtime
 from squid.config import WorkerConfig, WorkerProcessConfig, load_or_exit, load_worker_process_config
 from squid.core.actors import ActingContext
+from squid.core.events import DomainEvent
 from squid.core.events.dispatcher import DomainEventRunner
-from squid.core.media.application.jobs import MediaProcessingJobRunner
+from squid.core.events.infrastructure.listener import DomainEventWakeListener
 from squid.core.observability import TraceSurface, record_histogram, trace_span
 from squid.core.schematics.infrastructure.capability import NullSchematicAnalyzer, engine_installed
 from squid.core.schematics.infrastructure.durable import SchematicJobRunner
 from squid.core.schematics.infrastructure.worker import SchematicWorkerPool
-from squid.core.worker_context import WorkerOperation, worker_execution
+from squid.core.worker_context import worker_execution
 from squid.health import ProcessHealthServer
 from squid.logging_config import configure_service_worker_logging
 from squid.observability import configure_observability
@@ -43,12 +43,13 @@ class WorkerJobSpec:
     name: str
     interval_seconds: float
     critical: bool
-    operation: WorkerOperation[None]
+    operation: Callable[[ActingContext], Awaitable[None]]
     run_immediately: bool = True
 
     async def run(self) -> None:
+        """Run the job once outside the supervisor's schedule, as on a wake hint."""
         with worker_execution(self.name) as context:
-            await self.operation(context=context)
+            await self.operation(context)
 
 
 class DatabaseWorker:
@@ -56,49 +57,50 @@ class DatabaseWorker:
 
     Job specifications pair each batch processor or maintenance task with its interval. start
     registers them with BackgroundTaskSupervisor, whose task group stays open through running.
-    Readiness checks that critical loops are scheduled and still running.
+    Readiness checks that critical loops are scheduled and still running. Every job run opens
+    its own application through `open`, acting as that run's worker execution.
     """
 
     def __init__(
         self,
-        services: WorkerApplication,
+        open: Callable[[ActingContext], WorkerApplication],
         keep_database_active: Callable[[], Awaitable[None]],
         config: WorkerConfig,
-        schematic_jobs: SchematicJobRunner,
-        schematic_renders: SchematicPreviewWorker,
+        schematic_jobs: Callable[[ActingContext], SchematicJobRunner],
+        schematic_renders: Callable[[ActingContext], SchematicPreviewWorker],
         *,
+        event_wake_listener: DomainEventWakeListener | None = None,
         supervisor: BackgroundTaskSupervisor | None = None,
         schematic_pool: SchematicWorkerPool | None = None,
     ) -> None:
-        self._services = services
+        self._open = open
         self._keep_database_active = keep_database_active
         self._config = config
         self._schematic_jobs = schematic_jobs
         self._schematic_renders = schematic_renders
+        self._event_wake_listener = event_wake_listener
         self._schematic_pool = schematic_pool
         self._supervisor = supervisor or BackgroundTaskSupervisor()
-        self._supervisor.capture_failures_into(services.error_reports)
+        self._supervisor.capture_failures_into(lambda context: open(context).error_reports)
         self._event_lock = asyncio.Lock()
-        outcome_handler = ApplyBuildVoteOutcomeHandler(services.votes, services.builds)
-        notification_handler = MaterializeNotificationHandler(services.notifications)
         self._events = DomainEventRunner(
-            services.events,
+            lambda context: open(context).events,
             "core",
             {
-                "build.submitted": (notification_handler.handle,),
-                "build.confirmed": (notification_handler.handle,),
-                "build.denied": (notification_handler.handle,),
-                "record_run.published": (notification_handler.handle,),
-                "submission_draft.editor_added": (notification_handler.handle,),
-                "vote_session.closed": (outcome_handler.handle,),
+                "build.submitted": (self._materialize_notification,),
+                "build.confirmed": (self._materialize_notification,),
+                "build.denied": (self._materialize_notification,),
+                "record_run.published": (self._materialize_notification,),
+                "submission_draft.editor_added": (self._materialize_notification,),
+                "vote_session.closed": (self._apply_vote_outcome,),
             },
         )
         self._build_embeddings = DomainEventRunner(
-            services.events,
+            lambda context: open(context).events,
             "build_embeddings",
             {
-                "build.submitted": (services.index_build_embedding,),
-                "build.edited": (services.index_build_embedding,),
+                "build.submitted": (self._index_build_embedding,),
+                "build.edited": (self._index_build_embedding,),
             },
         )
         self._job_specs = self._build_job_specs()
@@ -114,15 +116,15 @@ class DatabaseWorker:
         """Register jobs once, inside `running()`, after runtime construction succeeds."""
         for spec in self._job_specs:
             self._jobs[spec.name] = self._supervisor.start_periodic(
-                spec.run,
+                spec.operation,
                 name=spec.name,
                 interval=spec.interval_seconds,
                 run_immediately=spec.run_immediately,
             )
-        if self._services.event_wake_listener is not None:
+        if self._event_wake_listener is not None:
             event_job = next(spec for spec in self._job_specs if spec.name == "core-domain-events")
             self._supervisor.start(
-                self._services.event_wake_listener.run(event_job.run),
+                self._event_wake_listener.run(event_job.run),
                 name="domain-event-listener",
             )
 
@@ -154,7 +156,7 @@ class DatabaseWorker:
         def job(
             name: str,
             interval_seconds: float,
-            run: WorkerOperation[None],
+            run: Callable[[ActingContext], Awaitable[None]],
             *,
             critical: bool = True,
             run_immediately: bool = True,
@@ -169,13 +171,15 @@ class DatabaseWorker:
 
         event_interval = self._config.event_interval_seconds
         maintenance_interval = self._config.maintenance_interval_seconds
+        # Process configuration decides which optional jobs exist, so any application can tell.
+        probe = self._open(ActingContext.worker("job-registry"))
         jobs = [
             job("build-embeddings", event_interval, self._build_embeddings.process_batch, critical=False),
             job("core-domain-events", event_interval, self._process_events),
             job(
                 "submission-schematics",
                 5,
-                self._services.process_submission_schematics,
+                self._process_submission_schematics,
                 # Analysis waits on the independently supervised native job runner.
                 critical=False,
             ),
@@ -186,18 +190,12 @@ class DatabaseWorker:
                 self._process_schematic_renders,
             ),
         ]
-        if self._services.mirror_build_image is not None:
-            jobs.append(job("build-image-mirrors", 5, self._services.mirror_build_image, critical=False))
-        if self._services.preview_retained_image is not None:
-            jobs.append(job("retained-image-previews", 1, self._services.preview_retained_image, critical=False))
-        if self._services.media_runner is not None:
-            jobs.append(
-                job(
-                    "media-processing",
-                    self._config.media_job_interval_seconds,
-                    partial(self._process_media_jobs, self._services.media_runner),
-                )
-            )
+        if probe.mirror_build_image is not None:
+            jobs.append(job("build-image-mirrors", 5, self._mirror_build_images, critical=False))
+        if probe.preview_retained_image is not None:
+            jobs.append(job("retained-image-previews", 1, self._preview_retained_images, critical=False))
+        if probe.media_runner is not None:
+            jobs.append(job("media-processing", self._config.media_job_interval_seconds, self._process_media_jobs))
         jobs.extend(
             (
                 job(
@@ -233,11 +231,11 @@ class DatabaseWorker:
                     max(maintenance_interval, 300),
                     self._cleanup_schematic_previews,
                 ),
-                job("queue-health", maintenance_interval, self._services.record_queue_health),
+                job("queue-health", maintenance_interval, lambda context: self._open(context).record_queue_health()),
             )
         )
         if (pool := self._schematic_pool) is not None:
-            jobs.append(job("schematic-pool-health", maintenance_interval, lambda *, context: pool.record_health()))
+            jobs.append(job("schematic-pool-health", maintenance_interval, lambda _context: pool.record_health()))
         jobs.extend(
             (
                 job(
@@ -270,7 +268,7 @@ class DatabaseWorker:
                 job(
                     "database-keepalive",
                     self._config.keepalive_interval_seconds,
-                    lambda *, context: self._keep_database_active(),
+                    lambda _context: self._keep_database_active(),
                     critical=False,
                     run_immediately=False,
                 ),
@@ -278,69 +276,93 @@ class DatabaseWorker:
         )
         return tuple(jobs)
 
-    async def _process_events(self, *, context: ActingContext) -> None:
+    async def _process_events(self, context: ActingContext) -> None:
         # Polling and database wake hints share this path; only one batch runs at a time.
         async with self._event_lock:
             with trace_span("squid.worker.domain_events", {"squid.surface": TraceSurface.BACKGROUND_LOOP}):
-                await self._events.process_batch(context=context)
+                await self._events.process_batch(context)
 
-    async def _process_schematic_jobs(self, *, context: ActingContext) -> None:
+    async def _process_schematic_jobs(self, context: ActingContext) -> None:
         with trace_span("squid.worker.schematic_jobs", {"squid.surface": TraceSurface.BACKGROUND_LOOP}):
-            await self._schematic_jobs.process_batch(context=context)
+            await self._schematic_jobs(context).process_batch()
 
-    async def _process_schematic_renders(self, *, context: ActingContext) -> None:
+    async def _process_schematic_renders(self, context: ActingContext) -> None:
         with trace_span("squid.worker.schematic_renders", {"squid.surface": TraceSurface.BACKGROUND_LOOP}):
-            await self._schematic_renders.process_batch(context=context)
+            await self._schematic_renders(context).process_batch()
 
-    async def _process_media_jobs(self, runner: MediaProcessingJobRunner, *, context: ActingContext) -> None:
+    async def _process_media_jobs(self, context: ActingContext) -> None:
+        runner = self._open(context).media_runner
+        assert runner is not None  # The job is only registered when media processing is configured.
         with trace_span("squid.worker.media_processing", {"squid.surface": TraceSurface.BACKGROUND_LOOP}):
-            await runner.process_batch(limit=self._config.media_job_concurrency, context=context)
+            await runner.process_batch(limit=self._config.media_job_concurrency)
 
-    async def _cleanup_media_storage(self, *, context: ActingContext) -> None:
+    async def _mirror_build_images(self, context: ActingContext) -> None:
+        mirror = self._open(context).mirror_build_image
+        assert mirror is not None  # The job is only registered when image mirroring is configured.
+        await mirror()
+
+    async def _preview_retained_images(self, context: ActingContext) -> None:
+        preview = self._open(context).preview_retained_image
+        assert preview is not None  # The job is only registered when image mirroring is configured.
+        await preview()
+
+    async def _process_submission_schematics(self, context: ActingContext) -> None:
+        await self._open(context).submission_schematics.process_pending()
+
+    async def _materialize_notification(self, event: DomainEvent, context: ActingContext) -> None:
+        await MaterializeNotificationHandler(self._open(context).notifications).handle(event)
+
+    async def _apply_vote_outcome(self, event: DomainEvent, context: ActingContext) -> None:
+        application = self._open(context)
+        await ApplyBuildVoteOutcomeHandler(application.votes, application.builds).handle(event)
+
+    async def _index_build_embedding(self, event: DomainEvent, context: ActingContext) -> None:
+        await self._open(context).embeddings.handle(event)
+
+    async def _cleanup_media_storage(self, context: ActingContext) -> None:
         with trace_span("squid.worker.media_storage_cleanup", {"squid.surface": TraceSurface.BACKGROUND_LOOP}):
-            await self._services.media_cleanup.process_batch(context=context)
+            await self._open(context).media_cleanup.process_batch()
 
-    async def _process_submission_finalization(self, *, context: ActingContext) -> None:
+    async def _process_submission_finalization(self, context: ActingContext) -> None:
         with trace_span("squid.worker.submission_finalization", {"squid.surface": TraceSurface.BACKGROUND_LOOP}):
-            await self._services.submission_finalization.process_batch(context=context)
+            await self._open(context).submission_finalization.process_batch()
 
-    async def _refresh_search(self, *, context: ActingContext) -> None:
+    async def _refresh_search(self, context: ActingContext) -> None:
         with trace_span("squid.worker.search_projection", {"squid.surface": TraceSurface.BACKGROUND_LOOP}):
-            succeeded, failed = await self._services.refresh_search_index(context=context)
+            succeeded, failed = await self._open(context).refresh_search_index()
         if failed:
             logger.warning(
                 "Search projection batch completed with failures",
                 extra={"squid.queue.succeeded": succeeded, "squid.queue.failed": failed},
             )
 
-    async def _process_search_embeddings(self, *, context: ActingContext) -> None:
+    async def _process_search_embeddings(self, context: ActingContext) -> None:
         with trace_span("squid.worker.search_embeddings", {"squid.surface": TraceSurface.BACKGROUND_LOOP}):
-            succeeded, failed = await self._services.search_embeddings.process_batch(context=context)
+            succeeded, failed = await self._open(context).search_embeddings.process_batch()
         if failed:
             logger.warning(
                 "Search embedding batch completed with failures",
                 extra={"squid.queue.succeeded": succeeded, "squid.queue.failed": failed},
             )
 
-    async def _process_records(self, *, context: ActingContext) -> None:
+    async def _process_records(self, context: ActingContext) -> None:
         with trace_span("squid.worker.record_maintenance", {"squid.surface": TraceSurface.BACKGROUND_LOOP}):
-            await self._services.records.process_queue(context=context)
+            await self._open(context).records.process_queue()
 
-    async def _queue_record_backstop(self, *, context: ActingContext) -> None:
-        await self._services.records.queue_backstop(context=context)
+    async def _queue_record_backstop(self, context: ActingContext) -> None:
+        await self._open(context).records.queue_backstop()
 
-    async def _process_record_ranges(self, *, context: ActingContext) -> None:
+    async def _process_record_ranges(self, context: ActingContext) -> None:
         with trace_span("squid.worker.door_ranges", {"squid.surface": TraceSurface.BACKGROUND_LOOP}):
-            await self._services.range_publication.process_queue(context=context)
+            await self._open(context).range_publication.process_queue()
 
-    async def _close_due_votes(self, *, context: ActingContext) -> None:
+    async def _close_due_votes(self, context: ActingContext) -> None:
         with trace_span("squid.worker.close_due_votes", {"squid.surface": TraceSurface.BACKGROUND_LOOP}):
             now = Instant.now()
-            recounter = self._services.ballot_recounter
-            snapshots = await self._services.votes.close_due(
-                now,
-                recount=None if recounter is None else partial(recounter.count_cards, context=context),
-                context=context,
+            application = self._open(context)
+            recounter = application.ballot_recounter
+            snapshots = await application.votes.close_due(
+                now, recount=None if recounter is None else recounter.count_cards
             )
         for snapshot in snapshots:
             if snapshot.poll is not None:
@@ -350,51 +372,52 @@ class DatabaseWorker:
                     attributes={"squid.vote.kind": snapshot.kind},
                 )
 
-    async def _clean_stale_build_locks(self, *, context: ActingContext) -> None:
+    async def _clean_stale_build_locks(self, context: ActingContext) -> None:
         with trace_span("squid.worker.stale_build_locks", {"squid.surface": TraceSurface.BACKGROUND_LOOP}):
-            await self._services.builds.clean_stale_locks(older_than=Instant.now().subtract(minutes=5), context=context)
+            await self._open(context).builds.clean_stale_locks(older_than=Instant.now().subtract(minutes=5))
 
-    async def _cleanup_schematic_jobs(self, *, context: ActingContext) -> None:
+    async def _cleanup_schematic_jobs(self, context: ActingContext) -> None:
         with trace_span("squid.worker.schematic_job_cleanup", {"squid.surface": TraceSurface.BACKGROUND_LOOP}):
-            await self._schematic_jobs.cleanup(context=context)
+            await self._schematic_jobs(context).cleanup()
 
-    async def _cleanup_schematic_previews(self, *, context: ActingContext) -> None:
+    async def _cleanup_schematic_previews(self, context: ActingContext) -> None:
         with trace_span("squid.worker.schematic_preview_cleanup", {"squid.surface": TraceSurface.BACKGROUND_LOOP}):
-            await self._schematic_renders.cleanup(context=context)
+            await self._schematic_renders(context).cleanup()
 
-    async def _cleanup_notifications(self, *, context: ActingContext) -> None:
+    async def _cleanup_notifications(self, context: ActingContext) -> None:
         with trace_span("squid.worker.notification_retention", {"squid.surface": TraceSurface.BACKGROUND_LOOP}):
-            await self._services.notifications.cleanup(context=context)
+            await self._open(context).notifications.cleanup()
 
-    async def _cleanup_idempotency(self, *, context: ActingContext) -> None:
+    async def _cleanup_idempotency(self, context: ActingContext) -> None:
         with trace_span("squid.worker.idempotency_retention", {"squid.surface": TraceSurface.BACKGROUND_LOOP}):
-            deleted = await self._services.purge_idempotency(context=context)
+            deleted = await self._open(context).purge_idempotency()
         if deleted:
             logger.info(
                 "Expired idempotency requests removed",
                 extra={"squid.idempotency.deleted": deleted},
             )
 
-    async def _expire_submission_drafts(self, *, context: ActingContext) -> None:
+    async def _expire_submission_drafts(self, context: ActingContext) -> None:
         with trace_span("squid.worker.submission_draft_expiry", {"squid.surface": TraceSurface.BACKGROUND_LOOP}):
-            expired = await self._services.expire_submission_drafts(context=context)
-            await self._services.cleanup_submission_schematics(context=context)
-            await self._services.cleanup_submission_inference(context=context)
+            application = self._open(context)
+            expired = await application.submission_drafts.expire_due()
+            await application.submission_schematics.cleanup()
+            await application.submission_inference.cleanup()
         if expired:
             logger.info(
                 "Expired inactive submission drafts",
                 extra={"squid.submissions.drafts_expired": expired},
             )
 
-    async def _cleanup_work_activity(self, *, context: ActingContext) -> None:
+    async def _cleanup_work_activity(self, context: ActingContext) -> None:
         with trace_span("squid.worker.work_activity_retention", {"squid.surface": TraceSurface.BACKGROUND_LOOP}):
-            deleted = await self._services.purge_work_activity(context=context)
+            deleted = await self._open(context).purge_work_activity()
         if deleted:
             logger.info("Expired work activity removed", extra={"squid.work_activity.deleted": deleted})
 
-    async def _cleanup_error_reports(self, *, context: ActingContext) -> None:
+    async def _cleanup_error_reports(self, context: ActingContext) -> None:
         with trace_span("squid.worker.error_report_retention", {"squid.surface": TraceSurface.BACKGROUND_LOOP}):
-            deleted = await self._services.error_reports.purge_expired(context=context)
+            deleted = await self._open(context).error_reports.purge_expired()
         if deleted:
             logger.info(
                 "Expired error reports removed",
@@ -420,32 +443,46 @@ async def _run_worker(config: WorkerProcessConfig, *, stop_event: asyncio.Event 
             native_analyzer = await analyzers.enter_async_context(pool.running())
         else:
             native_analyzer = NullSchematicAnalyzer("The worker does not have the schematic engine installed.")
-        schematic_jobs = SchematicJobRunner(
-            runtime.services.schematic_jobs,
-            runtime.services.artifacts,
-            native_analyzer,
-            schematic_config,
-        )
         # The worker subscribes to nothing, so its bus stays empty and the bridge is
         # purely an outbound path: a finished render tells the bot's panels to repaint.
-        open_topic_bridge = runtime.services.open_topic_bridge
-        topic_bridge = await open_topic_bridge(LocalTopicBus()) if open_topic_bridge is not None else None
-        schematic_renders = SchematicPreviewWorker(
-            runtime.services.schematic_renders,
-            runtime.services.schematics.previews,
-            runtime.services.artifacts,
-            str(schematic_config.render_public_base_url)
-            if schematic_config.render_public_base_url is not None
-            else None,
-            enabled=schematic_config.render_enabled,
-            topics=topic_bridge,
+        # Process-level wiring is the same in every application; open one to read it.
+        startup = runtime.open(ActingContext.worker("worker-startup"))
+        topic_bridge = (
+            await startup.open_topic_bridge(LocalTopicBus()) if startup.open_topic_bridge is not None else None
         )
+        render_base_url = schematic_config.render_public_base_url
+
+        def schematic_jobs(context: ActingContext) -> SchematicJobRunner:
+            application = runtime.open(context)
+            return SchematicJobRunner(
+                application.schematic_jobs,
+                application.artifacts,
+                native_analyzer,
+                schematic_config,
+                attempts=schematic_jobs,
+                actor=context.effective,
+            )
+
+        def schematic_renders(context: ActingContext) -> SchematicPreviewWorker:
+            application = runtime.open(context)
+            return SchematicPreviewWorker(
+                application.schematic_renders,
+                application.schematics.previews,
+                application.artifacts,
+                str(render_base_url) if render_base_url is not None else None,
+                enabled=schematic_config.render_enabled,
+                topics=topic_bridge,
+                attempts=schematic_renders,
+                actor=context.effective,
+            )
+
         worker = DatabaseWorker(
-            runtime.services,
+            runtime.open,
             runtime.keep_database_active,
             config.worker,
             schematic_jobs,
             schematic_renders,
+            event_wake_listener=startup.event_wake_listener,
             schematic_pool=native_analyzer if isinstance(native_analyzer, SchematicWorkerPool) else None,
         )
 
@@ -461,7 +498,7 @@ async def _run_worker(config: WorkerProcessConfig, *, stop_event: asyncio.Event 
                 worker.supervisor.start(topic_bridge.run(), name=RuntimeJob.TOPIC_BRIDGE)
             start_log_capture(
                 worker.supervisor,
-                runtime.services.error_reports,
+                lambda context: runtime.open(context).error_reports,
                 enabled=config.diagnostics.capture_logged_errors,
                 capacity=config.diagnostics.log_capture_queue,
             )

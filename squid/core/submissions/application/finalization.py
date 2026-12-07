@@ -7,7 +7,7 @@ stored attempt survives restarts, so clients can retrieve its progress or result
 """
 
 import logging
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Protocol
 from uuid import UUID
@@ -51,7 +51,7 @@ from squid.core.submissions.errors import (
 )
 from squid.core.unit_of_work import UnitOfWorkFactory
 from squid.core.validation import RuleIssue
-from squid.core.worker_context import worker_execution, worker_scope
+from squid.core.worker_context import worker_execution
 from squid_i18n import md_tr
 
 MAX_FINALIZATION_JOB_CLAIM = 32
@@ -142,13 +142,7 @@ class SubmissionExecutor(Protocol):
     worker has replaced the claim, or a rejection if the draft needs correction.
     """
 
-    async def execute(
-        self,
-        job: ClaimedFinalizationJob,
-        *,
-        now: Instant,
-        context: ActingContext,
-    ) -> BuildSubmissionResult | None: ...
+    async def execute(self, job: ClaimedFinalizationJob, *, now: Instant) -> BuildSubmissionResult | None: ...
 
 
 class FinalizationJobRepository(Protocol):
@@ -215,10 +209,10 @@ class FinalizationJobRepository(Protocol):
 
 class DraftEditor(Protocol):
     async def create(
-        self, build_id: int, category: str, capabilities: frozenset[str], locale: str | None, *, context: ActingContext
+        self, build_id: int, category: str, capabilities: frozenset[str], locale: str | None
     ) -> StoredDraft: ...
-    async def finish(self, draft_id: UUID, locale: str | None, *, context: ActingContext) -> DraftEditResult: ...
-    async def rebase(self, draft_id: UUID, expected_revision: int, *, context: ActingContext) -> StoredDraft: ...
+    async def finish(self, draft_id: UUID, locale: str | None) -> DraftEditResult: ...
+    async def rebase(self, draft_id: UUID, expected_revision: int) -> StoredDraft: ...
 
 
 class SubmissionFinalizationService:
@@ -238,7 +232,11 @@ class SubmissionFinalizationService:
         uow_factory: UnitOfWorkFactory[FinalizationUnitOfWork],
         editor: DraftEditor | None = None,
         retention_days: int = DEFAULT_DRAFT_RETENTION_DAYS,
+        attempts: Callable[[ActingContext], SubmissionFinalizationService] | None = None,
+        actor: Actor,
     ) -> None:
+        self._actor = actor
+        self._attempts = attempts or (lambda _attempt: self)
         if retention_days < 1:
             msg = tr(t"submissions-attention-retention-positive = finalization attention retention must be positive")
             raise InvalidStateError(msg)
@@ -249,7 +247,7 @@ class SubmissionFinalizationService:
         self._retention_days = retention_days
 
     async def submit(
-        self, draft_id: UUID, *, context: ActingContext, locale: str | None, now: Instant | None = None
+        self, draft_id: UUID, *, locale: str | None, now: Instant | None = None
     ) -> SubmissionRequestResult | DraftEditResult:
         """Queue a validated draft or retain the issues that prevent finalization.
 
@@ -257,26 +255,16 @@ class SubmissionFinalizationService:
         artifact processing remains, retain a wait that the worker can recheck.
         Other preparation issues are retained for correction before resubmission.
         """
-        actor = context.effective
-        with context.scope():
-            current = await self._drafts.get_accessible(draft_id, context=context, owner_only=True)
-            if current.edit_source is not None:
-                if self.editor is None:
-                    raise InvalidStateError
-                return await self.editor.finish(draft_id, locale, context=context)
-            return await self._submit(
-                current, actor, locale=locale, now=now or Instant.now(), refresh_retention=True, context=context
-            )
+        actor = self._actor
+        current = await self._drafts.get_accessible(draft_id, owner_only=True)
+        if current.edit_source is not None:
+            if self.editor is None:
+                raise InvalidStateError
+            return await self.editor.finish(draft_id, locale)
+        return await self._submit(current, actor, locale=locale, now=now or Instant.now(), refresh_retention=True)
 
     async def _submit(
-        self,
-        current: StoredDraft,
-        actor: Actor,
-        *,
-        locale: str | None,
-        now: Instant,
-        refresh_retention: bool,
-        context: ActingContext,
+        self, current: StoredDraft, actor: Actor, *, locale: str | None, now: Instant, refresh_retention: bool
     ) -> SubmissionRequestResult:
         draft_id = current.snapshot.id
         if current.snapshot.status is DraftStatus.PROCESSING:
@@ -304,7 +292,7 @@ class SubmissionFinalizationService:
         try:
             async with self._uow_factory() as uow:
                 latest = await self._drafts.get_accessible_in(uow, draft_id, actor, owner_only=True)
-            validated = await self._drafts.validate_snapshot(latest, locale=locale, context=context)
+            validated = await self._drafts.validate_snapshot(latest, locale=locale)
             if validated.draft.snapshot.revision != current.snapshot.revision:
                 raise DraftRevisionConflictError(
                     expected=current.snapshot.revision, current=validated.draft.snapshot.revision
@@ -335,7 +323,7 @@ class SubmissionFinalizationService:
                 await uow.commit()
                 return result
 
-        preparation = await self._preparation.prepare(validated, context=context)
+        preparation = await self._preparation.prepare(validated)
         if isinstance(preparation, PreparationRejected | PreparationWaiting):
             async with self._uow_factory() as uow:
                 await self._drafts.get_accessible_in(uow, draft_id, actor, owner_only=True)
@@ -361,80 +349,70 @@ class SubmissionFinalizationService:
             await uow.commit()
             return result
 
-    async def resume_waiting(self, *, context: ActingContext, now: Instant, limit: int = 8) -> None:
-        """Recheck reserved attachment waits without renewing their retention period."""
-        with worker_scope(context):
-            async with self._uow_factory() as uow:
-                drafts = await uow.finalization_jobs.reserve_preparations(now=now, limit=limit)
-                await uow.commit()
-            for draft in drafts:
-                with worker_execution("submission-preparation", draft.preparation_attempt) as attempt:
-                    try:
-                        requester = (
-                            UserActor(account_id=draft.submission_actor_account_id)
-                            if draft.submission_actor_account_id is not None
-                            else AnonymousActor()
-                        )
-                        await self._submit(
-                            draft,
-                            requester,
-                            locale=None,
-                            now=now,
-                            refresh_retention=False,
-                            context=attempt,
-                        )
-                    except DraftAccessDeniedError, PermissionDeniedError:
-                        async with self._uow_factory() as uow:
-                            await uow.finalization_jobs.record_preparation_attention(
-                                draft,
-                                (SubmissionAttentionIssue("submission", SubmissionAttentionReason.PERMISSION_REVOKED),),
-                                now=now,
-                                expires_at=draft.expires_at,
-                                actor_account_id=draft.submission_actor_account_id,
-                            )
-                            await uow.commit()
-                    except DraftRevisionConflictError, DraftNotFoundError, DraftStateConflictError:
-                        # Edits, deletion, expiry, or account merges invalidate this reservation.
-                        continue
+    async def resume_waiting(self, *, now: Instant, limit: int = 8) -> None:
+        """Recheck reserved attachment waits without renewing their retention period.
 
-    async def status(
-        self, draft_id: UUID, *, context: ActingContext
-    ) -> SubmissionRequestResult | DraftEditResult | None:
-        """Return retained finalization state after checking owner or staff access."""
-        actor = context.effective
-        with context.scope():
-            async with self._uow_factory() as uow:
-                draft = await self._drafts.get_accessible_in(uow, draft_id, actor)
-                if draft.edit_source is not None:
-                    return draft.edit_source.result
-                if draft.preparation_issues:
-                    return DraftPreparationSnapshot(
-                        draft_id,
-                        draft.snapshot.revision,
-                        draft.preparation_issues,
-                        draft.preparation_retry_at is not None,
+        Each recheck is its own invocation, run by the service `attempts` opens.
+        """
+        self._actor.require_worker()
+        async with self._uow_factory() as uow:
+            drafts = await uow.finalization_jobs.reserve_preparations(now=now, limit=limit)
+            await uow.commit()
+        for draft in drafts:
+            with worker_execution("submission-preparation", draft.preparation_attempt) as attempt:
+                service = self._attempts(attempt)
+                try:
+                    requester = (
+                        UserActor(account_id=draft.submission_actor_account_id)
+                        if draft.submission_actor_account_id is not None
+                        else AnonymousActor()
                     )
-                return await uow.finalization_jobs.get(draft_id)
+                    await service._submit(draft, requester, locale=None, now=now, refresh_retention=False)
+                except DraftAccessDeniedError, PermissionDeniedError:
+                    async with service._uow_factory() as uow:
+                        await uow.finalization_jobs.record_preparation_attention(
+                            draft,
+                            (SubmissionAttentionIssue("submission", SubmissionAttentionReason.PERMISSION_REVOKED),),
+                            now=now,
+                            expires_at=draft.expires_at,
+                            actor_account_id=draft.submission_actor_account_id,
+                        )
+                        await uow.commit()
+                except DraftRevisionConflictError, DraftNotFoundError, DraftStateConflictError:
+                    # Edits, deletion, expiry, or account merges invalidate this reservation.
+                    continue
 
-    async def attempt(
-        self, draft_id: UUID, attempt_id: UUID, *, context: ActingContext
-    ) -> FinalizationJobSnapshot | None:
+    async def status(self, draft_id: UUID) -> SubmissionRequestResult | DraftEditResult | None:
+        """Return retained finalization state after checking owner or staff access."""
+        actor = self._actor
+        async with self._uow_factory() as uow:
+            draft = await self._drafts.get_accessible_in(uow, draft_id, actor)
+            if draft.edit_source is not None:
+                return draft.edit_source.result
+            if draft.preparation_issues:
+                return DraftPreparationSnapshot(
+                    draft_id,
+                    draft.snapshot.revision,
+                    draft.preparation_issues,
+                    draft.preparation_retry_at is not None,
+                )
+            return await uow.finalization_jobs.get(draft_id)
+
+    async def attempt(self, draft_id: UUID, attempt_id: UUID) -> FinalizationJobSnapshot | None:
         """Read a retained attempt only within its accessible parent draft."""
-        actor = context.effective
-        with context.scope():
-            async with self._uow_factory() as uow:
-                await self._drafts.get_accessible_in(uow, draft_id, actor)
-                return await uow.finalization_jobs.get_attempt(draft_id, attempt_id)
+        actor = self._actor
+        async with self._uow_factory() as uow:
+            await self._drafts.get_accessible_in(uow, draft_id, actor)
+            return await uow.finalization_jobs.get_attempt(draft_id, attempt_id)
 
     async def attempts(
-        self, draft_id: UUID, *, context: ActingContext, selector: PageSelector = FIRST_PAGE, page_size: int = 20
+        self, draft_id: UUID, *, selector: PageSelector = FIRST_PAGE, page_size: int = 20
     ) -> Page[FinalizationJobSnapshot]:
         """Page attempt history newest first."""
-        actor = context.effective
-        with context.scope():
-            async with self._uow_factory() as uow:
-                await self._drafts.get_accessible_in(uow, draft_id, actor)
-                return await uow.finalization_jobs.list_attempts(draft_id, selector=selector, page_size=page_size)
+        actor = self._actor
+        async with self._uow_factory() as uow:
+            await self._drafts.get_accessible_in(uow, draft_id, actor)
+            return await uow.finalization_jobs.list_attempts(draft_id, selector=selector, page_size=page_size)
 
 
 class SubmissionFinalizationWorker:
@@ -448,6 +426,7 @@ class SubmissionFinalizationWorker:
         max_attempts: int = DEFAULT_FINALIZATION_ATTEMPTS,
         retention_days: int = DEFAULT_DRAFT_RETENTION_DAYS,
         preparation: SubmissionFinalizationService | None = None,
+        attempts: Callable[[ActingContext], SubmissionFinalizationWorker] | None = None,
     ) -> None:
         if max_attempts < 1 or retention_days < 1:
             msg = tr(t"submissions-retry-retention-limits = finalization retry and retention limits must be positive")
@@ -457,36 +436,37 @@ class SubmissionFinalizationWorker:
         self._max_attempts = max_attempts
         self._retention_days = retention_days
         self._preparation = preparation
+        self._attempts = attempts or (lambda _attempt: self)
 
-    async def process_batch(self, *, context: ActingContext, limit: int = 8, now: Instant | None = None) -> None:
+    async def process_batch(self, *, limit: int = 8, now: Instant | None = None) -> None:
         """Recheck attachment waits, then claim and process up to limit jobs in order.
 
         Commit claims before running the executor. Unexpected exceptions are
         recorded for retry; cancellations leave the lease to expire. Successful
-        execution has already committed its build and receipt.
+        execution has already committed its build and receipt. Each job is its own
+        invocation, run by the worker `attempts` opens.
         """
-        with worker_scope(context):
-            if not 1 <= limit <= MAX_FINALIZATION_JOB_CLAIM:
-                maximum = MAX_FINALIZATION_JOB_CLAIM
-                raise InvalidStateError(
-                    md_tr(
-                        t"submissions-claim-limit = finalization claim limit must be between 1 and {maximum}",
-                    )
+        if not 1 <= limit <= MAX_FINALIZATION_JOB_CLAIM:
+            maximum = MAX_FINALIZATION_JOB_CLAIM
+            raise InvalidStateError(
+                md_tr(
+                    t"submissions-claim-limit = finalization claim limit must be between 1 and {maximum}",
                 )
-            claimed_at = now or Instant.now()
-            if self._preparation is not None:
-                await self._preparation.resume_waiting(now=claimed_at, limit=limit, context=context)
-            async with self._uow_factory() as uow:
-                jobs = await uow.finalization_jobs.claim(now=claimed_at, limit=limit)
-                await uow.commit()
-            for job in jobs:
-                with worker_execution("submission-finalization", job.claim_token) as attempt:
-                    await self._process(job, now=claimed_at, context=attempt)
+            )
+        claimed_at = now or Instant.now()
+        if self._preparation is not None:
+            await self._preparation.resume_waiting(now=claimed_at, limit=limit)
+        async with self._uow_factory() as uow:
+            jobs = await uow.finalization_jobs.claim(now=claimed_at, limit=limit)
+            await uow.commit()
+        for job in jobs:
+            with worker_execution("submission-finalization", job.claim_token) as attempt:
+                await self._attempts(attempt)._process(job, now=claimed_at)
 
-    async def _process(self, job: ClaimedFinalizationJob, *, now: Instant, context: ActingContext) -> None:
+    async def _process(self, job: ClaimedFinalizationJob, *, now: Instant) -> None:
         expires_at = now.add(days=self._retention_days, days_assumed_24h_ok=True)
         try:
-            result = await self._executor.execute(job, now=now, context=context)
+            result = await self._executor.execute(job, now=now)
         except Exception as error:
             logger.exception("Submission finalization failed for draft %s, job %s", job.draft_id, job.job_id)
             retry_at = now.add(seconds=_retry_delay(job.attempts))

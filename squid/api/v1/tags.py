@@ -12,7 +12,6 @@ from squid.api.errors import responses
 from squid.api.pagination import CursorParam, ListResponse, OffsetParam, Page, PageSizeParam, resolve_selector
 from squid.api.v1 import tag_proposals
 from squid.api.v1.browser_views import BrowserViews, TagDetail, TagSummary
-from squid.core.actors import ActingContext
 from squid.core.tags.domain import TagAuthority, TagSemanticKind
 from squid.core.tags.errors import TagNotFoundError
 from squid.core.tags.models import TagListSort
@@ -37,7 +36,7 @@ async def list_tags(
     offset: OffsetParam = None,
 ) -> Page[TagSummary]:
     """List published tag definitions."""
-    definitions = await tags.public_definitions(kind=kind, authority=authority, q=q, context=ActingContext.current())
+    definitions = await tags.public_definitions(kind=kind, authority=authority, q=q)
     page = sort.page(definitions, selector=resolve_selector(offset=offset, cursor=cursor), page_size=page_size)
     return Page[TagSummary].from_domain(page, TagSummary.from_definition)
 
@@ -52,7 +51,7 @@ async def list_tags(
 )
 async def get_tag(tag_id: FromPath[int], tags: Tags, caller: CurrentCaller, application: Application) -> TagDetail:
     """Return one published tag definition."""
-    definition = await tags.public_definition(tag_id, context=ActingContext.current())
+    definition = await tags.public_definition(tag_id)
     if definition is None:
         raise TagNotFoundError(tag_id)
     return await BrowserViews(application, caller).tag(definition)
@@ -70,7 +69,7 @@ async def look_up_tag(
     slug: Annotated[str, QueryParameter(min_length=1)], tags: Tags, caller: CurrentCaller, application: Application
 ) -> TagDetail:
     """Resolve a current or former slug to its published tag."""
-    definition = await tags.public_definition(slug, context=ActingContext.current())
+    definition = await tags.public_definition(slug)
     if definition is None:
         raise TagNotFoundError(slug)
     return await BrowserViews(application, caller).tag(definition)

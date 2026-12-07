@@ -3,7 +3,7 @@
 from collections.abc import Sequence
 from dataclasses import replace
 
-from squid.core.actors import ActingContext, application_operation
+from squid.core.actors import Actor
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector
 from squid.core.permissions.application.services import PermissionService
 from squid.core.permissions.domain.catalogue import RECORD_ENTRY_INSPECT, RECORD_ENTRY_REBUILD
@@ -37,42 +37,34 @@ class RecordAdministrationService:
         permissions: PermissionService,
         *,
         uow_factory: UnitOfWorkFactory[RecordUnitOfWork],
+        actor: Actor,
     ) -> None:
+        self._actor = actor
         self._computation = computation
         self._permissions = permissions
         self._uow_factory = uow_factory
 
-    async def rebuild(
-        self,
-        *,
-        context: ActingContext,
-        kinds: Sequence[BuildKind],
-    ) -> RebuildSummary:
+    async def rebuild(self, *, kinds: Sequence[BuildKind]) -> RebuildSummary:
         """Refresh the current release and recompute every record of `kinds`."""
-        with context.scope():
-            await self._permissions.require(context.effective, RECORD_ENTRY_REBUILD)
-            async with self._uow_factory() as uow:
-                await uow.record_settings.refresh_current_version()
-                await uow.commit()
-            return await self._computation.rebuild(kinds=kinds, context=context)
+        await self._permissions.require(self._actor, RECORD_ENTRY_REBUILD)
+        async with self._uow_factory() as uow:
+            await uow.record_settings.refresh_current_version()
+            await uow.commit()
+        return await self._computation.rebuild(kinds=kinds)
 
-    @application_operation
-    async def set_version_alias(
-        self, edition: Edition, name: str, version_id: int, *, context: ActingContext
-    ) -> RecordReleaseAlias:
-        await self._permissions.require(context.effective, RECORD_ENTRY_REBUILD)
+    async def set_version_alias(self, edition: Edition, name: str, version_id: int) -> RecordReleaseAlias:
+        await self._permissions.require(self._actor, RECORD_ENTRY_REBUILD)
         async with self._uow_factory() as uow:
             alias = await uow.record_settings.set_version_alias(edition, name, version_id)
             await uow.commit()
         return alias
 
-    async def request_backstop(self, *, kinds: Sequence[BuildKind], context: ActingContext) -> None:
+    async def request_backstop(self, *, kinds: Sequence[BuildKind]) -> None:
         """Queue a full recompute of `kinds` that reports every unexplained difference as drift."""
-        with context.scope():
-            await self._permissions.require(context.effective, RECORD_ENTRY_REBUILD)
-            async with self._uow_factory() as uow:
-                await uow.record_queue.request_full(kinds, target=RecomputeTarget.BACKSTOP)
-                await uow.commit()
+        await self._permissions.require(self._actor, RECORD_ENTRY_REBUILD)
+        async with self._uow_factory() as uow:
+            await uow.record_queue.request_full(kinds, target=RecomputeTarget.BACKSTOP)
+            await uow.commit()
 
 
 class RecordService:
@@ -89,55 +81,50 @@ class RecordService:
         *,
         permissions: PermissionService,
         uow_factory: UnitOfWorkFactory[RecordUnitOfWork],
+        actor: Actor,
     ) -> None:
+        self._actor = actor
         self._uow_factory = uow_factory
         self._computation = computation
         self._permissions = permissions
 
-    @application_operation
-    async def gaps(self, *, kind: BuildKind | None = None, context: ActingContext) -> Sequence[RecordGap]:
+    async def gaps(self, *, kind: BuildKind | None = None) -> Sequence[RecordGap]:
         """Return decisive facts missing from current record results."""
-        await self._permissions.require(context.effective, RECORD_ENTRY_INSPECT)
+        await self._permissions.require(self._actor, RECORD_ENTRY_INSPECT)
         async with self._uow_factory() as uow:
             return await uow.record_diagnostics.list_gaps(kind=kind)
 
-    @application_operation
-    async def title_gaps(
-        self, *, kind: BuildKind | None = None, context: ActingContext
-    ) -> Sequence[RecordNameDiagnostic]:
+    async def title_gaps(self, *, kind: BuildKind | None = None) -> Sequence[RecordNameDiagnostic]:
         """Return current record names requiring tag review."""
-        await self._permissions.require(context.effective, RECORD_ENTRY_INSPECT)
+        await self._permissions.require(self._actor, RECORD_ENTRY_INSPECT)
         async with self._uow_factory() as uow:
             return await uow.record_diagnostics.list_title_gaps(kind=kind)
 
-    @application_operation
-    async def request_recompute(self, record_id: int, *, context: ActingContext) -> bool:
+    async def request_recompute(self, record_id: int) -> bool:
         """Queue every criterion of a record's category; return False for an unknown record."""
-        await self._permissions.require(context.effective, RECORD_ENTRY_INSPECT)
+        await self._permissions.require(self._actor, RECORD_ENTRY_INSPECT)
         async with self._uow_factory() as uow:
             queued = await uow.record_queue.request_record(record_id)
             await uow.commit()
         return queued
 
-    @application_operation
-    async def restrict_record(self, record_id: int, restrictions: frozenset[int], *, context: ActingContext) -> int:
+    async def restrict_record(self, record_id: int, restrictions: frozenset[int]) -> int:
         """Request the selected record's category with additional restrictions in every maintained scope."""
-        await self._permissions.require(context.effective, RECORD_ENTRY_INSPECT)
+        await self._permissions.require(self._actor, RECORD_ENTRY_INSPECT)
         async with self._uow_factory() as uow:
             categories = await uow.record_publication.record_categories(frozenset({record_id}))
         for _, identity in categories:
             narrowed = replace(identity, restriction_ids=tuple(sorted(restrictions.union(identity.restriction_ids))))
-            return await self.lookup_or_materialize(narrowed, context=context)
+            return await self.lookup_or_materialize(narrowed)
         raise RecordNotFoundError(record_id)
 
-    @application_operation
-    async def lookup_or_materialize(self, identity: CategoryIdentity, *, context: ActingContext) -> int:
+    async def lookup_or_materialize(self, identity: CategoryIdentity) -> int:
         """Save a valid exact category and queue its records; return how many were queued.
 
         A saved category is kept in every maintained version scope, so it needs a
         qualifying build in some version but not in each one.
         """
-        await self._permissions.require(context.effective, RECORD_ENTRY_INSPECT)
+        await self._permissions.require(self._actor, RECORD_ENTRY_INSPECT)
         async with self._uow_factory() as uow:
             await uow.record_candidates.begin_computation()
             source = tuple(await uow.record_candidates.list_confirmed(identity.kind))
@@ -151,36 +138,27 @@ class RecordService:
             await uow.commit()
         return queued
 
-    @application_operation
-    async def inspect(
-        self, title_id: int, *, version: str = RecordVersionShortcut.ALL_TIME, context: ActingContext
-    ) -> RecordInspection | None:
+    async def inspect(self, title_id: int, *, version: str = RecordVersionShortcut.ALL_TIME) -> RecordInspection | None:
         """Compute a title in one scope from current builds and compare it with what is published.
 
         `version` is `all_time`, a release ID or an alias. Nothing is published. The
         comparison covers holders, gaps and the members of the title's category.
         """
-        await self._permissions.require(context.effective, RECORD_ENTRY_INSPECT)
+        await self._permissions.require(self._actor, RECORD_ENTRY_INSPECT)
         async with self._uow_factory() as uow:
             stored = await uow.record_diagnostics.stored_record(title_id, version)
         if stored is None:
             return None
-        return await self._computation.inspect(stored, context=context)
+        return await self._computation.inspect(stored)
 
-    @application_operation
-    async def recompute_queue(
-        self, *, selector: PageSelector, page_size: int, context: ActingContext
-    ) -> Page[RecomputeItem]:
+    async def recompute_queue(self, *, selector: PageSelector, page_size: int) -> Page[RecomputeItem]:
         """Return pending and failed recompute requests, oldest first."""
-        await self._permissions.require(context.effective, RECORD_ENTRY_INSPECT)
+        await self._permissions.require(self._actor, RECORD_ENTRY_INSPECT)
         async with self._uow_factory() as uow:
             return await uow.record_queue.list_items(selector=selector, page_size=page_size)
 
-    @application_operation
-    async def drift(
-        self, *, selector: PageSelector = FIRST_PAGE, page_size: int = 20, context: ActingContext
-    ) -> Page[RecordDrift]:
+    async def drift(self, *, selector: PageSelector = FIRST_PAGE, page_size: int = 20) -> Page[RecordDrift]:
         """Return backstop differences, newest first."""
-        await self._permissions.require(context.effective, RECORD_ENTRY_INSPECT)
+        await self._permissions.require(self._actor, RECORD_ENTRY_INSPECT)
         async with self._uow_factory() as uow:
             return await uow.record_diagnostics.list_drift(selector=selector, page_size=page_size)

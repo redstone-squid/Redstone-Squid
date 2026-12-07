@@ -4,7 +4,8 @@ from collections.abc import Iterator, Sequence
 
 import pytest
 
-from squid.core.actors import ActingContext, AnonymousActor
+from squid.core.actors import ActingContext, AnonymousActor, current_acting_context
+from squid.core.cache import TtlCache
 from squid.core.search.application.fields import DEFAULT_FIELD_REGISTRY, FieldDefinition, FieldRegistry, FieldType
 from squid.core.suggestions.application.queries import TagEntry
 from squid.core.suggestions.domain import SuggestionRequest
@@ -14,7 +15,7 @@ from squid.core.suggestions.infrastructure.providers.search_query import SearchQ
 
 @pytest.fixture(autouse=True)
 def public_query() -> Iterator[None]:
-    with ActingContext.direct(AnonymousActor()).scope():
+    with current_acting_context.set(ActingContext.direct(AnonymousActor())):
         yield
 
 
@@ -22,7 +23,7 @@ class StaticFields:
     def __init__(self, registry: FieldRegistry = DEFAULT_FIELD_REGISTRY) -> None:
         self.registry = registry
 
-    async def fields(self, *, context: ActingContext) -> FieldRegistry:
+    async def fields(self) -> FieldRegistry:
         return self.registry
 
 
@@ -53,7 +54,7 @@ class FakeFilterValues:
 
 def provider(values: dict[str, list[str]] | None = None) -> tuple[SearchQueryProvider, FakeFilterValues]:
     filters = FakeFilterValues(values)
-    return SearchQueryProvider(StaticFields(), filters), filters
+    return SearchQueryProvider(StaticFields(), filters, cache=TtlCache()), filters
 
 
 async def suggest(query: str, cursor: int | None = None, **values: list[str]):
@@ -132,7 +133,7 @@ async def test_catalogue_completions_use_the_scoped_registry() -> None:
     assert "approved" in {item.value for item in result.items}
     assert len(result.items) == 3
 
-    fields = await SearchFieldProvider(StaticFields()).candidates(
+    fields = await SearchFieldProvider(StaticFields(), cache=TtlCache()).candidates(
         SuggestionRequest(source="search_fields", context={"scope": "records"})
     )
     names = {item.suggestion.value for item in fields}
@@ -144,7 +145,7 @@ async def test_catalogue_completions_use_the_scoped_registry() -> None:
 async def test_any_field_can_declare_fixed_suggestions(values: tuple[str, ...]) -> None:
     registry = FieldRegistry((FieldDefinition("custom", FieldType.TEXT, suggested_values=values),))
     filters = FakeFilterValues({"custom": ["From index"]})
-    instance = SearchQueryProvider(StaticFields(registry), filters)
+    instance = SearchQueryProvider(StaticFields(registry), filters, cache=TtlCache())
 
     result = await instance.suggest(SuggestionRequest(source="search_query", query="custom:F", limit=10))
 
@@ -212,10 +213,12 @@ async def test_an_explicit_cursor_completes_mid_query() -> None:
 
 
 async def test_field_and_sort_suggestions_read_as_words() -> None:
-    fields = await SearchFieldProvider(StaticFields()).candidates(
+    fields = await SearchFieldProvider(StaticFields(), cache=TtlCache()).candidates(
         SuggestionRequest(source="search_fields", locale="en-GB")
     )
-    sorts = await SearchSortProvider(StaticFields()).candidates(SuggestionRequest(source="search_sorts"))
+    sorts = await SearchSortProvider(StaticFields(), cache=TtlCache()).candidates(
+        SuggestionRequest(source="search_sorts")
+    )
 
     opening = next(item for item in fields if item.suggestion.value == "opening_time")
     assert (opening.suggestion.label, opening.suggestion.description) == ("Opening time", "opening_time")

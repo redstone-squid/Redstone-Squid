@@ -7,7 +7,7 @@ from uuid import UUID, uuid4, uuid5
 
 from whenever import Instant
 
-from squid.core.actors import ActingContext, Actor
+from squid.core.actors import Actor
 from squid.core.builds.application import BuildService
 from squid.core.builds.application.edit_values import BuildState
 from squid.core.builds.application.ports import BuildUnitOfWork
@@ -69,82 +69,73 @@ class RecalculationProposalService:
         permissions: PermissionService,
         *,
         uow_factory: UnitOfWorkFactory[RevisionUnitOfWork],
+        actor: Actor,
     ) -> None:
+        self._actor = actor
         self._uow_factory = uow_factory
         self._builds = builds
         self._permissions = permissions
 
     async def create(
-        self,
-        *,
-        run_id: UUID,
-        index: int,
-        owner_account_id: int,
-        context: ActingContext,
-        source_message_id: int,
-        candidate: BuildSpec,
+        self, *, run_id: UUID, index: int, owner_account_id: int, source_message_id: int, candidate: BuildSpec
     ) -> RecalculationProposal:
         """Retain one stable candidate; inference alone never writes the target build."""
-        actor = context.effective
-        with context.scope():
-            async with self._uow_factory() as uow:
-                if actor.linked_account_id is None:
-                    raise AccountRequiredError
-                await self._permissions.require(actor, BUILD_SUBMISSION_RECALC, uow=uow)
-                now = Instant.now()
-                result = await uow.recalculation_proposals.create(
-                    RecalculationProposal(
-                        uuid5(run_id, str(index)),
-                        run_id,
-                        owner_account_id,
-                        actor.linked_account_id,
-                        source_message_id,
-                        candidate,
-                        None,
-                        None,
-                        {},
-                        {},
-                        now,
-                        now.add(days=7, days_assumed_24h_ok=True),
-                    )
+        actor = self._actor
+        async with self._uow_factory() as uow:
+            if actor.linked_account_id is None:
+                raise AccountRequiredError
+            await self._permissions.require(actor, BUILD_SUBMISSION_RECALC, uow=uow)
+            now = Instant.now()
+            result = await uow.recalculation_proposals.create(
+                RecalculationProposal(
+                    uuid5(run_id, str(index)),
+                    run_id,
+                    owner_account_id,
+                    actor.linked_account_id,
+                    source_message_id,
+                    candidate,
+                    None,
+                    None,
+                    {},
+                    {},
+                    now,
+                    now.add(days=7, days_assumed_24h_ok=True),
                 )
-                await uow.commit()
-                return result
+            )
+            await uow.commit()
+            return result
 
-    async def get(self, proposal_id: UUID, *, context: ActingContext) -> RecalculationProposal:
+    async def get(self, proposal_id: UUID) -> RecalculationProposal:
         """Read a retained proposal under current owner or staff authority."""
-        actor = context.effective
-        with context.scope():
-            async with self._uow_factory() as uow:
-                proposal = await uow.recalculation_proposals.get(proposal_id)
-                if proposal is None:
-                    raise NotFoundError
-                await self._require_read_access(uow, (proposal,), actor)
-                return proposal
+        actor = self._actor
+        async with self._uow_factory() as uow:
+            proposal = await uow.recalculation_proposals.get(proposal_id)
+            if proposal is None:
+                raise NotFoundError
+            await self._require_read_access(uow, (proposal,), actor)
+            return proposal
 
     async def list_for_source(
         self,
         source_message_id: int,
         *,
-        context: ActingContext,
         sort: ChronologicalSort = ChronologicalSort.NEWEST,
         selector: PageSelector = FIRST_PAGE,
         page_size: int = 20,
     ) -> Page[RecalculationProposal]:
         """Return a page of history with the same visibility policy as individual reads."""
-        actor = context.effective
-        with context.scope():
-            async with self._uow_factory() as uow:
-                rows = await uow.recalculation_proposals.list_for_source(source_message_id)
-                await self._require_read_access(uow, rows, actor)
-                return sort.page(
-                    rows,
-                    selector=selector,
-                    page_size=page_size,
-                    identifier=lambda row: row.id,
-                    created_at=lambda row: row.created_at,
-                    id_type=UUID,
-                )
+        actor = self._actor
+        async with self._uow_factory() as uow:
+            rows = await uow.recalculation_proposals.list_for_source(source_message_id)
+            await self._require_read_access(uow, rows, actor)
+            return sort.page(
+                rows,
+                selector=selector,
+                page_size=page_size,
+                identifier=lambda row: row.id,
+                created_at=lambda row: row.created_at,
+                id_type=UUID,
+            )
 
     async def list_page(
         self,
@@ -153,17 +144,15 @@ class RecalculationProposalService:
         sort: RecalculationProposalSort = RecalculationProposalSort.ID,
         selector: PageSelector = FIRST_PAGE,
         page_size: int = 20,
-        context: ActingContext,
     ) -> Page[RecalculationProposal]:
         """Page every proposal for staff review."""
-        actor = context.effective
-        with context.scope():
-            async with self._uow_factory() as uow:
-                await self._permissions.require(actor, BUILD_SUBMISSION_EDIT, uow=uow)
-                now = Instant.now()
-                return await uow.recalculation_proposals.list_page(
-                    filters, sort=sort, selector=selector, page_size=page_size, now=now
-                )
+        actor = self._actor
+        async with self._uow_factory() as uow:
+            await self._permissions.require(actor, BUILD_SUBMISSION_EDIT, uow=uow)
+            now = Instant.now()
+            return await uow.recalculation_proposals.list_page(
+                filters, sort=sort, selector=selector, page_size=page_size, now=now
+            )
 
     async def _require_read_access(
         self, uow: RevisionUnitOfWork, proposals: Sequence[RecalculationProposal], actor: Actor
@@ -174,83 +163,74 @@ class RecalculationProposalService:
         ):
             await self._permissions.require(actor, BUILD_SUBMISSION_EDIT, uow=uow)
 
-    async def match(
-        self, proposal_id: UUID, build_id: int, *, context: ActingContext, renew: bool = False
-    ) -> RecalculationProposal:
+    async def match(self, proposal_id: UUID, build_id: int, *, renew: bool = False) -> RecalculationProposal:
         """Capture a fresh diff; renewed review creates a new immutable proposal identity."""
-        actor = context.effective
-        with context.scope():
-            proposal = await self.get(proposal_id, context=context)
-            self._require_pending(proposal)
-            build = await self._builds.get(build_id, context=context)
-            if build is None:
-                raise BuildNotFoundError(build_id)
-            await self._builds.authorize_edit(build, context=ActingContext.for_actor(actor))
-            if build.submitter_account_id != proposal.owner_account_id:
-                raise OwnershipRequiredError
-            if build_id not in await self._builds.list_ids_for_source_message(
-                proposal.source_message_id, context=context
-            ):
-                message = "Choose a build linked to this source message."
-                raise ValidationError(message)
-            before = BuildState.of(build).document()
-            await self._builds.prepare_edit(build, proposal.applied_to(build), context=ActingContext.for_actor(actor))
-            matched = replace(
-                proposal,
-                build_id=build_id,
-                expected_revision=build.revision,
-                before=before,
-                after=BuildState.of(build).document(),
-            )
-            async with self._uow_factory() as uow:
-                await self._require_read_access(uow, (proposal,), actor)
-                await self._builds.authorize_edit(build, uow=uow, context=ActingContext.for_actor(actor))
-                if renew:
-                    matched = replace(matched, id=uuid4(), approved_by_account_id=None, applied_revision=None)
-                    result = await uow.recalculation_proposals.create(matched)
-                else:
-                    result = await uow.recalculation_proposals.match(matched)
-                await uow.commit()
-                return result
+        actor = self._actor
+        proposal = await self.get(proposal_id)
+        self._require_pending(proposal)
+        build = await self._builds.get(build_id)
+        if build is None:
+            raise BuildNotFoundError(build_id)
+        await self._builds.authorize_edit(build, actor=actor)
+        if build.submitter_account_id != proposal.owner_account_id:
+            raise OwnershipRequiredError
+        if build_id not in await self._builds.list_ids_for_source_message(proposal.source_message_id):
+            message = "Choose a build linked to this source message."
+            raise ValidationError(message)
+        before = BuildState.of(build).document()
+        await self._builds.prepare_edit(build, proposal.applied_to(build), actor=actor)
+        matched = replace(
+            proposal,
+            build_id=build_id,
+            expected_revision=build.revision,
+            before=before,
+            after=BuildState.of(build).document(),
+        )
+        async with self._uow_factory() as uow:
+            await self._require_read_access(uow, (proposal,), actor)
+            await self._builds.authorize_edit(build, uow=uow, actor=actor)
+            if renew:
+                matched = replace(matched, id=uuid4(), approved_by_account_id=None, applied_revision=None)
+                result = await uow.recalculation_proposals.create(matched)
+            else:
+                result = await uow.recalculation_proposals.match(matched)
+            await uow.commit()
+            return result
 
-    async def approve(self, proposal_id: UUID, *, context: ActingContext) -> RecalculationProposal:
+    async def approve(self, proposal_id: UUID) -> RecalculationProposal:
         """Apply the reviewed changes after rechecking access and the build revision.
 
         An already applied proposal returns its receipt. A changed build or newly
         resolved values require another review; approval never silently updates
         the retained diff.
         """
-        actor = context.effective
-        with context.scope():
-            if actor.linked_account_id is None:
-                raise AccountRequiredError
-            proposal = await self.get(proposal_id, context=context)
-            if proposal.applied_revision is not None:
-                return proposal
-            self._require_pending(proposal)
-            if proposal.build_id is None or proposal.expected_revision is None:
-                message = "Match the candidate to a build and review its diff first."
-                raise ValidationError(message)
-            build = await self._builds.get(proposal.build_id, context=context)
-            if build is None:
-                raise BuildNotFoundError(proposal.build_id)
-            if build.revision != proposal.expected_revision:
-                raise BuildRevisionMismatchError(
-                    build.id or proposal.build_id,
-                    expected=proposal.expected_revision,
-                    current=build.revision,
-                )
-            prepared = await self._builds.prepare_edit(
-                build.copy_for_edit(), proposal.applied_to(build), context=ActingContext.for_actor(actor)
+        actor = self._actor
+        if actor.linked_account_id is None:
+            raise AccountRequiredError
+        proposal = await self.get(proposal_id)
+        if proposal.applied_revision is not None:
+            return proposal
+        self._require_pending(proposal)
+        if proposal.build_id is None or proposal.expected_revision is None:
+            message = "Match the candidate to a build and review its diff first."
+            raise ValidationError(message)
+        build = await self._builds.get(proposal.build_id)
+        if build is None:
+            raise BuildNotFoundError(proposal.build_id)
+        if build.revision != proposal.expected_revision:
+            raise BuildRevisionMismatchError(
+                build.id or proposal.build_id,
+                expected=proposal.expected_revision,
+                current=build.revision,
             )
-            if BuildState.of(prepared).document() != proposal.after:
-                message = "Resolved build values changed since review; renew the proposal before approving. "
-                raise ConflictError(message)
-            return await self._approve_prepared(proposal, prepared, actor)
+        prepared = await self._builds.prepare_edit(build.copy_for_edit(), proposal.applied_to(build), actor=actor)
+        if BuildState.of(prepared).document() != proposal.after:
+            message = "Resolved build values changed since review; renew the proposal before approving. "
+            raise ConflictError(message)
+        return await self._approve_prepared(proposal, prepared)
 
-    async def _approve_prepared(
-        self, proposal: RecalculationProposal, build: Build, actor: Actor
-    ) -> RecalculationProposal:
+    async def _approve_prepared(self, proposal: RecalculationProposal, build: Build) -> RecalculationProposal:
+        actor = self._actor
         if actor.linked_account_id is None:
             raise AccountRequiredError
         async with (
@@ -290,7 +270,7 @@ class RecalculationProposalService:
                 build.submission_status,
             ) or retained.owner_account_id != build.submitter_account_id:
                 raise AuthorizationError
-            await self._builds.authorize_edit(current, uow=uow, context=ActingContext.for_actor(actor))
+            await self._builds.authorize_edit(current, uow=uow, actor=actor)
             build.edited_time = Instant.now()
             await uow.builds.save(
                 build,

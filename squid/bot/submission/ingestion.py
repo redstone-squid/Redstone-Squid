@@ -9,7 +9,8 @@ user has already edited alone.
 
 import logging
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
+from dataclasses import replace
 from uuid import UUID, uuid5
 
 import discord
@@ -17,7 +18,7 @@ import discord
 from squid.bot.submission.draft_intake import receive_retained_file
 from squid.bot.submission.message_context import assemble_bundle
 from squid.bot.utils.accounts import get_or_create_discord_account_id
-from squid.core.actors import ActingContext, Actor, UserActor
+from squid.core.actors import Actor, UserActor
 from squid.core.errors import SquidError
 from squid.core.submissions.application.drafts import INGESTION_OPTIONAL_FIELDS
 from squid.core.submissions.application.finalization import DraftPreparationSnapshot
@@ -44,7 +45,7 @@ def message_bundle_run_id(primary: Sequence[discord.Message]) -> UUID:
 async def ingest_message_bundle(
     primary: Sequence[discord.Message],
     preceding: Sequence[discord.Message],
-    services: BotApplication,
+    application_for: Callable[[Actor], BotApplication],
     *,
     model: str,
     reasoning_effort: str | None = None,
@@ -56,51 +57,44 @@ async def ingest_message_bundle(
     The first primary author owns the run; callers check that author's indexing preference before
     entering. Primary message IDs determine its retry identity. Admission may queue
     complete drafts, while missing categories and ambiguous files remain for review.
+    `application_for` opens the invocation's application acting as the owner.
     """
     run_id = message_bundle_run_id(primary)
-    owner = await get_or_create_discord_account_id(services.accounts, primary[0].author)
     source = primary[0]
-    author = UserActor(
-        account_id=owner, discord_user_id=source.author.id, guild_id=source.guild.id if source.guild else None
-    )
-    context = ActingContext.for_actor(author)
-    with context.scope():
-        candidates = await services.submission_inference.resume(run_id, context=context)
-        if candidates is None:
-            source_files = tuple(
-                SubmissionSourceFile(
-                    uuid5(run_id, str(attachment.id)),
-                    attachment.filename,
-                    attachment.content_type,
-                    attachment.url,
-                    attachment.size,
-                    source_message_id=message.id,
-                )
-                for message in primary
-                for attachment in message.attachments
+    author = UserActor(discord_user_id=source.author.id, guild_id=source.guild.id if source.guild else None)
+    owner = await get_or_create_discord_account_id(application_for(author).accounts, source.author)
+    application = application_for(replace(author, account_id=owner))
+    candidates = await application.submission_inference.resume(run_id)
+    if candidates is None:
+        source_files = tuple(
+            SubmissionSourceFile(
+                uuid5(run_id, str(attachment.id)),
+                attachment.filename,
+                attachment.content_type,
+                attachment.url,
+                attachment.size,
+                source_message_id=message.id,
             )
-            bundle = await assemble_bundle(primary, preceding=preceding, include_images=include_images)
-            candidates = await services.submission_inference.infer(
-                run_id,
-                owner,
-                bundle,
-                model=model,
-                reasoning_effort=reasoning_effort,
-                source_files=source_files,
-                context=ActingContext.current(),
-            )
-        await admit_candidates(services, candidates, actor=context.effective, retry_failed=retry_failed)
+            for message in primary
+            for attachment in message.attachments
+        )
+        bundle = await assemble_bundle(primary, preceding=preceding, include_images=include_images)
+        candidates = await application.submission_inference.infer(
+            run_id,
+            owner,
+            bundle,
+            model=model,
+            reasoning_effort=reasoning_effort,
+            source_files=source_files,
+        )
+    await admit_candidates(application, candidates, retry_failed=retry_failed)
     return run_id
 
 
 async def admit_candidates(
-    services: BotApplication,
-    candidates: tuple[InferenceCandidate, ...],
-    *,
-    actor: Actor,
-    retry_failed: bool = False,
+    application: BotApplication, candidates: tuple[InferenceCandidate, ...], *, retry_failed: bool = False
 ) -> None:
-    """Try to submit untouched inferred drafts while preserving edits and unresolved files.
+    """Try to submit untouched inferred drafts as the owner `application` act for, preserving edits and files.
 
     Only drafts still at their initial inferred revision are admitted automatically.
     retry_failed also admits untouched drafts whose worker retries were exhausted.
@@ -114,9 +108,7 @@ async def admit_candidates(
         if candidate.spec.category is None:
             continue
         try:
-            draft = await materialize_candidate(
-                candidate, services.submission_drafts, services.submission_forms, actor=actor
-            )
+            draft = await materialize_candidate(candidate, application.submission_drafts, application.submission_forms)
             # Replayed deliveries must not submit a draft that the owner has since corrected.
             metadata_retry = (
                 retry_failed
@@ -152,12 +144,10 @@ async def admit_candidates(
                 if file_owners[source.id] > 1:
                     continue
                 try:
-                    await receive_retained_file(services, candidate.id, actor, source.id)
+                    await receive_retained_file(application, candidate.id, source.id)
                 except Exception:
                     logger.warning("Could not receive inferred source %s", source.id, exc_info=True)
-            outcome = await services.submission_finalization.submit(
-                candidate.id, locale=None, context=ActingContext.for_actor(actor)
-            )
+            outcome = await application.submission_finalization.submit(candidate.id, locale=None)
             assert not isinstance(outcome, DraftEditResult)  # Inference only creates new submissions.
             if isinstance(outcome, DraftPreparationSnapshot):
                 logger.warning(

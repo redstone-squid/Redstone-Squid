@@ -2,7 +2,7 @@
 
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from functools import partial
-from typing import Any, Literal, Protocol, override
+from typing import Any, Literal, override
 
 import squid_ui as sl
 import squid_ui.ext.discord as sd
@@ -11,9 +11,8 @@ from squid.bot.app import RedstoneSquid
 from squid.bot.lookup import pick
 from squid.bot.ui import tr, truncate_display_text
 from squid.bot.utils.permissions import Grants, requires_grant
-from squid.core.actors import ActingContext
 from squid.core.permissions.domain.catalogue import RECORD_ENTRY_INSPECT, RECORD_ENTRY_REBUILD
-from squid.core.records.application import RebuildSummary, RecordGap, RecordNameDiagnostic
+from squid.core.records.application import RecordGap, RecordNameDiagnostic
 from squid.core.records.domain import BuildKind
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape, ExtenderShape
 from squid.core.suggestions.domain import Suggestion
@@ -21,34 +20,6 @@ from squid.core.versions.domain import Edition
 from squid.core.vocabulary import RECORD_FACTS
 from squid_i18n import Text, md_tr
 from squid_ui.ext.discord.target_types import ComponentsV2Target
-
-
-class RecordOperations(Protocol):
-    """Record diagnostics and exact lookup operations."""
-
-    async def gaps(self, *, kind: BuildKind | None = None, context: ActingContext) -> Sequence[RecordGap]: ...
-
-    async def title_gaps(
-        self, *, kind: BuildKind | None = None, context: ActingContext
-    ) -> Sequence[RecordNameDiagnostic]: ...
-
-    async def request_recompute(self, record_id: int, *, context: ActingContext) -> bool: ...
-
-    async def lookup_or_materialize(self, identity: CategoryIdentity, *, context: ActingContext) -> int: ...
-
-    async def restrict_record(self, record_id: int, restrictions: frozenset[int], *, context: ActingContext) -> int: ...
-
-
-class RecordAdministration(Protocol):
-    """Record rebuild operation exposed by the maintenance tab."""
-
-    async def rebuild(
-        self,
-        *,
-        context: ActingContext,
-        kinds: Sequence[BuildKind],
-    ) -> RebuildSummary: ...
-
 
 _QUEUED_NOTICE = tr(t"records-recompute-queued = Queued the record for recomputation.")
 
@@ -128,13 +99,11 @@ class RecordsScreen(sd.Screen[None, Any, RedstoneSquid]):
 
     def __init__(
         self,
-        records: RecordOperations,
-        administration: RecordAdministration,
+        client: RedstoneSquid,
         *,
         grants: Grants,
     ) -> None:
-        self._records = records
-        self._administration = administration
+        self._client = client
         self.grants = grants
         self.open_build: BuildOpener | None = None
         """Opens a build from a gap's details; set by a host that can show builds."""
@@ -143,11 +112,9 @@ class RecordsScreen(sd.Screen[None, Any, RedstoneSquid]):
     def _reload_diagnostics(self) -> None:
         """Place fresh diagnostics lists, which load after the rest of the screen is shown."""
         if RECORD_ENTRY_INSPECT in self.grants:
-            self._gaps = _Diagnostics.tab(
-                lambda: self._records.gaps(context=ActingContext.current()), self._gap_browser
-            )
+            self._gaps = _Diagnostics.tab(lambda: self._client.current_application().records.gaps(), self._gap_browser)
             self._titles = _Diagnostics.tab(
-                lambda: self._records.title_gaps(context=ActingContext.current()), self._title_browser
+                lambda: self._client.current_application().records.title_gaps(), self._title_browser
             )
         self._build_tabs()
 
@@ -227,7 +194,7 @@ class RecordsScreen(sd.Screen[None, Any, RedstoneSquid]):
 
     @requires_grant(RECORD_ENTRY_INSPECT)
     async def _queue_category(self, record_id: int, event: sl.ActionEvent) -> None:
-        queued = await self._records.request_recompute(record_id, context=ActingContext.current())
+        queued = await self._client.current_application().records.request_recompute(record_id)
         await event.notice(_QUEUED_NOTICE if queued else tr(t"records-errors-record-not-found = Record not found."))
 
     def _build_tabs(self) -> None:
@@ -401,8 +368,8 @@ class RecordsScreen(sd.Screen[None, Any, RedstoneSquid]):
 
     @requires_grant(RECORD_ENTRY_INSPECT)
     async def _restrict_record(self, event: sd.ActionEvent, item: Suggestion) -> None:
-        count = await self._records.restrict_record(
-            int(item.value), frozenset(int(tag.value) for tag in self._restrictions), context=ActingContext.current()
+        count = await self._client.current_application().records.restrict_record(
+            int(item.value), frozenset(int(tag.value) for tag in self._restrictions)
         )
         await event.notice(tr(t"records-lookup-queued = Saved the category and queued {count} records."))
 
@@ -433,7 +400,7 @@ class RecordsScreen(sd.Screen[None, Any, RedstoneSquid]):
         identity = CategoryIdentity(
             shape, tuple(sorted(int(tag.value) for tag in self._restrictions)), edition=form.edition
         )
-        count = await self._records.lookup_or_materialize(identity, context=ActingContext.current())
+        count = await self._client.current_application().records.lookup_or_materialize(identity)
         await event.notice(tr(t"records-lookup-queued = Saved the category and queued {count} records."))
 
     @requires_grant(RECORD_ENTRY_REBUILD)
@@ -441,7 +408,7 @@ class RecordsScreen(sd.Screen[None, Any, RedstoneSquid]):
         form = _RebuildForm.from_submission(event)
         kind = form.kind
         kinds = (kind,) if kind is not None else (BuildKind.DOOR, BuildKind.EXTENDER)
-        summary = await self._administration.rebuild(context=ActingContext.current(), kinds=kinds)
+        summary = await self._client.current_application().record_administration.rebuild(kinds=kinds)
         self._reload_diagnostics()
         records, changed, retired, with_gaps = summary.records, summary.changed, summary.retired, summary.with_gaps
         await event.notice(

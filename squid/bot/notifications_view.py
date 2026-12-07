@@ -2,7 +2,7 @@
 
 from collections.abc import Awaitable, Callable
 from functools import partial
-from typing import TYPE_CHECKING, Any, cast, override
+from typing import Any, cast, override
 from uuid import UUID
 
 import squid_ui as sl
@@ -15,8 +15,7 @@ from squid.bot.lookup import pick
 from squid.bot.notification_text import notification_details, notification_summary
 from squid.bot.submission.ui.drafts import DraftEditorScreen
 from squid.bot.ui import tr
-from squid.core.actors import ActingContext, Actor
-from squid.core.edits.application import EditRunner
+from squid.core.actors import Actor
 from squid.core.edits.domain import EditValues, Revision
 from squid.core.notifications.application import FollowedSubject, InboxEntry
 from squid.core.notifications.domain import (
@@ -40,9 +39,6 @@ from squid.core.tags.domain import TagValueType
 from squid_i18n import md_tr
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
-if TYPE_CHECKING:
-    from squid.core.notifications.application import NotificationService
-
 MAX_LISTED = 25
 """Maximum subscriptions or inbox items offered by one Discord select."""
 
@@ -63,17 +59,16 @@ class NotificationPanel(sl.Component[ComponentsV2Target, sd.Request[Any, Redston
     def __init__(
         self,
         *,
-        notifications: NotificationService,
-        edits: EditRunner,
+        client: RedstoneSquid,
         actor: Callable[[], Awaitable[Actor]],
         account_id: int,
     ) -> None:
         self.account_id = account_id
-        self.settings = NotificationSettings(notifications, account_id, actor)
-        self.edits = EditController(edits, actor, self._refresh)
+        self.edits = EditController(client, actor, self._refresh)
+        self.settings = NotificationSettings(self.edits, account_id)
         self.preferences = NotificationPreferencesControls(self.settings, self.edits)
         self.subscriptions = NotificationSubscriptions(self.settings, self.edits)
-        self.inbox = NotificationInbox(notifications, actor, self.edits)
+        self.inbox = NotificationInbox(self.edits)
         self.tabs = sp.Tabs(
             (
                 sp.Tab("inbox", tr(t"notifications-tab-inbox = Inbox"), self.inbox),
@@ -110,21 +105,18 @@ class NotificationSettings(sl.Reactive):
     preferences: NotificationPreferences | None = sl.state(None)
     follows: tuple[FollowedSubject, ...] = sl.state(())
 
-    def __init__(
-        self, notifications: NotificationService, account_id: int, actor: Callable[[], Awaitable[Actor]]
-    ) -> None:
-        self._notifications = notifications
+    def __init__(self, edits: EditController, account_id: int) -> None:
+        self._edits = edits
         self._account_id = account_id
-        self._actor = actor
 
     async def refresh(self) -> None:
-        snapshot = await self._notifications.editor_snapshot(context=ActingContext.for_actor(await self._actor()))
+        snapshot = await (await self._edits.application()).notifications.editor_snapshot()
         self.preferences = snapshot.preferences
         self.follows = snapshot.follows
 
-    async def save(self, edits: EditController, kind: str, values: EditValues, label: sl.TextLike) -> None:
+    async def save(self, kind: str, values: EditValues, label: sl.TextLike) -> None:
         revision = 0 if self.preferences is None else self.preferences.revision
-        await edits.bind(kind, notification_target(self._account_id), revision).save(values, label)
+        await self._edits.bind(kind, notification_target(self._account_id), revision).save(values, label)
 
 
 class NotificationPreferencesControls(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]):
@@ -183,7 +175,6 @@ class NotificationPreferencesControls(sl.Component[ComponentsV2Target, sd.Reques
 
     async def _save_preferences(self, after: tuple[bool, bool]) -> None:
         await self._settings.save(
-            self.edits,
             PREFERENCES_EDIT,
             EditValues.of({"web_enabled": after[0], "dm_enabled": after[1]}),
             tr(t"notification-history-preferences = Change notification preferences"),
@@ -305,7 +296,6 @@ class NotificationSubscriptions(sl.Component[ComponentsV2Target, sd.Request[Any,
         await event.acknowledge()
         if self.selected_ids:
             await self._settings.save(
-                self.edits,
                 SUBSCRIPTIONS_EDIT,
                 EditValues.of({"states": {key: False for key in self.selected_ids}}),
                 tr(t"notification-history-unfollow = Unfollow"),
@@ -313,7 +303,6 @@ class NotificationSubscriptions(sl.Component[ComponentsV2Target, sd.Request[Any,
 
     async def _save_follow(self, target: SubscriptionTarget) -> None:
         await self._settings.save(
-            self.edits,
             SUBSCRIPTIONS_EDIT,
             EditValues.of({"create": SubscriptionTargetValues.of(target).model_dump(mode="json")}),
             tr(t"notification-history-follow = Follow"),
@@ -353,7 +342,7 @@ class NotificationSubscriptions(sl.Component[ComponentsV2Target, sd.Request[Any,
 
     async def _tag_picked(self, event: sd.ActionEvent, item: Suggestion) -> None:
         request = cast(sd.Request[Any, RedstoneSquid], event.context)
-        definitions = await request.client.services.tags.public_definitions(context=ActingContext.current())
+        definitions = await request.client.current_application().tags.public_definitions()
         tag = next((tag for tag in definitions if str(tag.id) == item.value), None)
         if tag is None:
             await event.notice(
@@ -469,20 +458,11 @@ class NotificationInbox(sl.Component[ComponentsV2Target, sd.Request[Any, Redston
     _inbox: tuple[InboxEntry, ...] = sl.state(())
     unread_count: int = sl.state(0)
 
-    def __init__(
-        self,
-        notifications: NotificationService,
-        actor: Callable[[], Awaitable[Actor]],
-        edits: EditController,
-    ) -> None:
-        self._notifications = notifications
-        self._actor = actor
+    def __init__(self, edits: EditController) -> None:
         self.edits = edits
 
     async def refresh(self) -> None:
-        inbox = await self._notifications.inbox(
-            context=ActingContext.for_actor(await self._actor()), page_size=MAX_LISTED
-        )
+        inbox = await (await self.edits.application()).notifications.inbox(page_size=MAX_LISTED)
         self._inbox = inbox.page.items
         self.unread_count = inbox.unread_count
         self.selected_inbox_ids = tuple(

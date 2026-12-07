@@ -6,7 +6,6 @@ from uuid import UUID
 
 from squid.api.security import Caller
 from squid.api.v1.votes import list_review_votes
-from squid.core.actors import ActingContext
 from squid.core.builds.application import BuildQueryService
 from squid.core.builds.application.queries import PublicBuildSummary
 from squid.core.builds.domain import BuildStatus
@@ -43,7 +42,6 @@ class ReviewVotes(VoteService):
         sort: ReviewSort = ReviewSort.NEWEST,
         selector: PageSelector = FIRST_PAGE,
         page_size: int = 20,
-        context: ActingContext,
     ) -> Page[VoteSessionSnapshot]:
         self.filters.append(filters)
         return Page(self.sessions, len(self.sessions), None, None)
@@ -54,7 +52,7 @@ class PendingBuilds(BuildQueryService):
         pass
 
     @override
-    async def get_summaries(self, build_ids: Sequence[int], *, context: ActingContext) -> list[PublicBuildSummary]:
+    async def get_summaries(self, build_ids: Sequence[int]) -> list[PublicBuildSummary]:
         build = Door(
             id=42,
             submitter_account_id=5,
@@ -68,7 +66,7 @@ class PendingBuilds(BuildQueryService):
         return [PublicBuildSummary.from_build(build)] if 42 in build_ids else []
 
     @override
-    async def submitters(self, build_ids: Sequence[int], *, context: ActingContext) -> dict[int, HistoryActor]:
+    async def submitters(self, build_ids: Sequence[int]) -> dict[int, HistoryActor]:
         return dict.fromkeys(build_ids, SUBMITTER)
 
 

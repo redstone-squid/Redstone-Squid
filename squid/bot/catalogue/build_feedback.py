@@ -10,13 +10,12 @@ from squid.bot.app import RedstoneSquid
 from squid.bot.catalogue.build_label import build_label
 from squid.bot.routes import AppRequest, AppRoutes, ScreenUnavailable
 from squid.bot.ui import tr
-from squid.core.actors import ActingContext
-from squid.core.builds.application import BuildQueryService, BuildService
+from squid.core.builds.application import BuildQueryService
 from squid.core.builds.domain import BuildCategory, BuildStatus
 from squid.core.builds.domain.compatibility import PendingVersionResults
 from squid.core.builds.models import Build
-from squid.core.reports.application import CatalogueReports
 from squid.core.reports.domain import ReportKind
+from squid.runtime import BotApplication
 from squid_i18n import Text
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
@@ -25,21 +24,22 @@ router = AppRoutes()
 type _Node = sl.LayoutNode[ComponentsV2Target, AppRequest]
 
 
-type Acting = Callable[[], Awaitable[ActingContext]]
+type Acting = Callable[[], Awaitable[BotApplication]]
+"""Open the application acting as the screen's opener."""
 
 
 def _acting(request: AppRequest) -> Acting:
     """Act as the opener, creating their account on first use. Personal screens have no other presser."""
 
-    async def resolve() -> ActingContext:
-        await ensure_account(request, request.client.services.accounts)
-        return ActingContext.for_actor(await request.client.actors.resolve(request, refresh=True))
+    async def resolve() -> BotApplication:
+        await ensure_account(request)
+        return request.client.application_for(await request.client.actors.resolve(request, refresh=True))
 
     return resolve
 
 
-async def _approved(queries: BuildQueryService, build_id: int, context: ActingContext) -> Build:
-    build = await queries.get(build_id, context=context)
+async def _approved(queries: BuildQueryService, build_id: int) -> Build:
+    build = await queries.get(build_id)
     if build is None or build.submission_status is not BuildStatus.APPROVED:
         raise ScreenUnavailable(tr(t"navigation-build-unavailable = That build is unavailable."))
     return build
@@ -51,20 +51,14 @@ class BuildReportScreen(sd.Screen[None, Any, RedstoneSquid]):
     policy = sd.ResponseSpec(audience="personal", timeout=600)
     sent: bool = sl.state(False)
 
-    def __init__(self, build: Build, reports: CatalogueReports, acting: Acting) -> None:
+    def __init__(self, build: Build, acting: Acting) -> None:
         self.build = build
-        self.reports = reports
         self.acting = acting
 
     @router.route("/builds/{build_id}/report")
     @classmethod
     async def open(cls, request: AppRequest, build_id: int) -> Self:
-        services = request.client.services
-        return cls(
-            await _approved(services.build_queries, build_id, ActingContext.current()),
-            services.catalogue_reports,
-            _acting(request),
-        )
+        return cls(await _approved(request.client.current_application().build_queries, build_id), _acting(request))
 
     @override
     def render(self) -> tuple[_Node, ...]:
@@ -152,13 +146,8 @@ class BuildReportScreen(sd.Screen[None, Any, RedstoneSquid]):
 
     async def _send(self, event: sl.SubmitEvent[Any], kind: ReportKind, category: BuildCategory | None = None) -> None:
         assert self.build.id is not None
-        await self.reports.submit(
-            self.build.id,
-            kind,
-            note=cast(str | None, event.values.get("note")),
-            category=category,
-            context=await self.acting(),
-        )
+        reports = (await self.acting()).catalogue_reports
+        await reports.submit(self.build.id, kind, note=cast(str | None, event.values.get("note")), category=category)
         self.sent = True
 
 
@@ -180,30 +169,23 @@ class BuildVersionsScreen(sd.Screen[None, Any, RedstoneSquid]):
         pending: Sequence[PendingVersionResults],
         *,
         may_decide: bool,
-        builds: BuildService,
-        queries: BuildQueryService,
         acting: Acting,
     ) -> None:
         self.build = build
         self.pending = pending
         self.may_decide = may_decide
-        self.builds = builds
-        self.queries = queries
         self.acting = acting
 
     @router.route("/builds/{build_id}/versions")
     @classmethod
     async def open(cls, request: AppRequest, build_id: int) -> Self:
-        services = request.client.services
-        context = ActingContext.current()
-        build = await _approved(services.build_queries, build_id, context)
-        may_decide = await services.builds.may_settle_version_results(build_id, context=context)
+        application = request.client.current_application()
+        build = await _approved(application.build_queries, build_id)
+        may_decide = await application.builds.may_settle_version_results(build_id)
         return cls(
             build,
-            await services.builds.pending_version_results(build_id, context=context),
+            await application.builds.pending_version_results(build_id),
             may_decide=may_decide,
-            builds=services.builds,
-            queries=services.build_queries,
             acting=_acting(request),
         )
 
@@ -326,11 +308,8 @@ class BuildVersionsScreen(sd.Screen[None, Any, RedstoneSquid]):
 
     async def _add(self, event: sl.SubmitEvent[Any]) -> None:
         assert self.build.id is not None
-        counted = await self.builds.report_compatibility(
-            self.build.id,
-            str(event.values["version"]),
-            compatible=event.values["works"] is True,
-            context=await self.acting(),
+        counted = await (await self.acting()).builds.report_compatibility(
+            self.build.id, str(event.values["version"]), compatible=event.values["works"] is True
         )
         self.notice = (
             tr(t"build-versions-added = Saved.")
@@ -343,18 +322,16 @@ class BuildVersionsScreen(sd.Screen[None, Any, RedstoneSquid]):
 
     async def _settle(self, version: str, compatible: bool | None) -> None:
         assert self.build.id is not None
-        await self.builds.settle_version_results(
-            self.build.id, version, compatible=compatible, context=await self.acting()
-        )
+        await (await self.acting()).builds.settle_version_results(self.build.id, version, compatible=compatible)
         self.deciding = None
         self.notice = tr(t"build-versions-settled = Updated {version}.")
         await self._reload()
 
     async def _reload(self) -> None:
         assert self.build.id is not None
-        context = await self.acting()
-        self.build = await _approved(self.queries, self.build.id, context)
-        self.pending = await self.builds.pending_version_results(self.build.id, context=context)
+        application = await self.acting()
+        self.build = await _approved(application.build_queries, self.build.id)
+        self.pending = await application.builds.pending_version_results(self.build.id)
 
 
 def _tally(result: PendingVersionResults) -> Text:

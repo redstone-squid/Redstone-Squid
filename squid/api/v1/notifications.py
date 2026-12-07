@@ -61,7 +61,7 @@ async def get_preferences(notifications: Notifications, caller: UserCaller) -> R
     """Return channel preferences, with both delivery channels off by default."""
     response_headers: dict[str, str] = {}
     _account_id(caller)
-    preferences = await notifications.preferences(context=caller.context())
+    preferences = await notifications.preferences()
     response_headers["ETag"] = revision_etag(
         Revision(notification_target(preferences.account_id), preferences.revision)
     )
@@ -101,8 +101,7 @@ async def update_preferences(
             (expected_revision(notification_target(account_id), if_match),),
             EditValues.of(data.model_dump(mode="json")),
             operation_id,
-        ),
-        context=caller.context(),
+        )
     )
     return await get_preferences.fn(notifications, caller)
 
@@ -134,7 +133,7 @@ async def list_subscriptions(
     Filter by kind and subject to learn whether the caller follows one creator or record.
     """
     _account_id(caller)
-    snapshot = await notifications.editor_snapshot(context=caller.context())
+    snapshot = await notifications.editor_snapshot()
     return Response(
         content=Page.from_domain(
             snapshot.subscriptions(
@@ -187,11 +186,10 @@ async def create_subscription(
             (expected_revision(notification_target(account_id), if_match),),
             EditValues.of({"create": values}),
             operation_id,
-        ),
-        context=caller.context(),
+        )
     )
     # A replayed request also lands here, so read the follow back rather than trusting the receipt.
-    follow, revision = await notifications.subscription_snapshot(target, context=caller.context())
+    follow, revision = await notifications.subscription_snapshot(target)
     if follow is None:
         raise NotificationSubscriptionNotFoundError
     return Response(
@@ -230,8 +228,7 @@ async def delete_subscription(
             (expected_revision(notification_target(_account_id(caller)), if_match),),
             EditValues.of({"states": {str(subscription_id): False}}),
             operation_id,
-        ),
-        context=caller.context(),
+        )
     )
     return Response(
         content=None,
@@ -262,10 +259,7 @@ async def list_inbox(
     _account_id(caller)
     selector = resolve_selector(offset=offset, cursor=cursor, sort=sort)
     inbox = await notifications.inbox(
-        context=caller.context(),
-        selector=selector,
-        page_size=page_size,
-        filters=InboxListFilters(any(unread_only or ())),
+        selector=selector, page_size=page_size, filters=InboxListFilters(any(unread_only or ()))
     )
     return InboxPage.from_domain(inbox)
 
@@ -297,7 +291,7 @@ async def mark_all_read(
 ) -> Response[None]:
     """Mark every visible unread inbox item read, as one undoable edit."""
     _account_id(caller)
-    unread = await notifications.unread_ids(context=caller.context(), through_id=through_id)
+    unread = await notifications.unread_ids(through_id=through_id)
     if unread:
         await application.edits.execute(
             EditCommand(
@@ -305,8 +299,7 @@ async def mark_all_read(
                 tuple(LatestRevision(inbox_target(notification_id)) for notification_id in unread),
                 EditValues.of({"states": {str(notification_id): True for notification_id in unread}}),
                 operation_id,
-            ),
-            context=caller.context(),
+            )
         )
     return Response(content=None, status_code=status.HTTP_204_NO_CONTENT)
 
@@ -341,8 +334,7 @@ async def mark_read(
             (expected_revision(inbox_target(notification_id), if_match),),
             EditValues.of({"states": {str(notification_id): True}}),
             operation_id,
-        ),
-        context=caller.context(),
+        )
     )
     return Response(
         content=None,
@@ -381,8 +373,7 @@ async def mark_unread(
             (expected_revision(inbox_target(notification_id), if_match),),
             EditValues.of({"states": {str(notification_id): False}}),
             operation_id,
-        ),
-        context=caller.context(),
+        )
     )
     return Response(
         content=None,

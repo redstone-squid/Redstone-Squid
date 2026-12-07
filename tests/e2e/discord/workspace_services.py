@@ -8,7 +8,7 @@ import simcord
 from whenever import Instant
 
 from squid.core.accounts.domain import PrivacyNoticeReceipt
-from squid.core.actors import ActingContext, UserActor
+from squid.core.actors import UserActor
 from squid.core.diagnostics.application import ErrorReportService
 from squid.core.diagnostics.domain import EVERY_REPORT, ErrorReportFilters
 from squid.core.diagnostics.models import ErrorReport
@@ -34,6 +34,7 @@ from squid.core.permissions.models import PermissionGrant
 from squid.core.settings.application import SettingsService
 from squid.core.settings.domain.guild import GuildSettings
 from tests.support.accounts import FakeAccountRepository
+from tests.support.acting import ActorBound
 from tests.support.permissions import permission_uow_factory
 
 
@@ -69,7 +70,7 @@ class AccessRevision(PermissionAdministrationService):
         pass
 
     @override
-    async def revision(self, *, context: ActingContext) -> int:
+    async def revision(self) -> int:
         return 1
 
 
@@ -78,34 +79,31 @@ class GuildConfiguration(SettingsService):
         self.snapshots: dict[int, GuildSettings] = {}
 
     @override
-    async def get_locale(self, server_id: int, *, context: ActingContext) -> str | None:
+    async def get_locale(self, server_id: int) -> str | None:
         return None
 
     @override
-    async def guild_snapshot(self, guild_id: int, *, context: ActingContext) -> tuple[GuildSettings, int]:
+    async def guild_snapshot(self, guild_id: int) -> tuple[GuildSettings, int]:
         return self.snapshots[guild_id], 1
 
 
-class WorkspaceInbox(NotificationService):
+class WorkspaceInbox(ActorBound, NotificationService):
     def __init__(self, account_id: int) -> None:
         self.account_id = account_id
 
     @override
-    async def editor_snapshot(self, *, context: ActingContext) -> NotificationEditorSnapshot:
-        account_id = context.effective.require_account_id()
+    async def editor_snapshot(self) -> NotificationEditorSnapshot:
+        actor = self.acting_actor()
+        account_id = actor.require_account_id()
         assert account_id == self.account_id
         return NotificationEditorSnapshot(NotificationPreferences(account_id), ())
 
     @override
     async def inbox(
-        self,
-        *,
-        context: ActingContext,
-        selector: PageSelector = FIRST_PAGE,
-        page_size: int = 20,
-        filters: InboxListFilters = ALL_INBOX_ITEMS,
+        self, *, selector: PageSelector = FIRST_PAGE, page_size: int = 20, filters: InboxListFilters = ALL_INBOX_ITEMS
     ) -> Inbox:
-        account_id = context.effective.require_account_id()
+        actor = self.acting_actor()
+        account_id = actor.require_account_id()
         assert account_id == self.account_id
         inbox_item = InboxEntry(
             3, 1, Instant.now(), None, NotificationMessage(NotificationKind.BUILD_CONFIRMED, NotifiedBuild(9))
@@ -113,9 +111,7 @@ class WorkspaceInbox(NotificationService):
         return Inbox(Page(items=(inbox_item,), total=1, next=None, prev=None), unread_count=1)
 
     @override
-    async def claim_deliveries(
-        self, *, context: ActingContext, limit: int = 20
-    ) -> Sequence[PendingNotificationDelivery]:
+    async def claim_deliveries(self, *, limit: int = 20) -> Sequence[PendingNotificationDelivery]:
         return ()
 
 
@@ -135,19 +131,14 @@ class StoredReports(ErrorReportService):
         )
 
     @override
-    async def lookup(self, reference: str, *, context: ActingContext, prefix: bool = False) -> tuple[ErrorReport, int]:
+    async def lookup(self, reference: str, *, prefix: bool = False) -> tuple[ErrorReport, int]:
         assert reference == self.report.reference
         assert prefix
         return self.report, 1
 
     @override
     async def recent(
-        self,
-        *,
-        context: ActingContext,
-        selector: PageSelector = FIRST_PAGE,
-        page_size: int = 20,
-        filters: ErrorReportFilters = EVERY_REPORT,
+        self, *, selector: PageSelector = FIRST_PAGE, page_size: int = 20, filters: ErrorReportFilters = EVERY_REPORT
     ) -> Page[ErrorReport]:
         self.recent_calls.append((page_size, filters.work_lost_only))
         return offset_page((self.report,), offset=selector.offset, page_size=page_size)

@@ -9,7 +9,7 @@ from unittest.mock import Mock, create_autospec
 import anyio
 import pytest
 
-from squid.core.actors import ActingContext, AnonymousActor, UserActor
+from squid.core.actors import ActingContext, AnonymousActor, UserActor, WorkerActor
 from squid.core.builds.application.queries import (
     BuildRecordSummary,
     PublicBuildDimensions,
@@ -85,6 +85,7 @@ from squid.core.records.domain.regions.openings import DoorRegionResult, DoorWin
 from squid.core.records.domain.regions.widths import RegionAnalysisStatus
 from squid.core.records.errors import NoMatchingRecordCategoryError
 from tests.support.catalogue import catalogue_name
+from tests.support.database import TEST_WORKER
 from tests.support.record_uow import RecordQueryScope, RecordScope, RecordStore
 
 
@@ -338,17 +339,10 @@ class FakePublicBuilds:
         self.summaries = {summary.id: summary for summary in summaries}
         self.requests: list[tuple[int, ...]] = []
 
-    async def get_public_mentions(
-        self, build_ids: Sequence[int], *, context: ActingContext
-    ) -> Sequence[PublicBuildMention]:
-        return tuple(
-            PublicBuildMention.from_summary(build)
-            for build in await self.get_public_summaries(build_ids, context=context)
-        )
+    async def get_public_mentions(self, build_ids: Sequence[int]) -> Sequence[PublicBuildMention]:
+        return tuple(PublicBuildMention.from_summary(build) for build in await self.get_public_summaries(build_ids))
 
-    async def get_public_summaries(
-        self, build_ids: Sequence[int], *, context: ActingContext
-    ) -> Sequence[PublicBuildSummary]:
+    async def get_public_summaries(self, build_ids: Sequence[int]) -> Sequence[PublicBuildSummary]:
         self.requests.append(tuple(build_ids))
         return tuple(self.summaries[build_id] for build_id in build_ids if build_id in self.summaries)
 
@@ -429,7 +423,11 @@ async def test_preview_uses_publication_precedence(volume: int, day: int | None,
         proposed,
         candidate=replace(proposed.candidate, completion_at=datetime(2020, 1, day, tzinfo=UTC) if day else None),
     )
-    service = RecordComputationService(uow_factory=lambda: RecordScope(FakeCandidates((holder,)), FakeRuns()))
+    service = RecordComputationService(
+        uow_factory=lambda: RecordScope(FakeCandidates((holder,)), FakeRuns()),
+        compute_limiter=anyio.CapacityLimiter(1),
+        actor=TEST_WORKER.effective,
+    )
     snapshot = RecordSnapshot(
         rules_revision_id=1,
         kind=BuildKind.DOOR,
@@ -452,7 +450,11 @@ async def test_preview_identifies_two_displaced_interior_points() -> None:
         for i, (v, t) in enumerate(((80, 12), (90, 9), (120, 8), (160, 6)), 1)
     )
     proposed = _door(5, volume=85, opening=8, restrictions=())
-    service = RecordComputationService(uow_factory=lambda: RecordScope(FakeCandidates(sources), FakeRuns()))
+    service = RecordComputationService(
+        uow_factory=lambda: RecordScope(FakeCandidates(sources), FakeRuns()),
+        compute_limiter=anyio.CapacityLimiter(1),
+        actor=TEST_WORKER.effective,
+    )
     snapshot = RecordSnapshot(
         rules_revision_id=1,
         kind=BuildKind.DOOR,
@@ -480,9 +482,13 @@ async def test_rebuild_computes_eager_subsets_and_all_door_base_titles() -> None
         )
     )
     runs = FakeRuns()
-    service = RecordComputationService(uow_factory=lambda: RecordScope(candidates, runs))
+    service = RecordComputationService(
+        uow_factory=lambda: RecordScope(candidates, runs),
+        actor=AnonymousActor(),
+        compute_limiter=anyio.CapacityLimiter(1),
+    )
 
-    summary = await service.rebuild(kinds=(BuildKind.DOOR,), context=ActingContext.direct(AnonymousActor()))
+    summary = await service.rebuild(kinds=(BuildKind.DOOR,))
 
     assert summary.run_ids == (1,)
     assert summary.records == 24
@@ -528,10 +534,12 @@ async def test_parameterized_at_most_restriction_derives_weaker_thresholds() -> 
                 )
             ),
             runs,
-        )
+        ),
+        actor=AnonymousActor(),
+        compute_limiter=anyio.CapacityLimiter(1),
     )
 
-    await service.rebuild(kinds=(BuildKind.DOOR,), context=ActingContext.direct(AnonymousActor()))
+    await service.rebuild(kinds=(BuildKind.DOOR,))
 
     threshold_three = [
         record
@@ -566,9 +574,13 @@ async def test_parameterized_at_most_restriction_derives_weaker_thresholds() -> 
 @pytest.mark.asyncio
 async def test_rebuild_publishes_an_empty_extender_batch() -> None:
     runs = FakeRuns()
-    service = RecordComputationService(uow_factory=lambda: RecordScope(FakeCandidates(()), runs))
+    service = RecordComputationService(
+        uow_factory=lambda: RecordScope(FakeCandidates(()), runs),
+        actor=AnonymousActor(),
+        compute_limiter=anyio.CapacityLimiter(1),
+    )
 
-    summary = await service.rebuild(kinds=(BuildKind.EXTENDER,), context=ActingContext.direct(AnonymousActor()))
+    summary = await service.rebuild(kinds=(BuildKind.EXTENDER,))
 
     assert summary.run_ids == (1,)
     assert summary.records == 0
@@ -586,9 +598,13 @@ async def test_current_version_scope_filters_incompatible_candidates() -> None:
     )
     runs = FakeRuns()
     runs.current_version_id = 3
-    service = RecordComputationService(uow_factory=lambda: RecordScope(candidates, runs))
+    service = RecordComputationService(
+        uow_factory=lambda: RecordScope(candidates, runs),
+        actor=AnonymousActor(),
+        compute_limiter=anyio.CapacityLimiter(1),
+    )
 
-    await service.rebuild(kinds=(BuildKind.DOOR,), context=ActingContext.direct(AnonymousActor()))
+    await service.rebuild(kinds=(BuildKind.DOOR,))
 
     (batch,) = runs.batches
     assert {record.resolution.holder_ids for record in batch.records if record.version_id == 3} == {(2,)}
@@ -614,10 +630,12 @@ async def test_eager_categories_never_exceed_eight_restrictions() -> None:
     service = RecordComputationService(
         uow_factory=lambda: RecordScope(
             FakeCandidates((_door(1, volume=10, opening=5, restrictions=restrictions),)), runs
-        )
+        ),
+        actor=AnonymousActor(),
+        compute_limiter=anyio.CapacityLimiter(1),
     )
 
-    await service.rebuild(kinds=(BuildKind.DOOR,), context=ActingContext.direct(AnonymousActor()))
+    await service.rebuild(kinds=(BuildKind.DOOR,))
 
     assert max(len(record.category.identity.restriction_ids) for record in runs.batches[0].records) == 8
     assert all(len(record.category.identity.restriction_ids) <= 8 for record in runs.batches[0].records)
@@ -637,20 +655,21 @@ async def test_lookup_saves_a_large_exact_category_that_rebuilds_keep() -> None:
     source = _door(1, volume=10, opening=5, restrictions=restrictions)
     candidates = FakeCandidates((source,))
     runs = FakeRuns()
-    computation = RecordComputationService(uow_factory=lambda: RecordScope(candidates, runs))
+    computation = RecordComputationService(
+        uow_factory=lambda: RecordScope(candidates, runs),
+        actor=AnonymousActor(),
+        compute_limiter=anyio.CapacityLimiter(1),
+    )
     service = RecordService(
         computation,
         permissions=create_autospec(PermissionService, instance=True),
         uow_factory=lambda: RecordScope(candidates, runs),
+        actor=AnonymousActor(),
     )
 
     runs.categories_by_record[42] = (None, CategoryIdentity(DoorShape("2x2", "Door", (20,)), (1,)))
-    queued = await service.restrict_record(
-        42,
-        frozenset(range(2, 10)),
-        context=ActingContext.direct(AnonymousActor()),
-    )
-    await computation.rebuild(kinds=(BuildKind.DOOR,), context=ActingContext.direct(AnonymousActor()))
+    queued = await service.restrict_record(42, frozenset(range(2, 10)))
+    await computation.rebuild(kinds=(BuildKind.DOOR,))
 
     assert queued == len(RecordCriterion)
     identity = runs.requested[BuildKind.DOOR][0]
@@ -669,16 +688,18 @@ async def test_lookup_rejects_category_without_confirmed_candidate() -> None:
     candidates = FakeCandidates((_door(1, volume=10, opening=5, restrictions=()),))
     runs = FakeRuns()
     service = RecordService(
-        RecordComputationService(uow_factory=lambda: RecordScope(candidates, runs)),
+        RecordComputationService(
+            uow_factory=lambda: RecordScope(candidates, runs),
+            compute_limiter=anyio.CapacityLimiter(1),
+            actor=TEST_WORKER.effective,
+        ),
         permissions=create_autospec(PermissionService, instance=True),
         uow_factory=lambda: RecordScope(candidates, runs),
+        actor=AnonymousActor(),
     )
 
     with pytest.raises(NoMatchingRecordCategoryError, match="No approved build"):
-        await service.lookup_or_materialize(
-            CategoryIdentity(DoorShape("3x3", "Door", (20,))),
-            context=ActingContext.direct(AnonymousActor()),
-        )
+        await service.lookup_or_materialize(CategoryIdentity(DoorShape("3x3", "Door", (20,))))
 
 
 @pytest.mark.asyncio
@@ -695,12 +716,17 @@ async def test_gaps_delegates_active_result_query() -> None:
     runs.gap_rows = (gap,)
     candidates = FakeCandidates(())
     service = RecordService(
-        RecordComputationService(uow_factory=lambda: RecordScope(candidates, runs)),
+        RecordComputationService(
+            uow_factory=lambda: RecordScope(candidates, runs),
+            compute_limiter=anyio.CapacityLimiter(1),
+            actor=TEST_WORKER.effective,
+        ),
         permissions=create_autospec(PermissionService, instance=True),
         uow_factory=lambda: RecordScope(candidates, runs),
+        actor=AnonymousActor(),
     )
 
-    assert await service.gaps(kind=BuildKind.DOOR, context=ActingContext.direct(AnonymousActor())) == (gap,)
+    assert await service.gaps(kind=BuildKind.DOOR) == (gap,)
 
 
 @pytest.mark.asyncio
@@ -710,7 +736,7 @@ async def test_public_record_query_preserves_holder_order() -> None:
     builds = FakePublicBuilds((_public_build(42), _public_build(41)))
     service = PublicRecordQueryService(builds, uow_factory=lambda: RecordQueryScope(runs))
 
-    detail = await service.get(2222, context=ActingContext.direct(AnonymousActor()))
+    detail = await service.get(2222)
 
     assert detail is not None
     assert [build.id for build in detail.holder_builds] == [41, 42]
@@ -733,7 +759,7 @@ async def test_public_record_links_the_newest_range_query_covering_its_opening()
         FakePublicBuilds((_public_build(41),)), uow_factory=lambda: RecordQueryScope(runs, ranges)
     )
 
-    detail = await service.get(2222, context=ActingContext.direct(AnonymousActor()))
+    detail = await service.get(2222)
 
     assert detail is not None
     # Query 3 starts above width 2, 4 follows the current version, 5 needs a type and 6 is deeper.
@@ -760,7 +786,7 @@ async def test_smallest_door_record_shows_its_category_across_opening_sizes() ->
     )
     context = ActingContext.direct(AnonymousActor())
 
-    detail = await service.get(2222, context=context)
+    detail = await service.get(2222)
 
     assert detail is not None
     assert detail.opening_regions is not None
@@ -769,7 +795,7 @@ async def test_smallest_door_record_shows_its_category_across_opening_sizes() ->
     assert [build.id for build in detail.opening_regions.builds] == [41]
     # A release's standing only matches a comparison at that release.
     runs.standings[2222, "7"] = replace(standing, version_id=7)
-    versioned = await service.get(2222, version="7", context=context)
+    versioned = await service.get(2222, version="7")
     assert versioned is not None
     assert versioned.opening_regions is None
 
@@ -794,9 +820,7 @@ async def test_public_record_categories_name_each_category_in_one_scope() -> Non
         uow_factory=lambda: RecordQueryScope(runs, ((4, DoorRangeQuery(height=3)),)),
     )
 
-    page, criteria = await service.list_categories(
-        version_scope=RecordVersionShortcut.ALL_TIME, context=ActingContext.direct(AnonymousActor())
-    )
+    page, criteria = await service.list_categories(version_scope=RecordVersionShortcut.ALL_TIME)
 
     (category,) = page.items
     assert category.catalogue_name.inline == "2x3 door"
@@ -825,11 +849,7 @@ async def test_choices_are_cached_until_a_publication_or_expiry(monkeypatch: pyt
     monkeypatch.setattr(FakeRuns, "record_category_choices", counted)
 
     async def read(filters: RecordListFilters = doors) -> None:
-        await service.choices(
-            version_scope=RecordVersionShortcut.ALL_TIME,
-            filters=filters,
-            context=ActingContext.direct(AnonymousActor()),
-        )
+        await service.choices(version_scope=RecordVersionShortcut.ALL_TIME, filters=filters)
 
     await read()
     await read()
@@ -862,9 +882,7 @@ async def test_holder_changes_summarize_public_holders_on_both_sides() -> None:
     builds = FakePublicBuilds((_public_build(42), _public_build(41)))
     service = PublicRecordQueryService(builds, uow_factory=lambda: RecordQueryScope(runs))
 
-    (change,) = await service.holder_changes(
-        version_scope=RecordVersionShortcut.ALL_TIME, context=ActingContext.direct(AnonymousActor())
-    )
+    (change,) = await service.holder_changes(version_scope=RecordVersionShortcut.ALL_TIME)
 
     assert [holder.build_id for holder in change.holders] == [42]
     # Build 40 is no longer public, so only its ID remains.
@@ -908,7 +926,7 @@ async def test_public_record_query_rejects_unavailable_holder_without_a_pending_
     )
 
     with pytest.raises(DataIntegrityError) as exc_info:
-        await service.get(2222, context=ActingContext.direct(AnonymousActor()))
+        await service.get(2222)
 
     assert exc_info.value.context == {
         "record_id": 2222,
@@ -925,7 +943,7 @@ async def test_public_record_query_hides_an_unavailable_holder_while_a_recompute
         FakePublicBuilds((_public_build(41),)), uow_factory=lambda: RecordQueryScope(runs)
     )
 
-    detail = await service.get(2222, context=ActingContext.direct(AnonymousActor()))
+    detail = await service.get(2222)
 
     assert detail is not None
     assert [build.id for build in detail.holder_builds] == [41]
@@ -944,7 +962,7 @@ async def test_public_record_query_shows_a_retired_record_with_its_history() -> 
     builds = FakePublicBuilds((_public_build(41),))
     service = PublicRecordQueryService(builds, uow_factory=lambda: RecordQueryScope(runs))
 
-    detail = await service.get(2222, context=ActingContext.direct(AnonymousActor()))
+    detail = await service.get(2222)
 
     assert detail is not None
     assert detail.retired_at == retired_at
@@ -957,7 +975,7 @@ async def test_public_record_query_shows_a_retired_record_with_its_history() -> 
 async def test_public_record_query_returns_none_for_unknown_record() -> None:
     service = PublicRecordQueryService(FakePublicBuilds(()), uow_factory=lambda: RecordQueryScope(FakeRuns()))
 
-    assert await service.get(999, context=ActingContext.direct(AnonymousActor())) is None
+    assert await service.get(999) is None
 
 
 @pytest.mark.asyncio
@@ -972,21 +990,30 @@ async def test_title_gaps_delegates_active_definition_query() -> None:
     runs.title_gap_rows = (gap,)
     candidates = FakeCandidates(())
     service = RecordService(
-        RecordComputationService(uow_factory=lambda: RecordScope(candidates, runs)),
+        RecordComputationService(
+            uow_factory=lambda: RecordScope(candidates, runs),
+            compute_limiter=anyio.CapacityLimiter(1),
+            actor=TEST_WORKER.effective,
+        ),
         permissions=create_autospec(PermissionService, instance=True),
         uow_factory=lambda: RecordScope(candidates, runs),
+        actor=AnonymousActor(),
     )
 
-    assert await service.title_gaps(kind=BuildKind.DOOR, context=ActingContext.direct(AnonymousActor())) == (gap,)
+    assert await service.title_gaps(kind=BuildKind.DOOR) == (gap,)
 
 
 @pytest.mark.asyncio
 async def test_process_queue_publishes_and_acknowledges_one_kind_per_batch() -> None:
     runs = FakeRuns()
     runs.queued = _full(BuildKind.DOOR, BuildKind.EXTENDER)
-    computation = RecordComputationService(uow_factory=lambda: RecordScope(FakeCandidates(()), runs))
+    computation = RecordComputationService(
+        uow_factory=lambda: RecordScope(FakeCandidates(()), runs),
+        actor=WorkerActor(worker_name="test-worker"),
+        compute_limiter=anyio.CapacityLimiter(1),
+    )
 
-    result = await computation.process_queue(context=ActingContext.worker("test-worker"))
+    result = await computation.process_queue()
 
     assert result.kinds == (BuildKind.DOOR, BuildKind.EXTENDER)
     assert result.rebuild is not None
@@ -1000,9 +1027,13 @@ async def test_process_queue_computes_all_time_and_the_pinned_version() -> None:
     runs.queued = _full(BuildKind.DOOR)
     runs.current_version_id = 3
     candidates = FakeCandidates((_door(1, volume=10, opening=5, restrictions=()),))
-    computation = RecordComputationService(uow_factory=lambda: RecordScope(candidates, runs))
+    computation = RecordComputationService(
+        uow_factory=lambda: RecordScope(candidates, runs),
+        actor=WorkerActor(worker_name="test-worker"),
+        compute_limiter=anyio.CapacityLimiter(1),
+    )
 
-    await computation.process_queue(context=ActingContext.worker("test-worker"))
+    await computation.process_queue()
 
     (batch,) = runs.batches
     assert {record.version_id for record in batch.records} == {None, 3}
@@ -1016,9 +1047,13 @@ async def test_a_build_lease_recomputes_only_the_categories_of_that_build() -> N
     runs = FakeRuns()
     runs.queued = (RecomputeLease(kind=BuildKind.DOOR, builds=frozenset({1})),)
     candidates = FakeCandidates((_door(1, volume=10, opening=5, restrictions=(flush,)), three))
-    computation = RecordComputationService(uow_factory=lambda: RecordScope(candidates, runs))
+    computation = RecordComputationService(
+        uow_factory=lambda: RecordScope(candidates, runs),
+        actor=WorkerActor(worker_name="test-worker"),
+        compute_limiter=anyio.CapacityLimiter(1),
+    )
 
-    await computation.process_queue(context=ActingContext.worker("test-worker"))
+    await computation.process_queue()
 
     (batch,) = runs.batches
     assert {identity.shape for identity in (record.category.identity for record in batch.records)} == {
@@ -1061,9 +1096,9 @@ def test_requested_door_category_applies_types_restrictions_and_thresholds() -> 
         restriction_ids=frozenset({1, 7}),
         restriction_values=((7, "at_most", "4"),),
     )
-    category = RecordComputationService(uow_factory=Mock()).planner.requested_category(
-        lookup.identity, (source, family, wrong_types, wrong_restrictions)
-    )
+    category = RecordComputationService(
+        uow_factory=Mock(), compute_limiter=anyio.CapacityLimiter(1), actor=TEST_WORKER.effective
+    ).planner.requested_category(lookup.identity, (source, family, wrong_types, wrong_restrictions))
     assert category is not None
     assert {candidate.build_id for candidate in category.candidates} == {1, 2}
 
@@ -1084,9 +1119,9 @@ def test_requested_door_category_rejects_incompatible_threshold_without_crashing
         restriction_ids=frozenset({7}),
         restriction_values=((7, "at_most", threshold),),
     )
-    category = RecordComputationService(uow_factory=Mock()).planner.requested_category(
-        lookup.identity, (_door(1, volume=100, opening=10, restrictions=(width,)),)
-    )
+    category = RecordComputationService(
+        uow_factory=Mock(), compute_limiter=anyio.CapacityLimiter(1), actor=TEST_WORKER.effective
+    ).planner.requested_category(lookup.identity, (_door(1, volume=100, opening=10, restrictions=(width,)),))
     assert category is None or not category.candidates
 
 
@@ -1100,16 +1135,19 @@ class RangeScope[CandidatesT](RecordScope[CandidatesT]):
 
 def _range_service(
     candidates: object, runs: FakeRuns, analyzer: DoorRangeAnalyzer, *, live_concurrency: int = 2
-) -> RangePublicationService:
+) -> partial[RangePublicationService]:
     def scope() -> RangePublicationUnitOfWork:
         return cast(RangePublicationUnitOfWork, RangeScope(candidates, runs))
 
-    return RangePublicationService(
+    return partial(
+        RangePublicationService,
         create_autospec(PermissionService, instance=True),
         uow_factory=scope,
         analyzer=analyzer,
         builds=FakePublicBuilds(()),
-        live_concurrency=live_concurrency,
+        # Opened services share the process's limiters, as the runtime's do.
+        publishing=anyio.CapacityLimiter(1),
+        live_lookups=anyio.CapacityLimiter(live_concurrency),
     )
 
 
@@ -1132,8 +1170,8 @@ async def test_width_lookup_filters_tags_and_versions_without_writes() -> None:
     candidates = FakeCandidates((fixed, family, wrong_version, wrong_type))
     runs = FakeRuns()
     service = _range_service(candidates, runs, SubprocessRangeAnalyzer())
-    result = await service.lookup(
-        DoorRangeQuery(height=2, type_ids=frozenset({20}), version_id=3), context=ActingContext.direct(AnonymousActor())
+    result = await service(actor=AnonymousActor()).lookup(
+        DoorRangeQuery(height=2, type_ids=frozenset({20}), version_id=3)
     )
     assert result.analysis.status is RegionAnalysisStatus.EXACT
     assert [(r.domain.minimum, r.domain.maximum, r.resolution.holder_ids) for r in result.analysis.regions] == [
@@ -1163,15 +1201,15 @@ async def test_range_admission_precedes_loading_and_releases_on_cancellation() -
     request = DoorRangeQuery(height=3)
     with anyio.fail_after(5):
         async with anyio.create_task_group() as group:
-            group.start_soon(partial(service.lookup, context=ActingContext.direct(AnonymousActor())), request)
+            group.start_soon(service(actor=AnonymousActor()).lookup, request)
             await started.wait()
             with pytest.raises(ServiceUnavailableError):
-                await service.lookup(request, context=ActingContext.direct(AnonymousActor()))
+                await service(actor=AnonymousActor()).lookup(request)
             candidates.list_for_door_widths.assert_awaited_once()
             group.cancel_scope.cancel()
     analyzer.analyze.side_effect = None
     analyzer.analyze.return_value = analyze_door_widths((), height=3)
-    result = await service.lookup(request, context=ActingContext.direct(AnonymousActor()))
+    result = await service(actor=AnonymousActor()).lookup(request)
     assert result.query == request
     assert result.analysis.status is RegionAnalysisStatus.EXACT
     assert candidates.list_for_door_widths.await_count == 2
@@ -1181,9 +1219,13 @@ async def test_range_admission_precedes_loading_and_releases_on_cancellation() -
 async def test_concrete_queue_completes_without_range_work() -> None:
     runs = FakeRuns()
     runs.queued = _full(BuildKind.DOOR)
-    computation = RecordComputationService(uow_factory=lambda: RecordScope(FakeCandidates(()), runs))
+    computation = RecordComputationService(
+        uow_factory=lambda: RecordScope(FakeCandidates(()), runs),
+        actor=WorkerActor(worker_name="test-worker"),
+        compute_limiter=anyio.CapacityLimiter(1),
+    )
 
-    await computation.process_queue(context=ActingContext.worker("test-worker"))
+    await computation.process_queue()
 
     assert runs.completed == (BuildKind.DOOR,)
     assert runs.failed is None
@@ -1222,8 +1264,12 @@ async def test_ordinary_records_evaluate_families_and_keep_the_source_evidence()
     family = _expanding_door()
     candidates = FakeCandidates((fixed, family))
     runs = FakeRuns()
-    service = RecordComputationService(uow_factory=lambda: RecordScope(candidates, runs))
-    await service.rebuild(kinds=(BuildKind.DOOR,), context=ActingContext.direct(AnonymousActor()))
+    service = RecordComputationService(
+        uow_factory=lambda: RecordScope(candidates, runs),
+        actor=AnonymousActor(),
+        compute_limiter=anyio.CapacityLimiter(1),
+    )
+    await service.rebuild(kinds=(BuildKind.DOOR,))
     assert len(runs.batches[0].records) == len(RecordCriterion)
     for record in runs.batches[0].records:
         assert record.door_evidence is not None
@@ -1245,19 +1291,21 @@ async def test_ordinary_records_evaluate_families_and_keep_the_source_evidence()
 async def test_family_sample_never_seeds_categories_but_explicit_large_request_does() -> None:
     candidates = FakeCandidates((_expanding_door(),))
     runs = FakeRuns()
-    computation = RecordComputationService(uow_factory=lambda: RecordScope(candidates, runs))
-    await computation.rebuild(kinds=(BuildKind.DOOR,), context=ActingContext.direct(AnonymousActor()))
+    computation = RecordComputationService(
+        uow_factory=lambda: RecordScope(candidates, runs),
+        actor=AnonymousActor(),
+        compute_limiter=anyio.CapacityLimiter(1),
+    )
+    await computation.rebuild(kinds=(BuildKind.DOOR,))
     assert runs.batches[0].records == ()
     service = RecordService(
         computation,
         permissions=create_autospec(PermissionService, instance=True),
         uow_factory=lambda: RecordScope(candidates, runs),
+        actor=AnonymousActor(),
     )
-    await service.lookup_or_materialize(
-        CategoryIdentity(DoorShape("9999x2", "Door", (20,))),
-        context=ActingContext.direct(AnonymousActor()),
-    )
-    await computation.rebuild(kinds=(BuildKind.DOOR,), context=ActingContext.direct(AnonymousActor()))
+    await service.lookup_or_materialize(CategoryIdentity(DoorShape("9999x2", "Door", (20,))))
+    await computation.rebuild(kinds=(BuildKind.DOOR,))
     records = runs.batches[-1].records
     # A family has no completion date, so nothing competes for "first" and it has no result.
     assert {r.criterion for r in records} == set(RecordCriterion) - {RecordCriterion.FIRST}
@@ -1277,8 +1325,12 @@ async def test_ordinary_records_exclude_unproven_expansion_sizes(unknown: bool) 
         )
     )
     runs = FakeRuns()
-    computation = RecordComputationService(uow_factory=lambda: RecordScope(candidates, runs))
-    await computation.rebuild(kinds=(BuildKind.DOOR,), context=ActingContext.direct(AnonymousActor()))
+    computation = RecordComputationService(
+        uow_factory=lambda: RecordScope(candidates, runs),
+        actor=AnonymousActor(),
+        compute_limiter=anyio.CapacityLimiter(1),
+    )
+    await computation.rebuild(kinds=(BuildKind.DOOR,))
     smallest = next(r for r in runs.batches[0].records if r.criterion is RecordCriterion.SMALLEST)
     assert smallest.resolution
     assert smallest.resolution.holder_ids == (1,)
@@ -1301,8 +1353,12 @@ async def test_family_population_respects_version_and_category_identity() -> Non
     candidates = FakeCandidates((fixed, family, wrong_orientation, wrong_type))
     runs = FakeRuns()
     runs.current_version_id = 3
-    computation = RecordComputationService(uow_factory=lambda: RecordScope(candidates, runs))
-    await computation.rebuild(kinds=(BuildKind.DOOR,), context=ActingContext.direct(AnonymousActor()))
+    computation = RecordComputationService(
+        uow_factory=lambda: RecordScope(candidates, runs),
+        actor=AnonymousActor(),
+        compute_limiter=anyio.CapacityLimiter(1),
+    )
+    await computation.rebuild(kinds=(BuildKind.DOOR,))
     records = runs.batches[0].records
     all_time = next(r for r in records if r.criterion is RecordCriterion.SMALLEST and r.version_id is None)
     assert all_time.resolution.holder_ids == (2,)
@@ -1335,9 +1391,11 @@ async def test_family_absent_from_a_size_leaves_that_category_alone() -> None:
     )
     candidates = FakeCandidates((_door(1, volume=100, opening=10, restrictions=()), family))
     runs = FakeRuns()
-    await RecordComputationService(uow_factory=lambda: RecordScope(candidates, runs)).rebuild(
-        kinds=(BuildKind.DOOR,), context=ActingContext.direct(AnonymousActor())
-    )
+    await RecordComputationService(
+        uow_factory=lambda: RecordScope(candidates, runs),
+        actor=AnonymousActor(),
+        compute_limiter=anyio.CapacityLimiter(1),
+    ).rebuild(kinds=(BuildKind.DOOR,))
     records = runs.batches[0].records
     # No empty "Flush 2x2" category appears, and the fixed-only category keeps its history.
     assert {record.category.identity.restriction_ids for record in records} == {()}
@@ -1357,10 +1415,14 @@ async def test_failed_kind_does_not_roll_back_other_kind_publication() -> None:
 
     runs = FailingRuns()
     runs.queued = _full(BuildKind.DOOR, BuildKind.EXTENDER)
-    service = RecordComputationService(uow_factory=lambda: RecordScope(FakeCandidates(()), runs))
+    service = RecordComputationService(
+        uow_factory=lambda: RecordScope(FakeCandidates(()), runs),
+        actor=WorkerActor(worker_name="test-worker"),
+        compute_limiter=anyio.CapacityLimiter(1),
+    )
 
     with pytest.raises(RuntimeError, match="door computation failed"):
-        await service.process_queue(context=ActingContext.worker("test-worker"))
+        await service.process_queue()
 
     assert runs.completed == (BuildKind.EXTENDER,)
     assert runs.failed == (BuildKind.DOOR, "door computation failed")
@@ -1370,18 +1432,23 @@ async def test_failed_kind_does_not_roll_back_other_kind_publication() -> None:
 async def test_record_inspection_rejects_callers_outside_the_credential_ceiling_before_loading_records() -> None:
     uow_factory = Mock()
     permissions = PermissionService(uow_factory=uow_factory)
-    service = RecordService(
-        RecordComputationService(uow_factory=uow_factory), permissions=permissions, uow_factory=uow_factory
+    service = partial(
+        RecordService,
+        RecordComputationService(
+            uow_factory=uow_factory, compute_limiter=anyio.CapacityLimiter(1), actor=TEST_WORKER.effective
+        ),
+        permissions=permissions,
+        uow_factory=uow_factory,
     )
     context = ActingContext.direct(UserActor(account_id=1, is_bot_owner=True, credential_scopes=frozenset()))
     with pytest.raises(PermissionDeniedError):
-        await service.gaps(context=context)
+        await service(actor=context.effective).gaps()
     with pytest.raises(PermissionDeniedError):
-        await service.title_gaps(context=context)
+        await service(actor=context.effective).title_gaps()
     with pytest.raises(PermissionDeniedError):
-        await service.request_recompute(1, context=context)
+        await service(actor=context.effective).request_recompute(1)
     with pytest.raises(PermissionDeniedError):
-        await service.inspect(1, context=context)
+        await service(actor=context.effective).inspect(1)
     with pytest.raises(PermissionDeniedError):
-        await service.lookup_or_materialize(CategoryIdentity(DoorShape("2x2", "Door")), context=context)
+        await service(actor=context.effective).lookup_or_materialize(CategoryIdentity(DoorShape("2x2", "Door")))
     uow_factory.assert_not_called()

@@ -19,7 +19,6 @@ from squid.bot.ui import link_node, text_node
 from squid.bot.utils.autocomplete import suggests
 from squid.bot.utils.permissions import Grants, enforce, requires
 from squid.core.accounts.domain import IdentityProvider
-from squid.core.actors import ActingContext
 from squid.core.edits.domain import EditCommand, EditValues, LatestRevision, Revision
 from squid.core.i18n import tr
 from squid.core.permissions.domain.catalogue import (
@@ -45,8 +44,6 @@ class Admin[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
 
     def __init__(self, bot: BotT):
         super().__init__(bot)
-        self.tags = bot.services.tags
-        self.restrictions = bot.services.restrictions
         self._pending_archives: dict[tuple[int, int], discord.Message] = {}
         self._paste_lock = asyncio.Lock()
         self._archive_header_pattern = re.compile(r"^<@!?(\d+)>.*wrote:")
@@ -66,7 +63,7 @@ class Admin[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
         )
 
         grants = await Grants.load(request, *nodes)
-        account = await self.bot.services.accounts.get_account_by_identity(
+        account = await self.bot.current_application().accounts.get_account_by_identity(
             IdentityProvider.DISCORD,
             str(request.user.id),
         )
@@ -79,9 +76,7 @@ class Admin[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
             else None
         )
         return TagsScreen(
-            self.tags,
-            self.restrictions,
-            self.bot.services.edits,
+            self.bot,
             partial(request.client.actors.resolve, request, refresh=True),
             actor_account_id=account_id,
             grants=grants,
@@ -247,18 +242,18 @@ class Admin[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
         Changes apply to subsequent operations. Vote defaults affect new sessions only.
         """
         await enforce(request, SETTINGS_RUNTIME_EDIT if value is not None else SETTINGS_RUNTIME_VIEW)
-        service = self.bot.services.settings
+        service = self.bot.current_application().settings
         if value is not None and setting is None:
             return text_node("Choose a setting to change.")
         if setting is None:
-            settings, current_revision = await service.runtime_snapshot(context=ActingContext.current())
+            settings, current_revision = await service.runtime_snapshot()
             return text_node(json.dumps(settings.model_dump(mode="json") | {"revision": current_revision}, indent=2))
         if value is None:
-            settings, current_revision = await service.runtime_snapshot(context=ActingContext.current())
+            settings, current_revision = await service.runtime_snapshot()
             if setting not in type(settings).model_fields:
                 return text_node("Unknown runtime setting. Run runtime-settings to list available names.")
             if setting == "title_baseline":
-                prefs = await service.baseline_preferences(context=ActingContext.current(), shared=True)
+                prefs = await service.baseline_preferences(shared=True)
                 rows = [f"Current value: {settings.title_baseline} (revision {current_revision})", "0 · No baseline"]
                 rows.extend(f"{tag.id} · {tag.name}" for tag in prefs.options)
                 return text_node("\n".join(rows))
@@ -267,7 +262,7 @@ class Admin[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
                 f"{setting}: {json.dumps(settings.model_dump(mode='json')[setting])} (revision {current_revision})\n"
                 f"JSON value schema (default is an example):\n{json.dumps(schema, indent=2)}"
             )
-        account = await self.bot.services.accounts.get_account_by_identity(
+        account = await self.bot.current_application().accounts.get_account_by_identity(
             IdentityProvider.DISCORD,
             str(request.user.id),
         )
@@ -278,13 +273,13 @@ class Admin[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
         if revision is not None and revision < 1:
             return text_node("Revision must be positive.")
         try:
-            result = await self.bot.services.edits.execute(
+            actor = await request.client.actors.resolve(request)
+            result = await self.bot.application_for(actor).edits.execute(
                 EditCommand(
                     RUNTIME_EDIT,
                     (LatestRevision(RUNTIME_TARGET) if revision is None else Revision(RUNTIME_TARGET, revision),),
                     EditValues.of({setting: json.loads(value)}),
-                ),
-                context=ActingContext.for_actor(await request.client.actors.resolve(request)),
+                )
             )
         except (json.JSONDecodeError, ValidationError) as exc:
             return text_node(f"Invalid setting: {exc}")

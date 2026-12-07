@@ -18,7 +18,7 @@ from squid.core.accounts.application import AccountService
 from squid.core.accounts.domain import ClaimStatus
 from squid.core.accounts.errors import AliasAlreadyClaimedError
 from squid.core.accounts.models import Account, AccountIdentity, AliasClaim
-from squid.core.actors import ActingContext, UserActor
+from squid.core.actors import UserActor
 from squid.core.permissions.domain.catalogue import ACCOUNT_CLAIM_APPROVE, ACCOUNT_CLAIM_REJECT
 from squid_reactivity import transaction
 from squid_ui.ext.discord.testing import (
@@ -30,8 +30,10 @@ from squid_ui.ext.discord.testing import (
     message_harness,
 )
 from squid_ui.testing import RecordingResponder, choose, keys, press_event, render_tree
-from tests.support.discord import make_layout_bot
+from tests.support.acting import ActorBound
+from tests.support.discord import FakeClient, make_layout_bot
 from tests.support.grants import grants
+from tests.support.services import bot_application
 
 AUTHOR_ID = 11
 NOW = Instant.from_utc(2026, 8, 19)
@@ -50,37 +52,32 @@ def make_claim(claim_id: int, *, name: str = "Notch", discord_id: int = 555) -> 
     )
 
 
-class AccountRecorder(AccountService):
+class AccountRecorder(ActorBound, AccountService):
     def __init__(self, claims: tuple[AliasClaim, ...], *, conflict: bool = False) -> None:
         self.claims = claims
         self.conflict = conflict
         self.decisions: list[tuple[str, int, int, bool]] = []
 
     @override
-    async def pending_alias_claims(
-        self, *, context: ActingContext, with_claimants: bool = False
-    ) -> Sequence[AliasClaim]:
+    async def pending_alias_claims(self, *, with_claimants: bool = False) -> Sequence[AliasClaim]:
         assert with_claimants is True
         return self.claims
 
     @override
     async def approve_alias_claim(
-        self,
-        claim_id: int,
-        *,
-        context: ActingContext,
-        reassign: bool = False,
-        credit_ids: Collection[UUID] | None = None,
+        self, claim_id: int, *, reassign: bool = False, credit_ids: Collection[UUID] | None = None
     ) -> AliasClaim:
-        staff_account_id = context.effective.require_account_id()
+        actor = self.acting_actor()
+        staff_account_id = actor.require_account_id()
         self.decisions.append(("approve", claim_id, staff_account_id, reassign))
         if self.conflict and not reassign:
             raise AliasAlreadyClaimedError("Notch").with_holder_name("Builder")
         return next(claim for claim in self.claims if claim.id == claim_id)
 
     @override
-    async def reject_alias_claim(self, claim_id: int, *, context: ActingContext) -> AliasClaim:
-        staff_account_id = context.effective.require_account_id()
+    async def reject_alias_claim(self, claim_id: int) -> AliasClaim:
+        actor = self.acting_actor()
+        staff_account_id = actor.require_account_id()
         self.decisions.append(("reject", claim_id, staff_account_id, False))
         return next(claim for claim in self.claims if claim.id == claim_id)
 
@@ -96,7 +93,7 @@ def make_component(claims: tuple[AliasClaim, ...], *, conflict: bool = False) ->
 
     return ComponentHarness(
         ClaimReviewComponent(
-            accounts,
+            FakeClient.serving(bot_application(accounts=accounts)),
             claims,
             actor=AsyncMock(return_value=UserActor(account_id=AUTHOR_ID)),
             author_id=AUTHOR_ID,
@@ -189,10 +186,7 @@ async def test_approving_after_an_undelivered_conflict_render_does_not_take_the_
 ) -> None:
     """The reader never saw "Reassign credits", so their next Approve must not reassign it."""
 
-    async def consented(
-        event: sd.ActionEvent, accounts: AccountService, work: Callable[[sd.ActionEvent, int], Awaitable[None]]
-    ) -> None:
-        del accounts
+    async def consented(event: sd.ActionEvent, work: Callable[[sd.ActionEvent, int], Awaitable[None]]) -> None:
         await work(event, AUTHOR_ID)
 
     monkeypatch.setattr(claims_view, "with_account", consented)
@@ -219,10 +213,7 @@ async def test_approving_after_an_undelivered_conflict_render_does_not_take_the_
 
 
 async def test_approving_through_the_panel_removes_the_claim(monkeypatch: pytest.MonkeyPatch) -> None:
-    async def consented(
-        event: sd.ActionEvent, accounts: AccountService, work: Callable[[sd.ActionEvent, int], Awaitable[None]]
-    ) -> None:
-        del accounts
+    async def consented(event: sd.ActionEvent, work: Callable[[sd.ActionEvent, int], Awaitable[None]]) -> None:
         await work(event, AUTHOR_ID)
 
     monkeypatch.setattr(claims_view, "with_account", consented)
@@ -236,7 +227,7 @@ async def test_approving_through_the_panel_removes_the_claim(monkeypatch: pytest
     await message_root.send(delivered_to(message_harness()))
     approve = next(key for key in message_root.snapshot().handler_keys if key.endswith("approve"))
 
-    async def nothing_pending(*, context: ActingContext, with_claimants: bool = False) -> Sequence[AliasClaim]:
+    async def nothing_pending(*, with_claimants: bool = False) -> Sequence[AliasClaim]:
         del with_claimants
         return ()
 

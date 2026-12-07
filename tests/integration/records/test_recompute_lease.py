@@ -15,6 +15,7 @@ from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.builds.domain import BuildCategory
 from squid.core.records.domain import BuildKind
 from tests.support.build_edits import transact_build_edit
+from tests.support.database import TEST_WORKER
 from tests.support.submission_targets import seed_account_and_version, submission_build
 from tests.support.unit_of_work import transact
 
@@ -49,7 +50,7 @@ async def test_a_scope_lease_cannot_acknowledge_work_enqueued_during_the_run(
 ) -> None:
     """A replacement claim must survive acknowledgement by the worker that held the earlier token."""
     await _enqueue(migrated_session_factory, "door")
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
 
     worker_a = await transact(repository, lambda uow: uow.record_queue.claim(limit=10), commit=True)
     assert worker_a.kind is BuildKind.DOOR
@@ -72,7 +73,7 @@ async def test_a_crashed_workers_lease_is_reclaimed(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     await _enqueue(migrated_session_factory, "door")
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     abandoned = await transact(repository, lambda uow: uow.record_queue.claim(limit=10), commit=True)
 
     async with migrated_session_factory.begin() as session:
@@ -88,7 +89,7 @@ async def test_a_failed_lease_backs_off_and_stays_queued(
 ) -> None:
     """Recomputation has no retry ceiling, so failures remain queued after backoff."""
     await _enqueue(migrated_session_factory, "door")
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     lease = await transact(repository, lambda uow: uow.record_queue.claim(limit=10), commit=True)
 
     await transact(repository, lambda uow: uow.record_queue.fail(lease, "boom"), commit=True)
@@ -104,7 +105,7 @@ async def test_a_kind_is_leased_to_one_worker_at_a_time(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     await _enqueue(migrated_session_factory, "door")
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     first = await transact(repository, lambda uow: uow.record_queue.claim(limit=10), commit=True)
     await _enqueue(migrated_session_factory, "door:backstop")
     await _enqueue(migrated_session_factory, "extender", kind="extender")
@@ -124,7 +125,7 @@ async def test_build_changes_queue_one_item_per_build(
 ) -> None:
     """A build's lease carries the build, so the worker recomputes only what it affects."""
     owner = await seed_account_and_version(migrated_session_factory)
-    builds = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    builds = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     # Finish the full rebuild requested by the new Java version before changing builds.
     async with builds() as uow:
         while (lease := await uow.record_queue.claim(limit=10)).kind is not None:

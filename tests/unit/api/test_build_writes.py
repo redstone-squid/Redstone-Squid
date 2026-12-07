@@ -11,7 +11,6 @@ from pydantic import ValidationError
 from squid.api.security import Caller
 from squid.api.v1.builds import edit_build, get_build_form
 from squid.api.v1.schemas.builds import BuildChanges
-from squid.core.actors import ActingContext
 from squid.core.builds.application import BuildService
 from squid.core.builds.application.edit_schema import DoorChanges, ExtenderChanges
 from squid.core.builds.domain import BuildStatus
@@ -58,11 +57,13 @@ class BuildRecorder(BuildService):
         self.runner = BuildEditRecorder(result or persisted_build(), error=edit_error)
 
     @override
-    async def get(self, build_id: int, *, context: ActingContext) -> Build:
+    async def get(self, build_id: int) -> Build:
         assert build_id == self.runner.build.id
         return self.runner.build
 
     def application(self) -> ApiApplication:
+        """The application a request opens for `ACCOUNT`."""
+        self.runner.actor = ACCOUNT.to_actor()
         return cast(ApiApplication, SimpleNamespace(builds=self, edits=self.runner, public_records=MockPublicRecords()))
 
 
@@ -84,7 +85,7 @@ async def test_build_form_revision_guards_the_next_edit() -> None:
 
 @pytest.mark.asyncio
 async def test_edit_hands_the_authorization_decision_to_the_service() -> None:
-    """The route supplies the actor and revision; the build service decides whether editing is allowed."""
+    """The route supplies the revision; the build service decides whether editing is allowed."""
     builds = BuildRecorder()
 
     response = await edit_build.fn(
@@ -99,7 +100,6 @@ async def test_edit_hands_the_authorization_decision_to_the_service() -> None:
     assert response.content.id == 42
     assert response.headers["ETag"] == '"build-42-r2"'
     command = builds.runner.commands[0]
-    assert builds.runner.actors[0] == ACCOUNT.to_actor()
     assert command.expected[0].target.key == "42"
     assert command.values.unpack() == {"description": "changed"}
     assert command.expected[0].value == 1

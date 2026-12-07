@@ -1,8 +1,7 @@
 """Discord error adapter tests."""
 
-from collections.abc import AsyncIterator, Iterator, Mapping, Sequence
+from collections.abc import AsyncIterator, Iterator
 from contextlib import nullcontext
-from typing import override
 
 import discord
 import pytest
@@ -22,14 +21,14 @@ from squid.bot.errors import (
 )
 from squid.bot.utils.permissions import PermissionNodeRequired
 from squid.core.accounts.errors import MinecraftServiceUnavailableError
-from squid.core.actors import ActingContext
 from squid.core.builds.errors import BuildNotFoundError
 from squid.core.diagnostics.application import ErrorReportService
-from squid.core.errors import InternalError, JSONValue
+from squid.core.errors import InternalError
 from squid.core.observability import TraceSpan, bind_correlation_id, correlation_id, unbind_correlation_id
 from squid.core.permissions.domain import Decision, Reason
 from squid_ui.content.text import Localization, current_localization
 from squid_ui.errors import LayoutSearchExhaustedError, UnsolvableLayoutError
+from tests.support.diagnostics import RecordingReports
 from tests.support.discord import make_command_interaction, make_interaction, make_layout_bot, make_message
 
 
@@ -174,44 +173,6 @@ async def test_command_dispatch_scopes_context_and_records_only_safe_span_attrib
         span.set_error.assert_called_once_with()
     else:
         span.set_error.assert_not_called()
-
-
-class RecordingReports(ErrorReportService):
-    """Stand-in for the error report service, optionally a failing one."""
-
-    def __init__(self, *, failing: bool = False) -> None:
-        self.calls: list[dict[str, object]] = []
-        self._failing = failing
-
-    @override
-    async def record(
-        self,
-        error: BaseException,
-        *,
-        correlation_id: str,
-        reference: str,
-        surface: str,
-        origin: str | None = None,
-        context: ActingContext,
-        details: Mapping[str, JSONValue] | None = None,
-        log_tail: Sequence[str] = (),
-        work_lost: bool = False,
-    ) -> None:
-        if self._failing:
-            msg = "the database is down"
-            raise RuntimeError(msg)
-        self.calls.append(
-            {
-                "error": error,
-                "correlation_id": correlation_id,
-                "reference": reference,
-                "surface": surface,
-                "origin": origin,
-                "context": details,
-                "log_tail": log_tail,
-                "work_lost": work_lost,
-            }
-        )
 
 
 async def test_unexpected_error_redacts_reports_logs_and_response_without_mutating_context(

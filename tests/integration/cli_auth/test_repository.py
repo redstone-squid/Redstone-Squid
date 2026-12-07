@@ -13,7 +13,7 @@ from whenever import Instant
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.domain import PRIVACY_NOTICE_VERSION
 from squid.core.accounts.models import Account
-from squid.core.actors import ActingContext, UserActor
+from squid.core.actors import UserActor
 from squid.core.cli_auth import CliAuthorizationService, CliSecretCodec
 from squid.core.cli_auth.application import enrollment_proof_message, session_proof_message
 from squid.core.cli_auth.errors import CliEnrollmentAlreadyExchangedError, InvalidCliSessionError
@@ -24,6 +24,7 @@ from squid.core.cli_auth.models import (
     CliSessionChallenge,
 )
 from squid.core.persistence.base import Base
+from tests.support.database import TEST_WORKER
 from tests.support.schema import model_tables
 
 pytestmark = pytest.mark.asyncio
@@ -58,12 +59,16 @@ async def consenting_account(session_factory: async_sessionmaker[AsyncSession]) 
         return account.id
 
 
-def service(session_factory: async_sessionmaker[AsyncSession]) -> CliAuthorizationService:
-    return CliAuthorizationService(
+def service(session_factory: async_sessionmaker[AsyncSession]) -> partial[CliAuthorizationService]:
+    return partial(
+        CliAuthorizationService,
         CliSecretCodec(b"integration-cli-auth-pepper-32-bytes"),
         now=lambda: NOW,
         uow_factory=partial(
-            SqlAlchemyUnitOfWork, session_factory, verification_code_pepper="unused-verification-code-pepper"
+            SqlAlchemyUnitOfWork,
+            session_factory,
+            TEST_WORKER,
+            verification_code_pepper="unused-verification-code-pepper",
         ),
     )
 
@@ -78,20 +83,20 @@ def key_pair() -> tuple[Ed25519PrivateKey, bytes]:
 
 
 async def enroll(
-    authorization: CliAuthorizationService,
+    authorization: partial[CliAuthorizationService],
     account_id: int,
 ) -> tuple[Ed25519PrivateKey, str]:
     private_key, public_key = key_pair()
-    enrollment = await authorization.start_enrollment(
+    enrollment = await authorization(actor=TEST_WORKER.effective).start_enrollment(
         public_key=public_key,
         client_instance_id=CLIENT_INSTANCE_ID,
         label="Integration workstation",
     )
-    await authorization.approve_enrollment(
-        user_code=enrollment.user_code, context=ActingContext.direct(UserActor(account_id=account_id))
-    )
+    await authorization(actor=UserActor(account_id=account_id)).approve_enrollment(user_code=enrollment.user_code)
     signature = private_key.sign(enrollment_proof_message(enrollment.enrollment.id, enrollment.device_code))
-    issued = await authorization.exchange_enrollment(device_code=enrollment.device_code, signature=signature)
+    issued = await authorization(actor=TEST_WORKER.effective).exchange_enrollment(
+        device_code=enrollment.device_code, signature=signature
+    )
     return private_key, issued.token
 
 
@@ -101,21 +106,23 @@ async def test_enrollment_secrets_are_hash_only_and_exchange_is_one_time(
     account_id = await consenting_account(async_session_factory)
     authorization = service(async_session_factory)
     private_key, public_key = key_pair()
-    enrollment = await authorization.start_enrollment(
+    enrollment = await authorization(actor=TEST_WORKER.effective).start_enrollment(
         public_key=public_key,
         client_instance_id=CLIENT_INSTANCE_ID,
         label="Integration workstation",
     )
-    await authorization.approve_enrollment(
-        user_code=enrollment.user_code, context=ActingContext.direct(UserActor(account_id=account_id))
-    )
+    await authorization(actor=UserActor(account_id=account_id)).approve_enrollment(user_code=enrollment.user_code)
     signature = private_key.sign(enrollment_proof_message(enrollment.enrollment.id, enrollment.device_code))
 
-    issued = await authorization.exchange_enrollment(device_code=enrollment.device_code, signature=signature)
+    issued = await authorization(actor=TEST_WORKER.effective).exchange_enrollment(
+        device_code=enrollment.device_code, signature=signature
+    )
 
-    assert (await authorization.authenticate(issued.token)).account_id == account_id
+    assert (await authorization(actor=TEST_WORKER.effective).authenticate(issued.token)).account_id == account_id
     with pytest.raises(CliEnrollmentAlreadyExchangedError):
-        await authorization.exchange_enrollment(device_code=enrollment.device_code, signature=signature)
+        await authorization(actor=TEST_WORKER.effective).exchange_enrollment(
+            device_code=enrollment.device_code, signature=signature
+        )
     async with async_session_factory() as session:
         enrollment_record = await session.get(CliDeviceEnrollment, enrollment.enrollment.id)
         session_record = await session.get(CliSession, issued.session.id)
@@ -133,21 +140,21 @@ async def test_signed_nonce_renews_session_and_device_revocation_fences_both(
     account_id = await consenting_account(async_session_factory)
     authorization = service(async_session_factory)
     private_key, first_token = await enroll(authorization, account_id)
-    identity = await authorization.authenticate(first_token)
-    challenge = await authorization.start_session_challenge(identity.device_id)
+    identity = await authorization(actor=TEST_WORKER.effective).authenticate(first_token)
+    challenge = await authorization(actor=TEST_WORKER.effective).start_session_challenge(identity.device_id)
     signature = private_key.sign(session_proof_message(identity.device_id, challenge.challenge.id, challenge.nonce))
-    renewed = await authorization.exchange_session_challenge(
+    renewed = await authorization(actor=TEST_WORKER.effective).exchange_session_challenge(
         device_id=identity.device_id,
         challenge_id=challenge.challenge.id,
         nonce=challenge.nonce,
         signature=signature,
     )
 
-    assert (await authorization.authenticate(renewed.token)).device_id == identity.device_id
-    assert await authorization.revoke_device(
-        device_id=identity.device_id, context=ActingContext.direct(UserActor(account_id=account_id))
-    )
+    assert (
+        await authorization(actor=TEST_WORKER.effective).authenticate(renewed.token)
+    ).device_id == identity.device_id
+    assert await authorization(actor=UserActor(account_id=account_id)).revoke_device(device_id=identity.device_id)
     with pytest.raises(InvalidCliSessionError):
-        await authorization.authenticate(first_token)
+        await authorization(actor=TEST_WORKER.effective).authenticate(first_token)
     with pytest.raises(InvalidCliSessionError):
-        await authorization.authenticate(renewed.token)
+        await authorization(actor=TEST_WORKER.effective).authenticate(renewed.token)

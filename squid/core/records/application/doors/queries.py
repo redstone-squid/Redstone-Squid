@@ -8,7 +8,6 @@ from typing import Protocol
 
 import anyio
 
-from squid.core.actors import ActingContext, application_operation
 from squid.core.builds.domain.expansion_evaluation import PointStatus
 from squid.core.errors import ServiceUnavailableError
 from squid.core.records.application.candidates import CandidateBuild
@@ -95,12 +94,12 @@ class DoorQueryUnitOfWork(RecordUnitOfWork, Protocol):
 
 
 class DoorRecordQueryService:
-    def __init__(self, *, uow_factory: UnitOfWorkFactory[DoorQueryUnitOfWork], concurrency: int = 2) -> None:
+    def __init__(self, *, uow_factory: UnitOfWorkFactory[DoorQueryUnitOfWork], lookups: anyio.CapacityLimiter) -> None:
+        """`lookups` bounds concurrent point lookups across the process."""
         self._uow_factory = uow_factory
-        self._limiter = anyio.CapacityLimiter(concurrency)
+        self._limiter = lookups
 
-    @application_operation
-    async def lookup(self, query: DoorPointQuery, *, context: ActingContext) -> DoorPointResult:
+    async def lookup(self, query: DoorPointQuery) -> DoorPointResult:
         """Evaluate all approved competitors at the opening, independently of publication."""
         try:
             self._limiter.acquire_nowait()
@@ -130,14 +129,12 @@ class DoorRecordQueryService:
         finally:
             self._limiter.release()
 
-    @application_operation
-    async def history(self, query: DoorPointQuery, *, context: ActingContext) -> tuple[PointPublication, ...]:
+    async def history(self, query: DoorPointQuery) -> tuple[PointPublication, ...]:
         """Return changes that Squid published at this opening in chronological order."""
         async with self._uow_factory() as uow:
             return await uow.record_regions.history(query, query.opening)
 
-    @application_operation
-    async def current(self, query: DoorRecordQuery, *, context: ActingContext) -> DoorRegionPublication | None:
+    async def current(self, query: DoorRecordQuery) -> DoorRegionPublication | None:
         """Return the latest attempt and last published regions for this query."""
         async with self._uow_factory() as uow:
             return await uow.record_regions.current(query)

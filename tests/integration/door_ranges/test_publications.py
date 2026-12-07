@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.models import Account
-from squid.core.actors import ActingContext, AnonymousActor, UserActor
+from squid.core.actors import ActingContext, AnonymousActor, UserActor, WorkerActor
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import Door
 from squid.core.door_ranges.application.analysis import DoorRangeQuery, RangeTag, analyze_door_widths
@@ -36,6 +36,7 @@ from squid.core.records.models import RulesRevision
 from squid.core.tags.domain.models import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
 from squid.core.tags.models import TagDefinition
 from tests.support.build_edits import build_edit_session
+from tests.support.database import TEST_WORKER
 from tests.support.public_builds import NoPublicBuilds, public_builds
 from tests.unit.records.application.test_expansion_regions import branch, family
 
@@ -45,7 +46,7 @@ ADMIN = ActingContext.direct(UserActor(account_id=7, is_bot_owner=True))
 async def test_snapshots_are_immutable_and_old_workers_cannot_replace_newer_attempts(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     query = DoorRangeQuery(height=3)
     sources = (family(branch(volume="10n")),)
     document = RangeSnapshotDocument(
@@ -126,7 +127,7 @@ async def test_snapshots_are_immutable_and_old_workers_cannot_replace_newer_atte
 async def test_failed_attempt_without_snapshot_does_not_publish(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     query = DoorRangeQuery(height=3)
     async with factory() as uow:
         revision = await uow.record_settings.active_rules_revision_id()
@@ -154,7 +155,7 @@ async def test_publication_uses_saved_inputs_despite_live_edits_and_queue_refres
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     sessions = migrated_session_factory
-    factory = partial(SqlAlchemyUnitOfWork, sessions)
+    factory = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
     async with build_edit_session(sessions) as session:
         account = Account()
         session.add(account)
@@ -199,16 +200,19 @@ async def test_publication_uses_saved_inputs_despite_live_edits_and_queue_refres
                 self.edited = True
             return await SubprocessRangeAnalyzer().analyze(sources, query)
 
-    publisher = RangePublicationService(
+    publisher = partial(
+        RangePublicationService,
         PermissionService(uow_factory=factory),
         uow_factory=factory,
         analyzer=EditingAnalyzer(),
         builds=NoPublicBuilds(),
+        live_lookups=anyio.CapacityLimiter(2),
+        publishing=anyio.CapacityLimiter(1),
     )
-    first = await publisher.publish(DoorRangeQuery(height=3), context=ActingContext.direct(AnonymousActor()))
+    first = await publisher(actor=AnonymousActor()).publish(DoorRangeQuery(height=3))
     assert first.active is not None
     first_run_id = first.active.id
-    point = await publisher.get_point(first.query_id, 6, context=ActingContext.direct(AnonymousActor()))
+    point = await publisher(actor=AnonymousActor()).get_point(first.query_id, 6)
     assert point is not None
     assert point.region is not None
     assert point.region.resolution.holder_ids == (build_id,)
@@ -219,12 +223,12 @@ async def test_publication_uses_saved_inputs_despite_live_edits_and_queue_refres
         assert saved is not None
         assert saved.sources[0].expansion is not None
         assert saved.sources[0].expansion.branches[0].volume == "10n"
-    await publisher.process_queue(context=ActingContext.worker("test-worker"))
-    refreshed = await publisher.get(first.query_id, context=ActingContext.direct(AnonymousActor()))
+    await publisher(actor=WorkerActor(worker_name="test-worker")).process_queue()
+    refreshed = await publisher(actor=AnonymousActor()).get(first.query_id)
     assert refreshed is not None
     assert refreshed.active is not None
     assert refreshed.active.id != first_run_id
-    point = await publisher.get_point(first.query_id, 6, context=ActingContext.direct(AnonymousActor()))
+    point = await publisher(actor=AnonymousActor()).get_point(first.query_id, 6)
     assert point is not None
     assert point.region is not None
     assert point.region.resolution.holder_ids == (fixed_id,)
@@ -242,7 +246,7 @@ async def test_publication_uses_saved_inputs_despite_live_edits_and_queue_refres
 async def test_cancelled_publication_records_failure_and_preserves_previous_result(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     analyzer = create_autospec(DoorRangeAnalyzer, instance=True)
     analyzer.analyze.return_value = analyze_door_widths((), height=3)
     publisher = RangePublicationService(
@@ -250,9 +254,12 @@ async def test_cancelled_publication_records_failure_and_preserves_previous_resu
         uow_factory=factory,
         analyzer=analyzer,
         builds=NoPublicBuilds(),
+        actor=AnonymousActor(),
+        publishing=anyio.CapacityLimiter(1),
+        live_lookups=anyio.CapacityLimiter(2),
     )
     query = DoorRangeQuery(height=3)
-    first = await publisher.publish(query, context=ActingContext.direct(AnonymousActor()))
+    first = await publisher.publish(query)
     assert first.active is not None
     started = anyio.Event()
 
@@ -264,17 +271,17 @@ async def test_cancelled_publication_records_failure_and_preserves_previous_resu
     analyzer.analyze.side_effect = block
     with anyio.fail_after(10):
         async with anyio.create_task_group() as group:
-            group.start_soon(partial(publisher.publish, query, context=ActingContext.worker("records")))
+            group.start_soon(publisher.publish, query)
             await started.wait()
             group.cancel_scope.cancel()
-    state = await publisher.get(first.query_id, context=ActingContext.direct(AnonymousActor()))
+    state = await publisher.get(first.query_id)
     assert state is not None
     assert state.active is not None
     assert state.latest is not None
     assert state.active.id == first.active.id
     assert state.latest.error == "cancelled"
     analyzer.analyze.side_effect = None
-    replacement = await publisher.publish(query, context=ActingContext.direct(AnonymousActor()))
+    replacement = await publisher.publish(query)
     assert replacement.active is not None
     assert replacement.active.id == first.active.id
     assert replacement.latest is not None
@@ -285,7 +292,7 @@ async def test_cancelled_publication_records_failure_and_preserves_previous_resu
 async def test_new_rules_revision_prevents_old_attempt_activation(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     query = DoorRangeQuery(height=3)
     async with factory() as uow:
         revision = await uow.record_settings.active_rules_revision_id()
@@ -313,33 +320,36 @@ async def test_new_rules_revision_prevents_old_attempt_activation(
 async def test_registration_deduplicates_and_refresh_preserves_new_queue_work(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     analyzer = create_autospec(DoorRangeAnalyzer, instance=True)
-    publisher = RangePublicationService(
+    publisher = partial(
+        RangePublicationService,
         PermissionService(uow_factory=factory),
         uow_factory=factory,
         analyzer=analyzer,
         builds=NoPublicBuilds(),
+        live_lookups=anyio.CapacityLimiter(2),
+        publishing=anyio.CapacityLimiter(1),
     )
     query = DoorRangeQuery(
         height=3, restriction_ids=frozenset({7, 8}), restriction_values=((7, "exact", "3"), (8, "at_most", "4"))
     )
     with pytest.raises(PermissionDeniedError):
-        await publisher.register(query, context=ActingContext.direct(AnonymousActor()))
+        await publisher(actor=AnonymousActor()).register(query)
     async with factory() as uow:
         assert not await uow.door_ranges.list_registered()
-    query_id = await publisher.register(query, context=ADMIN)
+    query_id = await publisher(actor=ADMIN.effective).register(query)
     async with factory() as uow:
         lease = await uow.door_ranges.claim_refresh()
         assert lease is not None
         await uow.commit()
     reordered = query.model_copy(update={"restriction_values": tuple(reversed(query.restriction_values))})
-    assert await publisher.register(reordered, context=ADMIN) == query_id
+    assert await publisher(actor=ADMIN.effective).register(reordered) == query_id
     async with migrated_session_factory() as session:
         token = await session.scalar(select(DoorRangeRecomputeQueueItem.claim_token))
         assert token == lease.token
-    assert not await publisher.request_refresh(query_id + 999, context=ADMIN)
-    assert await publisher.request_refresh(query_id, context=ADMIN)
+    assert not await publisher(actor=ADMIN.effective).request_refresh(query_id + 999)
+    assert await publisher(actor=ADMIN.effective).request_refresh(query_id)
     async with factory() as uow:
         await uow.door_ranges.complete_refresh(lease)
         await uow.commit()
@@ -354,16 +364,19 @@ async def test_registration_deduplicates_and_refresh_preserves_new_queue_work(
 async def test_refresh_attempts_every_query_before_reporting_a_failure(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     analyzer = create_autospec(DoorRangeAnalyzer, instance=True)
-    publisher = RangePublicationService(
+    publisher = partial(
+        RangePublicationService,
         PermissionService(uow_factory=factory),
         uow_factory=factory,
         analyzer=analyzer,
         builds=NoPublicBuilds(),
+        live_lookups=anyio.CapacityLimiter(2),
+        publishing=anyio.CapacityLimiter(1),
     )
-    broken = await publisher.register(DoorRangeQuery(height=3), context=ADMIN)
-    healthy = await publisher.register(DoorRangeQuery(height=4), context=ADMIN)
+    broken = await publisher(actor=ADMIN.effective).register(DoorRangeQuery(height=3))
+    healthy = await publisher(actor=ADMIN.effective).register(DoorRangeQuery(height=4))
 
     async def analyze(sources: Sequence[CandidateBuild], query: DoorRangeQuery) -> DoorLineAnalysis:
         if query.height == 3:
@@ -371,9 +384,9 @@ async def test_refresh_attempts_every_query_before_reporting_a_failure(
         return analyze_door_widths((), height=query.height)
 
     analyzer.analyze.side_effect = analyze
-    assert await publisher.process_queue(context=ActingContext.worker("test-worker")) == (1, 1)
-    failed = await publisher.get(broken, context=ActingContext.direct(AnonymousActor()))
-    refreshed = await publisher.get(healthy, context=ActingContext.direct(AnonymousActor()))
+    assert await publisher(actor=WorkerActor(worker_name="test-worker")).process_queue() == (1, 1)
+    failed = await publisher(actor=AnonymousActor()).get(broken)
+    refreshed = await publisher(actor=AnonymousActor()).get(healthy)
     assert failed is not None
     assert failed.active is None
     assert failed.latest is not None
@@ -386,7 +399,7 @@ async def test_query_with_too_many_sources_saves_no_snapshot(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     sessions = migrated_session_factory
-    factory = partial(SqlAlchemyUnitOfWork, sessions)
+    factory = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
     async with build_edit_session(sessions) as session:
         account = Account()
         session.add(account)
@@ -407,8 +420,11 @@ async def test_query_with_too_many_sources_saves_no_snapshot(
         uow_factory=factory,
         analyzer=analyzer,
         builds=NoPublicBuilds(),
+        actor=AnonymousActor(),
+        publishing=anyio.CapacityLimiter(1),
+        live_lookups=anyio.CapacityLimiter(2),
     )
-    publication = await publisher.publish(DoorRangeQuery(height=3), context=ActingContext.direct(AnonymousActor()))
+    publication = await publisher.publish(DoorRangeQuery(height=3))
     assert publication.active is None
     assert publication.latest is not None
     assert publication.latest.error == "too_many_sources"
@@ -420,26 +436,29 @@ async def test_query_with_too_many_sources_saves_no_snapshot(
 async def test_inexact_refresh_keeps_publication_and_retries_only_that_query(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     analyzer = create_autospec(DoorRangeAnalyzer, instance=True)
     analyzer.analyze.return_value = analyze_door_widths((), height=3)
-    publisher = RangePublicationService(
+    publisher = partial(
+        RangePublicationService,
         PermissionService(uow_factory=factory),
         uow_factory=factory,
         analyzer=analyzer,
         builds=NoPublicBuilds(),
+        live_lookups=anyio.CapacityLimiter(2),
+        publishing=anyio.CapacityLimiter(1),
     )
-    query_id = await publisher.register(DoorRangeQuery(height=3), context=ADMIN)
-    assert await publisher.process_queue(context=ActingContext.worker("test-worker")) == (1, 0)
-    first = await publisher.get(query_id, context=ActingContext.direct(AnonymousActor()))
+    query_id = await publisher(actor=ADMIN.effective).register(DoorRangeQuery(height=3))
+    assert await publisher(actor=WorkerActor(worker_name="test-worker")).process_queue() == (1, 0)
+    first = await publisher(actor=AnonymousActor()).get(query_id)
     assert first is not None
     assert first.active is not None
 
     analyzer.analyze.return_value = failed_analysis(RegionAnalysisStatus.TIMED_OUT, "timeout")
-    await publisher.request_refresh(query_id, context=ADMIN)
-    assert await publisher.process_queue(context=ActingContext.worker("test-worker")) == (0, 1)
+    await publisher(actor=ADMIN.effective).request_refresh(query_id)
+    assert await publisher(actor=WorkerActor(worker_name="test-worker")).process_queue() == (0, 1)
 
-    current = await publisher.get(query_id, context=ActingContext.direct(AnonymousActor()))
+    current = await publisher(actor=AnonymousActor()).get(query_id)
     assert current is not None
     assert current.active is not None
     assert current.active.id == first.active.id
@@ -449,36 +468,39 @@ async def test_inexact_refresh_keeps_publication_and_retries_only_that_query(
         assert pending.attempts == 1
         assert pending.last_error == RegionAnalysisStatus.TIMED_OUT.value
         assert pending.claim_token is None
-    assert await publisher.process_queue(context=ActingContext.worker("test-worker")) == (0, 0)
+    assert await publisher(actor=WorkerActor(worker_name="test-worker")).process_queue() == (0, 0)
 
 
 async def test_unchanged_range_keeps_publication_and_advances_last_checked(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     analyzer = create_autospec(DoorRangeAnalyzer, instance=True)
     analyzer.analyze.return_value = analyze_door_widths((), height=3)
-    publisher = RangePublicationService(
+    publisher = partial(
+        RangePublicationService,
         PermissionService(uow_factory=factory),
         uow_factory=factory,
         analyzer=analyzer,
         builds=NoPublicBuilds(),
+        live_lookups=anyio.CapacityLimiter(2),
+        publishing=anyio.CapacityLimiter(1),
     )
-    query_id = await publisher.register(DoorRangeQuery(height=3), context=ADMIN)
-    assert await publisher.process_queue(context=ActingContext.worker("test-worker")) == (1, 0)
-    first = await publisher.get(query_id, context=ActingContext.direct(AnonymousActor()))
+    query_id = await publisher(actor=ADMIN.effective).register(DoorRangeQuery(height=3))
+    assert await publisher(actor=WorkerActor(worker_name="test-worker")).process_queue() == (1, 0)
+    first = await publisher(actor=AnonymousActor()).get(query_id)
     assert first is not None
     assert first.active is not None
     assert first.last_checked_at is not None
     assert not first.refresh_pending
 
-    await publisher.request_refresh(query_id, context=ADMIN)
-    pending = await publisher.get(query_id, context=ActingContext.direct(AnonymousActor()))
+    await publisher(actor=ADMIN.effective).request_refresh(query_id)
+    pending = await publisher(actor=AnonymousActor()).get(query_id)
     assert pending is not None
     assert pending.refresh_pending
-    assert await publisher.process_queue(context=ActingContext.worker("test-worker")) == (1, 0)
+    assert await publisher(actor=WorkerActor(worker_name="test-worker")).process_queue() == (1, 0)
 
-    checked = await publisher.get(query_id, context=ActingContext.direct(AnonymousActor()))
+    checked = await publisher(actor=AnonymousActor()).get(query_id)
     assert checked is not None
     assert checked.active is not None
     assert checked.latest is not None
@@ -494,7 +516,7 @@ async def test_publications_and_listings_name_tags_and_summarize_holders(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     sessions = migrated_session_factory
-    factory = partial(SqlAlchemyUnitOfWork, sessions)
+    factory = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
     async with build_edit_session(sessions) as session:
         account = Account()
         session.add(account)
@@ -520,24 +542,27 @@ async def test_publications_and_listings_name_tags_and_summarize_holders(
         session.add(door)
         await session.flush()
         build_id = door.id
-    publisher = RangePublicationService(
+    publisher = partial(
+        RangePublicationService,
         PermissionService(uow_factory=factory),
         uow_factory=factory,
         analyzer=SubprocessRangeAnalyzer(),
         builds=public_builds(factory),
+        live_lookups=anyio.CapacityLimiter(2),
+        publishing=anyio.CapacityLimiter(1),
     )
     anonymous = ActingContext.direct(AnonymousActor())
-    published = await publisher.publish(DoorRangeQuery(height=3), context=anonymous)
-    flush = await publisher.register(DoorRangeQuery(height=3, restriction_ids=frozenset({901})), context=ADMIN)
-    await publisher.register(DoorRangeQuery(height=4), context=ADMIN)
+    published = await publisher(actor=anonymous.effective).publish(DoorRangeQuery(height=3))
+    flush = await publisher(actor=ADMIN.effective).register(DoorRangeQuery(height=3, restriction_ids=frozenset({901})))
+    await publisher(actor=ADMIN.effective).register(DoorRangeQuery(height=4))
 
-    publication = await publisher.get(published.query_id, context=anonymous)
+    publication = await publisher(actor=anonymous.effective).get(published.query_id)
     assert publication is not None
     assert [holder.build_id for holder in publication.holders] == [build_id]
-    live = await publisher.lookup(DoorRangeQuery(height=3), context=anonymous)
+    live = await publisher(actor=anonymous.effective).lookup(DoorRangeQuery(height=3))
     assert [holder.build_id for holder in live.holders] == [build_id]
 
-    page = await publisher.list_page(RangeListFilters(orientations=("Door",), heights=(3,)), context=anonymous)
+    page = await publisher(actor=anonymous.effective).list_page(RangeListFilters(orientations=("Door",), heights=(3,)))
     assert page.total == 2
     assert [item.query_id for item in page.items] == [flush, published.query_id]
     assert page.items[0].labels.restrictions == (RangeTag(901, "Flush", "flush"),)
@@ -550,13 +575,16 @@ async def test_correcting_an_opening_updates_the_catalogue_and_registered_ranges
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     sessions = migrated_session_factory
-    factory = partial(SqlAlchemyUnitOfWork, sessions)
-    catalogue = RecordComputationService(uow_factory=factory)
-    ranges = RangePublicationService(
+    factory = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
+    catalogue = partial(RecordComputationService, uow_factory=factory, compute_limiter=anyio.CapacityLimiter(1))
+    ranges = partial(
+        RangePublicationService,
         PermissionService(uow_factory=factory),
         uow_factory=factory,
         analyzer=SubprocessRangeAnalyzer(),
         builds=NoPublicBuilds(),
+        live_lookups=anyio.CapacityLimiter(2),
+        publishing=anyio.CapacityLimiter(1),
     )
     worker = ActingContext.worker("test-worker")
     async with build_edit_session(sessions) as session:
@@ -578,14 +606,14 @@ async def test_correcting_an_opening_updates_the_catalogue_and_registered_ranges
         build_id = door.id
 
     queries = [DoorRangeQuery(height=size, minimum=size, maximum=size) for size in (3, 4)]
-    registrations = [await ranges.publish(query, context=ADMIN) for query in queries]
-    await catalogue.process_queue(context=worker)
+    registrations = [await ranges(actor=ADMIN.effective).publish(query) for query in queries]
+    await catalogue(actor=worker.effective).process_queue()
     async with build_edit_session(sessions) as session:
         corrected = await session.get_one(Door, build_id)
         corrected.door_width = corrected.door_height = 4
 
-    await catalogue.process_queue(context=worker)
-    assert await ranges.process_queue(context=worker) == (2, 0)
+    await catalogue(actor=worker.effective).process_queue()
+    assert await ranges(actor=worker.effective).process_queue() == (2, 0)
     filters = RecordListFilters(
         edition="Java", criteria=(RecordCriterion.SMALLEST,), version_scopes=(RecordVersionShortcut.ALL_TIME,)
     )
@@ -594,14 +622,14 @@ async def test_correcting_an_opening_updates_the_catalogue_and_registered_ranges
         assert "4x4" in record.name.inline
         assert record.holder_build_ids == (build_id,)
     for registration, query, holders in zip(registrations, queries, ((), (build_id,)), strict=True):
-        point = await ranges.get_point(registration.query_id, query.minimum, context=worker)
+        point = await ranges(actor=worker.effective).get_point(registration.query_id, query.minimum)
         assert point is not None
         assert point.region is not None
         assert point.region.resolution.holder_ids == holders
-        fresh = await ranges.lookup(query, context=worker)
+        fresh = await ranges(actor=worker.effective).lookup(query)
         assert fresh.analysis.regions == (point.region,)
 
-    rebuilt = await catalogue.rebuild(kinds=(BuildKind.DOOR,), context=worker)
+    rebuilt = await catalogue(actor=worker.effective).rebuild(kinds=(BuildKind.DOOR,))
     assert rebuilt.changed == 0
     assert rebuilt.retired == 0
     async with factory() as uow:

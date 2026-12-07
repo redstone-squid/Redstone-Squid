@@ -20,13 +20,14 @@ from squid.core.accounts.domain import fold_creator_name
 from squid.core.accounts.models import CreatorAlias
 from squid.core.unit_of_work import UnitOfWorkFactory
 from tests.support.creator_credits import publish_credits
+from tests.support.database import TEST_WORKER
 from tests.support.schema import model_table
 from tests.support.unit_of_work import transact
 
 
 @pytest.fixture
 def repository(migrated_session_factory: async_sessionmaker[AsyncSession]) -> UnitOfWorkFactory[SqlAlchemyUnitOfWork]:
-    return partial(SqlAlchemyUnitOfWork, migrated_session_factory, verification_code_pepper="pepper")
+    return partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER, verification_code_pepper="pepper")
 
 
 async def _stored_fold(session_factory: async_sessionmaker[AsyncSession], name: str) -> str | None:

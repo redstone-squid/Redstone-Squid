@@ -24,20 +24,23 @@ from squid.core.accounts.application.edits import (
 from squid.core.accounts.domain import PrivacyNoticeReceipt, ProfileUpdate
 from squid.core.accounts.errors import LastIdentityError
 from squid.core.accounts.models import AccountIdentity, ProfileClearAudit
-from squid.core.actors import ActingContext, UserActor
-from squid.core.edits.application import EditExecutor
+from squid.core.actors import UserActor
 from squid.core.edits.domain import EditCommand, EditResult, EditValues, Revision, RevisionConflictError
 from squid.core.errors import AuthorizationError
 from squid.core.permissions.application.services import PermissionService
+from tests.support.database import TEST_WORKER, edit_executor
 
 
 async def test_profile_and_identity_compete_on_one_revision_and_undo_checks_current_consent(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, verification_code_pepper="test-pepper")
+    factory = partial(
+        SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER, verification_code_pepper="test-pepper"
+    )
     permissions = PermissionService(uow_factory=factory)
-    executor = EditExecutor(
-        factory, {PROFILE_EDIT: AccountProfileEdit(permissions), VISIBILITY_EDIT: AccountVisibilityEdit(permissions)}
+    executor = edit_executor(
+        factory,
+        {PROFILE_EDIT: AccountProfileEdit(permissions), VISIBILITY_EDIT: AccountVisibilityEdit(permissions)},
     )
     async with factory() as uow:
         account = await uow.accounts.create(
@@ -50,9 +53,7 @@ async def test_profile_and_identity_compete_on_one_revision_and_undo_checks_curr
 
     async def run(kind: str, values: EditValues) -> None:
         try:
-            outcomes.append(
-                await executor.execute(EditCommand(kind, expected, values), context=ActingContext.direct(actor))
-            )
+            outcomes.append(await executor(actor=actor).execute(EditCommand(kind, expected, values)))
         except RevisionConflictError as error:
             outcomes.append(error)
 
@@ -67,11 +68,8 @@ async def test_profile_and_identity_compete_on_one_revision_and_undo_checks_curr
     if saved.receipt.command.kind == PROFILE_EDIT:
         assert saved.receipt.after.unpack()["display_name"] == "Builder"
     with pytest.raises(AuthorizationError):
-        await executor.execute(
-            saved.receipt.undo(saved.outcome.revisions),
-            context=ActingContext.direct(UserActor(account_id=account.id + 1)),
-        )
-    undone = await executor.execute(saved.receipt.undo(saved.outcome.revisions), context=ActingContext.direct(actor))
+        await executor(actor=UserActor(account_id=account.id + 1)).execute(saved.receipt.undo(saved.outcome.revisions))
+    undone = await executor(actor=actor).execute(saved.receipt.undo(saved.outcome.revisions))
     assert undone.receipt is not None
     assert undone.outcome.revisions[0].value > saved.outcome.revisions[0].value
     # A provider update is a competing writer even when it changes no profile text.
@@ -79,27 +77,28 @@ async def test_profile_and_identity_compete_on_one_revision_and_undo_checks_curr
         await uow.accounts.set_identity_avatar_key(account.id, account.identities[0].id, "changed-avatar")
         await uow.commit()
     with pytest.raises(RevisionConflictError):
-        await executor.execute(saved.receipt.redo(undone.outcome.revisions), context=ActingContext.direct(actor))
+        await executor(actor=actor).execute(saved.receipt.redo(undone.outcome.revisions))
     async with factory() as uow:
         current = await uow.accounts.lock_for_edit(account.id)
         current.privacy_notice_version = None
         current.privacy_notice_acknowledged_at = None
         await uow.commit()
-    await executor.execute(
+    await executor(actor=actor).execute(
         EditCommand(
             PROFILE_EDIT,
             (Revision(account_target(account.id), current.revision),),
             EditValues.of({"bio": "New"}),
-        ),
-        context=ActingContext.direct(actor),
+        )
     )
 
 
 async def test_final_unlink_retains_profile_and_last_identity_guard(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, verification_code_pepper="test-pepper")
-    executor = EditExecutor(factory, {UNLINK_EDIT: AccountUnlinkEdit(PermissionService(uow_factory=factory))})
+    factory = partial(
+        SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER, verification_code_pepper="test-pepper"
+    )
+    executor = edit_executor(factory, {UNLINK_EDIT: AccountUnlinkEdit(PermissionService(uow_factory=factory))})
     async with factory() as uow:
         account = await uow.accounts.create(
             consent=PrivacyNoticeReceipt.grant_current(),
@@ -115,13 +114,12 @@ async def test_final_unlink_retains_profile_and_last_identity_guard(
         await uow.accounts.upsert_profile(account.id, ProfileUpdate(bio="Keep", avatar_identity_id=identity_id))
         await uow.commit()
     actor = UserActor(account_id=account.id)
-    result = await executor.execute(
+    result = await executor(actor=actor).execute(
         EditCommand(
             UNLINK_EDIT,
             (Revision(account_target(account.id), account.revision),),
             EditValues.of({"identity_id": identity_id}),
-        ),
-        context=ActingContext.direct(actor),
+        )
     )
     assert result.receipt is not None
     assert result.receipt.final
@@ -131,21 +129,20 @@ async def test_final_unlink_retains_profile_and_last_identity_guard(
         assert profile.bio == "Keep"
         assert profile.avatar_identity_id is None
     with pytest.raises(LastIdentityError):
-        await executor.execute(
-            EditCommand(
-                UNLINK_EDIT, result.outcome.revisions, EditValues.of({"identity_id": account.identities[1].id})
-            ),
-            context=ActingContext.direct(actor),
+        await executor(actor=actor).execute(
+            EditCommand(UNLINK_EDIT, result.outcome.revisions, EditValues.of({"identity_id": account.identities[1].id}))
         )
 
 
 async def test_staff_clear_is_final_revision_checked_and_permanently_attributed(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, verification_code_pepper="test-pepper")
+    factory = partial(
+        SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER, verification_code_pepper="test-pepper"
+    )
     permissions = AsyncMock(spec=PermissionService)
     permissions.require.return_value = None
-    executor = EditExecutor(factory, {PROFILE_CLEAR: AccountProfileClear(permissions)})
+    executor = edit_executor(factory, {PROFILE_CLEAR: AccountProfileClear(permissions)})
     async with factory() as uow:
         account = await uow.accounts.create(
             consent=PrivacyNoticeReceipt.grant_current(), identities=(AccountIdentity.discord(991),)
@@ -157,19 +154,15 @@ async def test_staff_clear_is_final_revision_checked_and_permanently_attributed(
         await uow.commit()
     command = EditCommand(PROFILE_CLEAR, (Revision(account_target(account.id), account.revision),), EditValues.of({}))
     actor = UserActor(account_id=staff.id)
-    result = await executor.execute(command, context=ActingContext.direct(actor))
+    result = await executor(actor=actor).execute(command)
     assert result.receipt is not None
     assert result.receipt.final
     with pytest.raises(RevisionConflictError):
-        await executor.execute(
-            EditCommand(PROFILE_CLEAR, command.expected, command.values), context=ActingContext.direct(actor)
-        )
-    await executor.execute(command, context=ActingContext.direct(actor))
+        await executor(actor=actor).execute(EditCommand(PROFILE_CLEAR, command.expected, command.values))
+    await executor(actor=actor).execute(command)
     permissions.require.side_effect = AuthorizationError
     with pytest.raises(AuthorizationError):
-        await executor.execute(
-            EditCommand(PROFILE_CLEAR, result.outcome.revisions, command.values), context=ActingContext.direct(actor)
-        )
+        await executor(actor=actor).execute(EditCommand(PROFILE_CLEAR, result.outcome.revisions, command.values))
     async with factory() as uow:
         profile = await uow.accounts.get_profile(account.id)
         assert profile is not None

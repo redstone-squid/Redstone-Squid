@@ -2,18 +2,19 @@
 
 from types import SimpleNamespace
 from typing import Any, cast
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, Mock
 
 import pytest
 
 from squid.bot.admin_cog import Admin
 from squid.core.accounts.domain import IdentityProvider
-from squid.core.actors import ActingContext, UserActor
+from squid.core.actors import ActingContext, UserActor, current_acting_context
 from squid.core.edits.domain import EditValues, LatestRevision, Revision
 from squid.core.errors import AuthorizationError
 from squid.core.permissions.domain.catalogue import SETTINGS_RUNTIME_EDIT, SETTINGS_RUNTIME_VIEW
 from squid.core.settings.application.edits import RUNTIME_TARGET
 from squid.core.settings.domain.runtime import RuntimeSettings
+from tests.support.discord import FakeClient
 
 
 @pytest.mark.parametrize("revision", [None, 1])
@@ -37,11 +38,12 @@ async def test_runtime_edit_uses_internal_account_or_refuses_unlinked_owner(
     )
     settings = SimpleNamespace()
     owner = SimpleNamespace(
-        bot=SimpleNamespace(
-            services=SimpleNamespace(accounts=accounts, settings=settings, edits=edits),
+        bot=FakeClient(
+            application=SimpleNamespace(accounts=accounts, settings=settings, edits=edits),
             actors=SimpleNamespace(resolve=AsyncMock(return_value=UserActor(account_id=17))),
         )
     )
+    owner.bot.application_for = Mock(wraps=owner.bot.application_for)
     request = SimpleNamespace(user=SimpleNamespace(id=999999), client=owner.bot)
 
     callback = cast(Any, Admin)._runtime_settings
@@ -51,7 +53,7 @@ async def test_runtime_edit_uses_internal_account_or_refuses_unlinked_owner(
     accounts.get_account_by_identity.assert_awaited_once_with(IdentityProvider.DISCORD, "999999")
     if linked:
         (command,) = edits.execute.call_args.args
-        actor = edits.execute.call_args.kwargs["context"].effective
+        (actor,) = owner.bot.application_for.call_args.args
         assert command.values.unpack() == {"welcome_forward_chance": 0.25}
         assert command.expected == (
             LatestRevision(RUNTIME_TARGET) if revision is None else Revision(RUNTIME_TARGET, revision),
@@ -80,11 +82,13 @@ async def test_runtime_inspection_includes_json_type_constraints_and_example(mon
     monkeypatch.setattr("squid.bot.admin_cog.enforce", AsyncMock())
     settings = RuntimeSettings()
     owner = SimpleNamespace(
-        bot=SimpleNamespace(
-            services=SimpleNamespace(settings=SimpleNamespace(runtime_snapshot=AsyncMock(return_value=(settings, 7))))
+        bot=FakeClient(
+            application=SimpleNamespace(
+                settings=SimpleNamespace(runtime_snapshot=AsyncMock(return_value=(settings, 7)))
+            )
         )
     )
-    with ActingContext.direct(UserActor(account_id=17)).scope():
+    with current_acting_context.set(ActingContext.direct(UserActor(account_id=17))):
         result = await cast(Any, Admin)._runtime_settings(owner, SimpleNamespace(), "welcome_forward_chance")
     rendered = str(result)
     assert '"type": "number"' in rendered

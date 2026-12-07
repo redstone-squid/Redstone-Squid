@@ -10,6 +10,8 @@ from typing import get_args, get_type_hints
 import pytest
 
 from squid.runtime import ApiApplication
+from tests.support.acting import ActorBound
+from tests.support.services import phantom_methods
 from tests.unit.api import fakes
 from tests.unit.api.fakes import build_application
 
@@ -17,14 +19,15 @@ from tests.unit.api.fakes import build_application
 UNTYPED_STANDINS: set[str] = set()
 
 
-def _doubles() -> list[tuple[str, type]]:
-    """Every double in `fakes` that stands in for a production service by subclassing it."""
-    found = [
-        (name, value)
-        for name, value in vars(fakes).items()
-        if inspect.isclass(value) and value.__module__ == fakes.__name__ and value.__mro__[1:2]
+def _doubles() -> list[tuple[type, type]]:
+    """Every double in `fakes` with the production service it subclasses."""
+    doubles = [value for value in vars(fakes).values() if inspect.isclass(value) and value.__module__ == fakes.__name__]
+    return [
+        (double, service)
+        for double in doubles
+        for service in [next(base for base in double.__mro__[1:] if base is not ActorBound)]
+        if service is not object
     ]
-    return [(name, value) for name, value in found if value.__mro__[1] is not object]
 
 
 def test_doubles_are_discovered() -> None:
@@ -32,16 +35,10 @@ def test_doubles_are_discovered() -> None:
     assert _doubles()
 
 
-@pytest.mark.parametrize(("name", "double"), _doubles(), ids=lambda value: getattr(value, "__name__", value))
-def test_double_defines_no_method_production_lacks(name: str, double: type) -> None:
+@pytest.mark.parametrize(("double", "service"), _doubles(), ids=lambda value: value.__name__)
+def test_double_defines_no_method_production_lacks(double: type, service: type) -> None:
     """A double may narrow a service's behavior, but not invent a method it does not have."""
-    del name
-    service = double.__mro__[1]
-    phantom = sorted(
-        member
-        for member in vars(double)
-        if not member.startswith("_") and callable(vars(double)[member]) and not hasattr(service, member)
-    )
+    phantom = phantom_methods(double, service)
     assert not phantom, f"{double.__name__} defines {phantom}, absent from {service.__name__}"
 
 

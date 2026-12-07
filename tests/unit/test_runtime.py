@@ -5,6 +5,7 @@ from typing import Any, cast
 
 import anyio
 
+from squid.core.actors import ActingContext
 from squid.runtime import ApplicationRuntime, BackgroundTaskSupervisor
 from squid_ui.ext.discord.testing import AsyncCallRecorder
 from tests.support.services import bot_application
@@ -35,7 +36,7 @@ async def test_background_task_supervisor_cancels_and_awaits_periodic_work() -> 
     entered = anyio.Event()
     cancelled = anyio.Event()
 
-    async def operation() -> None:
+    async def operation(_context: ActingContext) -> None:
         entered.set()
         try:
             await anyio.sleep_forever()
@@ -55,7 +56,7 @@ async def test_background_task_supervisor_cancels_and_awaits_periodic_work() -> 
 async def test_background_task_supervisor_reports_fresh_periodic_heartbeats() -> None:
     completed = anyio.Event()
 
-    async def operation() -> None:
+    async def operation(_context: ActingContext) -> None:
         completed.set()
 
     async with BackgroundTaskSupervisor().running() as supervisor:
@@ -76,12 +77,12 @@ async def test_background_task_supervisor_captures_a_failed_run() -> None:
             captured.append({"error": error, **kwargs})
             report_recorded.set()
 
-    async def operation() -> None:
+    async def operation(_context: ActingContext) -> None:
         msg = "job exploded"
         raise RuntimeError(msg)
 
     async with BackgroundTaskSupervisor().running() as supervisor:
-        supervisor.capture_failures_into(cast(Any, Reports()))
+        supervisor.capture_failures_into(lambda _context: cast(Any, Reports()))
         supervisor.start_periodic(operation, name="doomed", interval=60)
         with anyio.fail_after(5):
             await report_recorded.wait()
@@ -105,7 +106,7 @@ async def test_background_task_supervisor_survives_a_failing_report_store() -> N
             msg = "the database is down"
             raise RuntimeError(msg)
 
-    async def operation() -> None:
+    async def operation(_context: ActingContext) -> None:
         nonlocal runs
         runs += 1
         if runs >= 2:
@@ -114,7 +115,7 @@ async def test_background_task_supervisor_survives_a_failing_report_store() -> N
         raise RuntimeError(msg)
 
     async with BackgroundTaskSupervisor().running() as supervisor:
-        supervisor.capture_failures_into(cast(Any, Reports()))
+        supervisor.capture_failures_into(lambda _context: cast(Any, Reports()))
         supervisor.start_periodic(operation, name="doomed", interval=0.001)
         await twice.wait()
         await supervisor.close()

@@ -6,7 +6,6 @@ from dataclasses import dataclass
 from functools import partial
 from types import TracebackType
 from typing import Literal, Self
-from uuid import UUID
 
 import anyio
 from anyio import CancelScope
@@ -15,7 +14,7 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from squid.core.actors import ActingContext, current_acting_context, impersonation_use
+from squid.core.actors import ActingContext
 from squid.core.errors import DatabaseUnavailableError, InvalidStateError, ServiceUnavailableError
 from squid.core.persistence.provenance import bind_work_attribution
 from squid.core.unit_of_work import UnitOfWork, UnitOfWorkFactory
@@ -33,12 +32,16 @@ class SessionUnitOfWork:
     unit of work is active; committing ends that access even if the commit fails.
     """
 
-    def __init__(self, sessions: async_sessionmaker[AsyncSession], context: ActingContext | None = None) -> None:
+    def __init__(self, sessions: async_sessionmaker[AsyncSession], context: ActingContext) -> None:
         self._sessions = sessions
         self._context = context
-        self._impersonation_use: UUID | None = None
+        self._impersonation_use = context.effective.audit_reference
         self._session: AsyncSession | None = None
         self._state: Literal["new", "active", "finished"] = "new"
+
+    @property
+    def context(self) -> ActingContext:
+        return self._context
 
     def _active_session(self) -> AsyncSession:
         if self._state != "active" or self._session is None:
@@ -63,13 +66,6 @@ class SessionUnitOfWork:
         except BaseException:
             await self._close()
             raise
-        if self._context is None:
-            # Unmigrated services rely on the context their decorator bound; see
-            # docs/plans/invocation-scoped-services.md.
-            self._context = current_acting_context.get()
-            self._impersonation_use = impersonation_use.get()
-        else:
-            self._impersonation_use = self._context.effective.audit_reference
         try:
             await bind_work_attribution(self._session, self._context)
         except BaseException:
@@ -116,24 +112,24 @@ class ExportSnapshot[UowT: UnitOfWork]:
     uow_factory: UnitOfWorkFactory[UowT]
 
 
-type UnitOfWorkBuilder[UowT: UnitOfWork] = Callable[[async_sessionmaker[AsyncSession]], UowT]
-"""Build a unit of work on the given sessions."""
+type UnitOfWorkBuilder[UowT: UnitOfWork] = Callable[[async_sessionmaker[AsyncSession], ActingContext], UowT]
+"""Build a unit of work on the given sessions, acting for the given context."""
 
 type ExportSnapshots[UowT: UnitOfWork] = Callable[[], AbstractAsyncContextManager[ExportSnapshot[UowT]]]
 
 
 @asynccontextmanager
 async def export_snapshot[UowT: UnitOfWork](
-    sessions: async_sessionmaker[AsyncSession], unit_of_work: UnitOfWorkBuilder[UowT]
+    sessions: async_sessionmaker[AsyncSession], unit_of_work: UnitOfWorkBuilder[UowT], context: ActingContext
 ) -> AsyncGenerator[ExportSnapshot[UowT]]:
-    """Open a snapshot for one download; generation is limited to 30 seconds."""
+    """Open a snapshot for one download by `context`; generation is limited to 30 seconds."""
     try:
         with anyio.fail_after(30):
             async with sessions.begin() as session:
                 await session.execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"))
                 await session.execute(text("SET LOCAL TIME ZONE 'UTC'"))
                 nested = async_sessionmaker(await session.connection(), join_transaction_mode="create_savepoint")
-                yield ExportSnapshot(session, partial(unit_of_work, nested))
+                yield ExportSnapshot(session, partial(unit_of_work, nested, context))
     except TimeoutError as exc:
         msg = "Export exceeded the generation time limit."
         raise ServiceUnavailableError(msg) from exc

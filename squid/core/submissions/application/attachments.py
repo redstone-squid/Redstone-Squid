@@ -13,7 +13,6 @@ from pathlib import Path
 from typing import Protocol
 from uuid import UUID
 
-from squid.core.actors import ActingContext
 from squid.core.errors import InvalidStateError, ValidationError
 from squid.core.i18n import tr
 from squid.core.media.application.jobs import (
@@ -38,28 +37,28 @@ class DraftAttachmentJobs(Protocol):
     def limits(self) -> MediaLimits: ...
 
     async def submit_staged(
-        self,
-        submission: StagedMediaUploadSubmission,
-        *,
-        context: ActingContext,
-        authorization: MediaDraftUploadAuthorization | None = None,
+        self, submission: StagedMediaUploadSubmission, *, authorization: MediaDraftUploadAuthorization | None = None
     ) -> UUID: ...
 
-    async def get(self, upload_id: UUID, *, context: ActingContext) -> MediaJobSnapshot | None: ...
+    async def get(self, upload_id: UUID) -> MediaJobSnapshot | None: ...
 
-    async def list_for_draft(self, draft_id: UUID, *, context: ActingContext) -> Sequence[MediaJobSnapshot]: ...
+    async def list_for_draft(self, draft_id: UUID) -> Sequence[MediaJobSnapshot]: ...
 
-    async def discard(self, draft_id: UUID, upload_id: UUID, *, context: ActingContext) -> bool: ...
+    async def discard(self, draft_id: UUID, upload_id: UUID) -> bool: ...
 
     async def download(self, artifact: StoredMediaArtifact, destination: Path) -> bool: ...
 
-    async def attach(self, source_id: UUID, target_id: UUID, upload_id: UUID, *, context: ActingContext) -> bool: ...
+    async def attach(self, source_id: UUID, target_id: UUID, upload_id: UUID) -> bool: ...
 
 
 class DraftAttachmentOwnership(Protocol):
     """Resolve account-owned draft snapshots for attachment commands."""
 
-    async def get_accessible(self, draft_id: UUID, /, *, context: ActingContext) -> StoredDraft: ...
+    async def get_accessible(
+        self,
+        draft_id: UUID,
+        /,
+    ) -> StoredDraft: ...
 
 
 @dataclass(slots=True)
@@ -70,7 +69,6 @@ class DraftUploadAuthority:
     account_id: int
     draft_revision: int
     kind: MediaKind
-    context: ActingContext
     _available: bool = field(default=True, init=False, repr=False)
 
     def __post_init__(self) -> None:
@@ -132,15 +130,10 @@ class DraftAttachmentService:
         """Return the durable worker limits enforced for attachments."""
         return self._jobs.limits
 
-    async def authorize_upload(
-        self, draft_id: UUID, kind: MediaKind, *, context: ActingContext
-    ) -> DraftUploadAuthority:
+    async def authorize_upload(self, draft_id: UUID, kind: MediaKind) -> DraftUploadAuthority:
         """Issue revision-bound authority before a transport accepts request bytes."""
-        with context.scope():
-            draft = await self._drafts.get_accessible(draft_id, context=context)
-            return DraftUploadAuthority(
-                draft_id, draft.snapshot.owner_account_id, draft.snapshot.revision, kind, context
-            )
+        draft = await self._drafts.get_accessible(draft_id)
+        return DraftUploadAuthority(draft_id, draft.snapshot.owner_account_id, draft.snapshot.revision, kind)
 
     async def register(
         self,
@@ -154,40 +147,36 @@ class DraftAttachmentService:
         Each handle can be consumed only once. The staged file is removed on success or
         failure; cleanup errors are logged without replacing the registration result.
         """
-        with authority.context.scope():
-            try:
-                await self._drafts.get_accessible(authority.draft_id, context=authority.context)
-                registered_id = await self._jobs.submit_staged(
-                    StagedMediaUploadSubmission(
-                        draft_id=authority.draft_id,
-                        kind=authority.kind,
-                        source_path=staged.consume(),
-                        source_content_type=staged.source_content_type,
-                        upload_id=upload_id,
-                    ),
-                    authorization=authority.consume(),
-                    context=authority.context,
-                )
-            except MediaUploadConflictError as error:
-                raise DraftMediaConflictError(error.upload_id) from None
-            finally:
-                staged.discard()
-            return await self._owned_snapshot(authority.draft_id, registered_id, authority.context)
+        try:
+            await self._drafts.get_accessible(authority.draft_id)
+            registered_id = await self._jobs.submit_staged(
+                StagedMediaUploadSubmission(
+                    draft_id=authority.draft_id,
+                    kind=authority.kind,
+                    source_path=staged.consume(),
+                    source_content_type=staged.source_content_type,
+                    upload_id=upload_id,
+                ),
+                authorization=authority.consume(),
+            )
+        except MediaUploadConflictError as error:
+            raise DraftMediaConflictError(error.upload_id) from None
+        finally:
+            staged.discard()
+        return await self._owned_snapshot(authority.draft_id, registered_id)
 
-    async def list(self, draft_id: UUID, *, context: ActingContext) -> Sequence[MediaJobSnapshot]:
+    async def list(self, draft_id: UUID) -> Sequence[MediaJobSnapshot]:
         """List attachment jobs after checking owner or staff access."""
-        with context.scope():
-            await self._drafts.get_accessible(draft_id, context=context)
-            return await self._jobs.list_for_draft(draft_id, context=context)
+        await self._drafts.get_accessible(draft_id)
+        return await self._jobs.list_for_draft(draft_id)
 
-    async def get(self, draft_id: UUID, upload_id: UUID, *, context: ActingContext) -> MediaJobSnapshot:
+    async def get(self, draft_id: UUID, upload_id: UUID) -> MediaJobSnapshot:
         """Return an attachment after checking draft access and association."""
-        with context.scope():
-            await self._drafts.get_accessible(draft_id, context=context)
-            return await self._owned_snapshot(draft_id, upload_id, context)
+        await self._drafts.get_accessible(draft_id)
+        return await self._owned_snapshot(draft_id, upload_id)
 
     async def download(
-        self, draft_id: UUID, upload_id: UUID, role: MediaArtifactRole, destination: Path, *, context: ActingContext
+        self, draft_id: UUID, upload_id: UUID, role: MediaArtifactRole, destination: Path
     ) -> StoredMediaArtifact:
         """Copy one processed image, video, or thumbnail of an accessible draft's upload to disk.
 
@@ -196,33 +185,29 @@ class DraftAttachmentService:
         """
         if role not in {MediaArtifactRole.OUTPUT, MediaArtifactRole.VIDEO_THUMBNAIL}:
             raise DraftMediaNotFoundError(upload_id)
-        snapshot = await self.get(draft_id, upload_id, context=context)
+        snapshot = await self.get(draft_id, upload_id)
         artifacts = snapshot.artifacts if snapshot.status is MediaJobStatus.COMPLETED else ()
         artifact = next((item for item in artifacts if item.role is role), None)
         if artifact is None or not await self._jobs.download(artifact, destination):
             raise DraftMediaNotFoundError(upload_id)
         return artifact
 
-    async def discard(self, draft_id: UUID, upload_id: UUID, *, context: ActingContext) -> None:
+    async def discard(self, draft_id: UUID, upload_id: UUID) -> None:
         """Discard an attachment after checking owner or staff access."""
-        with context.scope():
-            await self._drafts.get_accessible(draft_id, context=context)
-            if not await self._jobs.discard(draft_id, upload_id, context=context):
-                raise DraftMediaNotFoundError(upload_id)
+        await self._drafts.get_accessible(draft_id)
+        if not await self._jobs.discard(draft_id, upload_id):
+            raise DraftMediaNotFoundError(upload_id)
 
-    async def attach(
-        self, source_id: UUID, target_id: UUID, upload_id: UUID, *, context: ActingContext
-    ) -> MediaJobSnapshot:
+    async def attach(self, source_id: UUID, target_id: UUID, upload_id: UUID) -> MediaJobSnapshot:
         """Share a processed upload between accessible drafts without normalizing it again."""
-        with context.scope():
-            await self._drafts.get_accessible(source_id, context=context)
-            await self._drafts.get_accessible(target_id, context=context)
-            if not await self._jobs.attach(source_id, target_id, upload_id, context=context):
-                raise DraftMediaNotFoundError(upload_id)
-            return await self._owned_snapshot(target_id, upload_id, context)
+        await self._drafts.get_accessible(source_id)
+        await self._drafts.get_accessible(target_id)
+        if not await self._jobs.attach(source_id, target_id, upload_id):
+            raise DraftMediaNotFoundError(upload_id)
+        return await self._owned_snapshot(target_id, upload_id)
 
-    async def _owned_snapshot(self, draft_id: UUID, upload_id: UUID, context: ActingContext) -> MediaJobSnapshot:
-        for snapshot in await self._jobs.list_for_draft(draft_id, context=context):
+    async def _owned_snapshot(self, draft_id: UUID, upload_id: UUID) -> MediaJobSnapshot:
+        for snapshot in await self._jobs.list_for_draft(draft_id):
             if snapshot.upload.id == upload_id and snapshot.upload.draft_id == draft_id:
                 return snapshot
         raise DraftMediaNotFoundError(upload_id)

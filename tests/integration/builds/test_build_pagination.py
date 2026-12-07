@@ -16,6 +16,7 @@ from squid.core.pagination import FIRST_PAGE, InvalidPageCursorError, Page, Page
 from squid.core.unit_of_work import UnitOfWorkFactory
 from tests.support.build_edits import build_edit_session
 from tests.support.build_edits import transact_build_edit as transact
+from tests.support.database import TEST_WORKER
 
 pytestmark = pytest.mark.asyncio
 
@@ -30,7 +31,7 @@ async def seed(session_factory: async_sessionmaker[AsyncSession], count: int) ->
         await session.flush()
         account_id = account.id
 
-    repository = partial(SqlAlchemyUnitOfWork, session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, session_factory, TEST_WORKER)
     identifiers: list[int] = []
     for _ in range(count):
         build = OtherBuild(
@@ -75,7 +76,7 @@ async def test_going_back_returns_the_previous_page_in_display_order(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     identifiers = await seed(migrated_session_factory, 5)
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     newest_first = list(reversed(identifiers))
 
     first = await page(repository)
@@ -91,7 +92,7 @@ async def test_an_offset_page_and_a_cursor_page_agree(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     await seed(migrated_session_factory, 5)
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
 
     by_offset = await page(repository, selector=PageSelector(offset=2))
     by_cursor = await page(repository, selector=follow((await page(repository)).next))
@@ -107,7 +108,7 @@ async def test_the_total_matches_what_paging_actually_returns(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     await seed(migrated_session_factory, 5)
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
 
     current = await page(repository)
     walked = ids(current)
@@ -122,7 +123,10 @@ async def test_the_total_matches_what_paging_actually_returns(
 async def set_widths(
     session_factory: async_sessionmaker[AsyncSession], identifiers: Sequence[int], widths: Sequence[int | None]
 ) -> None:
-    async with SqlAlchemyUnitOfWork(session_factory) as uow, uow.builds.editing(actor="test", source="test"):
+    async with (
+        SqlAlchemyUnitOfWork(session_factory, TEST_WORKER) as uow,
+        uow.builds.editing(actor="test", source="test"),
+    ):
         for build_id, width in zip(identifiers, widths, strict=True):
             build = await uow.builds.get_for_update(build_id)
             assert build is not None
@@ -134,7 +138,7 @@ async def test_volume_order_places_tied_builds_before_unknown_dimensions(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     identifiers = await seed(migrated_session_factory, 4)
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     await set_widths(migrated_session_factory, identifiers, (3, None, 2, 2))
 
     ordered = await page(repository, sort=BuildListSort.SMALLEST_VOLUME, page_size=4)
@@ -149,7 +153,7 @@ async def test_cursors_walk_a_sorted_listing_through_ties_and_unknown_values(
     migrated_session_factory: async_sessionmaker[AsyncSession], sort: BuildListSort
 ) -> None:
     identifiers = await seed(migrated_session_factory, 6)
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     await set_widths(migrated_session_factory, identifiers, (3, None, 2, 2, None, 1))
     display = ids(await page(repository, sort=sort, page_size=6))
 
@@ -168,9 +172,12 @@ async def test_a_cursor_survives_its_boundary_row_leaving_the_listing(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     identifiers = await seed(migrated_session_factory, 4)
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     first = await page(repository, sort=BuildListSort.NEWEST)
-    async with SqlAlchemyUnitOfWork(migrated_session_factory) as uow, uow.builds.editing(actor="test", source="test"):
+    async with (
+        SqlAlchemyUnitOfWork(migrated_session_factory, TEST_WORKER) as uow,
+        uow.builds.editing(actor="test", source="test"),
+    ):
         boundary = await uow.builds.get_for_update(ids(first)[-1])
         assert boundary is not None
         boundary.submission_status = BuildStatus.PENDING
@@ -185,7 +192,7 @@ async def test_a_cursor_from_another_sort_is_rejected(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     await seed(migrated_session_factory, 3)
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     newest = await page(repository, sort=BuildListSort.NEWEST)
     assert newest.next is not None
     assert newest.next.cursor is not None

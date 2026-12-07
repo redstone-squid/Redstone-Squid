@@ -1,7 +1,10 @@
 """Assemble schematic services that submit work to the durable queue."""
 
+from dataclasses import dataclass, field
+
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.config import SchematicConfig
+from squid.core.actors import Actor
 from squid.core.artifacts import ArtifactStore
 from squid.core.permissions.application import PermissionService
 from squid.core.schematics.application import RenderRequest, SchematicJobService, SchematicService
@@ -15,38 +18,63 @@ from squid.core.unit_of_work import UnitOfWorkFactory
 from squid.core.versions.application.services import VersionService
 
 
-def create_schematic_service(
-    config: SchematicConfig,
-    artifacts: ArtifactStore,
-    jobs: SchematicJobService,
-    *,
-    uow_factory: UnitOfWorkFactory[SqlAlchemyUnitOfWork],
-    permissions: PermissionService,
-    render_capable: bool = False,
-) -> SchematicService:
-    """Build a schematic service that submits work to the durable queue.
+@dataclass(frozen=True, slots=True)
+class SchematicResources:
+    """Schematic state that outlives one invocation.
 
-    When `render_capable` and rendering is enabled or a pack is configured, attach a
-    resource-pack loader so this process can prepare render requests and serve the pack
-    to browser viewers. Native rendering still runs in the dedicated worker process.
+    `poisoned` holds digests that crashed a worker during this process's lifetime.
     """
-    analyzer = QueuedSchematicAnalyzer(jobs, artifacts, config)
-    resource_pack = None
-    pack_configured = config.render_pack_path is not None or config.render_pack_url is not None
-    if render_capable and (config.render_enabled or config.video_enabled or pack_configured):
-        resource_pack = ResourcePackLoader(
+
+    resource_pack: ResourcePackLoader | None
+    render_capable: bool
+    poisoned: set[str] = field(default_factory=set)
+
+    @classmethod
+    def create(cls, config: SchematicConfig, *, render_capable: bool = False) -> SchematicResources:
+        """Attach a resource-pack loader when this process may render.
+
+        When `render_capable` and rendering is enabled or a pack is configured, the
+        loader lets this process prepare render requests and serve the pack to browser
+        viewers. Native rendering still runs in the dedicated worker process.
+        """
+        pack_configured = config.render_pack_path is not None or config.render_pack_url is not None
+        if not (render_capable and (config.render_enabled or config.video_enabled or pack_configured)):
+            return cls(None, render_capable)
+        loader = ResourcePackLoader(
             path=config.render_pack_path,
             url=str(config.render_pack_url) if config.render_pack_url is not None else None,
             expected_sha256=config.render_pack_sha256,
             cache_dir=config.render_cache_dir,
         )
+        return cls(loader, render_capable)
+
+    async def aclose(self) -> None:
+        if self.resource_pack is not None:
+            await self.resource_pack.aclose()
+
+
+def create_schematic_service(
+    config: SchematicConfig,
+    artifacts: ArtifactStore,
+    jobs: SchematicJobService,
+    resources: SchematicResources,
+    *,
+    versions: VersionService,
+    uow_factory: UnitOfWorkFactory[SqlAlchemyUnitOfWork],
+    permissions: PermissionService,
+    actor: Actor,
+) -> SchematicService:
+    """Build a schematic service, acting for `actor`, that submits work to the durable queue."""
+    analyzer = QueuedSchematicAnalyzer(jobs, artifacts, config)
+    resource_pack = resources.resource_pack
+    render_capable = resources.render_capable
     previews = SchematicPreviewStorage(artifacts, uow_factory=uow_factory)
-    store = SchematicStorageService(artifacts, uow_factory=uow_factory)
+    store = SchematicStorageService(artifacts, uow_factory=uow_factory, actor=actor)
     return SchematicService(
         analyzer,
         store,
         previews,
-        VersionService(uow_factory=uow_factory),
+        versions,
         permissions=permissions,
         limits=SchematicLimits(
             max_upload_bytes=config.max_upload_bytes,
@@ -70,6 +98,7 @@ def create_schematic_service(
             max_blocks=config.render_max_block_count,
             max_volume=config.render_max_bounding_volume,
             public_base_url=str(config.render_public_base_url) if config.render_public_base_url else None,
+            actor=actor,
         ),
         render_enabled=config.render_enabled and render_capable,
         resource_pack=resource_pack,
@@ -80,4 +109,6 @@ def create_schematic_service(
         ),
         render_max_block_count=config.render_max_block_count,
         render_max_bounding_volume=config.render_max_bounding_volume,
+        poisoned=resources.poisoned,
+        actor=actor,
     )

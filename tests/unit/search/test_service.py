@@ -102,9 +102,7 @@ class OnePublicBuild:
     def __init__(self) -> None:
         self.requested: list[tuple[int, ...]] = []
 
-    async def get_public_summaries(
-        self, build_ids: Sequence[int], *, context: ActingContext
-    ) -> Sequence[PublicBuildSummary]:
+    async def get_public_summaries(self, build_ids: Sequence[int]) -> Sequence[PublicBuildSummary]:
         self.requested.append(tuple(build_ids))
         return (
             PublicBuildSummary(
@@ -134,7 +132,7 @@ async def test_record_holders_are_current_public_summaries_loaded_once() -> None
     builds = OnePublicBuild()
     service = SearchService(uow_factory=partial(SearchUnitOfWork, RecordHitBackend()), builds=builds)
 
-    page = await service.search(SearchRequest("door"), context=ActingContext.direct(AnonymousActor()))
+    page = await service.search(SearchRequest("door"))
 
     record, build = page.hits
     assert isinstance(record, RecordSearchHit)
@@ -158,10 +156,7 @@ async def test_service_parses_query_and_reports_the_backend_total() -> None:
     backend = FakeSearchBackend()
     service = SearchService(uow_factory=partial(SearchUnitOfWork, backend), builds=NoPublicBuilds())
 
-    page = await service.search(
-        SearchRequest("status:approved door", scope=SearchScope.BUILDS, page_size=5),
-        context=ActingContext.direct(AnonymousActor()),
-    )
+    page = await service.search(SearchRequest("status:approved door", scope=SearchScope.BUILDS, page_size=5))
 
     assert page.hits[0].resource_kind == "build"
     assert page.total == 25
@@ -174,9 +169,7 @@ async def test_service_resolves_the_sort_field_before_searching() -> None:
     backend = FakeSearchBackend()
     service = SearchService(uow_factory=partial(SearchUnitOfWork, backend), builds=NoPublicBuilds())
 
-    await service.search(
-        SearchRequest("door", sort=SearchSort("width")), context=ActingContext.direct(AnonymousActor())
-    )
+    await service.search(SearchRequest("door", sort=SearchSort("width")))
 
     assert backend.calls[0][2] == DEFAULT_FIELD_REGISTRY.resolve("width")
 
@@ -187,10 +180,7 @@ async def test_service_uses_the_scoped_tree_without_reparsing_display_text() -> 
     parsed = SearchQueryParser(scope=SearchScope.BUILDS).parse("door width:5")
     assert isinstance(parsed, BuildQuery)
 
-    await service.search(
-        SearchRequest("as typed", scope=SearchScope.BUILDS, parsed_query=parsed),
-        context=ActingContext.direct(AnonymousActor()),
-    )
+    await service.search(SearchRequest("as typed", scope=SearchScope.BUILDS, parsed_query=parsed))
 
     assert backend.calls[0][1] is parsed
     with pytest.raises(ValidationError, match="scope"):
@@ -203,9 +193,7 @@ async def test_service_rejects_unsortable_and_unknown_sort_fields(field: str) ->
     service = SearchService(uow_factory=partial(SearchUnitOfWork, backend), builds=NoPublicBuilds())
 
     with pytest.raises(ValidationError, match="cannot be sorted"):
-        await service.search(
-            SearchRequest("door", sort=SearchSort(field)), context=ActingContext.direct(AnonymousActor())
-        )
+        await service.search(SearchRequest("door", sort=SearchSort(field)))
 
     assert backend.calls == []
 
@@ -213,9 +201,7 @@ async def test_service_rejects_unsortable_and_unknown_sort_fields(field: str) ->
 async def test_service_addresses_neighbouring_pages_by_offset() -> None:
     service = SearchService(uow_factory=partial(SearchUnitOfWork, FakeSearchBackend()), builds=NoPublicBuilds())
 
-    page = await service.search(
-        SearchRequest("door", page_size=5, offset=10), context=ActingContext.direct(AnonymousActor())
-    )
+    page = await service.search(SearchRequest("door", page_size=5, offset=10))
 
     assert (page.prev, page.next) == (PageAnchor(offset=5), PageAnchor(offset=15))
 
@@ -223,10 +209,8 @@ async def test_service_addresses_neighbouring_pages_by_offset() -> None:
 async def test_service_stops_paging_at_the_end_of_the_results() -> None:
     service = SearchService(uow_factory=partial(SearchUnitOfWork, FakeSearchBackend(total=12)), builds=NoPublicBuilds())
 
-    first = await service.search(SearchRequest("door", page_size=5), context=ActingContext.direct(AnonymousActor()))
-    last = await service.search(
-        SearchRequest("door", page_size=5, offset=10), context=ActingContext.direct(AnonymousActor())
-    )
+    first = await service.search(SearchRequest("door", page_size=5))
+    last = await service.search(SearchRequest("door", page_size=5, offset=10))
 
     assert (first.prev, first.next) == (None, PageAnchor(offset=5))
     assert (last.prev, last.next) == (PageAnchor(offset=5), None)
@@ -235,10 +219,10 @@ async def test_service_stops_paging_at_the_end_of_the_results() -> None:
 async def test_service_delegates_suggestions_and_bounds_limit() -> None:
     service = SearchService(uow_factory=partial(SearchUnitOfWork, FakeSearchBackend()), builds=NoPublicBuilds())
 
-    assert await service.suggest("dor", limit=1, context=ActingContext.direct(AnonymousActor())) == ("door",)
+    assert await service.suggest("dor", limit=1) == ("door",)
 
     with pytest.raises(ValidationError, match="between 1 and 25"):
-        await service.suggest("dor", limit=0, context=ActingContext.direct(AnonymousActor()))
+        await service.suggest("dor", limit=0)
 
 
 class StaticFields:
@@ -300,9 +284,7 @@ async def test_query_embedding_is_generated_outside_scopes_and_passed_to_search(
         uow_factory=partial(SearchUnitOfWork, backend), builds=NoPublicBuilds(), embedding_model=model
     )
 
-    await service.search(
-        SearchRequest("door", mode=SearchMode.SEMANTIC), context=ActingContext.direct(AnonymousActor())
-    )
+    await service.search(SearchRequest("door", mode=SearchMode.SEMANTIC))
 
     assert model.inputs == ["door"]
     assert backend.embeddings == [QueryEmbedding([1.0, 0.0], "test-model")]
@@ -324,7 +306,7 @@ async def test_search_skips_embedding_when_semantic_ranking_is_unused(search_req
         uow_factory=partial(SearchUnitOfWork, backend), builds=NoPublicBuilds(), embedding_model=model
     )
 
-    await service.search(search_request, context=ActingContext.direct(AnonymousActor()))
+    await service.search(search_request)
 
     assert model.inputs == []
     assert backend.embeddings == [None]
@@ -338,9 +320,7 @@ async def test_missing_or_failed_embedding_still_runs_the_result_query(raises: b
         uow_factory=partial(SearchUnitOfWork, backend), builds=NoPublicBuilds(), embedding_model=model
     )
 
-    page = await service.search(
-        SearchRequest("door", mode=SearchMode.SEMANTIC), context=ActingContext.direct(AnonymousActor())
-    )
+    page = await service.search(SearchRequest("door", mode=SearchMode.SEMANTIC))
 
     assert page.hits
     assert backend.embeddings == [None]
@@ -350,9 +330,7 @@ async def test_missing_or_failed_embedding_still_runs_the_result_query(raises: b
 async def test_service_lists_the_parsed_clauses_with_each_page() -> None:
     service = SearchService(uow_factory=partial(SearchUnitOfWork, FakeSearchBackend()), builds=NoPublicBuilds())
 
-    page = await service.search(
-        SearchRequest("door width<=3", scope=SearchScope.BUILDS), context=ActingContext.direct(AnonymousActor())
-    )
+    page = await service.search(SearchRequest("door width<=3", scope=SearchScope.BUILDS))
 
     assert [(clause.text, clause.without) for clause in page.clauses] == [("door", "width<=3"), ("width<=3", "door")]
 
@@ -360,7 +338,7 @@ async def test_service_lists_the_parsed_clauses_with_each_page() -> None:
 async def test_service_counts_each_scope_and_skips_scopes_that_cannot_run_the_query() -> None:
     service = SearchService(uow_factory=partial(SearchUnitOfWork, FakeSearchBackend()), builds=NoPublicBuilds())
 
-    counts = await service.counts(SearchRequest("criterion:fastest"), context=ActingContext.direct(AnonymousActor()))
+    counts = await service.counts(SearchRequest("criterion:fastest"))
 
     assert counts == {
         SearchScope.RECORDS: len("records"),
@@ -379,8 +357,8 @@ async def test_distribution_omits_only_its_own_control() -> None:
         ranges=(SearchRange("width", None, 3), SearchRange("opening_time", 4, None)),
     )
     context = ActingContext.direct(AnonymousActor())
-    assert await service.distributions(request, ("width",), context=context) == {"width": [(1, 2, 3)]}
+    assert await service.distributions(request, ("width",)) == {"width": [(1, 2, 3)]}
     parser = SearchQueryParser(DEFAULT_FIELD_REGISTRY, scope=request.scope)
     assert backend.calls[-1][1] == parser.parse("(width:2 OR width:9) opening_time>=4")
-    await service.search(request, context=context)
+    await service.search(request)
     assert backend.calls[-1][1] == parser.parse("(width:2 OR width:9) width<=3 opening_time>=4")

@@ -19,6 +19,8 @@ from squid.core.permissions.application.services import PermissionService
 from squid.core.settings.application import SettingsService
 from squid.runtime import BotApplication
 from tests.support.accounts import InMemoryAccountService
+from tests.support.database import TEST_WORKER
+from tests.support.runtime import ServingRuntime
 from tests.support.services import bot_application, is_configured
 from tests.support.settings import FakeSettingsUnitOfWork, settings_state
 
@@ -70,10 +72,10 @@ async def command_environment(
         settings = SettingsService(
             permissions=create_autospec(PermissionService, instance=True),
             uow_factory=partial(FakeSettingsUnitOfWork, settings_state()),
+            actor=TEST_WORKER.effective,
         )
         application = replace(application, settings=settings)
-    application = application
-    bot = CommandTestBot(lambda _context: application, development_mode=development_mode)
+    bot = CommandTestBot(ServingRuntime(application).open, development_mode=development_mode)
     bot.extension_manager = ExtensionManager(extensions)
     async with bot.background_tasks.running(), bot.ui.running(), simcord.run(bot, settle_timeout=SETTLE_TIMEOUT) as env:
         try:

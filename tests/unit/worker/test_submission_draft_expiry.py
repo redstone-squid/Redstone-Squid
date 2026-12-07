@@ -1,6 +1,7 @@
 """Worker scheduling coverage for synchronized-draft retention."""
 
 from squid.config import WorkerConfig
+from tests.support.database import TEST_WORKER
 from tests.unit.worker.fakes import MaintenanceRecorder, SupervisorRecorder, make_worker, worker_application
 
 
@@ -17,5 +18,5 @@ async def test_worker_schedules_and_invokes_bounded_draft_expiry() -> None:
 
     expiry_job = supervisor.job("submission-draft-expiry")
     assert expiry_job.interval == 300
-    await expiry_job.operation()
+    await expiry_job.operation(TEST_WORKER)
     assert maintenance.expiry_calls == 1

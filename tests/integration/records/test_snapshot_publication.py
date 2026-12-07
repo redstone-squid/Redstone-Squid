@@ -15,7 +15,7 @@ from whenever import Instant
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.models import Account
-from squid.core.actors import ActingContext, AnonymousActor
+from squid.core.actors import ActingContext, AnonymousActor, WorkerActor
 from squid.core.auth.application.viewer import ViewerQueries
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.form import SubmissionOrigin
@@ -23,7 +23,7 @@ from squid.core.builds.models import BuildVersion, Door
 from squid.core.records.application import RecordComputationService
 from squid.core.records.application.computation.batch import ComputationBatch, RebuildSummary
 from squid.core.records.application.computation.snapshots import RecordSnapshot
-from squid.core.records.application.preview import RecordPreviews
+from squid.core.records.application.preview import CandidateCache, RecordPreviews
 from squid.core.records.application.standings import StandingHolder, StandingOutcome
 from squid.core.records.domain import BuildKind, RecordCriterion
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
@@ -41,6 +41,7 @@ from squid.core.tags.models import UnitDefinition
 from squid.core.versions.application.services import VersionService
 from squid.core.versions.models import Version
 from tests.support.build_edits import build_edit_session
+from tests.support.database import TEST_WORKER
 
 
 async def seed_door(sessions: async_sessionmaker[AsyncSession]) -> int:
@@ -67,11 +68,11 @@ async def test_membership_is_shared_and_follows_a_build_to_its_new_category(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     sessions = migrated_session_factory
-    factory = partial(SqlAlchemyUnitOfWork, sessions)
-    worker = RecordComputationService(uow_factory=factory)
+    factory = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
+    worker = partial(RecordComputationService, uow_factory=factory, compute_limiter=anyio.CapacityLimiter(1))
     first, second = await seed_door(sessions), await seed_door(sessions)
     context = ActingContext.worker("test-membership")
-    await worker.process_queue(context=context)
+    await worker(actor=context.effective).process_queue()
     async with sessions() as session:
         category = (await session.scalars(select(RecordCategoryMembership))).one()
         assert category.build_ids == [first, second]
@@ -88,7 +89,7 @@ async def test_membership_is_shared_and_follows_a_build_to_its_new_category(
         prior = await uow.record_publication.prior_publication(BuildKind.DOOR, frozenset({second}))
         assert prior.memberships == {second: frozenset({(None, old_key)})}
 
-    await worker.process_queue(context=context)
+    await worker(actor=context.effective).process_queue()
     async with sessions() as session:
         rows = (await session.scalars(select(RecordCategoryMembership))).all()
         assert len(rows) == 2
@@ -100,7 +101,7 @@ async def test_older_snapshot_cannot_replace_a_newer_publication(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     sessions = migrated_session_factory
-    factory = partial(SqlAlchemyUnitOfWork, sessions)
+    factory = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
     build_id = await seed_door(sessions)
     completed = datetime(2021, 1, 1, tzinfo=UTC)
     async with build_edit_session(sessions) as session:
@@ -130,11 +131,13 @@ async def test_older_snapshot_cannot_replace_a_newer_publication(
             await release.wait()
             return await super()._compute(snapshot)
 
-    old = BlockedComputation(uow_factory=factory)
-    new = RecordComputationService(uow_factory=factory)
+    old = BlockedComputation(uow_factory=factory, actor=AnonymousActor(), compute_limiter=anyio.CapacityLimiter(1))
+    new = RecordComputationService(
+        uow_factory=factory, actor=AnonymousActor(), compute_limiter=anyio.CapacityLimiter(1)
+    )
 
     async def rebuild_old() -> None:
-        old_results.append(await old.rebuild(kinds=(BuildKind.DOOR,), context=ActingContext.direct(AnonymousActor())))
+        old_results.append(await old.rebuild(kinds=(BuildKind.DOOR,)))
 
     with anyio.fail_after(20):
         async with anyio.create_task_group() as group:
@@ -145,7 +148,7 @@ async def test_older_snapshot_cannot_replace_a_newer_publication(
                 door = await session.get(Door, build_id)
                 assert door is not None
                 door.width = 5
-            newer = await new.rebuild(kinds=(BuildKind.DOOR,), context=ActingContext.direct(AnonymousActor()))
+            newer = await new.rebuild(kinds=(BuildKind.DOOR,))
             release.set()
 
     assert newer is not None
@@ -178,7 +181,7 @@ async def test_source_edit_during_computation_survives_atomic_acknowledgement(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     sessions = migrated_session_factory
-    factory = partial(SqlAlchemyUnitOfWork, sessions)
+    factory = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
     build_id = await seed_door(sessions)
 
     # Isolate the door claim from the extender work seeded by rule activation.
@@ -203,8 +206,10 @@ async def test_source_edit_during_computation_survives_atomic_acknowledgement(
                 self.edited = True
             return await super()._compute(snapshot)
 
-    computation = EditingComputation(uow_factory=factory)
-    await computation.process_queue(limit=1, context=ActingContext.worker("test-worker"))
+    computation = EditingComputation(
+        uow_factory=factory, actor=WorkerActor(worker_name="test-worker"), compute_limiter=anyio.CapacityLimiter(1)
+    )
+    await computation.process_queue(limit=1)
     async with sessions() as session:
         pending = (
             await session.scalars(
@@ -221,7 +226,7 @@ async def test_source_edit_during_computation_survives_atomic_acknowledgement(
         assert records
         assert all(record.refresh_pending for record in records)
 
-    await computation.process_queue(context=ActingContext.worker("test-worker"))
+    await computation.process_queue()
     async with factory() as uow:
         records = (await uow.record_queries.list_published_records(page_size=100)).items
         assert records
@@ -242,7 +247,7 @@ async def test_tag_changes_advance_both_input_generations(
             (await session.execute(select(RecordInputGeneration.build_kind, RecordInputGeneration.generation))).all()
         )
     async with sessions.begin() as session:
-        session.add(UnitDefinition(key="test_record_unit", dimension="length", symbol="u", scale_to_base=Decimal(2)))
+        session.add(UnitDefinition(key="test_record_unit", dimension="length", symbol="t", scale_to_base=Decimal(2)))
     async with sessions() as session:
         after = dict(
             (await session.execute(select(RecordInputGeneration.build_kind, RecordInputGeneration.generation))).all()
@@ -257,17 +262,22 @@ async def test_preview_saved_draft_and_historical_edit_without_publishing(
 ) -> None:
     sessions = migrated_session_factory
     incumbent = await seed_door(sessions)
-    computation = RecordComputationService(uow_factory=partial(SqlAlchemyUnitOfWork, sessions))
+    computation = partial(
+        RecordComputationService,
+        uow_factory=partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER),
+        compute_limiter=anyio.CapacityLimiter(1),
+    )
     ctx = ActingContext.direct(AnonymousActor())
-    await computation.rebuild(kinds=(BuildKind.DOOR,), context=ctx)
+    await computation(actor=ctx.effective).rebuild(kinds=(BuildKind.DOOR,))
     drafts = create_autospec(SubmissionDraftService, instance=True)
     views = create_autospec(ViewerQueries, instance=True)
     previews = RecordPreviews(
-        computation,
+        computation(actor=ctx.effective),
         create_autospec(VersionService, instance=True),
         drafts,
         views,
-        uow_factory=partial(SqlAlchemyUnitOfWork, sessions),
+        uow_factory=partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER),
+        candidates=CandidateCache(),
     )
     now = Instant.now()
     key = uuid4()
@@ -293,7 +303,7 @@ async def test_preview_saved_draft_and_historical_edit_without_publishing(
         now,
         now,
     )
-    result = await previews.draft(key, context=ctx)
+    result = await previews.draft(key)
     smallest = next(row for row in result.records if row.criterion == "smallest" and row.release is None)
     assert result.revision == 4
     assert result.catalogue_name is not None
@@ -312,7 +322,7 @@ async def test_preview_saved_draft_and_historical_edit_without_publishing(
     first = next(row for row in result.records if row.criterion == "first")
     assert first.outcome == "undecided"
     assert first.missing[0].fields == ("completion",)
-    drafts.get_accessible.assert_awaited_once_with(key, context=ctx)
+    drafts.get_accessible.assert_awaited_once_with(key)
     views.submission.return_value = SubmissionDetail(
         SubmissionSummary(
             key,
@@ -330,8 +340,8 @@ async def test_preview_saved_draft_and_historical_edit_without_publishing(
         1,
         {},
     )
-    archived = await previews.submission(key, 42, context=ctx)
-    views.submission.assert_awaited_once_with(key, context=ctx, review_session_id=42)
+    archived = await previews.submission(key, 42)
+    views.submission.assert_awaited_once_with(key, review_session_id=42)
     edited = next(row for row in archived.records if row.criterion == "smallest")
     assert edited.outcome == "holds"
     assert edited.current_holders == smallest.current_holders

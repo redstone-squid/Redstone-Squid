@@ -30,7 +30,10 @@ class DomainEventCog[BotT: squid.bot.app.RedstoneSquid](Cog):
         self._handlers: dict[str, tuple[EventHandler, ...]] = {}
         self._batch_lock = asyncio.Lock()
         self._runner = DomainEventRunner(
-            bot.services.domain_events, CONSUMER, self._handlers, required=DELIVERY_REQUIRED_EVENTS
+            lambda context: bot.open(context).domain_events,
+            CONSUMER,
+            self._handlers,
+            required=DELIVERY_REQUIRED_EVENTS,
         )
         self._task: JobHandle | None = None
 
@@ -66,7 +69,7 @@ class DomainEventCog[BotT: squid.bot.app.RedstoneSquid](Cog):
         if self._task is not None:
             await self.bot.background_tasks.cancel(self._task)
 
-    async def process_domain_events(self) -> None:
+    async def process_domain_events(self, context: ActingContext) -> None:
         """Process one batch after the bot is ready.
 
         Handler failures follow the delivery retry policy. Errors in claiming or
@@ -75,7 +78,7 @@ class DomainEventCog[BotT: squid.bot.app.RedstoneSquid](Cog):
         await self.bot.wait_until_ready()
         with trace_span("squid.background.domain_events", {"squid.surface": TraceSurface.BACKGROUND_LOOP}):
             async with self._batch_lock:
-                await self._runner.process_batch(context=ActingContext.worker("discord-domain-events"))
+                await self._runner.process_batch(context)
 
 
 async def setup(bot: squid.bot.app.RedstoneSquid) -> None:

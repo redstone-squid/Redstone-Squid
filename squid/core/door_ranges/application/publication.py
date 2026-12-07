@@ -1,14 +1,14 @@
 """Capture immutable inputs, compute outside transactions, and publish complete ranges."""
 
 import logging
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from contextlib import suppress
 from dataclasses import replace
 from datetime import UTC, datetime
 
 import anyio
 
-from squid.core.actors import ActingContext, application_operation
+from squid.core.actors import ActingContext, Actor
 from squid.core.door_ranges.application.analysis import DoorRangeQuery, DoorRangeResult
 from squid.core.door_ranges.application.points import (
     PublishedDoorPoint,
@@ -24,7 +24,7 @@ from squid.core.records.application.metrics import RecordHolderSummary
 from squid.core.records.application.ports import PublicBuildSummaryReader
 from squid.core.records.domain.regions.widths import DEFAULT_REGION_LIMITS, RegionAnalysisStatus
 from squid.core.unit_of_work import UnitOfWorkFactory
-from squid.core.worker_context import worker_execution, worker_scope
+from squid.core.worker_context import worker_execution
 
 logger = logging.getLogger(__name__)
 
@@ -37,7 +37,8 @@ class RangePublicationService:
     and activates only if no newer attempt has been reserved. Failed analyses
     remain inspectable while readers retain the previous exact result.
 
-    Results name their tags and version and summarize their public holders.
+    Results name their tags and version and summarize their public holders. The process
+    shares `publishing`, which serializes publication, and `live_lookups`, which bounds live analyses.
     """
 
     def __init__(
@@ -47,17 +48,21 @@ class RangePublicationService:
         uow_factory: UnitOfWorkFactory[RangePublicationUnitOfWork],
         analyzer: DoorRangeAnalyzer,
         builds: PublicBuildSummaryReader,
-        live_concurrency: int = 2,
+        publishing: anyio.CapacityLimiter,
+        live_lookups: anyio.CapacityLimiter,
+        attempts: Callable[[ActingContext], RangePublicationService] | None = None,
+        actor: Actor,
     ) -> None:
+        self._actor = actor
+        self._attempts = attempts or (lambda _attempt: self)
         self._permissions = permissions
         self._uow_factory = uow_factory
         self._analyzer = analyzer
         self._builds = builds
-        self._limiter = anyio.CapacityLimiter(1)
-        self._live_limiter = anyio.CapacityLimiter(live_concurrency)
+        self._publishing = publishing
+        self._live_lookups = live_lookups
 
-    @application_operation
-    async def lookup(self, request: DoorRangeQuery, *, context: ActingContext) -> DoorRangeResult:
+    async def lookup(self, request: DoorRangeQuery) -> DoorRangeResult:
         """Analyze live smallest-record widths without publishing or storing regions.
 
         Admission covers database loading and analysis. The worker receives
@@ -65,7 +70,7 @@ class RangePublicationService:
         immediately; requests do not queue with loaded candidate documents.
         """
         try:
-            self._live_limiter.acquire_nowait()
+            self._live_lookups.acquire_nowait()
         except anyio.WouldBlock as error:
             raise ServiceUnavailableError(context={"reason": "range_capacity"}) from error
         try:
@@ -89,7 +94,7 @@ class RangePublicationService:
                 )
             result = await self._analyzer.analyze(request.matching_sources(sources, request.version_id), request)
         finally:
-            self._live_limiter.release()
+            self._live_lookups.release()
         holder_ids = (id for region in result.analysis.regions for id in region.resolution.holder_ids)
         async with self._uow_factory() as uow:
             (labels,) = await uow.door_ranges.labels(((request, request.version_id),))
@@ -99,17 +104,11 @@ class RangePublicationService:
             result.analysis,
             result.configurations,
             labels=labels,
-            holders=await self._holders(tuple(dict.fromkeys(holder_ids)), context=context),
+            holders=await self._holders(tuple(dict.fromkeys(holder_ids))),
         )
 
-    @application_operation
     async def list_page(
-        self,
-        filters: RangeListFilters,
-        *,
-        selector: PageSelector = FIRST_PAGE,
-        page_size: int = 20,
-        context: ActingContext,
+        self, filters: RangeListFilters, *, selector: PageSelector = FIRST_PAGE, page_size: int = 20
     ) -> Page[RangeRegistration]:
         """Return registered queries newest first, with their labels."""
         async with self._uow_factory() as uow:
@@ -131,86 +130,83 @@ class RangePublicationService:
         items = tuple(replace(item, labels=label) for item, label in zip(page.items, labels, strict=True))
         return Page(items, page.total, page.next, page.prev)
 
-    async def _holders(self, build_ids: Sequence[int], *, context: ActingContext) -> tuple[RecordHolderSummary, ...]:
-        builds = await self._builds.get_public_summaries(build_ids, context=context) if build_ids else ()
+    async def _holders(self, build_ids: Sequence[int]) -> tuple[RecordHolderSummary, ...]:
+        builds = await self._builds.get_public_summaries(build_ids) if build_ids else ()
         return tuple(RecordHolderSummary.from_build(build) for build in builds)
 
-    async def register(self, query: DoorRangeQuery, *, context: ActingContext) -> int:
+    async def register(self, query: DoorRangeQuery) -> int:
         """Register a query and queue its initial computation; duplicates reuse its ID."""
-        with context.scope():
-            await self._permissions.require(context.effective, RECORD_ENTRY_REBUILD)
-            async with self._uow_factory() as uow:
-                query_id = await uow.door_ranges.register(query)
-                await uow.commit()
+        await self._permissions.require(self._actor, RECORD_ENTRY_REBUILD)
+        async with self._uow_factory() as uow:
+            query_id = await uow.door_ranges.register(query)
+            await uow.commit()
         return query_id
 
-    async def request_refresh(self, query_id: int, *, context: ActingContext) -> bool:
+    async def request_refresh(self, query_id: int) -> bool:
         """Queue existing registered ranges without running arithmetic in the request."""
-        with context.scope():
-            await self._permissions.require(context.effective, RECORD_ENTRY_REBUILD)
-            async with self._uow_factory() as uow:
-                found = await uow.door_ranges.request_refresh(query_id)
-                await uow.commit()
+        await self._permissions.require(self._actor, RECORD_ENTRY_REBUILD)
+        async with self._uow_factory() as uow:
+            found = await uow.door_ranges.request_refresh(query_id)
+            await uow.commit()
         return found
 
-    @application_operation
-    async def get(self, query_id: int, *, context: ActingContext) -> RangePublication | None:
+    async def get(self, query_id: int) -> RangePublication | None:
         """Read publication metadata and saved results without consulting live builds."""
         async with self._uow_factory() as uow:
             publication = await uow.door_ranges.get(query_id)
             if publication is None:
                 return None
             (labels,) = await uow.door_ranges.labels(((publication.query, publication.version_id),))
-        holders = await self._holders(publication.holder_ids, context=context)
+        holders = await self._holders(publication.holder_ids)
         return replace(publication, labels=labels, holders=holders)
 
-    @application_operation
-    async def get_point(self, query_id: int, width: int, *, context: ActingContext) -> PublishedDoorPoint | None:
+    async def get_point(self, query_id: int, width: int) -> PublishedDoorPoint | None:
         """Select the published region covering width without reading live builds."""
-        publication = await self.get(query_id, context=context)
+        publication = await self.get(query_id)
         return None if publication is None else PublishedDoorPoint.from_publication(publication, width)
 
-    async def process_queue(self, *, context: ActingContext, limit: int = 20) -> tuple[int, int]:
-        """Attempt due ranges independently, retaining failed work for retry."""
-        # Revision activation may enqueue every range. Do it before claiming,
-        # so initial activation cannot invalidate the claim we are about to use.
-        with worker_scope(context):
-            async with self._uow_factory() as uow:
-                await uow.record_settings.active_rules_revision_id()
-                await uow.commit()
-            succeeded = failed = 0
-            for _ in range(limit):
-                async with self._uow_factory() as uow:
-                    claim = await uow.door_ranges.claim_refresh()
-                    await uow.commit()
-                if claim is None:
-                    break
-                with worker_execution("record-ranges", claim.token):
-                    error: str | None = None
-                    try:
-                        publication = await self.publish(claim.query, context=context)
-                        latest = publication.latest
-                        if latest is None or latest.error is not None:
-                            error = latest.error if latest is not None else "missing_attempt"
-                        elif latest.result is None or latest.result.analysis.status is not RegionAnalysisStatus.EXACT:
-                            error = "inexact_analysis" if latest.result is None else latest.result.analysis.status.value
-                    except Exception as exc:
-                        logger.exception("Range query %s failed to refresh", claim.query_id)
-                        error = type(exc).__name__
-                    async with self._uow_factory() as uow:
-                        if error is None:
-                            await uow.door_ranges.complete_refresh(claim)
-                            succeeded += 1
-                        else:
-                            await uow.door_ranges.fail_refresh(claim, error)
-                            failed += 1
-                        await uow.commit()
-            return succeeded, failed
+    async def process_queue(self, *, limit: int = 20) -> tuple[int, int]:
+        """Attempt due ranges independently, retaining failed work for retry.
 
-    @application_operation
-    async def publish(self, query: DoorRangeQuery, *, context: ActingContext) -> RangePublication:
+        Each refresh is its own invocation, run by the service `attempts` opens.
+        """
+        self._actor.require_worker()
+        async with self._uow_factory() as uow:
+            await uow.record_settings.active_rules_revision_id()
+            await uow.commit()
+        succeeded = failed = 0
+        for _ in range(limit):
+            async with self._uow_factory() as uow:
+                claim = await uow.door_ranges.claim_refresh()
+                await uow.commit()
+            if claim is None:
+                break
+            with worker_execution("record-ranges", claim.token) as attempt:
+                service = self._attempts(attempt)
+                error: str | None = None
+                try:
+                    publication = await service.publish(claim.query)
+                    latest = publication.latest
+                    if latest is None or latest.error is not None:
+                        error = latest.error if latest is not None else "missing_attempt"
+                    elif latest.result is None or latest.result.analysis.status is not RegionAnalysisStatus.EXACT:
+                        error = "inexact_analysis" if latest.result is None else latest.result.analysis.status.value
+                except Exception as exc:
+                    logger.exception("Range query %s failed to refresh", claim.query_id)
+                    error = type(exc).__name__
+                async with service._uow_factory() as uow:
+                    if error is None:
+                        await uow.door_ranges.complete_refresh(claim)
+                        succeeded += 1
+                    else:
+                        await uow.door_ranges.fail_refresh(claim, error)
+                        failed += 1
+                    await uow.commit()
+        return succeeded, failed
+
+    async def publish(self, query: DoorRangeQuery) -> RangePublication:
         """Capture and compute a fresh attempt, returning active and latest outcomes."""
-        async with self._limiter:
+        async with self._publishing:
             async with self._uow_factory() as uow:
                 revision = await uow.record_settings.active_rules_revision_id()
                 query_id = await uow.door_ranges.register(query)
@@ -269,7 +265,7 @@ class RangePublicationService:
         return await self._published(query_id)
 
     async def _published(self, query_id: int) -> RangePublication:
-        publication = await self.get(query_id, context=ActingContext.current())
+        publication = await self.get(query_id)
         assert publication is not None
         return publication
 

@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 from typing import override
 
 import anyio
+from whenever import Instant
 
 from squid.config import WorkerConfig
 from squid.core.actors import ActingContext
@@ -14,6 +15,9 @@ from squid.core.media.application.jobs import MediaStorageCleanup
 from squid.core.notifications import NotificationService
 from squid.core.schematics.infrastructure.durable import SchematicJobRunner
 from squid.core.schematics.infrastructure.worker import SchematicWorkerPool
+from squid.core.submissions.application.drafts import SubmissionDraftService
+from squid.core.submissions.application.inference_runs import SubmissionInferenceRuns
+from squid.core.submissions.application.schematics import DraftSchematicService
 from squid.runtime import BackgroundTaskSupervisor, JobHandle, WorkerApplication
 from squid.worker.app import DatabaseWorker
 from squid.worker.rendering import SchematicPreviewWorker
@@ -35,11 +39,11 @@ def make_worker(
         pass
 
     return DatabaseWorker(
-        application,
+        lambda _context: application,
         keep_database_active,
         config or WorkerConfig(),
-        unconfigured(SchematicJobRunner),
-        schematic_renders if schematic_renders is not None else unconfigured(SchematicPreviewWorker),
+        lambda _context: unconfigured(SchematicJobRunner),
+        lambda _context: schematic_renders if schematic_renders is not None else unconfigured(SchematicPreviewWorker),
         supervisor=supervisor,
         schematic_pool=schematic_pool,
     )
@@ -52,7 +56,7 @@ class MediaCleanupRecorder(MediaStorageCleanup):
         self.processed = 0
 
     @override
-    async def process_batch(self, *, context: ActingContext, limit: int = 100) -> None:
+    async def process_batch(self, *, limit: int = 100) -> None:
         self.processed += 1
 
 
@@ -66,35 +70,60 @@ class MaintenanceRecorder:
     purge_calls: int = 0
     expiry_calls: int = 0
 
-    async def record_queue_health(self, *, context: ActingContext) -> None:
+    async def record_queue_health(self) -> None:
         self.queue_health_calls += 1
 
-    async def purge_idempotency(self, *, context: ActingContext) -> int:
+    async def purge_idempotency(self) -> int:
         self.purge_calls += 1
         return self.purge_result
 
-    async def purge_work_activity(self, *, context: ActingContext) -> int:
+    async def purge_work_activity(self) -> int:
         return 0
 
-    async def process_submission_schematics(self, *, context: ActingContext) -> None:
+
+class DraftExpiryRecorder(SubmissionDraftService):
+    """Count expiry batches for a `MaintenanceRecorder`."""
+
+    def __init__(self, maintenance: MaintenanceRecorder) -> None:
+        self._maintenance = maintenance
+
+    @override
+    async def expire_due(self, *, limit: int = 100, now: Instant | None = None) -> int:
+        self._maintenance.expiry_calls += 1
+        return self._maintenance.expiry_result
+
+
+class DraftSchematicsRecorder(DraftSchematicService):
+    """Accept the schematic work that follows draft expiry."""
+
+    def __init__(self) -> None:
         pass
 
-    async def cleanup_submission_schematics(self, *, context: ActingContext) -> None:
+    @override
+    async def process_pending(self, *, limit: int = 4) -> None:
         pass
 
-    async def cleanup_submission_inference(self, *, context: ActingContext) -> None:
+    @override
+    async def cleanup(self, *, limit: int = 20) -> None:
         pass
 
-    async def expire_submission_drafts(self, *, context: ActingContext) -> int:
-        self.expiry_calls += 1
-        return self.expiry_result
+
+class InferenceRunsRecorder(SubmissionInferenceRuns):
+    """Accept the inference cleanup that follows draft expiry."""
+
+    def __init__(self) -> None:
+        pass
+
+    @override
+    async def cleanup(self) -> None:
+        pass
 
 
 @dataclass(frozen=True, slots=True)
 class ScheduledJob:
     """One periodic operation registered with the worker supervisor."""
 
-    operation: Callable[[], Awaitable[None]]
+    operation: Callable[[ActingContext], Awaitable[None]]
     name: str
     interval: float
     run_immediately: bool
@@ -106,16 +135,16 @@ class SupervisorRecorder(BackgroundTaskSupervisor):
 
     jobs: list[ScheduledJob] = field(default_factory=list)
     handles: dict[str, JobHandle] = field(default_factory=dict)
-    captured_errors: ErrorReportService | None = None
+    captured_errors: Callable[[ActingContext], ErrorReportService] | None = None
 
     @override
-    def capture_failures_into(self, service: ErrorReportService | None) -> None:
-        self.captured_errors = service
+    def capture_failures_into(self, reports: Callable[[ActingContext], ErrorReportService] | None) -> None:
+        self.captured_errors = reports
 
     @override
     def start_periodic(
         self,
-        operation: Callable[[], Awaitable[None]],
+        operation: Callable[[ActingContext], Awaitable[None]],
         *,
         name: str,
         interval: float,
@@ -144,10 +173,9 @@ def worker_application(
         "record_queue_health": maintenance.record_queue_health,
         "purge_idempotency": maintenance.purge_idempotency,
         "purge_work_activity": maintenance.purge_work_activity,
-        "cleanup_submission_schematics": maintenance.cleanup_submission_schematics,
-        "process_submission_schematics": maintenance.process_submission_schematics,
-        "cleanup_submission_inference": maintenance.cleanup_submission_inference,
-        "expire_submission_drafts": maintenance.expire_submission_drafts,
+        "submission_drafts": DraftExpiryRecorder(maintenance),
+        "submission_schematics": DraftSchematicsRecorder(),
+        "submission_inference": InferenceRunsRecorder(),
     }
     if events is not None:
         observed["events"] = events

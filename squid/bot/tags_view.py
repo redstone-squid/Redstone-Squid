@@ -6,7 +6,7 @@ Tags are put on a build from the build's own editor, not here.
 import re
 from collections.abc import Awaitable, Callable, Sequence
 from functools import partial
-from typing import Any, Literal, Protocol, override
+from typing import Any, Literal, override
 
 import squid_ui as sl
 import squid_ui.ext.discord as sd
@@ -16,9 +16,8 @@ from squid.bot.edit_controller import EditController
 from squid.bot.lookup import pick
 from squid.bot.ui import tr
 from squid.bot.utils.permissions import Grants, requires_grant
-from squid.core.actors import ActingContext, Actor
+from squid.core.actors import Actor
 from squid.core.builds.errors import AliasAlreadyAddedError
-from squid.core.edits.application import EditRunner
 from squid.core.edits.domain import Revision
 from squid.core.permissions.domain.catalogue import (
     RESTRICTION_ALIAS_CREATE,
@@ -42,23 +41,6 @@ from squid.core.tags.models import TagDefinition
 from squid.core.versions.domain import Edition
 from squid_i18n import md_tr
 from squid_ui.ext.discord.target_types import ComponentsV2Target
-
-
-class TagOperations(Protocol):
-    """Tag reads and mutations exposed by the workspace."""
-
-    async def public_definitions(self, *, context: ActingContext) -> Sequence[TagDefinition]: ...
-
-    async def pending(self, *, context: ActingContext) -> Sequence[TagDefinition]: ...
-
-    async def reserve_identity(self, *, context: ActingContext) -> int: ...
-
-
-class RestrictionOperations(Protocol):
-    """Restriction tag editing exposed by the workspace."""
-
-    async def alias_revision(self, restriction: str, *, context: ActingContext) -> Revision: ...
-
 
 type ModerationRequest = Callable[[TagDefinition, str], Awaitable[None]]
 
@@ -118,17 +100,13 @@ class TagsScreen(sd.Screen[None, Any, RedstoneSquid]):
 
     def __init__(
         self,
-        tags: TagOperations,
-        restrictions: RestrictionOperations,
-        edits: EditRunner,
+        client: RedstoneSquid,
         actor: Callable[[], Awaitable[Actor]],
         *,
         actor_account_id: int | None,
         grants: Grants,
     ) -> None:
-        self.edits = EditController(edits, actor, self._refresh)
-        self._tags = tags
-        self._restrictions = restrictions
+        self.edits = EditController(client, actor, self._refresh)
         self._actor_account_id = actor_account_id
         self.grants = grants
 
@@ -137,13 +115,11 @@ class TagsScreen(sd.Screen[None, Any, RedstoneSquid]):
         await self._refresh()
 
     async def _refresh(self) -> None:
+        application = await self.edits.application()
         if self._restriction is not None:
             item, _ = self._restriction
-            self._restriction = (
-                item,
-                await self._restrictions.alias_revision(item.value, context=await self.edits.context()),
-            )
-        definitions = tuple(await self._tags.public_definitions(context=await self.edits.context()))
+            self._restriction = (item, await application.restrictions.alias_revision(item.value))
+        definitions = tuple(await application.tags.public_definitions())
         self._catalogue = sp.Browser(
             sl.sources.list_source(definitions),
             key="tag-catalogue",
@@ -156,7 +132,7 @@ class TagsScreen(sd.Screen[None, Any, RedstoneSquid]):
             empty=tr(t"bot-tags-view-no-public-build-tags-are-available = No public build tags are available."),
         )
         if TAG_PROPOSAL_LIST in self.grants:
-            pending = tuple(await self._tags.pending(context=await self.edits.context()))
+            pending = tuple(await application.tags.pending())
             actions = tuple(
                 action
                 for action, node in (
@@ -305,10 +281,7 @@ class TagsScreen(sd.Screen[None, Any, RedstoneSquid]):
         )
 
     async def _restriction_picked(self, _event: sd.ActionEvent, item: Suggestion) -> None:
-        self._restriction = (
-            item,
-            await self._restrictions.alias_revision(item.value, context=await self.edits.context()),
-        )
+        self._restriction = (item, await (await self.edits.application()).restrictions.alias_revision(item.value))
         self._build_tabs()
 
     @requires_grant(RESTRICTION_ALIAS_CREATE)
@@ -336,7 +309,7 @@ class TagsScreen(sd.Screen[None, Any, RedstoneSquid]):
             candidate = re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_")[:64]
             if candidate and candidate[0].isalpha():
                 query_name = candidate
-        tag_id = await self._tags.reserve_identity(context=await self.edits.context())
+        tag_id = await (await self.edits.application()).tags.reserve_identity()
         await self.edits.bind(PROPOSAL_EDIT, tag_target(tag_id), 0).save(
             ProposalValues(
                 display_name=name, value_type=value_type, edition=form.edition, query_name=query_name

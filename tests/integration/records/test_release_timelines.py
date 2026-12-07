@@ -45,6 +45,7 @@ from squid.core.records.timeline_models import (
     TimelineTitle,
 )
 from squid.core.versions.models import Version
+from tests.support.database import TEST_WORKER
 from tests.support.record_categories import stored_category
 
 
@@ -455,7 +456,7 @@ async def test_record_follows_hear_only_their_scope(migrated_session_factory: as
             payload=published.payload(),
         )
         session.add(event)
-    async with SqlAlchemyUnitOfWork(sessions) as uow:
+    async with SqlAlchemyUnitOfWork(sessions, TEST_WORKER) as uow:
         await uow.notifications.materialize(event)
         await uow.commit()
     async with sessions() as session:

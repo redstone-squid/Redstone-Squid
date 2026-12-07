@@ -8,7 +8,7 @@ from enum import StrEnum
 from typing import Protocol
 from uuid import UUID
 
-from squid.core.actors import ActingContext, WorkerActor
+from squid.core.actors import Actor, WorkerActor
 from squid.core.builds.domain import EMPTY_BUILD_FILTERS, BuildCategory, BuildListFilters, BuildStatus, OpeningChoice
 from squid.core.builds.domain.credits import CreditAttribution, CreditKind, CreditRole
 from squid.core.builds.domain.models import EditAccess
@@ -373,19 +373,18 @@ class BuildQueryRepository(Protocol):
 class SemanticBuildSearch(Protocol):
     """Natural-language build lookup."""
 
-    async def find_build_id(self, query: str, *, context: ActingContext) -> int | None: ...
+    async def find_build_id(self, query: str) -> int | None: ...
 
 
 async def visible_builds[B: Build | BuildAccess | ListedBuild](
     builds: Sequence[B],
-    context: ActingContext,
+    actor: Actor,
     permissions: PermissionService | None,
     *,
     editing: bool = False,
     uow: PermissionUnitOfWork | None = None,
 ) -> Sequence[B]:
     """Include private builds for the submitter, permitted staff, and background processors."""
-    actor = context.effective
     if isinstance(actor, WorkerActor):
         return builds
     owner_id = actor.linked_account_id
@@ -416,112 +415,92 @@ class BuildQueryService:
         permissions: PermissionService,
         *,
         uow_factory: UnitOfWorkFactory[BuildQueryUnitOfWork],
+        actor: Actor,
     ):
+        self._actor = actor
         self._uow_factory = uow_factory
         self._semantic_search = semantic_search
         self._permissions = permissions
 
-    async def get(self, build_id: int, *, context: ActingContext) -> Build | None:
-        rows = await self.get_many((build_id,), context=context)
+    async def get(self, build_id: int) -> Build | None:
+        rows = await self.get_many((build_id,))
         return rows[0] if rows else None
 
-    async def require_public(self, build_id: int, *, context: ActingContext) -> None:
+    async def require_public(self, build_id: int) -> None:
         """Raise BuildNotFoundError unless the build is approved, as `get_public` would, without loading it."""
-        with context.scope():
-            async with self._uow_factory() as uow:
-                access = await uow.builds.get_access((build_id,))
+        async with self._uow_factory() as uow:
+            access = await uow.builds.get_access((build_id,))
         if not access or access[0].submission_status is not BuildStatus.APPROVED:
             raise BuildNotFoundError(build_id)
 
-    async def get_access(self, build_id: int, *, context: ActingContext) -> BuildAccess | None:
+    async def get_access(self, build_id: int) -> BuildAccess | None:
         """Return a build's visibility facts if `get` would find it, without loading the build."""
-        with context.scope():
-            async with self._uow_factory() as uow:
-                access = await uow.builds.get_access((build_id,))
-            visible = await visible_builds(access, context, self._permissions)
-            return visible[0] if visible else None
+        async with self._uow_factory() as uow:
+            access = await uow.builds.get_access((build_id,))
+        visible = await visible_builds(access, self._actor, self._permissions)
+        return visible[0] if visible else None
 
-    async def get_public(self, build_id: int, *, context: ActingContext) -> Build:
+    async def get_public(self, build_id: int) -> Build:
         """Return a approved build, or raise BuildNotFoundError.
 
         Missing, pending, and denied builds produce the same error so this public
         lookup does not reveal builds awaiting review.
         """
-        with context.scope():
-            async with self._uow_factory() as uow:
-                build = await uow.builds.get_by_id(build_id)
-                if build is None or build.submission_status is not BuildStatus.APPROVED:
-                    raise BuildNotFoundError(build_id)
-                return build
+        async with self._uow_factory() as uow:
+            build = await uow.builds.get_by_id(build_id)
+            if build is None or build.submission_status is not BuildStatus.APPROVED:
+                raise BuildNotFoundError(build_id)
+            return build
 
-    async def publication(self, build: Build, *, context: ActingContext) -> BuildPublication:
-        with context.scope():
-            async with self._uow_factory() as uow:
-                return await uow.build_history.publication(build)
+    async def publication(self, build: Build) -> BuildPublication:
+        async with self._uow_factory() as uow:
+            return await uow.build_history.publication(build)
 
-    async def submitters(self, build_ids: Sequence[int], *, context: ActingContext) -> dict[int, HistoryActor]:
+    async def submitters(self, build_ids: Sequence[int]) -> dict[int, HistoryActor]:
         """Map build IDs to their submitters' public names; the caller must already see the builds."""
-        with context.scope():
-            async with self._uow_factory() as uow:
-                return await uow.build_history.submitters(build_ids)
+        async with self._uow_factory() as uow:
+            return await uow.build_history.submitters(build_ids)
 
     async def public_history(
-        self,
-        build_id: int,
-        labels: Mapping[str, str],
-        *,
-        context: ActingContext,
-        selector: PageSelector,
-        page_size: int,
+        self, build_id: int, labels: Mapping[str, str], *, selector: PageSelector, page_size: int
     ) -> Page[PublicBuildRevision]:
-        with context.scope():
-            async with self._uow_factory() as uow:
-                access = await uow.builds.get_access((build_id,))
-                if not access or access[0].submission_status is not BuildStatus.APPROVED:
-                    raise BuildNotFoundError(build_id)
-                return await uow.build_history.public_page(build_id, labels, selector=selector, page_size=page_size)
+        async with self._uow_factory() as uow:
+            access = await uow.builds.get_access((build_id,))
+            if not access or access[0].submission_status is not BuildStatus.APPROVED:
+                raise BuildNotFoundError(build_id)
+            return await uow.build_history.public_page(build_id, labels, selector=selector, page_size=page_size)
 
-    async def get_many(self, build_ids: Sequence[int], *, context: ActingContext) -> list[Build]:
+    async def get_many(self, build_ids: Sequence[int]) -> list[Build]:
         """Load builds in the caller's requested order, omitting missing rows."""
-        with context.scope():
-            async with self._uow_factory() as uow:
-                rows = await uow.builds.get_many(build_ids)
-            return list(await visible_builds(rows, context, self._permissions))
+        async with self._uow_factory() as uow:
+            rows = await uow.builds.get_many(build_ids)
+        return list(await visible_builds(rows, self._actor, self._permissions))
 
-    async def get_summaries(self, build_ids: Sequence[int], *, context: ActingContext) -> list[PublicBuildSummary]:
+    async def get_summaries(self, build_ids: Sequence[int]) -> list[PublicBuildSummary]:
         """Summarize the builds the caller may see, in requested order, without loading whole builds."""
-        with context.scope():
-            async with self._uow_factory() as uow:
-                rows = await uow.builds.get_summaries(build_ids)
-                summaries = await self._with_record_counts(uow, [row.summary for row in rows])
-            visible = {row.id for row in await visible_builds(rows, context, self._permissions)}
-            return [summary for summary in summaries if summary.id in visible]
+        async with self._uow_factory() as uow:
+            rows = await uow.builds.get_summaries(build_ids)
+            summaries = await self._with_record_counts(uow, [row.summary for row in rows])
+        visible = {row.id for row in await visible_builds(rows, self._actor, self._permissions)}
+        return [summary for summary in summaries if summary.id in visible]
 
-    async def get_public_mentions(
-        self, build_ids: Sequence[int], *, context: ActingContext
-    ) -> Sequence[PublicBuildMention]:
-        with context.scope():
-            async with self._uow_factory() as uow:
-                return await uow.builds.get_public_mentions(build_ids)
+    async def get_public_mentions(self, build_ids: Sequence[int]) -> Sequence[PublicBuildMention]:
+        async with self._uow_factory() as uow:
+            return await uow.builds.get_public_mentions(build_ids)
 
-    async def get_public_summaries(
-        self, build_ids: Sequence[int], *, context: ActingContext
-    ) -> Sequence[PublicBuildSummary]:
+    async def get_public_summaries(self, build_ids: Sequence[int]) -> Sequence[PublicBuildSummary]:
         """Return confirmed public summaries in requested order, omitting unavailable IDs."""
-        with context.scope():
-            async with self._uow_factory() as uow:
-                return await self._with_record_counts(uow, await uow.builds.get_public_summaries(build_ids))
+        async with self._uow_factory() as uow:
+            return await self._with_record_counts(uow, await uow.builds.get_public_summaries(build_ids))
 
-    async def get_public_links(self, build_id: int, *, context: ActingContext) -> PublicBuildLinks:
+    async def get_public_links(self, build_id: int) -> PublicBuildLinks:
         """Return the links of an approved build; any other build has none."""
-        with context.scope():
-            async with self._uow_factory() as uow:
-                return PublicBuildLinks(build_id, tuple(await uow.builds.get_public_links(build_id)))
+        async with self._uow_factory() as uow:
+            return PublicBuildLinks(build_id, tuple(await uow.builds.get_public_links(build_id)))
 
     async def list_page(
         self,
         *,
-        context: ActingContext,
         statuses: frozenset[BuildStatus],
         filters: BuildListFilters = EMPTY_BUILD_FILTERS,
         submitter_account_id: int | None = None,
@@ -534,22 +513,20 @@ class BuildQueryService:
         Unpublished listings require review access unless restricted to the caller's own submissions.
         Use `list_summaries` unless the caller needs the builds themselves.
         """
-        with context.scope():
-            await self._require_listing(context, statuses, submitter_account_id)
-            async with self._uow_factory() as uow:
-                return await uow.builds.list_page(
-                    statuses=statuses,
-                    filters=filters,
-                    submitter_account_id=submitter_account_id,
-                    sort=sort,
-                    selector=selector,
-                    page_size=page_size,
-                )
+        await self._require_listing(statuses, submitter_account_id)
+        async with self._uow_factory() as uow:
+            return await uow.builds.list_page(
+                statuses=statuses,
+                filters=filters,
+                submitter_account_id=submitter_account_id,
+                sort=sort,
+                selector=selector,
+                page_size=page_size,
+            )
 
     async def list_summaries(
         self,
         *,
-        context: ActingContext,
         statuses: frozenset[BuildStatus],
         filters: BuildListFilters = EMPTY_BUILD_FILTERS,
         submitter_account_id: int | None = None,
@@ -558,23 +535,21 @@ class BuildQueryService:
         page_size: int = 20,
     ) -> Page[PublicBuildSummary]:
         """Return the page `list_page` would, as summaries."""
-        with context.scope():
-            await self._require_listing(context, statuses, submitter_account_id)
-            async with self._uow_factory() as uow:
-                page = await uow.builds.list_summaries(
-                    statuses=statuses,
-                    filters=filters,
-                    submitter_account_id=submitter_account_id,
-                    sort=sort,
-                    selector=selector,
-                    page_size=page_size,
-                )
-                return replace(page, items=tuple(await self._with_record_counts(uow, page.items)))
+        await self._require_listing(statuses, submitter_account_id)
+        async with self._uow_factory() as uow:
+            page = await uow.builds.list_summaries(
+                statuses=statuses,
+                filters=filters,
+                submitter_account_id=submitter_account_id,
+                sort=sort,
+                selector=selector,
+                page_size=page_size,
+            )
+            return replace(page, items=tuple(await self._with_record_counts(uow, page.items)))
 
     async def list_entries(
         self,
         *,
-        context: ActingContext,
         statuses: frozenset[BuildStatus],
         filters: BuildListFilters = EMPTY_BUILD_FILTERS,
         submitter_account_id: int | None = None,
@@ -587,17 +562,16 @@ class BuildQueryService:
         For screens that act on entries without showing whole builds. Do not serialize the
         access facts: they include private account IDs.
         """
-        with context.scope():
-            await self._require_listing(context, statuses, submitter_account_id)
-            async with self._uow_factory() as uow:
-                return await uow.builds.list_entries(
-                    statuses=statuses,
-                    filters=filters,
-                    submitter_account_id=submitter_account_id,
-                    sort=sort,
-                    selector=selector,
-                    page_size=page_size,
-                )
+        await self._require_listing(statuses, submitter_account_id)
+        async with self._uow_factory() as uow:
+            return await uow.builds.list_entries(
+                statuses=statuses,
+                filters=filters,
+                submitter_account_id=submitter_account_id,
+                sort=sort,
+                selector=selector,
+                page_size=page_size,
+            )
 
     @staticmethod
     async def _with_record_counts(
@@ -606,29 +580,23 @@ class BuildQueryService:
         counts = await uow.record_queries.build_title_counts([summary.id for summary in summaries])
         return [replace(summary, record_summary=counts.get(summary.id, BuildRecordSummary())) for summary in summaries]
 
-    async def _require_listing(
-        self, context: ActingContext, statuses: frozenset[BuildStatus], submitter_account_id: int | None
-    ) -> None:
-        actor = context.effective
+    async def _require_listing(self, statuses: frozenset[BuildStatus], submitter_account_id: int | None) -> None:
+        actor = self._actor
         own_submissions = actor.linked_account_id is not None and submitter_account_id == actor.linked_account_id
         if statuses != {BuildStatus.APPROVED} and not isinstance(actor, WorkerActor) and not own_submissions:
             await self._permissions.require(actor, BUILD_SUBMISSION_VIEW_PENDING)
 
-    async def opening_choices(
-        self, filters: BuildListFilters = EMPTY_BUILD_FILTERS, *, context: ActingContext
-    ) -> tuple[OpeningChoice, ...]:
+    async def opening_choices(self, filters: BuildListFilters = EMPTY_BUILD_FILTERS) -> tuple[OpeningChoice, ...]:
         """Suggest door openings for the approved builds `filters` lists, with each one's build count."""
-        with context.scope():
-            async with self._uow_factory() as uow:
-                return await uow.builds.opening_choices(filters)
+        async with self._uow_factory() as uow:
+            return await uow.builds.opening_choices(filters)
 
-    async def semantic(self, query: str, *, context: ActingContext) -> Build | None:
+    async def semantic(self, query: str) -> Build | None:
         """Return the nearest indexed build, or None if no match can be loaded."""
-        with context.scope():
-            build_id = await self._semantic_search.find_build_id(query, context=context)
-            if build_id is None:
-                return None
-            return await self.get(build_id, context=context)
+        build_id = await self._semantic_search.find_build_id(query)
+        if build_id is None:
+            return None
+        return await self.get(build_id)
 
 
 class PublicHistoryReader(Protocol):

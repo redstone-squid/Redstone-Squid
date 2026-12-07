@@ -97,25 +97,23 @@ def make_origin() -> OriginMessage:
 async def test_service_reads_current_emojis_across_edits() -> None:
     repository = FakeRepository(make_config())
     committed = CommittedState(repository, clone=_copy_repository)
-    service = StarboardService(uow_factory=partial(FakeStarboardUnitOfWork, committed))  # type: ignore[arg-type]
+    service = partial(StarboardService, uow_factory=partial(FakeStarboardUnitOfWork, committed))  # type: ignore[arg-type]
 
-    assert await service.is_relevant_emoji(10, "⭐", context=ActingContext.direct(AnonymousActor()))
+    assert await service(actor=AnonymousActor()).is_relevant_emoji(10, "⭐")
 
     committed.value.config = replace(committed.value.config, emojis=())
 
-    assert not await service.is_relevant_emoji(10, "⭐", context=ActingContext.direct(AnonymousActor()))
+    assert not await service(actor=AnonymousActor()).is_relevant_emoji(10, "⭐")
 
 
 async def test_service_combines_highest_role_and_emoji_multiplier() -> None:
     repository = FakeRepository(make_config())
     committed = CommittedState(repository, clone=_copy_repository)
-    service = StarboardService(uow_factory=partial(FakeStarboardUnitOfWork, committed))  # type: ignore[arg-type]
+    service = partial(StarboardService, uow_factory=partial(FakeStarboardUnitOfWork, committed))  # type: ignore[arg-type]
 
-    result = await service.record_vote(
-        make_origin(),
-        "⭐",
-        context=ActingContext.for_actor(UserActor(discord_user_id=41, guild_id=10, discord_role_ids=frozenset({50}))),
-    )
+    result = await service(
+        actor=UserActor(discord_user_id=41, guild_id=10, discord_role_ids=frozenset({50}))
+    ).record_vote(make_origin(), "⭐")
 
     assert not result.remove_reaction
     assert len(committed.value.recorded) == 1
@@ -125,11 +123,9 @@ async def test_service_combines_highest_role_and_emoji_multiplier() -> None:
 async def test_service_only_requests_invalid_reaction_removal_when_configured() -> None:
     repository = FakeRepository(make_config(require_image=True, remove_invalid_reactions=True))
     committed = CommittedState(repository, clone=_copy_repository)
-    service = StarboardService(uow_factory=partial(FakeStarboardUnitOfWork, committed))  # type: ignore[arg-type]
+    service = partial(StarboardService, uow_factory=partial(FakeStarboardUnitOfWork, committed))  # type: ignore[arg-type]
 
-    result = await service.record_vote(
-        make_origin(), "⭐", context=ActingContext.for_actor(UserActor(discord_user_id=41, guild_id=10))
-    )
+    result = await service(actor=UserActor(discord_user_id=41, guild_id=10)).record_vote(make_origin(), "⭐")
 
     assert result.remove_reaction
     assert committed.value.recorded == []
@@ -138,23 +134,21 @@ async def test_service_only_requests_invalid_reaction_removal_when_configured() 
 async def test_account_identity_cannot_stand_in_for_a_discord_reaction() -> None:
     repository = FakeRepository(make_config())
     committed = CommittedState(repository, clone=_copy_repository)
-    service = StarboardService(uow_factory=partial(FakeStarboardUnitOfWork, committed))  # type: ignore[arg-type]
+    service = partial(StarboardService, uow_factory=partial(FakeStarboardUnitOfWork, committed))  # type: ignore[arg-type]
     actor = UserActor(account_id=7, guild_id=10)
     with pytest.raises(AuthenticationError):
-        await service.record_vote(make_origin(), "⭐", context=ActingContext.for_actor(actor))
+        await service(actor=actor).record_vote(make_origin(), "⭐")
     with pytest.raises(AuthenticationError):
-        await service.recount(
-            make_origin(),
-            ((actor, "⭐"),),
-            context=ActingContext.direct(UserActor(discord_user_id=64, guild_id=10, is_bot_owner=True)),
+        await service(actor=UserActor(discord_user_id=64, guild_id=10, is_bot_owner=True)).recount(
+            make_origin(), ((actor, "⭐"),)
         )
     assert committed.value.recorded == []
 
 
 async def test_withdrawal_only_removes_the_invoking_discord_users_vote() -> None:
     committed = CommittedState(FakeRepository(make_config()), clone=_copy_repository)
-    service = StarboardService(uow_factory=partial(FakeStarboardUnitOfWork, committed))  # type: ignore[arg-type]
-    await service.withdraw_vote(100, "⭐", context=ActingContext.direct(UserActor(discord_user_id=51, guild_id=10)))
+    service = partial(StarboardService, uow_factory=partial(FakeStarboardUnitOfWork, committed))  # type: ignore[arg-type]
+    await service(actor=UserActor(discord_user_id=51, guild_id=10)).withdraw_vote(100, "⭐")
     assert committed.value.withdrawn == [51]
 
 
@@ -169,25 +163,25 @@ async def test_withdrawal_only_removes_the_invoking_discord_users_vote() -> None
 )
 async def test_recount_requires_the_guild_and_current_permission(actor: Actor) -> None:
     committed = CommittedState(FakeRepository(make_config()), clone=_copy_repository)
-    service = StarboardService(uow_factory=partial(FakeStarboardUnitOfWork, committed))  # type: ignore[arg-type]
+    service = partial(StarboardService, uow_factory=partial(FakeStarboardUnitOfWork, committed))  # type: ignore[arg-type]
     with pytest.raises(AuthorizationError):
-        await service.recount(make_origin(), (), context=ActingContext.direct(actor))
+        await service(actor=actor).recount(make_origin(), ())
 
 
 async def test_gateway_cleanup_rejects_human_callers() -> None:
     committed = CommittedState(FakeRepository(make_config()), clone=_copy_repository)
-    service = StarboardService(uow_factory=partial(FakeStarboardUnitOfWork, committed))  # type: ignore[arg-type]
+    service = partial(StarboardService, uow_factory=partial(FakeStarboardUnitOfWork, committed))  # type: ignore[arg-type]
     context = ActingContext.direct(UserActor(discord_user_id=51, guild_id=10, is_bot_owner=True))
     with pytest.raises(AuthorizationError):
-        await service.clear_votes(100, context=context)
+        await service(actor=context.effective).clear_votes(100)
     with pytest.raises(AuthorizationError):
-        await service.mark_origin_deleted(100, context=context)
+        await service(actor=context.effective).mark_origin_deleted(100)
 
 
 async def test_authorized_recount_records_the_observed_voter() -> None:
     committed = CommittedState(FakeRepository(make_config()), clone=_copy_repository)
-    service = StarboardService(uow_factory=partial(FakeStarboardUnitOfWork, committed))  # type: ignore[arg-type]
+    service = partial(StarboardService, uow_factory=partial(FakeStarboardUnitOfWork, committed))  # type: ignore[arg-type]
     voter = UserActor(discord_user_id=51, guild_id=10)
     requester = ActingContext.direct(UserActor(account_id=1, guild_id=10, is_bot_owner=True))
-    await service.recount(make_origin(), ((voter, "⭐"),), context=requester)
+    await service(actor=requester.effective).recount(make_origin(), ((voter, "⭐"),))
     assert len(committed.value.recorded) == 1

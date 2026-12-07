@@ -40,6 +40,7 @@ from squid.core.submissions.models.entities import (
 )
 from squid.core.submissions.models.finalization import SubmissionFinalizationJob
 from squid.core.submissions.models.intake import SubmissionSuppliedAttachment
+from tests.support.database import TEST_WORKER
 from tests.support.schema import model_tables
 from tests.support.unit_of_work import transact
 
@@ -125,7 +126,7 @@ async def test_create_replays_change(
     account_id: int,
     async_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    repository = partial(SqlAlchemyUnitOfWork, async_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
     created = await transact(repository, lambda uow: uow.submission_drafts.create(_stored(account_id)), commit=True)
     change = _change(key="operation-a", operation_id="00000000-0000-4000-8000-000000000202")
     if boolean_value:
@@ -196,7 +197,7 @@ async def test_paper_draft_round_trip_retains_server_derived_installation(
     account_id: int,
     async_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    repository = partial(SqlAlchemyUnitOfWork, async_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
 
     created = await transact(
         repository,
@@ -215,7 +216,7 @@ async def test_manifest_upgrade_is_optimistic_and_idempotent_by_target(
     account_id: int,
     async_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    repository = partial(SqlAlchemyUnitOfWork, async_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
     await transact(repository, lambda uow: uow.submission_drafts.create(_stored(account_id)), commit=True)
 
     upgraded = await transact(
@@ -257,7 +258,7 @@ async def test_active_draft_discovery_is_newest_first_and_excludes_inactive_rows
     account_id: int,
     async_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    repository = partial(SqlAlchemyUnitOfWork, async_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
     first = replace(
         _stored(account_id),
         snapshot=replace(_stored(account_id).snapshot, id=UUID("00000000-0000-4000-8000-000000000210")),
@@ -299,7 +300,7 @@ async def test_concurrent_same_revision_changes_have_one_winner(
     account_id: int,
     async_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    repository = partial(SqlAlchemyUnitOfWork, async_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
     await transact(repository, lambda uow: uow.submission_drafts.create(_stored(account_id)), commit=True)
     changes = (
         _change(key="operation-a", operation_id="00000000-0000-4000-8000-000000000203"),
@@ -334,7 +335,7 @@ async def test_expired_drafts_stop_consuming_capacity_and_can_be_marked_expired(
     account_id: int,
     async_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    repository = partial(SqlAlchemyUnitOfWork, async_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
     stored = _stored(account_id)
     stored = StoredDraft(
         snapshot=stored.snapshot,
@@ -364,7 +365,7 @@ async def test_expiry_fences_finalization_and_discards_media(
     account_id: int,
     async_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    repository = partial(SqlAlchemyUnitOfWork, async_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
     stored = _stored(account_id)
     stored = replace(
         stored,
@@ -431,7 +432,7 @@ async def test_delete_owned_rechecks_noneditable_status_under_repository_lock(
     async_session_factory: async_sessionmaker[AsyncSession],
     status: DraftStatus,
 ) -> None:
-    repository = partial(SqlAlchemyUnitOfWork, async_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
     await transact(repository, lambda uow: uow.submission_drafts.create(_stored(account_id)), commit=True)
     async with async_session_factory.begin() as session:
         draft = await session.get(SubmissionDraft, DRAFT_ID)
@@ -450,7 +451,7 @@ async def test_delete_owned_accepts_needs_attention(
     account_id: int,
     async_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    repository = partial(SqlAlchemyUnitOfWork, async_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
     await transact(repository, lambda uow: uow.submission_drafts.create(_stored(account_id)), commit=True)
     async with async_session_factory.begin() as session:
         draft = await session.get(SubmissionDraft, DRAFT_ID)
@@ -474,7 +475,7 @@ async def test_concurrent_creation_respects_capacity_and_replays_stable_sources(
 
     from squid.core.submissions.errors import DraftCapacityExceededError
 
-    repository = partial(SqlAlchemyUnitOfWork, async_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
     now = Instant.now()
     template = replace(
         _stored(account_id, origin=SubmissionOrigin.DISCORD),
@@ -516,7 +517,7 @@ async def test_stable_draft_identity_rejects_changed_inference_origin(
     account_id: int,
     async_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    repository = partial(SqlAlchemyUnitOfWork, async_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
     source = SubmissionSourceFile(
         UUID(int=804),
         "source.png",
@@ -553,7 +554,7 @@ async def test_ingested_drafts_without_expiry_stay_in_the_correction_inbox(
     account_id: int,
     async_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    repository = partial(SqlAlchemyUnitOfWork, async_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
     stored = _stored(account_id, origin=SubmissionOrigin.DISCORD)
     ingested = replace(
         stored,
@@ -579,7 +580,7 @@ async def test_inferred_capacity_is_global_and_expiry_releases_it(
 ) -> None:
     from squid.core.submissions.errors import DraftCapacityExceededError
 
-    repository = partial(SqlAlchemyUnitOfWork, async_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
     async with async_session_factory.begin() as session:
         other = Account()
         session.add(other)
@@ -613,7 +614,7 @@ async def test_staff_edit_retains_owner_and_records_actual_actor(
         session.add(staff)
         await session.flush()
         staff_id = staff.id
-    drafts = partial(SqlAlchemyUnitOfWork, async_session_factory)
+    drafts = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
     stored = replace(
         _stored(account_id), snapshot=replace(_stored(account_id).snapshot, status=DraftStatus.NEEDS_ATTENTION)
     )
@@ -656,7 +657,7 @@ async def test_editors_load_with_the_draft_and_see_it_listed(
     account_id: int,
     async_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    repository = partial(SqlAlchemyUnitOfWork, async_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
     async with async_session_factory.begin() as session:
         editor = Account()
         session.add(editor)

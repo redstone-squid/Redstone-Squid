@@ -3,12 +3,13 @@
 from datetime import UTC, datetime
 from functools import partial
 
+import anyio
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from whenever import Instant
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.models import Account
-from squid.core.actors import ActingContext, AnonymousActor, UserActor
+from squid.core.actors import AnonymousActor, UserActor, WorkerActor
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.expansion import ExpansionBuildDimensions
 from squid.core.builds.models import Door
@@ -19,6 +20,7 @@ from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.search.infrastructure.projection import SearchProjectionLoader, SearchProjectionRepository
 from tests.integration.records.test_live import document
 from tests.support.build_edits import build_edit_session
+from tests.support.database import TEST_WORKER
 
 
 async def test_ordinary_publication_uses_saved_configuration_and_survives_source_edits(
@@ -60,9 +62,9 @@ async def test_ordinary_publication_uses_saved_configuration_and_survives_source
         session.add_all([family, fixed])
         await session.flush()
         family_id, fixed_id = family.id, fixed.id
-    factory = partial(SqlAlchemyUnitOfWork, sessions)
-    computation = RecordComputationService(uow_factory=factory)
-    await computation.rebuild(kinds=(BuildKind.DOOR,), context=ActingContext.direct(AnonymousActor()))
+    factory = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
+    computation = partial(RecordComputationService, uow_factory=factory, compute_limiter=anyio.CapacityLimiter(1))
+    await computation(actor=AnonymousActor()).rebuild(kinds=(BuildKind.DOOR,))
     async with factory() as uow:
         listing = (await uow.record_queries.list_published_records(page_size=20)).items
         assert len(listing) == len(RecordCriterion)
@@ -104,19 +106,22 @@ async def test_ordinary_publication_uses_saved_configuration_and_survives_source
         )
     async with factory() as uow:
         assert await uow.record_queries.get_title_standing(smallest.title_id, "all_time") == standing
-    await computation.rebuild(kinds=(BuildKind.DOOR,), context=ActingContext.direct(AnonymousActor()))
+    await computation(actor=AnonymousActor()).rebuild(kinds=(BuildKind.DOOR,))
     async with factory() as uow:
         listing = (await uow.record_queries.list_published_records(page_size=20)).items
         replacement = next(r for r in listing if r.criterion is RecordCriterion.SMALLEST)
         assert replacement.title_id == smallest.title_id
         assert replacement.holder_build_ids == (fixed_id,)
     # Explicitly requesting a large size creates only that category, using the new source facts.
-    service = RecordService(computation, permissions=PermissionService(uow_factory=factory), uow_factory=factory)
-    await service.lookup_or_materialize(
-        CategoryIdentity(DoorShape("9999x3", "Door")),
-        context=ActingContext.direct(UserActor(account_id=1, is_bot_owner=True)),
+    owner = UserActor(account_id=1, is_bot_owner=True)
+    service = RecordService(
+        computation(actor=owner),
+        permissions=PermissionService(uow_factory=factory),
+        uow_factory=factory,
+        actor=owner,
     )
-    await computation.process_queue(context=ActingContext.worker("test-worker"))
+    await service.lookup_or_materialize(CategoryIdentity(DoorShape("9999x3", "Door")))
+    await computation(actor=WorkerActor(worker_name="test-worker")).process_queue()
     async with factory() as uow:
         listing = (await uow.record_queries.list_published_records(page_size=20)).items
         # Only the family competes at 9999x3, and it has no completion date, so "first" has no result.

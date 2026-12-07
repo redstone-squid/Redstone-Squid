@@ -29,6 +29,7 @@ from squid.core.submissions.models.finalization import (
     SubmissionFinalizationResult,
     SubmissionReceiptMedia,
 )
+from tests.support.database import TEST_WORKER
 from tests.support.unit_of_work import transact
 
 
@@ -136,7 +137,7 @@ async def test_link_and_retained_previews_reach_the_same_gallery(
     migrated_session_factory: async_sessionmaker[AsyncSession], tmp_path: Path
 ) -> None:
     base_url = "https://media.example"
-    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, media_base_url=base_url)
+    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER, media_base_url=base_url)
     media = PublishedBuildMedia(factory, LocalArtifactStore(tmp_path), public_base_url=base_url)
     context = ActingContext.worker("build-image-previews")
     digest = sha256(b"image").hexdigest()
@@ -149,7 +150,7 @@ async def test_link_and_retained_previews_reach_the_same_gallery(
     )
 
     assert await transact(factory, lambda uow: uow.media_jobs.claim_retained_preview(), commit=True) is None
-    assert (await media.gallery(build, context=context))[0].thumbnail_url is None
+    assert (await media.gallery(build))[0].thumbnail_url is None
 
     await _approve(factory, build.id)
 
@@ -173,7 +174,7 @@ async def test_link_and_retained_previews_reach_the_same_gallery(
 
     loaded = await transact(factory, lambda uow: uow.builds.get_by_id(build.id))
     assert loaded is not None
-    gallery = await media.gallery(loaded, context=context)
+    gallery = await media.gallery(loaded)
     assert [item.thumbnail_url for item in gallery] == [
         f"{base_url}/v1/builds/{build.id}/media/{upload_id}/thumbnail",
         linked_url,
@@ -182,16 +183,16 @@ async def test_link_and_retained_previews_reach_the_same_gallery(
     assert gallery[0].content_type == "image/png"
     assert gallery[2].embed_url == "https://www.youtube-nocookie.com/embed/8j1c4iGM3yI"
     assert PublicBuildSummary.from_build(loaded).preview == gallery[0].as_preview()
-    assert await media.retained_preview_content(build.id, upload_id, medium=False, context=context) == b"square"
-    assert await media.retained_preview_content(build.id, upload_id, medium=True, context=context) == b"medium"
-    assert await media.retained_preview_content(build.id + 1, upload_id, medium=True, context=context) is None
+    assert await media.retained_preview_content(build.id, upload_id, medium=False) == b"square"
+    assert await media.retained_preview_content(build.id, upload_id, medium=True) == b"medium"
+    assert await media.retained_preview_content(build.id + 1, upload_id, medium=True) is None
 
 
 async def test_video_only_builds_are_previewed_by_their_thumbnail(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     base_url = "https://media.example"
-    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, media_base_url=base_url)
+    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER, media_base_url=base_url)
     build, upload_id = await _retained_build(
         migrated_session_factory,
         factory,

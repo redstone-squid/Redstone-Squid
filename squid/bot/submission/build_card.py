@@ -9,7 +9,7 @@ import logging
 import mimetypes
 from collections.abc import Callable, Sequence
 from itertools import batched
-from typing import override
+from typing import TYPE_CHECKING, Self, override
 from urllib.parse import urlsplit
 
 import squid_ui as sl
@@ -26,7 +26,6 @@ from squid.bot.ui import (
     user_markdown_paragraph,
 )
 from squid.bot.utils.web import MediaPreviewClient
-from squid.core.actors import ActingContext
 from squid.core.builds.application.durations import TimeUnit
 from squid.core.builds.application.ports import BuildSchematicSummary, BuildSchematicSummaryProvider
 from squid.core.builds.domain import BuildStatus
@@ -39,6 +38,9 @@ from squid.core.tags.domain import TagModerationStatus, TagSemanticKind
 from squid_i18n import Text
 from squid_ui.ext.discord.limits import V2Limits
 from squid_ui.ext.discord.target_types import ComponentsV2Target
+
+if TYPE_CHECKING:
+    from squid.bot.app import RedstoneSquid
 
 logger = logging.getLogger(__name__)
 
@@ -135,18 +137,14 @@ async def render_build_card(
         and schematic_summaries is not None
     ):
         try:
-            summary = await schematic_summaries.summary_for(build.id, context=ActingContext.current())
+            summary = await schematic_summaries.summary_for(build.id)
         except Exception:
             logger.warning("Could not read schematic measurements for build %s", build.id, exc_info=True)
     mirrored_sources: set[str] = set()
     attached_images: list[str] = []
     attached_videos: list[str] = []
     if published_media is not None and build.submission_status is BuildStatus.APPROVED:
-        items = [
-            item
-            for item in await published_media.gallery(build, context=ActingContext.current())
-            if item.source_url != item.url
-        ]
+        items = [item for item in await published_media.gallery(build) if item.source_url != item.url]
         attached_images = [item.url for item in items if item.kind == "image"]
         attached_videos = [item.url for item in items if item.kind == "video"]
         mirrored_sources = {item.source_url for item in items if item.source_url}
@@ -174,6 +172,17 @@ class BuildCard(sl.Component[ComponentsV2Target, sd.Request]):
             build, media_previews, schematic_summaries=schematic_summaries, published_media=published_media
         )
         self._card = sl.ErrorBoundary(sl.Suspense(resolved, text_only), lambda _: text_only)
+
+    @classmethod
+    def for_invocation(cls, client: RedstoneSquid, build: Build) -> Self:
+        """Draw the card with the media and schematic readers of the invocation drawing it."""
+        application = client.current_application()
+        return cls(
+            build,
+            client.media_previews,
+            schematic_summaries=application.schematic_summaries,
+            published_media=application.published_build_media,
+        )
 
     @override
     def render(self) -> sl.ErrorBoundary[ComponentsV2Target, sd.Request]:

@@ -22,6 +22,7 @@ from squid.core.builds import models as _build_models  # noqa: F401 — register
 from squid.core.builds.infrastructure import tags as _tags  # noqa: F401 — and its relationship targets
 from squid.core.persistence.base import Base
 from squid.core.unit_of_work import UnitOfWorkFactory
+from tests.support.database import TEST_WORKER
 from tests.support.unit_of_work import transact
 
 JAVA_UUID = UUID("11111111-1111-1111-1111-111111111111")
@@ -59,7 +60,7 @@ async def repository(
         await connection.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
         await connection.run_sync(Base.metadata.create_all, tables=_TABLES)
     try:
-        yield partial(SqlAlchemyUnitOfWork, async_session_factory, verification_code_pepper="pepper")
+        yield partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER, verification_code_pepper="pepper")
     finally:
         async with async_engine.begin() as connection:
             await connection.run_sync(Base.metadata.drop_all, tables=list(reversed(_TABLES)))

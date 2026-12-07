@@ -12,20 +12,21 @@ from pydantic import AnyHttpUrl
 from pydantic import ValidationError as PydanticValidationError
 from whenever import Instant
 
-from squid.api.security import Caller, current_browser_account_id, current_caller
+from squid.api.security import Caller, current_browser_account_id
 from squid.api.v1.cli_auth import (
     current_cli_identity,
     get_cli_authorization_service,
     router,
 )
 from squid.api.v1.schemas.cli_auth import CliEnrollmentCreateRequest
-from squid.core.actors import ActingContext
 from squid.core.cli_auth.application import CliAuthorizationService
 from squid.core.cli_auth.domain import CliIdentity, IssuedCliEnrollment, IssuedCliSession, IssuedCliSessionChallenge
 from squid.core.cli_auth.errors import CliAuthorizationPendingError
 from squid.core.cli_auth.models import CliDevice, CliDeviceEnrollment, CliSession, CliSessionChallenge
 from squid.core.idempotency import IdempotencyService, PendingRequest
+from tests.support.acting import ActorBound
 from tests.support.litestar import DependencyOverrides, asgi_transport, route_app
+from tests.support.runtime import ServingRuntime
 from tests.unit.api.fakes import TEST_CONFIG
 
 pytestmark = pytest.mark.asyncio
@@ -51,7 +52,7 @@ def enrollment(*, approved: bool = False) -> CliDeviceEnrollment:
     return CliDeviceEnrollment(
         id=ENROLLMENT_ID,
         device_code_hash=b"d" * 32,
-        user_code_hash=b"u" * 32,
+        user_code_hash=b"t" * 32,
         public_key=PUBLIC_KEY,
         client_instance_id=CLIENT_INSTANCE_ID,
         label="Test workstation",
@@ -89,7 +90,7 @@ def issued_session() -> IssuedCliSession:
     )
 
 
-class FakeCliAuthorization(CliAuthorizationService):
+class FakeCliAuthorization(ActorBound, CliAuthorizationService):
     """Record HTTP-to-application translations and return stable domain values."""
 
     def __init__(self) -> None:
@@ -113,13 +114,14 @@ class FakeCliAuthorization(CliAuthorizationService):
         return IssuedCliEnrollment(enrollment(), DEVICE_CODE, USER_CODE, 3)
 
     @override
-    async def preview_enrollment(self, user_code: str, *, context: ActingContext) -> CliDeviceEnrollment:
+    async def preview_enrollment(self, user_code: str) -> CliDeviceEnrollment:
         assert user_code == USER_CODE
         return enrollment()
 
     @override
-    async def approve_enrollment(self, *, context: ActingContext, user_code: str) -> CliDeviceEnrollment:
-        account_id = context.effective.require_account_id()
+    async def approve_enrollment(self, *, user_code: str) -> CliDeviceEnrollment:
+        actor = self.acting_actor()
+        account_id = actor.require_account_id()
         assert user_code == USER_CODE
         self.approved_as = account_id
         return enrollment(approved=True)
@@ -159,19 +161,21 @@ class FakeCliAuthorization(CliAuthorizationService):
         return issued_session()
 
     @override
-    async def list_devices(self, *, context: ActingContext) -> tuple[CliDevice, ...]:
-        account_id = context.effective.require_account_id()
+    async def list_devices(self) -> tuple[CliDevice, ...]:
+        actor = self.acting_actor()
+        account_id = actor.require_account_id()
         assert account_id == ACCOUNT_ID
         return (device(),)
 
     @override
-    async def revoke_device(self, *, context: ActingContext, device_id: UUID) -> bool:
-        account_id = context.effective.require_account_id()
+    async def revoke_device(self, *, device_id: UUID) -> bool:
+        actor = self.acting_actor()
+        account_id = actor.require_account_id()
         self.revoked_device = (device_id, account_id)
         return True
 
     @override
-    async def revoke_current_session(self, identity: CliIdentity, *, context: ActingContext) -> bool:
+    async def revoke_current_session(self, identity: CliIdentity) -> bool:
         self.revoked_identity = identity
         return True
 
@@ -190,12 +194,8 @@ class RecordingIdempotency:
 def app_with_fake(cli: FakeCliAuthorization, *, idempotency: RecordingIdempotency | None = None) -> Litestar:
 
     @dataclass(frozen=True, slots=True)
-    class Services:
+    class Application:
         idempotency: IdempotencyService | RecordingIdempotency | None
-
-    @dataclass(frozen=True, slots=True)
-    class Runtime:
-        services: Services
 
     overrides: DependencyOverrides = {}
 
@@ -208,15 +208,13 @@ def app_with_fake(cli: FakeCliAuthorization, *, idempotency: RecordingIdempotenc
     async def identity_dependency() -> CliIdentity:
         return CliIdentity(account_id=ACCOUNT_ID, device_id=DEVICE_ID, session_id=SESSION_ID)
 
-    async def caller_dependency() -> Caller:
-        return Caller(kind="account", subject=f"account:{ACCOUNT_ID}", account_id=ACCOUNT_ID)
+    caller = Caller(kind="account", subject=f"account:{ACCOUNT_ID}", account_id=ACCOUNT_ID)
 
     overrides[get_cli_authorization_service] = service_dependency
     overrides[current_browser_account_id] = account_dependency
     overrides[current_cli_identity] = identity_dependency
-    overrides[current_caller] = caller_dependency
-    app = route_app([router], overrides=overrides, handle_errors=True)
-    app.state.runtime = Runtime(Services(idempotency))
+    app = route_app([router], overrides=overrides, handle_errors=True, caller=caller)
+    app.state.runtime = ServingRuntime(Application(idempotency))
     app.state.config = TEST_CONFIG.model_copy(
         update={"cli_auth": TEST_CONFIG.cli_auth.model_copy(update={"verification_uri": VERIFICATION_URI})}
     )

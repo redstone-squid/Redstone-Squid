@@ -11,6 +11,7 @@ from squid.core.errors import ConflictError
 from squid.core.submissions.application.intake import SuppliedAttachment
 from squid.core.submissions.domain.intake import IntakeStatus
 from tests.integration.submissions.test_schematics import create_draft, reload
+from tests.support.database import TEST_WORKER
 from tests.support.submission_targets import seed_account_and_version
 from tests.support.unit_of_work import transact
 
@@ -21,7 +22,7 @@ async def test_interrupted_download_blocks_submission_until_explicit_resolution(
     sessions = migrated_session_factory
     owner = await seed_account_and_version(sessions)
     draft = await create_draft(sessions, owner)
-    intake = partial(SqlAlchemyUnitOfWork, sessions)
+    intake = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
     source = SuppliedAttachment(uuid4(), "design.schem", "schematic", IntakeStatus.PENDING)
     await transact(intake, lambda uow: uow.attachment_intake.reserve(draft, source), commit=True)
     assert await transact(intake, lambda uow: uow.attachment_intake.issues_for_draft(draft.snapshot.id))
@@ -60,7 +61,7 @@ async def test_registration_resolves_intake_and_late_failure_does_not_downgrade_
     sessions = migrated_session_factory
     owner = await seed_account_and_version(sessions)
     draft = await create_draft(sessions, owner)
-    intake = partial(SqlAlchemyUnitOfWork, sessions)
+    intake = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
     source = SuppliedAttachment(uuid4(), "image.png", "image", IntakeStatus.PENDING)
     await transact(intake, lambda uow: uow.attachment_intake.reserve(draft, source), commit=True)
     current = await reload(sessions, draft)
@@ -101,9 +102,11 @@ async def test_source_manifest_blocks_even_if_process_dies_before_reserving_down
     source = SubmissionSourceFile(uuid4(), "image.png", "image/png", "https://cdn.discordapp.com/source.png", 4)
     draft = replace(initial, snapshot=replace(initial.snapshot, id=uuid4()), source_files=(source,))
     await transact(
-        partial(SqlAlchemyUnitOfWork, sessions), lambda uow: uow.submission_drafts.create(draft), commit=True
+        partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER),
+        lambda uow: uow.submission_drafts.create(draft),
+        commit=True,
     )
-    intake = partial(SqlAlchemyUnitOfWork, sessions)
+    intake = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
     assert await transact(intake, lambda uow: uow.attachment_intake.issues_for_draft(draft.snapshot.id))
     pending = (await transact(intake, lambda uow: uow.attachment_intake.list(draft.snapshot.id)))[0]
     assert pending.status is IntakeStatus.PENDING

@@ -2,7 +2,7 @@
 
 import asyncio
 import uuid
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -12,7 +12,7 @@ from squid.core.actors import ActingContext
 from squid.core.errors import InvalidStateError
 from squid.core.i18n import tr
 from squid.core.unit_of_work import UnitOfWork, UnitOfWorkFactory
-from squid.core.worker_context import worker_execution, worker_scope
+from squid.core.worker_context import worker_execution
 
 EMBEDDING_CALL_TIMEOUT_SECONDS = 300.0
 """Maximum time for one embedding call, including the adapter's retries.
@@ -62,6 +62,7 @@ class SearchEmbeddingService:
         *,
         uow_factory: UnitOfWorkFactory[SearchEmbeddingUnitOfWork],
         max_attempts: int = 5,
+        attempts: Callable[[ActingContext], SearchEmbeddingService] | None = None,
     ) -> None:
         if max_attempts < 1:
             msg = tr(t"search-embeddings-embedding-max = Embedding max_attempts must be positive.")
@@ -69,8 +70,9 @@ class SearchEmbeddingService:
         self._model = model
         self._uow_factory = uow_factory
         self._max_attempts = max_attempts
+        self._attempts = attempts or (lambda _attempt: self)
 
-    async def process_batch(self, *, context: ActingContext, limit: int = 8) -> tuple[int, int]:
+    async def process_batch(self, *, limit: int = 8) -> tuple[int, int]:
         """Claim and embed up to limit documents, returning (succeeded, failed).
 
         The claim is committed before calling the model. Each completion or failure
@@ -79,38 +81,39 @@ class SearchEmbeddingService:
         exceptions, even if another worker has since claimed the job.
 
         Failed jobs are retried until max_attempts, then retained for inspection.
-        Cancellation propagates without recording a failure.
+        Cancellation propagates without recording a failure. Each job is its own
+        invocation, recorded by the service `attempts` opens.
         """
-        with worker_scope(context):
-            if not 1 <= limit <= 32:
-                msg = tr(t"search-embeddings-embedding-claim = Embedding claim limit must be between 1 and 32.")
-                raise InvalidStateError(msg)
-            succeeded = failed = 0
-            async with self._uow_factory() as uow:
-                jobs = await uow.search_embeddings.claim(limit=limit)
-                await uow.commit()
-            for job in jobs:
-                with worker_execution("search-embeddings", job.claim_token):
-                    try:
-                        # Bound even adapters without their own timeout. A hung call would
-                        # stall the worker's heartbeat; the handler below records the timeout
-                        # as a failed attempt so the job can be retried.
-                        with anyio.fail_after(EMBEDDING_CALL_TIMEOUT_SECONDS):
-                            embedding = await self._model.embed(job.text)
-                        embedding = _require_embedding(embedding)
-                        async with self._uow_factory() as uow:
-                            applied = await uow.search_embeddings.complete(job, embedding, self._model.model_name)
-                            await uow.commit()
-                        if applied:
-                            succeeded += 1
-                    except asyncio.CancelledError:
-                        raise
-                    except Exception as error:
-                        async with self._uow_factory() as uow:
-                            await uow.search_embeddings.fail(job, str(error), max_attempts=self._max_attempts)
-                            await uow.commit()
-                        failed += 1
-            return succeeded, failed
+        if not 1 <= limit <= 32:
+            msg = tr(t"search-embeddings-embedding-claim = Embedding claim limit must be between 1 and 32.")
+            raise InvalidStateError(msg)
+        succeeded = failed = 0
+        async with self._uow_factory() as uow:
+            jobs = await uow.search_embeddings.claim(limit=limit)
+            await uow.commit()
+        for job in jobs:
+            with worker_execution("search-embeddings", job.claim_token) as attempt:
+                service = self._attempts(attempt)
+                try:
+                    # Bound even adapters without their own timeout. A hung call would
+                    # stall the worker's heartbeat; the handler below records the timeout
+                    # as a failed attempt so the job can be retried.
+                    with anyio.fail_after(EMBEDDING_CALL_TIMEOUT_SECONDS):
+                        embedding = await self._model.embed(job.text)
+                    embedding = _require_embedding(embedding)
+                    async with service._uow_factory() as uow:
+                        applied = await uow.search_embeddings.complete(job, embedding, self._model.model_name)
+                        await uow.commit()
+                    if applied:
+                        succeeded += 1
+                except asyncio.CancelledError:
+                    raise
+                except Exception as error:
+                    async with service._uow_factory() as uow:
+                        await uow.search_embeddings.fail(job, str(error), max_attempts=self._max_attempts)
+                        await uow.commit()
+                    failed += 1
+        return succeeded, failed
 
 
 def _require_embedding(embedding: list[float] | None) -> list[float]:

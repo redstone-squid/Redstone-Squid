@@ -8,7 +8,6 @@ from functools import partial
 from typing import TYPE_CHECKING, Literal, Protocol
 from uuid import UUID
 
-from squid.core.actors import ActingContext, application_operation
 from squid.core.builds.application.queries import BuildQueryRepository
 from squid.core.builds.domain.models import PublicBuildStatus
 from squid.core.catalogue.domain.titles import CatalogueName
@@ -274,31 +273,26 @@ class RecordPreviews:
         views: ViewerQueries,
         *,
         uow_factory: UnitOfWorkFactory[PreviewUnitOfWork],
+        candidates: CandidateCache,
     ) -> None:
         self._uow_factory = uow_factory
         self.versions = versions
         self.engine = engine
         self.drafts = drafts
         self.views = views
-        self._candidates = CandidateCache()
+        self._candidates = candidates
 
-    @application_operation
-    async def draft(self, identifier: UUID, *, context: ActingContext) -> RecordPreview:
-        draft = await self.drafts.get_accessible(identifier, context=context)
-        return await self._evaluate(draft, context)
+    async def draft(self, identifier: UUID) -> RecordPreview:
+        draft = await self.drafts.get_accessible(identifier)
+        return await self._evaluate(draft)
 
-    @application_operation
-    async def submission(
-        self, identifier: UUID, review_session_id: int | None, *, context: ActingContext
-    ) -> RecordPreview:
-        submission = await self.views.submission(identifier, context=context, review_session_id=review_session_id)
-        return await self._evaluate(submission, context)
+    async def submission(self, identifier: UUID, review_session_id: int | None) -> RecordPreview:
+        submission = await self.views.submission(identifier, review_session_id=review_session_id)
+        return await self._evaluate(submission)
 
-    async def _evaluate(self, subject: StoredDraft | SubmissionDetail, context: ActingContext) -> RecordPreview:
+    async def _evaluate(self, subject: StoredDraft | SubmissionDetail) -> RecordPreview:
         async with self._uow_factory() as uow:
-            inputs = await uow.record_previews.capture(
-                subject, partial(self.versions.resolve_spec, context=context), self._candidates
-            )
+            inputs = await uow.record_previews.capture(subject, partial(self.versions.resolve_spec), self._candidates)
         if isinstance(inputs, RecordPreview):
             return inputs
         rows = await self.engine.preview(inputs.snapshot, inputs.candidate, inputs.releases)

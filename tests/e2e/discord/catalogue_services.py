@@ -1,6 +1,5 @@
 from typing import override
 
-from squid.core.actors import ActingContext
 from squid.core.builds.application import BuildQueryService
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import Build, Door
@@ -17,11 +16,11 @@ class CatalogueSearch(SearchService):
         self.requests: list[SearchRequest] = []
 
     @override
-    async def fields(self, *, context: ActingContext) -> FieldRegistry:
+    async def fields(self) -> FieldRegistry:
         return DEFAULT_FIELD_REGISTRY
 
     @override
-    async def search(self, request: SearchRequest, *, context: ActingContext) -> SearchPage:
+    async def search(self, request: SearchRequest) -> SearchPage:
         self.requests.append(request)
         if request.scope is SearchScope.RECORDS:
             hit = RecordSearchHit(
@@ -44,6 +43,6 @@ class CatalogueQueries(BuildQueryService):
         self.pending_build = Door(id=73, submission_status=BuildStatus.PENDING)
 
     @override
-    async def get(self, build_id: int, *, context: ActingContext) -> Build | None:
+    async def get(self, build_id: int) -> Build | None:
         assert build_id == self.pending_build.id
         return self.pending_build

@@ -14,7 +14,6 @@ from typing import TYPE_CHECKING
 import discord
 
 from squid.bot.actors import has_manage_server
-from squid.core.actors import ActingContext
 from squid.core.voting.domain import GuildMember
 
 if TYPE_CHECKING:
@@ -30,14 +29,14 @@ class VoterMemberSync:
     """Write the owner guild's member changes into stored voter memberships."""
 
     def __init__(self, bot: squid.bot.app.RedstoneSquid) -> None:
-        self._votes = bot.services.votes
+        self._bot = bot
         self._owner_guild_id = bot.owner_server_id
 
     async def record(self, members: Iterable[discord.Member]) -> None:
         """Store the owner guild's members among `members`; others are ignored."""
         rows = [guild_member(member) for member in members if self._stores(member.guild) and not member.bot]
         if rows and self._owner_guild_id is not None:
-            await self._votes.record_members(self._owner_guild_id, rows, context=ActingContext.current())
+            await self._bot.current_application().votes.record_members(self._owner_guild_id, rows)
 
     async def reconcile(self, guild: discord.Guild) -> None:
         """Replace the owner guild's stored members with its member cache.
@@ -48,11 +47,11 @@ class VoterMemberSync:
         if not self._stores(guild) or not guild.chunked:
             return
         members = [guild_member(member) for member in guild.members if not member.bot]
-        await self._votes.record_members(guild.id, members, complete=True, context=ActingContext.current())
+        await self._bot.current_application().votes.record_members(guild.id, members, complete=True)
 
     async def forget(self, guild_id: int, user_id: int) -> None:
         if guild_id == self._owner_guild_id:
-            await self._votes.forget_member(guild_id, user_id, context=ActingContext.current())
+            await self._bot.current_application().votes.forget_member(guild_id, user_id)
 
     def _stores(self, guild: discord.Guild) -> bool:
         return guild.id == self._owner_guild_id

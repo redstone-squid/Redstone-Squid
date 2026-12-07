@@ -14,10 +14,11 @@ import aiohttp
 import discord
 from discord.errors import DiscordException, Forbidden, NotFound
 
-from squid.core.accounts.application import AccountService
+from squid.core.accounts.application.ports import AccountUnitOfWork
 from squid.core.accounts.domain import IdentityProvider
 from squid.core.actors import UserActor
 from squid.core.permissions.errors import DiscordMemberServiceUnavailableError
+from squid.core.unit_of_work import UnitOfWorkFactory
 from squid.core.voting.domain import GuildMember
 from squid.discord_rest import DiscordRestClosedError
 
@@ -29,13 +30,14 @@ class DiscordIdLookup(Protocol):
 
 
 class AccountDiscordIds:
-    """Find an account's Discord user ID through the account application service."""
+    """Find an account's Discord user ID."""
 
-    def __init__(self, accounts: AccountService) -> None:
-        self._accounts = accounts
+    def __init__(self, uow_factory: UnitOfWorkFactory[AccountUnitOfWork]) -> None:
+        self._uow_factory = uow_factory
 
     async def discord_id_for(self, account_id: int) -> int | None:
-        account = await self._accounts.get_account_by_id(account_id)
+        async with self._uow_factory() as uow:
+            account = await uow.accounts.get_by_id(account_id)
         if account is None:
             return None
         identity = next(iter(account.identities_for(IdentityProvider.DISCORD)), None)

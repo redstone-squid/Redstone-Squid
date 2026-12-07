@@ -9,7 +9,7 @@ from squid.api.pagination import PageAnchor
 from squid.api.security import ANONYMOUS, UNBOUNDED, Caller
 from squid.api.v1.builds import list_builds
 from squid.api.v1.schemas.builds import BuildStatusFilter
-from squid.core.actors import ActingContext, Actor
+from squid.core.actors import Actor
 from squid.core.builds.application import BuildListSort, BuildQueryService
 from squid.core.builds.application.queries import PublicBuildSummary
 from squid.core.builds.domain import ANY_DOOR_OPENING, EMPTY_BUILD_FILTERS, BuildListFilters, BuildStatus
@@ -52,7 +52,6 @@ class BuildQueryRecorder(BuildQueryService):
     async def list_summaries(
         self,
         *,
-        context: ActingContext,
         statuses: frozenset[BuildStatus],
         filters: BuildListFilters = EMPTY_BUILD_FILTERS,
         submitter_account_id: int | None = None,

@@ -11,7 +11,6 @@ import pytest
 from whenever import Instant
 
 from squid.bot.app import MessageLookup, RedstoneSquid
-from squid.core.actors import ActingContext
 from squid.core.messages.application import MessageService
 from squid_ui.ext.discord.testing import AsyncCallRecorder
 from tests.support.discord import make_layout_bot
@@ -55,14 +54,12 @@ class Messages(MessageService):
     deleted: list[int] = field(default_factory=list)
 
     @override
-    async def refresh_content(
-        self, message_id: int, content: str | None, edited_at: Instant | None, *, context: ActingContext
-    ) -> bool:
+    async def refresh_content(self, message_id: int, content: str | None, edited_at: Instant | None) -> bool:
         self.refreshed.append((message_id, content, edited_at))
         return True
 
     @override
-    async def mark_deleted(self, message_id: int, *, context: ActingContext) -> bool:
+    async def mark_deleted(self, message_id: int) -> bool:
         self.deleted.append(message_id)
         return True
 
@@ -81,7 +78,7 @@ async def test_fetching_a_stored_message_refreshes_or_tombstones_its_copy(outcom
     async def lookup_message(channel_id: int, message_id: int) -> MessageLookup:
         return lookup
 
-    bot = make_layout_bot(lookup_message=lookup_message, services=bot_application(messages=messages))
+    bot = make_layout_bot(lookup_message=lookup_message, application=bot_application(messages=messages))
 
     result = await RedstoneSquid.fetch_stored_message(cast(Any, bot), 1, 2)
 

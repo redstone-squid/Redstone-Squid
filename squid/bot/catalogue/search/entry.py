@@ -1,13 +1,13 @@
 """Open the catalogue or mixed search results for a user-selected search target."""
 
 from enum import StrEnum
+from functools import partial
 
 from squid.bot.catalogue.browse import BuildBrowseScreen
 from squid.bot.catalogue.record_browser import CATALOGUE_PAGE_SIZE
 from squid.bot.catalogue.search.results import SearchScreen
 from squid.bot.routes import AppRequest
 from squid.bot.submission.build_card import BuildCard
-from squid.core.actors import ActingContext
 from squid.core.catalogue.domain.baseline import display_baseline
 from squid.core.search.application.parser import SearchQueryParser
 from squid.core.search.domain import SearchMode, SearchRequest, SearchScope, SearchSort
@@ -53,9 +53,7 @@ async def open_search(
 ) -> BuildBrowseScreen | SearchScreen:
     """Open the requested search target, inferring records from criterion when scope is omitted."""
     if scope is None:
-        parsed = SearchQueryParser(await request.client.services.search.fields(context=ActingContext.current())).parse(
-            query
-        )
+        parsed = SearchQueryParser(await request.client.current_application().search.fields()).parse(query)
         leaves = query_leaves(parsed.expression) if parsed.expression is not None else ()
         fields = (leaf.operand if isinstance(leaf, NotExpression) else leaf for _, leaf in leaves)
         scope = (
@@ -84,22 +82,18 @@ async def open_search(
         group_by_build=True,
     )
     client = request.client
-    search = client.services.search
     if search_scope is not SearchScope.METADATA:
         shared = request.guild is not None and request.audience != "personal"
-        context = ActingContext.current() if shared else ActingContext.for_actor(await client.actors.resolve(request))
-        prefs = await client.services.settings.baseline_preferences(context=context, shared=shared)
+        application = (
+            client.current_application() if shared else client.application_for(await client.actors.resolve(request))
+        )
+        prefs = await application.settings.baseline_preferences(shared=shared)
         display_baseline.set(prefs.effective)
-    page = await search.search(search_request, context=ActingContext.current())
+    page = await client.current_application().search.search(search_request)
     return SearchScreen(
-        search,
+        client,
         search_request,
         page,
-        load_build=client.services.build_queries.get,
-        render_build=lambda build: BuildCard(
-            build,
-            client.media_previews,
-            schematic_summaries=client.services.schematic_summaries,
-            published_media=client.services.published_build_media,
-        ),
+        load_build=lambda build_id: client.current_application().build_queries.get(build_id),
+        render_build=partial(BuildCard.for_invocation, client),
     )

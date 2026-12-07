@@ -3,7 +3,6 @@
 import json
 from typing import Protocol
 
-from squid.core.actors import ActingContext, application_operation
 from squid.core.builds.domain import UnresolvedTags
 from squid.core.builds.models import Build, Door, Extender
 from squid.core.errors import InvalidStateError
@@ -37,8 +36,7 @@ class BuildEmbeddingService:
         self._model = model
         self._uow_factory = uow_factory
 
-    @application_operation
-    async def handle(self, event: DomainEvent, *, context: ActingContext) -> None:
+    async def handle(self, event: DomainEvent) -> None:
         """Generate a missing vector and install it only on the revision read."""
         versions = (1, 2) if event.event_type == "build.submitted" else (1,)
         if event.schema_version not in versions:
@@ -65,8 +63,7 @@ class BuildEmbeddingService:
                 message = "Build changed while generating its embedding."
                 raise InvalidStateError(message)
 
-    @application_operation
-    async def find_build_id(self, query: str, *, context: ActingContext) -> int | None:
+    async def find_build_id(self, query: str) -> int | None:
         """Find the build nearest to a natural-language query."""
         embedding = await self._model.embed(query)
         if embedding is None:

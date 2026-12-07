@@ -12,7 +12,7 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 from whenever import Instant
 
-from squid.core.actors import ActingContext, Actor, UserActor
+from squid.core.actors import Actor, UserActor
 from squid.core.errors import ConflictError, ValidationError
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector, offset_page
 from squid.core.permissions.application import PermissionService
@@ -36,6 +36,7 @@ from squid.core.permissions.models import (
     PermissionRole,
     PermissionRoleAssignment,
 )
+from tests.support.database import TEST_WORKER
 from tests.support.unit_of_work import CommittedState, FakeUnitOfWork
 
 from ..domain.strategies import patterns as domain_patterns
@@ -261,9 +262,9 @@ def stored(
     return CommittedState(FakeStore(roles=roles, rules=rules), clone=_copy_store)
 
 
-def admin(store: CommittedState[FakeStore]) -> PermissionAdministrationService:
+def admin(store: CommittedState[FakeStore]) -> partial[PermissionAdministrationService]:
     factory = partial(FakePermissionUnitOfWork, store)
-    return PermissionAdministrationService(PermissionService(uow_factory=factory), uow_factory=factory)
+    return partial(PermissionAdministrationService, PermissionService(uow_factory=factory), uow_factory=factory)
 
 
 def granted(*patterns: str, account_id: int = 7) -> tuple[PermissionGrant, ...]:
@@ -277,13 +278,10 @@ class TestAuthorityBoundary:
     async def test_a_held_pattern_can_be_granted(self) -> None:
         store = stored(rules=granted("perm.grant.global", "build.**"))
         service = admin(store)
-        actor = await service.resolve_actor(context=ActingContext.direct(UserActor(account_id=7, guild_id=GUILD)))
+        actor = await service(actor=UserActor(account_id=7, guild_id=GUILD)).resolve_actor()
 
-        await service.grant(
-            context=ActingContext.direct(actor),
-            pattern="build.submission.approve",
-            scope_guild_id=None,
-            subject=AccountGrantSubject(8),
+        await service(actor=actor).grant(
+            pattern="build.submission.approve", scope_guild_id=None, subject=AccountGrantSubject(8)
         )
 
         assert any(rule.subject_account_id == 8 for rule in store.value.rules)
@@ -291,24 +289,19 @@ class TestAuthorityBoundary:
     async def test_a_pattern_beyond_the_actor_is_refused(self) -> None:
         store = stored(rules=granted("perm.grant.global", "build.**"))
         service = admin(store)
-        actor = await service.resolve_actor(context=ActingContext.direct(UserActor(account_id=7, guild_id=GUILD)))
+        actor = await service(actor=UserActor(account_id=7, guild_id=GUILD)).resolve_actor()
 
         with pytest.raises(PermissionAuthorityError, match="outside your authority"):
-            await service.grant(
-                context=ActingContext.direct(actor),
-                pattern="bot.tree.sync",
-                scope_guild_id=None,
-                subject=AccountGrantSubject(8),
+            await service(actor=actor).grant(
+                pattern="bot.tree.sync", scope_guild_id=None, subject=AccountGrantSubject(8)
             )
 
     async def test_the_owner_bypasses_every_gate(self) -> None:
         store = stored()
         service = admin(store)
-        actor = await service.resolve_actor(context=ActingContext.direct(UserActor(account_id=1, is_bot_owner=True)))
+        actor = await service(actor=UserActor(account_id=1, is_bot_owner=True)).resolve_actor()
 
-        await service.grant(
-            context=ActingContext.direct(actor), pattern="**", scope_guild_id=None, subject=AccountGrantSubject(8)
-        )
+        await service(actor=actor).grant(pattern="**", scope_guild_id=None, subject=AccountGrantSubject(8))
 
         assert store.value.rules
 
@@ -318,39 +311,28 @@ class TestGuildDelegation:
         """Check the administration service refuses a global capability in a guild-scoped grant."""
         store = stored(rules=granted("perm.grant.guild", "settings.**", "build.**"))
         service = admin(store)
-        actor = await service.resolve_actor(context=ActingContext.direct(UserActor(account_id=7, guild_id=GUILD)))
+        actor = await service(actor=UserActor(account_id=7, guild_id=GUILD)).resolve_actor()
 
         with pytest.raises(PermissionAuthorityError, match="not this server's to grant"):
-            await service.grant(
-                context=ActingContext.direct(actor),
-                pattern="build.**",
-                scope_guild_id=GUILD,
-                subject=AccountGrantSubject(8),
-            )
+            await service(actor=actor).grant(pattern="build.**", scope_guild_id=GUILD, subject=AccountGrantSubject(8))
 
     async def test_a_guild_granter_cannot_write_a_global_rule(self) -> None:
         store = stored(rules=granted("perm.grant.guild", "settings.**"))
         service = admin(store)
-        actor = await service.resolve_actor(context=ActingContext.direct(UserActor(account_id=7, guild_id=GUILD)))
+        actor = await service(actor=UserActor(account_id=7, guild_id=GUILD)).resolve_actor()
 
         with pytest.raises(PermissionAuthorityError, match="scoped to this server"):
-            await service.grant(
-                context=ActingContext.direct(actor),
-                pattern="settings.server.edit",
-                scope_guild_id=None,
-                subject=AccountGrantSubject(8),
+            await service(actor=actor).grant(
+                pattern="settings.server.edit", scope_guild_id=None, subject=AccountGrantSubject(8)
             )
 
     async def test_a_guild_scoped_guild_node_is_allowed(self) -> None:
         store = stored(rules=granted("perm.grant.guild", "settings.**"))
         service = admin(store)
-        actor = await service.resolve_actor(context=ActingContext.direct(UserActor(account_id=7, guild_id=GUILD)))
+        actor = await service(actor=UserActor(account_id=7, guild_id=GUILD)).resolve_actor()
 
-        await service.grant(
-            context=ActingContext.direct(actor),
-            pattern="settings.server.edit",
-            scope_guild_id=GUILD,
-            subject=AccountGrantSubject(8),
+        await service(actor=actor).grant(
+            pattern="settings.server.edit", scope_guild_id=GUILD, subject=AccountGrantSubject(8)
         )
 
         assert store.value.rules[-1].scope_guild_id == GUILD
@@ -360,11 +342,10 @@ class TestForbid:
     async def test_forbid_is_owner_only(self) -> None:
         store = stored(rules=granted("**"))
         service = admin(store)
-        actor = await service.resolve_actor(context=ActingContext.direct(UserActor(account_id=7)))
+        actor = await service(actor=UserActor(account_id=7)).resolve_actor()
 
         with pytest.raises(PermissionAuthorityError, match="owner"):
-            await service.grant(
-                context=ActingContext.direct(actor),
+            await service(actor=actor).grant(
                 pattern="build.**",
                 effect=Effect.FORBID,
                 scope_guild_id=None,
@@ -375,15 +356,11 @@ class TestForbid:
     async def test_forbid_requires_a_reason(self) -> None:
         store = stored()
         service = admin(store)
-        actor = await service.resolve_actor(context=ActingContext.direct(UserActor(account_id=1, is_bot_owner=True)))
+        actor = await service(actor=UserActor(account_id=1, is_bot_owner=True)).resolve_actor()
 
         with pytest.raises(ValidationError):
-            await service.grant(
-                context=ActingContext.direct(actor),
-                pattern="build.**",
-                effect=Effect.FORBID,
-                scope_guild_id=None,
-                subject=AccountGrantSubject(8),
+            await service(actor=actor).grant(
+                pattern="build.**", effect=Effect.FORBID, scope_guild_id=None, subject=AccountGrantSubject(8)
             )
 
 
@@ -397,35 +374,29 @@ class TestRankGate:
             rules=granted("**", "role.definition.manage_guild"),
         )
         service = admin(store)
-        actor = await service.resolve_actor(context=ActingContext.direct(UserActor(account_id=7, guild_id=GUILD)))
+        actor = await service(actor=UserActor(account_id=7, guild_id=GUILD)).resolve_actor()
         store.value.assignments.append(
             PermissionRoleAssignment(
                 id=1, role_id=50, role_slug="moderator", subject_account_id=7, scope_guild_id=GUILD
             )
         )
-        actor = await service.resolve_actor(context=ActingContext.direct(UserActor(account_id=7, guild_id=GUILD)))
+        actor = await service(actor=UserActor(account_id=7, guild_id=GUILD)).resolve_actor()
 
         with pytest.raises(PermissionRankError, match="at or above"):
-            await service.set_rank(
-                await service.role(
-                    "moderator", context=ActingContext.direct(UserActor(discord_user_id=1, is_bot_owner=True))
-                ),
+            await service(actor=actor).set_rank(
+                await service(actor=UserActor(discord_user_id=1, is_bot_owner=True)).role("moderator"),
                 10,
-                context=ActingContext.direct(actor),
             )
 
     async def test_a_builtin_refuses_structural_edits(self) -> None:
         store = stored(rules=granted("**"))
         service = admin(store)
-        actor = await service.resolve_actor(context=ActingContext.direct(UserActor(account_id=7, guild_id=GUILD)))
+        actor = await service(actor=UserActor(account_id=7, guild_id=GUILD)).resolve_actor()
 
         with pytest.raises(ProtectedRoleError):
-            await service.add_pattern(
-                await service.role(
-                    "global-admin", context=ActingContext.direct(UserActor(discord_user_id=1, is_bot_owner=True))
-                ),
+            await service(actor=actor).add_pattern(
+                await service(actor=UserActor(discord_user_id=1, is_bot_owner=True)).role("global-admin"),
                 "bot.**",
-                context=ActingContext.direct(actor),
             )
 
 
@@ -433,16 +404,12 @@ class TestRoles:
     async def test_a_role_resolves_to_its_leaves(self) -> None:
         store = stored()
         service = admin(store)
-        roles = await service.roles(context=ActingContext.direct(UserActor(discord_user_id=1, is_bot_owner=True)))
-        trusted = await service.role(
-            "trusted", context=ActingContext.direct(UserActor(discord_user_id=1, is_bot_owner=True))
-        )
+        roles = await service(actor=UserActor(discord_user_id=1, is_bot_owner=True)).roles()
+        trusted = await service(actor=UserActor(discord_user_id=1, is_bot_owner=True)).role("trusted")
 
-        assert "vote.log_delete.cast" in service.resolved_leaves(trusted, roles)
-        assert "bot.tree.sync" not in service.resolved_leaves(
-            await service.role(
-                "global-admin", context=ActingContext.direct(UserActor(discord_user_id=1, is_bot_owner=True))
-            ),
+        assert "vote.log_delete.cast" in service(actor=TEST_WORKER.effective).resolved_leaves(trusted, roles)
+        assert "bot.tree.sync" not in service(actor=TEST_WORKER.effective).resolved_leaves(
+            await service(actor=UserActor(discord_user_id=1, is_bot_owner=True)).role("global-admin"),
             roles,
         )
 
@@ -457,13 +424,12 @@ class TestRoles:
             rules=granted("**", "role.definition.manage"),
         )
         service = admin(store)
-        actor = await service.resolve_actor(context=ActingContext.direct(UserActor(account_id=1, is_bot_owner=True)))
+        actor = await service(actor=UserActor(account_id=1, is_bot_owner=True)).resolve_actor()
 
         with pytest.raises(ConflictError, match="cycle"):
-            await service.add_include(
-                await service.role("b", context=ActingContext.direct(UserActor(discord_user_id=1, is_bot_owner=True))),
-                await service.role("a", context=ActingContext.direct(UserActor(discord_user_id=1, is_bot_owner=True))),
-                context=ActingContext.direct(actor),
+            await service(actor=actor).add_include(
+                await service(actor=UserActor(discord_user_id=1, is_bot_owner=True)).role("b"),
+                await service(actor=UserActor(discord_user_id=1, is_bot_owner=True)).role("a"),
             )
 
     @pytest.mark.parametrize(("role_guild", "included_guild"), [(None, GUILD), (GUILD, GUILD + 1)])
@@ -479,17 +445,12 @@ class TestRoles:
             rules=granted("**", "role.definition.manage"),
         )
         service = admin(store)
-        actor = await service.resolve_actor(context=ActingContext.direct(UserActor(account_id=1, is_bot_owner=True)))
+        actor = await service(actor=UserActor(account_id=1, is_bot_owner=True)).resolve_actor()
 
         with pytest.raises(ValidationError, match="own guild"):
-            await service.add_include(
-                await service.role(
-                    "outer", context=ActingContext.direct(UserActor(discord_user_id=1, is_bot_owner=True))
-                ),
-                await service.role(
-                    "inner", context=ActingContext.direct(UserActor(discord_user_id=1, is_bot_owner=True))
-                ),
-                context=ActingContext.direct(actor),
+            await service(actor=actor).add_include(
+                await service(actor=UserActor(discord_user_id=1, is_bot_owner=True)).role("outer"),
+                await service(actor=UserActor(discord_user_id=1, is_bot_owner=True)).role("inner"),
             )
 
     async def test_an_exclusion_needs_no_authority_over_what_it_removes(self) -> None:
@@ -505,22 +466,16 @@ class TestRoles:
             PermissionRoleAssignment(id=1, role_id=51, role_slug="lead", subject_account_id=7)
         )
         service = admin(store)
-        actor = await service.resolve_actor(context=ActingContext.direct(UserActor(account_id=7, guild_id=GUILD)))
+        actor = await service(actor=UserActor(account_id=7, guild_id=GUILD)).resolve_actor()
 
-        await service.add_pattern(
-            await service.role("helper", context=ActingContext.direct(UserActor(discord_user_id=1, is_bot_owner=True))),
+        await service(actor=actor).add_pattern(
+            await service(actor=UserActor(discord_user_id=1, is_bot_owner=True)).role("helper"),
             "bot.**",
-            context=ActingContext.direct(actor),
             mode=PatternMode.EXCLUDE,
         )
 
         assert (
-            "bot.**"
-            in (
-                await service.role(
-                    "helper", context=ActingContext.direct(UserActor(discord_user_id=1, is_bot_owner=True))
-                )
-            ).excludes
+            "bot.**" in (await service(actor=UserActor(discord_user_id=1, is_bot_owner=True)).role("helper")).excludes
         )
 
     async def test_show_surfaces_patterns_the_actor_cannot_manage(self) -> None:
@@ -539,12 +494,12 @@ class TestRoles:
             rules=granted("settings.**", "role.definition.manage"),
         )
         service = admin(store)
-        actor = await service.resolve_actor(context=ActingContext.direct(UserActor(account_id=7, guild_id=GUILD)))
-        roles = await service.roles(context=ActingContext.direct(UserActor(discord_user_id=1, is_bot_owner=True)))
+        actor = await service(actor=UserActor(account_id=7, guild_id=GUILD)).resolve_actor()
+        roles = await service(actor=UserActor(discord_user_id=1, is_bot_owner=True)).roles()
 
-        assert service.unmanageable_patterns(
+        assert service(actor=TEST_WORKER.effective).unmanageable_patterns(
             actor,
-            await service.role("helper", context=ActingContext.direct(UserActor(discord_user_id=1, is_bot_owner=True))),
+            await service(actor=UserActor(discord_user_id=1, is_bot_owner=True)).role("helper"),
             roles,
         ) == ("bot.tree.sync",)
 
@@ -554,21 +509,18 @@ class TestLastGranter:
         """Preserve a stored holder of global grant authority."""
         store = stored(rules=granted("perm.grant.global", "**"))
         service = admin(store)
-        actor = await service.resolve_actor(context=ActingContext.direct(UserActor(account_id=7)))
+        actor = await service(actor=UserActor(account_id=7)).resolve_actor()
 
         with pytest.raises(ConflictError, match="last holder"):
-            await service.revoke(
-                context=ActingContext.direct(actor), pattern="perm.grant.global", subject=AccountGrantSubject(7)
-            )
+            await service(actor=actor).revoke(pattern="perm.grant.global", subject=AccountGrantSubject(7))
 
 
 async def test_grant_records_an_audit_entry() -> None:
     store = stored(rules=granted("**"))
     service = admin(store)
-    actor = await service.resolve_actor(context=ActingContext.direct(UserActor(account_id=7, guild_id=GUILD)))
+    actor = await service(actor=UserActor(account_id=7, guild_id=GUILD)).resolve_actor()
 
-    await service.grant(
-        context=ActingContext.direct(actor),
+    await service(actor=actor).grant(
         pattern="settings.server.edit",
         scope_guild_id=None,
         expires_at=Instant.from_utc(2030, 1, 1),
@@ -654,34 +606,25 @@ def _p11_scenarios(draw: st.DrawFn) -> _P11Scenario:
     )
 
 
-async def _p11_apply(service: PermissionAdministrationService, actor: Actor, op: _P11Op) -> None:
+async def _p11_apply(service: partial[PermissionAdministrationService], actor: Actor, op: _P11Op) -> None:
     if isinstance(op, _IncludeOp):
-        await service.add_pattern(
-            await service.role(op.slug, context=ActingContext.direct(UserActor(discord_user_id=1, is_bot_owner=True))),
+        await service(actor=actor).add_pattern(
+            await service(actor=UserActor(discord_user_id=1, is_bot_owner=True)).role(op.slug),
             op.pattern,
-            context=ActingContext.direct(actor),
             mode=op.mode,
         )
     elif isinstance(op, _ComposeOp):
-        await service.add_include(
-            await service.role(op.slug, context=ActingContext.direct(UserActor(discord_user_id=1, is_bot_owner=True))),
-            await service.role(
-                op.included_slug, context=ActingContext.direct(UserActor(discord_user_id=1, is_bot_owner=True))
-            ),
-            context=ActingContext.direct(actor),
+        await service(actor=actor).add_include(
+            await service(actor=UserActor(discord_user_id=1, is_bot_owner=True)).role(op.slug),
+            await service(actor=UserActor(discord_user_id=1, is_bot_owner=True)).role(op.included_slug),
         )
     elif isinstance(op, _AssignOp):
-        role = await service.role(
-            op.slug, context=ActingContext.direct(UserActor(discord_user_id=1, is_bot_owner=True))
-        )
-        await service.assign(
-            role, context=ActingContext.direct(actor), scope_guild_id=role.guild_id, subject=AccountGrantSubject(7)
-        )
+        role = await service(actor=UserActor(discord_user_id=1, is_bot_owner=True)).role(op.slug)
+        await service(actor=actor).assign(role, scope_guild_id=role.guild_id, subject=AccountGrantSubject(7))
     elif isinstance(op, _RankOp):
-        await service.set_rank(
-            await service.role(op.slug, context=ActingContext.direct(UserActor(discord_user_id=1, is_bot_owner=True))),
+        await service(actor=actor).set_rank(
+            await service(actor=UserActor(discord_user_id=1, is_bot_owner=True)).role(op.slug),
             op.rank,
-            context=ActingContext.direct(actor),
         )
 
 
@@ -728,24 +671,24 @@ async def test_p11_accepted_role_edits_never_grow_the_editors_authority(scenario
     )
     service = admin(store)
     subject = UserActor(account_id=7, guild_id=GUILD)
-    initial_held = (await service.resolve_actor(context=ActingContext.direct(subject))).capabilities
+    initial_held = (await service(actor=subject).resolve_actor()).capabilities
 
     for op in scenario.ops:
-        actor = await service.resolve_actor(context=ActingContext.direct(subject))
+        actor = await service(actor=subject).resolve_actor()
         before_held = actor.capabilities
         try:
             await _p11_apply(service, actor, op)
         except REJECTIONS:
             continue
-        after_held = (await service.resolve_actor(context=ActingContext.direct(subject))).capabilities
+        after_held = (await service(actor=subject).resolve_actor()).capabilities
         assert after_held <= before_held
         assert after_held <= initial_held
 
-    roles = await service.roles(context=ActingContext.direct(UserActor(discord_user_id=1, is_bot_owner=True)))
+    roles = await service(actor=UserActor(discord_user_id=1, is_bot_owner=True)).roles()
     for slug in (CUSTOM_A, CUSTOM_B):
         leaves = frozenset(
-            service.resolved_leaves(
-                await service.role(slug, context=ActingContext.direct(UserActor(discord_user_id=1, is_bot_owner=True))),
+            service(actor=TEST_WORKER.effective).resolved_leaves(
+                await service(actor=UserActor(discord_user_id=1, is_bot_owner=True)).role(slug),
                 roles,
             )
         )
@@ -760,7 +703,7 @@ class TestGuildScopePatterns:
     def test_guild_only_patterns_are_delegable(self, pattern: str) -> None:
         service = admin(stored())
 
-        assert service._is_delegable_by_guild_admin(pattern)
+        assert service(actor=TEST_WORKER.effective)._is_delegable_by_guild_admin(pattern)
 
     @pytest.mark.parametrize(
         "pattern",
@@ -778,4 +721,4 @@ class TestGuildScopePatterns:
     def test_anything_reaching_a_global_node_is_refused(self, pattern: str) -> None:
         service = admin(stored())
 
-        assert not service._is_delegable_by_guild_admin(pattern)
+        assert not service(actor=TEST_WORKER.effective)._is_delegable_by_guild_admin(pattern)

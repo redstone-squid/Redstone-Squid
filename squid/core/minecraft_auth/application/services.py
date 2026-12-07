@@ -22,7 +22,7 @@ from uuid import UUID, uuid4
 from whenever import Instant
 
 from squid.core.accounts.errors import AccountNotFoundError
-from squid.core.actors import ActingContext, application_operation
+from squid.core.actors import Actor
 from squid.core.errors import InvalidStateError, ValidationError
 from squid.core.i18n import tr
 from squid.core.minecraft_auth.application.crypto import (
@@ -76,105 +76,98 @@ class InstallationCredentialService:
         uow_factory: UnitOfWorkFactory[MinecraftAuthorizationUnitOfWork],
         clock: Callable[[], Instant] = Instant.now,
         new_uuid: Callable[[], UUID] = uuid4,
+        actor: Actor,
     ) -> None:
+        self._actor = actor
         self._uow_factory = uow_factory
         self._codec = codec
         self._clock = clock
         self._new_uuid = new_uuid
 
-    async def register(
-        self, *, context: ActingContext, label: str, profile: PublicServerProfile | None = None
-    ) -> IssuedInstallationCredential:
+    async def register(self, *, label: str, profile: PublicServerProfile | None = None) -> IssuedInstallationCredential:
         """Create an installation and disclose its high-entropy credential once."""
-        owner_account_id = context.effective.require_account_id()
-        with context.scope():
-            async with self._uow_factory() as uow:
-                if not await uow.accounts.account_exists(owner_account_id):
-                    raise AccountNotFoundError(owner_account_id)
-                normalized_label = _installation_label(label)
-                issued_at = self._clock()
-                secret = self._codec.random_secret()
-                installation = await uow.minecraft_authorization.add_installation(
-                    PaperInstallation(
-                        id=self._new_uuid(),
-                        owner_account_id=owner_account_id,
-                        label=normalized_label,
-                        secret_hash=self._codec.digest(SecretPurpose.INSTALLATION, secret),
-                        credential_version=1,
-                        profile=profile or PublicServerProfile(),
-                        created_at=issued_at,
-                    )
-                )
-                result = IssuedInstallationCredential(
-                    installation=installation,
-                    token=self._codec.installation_token(installation.id, secret),
-                )
-                await uow.commit()
-                return result
-
-    async def rotate(self, *, context: ActingContext, installation_id: UUID) -> IssuedInstallationCredential:
-        """Replace the installation secret and invalidate its outstanding challenges and grants."""
-        owner_account_id = context.effective.require_account_id()
-        with context.scope():
-            async with self._uow_factory() as uow:
-                secret = self._codec.random_secret()
-                installation = await uow.minecraft_authorization.rotate_installation(
-                    installation_id=installation_id,
+        owner_account_id = self._actor.require_account_id()
+        async with self._uow_factory() as uow:
+            if not await uow.accounts.account_exists(owner_account_id):
+                raise AccountNotFoundError(owner_account_id)
+            normalized_label = _installation_label(label)
+            issued_at = self._clock()
+            secret = self._codec.random_secret()
+            installation = await uow.minecraft_authorization.add_installation(
+                PaperInstallation(
+                    id=self._new_uuid(),
                     owner_account_id=owner_account_id,
+                    label=normalized_label,
                     secret_hash=self._codec.digest(SecretPurpose.INSTALLATION, secret),
-                    rotated_at=self._clock(),
+                    credential_version=1,
+                    profile=profile or PublicServerProfile(),
+                    created_at=issued_at,
                 )
-                if installation is None:
-                    raise InstallationUnavailableError
-                result = IssuedInstallationCredential(
-                    installation=installation,
-                    token=self._codec.installation_token(installation.id, secret),
-                )
-                await uow.commit()
-                return result
+            )
+            result = IssuedInstallationCredential(
+                installation=installation,
+                token=self._codec.installation_token(installation.id, secret),
+            )
+            await uow.commit()
+            return result
 
-    async def revoke(self, *, context: ActingContext, installation_id: UUID) -> PaperInstallation:
+    async def rotate(self, *, installation_id: UUID) -> IssuedInstallationCredential:
+        """Replace the installation secret and invalidate its outstanding challenges and grants."""
+        owner_account_id = self._actor.require_account_id()
+        async with self._uow_factory() as uow:
+            secret = self._codec.random_secret()
+            installation = await uow.minecraft_authorization.rotate_installation(
+                installation_id=installation_id,
+                owner_account_id=owner_account_id,
+                secret_hash=self._codec.digest(SecretPurpose.INSTALLATION, secret),
+                rotated_at=self._clock(),
+            )
+            if installation is None:
+                raise InstallationUnavailableError
+            result = IssuedInstallationCredential(
+                installation=installation,
+                token=self._codec.installation_token(installation.id, secret),
+            )
+            await uow.commit()
+            return result
+
+    async def revoke(self, *, installation_id: UUID) -> PaperInstallation:
         """Revoke an installation and every challenge or grant bound to it."""
-        owner_account_id = context.effective.require_account_id()
-        with context.scope():
-            async with self._uow_factory() as uow:
-                installation = await uow.minecraft_authorization.revoke_installation(
-                    installation_id=installation_id,
-                    owner_account_id=owner_account_id,
-                    revoked_at=self._clock(),
-                )
-                if installation is None:
-                    raise InstallationUnavailableError
-                await uow.commit()
-                return installation
+        owner_account_id = self._actor.require_account_id()
+        async with self._uow_factory() as uow:
+            installation = await uow.minecraft_authorization.revoke_installation(
+                installation_id=installation_id,
+                owner_account_id=owner_account_id,
+                revoked_at=self._clock(),
+            )
+            if installation is None:
+                raise InstallationUnavailableError
+            await uow.commit()
+            return installation
 
-    async def list_owned(self, *, context: ActingContext) -> tuple[PaperInstallation, ...]:
+    async def list_owned(self) -> tuple[PaperInstallation, ...]:
         """List the account's installations, including revoked entries, oldest first.
 
         Returned models contain credential digests. Use a response projection before
         sending them to a client.
         """
-        owner_account_id = context.effective.require_account_id()
-        with context.scope():
-            async with self._uow_factory() as uow:
-                return await uow.minecraft_authorization.list_installations(owner_account_id)
+        owner_account_id = self._actor.require_account_id()
+        async with self._uow_factory() as uow:
+            return await uow.minecraft_authorization.list_installations(owner_account_id)
 
-    async def update_profile(
-        self, *, context: ActingContext, installation_id: UUID, profile: PublicServerProfile
-    ) -> PaperInstallation:
+    async def update_profile(self, *, installation_id: UUID, profile: PublicServerProfile) -> PaperInstallation:
         """Replace explicit public-profile and sponsor preferences without rotating credentials."""
-        owner_account_id = context.effective.require_account_id()
-        with context.scope():
-            async with self._uow_factory() as uow:
-                installation = await uow.minecraft_authorization.update_installation_profile(
-                    installation_id=installation_id,
-                    owner_account_id=owner_account_id,
-                    profile=profile,
-                )
-                if installation is None:
-                    raise InstallationUnavailableError
-                await uow.commit()
-                return installation
+        owner_account_id = self._actor.require_account_id()
+        async with self._uow_factory() as uow:
+            installation = await uow.minecraft_authorization.update_installation_profile(
+                installation_id=installation_id,
+                owner_account_id=owner_account_id,
+                profile=profile,
+            )
+            if installation is None:
+                raise InstallationUnavailableError
+            await uow.commit()
+            return installation
 
     async def authenticate(self, token: str) -> AuthenticatedPaperInstallation:
         """Authenticate a Paper server without granting any player authority."""
@@ -222,14 +215,12 @@ class InstallationCredentialService:
             raise InvalidInstallationCredentialError from None
         return await self.authenticate(self._codec.installation_token(parsed_id, installation_secret))
 
-    @application_operation
-    async def public_servers(self, *, context: ActingContext) -> tuple[PublishedPaperServer, ...]:
+    async def public_servers(self) -> tuple[PublishedPaperServer, ...]:
         """Return only safe projections for installations that explicitly opted into listing."""
         async with self._uow_factory() as uow:
             return await uow.minecraft_authorization.list_public_servers()
 
-    @application_operation
-    async def get_public_server(self, installation_id: UUID, *, context: ActingContext) -> PublishedPaperServer | None:
+    async def get_public_server(self, installation_id: UUID) -> PublishedPaperServer | None:
         """Return one active, public, sponsor-enabled installation without scanning unrelated profiles."""
         async with self._uow_factory() as uow:
             return await uow.minecraft_authorization.get_public_server(installation_id)
@@ -254,7 +245,9 @@ class PlayerAuthorizationService:
         challenge_lifetime_seconds: int = CHALLENGE_LIFETIME_SECONDS,
         grant_lifetime_seconds: int = PLAYER_GRANT_LIFETIME_SECONDS,
         max_active_challenges: int = MAX_ACTIVE_CHALLENGES,
+        actor: Actor,
     ) -> None:
+        self._actor = actor
         if min(challenge_lifetime_seconds, grant_lifetime_seconds, max_active_challenges) <= 0:
             msg = tr(
                 t"minecraft-auth-minecraft-authorization-limits = Minecraft authorization limits must be positive."
@@ -297,48 +290,41 @@ class PlayerAuthorizationService:
             pkce_s256_challenge=challenge,
         )
 
-    async def preview(self, *, context: ActingContext, user_code: str) -> PlayerChallengePreview:
+    async def preview(self, *, user_code: str) -> PlayerChallengePreview:
         """Describe a live challenge to the account about to approve it, without approving it."""
-        account_id = context.effective.require_account_id()
-        with context.scope():
-            async with self._uow_factory() as uow:
-                challenge = await self._approvable_challenge(uow, user_code)
-                identity = await uow.accounts.verified_java_identity(
-                    account_id=account_id, java_uuid=challenge.java_uuid
-                )
-                installation = (
-                    None
-                    if challenge.installation_id is None
-                    else await uow.minecraft_authorization.get_installation(challenge.installation_id)
-                )
-                return PlayerChallengePreview(
-                    java_uuid=challenge.java_uuid,
-                    player_name=None if identity is None else identity.display_name,
-                    owned=identity is not None,
-                    origin=challenge.origin,
-                    server_label=None if installation is None else installation.label,
-                    expires_at=challenge.expires_at,
-                    approved_at=challenge.approved_at,
-                )
+        account_id = self._actor.require_account_id()
+        async with self._uow_factory() as uow:
+            challenge = await self._approvable_challenge(uow, user_code)
+            identity = await uow.accounts.verified_java_identity(account_id=account_id, java_uuid=challenge.java_uuid)
+            installation = (
+                None
+                if challenge.installation_id is None
+                else await uow.minecraft_authorization.get_installation(challenge.installation_id)
+            )
+            return PlayerChallengePreview(
+                java_uuid=challenge.java_uuid,
+                player_name=None if identity is None else identity.display_name,
+                owned=identity is not None,
+                origin=challenge.origin,
+                server_label=None if installation is None else installation.label,
+                expires_at=challenge.expires_at,
+                approved_at=challenge.approved_at,
+            )
 
-    async def approve(self, *, context: ActingContext, user_code: str) -> PlayerAuthorizationChallenge:
+    async def approve(self, *, user_code: str) -> PlayerAuthorizationChallenge:
         """Approve a challenge only if the account owns its verified Java UUID."""
-        account_id = context.effective.require_account_id()
-        with context.scope():
-            async with self._uow_factory() as uow:
-                challenge = await self._approvable_challenge(uow, user_code)
-                if (
-                    await uow.accounts.verified_java_identity(account_id=account_id, java_uuid=challenge.java_uuid)
-                    is None
-                ):
-                    raise ChallengeApprovalDeniedError
-                result = await uow.minecraft_authorization.approve_challenge(
-                    challenge_id=challenge.id,
-                    account_id=account_id,
-                    approved_at=self._clock(),
-                )
-                await uow.commit()
-                return result
+        account_id = self._actor.require_account_id()
+        async with self._uow_factory() as uow:
+            challenge = await self._approvable_challenge(uow, user_code)
+            if await uow.accounts.verified_java_identity(account_id=account_id, java_uuid=challenge.java_uuid) is None:
+                raise ChallengeApprovalDeniedError
+            result = await uow.minecraft_authorization.approve_challenge(
+                challenge_id=challenge.id,
+                account_id=account_id,
+                approved_at=self._clock(),
+            )
+            await uow.commit()
+            return result
 
     async def exchange_paper(
         self,
@@ -404,35 +390,32 @@ class PlayerAuthorizationService:
                 raise InvalidPlayerTokenError
             return context
 
-    async def list_active_grants(self, *, context: ActingContext) -> tuple[PlayerGrantSummary, ...]:
-        account_id = context.effective.require_account_id()
-        with context.scope():
-            async with self._uow_factory() as uow:
-                return await uow.minecraft_authorization.list_active_grants(account_id=account_id, now=self._clock())
+    async def list_active_grants(self) -> tuple[PlayerGrantSummary, ...]:
+        account_id = self._actor.require_account_id()
+        async with self._uow_factory() as uow:
+            return await uow.minecraft_authorization.list_active_grants(account_id=account_id, now=self._clock())
 
-    async def revoke_grant(self, *, context: ActingContext, grant_id: UUID) -> bool:
+    async def revoke_grant(self, *, grant_id: UUID) -> bool:
         """Revoke one player grant if it belongs to the signed-in account."""
-        account_id = context.effective.require_account_id()
-        with context.scope():
-            async with self._uow_factory() as uow:
-                result = await uow.minecraft_authorization.revoke_grant(
-                    grant_id=grant_id,
-                    account_id=account_id,
-                    revoked_at=self._clock(),
-                )
-                await uow.commit()
-                return result
+        account_id = self._actor.require_account_id()
+        async with self._uow_factory() as uow:
+            result = await uow.minecraft_authorization.revoke_grant(
+                grant_id=grant_id,
+                account_id=account_id,
+                revoked_at=self._clock(),
+            )
+            await uow.commit()
+            return result
 
-    async def revoke_account_grants(self, *, context: ActingContext) -> int:
+    async def revoke_account_grants(self) -> int:
         """Revoke every outstanding Minecraft player grant for an account."""
-        account_id = context.effective.require_account_id()
-        with context.scope():
-            async with self._uow_factory() as uow:
-                result = await uow.minecraft_authorization.revoke_account_grants(
-                    account_id=account_id, revoked_at=self._clock()
-                )
-                await uow.commit()
-                return result
+        account_id = self._actor.require_account_id()
+        async with self._uow_factory() as uow:
+            result = await uow.minecraft_authorization.revoke_account_grants(
+                account_id=account_id, revoked_at=self._clock()
+            )
+            await uow.commit()
+            return result
 
     async def _start_challenge(
         self,

@@ -26,6 +26,7 @@ from squid.core.observability import (
 )
 from squid.core.permissions.application.services import PermissionService
 from squid.core.persistence.base import Base
+from tests.support.database import TEST_WORKER
 
 READER = ActingContext.direct(UserActor(account_id=7))
 _TABLES = [Base.metadata.tables["error_reports"]]
@@ -35,13 +36,14 @@ _TABLES = [Base.metadata.tables["error_reports"]]
 async def service(
     async_engine: AsyncEngine,
     async_session_factory: async_sessionmaker[AsyncSession],
-) -> AsyncGenerator[ErrorReportService]:
+) -> AsyncGenerator[partial[ErrorReportService]]:
     async with async_engine.begin() as connection:
         await connection.run_sync(Base.metadata.create_all, tables=_TABLES)
     try:
-        yield ErrorReportService(
+        yield partial(
+            ErrorReportService,
             permissions=create_autospec(PermissionService, instance=True),
-            uow_factory=partial(SqlAlchemyUnitOfWork, async_session_factory),
+            uow_factory=partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER),
         )
     finally:
         async with async_engine.begin() as connection:
@@ -55,7 +57,7 @@ def _fail() -> None:
 
 
 async def test_a_captured_failure_is_readable_by_the_reference_the_user_was_shown(
-    service: ErrorReportService,
+    service: partial[ErrorReportService],
 ) -> None:
     token = bind_correlation_id("a1b2c3d4e5f6" + "9" * 20)
     try:
@@ -64,9 +66,8 @@ async def test_a_captured_failure_is_readable_by_the_reference_the_user_was_show
         try:
             _fail()
         except InternalError as error:
-            await service.record(
+            await service(actor=READER.effective).record(
                 error,
-                context=READER,
                 correlation_id=full,
                 reference=shown,
                 surface="application_command",
@@ -77,8 +78,8 @@ async def test_a_captured_failure_is_readable_by_the_reference_the_user_was_show
     finally:
         unbind_correlation_id(token)
 
-    from_card, matches = await service.lookup(f"`{shown}`", context=READER)
-    from_header, _ = await service.lookup(full, context=READER)
+    from_card, matches = await service(actor=READER.effective).lookup(f"`{shown}`")
+    from_header, _ = await service(actor=READER.effective).lookup(full)
 
     assert from_card.id == from_header.id
     assert matches == 1
@@ -89,7 +90,7 @@ async def test_a_captured_failure_is_readable_by_the_reference_the_user_was_show
     assert list(from_card.log_tail) == ["fetching record 17"]
 
 
-async def test_the_log_buffer_supplies_the_tail_a_report_stores(service: ErrorReportService) -> None:
+async def test_the_log_buffer_supplies_the_tail_a_report_stores(service: partial[ErrorReportService]) -> None:
     buffer = CorrelatedLogBuffer(max_records=10)
     buffer.setFormatter(logging.Formatter("%(message)s"))
     correlation = "b1b2c3d4e5f6" + "8" * 20
@@ -101,9 +102,8 @@ async def test_the_log_buffer_supplies_the_tail_a_report_stores(service: ErrorRe
 
     msg = "boom"
     error = RuntimeError(msg)
-    await service.record(
+    await service(actor=READER.effective).record(
         error,
-        context=READER,
         correlation_id=correlation,
         reference=correlation_reference(correlation),
         surface="background_job",
@@ -111,14 +111,14 @@ async def test_the_log_buffer_supplies_the_tail_a_report_stores(service: ErrorRe
         log_tail=buffer.drain(correlation),
     )
 
-    report, _ = await service.lookup("b1b2c3d4e5f6", context=READER)
+    report, _ = await service(actor=READER.effective).lookup("b1b2c3d4e5f6")
 
     assert list(report.log_tail) == ["opened the schematic", "resolved the version"]
     assert report.origin == "schematic-jobs"
 
 
 async def test_an_unknown_reference_reports_not_found(
-    service: ErrorReportService,
+    service: partial[ErrorReportService],
 ) -> None:
     with pytest.raises(ErrorReportNotFoundError):
-        await service.lookup("ffffffffffff", context=READER)
+        await service(actor=READER.effective).lookup("ffffffffffff")

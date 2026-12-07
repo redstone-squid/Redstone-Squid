@@ -8,7 +8,7 @@ from typing import Any
 import anyio
 import pytest
 
-from squid.core.actors import ActingContext, UserActor
+from squid.core.actors import ActingContext, UserActor, current_acting_context
 from squid_ui.ext.discord import MessageRoot
 from squid_ui.runtime import UIExecutionHost
 
@@ -70,7 +70,7 @@ def _fail_on_missed_redraws(caplog: pytest.LogCaptureFixture) -> Iterator[None]:
 def discord_screen_context() -> Iterator[ActingContext]:
     """Supply the member used by a standalone Discord test interaction."""
     context = ActingContext.direct(UserActor(discord_user_id=1))
-    with context.scope():
+    with current_acting_context.set(context):
         yield context
 
 
@@ -78,5 +78,5 @@ def discord_screen_context() -> Iterator[ActingContext]:
 def discord_worker_context(request: pytest.FixtureRequest) -> Iterator[ActingContext]:
     """Dispatch a standalone callback as its named worker."""
     context = ActingContext.worker(request.param)
-    with context.scope():
+    with current_acting_context.set(context):
         yield context

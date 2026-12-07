@@ -10,15 +10,18 @@ before the database so their shutdown work can still use a database connection.
 """
 
 import logging
-from collections.abc import Callable
+import math
+from collections.abc import Callable, Sequence
 from contextlib import AsyncExitStack
 from functools import cached_property, partial
 from importlib import resources
+from typing import cast
 
+import anyio
 import httpx
 from whenever import Instant
 
-from squid.bootstrap.schematics import create_schematic_service
+from squid.bootstrap.schematics import SchematicResources, create_schematic_service
 from squid.bootstrap.submissions import SubmissionServices
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.config import BotIdentityConfig, RuntimeConfig
@@ -54,11 +57,13 @@ from squid.core.builds.application import (
 )
 from squid.core.builds.application.category_edits import BUILD_CATEGORY_EDIT, BuildCategoryEdit
 from squid.core.builds.application.edits import BUILD_EDIT, BUILD_STATUS_EDIT, BuildFieldsEdit, BuildStatusEdit
-from squid.core.builds.application.locks import BuildLockService
+from squid.core.builds.application.locks import BuildLockService, BuildLockTracker
+from squid.core.builds.application.restrictions import RestrictionDefinition
 from squid.core.builds.application.tag_service import BuildTagService
 from squid.core.builds.infrastructure.embeddings import OpenAIEmbeddingModel
 from squid.core.builds.infrastructure.schematic_summary import SchematicServiceSummaryProvider
 from squid.core.builds.infrastructure.text_generation import OpenAITextGenerator
+from squid.core.cache import TtlCache
 from squid.core.catalogue.application import CatalogueStatsService
 from squid.core.catalogue_exports import CatalogueExports
 from squid.core.cli_auth import CliAuthorizationService, CliSecretCodec
@@ -122,7 +127,7 @@ from squid.core.permissions.infrastructure.repository import (
 )
 from squid.core.persistence.engine import DatabaseEngine
 from squid.core.persistence.topic_bridge import open_topic_bridge
-from squid.core.persistence.unit_of_work import UnitOfWorkBuilder, export_snapshot
+from squid.core.persistence.unit_of_work import ExportSnapshots, UnitOfWorkBuilder, export_snapshot
 from squid.core.persistence.wake_listener import PostgresWakeListener
 from squid.core.posts.application import PostService
 from squid.core.records.application import (
@@ -132,7 +137,7 @@ from squid.core.records.application import (
     RecordService,
 )
 from squid.core.records.application.doors.queries import DoorRecordQueryService
-from squid.core.records.application.preview import RecordPreviews
+from squid.core.records.application.preview import CandidateCache, RecordPreviews
 from squid.core.reports.application import CatalogueReports
 from squid.core.schematics.application import SchematicJobService, SchematicRenderJobService, SchematicService
 from squid.core.search.application import SearchEmbeddingService, SearchService
@@ -156,6 +161,7 @@ from squid.core.submissions.application.decisions import SubmissionReviews
 from squid.core.submissions.application.edits import DRAFT_ANSWERS, DraftAnswersEdit
 from squid.core.suggestions.application import SuggestionService
 from squid.core.suggestions.application.queries import SuggestionQueryService
+from squid.core.suggestions.infrastructure.cache import SuggestionCache
 from squid.core.suggestions.infrastructure.catalogue import build_registry as build_suggestion_registry
 from squid.core.sync import DiscordReconciliationService
 from squid.core.tags.application import TagService
@@ -167,6 +173,7 @@ from squid.core.tags.application.edits import (
     TagModerationEdit,
     TagProposalEdit,
 )
+from squid.core.tags.models import TagDefinition
 from squid.core.unit_of_work import UnitOfWorkFactory
 from squid.core.versions.application.services import VersionService
 from squid.core.voting.application import VoteService
@@ -182,11 +189,11 @@ logger = logging.getLogger(__name__)
 
 
 class Infrastructure:
-    """Build process-wide adapters once and register their cleanup.
+    """Build process-wide adapters and shared state once, and register their cleanup.
 
     Cached properties let dependents share adapters without constructing unused ones.
-    Services not yet opened per invocation still live here. The caller must close the
-    supplied AsyncExitStack on shutdown.
+    Nothing here knows who is calling; `open` builds the services for one invocation.
+    The caller must close the supplied AsyncExitStack on shutdown.
     """
 
     def __init__(
@@ -199,9 +206,9 @@ class Infrastructure:
         self.config = config
         self.resources = resources_stack
 
-    @cached_property
-    def uow_factory(self) -> UnitOfWorkFactory[SqlAlchemyUnitOfWork]:
-        return partial(self.unit_of_work, self.db.async_session)
+    def open(self, context: ActingContext) -> Services:
+        """Return the services acting for `context`."""
+        return Services(self, context)
 
     @cached_property
     def unit_of_work(self) -> UnitOfWorkBuilder[SqlAlchemyUnitOfWork]:
@@ -216,6 +223,11 @@ class Infrastructure:
         )
 
     @cached_property
+    def background_uow_factory(self) -> UnitOfWorkFactory[SqlAlchemyUnitOfWork]:
+        """Units of work for process-wide adapters that read shared state on nobody's behalf."""
+        return partial(self.unit_of_work, self.db.async_session, ActingContext.worker("infrastructure"))
+
+    @cached_property
     def idempotency_cipher(self) -> IdempotencyResponseCipher | None:
         encryption = self.config.idempotency_encryption
         if encryption is None:
@@ -223,26 +235,48 @@ class Infrastructure:
         return IdempotencyResponseCipher(active_key_id=encryption.active_key_id, keys=encryption.decoded_keys())
 
     @cached_property
-    def restrictions(self) -> RestrictionService:
-        return RestrictionService(uow_factory=self.uow_factory)
+    def restriction_definitions(self) -> TtlCache[None, Sequence[RestrictionDefinition]]:
+        return TtlCache(ttl_seconds=math.inf)
 
     @cached_property
-    def build_tags(self) -> BuildTagService:
-        return BuildTagService(uow_factory=self.uow_factory)
+    def tag_restrictions(self) -> TtlCache[None, list[TagDefinition]]:
+        return TtlCache(ttl_seconds=math.inf)
+
+    @cached_property
+    def suggestion_cache(self) -> SuggestionCache:
+        return TtlCache()
+
+    @cached_property
+    def server_releases(self) -> TtlCache[str, str | None]:
+        return TtlCache(ttl_seconds=300.0)
+
+    @cached_property
+    def preview_candidates(self) -> CandidateCache:
+        return CandidateCache()
+
+    @cached_property
+    def build_lock_tracker(self) -> BuildLockTracker:
+        return BuildLockTracker()
+
+    @cached_property
+    def record_compute_limiter(self) -> anyio.CapacityLimiter:
+        return anyio.CapacityLimiter(1)
+
+    @cached_property
+    def door_point_lookups(self) -> anyio.CapacityLimiter:
+        return anyio.CapacityLimiter(2)
+
+    @cached_property
+    def range_publishing(self) -> anyio.CapacityLimiter:
+        return anyio.CapacityLimiter(1)
+
+    @cached_property
+    def range_live_lookups(self) -> anyio.CapacityLimiter:
+        return anyio.CapacityLimiter(2)
 
     @cached_property
     def permission_cache(self) -> SubjectRuleCache:
         return SubjectRuleCache()
-
-    @cached_property
-    def permissions(self) -> PermissionService:
-        return PermissionService(uow_factory=self.uow_factory, cache=self.permission_cache)
-
-    @cached_property
-    def permission_admin(self) -> PermissionAdministrationService:
-        return PermissionAdministrationService(
-            self.permissions, uow_factory=self.uow_factory, members=self.discord_guild_members
-        )
 
     @cached_property
     def permission_epoch(self) -> PermissionEpochWatcher:
@@ -256,11 +290,7 @@ class Infrastructure:
             if self.config.database.listener_url is None
             else PostgresWakeListener(self.config.database.listener_url, channel=EPOCH_CHANNEL)
         )
-        return PermissionEpochWatcher(self.permission_cache, uow_factory=self.uow_factory, listener=listener)
-
-    @cached_property
-    def version_service(self) -> VersionService:
-        return VersionService(uow_factory=self.uow_factory)
+        return PermissionEpochWatcher(self.permission_cache, uow_factory=self.background_uow_factory, listener=listener)
 
     @cached_property
     def embedding_model(self) -> OpenAIEmbeddingModel:
@@ -269,12 +299,170 @@ class Infrastructure:
         return model
 
     @cached_property
+    def text_generator(self) -> OpenAITextGenerator:
+        generator = OpenAITextGenerator.from_config(self.config.openai)
+        self.resources.push_async_callback(generator.aclose)
+        return generator
+
+    @cached_property
+    def inference_prompt(self) -> str:
+        return resources.files("squid.core.builds.infrastructure").joinpath("prompt.txt").read_text(encoding="utf-8")
+
+    @cached_property
+    def human_check(self) -> Turnstile | None:
+        if self.config.turnstile_secret is None:
+            return None
+        http = httpx.AsyncClient(timeout=10)
+        self.resources.push_async_callback(http.aclose)
+        return Turnstile(self.config.turnstile_secret.get_secret_value(), http)
+
+    @cached_property
+    def runtime_discord_references(self) -> RuntimeDiscordReferences:
+        client = self.discord_rest_client
+        return RuntimeDiscordReferences(
+            None if client is None else DiscordRestDirectory(client),
+            owner_guild_id=BotIdentityConfig().owner_server_id,
+        )
+
+    @cached_property
+    def artifacts(self) -> ArtifactStore:
+        store = create_artifact_store(self.config.object_storage)
+        self.resources.push_async_callback(store.aclose)
+        return store
+
+    @cached_property
+    def media_processor(self) -> FfmpegMediaProcessor:
+        media = self.config.media
+        processor = FfmpegMediaProcessor(
+            ffmpeg=media.ffmpeg,
+            ffprobe=media.ffprobe,
+            process_limits=MediaProcessLimits(
+                probe_timeout_seconds=media.probe_timeout_seconds,
+                poster_timeout_seconds=media.poster_timeout_seconds,
+                memory_bytes=media.memory_bytes,
+                cpu_seconds=media.cpu_seconds,
+                max_open_files=media.max_open_files,
+                threads=media.threads,
+            ),
+        )
+        self.resources.push_async_callback(processor.aclose)
+        return processor
+
+    @cached_property
+    def schematic_resources(self) -> SchematicResources:
+        resources = SchematicResources.create(self.config.schematics, render_capable=True)
+        self.resources.push_async_callback(resources.aclose)
+        return resources
+
+    @cached_property
+    def discord_rest_client(self) -> RestOnlyClient | None:
+        """The gateway-less bot-token client shared by every adapter, so they share rate-limit accounting."""
+        if self.config.discord_bot_token is None:
+            return None
+        client = rest_client(
+            self.config.discord_bot_token.get_secret_value(),
+            api_url=str(self.config.upstream_http.discord_api_url),
+        )
+        self.resources.push_async_callback(client.close)
+        return client
+
+    @cached_property
+    def discord_guild_members(self) -> DiscordRestGuildMembers | None:
+        """Live guild roles over REST, for permission explanations and worker recounts."""
+        client = self.discord_rest_client
+        if client is None:
+            return None
+        return DiscordRestGuildMembers(client, discord_ids=AccountDiscordIds(self.background_uow_factory))
+
+    @cached_property
+    def mojang(self) -> MojangClient:
+        client = MojangClient(profile_url=str(self.config.upstream_http.mojang_profile_url))
+        self.resources.push_async_callback(client.aclose)
+        return client
+
+    @cached_property
+    def oauth_providers(self) -> dict[str, OAuthProvider]:
+        """Every browser login provider this deployment has credentials for.
+
+        The httpx client is owned here rather than by a provider, so adding a second
+        provider shares one connection pool instead of opening a second.
+        """
+        clients = {} if self.config.oauth is None else self.config.oauth.clients()
+        if not clients:
+            return {}
+        http = httpx.AsyncClient(timeout=10)
+        self.resources.push_async_callback(http.aclose)
+        providers: dict[str, OAuthProvider] = {}
+        for provider, credentials in clients.items():
+            factory = PROVIDER_FACTORIES.get(provider)
+            if factory is None:
+                continue
+            adapter = factory(credentials, http, upstreams=self.config.upstream_http)
+            providers[adapter.slug] = adapter
+        return providers
+
+    @cached_property
+    def welcome_relay(self) -> WelcomeRelayService:
+        return WelcomeRelayService(
+            WelcomeRelayPolicy(
+                welcome_channel_id=RuntimeSettings().welcome_channel_id,
+                forward_chance=RuntimeSettings().welcome_forward_chance,
+            )
+        )
+
+
+class Services:
+    """Build the services of one invocation on first use.
+
+    Every service here acts for `context`: its units of work record the invocation,
+    and services that authorize act as its effective actor.
+    """
+
+    def __init__(self, infra: Infrastructure, context: ActingContext) -> None:
+        self.infra = infra
+        self.context = context
+        self.config = infra.config
+
+    @cached_property
+    def uow_factory(self) -> UnitOfWorkFactory[SqlAlchemyUnitOfWork]:
+        return partial(self.infra.unit_of_work, self.infra.db.async_session, self.context)
+
+    @cached_property
+    def snapshots(self) -> ExportSnapshots[SqlAlchemyUnitOfWork]:
+        return partial(export_snapshot, self.infra.db.async_session, self.infra.unit_of_work, self.context)
+
+    @cached_property
+    def restrictions(self) -> RestrictionService:
+        return RestrictionService(uow_factory=self.uow_factory, definitions=self.infra.restriction_definitions)
+
+    @cached_property
+    def build_tags(self) -> BuildTagService:
+        return BuildTagService(uow_factory=self.uow_factory, restrictions=self.infra.tag_restrictions)
+
+    @cached_property
+    def permissions(self) -> PermissionService:
+        return PermissionService(uow_factory=self.uow_factory, cache=self.infra.permission_cache)
+
+    @cached_property
+    def permission_admin(self) -> PermissionAdministrationService:
+        return PermissionAdministrationService(
+            self.permissions,
+            uow_factory=self.uow_factory,
+            members=self.infra.discord_guild_members,
+            actor=self.context.effective,
+        )
+
+    @cached_property
+    def version_service(self) -> VersionService:
+        return VersionService(uow_factory=self.uow_factory, actor=self.context.effective)
+
+    @cached_property
     def embedding_service(self) -> BuildEmbeddingService:
-        return BuildEmbeddingService(self.embedding_model, uow_factory=self.uow_factory)
+        return BuildEmbeddingService(self.infra.embedding_model, uow_factory=self.uow_factory)
 
     @cached_property
     def build_locks(self) -> BuildLockService:
-        return BuildLockService(uow_factory=self.uow_factory)
+        return BuildLockService(uow_factory=self.uow_factory, tracker=self.infra.build_lock_tracker)
 
     @cached_property
     def builds(self) -> BuildService:
@@ -285,51 +473,40 @@ class Infrastructure:
             self.build_tags,
             permissions=self.permissions,
             uow_factory=self.uow_factory,
+            actor=self.context.effective,
         )
 
     @cached_property
     def build_queries(self) -> BuildQueryService:
-        return BuildQueryService(self.embedding_service, self.permissions, uow_factory=self.uow_factory)
-
-    @cached_property
-    def catalogue_reports(self) -> CatalogueReports:
-        human_check = None
-        if self.config.turnstile_secret is not None:
-            http = httpx.AsyncClient(timeout=10)
-            self.resources.push_async_callback(http.aclose)
-            human_check = Turnstile(self.config.turnstile_secret.get_secret_value(), http)
-        return CatalogueReports(
-            self.uow_factory, self.permissions, self.build_queries, self.public_records, self.edits, human_check
+        return BuildQueryService(
+            self.embedding_service, self.permissions, uow_factory=self.uow_factory, actor=self.context.effective
         )
 
     @cached_property
-    def text_generator(self) -> OpenAITextGenerator:
-        generator = OpenAITextGenerator.from_config(self.config.openai)
-        self.resources.push_async_callback(generator.aclose)
-        return generator
+    def catalogue_reports(self) -> CatalogueReports:
+        return CatalogueReports(
+            self.uow_factory,
+            self.permissions,
+            self.build_queries,
+            self.public_records,
+            self.edits,
+            self.infra.human_check,
+            actor=self.context.effective,
+        )
 
     @cached_property
     def build_inference(self) -> BuildInferenceService:
-        prompt = resources.files("squid.core.builds.infrastructure").joinpath("prompt.txt").read_text(encoding="utf-8")
         return BuildInferenceService(
-            self.text_generator,
-            self.build_tags,
-            self.version_service,
-            prompt,
+            self.infra.text_generator, self.build_tags, self.version_service, self.infra.inference_prompt
         )
 
     @cached_property
     def settings(self) -> SettingsService:
         return SettingsService(
-            uow_factory=self.uow_factory, permissions=self.permissions, discord=self.runtime_discord_references
-        )
-
-    @cached_property
-    def runtime_discord_references(self) -> RuntimeDiscordReferences:
-        client = self.discord_rest_client
-        return RuntimeDiscordReferences(
-            None if client is None else DiscordRestDirectory(client),
-            owner_guild_id=BotIdentityConfig().owner_server_id,
+            uow_factory=self.uow_factory,
+            permissions=self.permissions,
+            discord=self.infra.runtime_discord_references,
+            actor=self.context.effective,
         )
 
     @cached_property
@@ -353,7 +530,9 @@ class Infrastructure:
                 BUILD_EDIT: BuildFieldsEdit(self.builds),
                 BUILD_STATUS_EDIT: BuildStatusEdit(self.permissions),
                 BUILD_CATEGORY_EDIT: BuildCategoryEdit(self.permissions),
-                RUNTIME_EDIT: RuntimeSettingsEdit(self.permissions, RuntimeSettings(), self.runtime_discord_references),
+                RUNTIME_EDIT: RuntimeSettingsEdit(
+                    self.permissions, RuntimeSettings(), self.infra.runtime_discord_references
+                ),
                 GUILD_EDIT: GuildSettingsEdit(self.permissions),
                 PROFILE_CLEAR: AccountProfileClear(self.permissions),
                 PROFILE_EDIT: AccountProfileEdit(self.permissions),
@@ -374,11 +553,17 @@ class Infrastructure:
             permissions=self.permissions,
             uow_factory=self.uow_factory,
             runtime_settings=self.settings.get_runtime,
+            actor=self.context.effective,
         )
 
     @cached_property
     def record_computation(self) -> RecordComputationService:
-        return RecordComputationService(uow_factory=self.uow_factory)
+        return RecordComputationService(
+            uow_factory=self.uow_factory,
+            compute_limiter=self.infra.record_compute_limiter,
+            attempts=lambda attempt: self.infra.open(attempt).record_computation,
+            actor=self.context.effective,
+        )
 
     @cached_property
     def range_publication(self) -> RangePublicationService:
@@ -387,6 +572,10 @@ class Infrastructure:
             uow_factory=self.uow_factory,
             analyzer=SubprocessRangeAnalyzer(),
             builds=self.build_queries,
+            publishing=self.infra.range_publishing,
+            live_lookups=self.infra.range_live_lookups,
+            attempts=lambda attempt: self.infra.open(attempt).range_publication,
+            actor=self.context.effective,
         )
 
     @cached_property
@@ -395,6 +584,13 @@ class Infrastructure:
             self.record_computation,
             permissions=self.permissions,
             uow_factory=self.uow_factory,
+            actor=self.context.effective,
+        )
+
+    @cached_property
+    def record_administration(self) -> RecordAdministrationService:
+        return RecordAdministrationService(
+            self.record_computation, self.permissions, uow_factory=self.uow_factory, actor=self.context.effective
         )
 
     @cached_property
@@ -402,26 +598,25 @@ class Infrastructure:
         return PublicRecordQueryService(self.build_queries, uow_factory=self.uow_factory)
 
     @cached_property
-    def artifacts(self) -> ArtifactStore:
-        store = create_artifact_store(self.config.object_storage)
-        self.resources.push_async_callback(store.aclose)
-        return store
+    def door_record_queries(self) -> DoorRecordQueryService:
+        return DoorRecordQueryService(uow_factory=self.uow_factory, lookups=self.infra.door_point_lookups)
 
     @cached_property
     def published_build_media(self) -> PublishedBuildMedia | None:
         base_url = self.config.media.public_base_url or self.config.schematics.render_public_base_url
         if base_url is None:
             return None
-        return PublishedBuildMedia(self.uow_factory, self.artifacts, public_base_url=str(base_url))
+        return PublishedBuildMedia(self.uow_factory, self.infra.artifacts, public_base_url=str(base_url))
 
     @cached_property
     def media_job_service(self) -> MediaProcessingJobService:
         """Build durable media metadata services even when processing is disabled."""
         return MediaProcessingJobService(
-            self.artifacts,
+            self.infra.artifacts,
             uow_factory=self.uow_factory,
             limits=MediaLimits(),
             max_attempts=self.config.media.job_max_attempts,
+            actor=self.context.effective,
         )
 
     @cached_property
@@ -432,29 +627,11 @@ class Infrastructure:
 
     @cached_property
     def media_cleanup(self) -> MediaStorageCleanup:
-        return MediaStorageCleanup(self.media_job_service, self.artifacts)
-
-    @cached_property
-    def media_processor(self) -> FfmpegMediaProcessor:
-        media = self.config.media
-        return FfmpegMediaProcessor(
-            ffmpeg=media.ffmpeg,
-            ffprobe=media.ffprobe,
-            process_limits=MediaProcessLimits(
-                probe_timeout_seconds=media.probe_timeout_seconds,
-                poster_timeout_seconds=media.poster_timeout_seconds,
-                memory_bytes=media.memory_bytes,
-                cpu_seconds=media.cpu_seconds,
-                max_open_files=media.max_open_files,
-                threads=media.threads,
-            ),
-        )
+        return MediaStorageCleanup(self.media_job_service, self.infra.artifacts, actor=self.context.effective)
 
     @cached_property
     def media_processing(self) -> MediaProcessingService:
-        processing = MediaProcessingService(self.media_processor, limits=self.media_job_service.limits)
-        self.resources.push_async_callback(processing.aclose)
-        return processing
+        return MediaProcessingService(self.infra.media_processor, limits=self.media_job_service.limits)
 
     @cached_property
     def media_runner(self) -> MediaProcessingJobRunner | None:
@@ -463,9 +640,11 @@ class Infrastructure:
             return None
         return MediaProcessingJobRunner(
             jobs,
-            self.artifacts,
+            self.infra.artifacts,
             self.media_processing,
             working_directory=self.config.media.working_directory,
+            attempts=lambda attempt: cast(MediaProcessingJobRunner, self.infra.open(attempt).media_runner),
+            actor=self.context.effective,
         )
 
     @cached_property
@@ -474,20 +653,21 @@ class Infrastructure:
             uow_factory=self.uow_factory,
             max_attempts=self.config.schematics.job_max_attempts,
             retention_hours=self.config.schematics.job_retention_hours,
+            actor=self.context.effective,
         )
 
     @cached_property
     def schematics(self) -> SchematicService:
-        service = create_schematic_service(
+        return create_schematic_service(
             self.config.schematics,
-            self.artifacts,
+            self.infra.artifacts,
             self.schematic_jobs,
+            self.infra.schematic_resources,
+            versions=self.version_service,
             permissions=self.permissions,
-            render_capable=True,
             uow_factory=self.uow_factory,
+            actor=self.context.effective,
         )
-        self.resources.push_async_callback(service.aclose)
-        return service
 
     @cached_property
     def tags(self) -> TagService:
@@ -497,10 +677,11 @@ class Infrastructure:
     def submissions(self) -> SubmissionServices:
         return SubmissionServices(
             uow_factory=self.uow_factory,
+            context=self.context,
             permissions=self.permissions,
             builds=self.builds,
             build_inference=self.build_inference,
-            artifacts=self.artifacts,
+            artifacts=self.infra.artifacts,
             schematics=self.schematics,
             media_metadata=self.media_job_service,
             media_jobs=self.media_jobs,
@@ -510,6 +691,8 @@ class Infrastructure:
             minecraft_installations=(
                 self.minecraft_installations if self.config.minecraft_auth.sponsor_attribution_enabled else None
             ),
+            server_releases=self.infra.server_releases,
+            attempts=lambda attempt: self.infra.open(attempt).submissions,
             inferred_capacity=self.config.submissions.inferred_draft_capacity,
             compatibility_servers=self.config.submissions.compatibility_servers,
             max_schematic_bytes=self.config.schematics.max_upload_bytes,
@@ -518,9 +701,7 @@ class Infrastructure:
     @cached_property
     def search(self) -> SearchService:
         return SearchService(
-            uow_factory=self.uow_factory,
-            builds=self.build_queries,
-            embedding_model=self.embedding_model,
+            uow_factory=self.uow_factory, builds=self.build_queries, embedding_model=self.infra.embedding_model
         )
 
     @cached_property
@@ -533,12 +714,14 @@ class Infrastructure:
         return SuggestionService(
             build_suggestion_registry(
                 repository=self.suggestion_queries,
+                cache=self.infra.suggestion_cache,
                 search=self.search,
                 versions=self.version_service,
                 tags=self.tags,
                 notifications=self.notifications,
                 accounts=self.accounts,
-            )
+            ),
+            actor=self.context.effective,
         )
 
     @cached_property
@@ -547,6 +730,7 @@ class Infrastructure:
         return SuggestionService(
             build_suggestion_registry(
                 repository=self.suggestion_queries,
+                cache=self.infra.suggestion_cache,
                 search=self.search,
                 versions=self.version_service,
                 tags=self.tags,
@@ -554,18 +738,20 @@ class Infrastructure:
                 accounts=self.accounts,
                 starboards=self.starboards,
                 permission_roles=self.permission_admin,
-            )
+            ),
+            actor=self.context.effective,
         )
 
     @cached_property
     def starboards(self) -> StarboardService:
-        return StarboardService(uow_factory=self.uow_factory)
+        return StarboardService(uow_factory=self.uow_factory, actor=self.context.effective)
 
     @cached_property
     def search_embeddings(self) -> SearchEmbeddingService:
         return SearchEmbeddingService(
-            self.embedding_model,
+            self.infra.embedding_model,
             uow_factory=self.uow_factory,
+            attempts=lambda attempt: self.infra.open(attempt).search_embeddings,
         )
 
     @cached_property
@@ -576,45 +762,25 @@ class Infrastructure:
         return VoteService(
             uow_factory=self.uow_factory,
             build_owner_guild_id=BotIdentityConfig().owner_server_id,
+            actor=self.context.effective,
         )
-
-    @cached_property
-    def discord_rest_client(self) -> RestOnlyClient | None:
-        """The gateway-less bot-token client shared by every adapter, so they share rate-limit accounting."""
-        if self.config.discord_bot_token is None:
-            return None
-        client = rest_client(
-            self.config.discord_bot_token.get_secret_value(),
-            api_url=str(self.config.upstream_http.discord_api_url),
-        )
-        self.resources.push_async_callback(client.close)
-        return client
-
-    @cached_property
-    def discord_guild_members(self) -> DiscordRestGuildMembers | None:
-        """Live guild roles over REST, for permission explanations and worker recounts."""
-        client = self.discord_rest_client
-        if client is None:
-            return None
-        return DiscordRestGuildMembers(client, discord_ids=AccountDiscordIds(self.accounts))
 
     @cached_property
     def rest_ballot_recounter(self) -> BallotRecounter | None:
         """Recount ballots through Discord's REST API, for processes without a gateway."""
-        client = self.discord_rest_client
-        members = self.discord_guild_members
+        client = self.infra.discord_rest_client
+        members = self.infra.discord_guild_members
         if client is None or members is None:
             return None
         return BallotRecounter(self.votes, DiscordVoteCards(client), DiscordVoterLookup(self.accounts), members)
 
     @cached_property
     def accounts(self) -> AccountService:
-        mojang = MojangClient(profile_url=str(self.config.upstream_http.mojang_profile_url))
-        self.resources.push_async_callback(mojang.aclose)
         return AccountService(
-            mojang.get_username,
+            self.infra.mojang.get_username,
             generate_verification_code,
             uow_factory=self.uow_factory,
+            actor=self.context.effective,
         )
 
     @cached_property
@@ -625,6 +791,7 @@ class Infrastructure:
         return InstallationCredentialService(
             MinecraftSecretCodec(pepper.get_secret_value().encode()),
             uow_factory=self.uow_factory,
+            actor=self.context.effective,
         )
 
     @cached_property
@@ -635,32 +802,18 @@ class Infrastructure:
         return PlayerAuthorizationService(
             MinecraftSecretCodec(pepper.get_secret_value().encode()),
             uow_factory=self.uow_factory,
+            actor=self.context.effective,
         )
 
     @cached_property
     def web_auth(self) -> WebSessionService | None:
-        """Browser login over every provider this deployment has credentials for.
-
-        The httpx client is owned here rather than by the service, so adding a second
-        provider shares one connection pool instead of opening a second.
-        """
-        if self.config.oauth is None or self.config.session_pepper is None:
+        """Browser login over every provider this deployment has credentials for."""
+        oauth = self.config.oauth
+        if oauth is None or self.config.session_pepper is None or not self.infra.oauth_providers:
             return None
-        clients = self.config.oauth.clients()
-        if not clients:
-            return None
-        http = httpx.AsyncClient(timeout=10)
-        self.resources.push_async_callback(http.aclose)
-        providers: dict[str, OAuthProvider] = {}
-        for provider, credentials in clients.items():
-            factory = PROVIDER_FACTORIES.get(provider)
-            if factory is None:
-                continue
-            adapter = factory(credentials, http, upstreams=self.config.upstream_http)
-            providers[adapter.slug] = adapter
         return WebSessionService(
-            providers,
-            self.config.oauth.session_ttl_hours,
+            self.infra.oauth_providers,
+            oauth.session_ttl_hours,
             self.config.session_pepper.get_secret_value(),
             uow_factory=self.uow_factory,
         )
@@ -673,6 +826,7 @@ class Infrastructure:
         return CliAuthorizationService(
             CliSecretCodec(pepper.get_secret_value().encode()),
             uow_factory=self.uow_factory,
+            actor=self.context.effective,
         )
 
     @cached_property
@@ -682,6 +836,7 @@ class Infrastructure:
             uow_factory=self.uow_factory,
             retention_hours=self.config.diagnostics.retention_hours,
             max_traceback_chars=self.config.diagnostics.max_traceback_chars,
+            actor=self.context.effective,
         )
 
     @cached_property
@@ -692,7 +847,24 @@ class Infrastructure:
             self.config.api_key_pepper.get_secret_value(),
             uow_factory=self.uow_factory,
             permissions=self.permissions,
+            actor=self.context.effective,
         )
+
+    @cached_property
+    def viewer_queries(self) -> ViewerQueries:
+        return ViewerQueries(self.uow_factory, self.permissions, actor=self.context.effective)
+
+    @cached_property
+    def idempotency(self) -> IdempotencyService:
+        return IdempotencyService(uow_factory=self.uow_factory, actor=self.context.effective)
+
+    @cached_property
+    def domain_events(self) -> DomainEventService:
+        return DomainEventService(uow_factory=self.uow_factory, actor=self.context.effective)
+
+    @cached_property
+    def impersonation(self) -> ImpersonationService:
+        return ImpersonationService(self.uow_factory, self.permissions)
 
 
 def create_api_applications(
@@ -700,70 +872,77 @@ def create_api_applications(
 ) -> Callable[[ActingContext], ApiApplication]:
     """Return an opener for applications with only the HTTP API's capabilities."""
     infra = Infrastructure(db, config, resources_stack)
-    encryption = config.idempotency_encryption
-    if encryption is None:
+    if config.idempotency_encryption is None:
         msg = "The API runtime requires an idempotency response-encryption keyring."
         raise RuntimeError(msg)
-    views = ViewerQueries(infra.uow_factory, infra.permissions)
-    application = ApiApplication(
-        collections=CollectionService(infra.uow_factory),
-        catalogue_reports=infra.catalogue_reports,
-        catalogue_exports=CatalogueExports(
-            partial(export_snapshot, db.async_session, infra.unit_of_work), infra.embedding_service, infra.permissions
-        ),
-        account_exports=AccountExports(partial(export_snapshot, db.async_session, infra.unit_of_work)),
-        impersonation=ImpersonationService(infra.uow_factory, infra.permissions),
-        viewer_queries=views,
-        record_previews=RecordPreviews(
-            infra.record_computation,
-            infra.version_service,
-            infra.submissions.drafts,
-            views,
-            uow_factory=infra.uow_factory,
-        ),
-        submission_reviews=SubmissionReviews(views, infra.edits, infra.uow_factory, infra.permissions),
-        settings=infra.settings,
-        edits=infra.edits,
-        builds=infra.builds,
-        error_reports=infra.error_reports,
-        api_keys=infra.api_keys,
-        web_auth=infra.web_auth,
-        cli_authorization=infra.cli_authorization,
-        idempotency=IdempotencyService(uow_factory=infra.uow_factory),
-        notifications=infra.notifications,
-        build_queries=infra.build_queries,
-        permissions=infra.permissions,
-        permission_admin=infra.permission_admin,
-        permission_epoch=infra.permission_epoch,
-        records=infra.records,
-        record_administration=RecordAdministrationService(
-            infra.record_computation, infra.permissions, uow_factory=infra.uow_factory
-        ),
-        public_records=infra.public_records,
-        catalogue_stats=CatalogueStatsService(uow_factory=infra.uow_factory),
-        door_record_queries=DoorRecordQueryService(uow_factory=infra.uow_factory),
-        range_publication=infra.range_publication,
-        schematics=infra.schematics,
-        search=infra.search,
-        tags=infra.tags,
-        submission_forms=infra.submissions.forms,
-        submission_drafts=infra.submissions.drafts,
-        submission_finalization=infra.submissions.finalization,
-        submission_schematics=infra.submissions.draft_schematics,
-        submission_recalculations=infra.submissions.recalculations,
-        submission_intake=infra.submissions.intake,
-        submission_inference=infra.submissions.inference,
-        suggestions=infra.suggestions,
-        media_jobs=infra.media_jobs,
-        published_build_media=infra.published_build_media,
-        minecraft_installations=infra.minecraft_installations,
-        minecraft_player_authorization=infra.minecraft_player_authorization,
-        accounts=infra.accounts,
-        versions=infra.version_service,
-        votes=infra.votes,
-    )
-    # Services are still process-wide; they move into the per-invocation application as they migrate.
-    return lambda _context: application
+
+    def open_application(context: ActingContext) -> ApiApplication:
+        services = infra.open(context)
+        submissions = services.submissions
+        return ApiApplication(
+            collections=CollectionService(services.uow_factory, actor=context.effective),
+            catalogue_reports=services.catalogue_reports,
+            catalogue_exports=CatalogueExports(
+                services.snapshots, services.embedding_service, services.permissions, actor=context.effective
+            ),
+            account_exports=AccountExports(services.snapshots, actor=context.effective),
+            impersonation=services.impersonation,
+            viewer_queries=services.viewer_queries,
+            record_previews=RecordPreviews(
+                services.record_computation,
+                services.version_service,
+                submissions.drafts,
+                services.viewer_queries,
+                uow_factory=services.uow_factory,
+                candidates=infra.preview_candidates,
+            ),
+            submission_reviews=SubmissionReviews(
+                services.viewer_queries,
+                services.edits,
+                services.uow_factory,
+                services.permissions,
+                actor=context.effective,
+            ),
+            settings=services.settings,
+            edits=services.edits,
+            builds=services.builds,
+            error_reports=services.error_reports,
+            api_keys=services.api_keys,
+            web_auth=services.web_auth,
+            cli_authorization=services.cli_authorization,
+            idempotency=services.idempotency,
+            notifications=services.notifications,
+            build_queries=services.build_queries,
+            permissions=services.permissions,
+            permission_admin=services.permission_admin,
+            permission_epoch=infra.permission_epoch,
+            records=services.records,
+            record_administration=services.record_administration,
+            public_records=services.public_records,
+            catalogue_stats=CatalogueStatsService(uow_factory=services.uow_factory),
+            door_record_queries=services.door_record_queries,
+            range_publication=services.range_publication,
+            schematics=services.schematics,
+            search=services.search,
+            tags=services.tags,
+            submission_forms=submissions.forms,
+            submission_drafts=submissions.drafts,
+            submission_finalization=submissions.finalization,
+            submission_schematics=submissions.draft_schematics,
+            submission_recalculations=submissions.recalculations,
+            submission_intake=submissions.intake,
+            submission_inference=submissions.inference,
+            suggestions=services.suggestions,
+            media_jobs=services.media_jobs,
+            published_build_media=services.published_build_media,
+            minecraft_installations=services.minecraft_installations,
+            minecraft_player_authorization=services.minecraft_player_authorization,
+            accounts=services.accounts,
+            versions=services.version_service,
+            votes=services.votes,
+        )
+
+    return open_application
 
 
 def create_bot_applications(
@@ -771,65 +950,58 @@ def create_bot_applications(
 ) -> Callable[[ActingContext], BotApplication]:
     """Return an opener for applications with only Discord gateway capabilities."""
     infra = Infrastructure(db, config, resources_stack)
-    application = BotApplication(
-        impersonation=ImpersonationService(infra.uow_factory, infra.permissions),
-        builds=infra.builds,
-        catalogue_reports=infra.catalogue_reports,
-        error_reports=infra.error_reports,
-        build_inference=infra.build_inference,
-        submission_forms=infra.submissions.forms,
-        submission_drafts=infra.submissions.drafts,
-        submission_finalization=infra.submissions.finalization,
-        submission_schematics=infra.submissions.draft_schematics,
-        submission_recalculations=infra.submissions.recalculations,
-        submission_intake=infra.submissions.intake,
-        submission_uploads=infra.submissions.uploads,
-        submission_inference=infra.submissions.inference,
-        restrictions=infra.restrictions,
-        build_queries=infra.build_queries,
-        messages=MessageService(uow_factory=infra.uow_factory),
-        posts=PostService(uow_factory=infra.uow_factory),
-        permissions=infra.permissions,
-        permission_admin=infra.permission_admin,
-        permission_epoch=infra.permission_epoch,
-        records=infra.records,
-        public_records=infra.public_records,
-        record_administration=RecordAdministrationService(
-            infra.record_computation, infra.permissions, uow_factory=infra.uow_factory
-        ),
-        schematics=infra.schematics,
-        published_build_media=infra.published_build_media,
-        schematic_summaries=SchematicServiceSummaryProvider(
-            infra.schematics,
-            public_base_url=(
-                str(infra.config.schematics.render_public_base_url)
-                if infra.config.schematics.render_public_base_url
-                else None
-            ),
-        ),
-        search=infra.search,
-        tags=infra.tags,
-        settings=infra.settings,
-        edits=infra.edits,
-        starboards=infra.starboards,
-        suggestions=infra.bot_suggestions,
-        accounts=infra.accounts,
-        versions=infra.version_service,
-        votes=infra.votes,
-        vote_cards=DiscordVoteCards,
-        discord_reconciliation=DiscordReconciliationService(uow_factory=infra.uow_factory),
-        domain_events=DomainEventService(uow_factory=infra.uow_factory),
-        notifications=infra.notifications,
-        open_topic_bridge=partial(open_topic_bridge, config.database),
-        welcome_relay=WelcomeRelayService(
-            WelcomeRelayPolicy(
-                welcome_channel_id=RuntimeSettings().welcome_channel_id,
-                forward_chance=RuntimeSettings().welcome_forward_chance,
-            )
-        ),
+    summary_base_url = (
+        str(config.schematics.render_public_base_url) if config.schematics.render_public_base_url else None
     )
-    # Services are still process-wide; they move into the per-invocation application as they migrate.
-    return lambda _context: application
+
+    def open_application(context: ActingContext) -> BotApplication:
+        services = infra.open(context)
+        submissions = services.submissions
+        return BotApplication(
+            impersonation=services.impersonation,
+            builds=services.builds,
+            catalogue_reports=services.catalogue_reports,
+            error_reports=services.error_reports,
+            build_inference=services.build_inference,
+            submission_forms=submissions.forms,
+            submission_drafts=submissions.drafts,
+            submission_finalization=submissions.finalization,
+            submission_schematics=submissions.draft_schematics,
+            submission_recalculations=submissions.recalculations,
+            submission_intake=submissions.intake,
+            submission_uploads=submissions.uploads,
+            submission_inference=submissions.inference,
+            restrictions=services.restrictions,
+            build_queries=services.build_queries,
+            messages=MessageService(uow_factory=services.uow_factory),
+            posts=PostService(uow_factory=services.uow_factory),
+            permissions=services.permissions,
+            permission_admin=services.permission_admin,
+            permission_epoch=infra.permission_epoch,
+            records=services.records,
+            public_records=services.public_records,
+            record_administration=services.record_administration,
+            schematics=services.schematics,
+            published_build_media=services.published_build_media,
+            schematic_summaries=SchematicServiceSummaryProvider(services.schematics, public_base_url=summary_base_url),
+            search=services.search,
+            tags=services.tags,
+            settings=services.settings,
+            edits=services.edits,
+            starboards=services.starboards,
+            suggestions=services.bot_suggestions,
+            accounts=services.accounts,
+            versions=services.version_service,
+            votes=services.votes,
+            vote_cards=DiscordVoteCards,
+            discord_reconciliation=DiscordReconciliationService(uow_factory=services.uow_factory),
+            domain_events=services.domain_events,
+            notifications=services.notifications,
+            open_topic_bridge=partial(open_topic_bridge, config.database),
+            welcome_relay=infra.welcome_relay,
+        )
+
+    return open_application
 
 
 def create_worker_applications(
@@ -837,64 +1009,68 @@ def create_worker_applications(
 ) -> Callable[[ActingContext], WorkerApplication]:
     """Return an opener for applications with only background jobs' capabilities."""
     infra = Infrastructure(db, config, resources_stack)
-    idempotency = IdempotencyService(uow_factory=infra.uow_factory)
+    event_wake_listener = (
+        None if config.database.listener_url is None else DomainEventWakeListener(config.database.listener_url)
+    )
+    media_base_url = str(config.media.public_base_url or config.schematics.render_public_base_url)
+    queue_health = PostgresQueueHealthMonitor(db.async_session)
 
-    async def purge_mutation_outcomes(*, context: ActingContext) -> int:
-        removed = await idempotency.purge_expired(context=context)
-        async with infra.uow_factory() as uow:
-            await uow.edits.purge_expired(now=Instant.now())
-            await uow.commit()
-        return removed
+    def open_application(context: ActingContext) -> WorkerApplication:
+        services = infra.open(context)
+        submissions = services.submissions
 
-    media_worker = (
-        BuildMediaWorker(
-            infra.media_processing,
-            str(config.media.public_base_url or config.schematics.render_public_base_url),
-            artifacts=infra.artifacts,
-            read_embeds=infra.discord_rest_client is not None,
-            fetch=BuildImageSourceFetcher(infra.uow_factory, infra.discord_rest_client).fetch_source,
-            previews=infra.media_processor.generate_previews,
-            uow_factory=infra.uow_factory,
+        async def purge_mutation_outcomes() -> int:
+            removed = await services.idempotency.purge_expired()
+            async with services.uow_factory() as uow:
+                await uow.edits.purge_expired(now=Instant.now())
+                await uow.commit()
+            return removed
+
+        media_worker = (
+            BuildMediaWorker(
+                services.media_processing,
+                media_base_url,
+                artifacts=infra.artifacts,
+                read_embeds=infra.discord_rest_client is not None,
+                fetch=BuildImageSourceFetcher(services.uow_factory, infra.discord_rest_client).fetch_source,
+                previews=infra.media_processor.generate_previews,
+                uow_factory=services.uow_factory,
+            )
+            if services.media_runner and services.published_build_media
+            else None
         )
-        if infra.media_runner and infra.published_build_media
-        else None
-    )
+        return WorkerApplication(
+            builds=services.builds,
+            error_reports=services.error_reports,
+            artifacts=infra.artifacts,
+            votes=services.votes,
+            ballot_recounter=services.rest_ballot_recounter,
+            range_publication=services.range_publication,
+            records=services.record_computation,
+            events=services.domain_events,
+            event_wake_listener=event_wake_listener,
+            notifications=services.notifications,
+            schematics=services.schematics,
+            schematic_jobs=services.schematic_jobs,
+            schematic_renders=SchematicRenderJobService(uow_factory=services.uow_factory, actor=context.effective),
+            mirror_build_image=media_worker.process_links if media_worker else None,
+            preview_retained_image=media_worker.process_retained if media_worker else None,
+            media_runner=services.media_runner,
+            media_cleanup=services.media_cleanup,
+            submission_finalization=submissions.finalization_worker,
+            embeddings=services.embedding_service,
+            search_embeddings=services.search_embeddings,
+            refresh_search_index=partial(refresh_search_index, services.uow_factory, actor=context.effective),
+            record_queue_health=queue_health.record,
+            purge_idempotency=purge_mutation_outcomes,
+            purge_work_activity=partial(purge_work_activity, services.uow_factory, actor=context.effective),
+            submission_drafts=submissions.drafts,
+            submission_schematics=submissions.draft_schematics,
+            submission_inference=submissions.inference,
+            open_topic_bridge=partial(open_topic_bridge, config.database),
+        )
 
-    application = WorkerApplication(
-        builds=infra.builds,
-        error_reports=infra.error_reports,
-        artifacts=infra.artifacts,
-        votes=infra.votes,
-        ballot_recounter=infra.rest_ballot_recounter,
-        range_publication=infra.range_publication,
-        records=infra.record_computation,
-        events=DomainEventService(uow_factory=infra.uow_factory),
-        event_wake_listener=(
-            None if config.database.listener_url is None else DomainEventWakeListener(config.database.listener_url)
-        ),
-        notifications=infra.notifications,
-        schematics=infra.schematics,
-        schematic_jobs=infra.schematic_jobs,
-        schematic_renders=SchematicRenderJobService(uow_factory=infra.uow_factory),
-        mirror_build_image=media_worker.process_links if media_worker else None,
-        preview_retained_image=media_worker.process_retained if media_worker else None,
-        media_runner=infra.media_runner,
-        media_cleanup=infra.media_cleanup,
-        submission_finalization=infra.submissions.finalization_worker,
-        index_build_embedding=lambda event: infra.embedding_service.handle(event, context=ActingContext.current()),
-        search_embeddings=infra.search_embeddings,
-        refresh_search_index=partial(refresh_search_index, infra.uow_factory),
-        record_queue_health=PostgresQueueHealthMonitor(db.async_session).record,
-        purge_idempotency=purge_mutation_outcomes,
-        purge_work_activity=partial(purge_work_activity, infra.uow_factory),
-        expire_submission_drafts=infra.submissions.drafts.expire_due,
-        cleanup_submission_schematics=infra.submissions.draft_schematics.cleanup,
-        process_submission_schematics=infra.submissions.draft_schematics.process_pending,
-        cleanup_submission_inference=infra.submissions.inference.cleanup,
-        open_topic_bridge=partial(open_topic_bridge, config.database),
-    )
-    # Services are still process-wide; they move into the per-invocation application as they migrate.
-    return lambda _context: application
+    return open_application
 
 
 def _create_runtime[AppT](

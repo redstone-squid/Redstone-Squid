@@ -13,7 +13,7 @@ from squid.core.auth.models.entities import ApiKey
 from squid.core.auth.models.sessions import ImpersonationSession, OAuthState, WebSession
 from squid.core.permissions.application.ports import PermissionUnitOfWork
 from squid.core.permissions.domain import Pattern
-from squid.core.unit_of_work import UnitOfWork
+from squid.core.unit_of_work import AttributedUnitOfWork
 
 
 class WebSessionRepository(Protocol):
@@ -102,7 +102,7 @@ class BrowserAccountRepository(Protocol):
     ) -> Account: ...
 
 
-class WebSessionUnitOfWork(UnitOfWork, Protocol):
+class WebSessionUnitOfWork(AttributedUnitOfWork, Protocol):
     @property
     def accounts(self) -> BrowserAccountRepository: ...
 
@@ -122,7 +122,7 @@ class ImpersonationAccounts(Protocol):
     async def get_by_id(self, account_id: int) -> Account | None: ...
 
 
-class ImpersonationUnitOfWork(PermissionUnitOfWork, Protocol):
+class ImpersonationUnitOfWork(PermissionUnitOfWork, AttributedUnitOfWork, Protocol):
     @property
     def impersonation(self) -> ImpersonationRepository: ...
 

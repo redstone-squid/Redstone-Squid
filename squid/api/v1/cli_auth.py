@@ -7,7 +7,7 @@ without repeating browser approval. Device revocation invalidates its sessions.
 """
 
 import hashlib
-from typing import Annotated, Protocol, cast
+from typing import Annotated, Protocol
 from uuid import UUID
 
 from litestar import Request, Router, delete, get, post
@@ -34,7 +34,6 @@ from squid.api.v1.schemas.cli_auth import (
     IssuedCliSessionResponse,
     UserCode,
 )
-from squid.core.actors import ActingContext
 from squid.core.cli_auth.domain import CliIdentity, IssuedCliEnrollment, IssuedCliSession, IssuedCliSessionChallenge
 from squid.core.cli_auth.models import CliDevice, CliDeviceEnrollment
 from squid.core.errors import AuthenticationError, NotFoundError, ServiceUnavailableError
@@ -52,9 +51,9 @@ class CliAuthorizationHttpService(Protocol):
         label: str,
     ) -> IssuedCliEnrollment: ...
 
-    async def preview_enrollment(self, user_code: str, *, context: ActingContext) -> CliDeviceEnrollment: ...
+    async def preview_enrollment(self, user_code: str) -> CliDeviceEnrollment: ...
 
-    async def approve_enrollment(self, *, context: ActingContext, user_code: str) -> CliDeviceEnrollment: ...
+    async def approve_enrollment(self, *, user_code: str) -> CliDeviceEnrollment: ...
 
     async def exchange_enrollment(self, *, device_code: str, signature: bytes) -> IssuedCliSession: ...
 
@@ -69,11 +68,11 @@ class CliAuthorizationHttpService(Protocol):
         signature: bytes,
     ) -> IssuedCliSession: ...
 
-    async def list_devices(self, *, context: ActingContext) -> tuple[CliDevice, ...]: ...
+    async def list_devices(self) -> tuple[CliDevice, ...]: ...
 
-    async def revoke_device(self, *, context: ActingContext, device_id: UUID) -> bool: ...
+    async def revoke_device(self, *, device_id: UUID) -> bool: ...
 
-    async def revoke_current_session(self, identity: CliIdentity, *, context: ActingContext) -> bool: ...
+    async def revoke_current_session(self, identity: CliIdentity) -> bool: ...
 
 
 class CliAuthApplication(Protocol):
@@ -82,19 +81,11 @@ class CliAuthApplication(Protocol):
     cli_authorization: CliAuthorizationHttpService | None
 
 
-class _CliAuthRuntime(Protocol):
-    services: CliAuthApplication
-
-
-class _CliAuthAppState(Protocol):
-    runtime: _CliAuthRuntime
-    config: object
-
-
-def get_cli_authorization_service(request: Request) -> CliAuthorizationHttpService:
+def get_cli_authorization_service(
+    application: NamedDependency[SkipValidation[CliAuthApplication]],
+) -> CliAuthorizationHttpService:
     """Resolve CLI authorization without importing the global runtime bundle."""
-    state = cast(_CliAuthAppState, request.app.state)
-    service = state.runtime.services.cli_authorization
+    service = application.cli_authorization
     if service is None:
         raise ServiceUnavailableError(resource="cli_auth")
     return service
@@ -221,7 +212,7 @@ async def preview_enrollment(
     cli: CliAuthorization, context: BrowserContext, user_code: Annotated[UserCode, QueryParameter()]
 ) -> CliEnrollmentApprovalResponse:
     """Show a device label and fingerprint before the browser grants access."""
-    enrollment = await cli.preview_enrollment(user_code, context=context)
+    enrollment = await cli.preview_enrollment(user_code)
     return CliEnrollmentApprovalResponse.from_domain(enrollment)
 
 
@@ -248,7 +239,7 @@ async def approve_enrollment(
     _reservation: NamedDependency[SkipValidation[None]],
 ) -> CliEnrollmentApprovalResponse:
     """Approve the previewed CLI device as the signed-in browser account."""
-    enrollment = await cli.approve_enrollment(user_code=data.user_code, context=context)
+    enrollment = await cli.approve_enrollment(user_code=data.user_code)
     return CliEnrollmentApprovalResponse.from_domain(enrollment)
 
 
@@ -334,7 +325,7 @@ async def list_devices(
     page_size: PageSizeParam = 50,
 ) -> Page[CliDeviceResponse]:
     """List browser-account-owned devices without exposing public keys."""
-    devices = await cli.list_devices(context=context)
+    devices = await cli.list_devices()
     page = sort.page(
         devices,
         selector=resolve_selector(offset=offset, cursor=cursor),
@@ -369,7 +360,7 @@ async def revoke_device(
     _reservation: NamedDependency[SkipValidation[None]],
 ) -> None:
     """Revoke an account-owned device and every session issued beneath it."""
-    if not await cli.revoke_device(device_id=device_id, context=context):
+    if not await cli.revoke_device(device_id=device_id):
         raise NotFoundError
 
 
@@ -396,7 +387,7 @@ async def revoke_current_session(
     _reservation: NamedDependency[SkipValidation[None]],
 ) -> None:
     """Revoke the exact CLI bearer session authenticating this request."""
-    if not await cli.revoke_current_session(identity, context=caller.context()):
+    if not await cli.revoke_current_session(identity):
         raise AuthenticationError
 
 

@@ -5,7 +5,7 @@ from contextlib import AbstractAsyncContextManager
 
 from whenever import Instant
 
-from squid.core.actors import ActingContext, WorkerActor, application_operation
+from squid.core.actors import Actor, WorkerActor
 from squid.core.permissions.application import PermissionService
 from squid.core.permissions.domain.catalogue import VERSION_ENTRY_CREATE, VERSION_ENTRY_DELETE, VERSION_ENTRY_EDIT
 from squid.core.unit_of_work import UnitOfWorkFactory
@@ -23,11 +23,11 @@ from squid.core.versions.errors import InvalidVersionError, VersionCatalogUnavai
 class VersionService:
     """Parse, store, and list recognized Minecraft versions."""
 
-    def __init__(self, *, uow_factory: UnitOfWorkFactory[VersionUnitOfWork]) -> None:
+    def __init__(self, *, uow_factory: UnitOfWorkFactory[VersionUnitOfWork], actor: Actor) -> None:
+        self._actor = actor
         self._uow_factory = uow_factory
         self._permissions = PermissionService(uow_factory=uow_factory)
 
-    @application_operation
     async def add(
         self,
         version_string: str,
@@ -35,7 +35,6 @@ class VersionService:
         edition: Edition | None = None,
         released_at: Instant | None = None,
         breaks_compatibility: bool = False,
-        context: ActingContext,
     ) -> VersionEntry:
         """Parse and store a version, using `edition` to override the parsed edition.
 
@@ -44,25 +43,21 @@ class VersionService:
         parsed_edition, major, minor, patch = parse_version_string(version_string)
         version = MinecraftVersion(edition or parsed_edition, major, minor, patch)
         async with self._uow_factory() as uow:
-            if not (
-                isinstance(context.effective, WorkerActor)
-                and context.effective.worker_name == "discord.version-announcement"
-            ):
-                await self._permissions.require(context.effective, VERSION_ENTRY_CREATE, uow=uow)
+            if not (isinstance(self._actor, WorkerActor) and self._actor.worker_name == "discord.version-announcement"):
+                await self._permissions.require(self._actor, VERSION_ENTRY_CREATE, uow=uow)
             stored = await uow.versions.add(version, released_at=released_at, breaks_compatibility=breaks_compatibility)
             await uow.commit()
             return stored
 
-    @application_operation
-    async def correct(self, version_id: int, correction: VersionCorrection, *, context: ActingContext) -> VersionEntry:
+    async def correct(self, version_id: int, correction: VersionCorrection) -> VersionEntry:
         """Fix a mistaken entry in place. Builds and records that use it show the corrected release.
 
         Raises VersionNotFoundError for an unknown ID, InvalidVersionError for a
         negative release number, and VersionExistsError when the result duplicates
         another entry.
         """
-        async with self._uow_factory() as uow, self._editing_builds(uow, context, "version_correction"):
-            await self._permissions.require(context.effective, VERSION_ENTRY_EDIT, uow=uow)
+        async with self._uow_factory() as uow, self._editing_builds(uow, self._actor, "version_correction"):
+            await self._permissions.require(self._actor, VERSION_ENTRY_EDIT, uow=uow)
             entry = await uow.versions.get(version_id)
             if entry is None:
                 raise VersionNotFoundError(version_id)
@@ -72,75 +67,64 @@ class VersionService:
             await uow.commit()
             return stored
 
-    @application_operation
-    async def delete(self, version_id: int, *, context: ActingContext) -> None:
+    async def delete(self, version_id: int) -> None:
         """Delete an entry nothing uses yet, such as one added by mistake.
 
         Raises VersionNotFoundError for an unknown ID and VersionInUseError when
         builds or records refer to it; correct those entries instead.
         """
-        async with self._uow_factory() as uow, self._editing_builds(uow, context, "version_delete"):
-            await self._permissions.require(context.effective, VERSION_ENTRY_DELETE, uow=uow)
+        async with self._uow_factory() as uow, self._editing_builds(uow, self._actor, "version_delete"):
+            await self._permissions.require(self._actor, VERSION_ENTRY_DELETE, uow=uow)
             if not await uow.versions.delete(version_id):
                 raise VersionNotFoundError(version_id)
             await uow.commit()
 
     @staticmethod
-    def _editing_builds(
-        uow: VersionUnitOfWork, context: ActingContext, source: str
-    ) -> AbstractAsyncContextManager[None]:
+    def _editing_builds(uow: VersionUnitOfWork, actor: Actor, source: str) -> AbstractAsyncContextManager[None]:
         # A build's history snapshot includes its version labels, so PostgreSQL records
         # changes to a version that builds use as edits of those builds.
-        actor = context.effective
         return uow.builds.editing(
             actor=actor.linked_account_id if actor.linked_account_id is not None else actor.reference, source=source
         )
 
-    @application_operation
-    async def data_version_for(self, version_label: str, *, context: ActingContext) -> int | None:
+    async def data_version_for(self, version_label: str) -> int | None:
         """Return the saved-data version, or None for an invalid, unknown, or unmapped release."""
         async with self._uow_factory() as uow:
             return await uow.versions.data_version_for(version_label)
 
-    @application_operation
-    async def label_for_data_version(self, data_version: int, *, context: ActingContext) -> str | None:
+    async def label_for_data_version(self, data_version: int) -> str | None:
         """Return the earliest matching catalogue release, or None if no release matches."""
         async with self._uow_factory() as uow:
             return await uow.versions.label_for_data_version(data_version)
 
-    @application_operation
-    async def list_versions(self, edition: Edition, *, context: ActingContext) -> list[VersionEntry]:
+    async def list_versions(self, edition: Edition) -> list[VersionEntry]:
         """Return catalog versions for one edition, from oldest to newest."""
         async with self._uow_factory() as uow:
             return await uow.versions.list(edition)
 
-    @application_operation
-    async def list_all(self, *, context: ActingContext) -> list[VersionEntry]:
+    async def list_all(self) -> list[VersionEntry]:
         """List Java versions followed by Bedrock versions, oldest first within each edition."""
         async with self._uow_factory() as uow:
             java = await uow.versions.list("Java")
             bedrock = await uow.versions.list("Bedrock")
             return [*java, *bedrock]
 
-    @application_operation
-    async def list_display(self, edition: Edition, *, limit: int | None = None, context: ActingContext) -> list[str]:
+    async def list_display(self, edition: Edition, *, limit: int | None = None) -> list[str]:
         """Return oldest-first display strings, optionally sliced to `limit`."""
-        versions = await self.list_versions(edition, context=context)
+        versions = await self.list_versions(edition)
         return [str(version) for version in (versions if limit is None else versions[:limit])]
 
-    @application_operation
-    async def newest(self, edition: Edition, *, context: ActingContext) -> str:
+    async def newest(self, edition: Edition) -> str:
         """Return the newest recognized version as a display string.
 
         Raise VersionCatalogUnavailableError if the edition has no catalog entries.
         """
-        versions = await self.list_versions(edition, context=context)
+        versions = await self.list_versions(edition)
         if not versions:
             raise VersionCatalogUnavailableError(edition)
         return str(versions[-1])
 
-    @application_operation
-    async def resolve_spec(self, version_spec: str, *, context: ActingContext) -> list[str]:
+    async def resolve_spec(self, version_spec: str) -> list[str]:
         """Resolve comma-separated version selections against the catalog.
 
         `1.19` selects every known patch in that release. `1.19 - 1.20` includes
@@ -163,7 +147,7 @@ class VersionService:
         if not normalized_spec and version_spec.strip() in {"Java", "Bedrock"}:
             return []
         normalized_spec = re.sub(r"(?<=\d)\s*[~\uff5e\u2013\u2014]\s*(?=\d)", " - ", normalized_spec)
-        versions = await self.list_versions(edition, context=context)
+        versions = await self.list_versions(edition)
         available = [(entry.version.major, entry.version.minor, entry.version.patch) for entry in versions]
         resolved: list[tuple[int, int, int]] = []
         excluded: list[tuple[int, int, int]] = []

@@ -46,8 +46,12 @@ type ErrorResponder = Callable[[sl.LayoutNode[ComponentsV2Target, sd.Request]], 
 
 
 def _reports_from(client: object) -> ErrorReportService | None:
-    """Read the error report store off a bot, tolerating a client that is not one."""
-    return getattr(getattr(client, "services", None), "error_reports", None)
+    """Open the error report store for the failing invocation, tolerating a client that is not a bot."""
+    open_application = getattr(client, "open", None)
+    if open_application is None:
+        return None
+    context = current_acting_context.get() or ActingContext.worker("discord-error-capture")
+    return open_application(context).error_reports
 
 
 @dataclass(frozen=True, slots=True)
@@ -265,7 +269,6 @@ async def _capture(
             reference=notice.reference,
             surface=surface,
             origin=command if isinstance(command, str) else None,
-            context=current_acting_context.get() or ActingContext.worker("discord-error-capture"),
             details=cast(Mapping[str, JSONValue], context),
             log_tail=buffer.drain(notice.error_id) if buffer is not None else (),
         )
@@ -477,7 +480,7 @@ class SquidCommandTree[ClientT: discord.Client](app_commands.CommandTree[ClientT
     @override
     async def _call(self, interaction: discord.Interaction[ClientT]) -> None:
         actor = UserActor(discord_user_id=interaction.user.id, guild_id=interaction.guild_id)
-        with ActingContext.direct(actor).scope():
+        with current_acting_context.set(ActingContext.direct(actor)):
             await self._dispatch_command(interaction)
 
     async def _dispatch_command(self, interaction: discord.Interaction[ClientT]) -> None:

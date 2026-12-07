@@ -25,9 +25,9 @@ from litestar.types import ASGIApp, Message, Receive, Scope, Send
 
 from squid.api.contract import iter_contract_routes
 from squid.api.security import Caller, current_caller
-from squid.core.actors import ActingContext
 from squid.core.errors import AuthenticationError
 from squid.core.idempotency import IdempotencyService, PendingRequest, StoredResponse, UnsafeHttpMethod
+from squid.runtime import ApiApplication, ApplicationRuntime
 
 _UNSAFE_METHODS = frozenset(UnsafeHttpMethod)
 _REPLAYED_HEADERS = frozenset({"cache-control", "content-language", "content-type", "etag", "location", "pragma"})
@@ -61,7 +61,6 @@ class IdempotencyReservationState:
 
     service: IdempotencyService
     request: PendingRequest
-    context: ActingContext
     recoverable: bool = False
 
 
@@ -100,13 +99,12 @@ async def reserve_idempotent_request_for(
         return
     if namespace is None and caller.kind == "anonymous":
         raise AuthenticationError
-    service = cast(IdempotencyService, request.app.state.runtime.services.idempotency)
+    runtime = cast(ApplicationRuntime[ApiApplication], request.app.state.runtime)
+    service = runtime.open(caller.context()).idempotency
     route_path = request.scope.get("path_template", request.url.path)
     fingerprint = await _request_fingerprint(request, route_path)
-    context = caller.context()
     reservation = await service.reserve(
         caller=namespace or caller.subject,
-        context=context,
         key=idempotency_key,
         fingerprint=fingerprint,
         method=UnsafeHttpMethod(request.method),
@@ -115,7 +113,7 @@ async def reserve_idempotent_request_for(
     )
     if isinstance(reservation, StoredResponse):
         raise IdempotencyReplay(reservation)
-    setattr(request.state, _STATE_KEY, IdempotencyReservationState(service, reservation, context, recoverable))
+    setattr(request.state, _STATE_KEY, IdempotencyReservationState(service, reservation, recoverable))
 
 
 def edit_operation_id(request: Request, _reservation: NamedDependency[None] = None) -> UUID:
@@ -180,7 +178,7 @@ class CompleteIdempotentResponseMiddleware:
         # durable response commit settles.
         if not pending.recoverable or response.status_code < 500:
             with CancelScope(shield=True):
-                stored = await pending.service.complete(pending.request, response, context=pending.context)
+                stored = await pending.service.complete(pending.request, response)
             if stored != response:
                 await ASGIResponse(body=stored.body, status_code=stored.status_code, headers=dict(stored.headers))(
                     scope, receive, send
@@ -203,7 +201,7 @@ async def complete_failed_request(request: Request, response: Response) -> Respo
         body=response.render(response.content, response.media_type or "application/json"),
     )
     with CancelScope(shield=True):
-        stored = await pending.service.complete(pending.request, stored, context=pending.context)
+        stored = await pending.service.complete(pending.request, stored)
     return Response(content=stored.body, status_code=stored.status_code, headers=dict(stored.headers))
 
 

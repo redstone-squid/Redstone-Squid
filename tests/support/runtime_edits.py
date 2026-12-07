@@ -13,12 +13,13 @@ from squid.core.permissions.application.services import PermissionService
 from squid.core.settings.application import SettingsService
 from squid.core.settings.application.edits import RUNTIME_EDIT, RUNTIME_TARGET, RuntimeSettingsEdit
 from squid.core.unit_of_work import UnitOfWorkFactory
+from tests.support.database import acting_as
 
 
 async def edit_runtime(service: SettingsService, changes: Mapping[str, object], *, actor_account_id: int) -> None:
     factory = cast(UnitOfWorkFactory[SqlAlchemyUnitOfWork], service._uow_factory)
     executor = EditExecutor(
-        factory,
+        acting_as(factory, ActingContext.direct(UserActor(account_id=actor_account_id, is_bot_owner=True))),
         {
             RUNTIME_EDIT: RuntimeSettingsEdit(PermissionService(uow_factory=factory), service._runtime_defaults),
         },
@@ -26,6 +27,5 @@ async def edit_runtime(service: SettingsService, changes: Mapping[str, object], 
     await executor.execute(
         EditCommand(
             RUNTIME_EDIT, (LatestRevision(RUNTIME_TARGET),), EditValues.of(cast(Mapping[str, JsonValue], changes))
-        ),
-        context=ActingContext.direct(UserActor(account_id=actor_account_id, is_bot_owner=True)),
+        )
     )

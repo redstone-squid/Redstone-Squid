@@ -7,7 +7,7 @@ from uuid import UUID, uuid4
 import pytest
 from whenever import Instant
 
-from squid.core.actors import ActingContext, Actor, UserActor
+from squid.core.actors import Actor, UserActor
 from squid.core.builds.form import SubmissionOrigin
 from squid.core.media.application.jobs import (
     MediaDraftUploadAuthorization,
@@ -68,18 +68,20 @@ def _snapshot(*, draft_id: UUID = DRAFT_ID, upload_id: UUID = UPLOAD_ID) -> Medi
     )
 
 
+OWNER = UserActor(account_id=7)
+
+
 @dataclass
 class FakeDrafts:
     """Record access checks and return the configured draft without evaluating actor permissions."""
 
     draft: StoredDraft
     calls: list[tuple[UUID, Actor]]
+    actor: Actor = OWNER
 
-    async def get_accessible(self, draft_id: UUID, *, context: ActingContext) -> StoredDraft:
-        actor = context.effective
-        with context.scope():
-            self.calls.append((draft_id, actor))
-            return self.draft
+    async def get_accessible(self, draft_id: UUID) -> StoredDraft:
+        self.calls.append((draft_id, self.actor))
+        return self.draft
 
 
 class FakeJobs:
@@ -92,31 +94,27 @@ class FakeJobs:
         self.submit_error: Exception | None = None
 
     async def submit_staged(
-        self,
-        submission: StagedMediaUploadSubmission,
-        *,
-        context: ActingContext,
-        authorization: MediaDraftUploadAuthorization | None = None,
+        self, submission: StagedMediaUploadSubmission, *, authorization: MediaDraftUploadAuthorization | None = None
     ) -> UUID:
         self.submissions.append((submission, authorization))
         if self.submit_error is not None:
             raise self.submit_error
         return UPLOAD_ID
 
-    async def get(self, upload_id: UUID, *, context: ActingContext) -> MediaJobSnapshot | None:
+    async def get(self, upload_id: UUID) -> MediaJobSnapshot | None:
         return self.snapshots.get(upload_id)
 
-    async def list_for_draft(self, draft_id: UUID, *, context: ActingContext) -> tuple[MediaJobSnapshot, ...]:
+    async def list_for_draft(self, draft_id: UUID) -> tuple[MediaJobSnapshot, ...]:
         return tuple(snapshot for snapshot in self.snapshots.values() if snapshot.upload.draft_id == draft_id)
 
-    async def attach(self, source_id: UUID, target_id: UUID, upload_id: UUID, *, context: ActingContext) -> bool:
+    async def attach(self, source_id: UUID, target_id: UUID, upload_id: UUID) -> bool:
         raise NotImplementedError
 
     async def download(self, artifact: StoredMediaArtifact, destination: Path) -> bool:
         destination.write_bytes(b"image")
         return True
 
-    async def discard(self, draft_id: UUID, upload_id: UUID, *, context: ActingContext) -> bool:
+    async def discard(self, draft_id: UUID, upload_id: UUID) -> bool:
         self.discarded.append((draft_id, upload_id))
         return upload_id in self.snapshots and self.snapshots[upload_id].upload.draft_id == draft_id
 
@@ -125,9 +123,7 @@ async def test_authorize_then_register_revalidates_owner_and_revision_and_consum
     drafts = FakeDrafts(_draft(revision=9), [])
     jobs = FakeJobs()
     service = DraftAttachmentService(drafts, jobs)
-    authority = await service.authorize_upload(
-        DRAFT_ID, MediaKind.IMAGE, context=ActingContext.for_actor(UserActor(account_id=7))
-    )
+    authority = await service.authorize_upload(DRAFT_ID, MediaKind.IMAGE)
     source = tmp_path / "source"
     source.write_bytes(b"png")
 
@@ -138,7 +134,7 @@ async def test_authorize_then_register_revalidates_owner_and_revision_and_consum
     )
 
     assert snapshot.upload.id == UPLOAD_ID
-    assert drafts.calls == [(DRAFT_ID, UserActor(account_id=7)), (DRAFT_ID, UserActor(account_id=7))]
+    assert drafts.calls == [(DRAFT_ID, OWNER), (DRAFT_ID, OWNER)]
     submission, authorization = jobs.submissions[0]
     assert submission.draft_id == DRAFT_ID
     assert submission.kind is MediaKind.IMAGE
@@ -159,7 +155,7 @@ async def test_register_cleans_staged_bytes_and_localizes_private_upload_conflic
 
     with pytest.raises(DraftMediaConflictError) as raised:
         await service.register(
-            DraftUploadAuthority(DRAFT_ID, 7, 4, MediaKind.IMAGE, ActingContext.direct(UserActor(account_id=7))),
+            DraftUploadAuthority(DRAFT_ID, 7, 4, MediaKind.IMAGE),
             StagedUpload(source, "image/png"),
             upload_id=UPLOAD_ID,
         )
@@ -174,7 +170,7 @@ async def test_register_rejects_reused_staging_authority(tmp_path: Path) -> None
     source = tmp_path / "source"
     source.write_bytes(b"png")
     staged = StagedUpload(source, "image/png")
-    authority = DraftUploadAuthority(DRAFT_ID, 7, 4, MediaKind.IMAGE, ActingContext.direct(UserActor(account_id=7)))
+    authority = DraftUploadAuthority(DRAFT_ID, 7, 4, MediaKind.IMAGE)
     await service.register(authority, staged, upload_id=UPLOAD_ID)
     second_source = tmp_path / "second-source"
     second_source.write_bytes(b"png")
@@ -203,7 +199,7 @@ async def test_cleanup_failure_does_not_mask_successful_registration(
     monkeypatch.setattr(Path, "unlink", fail_cleanup)
 
     snapshot = await service.register(
-        DraftUploadAuthority(DRAFT_ID, 7, 4, MediaKind.IMAGE, ActingContext.direct(UserActor(account_id=7))),
+        DraftUploadAuthority(DRAFT_ID, 7, 4, MediaKind.IMAGE),
         StagedUpload(source, "image/png"),
         upload_id=UPLOAD_ID,
     )
@@ -218,22 +214,21 @@ async def test_get_and_discard_enforce_ownership_then_draft_association() -> Non
     service = DraftAttachmentService(drafts, jobs)
 
     with pytest.raises(DraftMediaNotFoundError):
-        await service.get(DRAFT_ID, UPLOAD_ID, context=ActingContext.for_actor(UserActor(account_id=7)))
+        await service.get(DRAFT_ID, UPLOAD_ID)
     with pytest.raises(DraftMediaNotFoundError):
-        await service.discard(DRAFT_ID, UPLOAD_ID, context=ActingContext.for_actor(UserActor(account_id=7)))
+        await service.discard(DRAFT_ID, UPLOAD_ID)
 
-    assert drafts.calls == [(DRAFT_ID, UserActor(account_id=7)), (DRAFT_ID, UserActor(account_id=7))]
+    assert drafts.calls == [(DRAFT_ID, OWNER), (DRAFT_ID, OWNER)]
     assert jobs.discarded == [(DRAFT_ID, UPLOAD_ID)]
 
 
 async def test_staff_upload_authority_keeps_original_owner(tmp_path: Path) -> None:
-    drafts = FakeDrafts(_draft(), [])
+    actor = UserActor(account_id=99, guild_id=123, discord_role_ids=frozenset({456}), is_bot_owner=True)
+    drafts = FakeDrafts(_draft(), [], actor)
     jobs = FakeJobs()
     service = DraftAttachmentService(drafts, jobs)
-    actor = UserActor(account_id=99, guild_id=123, discord_role_ids=frozenset({456}), is_bot_owner=True)
-    authority = await service.authorize_upload(DRAFT_ID, MediaKind.IMAGE, context=ActingContext.for_actor(actor))
+    authority = await service.authorize_upload(DRAFT_ID, MediaKind.IMAGE)
     assert authority.account_id == drafts.draft.snapshot.owner_account_id
-    assert authority.context.effective == actor
     source = tmp_path / "source"
     source.write_bytes(b"image")
     await service.register(authority, StagedUpload(source, "image/png"), upload_id=UPLOAD_ID)

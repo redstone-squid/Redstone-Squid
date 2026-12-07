@@ -33,7 +33,6 @@ from squid.bot.submission.ui.inference import reopen_inference
 from squid.bot.submission.ui.saved_drafts import SavedDraftsScreen
 from squid.bot.submission.ui.source_preview import preview_build_source
 from squid.bot.utils.autocomplete import suggests
-from squid.core.actors import ActingContext
 from squid.core.builds.domain import DoorOrientationLiteral
 from squid.core.builds.domain.models import BuildCategoryLiteral
 from squid.core.search.domain import SearchMode
@@ -444,8 +443,8 @@ class BuildCommands[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
         self, request: sd.Request[Self, BotT], build_id: int, version: str, result: Literal["works", "fails"]
     ) -> None:
         actor = await request.client.actors.resolve(request, refresh=True)
-        counted = await request.client.services.builds.report_compatibility(
-            build_id, version, compatible=result == "works", context=ActingContext.for_actor(actor)
+        counted = await request.client.application_for(actor).builds.report_compatibility(
+            build_id, version, compatible=result == "works"
         )
         if counted:
             await request.respond(sl.status(tr(t"build-compatibility-report-saved = Compatibility report saved.")))

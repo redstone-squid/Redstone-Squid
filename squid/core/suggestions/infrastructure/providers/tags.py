@@ -7,14 +7,13 @@ restriction picked in Discord, on the web form, and in-game is spelled identical
 from collections.abc import Sequence
 from typing import Protocol
 
-from squid.core.actors import ActingContext
 from squid.core.builds.domain.compatibility import BuildEditions
 from squid.core.permissions.domain.catalogue import TAG_PROPOSAL_LIST
 from squid.core.suggestions.application import Candidate
 from squid.core.suggestions.application.queries import TagEntry
 from squid.core.suggestions.application.registry import SuggestionSource
 from squid.core.suggestions.domain import SourceKind, SuggestionRequest, ValueType, Visibility
-from squid.core.suggestions.infrastructure.cache import TtlCache
+from squid.core.suggestions.infrastructure.cache import SuggestionCache
 from squid.core.tags.domain import TagSemanticKind
 from squid.core.tags.models import TagDefinition
 
@@ -34,7 +33,7 @@ class TagReader(Protocol):
 class PendingTagDefinitions(Protocol):
     """Read the tag definitions awaiting moderation."""
 
-    async def pending(self, *, context: ActingContext) -> Sequence[TagDefinition]: ...
+    async def pending(self) -> Sequence[TagDefinition]: ...
 
 
 class TagProvider:
@@ -44,6 +43,7 @@ class TagProvider:
         self,
         reader: TagReader,
         semantic_kind: str,
+        cache: SuggestionCache,
         *,
         build_kind: str | None = None,
         authority: str | None = "official",
@@ -54,16 +54,18 @@ class TagProvider:
         self._build_kind = build_kind
         self._authority = authority
         self._by_id = by_id
-        self._cache = TtlCache[None, tuple[Candidate, ...]](self._load)
+        self._cache = cache
 
     async def candidates(self, request: SuggestionRequest) -> tuple[Candidate, ...]:
-        candidates = await self._cache.get(None)
+        candidates = await self._cache.get(
+            ("tags", self._semantic_kind, self._build_kind, self._authority, self._by_id), self._load
+        )
         editions = BuildEditions.from_compatibility(request.context.get("edition"))
         return (
             tuple(item for item in candidates if editions.allows(item.suggestion.edition)) if editions else candidates
         )
 
-    async def _load(self, _key: None) -> tuple[Candidate, ...]:
+    async def _load(self) -> tuple[Candidate, ...]:
         entries = _ordered(
             await self._reader.tag_entries(self._semantic_kind, build_kind=self._build_kind, authority=self._authority)
         )
@@ -100,7 +102,7 @@ class PendingTagProvider:
                 kind="tag",
                 terms=(item.display_name, item.stable_key, str(item.id)),
             )
-            for item in await self._tags.pending(context=ActingContext.current())
+            for item in await self._tags.pending()
         )
 
 
@@ -121,7 +123,9 @@ def _alias_hint(entry: TagEntry) -> str | None:
     return "also " + ", ".join(entry.aliases[:3])
 
 
-def tag_sources(repository: TagReader, tags: PendingTagDefinitions) -> tuple[SuggestionSource, ...]:
+def tag_sources(
+    repository: TagReader, tags: PendingTagDefinitions, cache: SuggestionCache
+) -> tuple[SuggestionSource, ...]:
     return (
         SuggestionSource(
             id="tags_pending",
@@ -133,35 +137,35 @@ def tag_sources(repository: TagReader, tags: PendingTagDefinitions) -> tuple[Sug
         ),
         SuggestionSource(
             id="approved_restrictions",
-            provider=TagProvider(repository, TagSemanticKind.RESTRICTION.value, authority=None),
+            provider=TagProvider(repository, TagSemanticKind.RESTRICTION.value, cache, authority=None),
             kind=SourceKind.ENUMERABLE,
             multi_value=",",
             kind_label="restriction",
         ),
         SuggestionSource(
             id="approved_patterns",
-            provider=TagProvider(repository, TagSemanticKind.PATTERN.value),
+            provider=TagProvider(repository, TagSemanticKind.PATTERN.value, cache),
             kind=SourceKind.ENUMERABLE,
             multi_value=",",
             kind_label="pattern",
         ),
         SuggestionSource(
             id="approved_showcase_tags",
-            provider=TagProvider(repository, TagSemanticKind.SHOWCASE.value, authority=None),
+            provider=TagProvider(repository, TagSemanticKind.SHOWCASE.value, cache, authority=None),
             kind=SourceKind.ENUMERABLE,
             multi_value=",",
             kind_label="showcase",
         ),
         SuggestionSource(
             id="showcase_tag_ids",
-            provider=TagProvider(repository, TagSemanticKind.SHOWCASE.value, authority=None, by_id=True),
+            provider=TagProvider(repository, TagSemanticKind.SHOWCASE.value, cache, authority=None, by_id=True),
             kind=SourceKind.ENUMERABLE,
             value_type=ValueType.INTEGER,
             kind_label="showcase",
         ),
         SuggestionSource(
             id="restriction_ids",
-            provider=TagProvider(repository, TagSemanticKind.RESTRICTION.value, by_id=True),
+            provider=TagProvider(repository, TagSemanticKind.RESTRICTION.value, cache, by_id=True),
             kind=SourceKind.ENUMERABLE,
             value_type=ValueType.INTEGER,
             multi_value=",",
@@ -170,7 +174,7 @@ def tag_sources(repository: TagReader, tags: PendingTagDefinitions) -> tuple[Sug
         SuggestionSource(
             id="door_types",
             # Door types are patterns declared applicable to doors, not a separate kind.
-            provider=TagProvider(repository, TagSemanticKind.PATTERN.value, build_kind="Door"),
+            provider=TagProvider(repository, TagSemanticKind.PATTERN.value, cache, build_kind="Door"),
             kind=SourceKind.ENUMERABLE,
             kind_label="pattern",
         ),

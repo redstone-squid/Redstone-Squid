@@ -4,7 +4,7 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import Protocol, override
 
-from squid.core.actors import ActingContext
+from squid.core.actors import Actor
 from squid.core.builds.application import BuildService
 from squid.core.pagination import ChronologicalSort, PageSelector
 from squid.core.permissions.application import PermissionService
@@ -39,16 +39,12 @@ class ReviewQueue(ABC):
     submit: PermissionNode | None = None
     submit_path: str | None = None
 
-    async def items(
-        self, sources: QueueSources, offset: int, limit: int, *, context: ActingContext
-    ) -> list[ReviewItem]:
-        await sources.permissions.require(context.effective, self.read)
-        return await self._pending(sources, offset, limit, context=context)
+    async def items(self, sources: QueueSources, offset: int, limit: int, *, actor: Actor) -> list[ReviewItem]:
+        await sources.permissions.require(actor, self.read)
+        return await self._pending(sources, offset, limit)
 
     @abstractmethod
-    async def _pending(
-        self, sources: QueueSources, offset: int, limit: int, *, context: ActingContext
-    ) -> list[ReviewItem]: ...
+    async def _pending(self, sources: QueueSources, offset: int, limit: int) -> list[ReviewItem]: ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -78,15 +74,12 @@ class QueueSources(Protocol):
 
 class BuildReviewQueue(ReviewQueue):
     @override
-    async def _pending(
-        self, sources: QueueSources, offset: int, limit: int, *, context: ActingContext
-    ) -> list[ReviewItem]:
+    async def _pending(self, sources: QueueSources, offset: int, limit: int) -> list[ReviewItem]:
         votes = await sources.votes.list_reviews(
             ReviewFilters(statuses=(VoteStatus.OPEN,)),
             sort=ReviewSort.OLDEST,
             selector=PageSelector(offset=offset),
             page_size=limit,
-            context=context,
         )
         return [
             ReviewItem(str(vote.id), "build", str(vote.target.build_id))
@@ -97,15 +90,12 @@ class BuildReviewQueue(ReviewQueue):
 
 class RecalculationQueue(ReviewQueue):
     @override
-    async def _pending(
-        self, sources: QueueSources, offset: int, limit: int, *, context: ActingContext
-    ) -> list[ReviewItem]:
+    async def _pending(self, sources: QueueSources, offset: int, limit: int) -> list[ReviewItem]:
         proposals = await sources.submission_recalculations.list_page(
             RecalculationProposalFilters(statuses=(RecalculationProposalStatus.PENDING,)),
             sort=RecalculationProposalSort.OLDEST,
             selector=PageSelector(offset=offset),
             page_size=limit,
-            context=context,
         )
         return [
             ReviewItem(str(row.id), "build", str(row.build_id))
@@ -117,12 +107,9 @@ class RecalculationQueue(ReviewQueue):
 
 class TagProposalQueue(ReviewQueue):
     @override
-    async def _pending(
-        self, sources: QueueSources, offset: int, limit: int, *, context: ActingContext
-    ) -> list[ReviewItem]:
+    async def _pending(self, sources: QueueSources, offset: int, limit: int) -> list[ReviewItem]:
         tags = await sources.tags.proposal_page(
             TagModerationStatus.PENDING,
-            context=context,
             sort=ChronologicalSort.OLDEST,
             selector=PageSelector(offset=offset),
             page_size=limit,
@@ -135,10 +122,8 @@ class TagProposalQueue(ReviewQueue):
 
 class CatalogueReportQueue(ReviewQueue):
     @override
-    async def _pending(
-        self, sources: QueueSources, offset: int, limit: int, *, context: ActingContext
-    ) -> list[ReviewItem]:
-        groups = await sources.catalogue_reports.open_groups(offset, limit, context=context)
+    async def _pending(self, sources: QueueSources, offset: int, limit: int) -> list[ReviewItem]:
+        groups = await sources.catalogue_reports.open_groups(offset, limit)
         items = []
         for group in groups:
             subject, subject_id = (
@@ -150,10 +135,8 @@ class CatalogueReportQueue(ReviewQueue):
 
 class VersionResultQueue(ReviewQueue):
     @override
-    async def _pending(
-        self, sources: QueueSources, offset: int, limit: int, *, context: ActingContext
-    ) -> list[ReviewItem]:
-        results = await sources.builds.pending_version_result_page(offset, limit, context=context)
+    async def _pending(self, sources: QueueSources, offset: int, limit: int) -> list[ReviewItem]:
+        results = await sources.builds.pending_version_result_page(offset, limit)
         return [
             ReviewItem(f"{result.build_id}:{result.version}", "build", str(result.build_id), result.version)
             for result in results

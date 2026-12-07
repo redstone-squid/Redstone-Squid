@@ -10,7 +10,6 @@ import pytest
 import simcord
 
 from squid.core.accounts.domain import PrivacyNoticeReceipt
-from squid.core.actors import ActingContext
 from squid.core.builds.application import BuildService
 from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_EDIT, BUILD_SUBMISSION_RECALC
 from squid.core.search.domain import SearchScope
@@ -31,7 +30,7 @@ class EmptyInference(SubmissionInferenceRuns):
         pass
 
     @override
-    async def list_active(self, *, context: ActingContext, inbox: bool = False) -> tuple[UUID, ...]:
+    async def list_active(self, *, inbox: bool = False) -> tuple[UUID, ...]:
         return ()
 
 
@@ -158,7 +157,7 @@ class EmptyAttachmentQueue(BuildService):
         pass
 
     @override
-    async def next_attachment_review(self, after: int, *, context: ActingContext) -> int | None:
+    async def next_attachment_review(self, after: int) -> int | None:
         return None
 
 
@@ -258,7 +257,7 @@ async def test_browse_by_id_hides_an_unpublished_build_from_a_reader() -> None:
 
 class BuildLogSettings(RuntimeSettingsStub):
     @override
-    async def get_locale(self, server_id: int, *, context: ActingContext) -> str | None:
+    async def get_locale(self, server_id: int) -> str | None:
         return None
 
 

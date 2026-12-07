@@ -15,6 +15,7 @@ from squid.core.idempotency.infrastructure.crypto import IdempotencyCiphertextEr
 from squid.core.idempotency.models import IdempotencyRequest
 from squid.core.persistence.base import Base
 from squid.core.unit_of_work import UnitOfWorkFactory
+from tests.support.database import TEST_WORKER
 from tests.support.unit_of_work import transact
 
 _TABLE = Base.metadata.tables["idempotency_requests"]
@@ -31,6 +32,7 @@ def encrypted_repository(
     return partial(
         SqlAlchemyUnitOfWork,
         session_factory,
+        TEST_WORKER,
         idempotency_cipher=IdempotencyResponseCipher(active_key_id=active_key_id, keys=keys or {"old": _OLD_KEY}),
     )
 

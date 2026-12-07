@@ -45,7 +45,7 @@ from squid.core.records.domain import BuildKind, RecordCriterion
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.records.timeline_models import TimelineTitle
 from squid.core.unit_of_work import UnitOfWorkFactory
-from tests.support.database import record_queries
+from tests.support.database import TEST_WORKER, record_queries
 from tests.support.record_categories import stored_category
 from tests.support.unit_of_work import transact
 
@@ -87,7 +87,7 @@ def repository(
     notification_tables: None,
     async_session_factory: async_sessionmaker[AsyncSession],
 ) -> UnitOfWorkFactory[SqlAlchemyUnitOfWork]:
-    return partial(SqlAlchemyUnitOfWork, async_session_factory)
+    return partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
 
 
 async def _seed_delivery(

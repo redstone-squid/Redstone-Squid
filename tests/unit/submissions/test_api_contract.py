@@ -11,7 +11,7 @@ from httpx import AsyncClient
 from pydantic import ValidationError as PydanticValidationError
 from whenever import Instant
 
-from squid.api.security import ANONYMOUS, Caller, current_caller
+from squid.api.security import ANONYMOUS, Caller
 from squid.api.v1.schemas.submissions import (
     ChoiceOptionResponse,
     DraftChangeRequest,
@@ -54,6 +54,7 @@ from squid.core.submissions.domain import (
     SubmissionAttentionIssue,
     SubmissionAttentionReason,
 )
+from tests.support.acting import ActorBound
 from tests.support.draft_edits import DraftEditRecorder
 from tests.support.litestar import DependencyOverrides, asgi_transport, make_request, route_app
 
@@ -92,31 +93,24 @@ class FakeForms(SubmissionFormReader):
         self.option_calls: list[tuple[str, str, str | None]] = []
 
     @override
-    async def manifest(self, *, locale: str | None, context: ActingContext) -> FormManifest:
+    async def manifest(self, *, locale: str | None) -> FormManifest:
         self.manifest_locales.append(locale)
         return build_submission_manifest(locale)
 
     @override
-    async def manifest_revision(
-        self,
-        schema_id: str,
-        revision: int,
-        *,
-        locale: str | None,
-        context: ActingContext,
-    ) -> FormManifest | None:
+    async def manifest_revision(self, schema_id: str, revision: int, *, locale: str | None) -> FormManifest | None:
         self.revision_calls.append((schema_id, revision, locale))
         if schema_id == "build_submission.v1" and revision == 2:
             return build_submission_manifest(locale, revision=revision)
         return None
 
     @override
-    async def options(self, source: str, category: str, *, locale: str | None, context: ActingContext) -> FormOptionSet:
+    async def options(self, source: str, category: str, *, locale: str | None) -> FormOptionSet:
         self.option_calls.append((source, category, locale))
         return FormOptionSet(source, category, 8, (ChoiceOption("slim", "Slim"),))
 
 
-class FakeDrafts(SubmissionDraftCommands):
+class FakeDrafts(ActorBound, SubmissionDraftCommands):
     def __init__(self) -> None:
         self.current = stored_draft()
         self.created_with: tuple[int, str, SubmissionOrigin, frozenset[str], str | None, UUID | None] | None = None
@@ -133,7 +127,6 @@ class FakeDrafts(SubmissionDraftCommands):
         client_capabilities: frozenset[str],
         locale: str | None,
         source_installation_id: UUID | None = None,
-        context: ActingContext,
     ) -> StoredDraft:
         self.created_with = (
             owner_account_id,
@@ -151,37 +144,31 @@ class FakeDrafts(SubmissionDraftCommands):
         return self.current
 
     @override
-    async def attention_inbox(
-        self, *, context: ActingContext, selector: PageSelector = FIRST_PAGE, page_size: int = 20
-    ) -> Page[StoredDraft]:
+    async def attention_inbox(self, *, selector: PageSelector = FIRST_PAGE, page_size: int = 20) -> Page[StoredDraft]:
         return offset_page((), offset=selector.offset, page_size=page_size)
 
     @override
-    async def list_active(self, *, limit: int = 10, context: ActingContext) -> tuple[StoredDraft, ...]:
-        account_id = context.effective.require_account_id()
+    async def list_active(self, *, limit: int = 10) -> tuple[StoredDraft, ...]:
+        actor = self.acting_actor()
+        account_id = actor.require_account_id()
         assert account_id == ACCOUNT_ID
         assert limit == 10
         return (self.current,)
 
     @override
-    async def get_accessible(self, draft_id: UUID, *, context: ActingContext) -> StoredDraft:
+    async def get_accessible(self, draft_id: UUID) -> StoredDraft:
+        actor = self.acting_actor()
         assert draft_id == self.current.snapshot.id
-        assert draft_actor_id(context.effective) == ACCOUNT_ID
+        assert draft_actor_id(actor) == ACCOUNT_ID
         return self.current
 
     async def progress(self, draft: StoredDraft) -> FormProgress | None:
         return None
 
-    async def apply_change(
-        self,
-        draft_id: UUID,
-        change: DraftChange,
-        *,
-        context: ActingContext,
-        locale: str | None,
-    ) -> AppliedDraftChange:
+    async def apply_change(self, draft_id: UUID, change: DraftChange, *, locale: str | None) -> AppliedDraftChange:
+        actor = self.acting_actor()
         assert draft_id == self.current.snapshot.id
-        assert draft_actor_id(context.effective) == ACCOUNT_ID
+        assert draft_actor_id(actor) == ACCOUNT_ID
         assert locale is None
         self.change_seen = change
         self.current = replace(self.current, snapshot=self.current.snapshot.apply(change))
@@ -189,15 +176,10 @@ class FakeDrafts(SubmissionDraftCommands):
 
     @override
     async def upgrade_manifest(
-        self,
-        draft_id: UUID,
-        *,
-        expected_revision: int,
-        target_revision: int,
-        locale: str | None,
-        context: ActingContext,
+        self, draft_id: UUID, *, expected_revision: int, target_revision: int, locale: str | None
     ) -> AppliedDraftUpgrade:
-        account_id = context.effective.require_account_id()
+        actor = self.acting_actor()
+        account_id = actor.require_account_id()
         assert draft_id == self.current.snapshot.id
         assert account_id == ACCOUNT_ID
         assert expected_revision == self.current.snapshot.revision
@@ -214,20 +196,21 @@ class FakeDrafts(SubmissionDraftCommands):
         return AppliedDraftUpgrade(self.current)
 
     @override
-    async def delete(self, draft_id: UUID, *, context: ActingContext) -> None:
-        account_id = context.effective.require_account_id()
+    async def delete(self, draft_id: UUID) -> None:
+        actor = self.acting_actor()
+        account_id = actor.require_account_id()
         self.deleted = (draft_id, account_id)
 
     @override
-    async def add_editor(self, draft_id: UUID, account_id: int, *, context: ActingContext) -> StoredDraft:
+    async def add_editor(self, draft_id: UUID, account_id: int) -> StoredDraft:
         raise NotImplementedError
 
     @override
-    async def remove_editor(self, draft_id: UUID, account_id: int, *, context: ActingContext) -> StoredDraft:
+    async def remove_editor(self, draft_id: UUID, account_id: int) -> StoredDraft:
         raise NotImplementedError
 
 
-class FakeFinalization(SubmissionFinalizationCommands):
+class FakeFinalization(ActorBound, SubmissionFinalizationCommands):
     editor = None
 
     def __init__(self, draft_id: UUID) -> None:
@@ -245,33 +228,29 @@ class FakeFinalization(SubmissionFinalizationCommands):
         self.status_calls: list[tuple[UUID, Actor]] = []
 
     @override
-    async def submit(
-        self,
-        draft_id: UUID,
-        *,
-        context: ActingContext,
-        locale: str | None,
-    ) -> FinalizationJobSnapshot:
-        self.submit_calls.append((draft_id, context.effective, locale))
+    async def submit(self, draft_id: UUID, *, locale: str | None) -> FinalizationJobSnapshot:
+        actor = self.acting_actor()
+        self.submit_calls.append((draft_id, actor, locale))
         return self.snapshot
 
     @override
-    async def status(self, draft_id: UUID, *, context: ActingContext) -> FinalizationJobSnapshot | None:
-        self.status_calls.append((draft_id, context.effective))
+    async def status(self, draft_id: UUID) -> FinalizationJobSnapshot | None:
+        actor = self.acting_actor()
+        self.status_calls.append((draft_id, actor))
         return self.snapshot
 
     @override
-    async def attempt(
-        self, draft_id: UUID, attempt_id: UUID, *, context: ActingContext
-    ) -> FinalizationJobSnapshot | None:
-        assert context.effective.linked_account_id == ACCOUNT_ID
+    async def attempt(self, draft_id: UUID, attempt_id: UUID) -> FinalizationJobSnapshot | None:
+        actor = self.acting_actor()
+        assert actor.linked_account_id == ACCOUNT_ID
         return self.snapshot if draft_id == self.snapshot.draft_id and attempt_id == self.snapshot.job_id else None
 
     @override
     async def attempts(
-        self, draft_id: UUID, *, context: ActingContext, selector: PageSelector = FIRST_PAGE, page_size: int = 20
+        self, draft_id: UUID, *, selector: PageSelector = FIRST_PAGE, page_size: int = 20
     ) -> Page[FinalizationJobSnapshot]:
-        assert context.effective.linked_account_id == ACCOUNT_ID
+        actor = self.acting_actor()
+        assert actor.linked_account_id == ACCOUNT_ID
         assert draft_id == self.snapshot.draft_id
         return offset_page((self.snapshot,), offset=selector.offset, page_size=page_size)
 
@@ -389,8 +368,10 @@ async def test_submission_routes_map_forms_and_owned_draft_operations() -> None:
     async def account_dependency() -> ActingContext:
         return ActingContext.direct(UserActor(account_id=ACCOUNT_ID))
 
+    caller = Caller(kind="account", subject=f"account:{ACCOUNT_ID}", account_id=ACCOUNT_ID)
+
     async def caller_dependency() -> Caller:
-        return Caller(kind="account", subject=f"account:{ACCOUNT_ID}", account_id=ACCOUNT_ID)
+        return caller
 
     overrides[get_submission_edits] = lambda: DraftEditRecorder(drafts)
     overrides[get_submission_forms] = form_dependency
@@ -398,8 +379,12 @@ async def test_submission_routes_map_forms_and_owned_draft_operations() -> None:
     overrides[get_submission_finalization] = finalization_dependency
     overrides[authenticated_submission_context] = account_dependency
     overrides[authenticated_submission_caller] = caller_dependency
-    overrides[current_caller] = caller_dependency
-    app = route_app([router], overrides=overrides, handle_errors=True)
+    app = route_app(
+        [router],
+        overrides=overrides,
+        handle_errors=True,
+        caller=caller,
+    )
     async with AsyncClient(transport=asgi_transport(app), base_url="http://test") as client:
         manifest_response = await client.get("/submissions/form/current", headers={"Accept-Language": "zh-TW"})
         pinned_manifest_response = await client.get(
@@ -519,8 +504,8 @@ async def test_submission_routes_map_forms_and_owned_draft_operations() -> None:
     assert detail_response.json() == submit_response.json()
     assert empty_history.json()["items"] == []
     assert invalid_limit.status_code == 422
-    assert finalization.submit_calls == [(UUID(draft_id), UserActor(account_id=ACCOUNT_ID), "en")]
-    assert finalization.status_calls == [(UUID(draft_id), UserActor(account_id=ACCOUNT_ID))] * 3
+    assert finalization.submit_calls == [(UUID(draft_id), caller.to_actor(), "en")]
+    assert finalization.status_calls == [(UUID(draft_id), caller.to_actor())] * 3
     assert delete_response.status_code == 204
     assert drafts.deleted == (UUID(draft_id), ACCOUNT_ID)
 

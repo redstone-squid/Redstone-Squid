@@ -35,6 +35,7 @@ from squid.core.pagination import FIRST_PAGE
 from squid.core.unit_of_work import UnitOfWorkFactory
 from tests.support.build_edits import transact_build_edit as transact
 from tests.support.creator_credits import publish_credits
+from tests.support.database import TEST_WORKER
 
 CONSENT = PrivacyNoticeReceipt(PRIVACY_NOTICE_VERSION, Instant.from_utc(2026, 8, 4))
 MINECRAFT_UUID = UUID("11111111-1111-1111-1111-111111111111")
@@ -52,7 +53,7 @@ def async_session_factory(
 def repository(
     async_session_factory: async_sessionmaker[AsyncSession],
 ) -> UnitOfWorkFactory[SqlAlchemyUnitOfWork]:
-    return partial(SqlAlchemyUnitOfWork, async_session_factory, verification_code_pepper="pepper")
+    return partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER, verification_code_pepper="pepper")
 
 
 async def _add_alias(session_factory: async_sessionmaker[AsyncSession], name: str) -> int:

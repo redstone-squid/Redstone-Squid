@@ -12,7 +12,6 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.config import SchematicConfig
-from squid.core.actors import ActingContext
 from squid.core.artifacts.application import ArtifactMetadata
 from squid.core.artifacts.infrastructure import LocalArtifactStore
 from squid.core.errors import RateLimitedError
@@ -26,6 +25,7 @@ from squid.core.schematics.errors import AmbiguousSimulationInputError, InvalidS
 from squid.core.schematics.infrastructure import wire
 from squid.core.schematics.infrastructure.durable import QueuedSchematicAnalyzer, SchematicJobRunner
 from squid.core.schematics.models import SchematicJob
+from tests.support.database import TEST_WORKER
 from tests.unit.schematics.fakes import FakeSchematicAnalyzer
 
 pytestmark = pytest.mark.asyncio
@@ -53,11 +53,13 @@ def durable_components(
     del schematic_job_table
     config = SchematicConfig(job_poll_interval_seconds=0.005, job_wait_timeout_seconds=3)
     artifacts = LocalArtifactStore(tmp_path / "objects")
-    jobs = SchematicJobService(uow_factory=partial(SqlAlchemyUnitOfWork, async_session_factory))
+    jobs = SchematicJobService(
+        uow_factory=partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER), actor=TEST_WORKER.effective
+    )
     native = FakeSchematicAnalyzer()
     return (
         QueuedSchematicAnalyzer(jobs, artifacts, config),
-        SchematicJobRunner(jobs, artifacts, native, config),
+        SchematicJobRunner(jobs, artifacts, native, config, actor=TEST_WORKER.effective),
         native,
         jobs,
     )
@@ -71,8 +73,7 @@ async def _with_runner[ResultT](runner: SchematicJobRunner, request: Coroutine[A
 
     async def execute() -> None:
         try:
-            with ActingContext.worker("test-producer").scope():
-                results.append(await request)
+            results.append(await request)
         except Exception as error:
             failures.append(error)
         finally:
@@ -81,7 +82,7 @@ async def _with_runner[ResultT](runner: SchematicJobRunner, request: Coroutine[A
     async with anyio.create_task_group() as tasks:
         tasks.start_soon(execute)
         while not finished.is_set():
-            await runner.process_batch(context=ActingContext.worker("test-worker"))
+            await runner.process_batch()
             await anyio.sleep(0.005)
 
     if failures:
@@ -133,8 +134,13 @@ async def test_invalid_payloads_enter_a_retained_dead_state(
     del schematic_job_table
     config = SchematicConfig(job_poll_interval_seconds=0.005, job_wait_timeout_seconds=3)
     artifacts = LocalArtifactStore(tmp_path / "objects")
-    jobs = SchematicJobService(uow_factory=partial(SqlAlchemyUnitOfWork, async_session_factory))
-    runner = SchematicJobRunner(jobs, artifacts, FakeSchematicAnalyzer(failure=InvalidSchematicError()), config)
+    jobs = SchematicJobService(
+        uow_factory=partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER),
+        actor=TEST_WORKER.effective,
+    )
+    runner = SchematicJobRunner(
+        jobs, artifacts, FakeSchematicAnalyzer(failure=InvalidSchematicError()), config, actor=TEST_WORKER.effective
+    )
     client = QueuedSchematicAnalyzer(jobs, artifacts, config)
 
     with pytest.raises(InvalidSchematicError):
@@ -143,7 +149,7 @@ async def test_invalid_payloads_enter_a_retained_dead_state(
     async with async_session_factory() as session:
         job_id = await session.scalar(select(func.max(SchematicJob.id)))
     assert job_id is not None
-    snapshot = await jobs.get(job_id, context=ActingContext.worker("test-worker"))
+    snapshot = await jobs.get(job_id)
     assert snapshot is not None
     assert snapshot.dead_at is not None
     assert snapshot.error_kind == "invalid"
@@ -171,12 +177,12 @@ async def test_ambiguous_simulation_inputs_survive_the_durable_worker_boundary(
         job_id = await session.scalar(select(func.max(SchematicJob.id)))
     assert job_id is not None
     assert rebuilt.context["job_id"] == job_id
-    snapshot = await jobs.get(job_id, context=ActingContext.worker("test-worker"))
+    snapshot = await jobs.get(job_id)
     assert snapshot is not None
     assert snapshot.dead_at is not None
     assert snapshot.error_kind == "ambiguous_simulation_input"
     assert snapshot.error_context == {"candidates": [[0, 1, 2], [12, 5, -3]], "rejected": [9, 9, 9]}
-    await runner.process_batch(context=ActingContext.worker("test-worker"))
+    await runner.process_batch()
     assert native.simulate_calls == [(b"schematic", request)]
 
 
@@ -202,24 +208,19 @@ async def test_stale_workers_cannot_overwrite_or_delete_a_reclaimed_jobs_result(
 
     artifacts = DelayedUpload(tmp_path / "objects")
     await artifacts.put("input", b"schematic", content_type="application/octet-stream")
-    repository = partial(SqlAlchemyUnitOfWork, async_session_factory)
-    jobs = SchematicJobService(uow_factory=repository)
-    job_id = await jobs.submit(
-        "render",
-        {"request": wire.encode_render_request(RenderRequest())},
-        ("input",),
-        context=ActingContext.worker("test-worker"),
-    )
+    repository = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
+    jobs = SchematicJobService(uow_factory=repository, actor=TEST_WORKER.effective)
+    job_id = await jobs.submit("render", {"request": wire.encode_render_request(RenderRequest())}, ("input",))
     stale_native = FakeSchematicAnalyzer()
     stale_native.render_output = b"stale render"
-    stale = SchematicJobRunner(jobs, artifacts, stale_native, SchematicConfig())
+    stale = SchematicJobRunner(jobs, artifacts, stale_native, SchematicConfig(), actor=TEST_WORKER.effective)
     native = FakeSchematicAnalyzer()
-    current = SchematicJobRunner(jobs, artifacts, native, SchematicConfig())
+    current = SchematicJobRunner(jobs, artifacts, native, SchematicConfig(), actor=TEST_WORKER.effective)
 
     completed = None
     with anyio.fail_after(5):
         async with anyio.create_task_group() as tasks:
-            tasks.start_soon(partial(stale.process_batch, context=ActingContext.worker("test-worker")))
+            tasks.start_soon(stale.process_batch)
             await started.wait()
             async with async_session_factory.begin() as session:
                 await session.execute(
@@ -227,8 +228,8 @@ async def test_stale_workers_cannot_overwrite_or_delete_a_reclaimed_jobs_result(
                     .where(SchematicJob.id == job_id)
                     .values(claimed_at=text("now() - interval '6 minutes'"))
                 )
-            await current.process_batch(context=ActingContext.worker("test-worker"))
-            completed = await jobs.get(job_id, context=ActingContext.worker("test-worker"))
+            await current.process_batch()
+            completed = await jobs.get(job_id)
             assert completed is not None
             assert completed.completed_at is not None
             assert completed.result_object_key is not None
@@ -236,15 +237,15 @@ async def test_stale_workers_cannot_overwrite_or_delete_a_reclaimed_jobs_result(
 
     assert completed is not None
     assert completed.result_object_key is not None
-    assert await jobs.get(job_id, context=ActingContext.worker("test-worker")) == completed
+    assert await jobs.get(job_id) == completed
     assert await artifacts.get(completed.result_object_key, max_bytes=1024) == native.render_output
 
     async with async_session_factory.begin() as session:
         await session.execute(
             update(SchematicJob).where(SchematicJob.id == job_id).values(expires_at=text("now() - interval '1 hour'"))
         )
-    await current.cleanup(context=ActingContext.worker("test-worker"))
-    assert await jobs.get(job_id, context=ActingContext.worker("test-worker")) is None
+    await current.cleanup()
+    assert await jobs.get(job_id) is None
     assert await artifacts.get(completed.result_object_key, max_bytes=1024) is None
 
 
@@ -263,12 +264,7 @@ async def test_attempt_outputs_survive_failed_acknowledgements_and_cleanup_retri
 
         @override
         async def complete(
-            self,
-            job: ClaimedSchematicJob,
-            result: Mapping[str, Any],
-            result_object_key: str | None,
-            *,
-            context: ActingContext,
+            self, job: ClaimedSchematicJob, result: Mapping[str, Any], result_object_key: str | None
         ) -> bool:
             if not self.interrupted:
                 self.interrupted = True
@@ -277,9 +273,9 @@ async def test_attempt_outputs_survive_failed_acknowledgements_and_cleanup_retri
                     completion_started.set()
                     await anyio.sleep_forever()
                 if interruption == "after_commit":
-                    await super().complete(job, result, result_object_key, context=context)
+                    await super().complete(job, result, result_object_key)
                 raise OSError("completion acknowledgement lost")
-            return await super().complete(job, result, result_object_key, context=context)
+            return await super().complete(job, result, result_object_key)
 
     class InterruptedDeletion(LocalArtifactStore):
         fail_key: str | None = None
@@ -293,23 +289,20 @@ async def test_attempt_outputs_survive_failed_acknowledgements_and_cleanup_retri
 
     artifacts = InterruptedDeletion(tmp_path / "objects")
     await artifacts.put("input", b"schematic", content_type="application/octet-stream")
-    jobs = InterruptedCompletion(uow_factory=partial(SqlAlchemyUnitOfWork, sessions))
-    job_id = await jobs.submit(
-        "render",
-        {"request": wire.encode_render_request(RenderRequest())},
-        ("input",),
-        context=ActingContext.worker("test-worker"),
+    jobs = InterruptedCompletion(
+        uow_factory=partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER), actor=TEST_WORKER.effective
     )
+    job_id = await jobs.submit("render", {"request": wire.encode_render_request(RenderRequest())}, ("input",))
     native = FakeSchematicAnalyzer()
-    runner = SchematicJobRunner(jobs, artifacts, native, SchematicConfig())
+    runner = SchematicJobRunner(jobs, artifacts, native, SchematicConfig(), actor=TEST_WORKER.effective)
     if interruption == "cancelled":
         with anyio.fail_after(5):
             async with anyio.create_task_group() as tasks:
-                tasks.start_soon(partial(runner.process_batch, context=ActingContext.worker("test-worker")))
+                tasks.start_soon(runner.process_batch)
                 await completion_started.wait()
                 tasks.cancel_scope.cancel()
     else:
-        await runner.process_batch(context=ActingContext.worker("test-worker"))
+        await runner.process_batch()
 
     async with sessions() as session:
         row = await session.get(SchematicJob, job_id)
@@ -327,8 +320,8 @@ async def test_attempt_outputs_survive_failed_acknowledgements_and_cleanup_retri
                     claim_token=func.gen_random_uuid(),
                 )
             )
-        await runner.process_batch(context=ActingContext.worker("test-worker"))
-    completed = await jobs.get(job_id, context=ActingContext.worker("test-worker"))
+        await runner.process_batch()
+    completed = await jobs.get(job_id)
     assert completed is not None
     assert completed.completed_at is not None
     assert completed.result_object_key is not None
@@ -336,12 +329,10 @@ async def test_attempt_outputs_survive_failed_acknowledgements_and_cleanup_retri
     assert (first_key == winning_key) is (interruption == "after_commit")
     assert await artifacts.get(winning_key, max_bytes=1024) == native.render_output
     assert jobs.first_claim is not None
-    assert not await jobs.register_result_object(
-        jobs.first_claim, "stale-output", context=ActingContext.worker("test-worker")
-    )
+    assert not await jobs.register_result_object(jobs.first_claim, "stale-output")
 
     # Old worker versions only wrote the winning key, without an attempt inventory.
-    legacy_id = await jobs.submit("render", {}, (), context=ActingContext.worker("test-worker"))
+    legacy_id = await jobs.submit("render", {}, ())
     await artifacts.put("legacy-output", b"legacy", content_type="image/png")
     async with sessions.begin() as session:
         await session.execute(
@@ -356,14 +347,14 @@ async def test_attempt_outputs_survive_failed_acknowledgements_and_cleanup_retri
         )
     artifacts.fail_key = winning_key
     with pytest.raises(OSError, match="object storage unavailable"):
-        await runner.cleanup(context=ActingContext.worker("test-worker"))
-    assert await jobs.get(job_id, context=ActingContext.worker("test-worker")) is not None
-    assert await jobs.get(legacy_id, context=ActingContext.worker("test-worker")) is not None
+        await runner.cleanup()
+    assert await jobs.get(job_id) is not None
+    assert await jobs.get(legacy_id) is not None
     if first_key != winning_key:
         assert await artifacts.get(first_key, max_bytes=1024) is None
-    await runner.cleanup(context=ActingContext.worker("test-worker"))
-    assert await jobs.get(job_id, context=ActingContext.worker("test-worker")) is None
-    assert await jobs.get(legacy_id, context=ActingContext.worker("test-worker")) is None
+    await runner.cleanup()
+    assert await jobs.get(job_id) is None
+    assert await jobs.get(legacy_id) is None
     for key in {first_key, winning_key, "legacy-output"}:
         assert await artifacts.get(key, max_bytes=1024) is None
 
@@ -386,8 +377,10 @@ async def test_video_jobs_retain_mp4_results(
 
     config = SchematicConfig(job_poll_interval_seconds=0.005, job_wait_timeout_seconds=3)
     artifacts = LocalArtifactStore(tmp_path / "objects")
-    jobs = SchematicJobService(uow_factory=partial(SqlAlchemyUnitOfWork, async_session_factory))
-    runner = SchematicJobRunner(jobs, artifacts, VideoAnalyzer(), config)
+    jobs = SchematicJobService(
+        uow_factory=partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER), actor=TEST_WORKER.effective
+    )
+    runner = SchematicJobRunner(jobs, artifacts, VideoAnalyzer(), config, actor=TEST_WORKER.effective)
     client = QueuedSchematicAnalyzer(jobs, artifacts, config)
     actual = await _with_runner(
         runner,
@@ -405,9 +398,9 @@ async def test_renewing_a_claim_rejects_a_stale_worker(
     async_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     _, _, _, jobs = durable_components
-    job_id = await jobs.submit("render_video", {}, (), context=ActingContext.worker("test-worker"))
-    (first,) = await jobs.claim(limit=1, context=ActingContext.worker("test-worker"))
-    assert await jobs.renew(first, context=ActingContext.worker("test-worker"))
+    job_id = await jobs.submit("render_video", {}, ())
+    (first,) = await jobs.claim(limit=1)
+    assert await jobs.renew(first)
     async with async_session_factory() as session:
         await session.execute(
             update(SchematicJob)
@@ -417,10 +410,10 @@ async def test_renewing_a_claim_rejects_a_stale_worker(
             )
         )
         await session.commit()
-    (replacement,) = await jobs.claim(limit=1, context=ActingContext.worker("test-worker"))
+    (replacement,) = await jobs.claim(limit=1)
     assert replacement.claim_token != first.claim_token
-    assert not await jobs.renew(first, context=ActingContext.worker("test-worker"))
-    assert await jobs.renew(replacement, context=ActingContext.worker("test-worker"))
+    assert not await jobs.renew(first)
+    assert await jobs.renew(replacement)
 
 
 async def test_video_admission_limits_each_account_independently(
@@ -428,10 +421,8 @@ async def test_video_admission_limits_each_account_independently(
 ) -> None:
     _, _, _, jobs = durable_components
     params = {"video": {"account_id": 10}}
-    await jobs.submit("render_video", params, (), context=ActingContext.worker("test-worker"))
-    await jobs.submit("render_video", params, (), context=ActingContext.worker("test-worker"))
+    await jobs.submit("render_video", params, ())
+    await jobs.submit("render_video", params, ())
     with pytest.raises(RateLimitedError):
-        await jobs.submit("render_video", params, (), context=ActingContext.worker("test-worker"))
-    assert await jobs.submit(
-        "render_video", {"video": {"account_id": 11}}, (), context=ActingContext.worker("test-worker")
-    )
+        await jobs.submit("render_video", params, ())
+    assert await jobs.submit("render_video", {"video": {"account_id": 11}}, ())

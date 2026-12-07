@@ -2,7 +2,6 @@
 
 from uuid import uuid4
 
-from squid.core.actors import ActingContext, Actor
 from squid.core.builds.domain import BuildCategory
 from squid.core.builds.form import SubmissionOrigin
 from squid.core.errors import ValidationError
@@ -19,7 +18,6 @@ async def materialize_candidate(
     forms: SubmissionFormService,
     *,
     category: BuildCategory | None = None,
-    actor: Actor,
 ) -> StoredDraft:
     """Open a draft using the candidate ID and prefill it only at revision zero.
 
@@ -33,44 +31,40 @@ async def materialize_candidate(
     if selected is None:
         message = "Choose a category before opening this candidate as a draft."
         raise ValidationError(message)
-    context = ActingContext.for_actor(actor)
-    with context.scope():
-        source = candidate.spec.with_category(selected)
-        prefill = await prefill_submission(source, forms, origin=SubmissionOrigin.DISCORD)
-        assert prefill.category is not None
-        manifest = await forms.manifest(locale=None, context=context)
-        stored = await drafts.create(
-            draft_id=candidate.id,
-            owner_account_id=candidate.owner_account_id,
-            category=prefill.category,
-            origin=SubmissionOrigin.DISCORD,
-            inferred=True,
-            door_expansion=source.door.parameterization if source.door is not None else None,
-            source_messages=candidate.source_messages,
-            source_files=candidate.source_files,
-            source_issues=prefill.unresolved,
-            inference_run_id=candidate.run_id,
-            client_capabilities=frozenset(
-                field.required_capability
-                for field in manifest.fields_for(prefill.category)
-                if field.required_capability is not None
+    source = candidate.spec.with_category(selected)
+    prefill = await prefill_submission(source, forms, origin=SubmissionOrigin.DISCORD)
+    assert prefill.category is not None
+    manifest = await forms.manifest(locale=None)
+    stored = await drafts.create(
+        draft_id=candidate.id,
+        owner_account_id=candidate.owner_account_id,
+        category=prefill.category,
+        origin=SubmissionOrigin.DISCORD,
+        inferred=True,
+        door_expansion=source.door.parameterization if source.door is not None else None,
+        source_messages=candidate.source_messages,
+        source_files=candidate.source_files,
+        source_issues=prefill.unresolved,
+        inference_run_id=candidate.run_id,
+        client_capabilities=frozenset(
+            field.required_capability
+            for field in manifest.fields_for(prefill.category)
+            if field.required_capability is not None
+        ),
+        locale=None,
+    )
+    if stored.snapshot.revision == 0:
+        await drafts.apply_change(
+            candidate.id,
+            DraftChange(
+                0,
+                "inference",
+                DraftChangeKey(f"inference:{candidate.id}"),
+                tuple(
+                    FieldOperation(uuid4(), key, FieldOperationKind.SET, value)
+                    for key, value in prefill.answers.items()
+                ),
             ),
             locale=None,
-            context=context,
         )
-        if stored.snapshot.revision == 0:
-            await drafts.apply_change(
-                candidate.id,
-                DraftChange(
-                    0,
-                    "inference",
-                    DraftChangeKey(f"inference:{candidate.id}"),
-                    tuple(
-                        FieldOperation(uuid4(), key, FieldOperationKind.SET, value)
-                        for key, value in prefill.answers.items()
-                    ),
-                ),
-                context=context,
-                locale=None,
-            )
-        return await drafts.get_accessible(candidate.id, context=context)
+    return await drafts.get_accessible(candidate.id)

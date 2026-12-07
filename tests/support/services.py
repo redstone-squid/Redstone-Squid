@@ -19,9 +19,8 @@ from collections.abc import Callable
 from functools import cache
 from typing import Any, NoReturn, cast, get_args, get_origin, get_type_hints
 
-from squid.core.actors import ActingContext
-from squid.core.worker_context import WorkerOperation
 from squid.runtime import BotApplication, WorkerApplication
+from tests.support.acting import ActorBound
 
 
 class _Unconfigured:
@@ -67,27 +66,35 @@ def is_configured(service: object) -> bool:
 
 
 def _declared_types(annotation: object) -> list[type]:
-    if get_origin(annotation) in {Callable, WorkerOperation}:
+    if get_origin(annotation) is Callable:
         # A factory's argument and return types are not the field's type; leave it to the type checker.
         return []
     return [arg for arg in get_args(annotation) or (annotation,) if inspect.isclass(arg) and arg is not type(None)]
 
 
 def _is_instance(value: object, declared: type) -> bool:
-    if getattr(declared, "_is_protocol", False):
+    if getattr(declared, "_is_protocol", False) and not getattr(declared, "_is_runtime_protocol", False):
         # Most service protocols are not runtime-checkable; a double must name the protocol as a base.
         return declared in type(value).__mro__
     return isinstance(value, declared)
 
 
-def _phantom_methods(value: object, service: type) -> list[str]:
-    """Public methods a hand-written double defines below `service` that `service` does not have."""
-    owners = type(value).__mro__[: type(value).__mro__.index(service)]
+def phantom_methods(double: type, service: type) -> list[str]:
+    """Public methods a hand-written double defines below `service` that none of its bases declare.
+
+    A double may also name another base, such as the store an edit recorder writes through.
+    """
+    mro = double.__mro__
+    if service not in mro:
+        # A mock with a spec passes isinstance and cannot answer for methods its spec lacks.
+        return []
+    owners = [owner for owner in mro[: mro.index(service)] if owner is not ActorBound]
+    declared = [base for base in mro if base not in owners and base is not object]
     return sorted(
         name
         for owner in owners
         for name, member in vars(owner).items()
-        if not name.startswith("_") and callable(member) and not hasattr(service, name)
+        if not name.startswith("_") and callable(member) and not any(hasattr(base, name) for base in declared)
     )
 
 
@@ -101,7 +108,7 @@ def _check_double(container: type, field: str, value: object) -> None:
     if service is None:
         names = " | ".join(candidate.__name__ for candidate in declared)
         raise TypeError(f"{container.__name__}.{field} needs a {names}, got {type(value).__name__}")
-    if phantom := _phantom_methods(value, service):
+    if phantom := phantom_methods(type(value), service):
         raise TypeError(f"{type(value).__name__} defines {phantom}, absent from {service.__name__}")
 
 
@@ -141,7 +148,7 @@ def bot_application(**overrides: object) -> BotApplication:
     )
 
 
-async def _unconfigured_job(*, context: ActingContext) -> NoReturn:
+async def _unconfigured_job() -> NoReturn:
     raise AssertionError("the test did not configure this worker maintenance job")
 
 
@@ -161,9 +168,5 @@ def worker_application(**overrides: object) -> WorkerApplication:
         "record_queue_health": _unconfigured_job,
         "purge_idempotency": _unconfigured_job,
         "purge_work_activity": _unconfigured_job,
-        "expire_submission_drafts": _unconfigured_job,
-        "cleanup_submission_schematics": _unconfigured_job,
-        "process_submission_schematics": _unconfigured_job,
-        "cleanup_submission_inference": _unconfigured_job,
     }
     return _build(WorkerApplication, defaults, overrides)

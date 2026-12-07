@@ -40,7 +40,10 @@ from squid.core.accounts.models import (
     CreatorAlias,
     MergeTicket,
 )
+from squid.core.actors import Actor
 from squid.core.pagination import Page, PageSelector, offset_page
+from tests.support.acting import FollowsOpener
+from tests.support.database import TEST_WORKER
 from tests.support.identity_uow import AccountScope
 
 NOW = Instant.from_utc(2026, 8, 11, 12)
@@ -467,7 +470,7 @@ def _changed(account: Account, **changes: object) -> Account:
     return updated
 
 
-class InMemoryAccountService(AccountService):
+class InMemoryAccountService(FollowsOpener, AccountService):
     """The real account service over `repository`. Minecraft lookups answer `username`.
 
     Subclasses may override the calls a test records; everything else runs the real service.
@@ -479,10 +482,11 @@ class InMemoryAccountService(AccountService):
         *,
         username: str | None = "Player",
         verification_codes: Callable[[], int] = lambda: 123456,
+        actor: Actor = TEST_WORKER.effective,
     ) -> None:
         self.repository = FakeAccountRepository() if repository is None else repository
 
         async def lookup(_minecraft_uuid: UUID) -> str | None:
             return username
 
-        super().__init__(lookup, verification_codes, uow_factory=lambda: AccountScope(self.repository))
+        super().__init__(lookup, verification_codes, uow_factory=lambda: AccountScope(self.repository), actor=actor)

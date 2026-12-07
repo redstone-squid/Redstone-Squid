@@ -9,7 +9,7 @@ import pytest
 from whenever import Instant
 
 from squid.bot.version_tracking_cog import VersionTracker
-from squid.core.actors import ActingContext, UserActor
+from squid.core.actors import ActingContext, UserActor, current_acting_context
 from squid.core.settings.domain.runtime import RuntimeSettings
 from squid.core.versions.application import VersionService
 from squid.core.versions.domain import Edition, MinecraftVersion, VersionEntry, parse_version_string
@@ -31,7 +31,6 @@ class VersionRecorder(VersionService):
         edition: Edition | None = None,
         released_at: Instant | None = None,
         breaks_compatibility: bool = False,
-        context: ActingContext,
     ) -> VersionEntry:
         self.calls.append(version_string)
         if self.failure is not None:
@@ -62,7 +61,7 @@ async def test_version_announcements(
 ) -> None:
     versions = VersionRecorder()
     bot = make_layout_bot(
-        services=bot_application(
+        application=bot_application(
             versions=versions, settings=RuntimeSettingsStub(RuntimeSettings(version_tracker_channel_id=10))
         ),
         owner_server_id=123,
@@ -83,7 +82,7 @@ async def test_version_announcements(
     monkeypatch.setattr("squid.bot.version_tracking_cog.resolve_locale", AsyncMock(return_value="en"))
     monkeypatch.setattr("squid.bot.version_tracking_cog.send_to", lambda channel: send)
 
-    with ActingContext.direct(UserActor(discord_user_id=author_id, guild_id=123)).scope():
+    with current_acting_context.set(ActingContext.direct(UserActor(discord_user_id=author_id, guild_id=123))):
         await VersionTracker(bot).on_message_version_add(message)
 
     assert versions.calls == expected_calls
@@ -94,7 +93,7 @@ async def test_storage_errors_propagate() -> None:
     versions = VersionRecorder()
     versions.failure = RuntimeError("storage unavailable")
     bot = make_layout_bot(
-        services=bot_application(
+        application=bot_application(
             versions=versions, settings=RuntimeSettingsStub(RuntimeSettings(version_tracker_channel_id=10))
         ),
         owner_server_id=123,
@@ -112,7 +111,7 @@ async def test_storage_errors_propagate() -> None:
     )
 
     with (
-        ActingContext.direct(UserActor(discord_user_id=2, guild_id=123)).scope(),
+        current_acting_context.set(ActingContext.direct(UserActor(discord_user_id=2, guild_id=123))),
         pytest.raises(RuntimeError, match="storage unavailable"),
     ):
         await VersionTracker(bot).on_message_version_add(message)

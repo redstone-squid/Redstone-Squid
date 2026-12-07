@@ -6,7 +6,6 @@ from dataclasses import dataclass
 from typing import Protocol
 from uuid import UUID
 
-from squid.core.actors import ActingContext, application_operation
 from squid.core.builds.form import COMPATIBILITY_ATTESTATION_REVISION, SubmissionOrigin
 from squid.core.errors import InvalidStateError, JSONValue
 from squid.core.i18n import tr
@@ -69,13 +68,13 @@ class DraftArtifactReadiness(Protocol):
     rejected uploads must be represented by stable attention issues.
     """
 
-    async def assess(self, draft_id: UUID, *, context: ActingContext) -> SubmissionArtifactReadiness: ...
+    async def assess(self, draft_id: UUID) -> SubmissionArtifactReadiness: ...
 
 
 class SubmissionSponsorResolver(Protocol):
     """Resolve only an installation's currently authorized public sponsor projection."""
 
-    async def resolve(self, installation_id: UUID, *, context: ActingContext) -> PublicSponsor | None: ...
+    async def resolve(self, installation_id: UUID) -> PublicSponsor | None: ...
 
 
 class SubmissionPreparation:
@@ -92,8 +91,7 @@ class SubmissionPreparation:
         self._sponsors = sponsors
         self._forms = forms
 
-    @application_operation
-    async def prepare(self, validated: ValidatedDraft, *, context: ActingContext) -> PreparationResult:
+    async def prepare(self, validated: ValidatedDraft) -> PreparationResult:
         """Return a submission, a wait for processing, or issues requiring correction.
 
         Only unfinished media or schematic processing qualifies for an automatic
@@ -102,13 +100,11 @@ class SubmissionPreparation:
         """
         draft = validated.draft
         answers = validated.normalized_answers
-        sponsor, sponsor_issues = await self._resolve_sponsor(draft, answers, context=context)
-        assessment = await self._artifacts.assess(draft.snapshot.id, context=context)
+        sponsor, sponsor_issues = await self._resolve_sponsor(draft, answers)
+        assessment = await self._artifacts.assess(draft.snapshot.id)
         compatibility_issues = ()
         if draft.snapshot.schema_revision >= COMPATIBILITY_ATTESTATION_REVISION and self._forms is not None:
-            versions = await self._forms.options(
-                "build_compatibility_versions", draft.snapshot.category, locale=None, context=context
-            )
+            versions = await self._forms.options("build_compatibility_versions", draft.snapshot.category, locale=None)
             if not any(answers.get("version_compatibility") == option.value for option in versions.options):
                 compatibility_issues = (
                     SubmissionAttentionIssue("version_compatibility", SubmissionAttentionReason.UNKNOWN_OPTION),
@@ -143,18 +139,14 @@ class SubmissionPreparation:
         )
 
     async def _resolve_sponsor(
-        self,
-        draft: StoredDraft,
-        answers: Mapping[str, JSONValue],
-        *,
-        context: ActingContext,
+        self, draft: StoredDraft, answers: Mapping[str, JSONValue]
     ) -> tuple[PublicSponsor | None, tuple[SubmissionAttentionIssue, ...]]:
         requested = draft.origin is SubmissionOrigin.PAPER and answers.get("sponsor_attribution") is True
         if not requested:
             return None, ()
         if draft.source_installation_id is None or self._sponsors is None:
             return None, (_sponsor_unavailable(),)
-        sponsor = await self._sponsors.resolve(draft.source_installation_id, context=context)
+        sponsor = await self._sponsors.resolve(draft.source_installation_id)
         if sponsor is None or sponsor.installation_id != draft.source_installation_id:
             return None, (_sponsor_unavailable(),)
         return sponsor, ()

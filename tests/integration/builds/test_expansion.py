@@ -21,6 +21,7 @@ from squid.core.submissions.domain import DraftSnapshot
 from squid.core.submissions.infrastructure.repository import _to_model, _to_stored
 from squid.core.submissions.models.entities import SubmissionDraft
 from tests.support.build_edits import build_edit_session
+from tests.support.database import TEST_WORKER
 from tests.support.expansion import expansion_document
 
 
@@ -34,7 +35,7 @@ async def test_expansion_round_trip_history_and_record_exclusion(
         session.add(account)
         await session.flush()
         account_id = account.id
-    async with SqlAlchemyUnitOfWork(sessions) as uow, uow.builds.editing(actor="test", source="test"):
+    async with SqlAlchemyUnitOfWork(sessions, TEST_WORKER) as uow, uow.builds.editing(actor="test", source="test"):
         build = Door(
             submitter_account_id=account_id,
             submission_status=BuildStatus.APPROVED,
@@ -64,7 +65,7 @@ async def test_expansion_round_trip_history_and_record_exclusion(
         assert candidate.candidate.fixed_volume is None
         assert candidate.candidate.timing_variants == ()
         assert candidate.door_opening is None
-    async with SqlAlchemyUnitOfWork(sessions) as uow, uow.builds.editing(actor="test", source="test"):
+    async with SqlAlchemyUnitOfWork(sessions, TEST_WORKER) as uow, uow.builds.editing(actor="test", source="test"):
         loaded = await uow.builds.get_for_update(build_id)
         assert isinstance(loaded, Door)
         loaded.parameterization = None
@@ -164,7 +165,7 @@ async def test_live_lookup_loads_families_without_sample_dimensions(
         session.add_all([family, fixed, pending])
         await session.flush()
         family_id, fixed_id = family.id, fixed.id
-    async with SqlAlchemyUnitOfWork(sessions) as uow:
+    async with SqlAlchemyUnitOfWork(sessions, TEST_WORKER) as uow:
         candidates = await uow.record_candidates.list_for_door_widths(3, 1, "Door", None, minimum=6, maximum=6)
         assert {candidate.candidate.build_id for candidate in candidates} == {family_id, fixed_id}
         loaded = next(candidate for candidate in candidates if candidate.candidate.build_id == family_id)
@@ -172,8 +173,8 @@ async def test_live_lookup_loads_families_without_sample_dimensions(
         assert loaded.candidate.fixed_volume is None
         assert loaded.candidate.timing_variants == ()
         assert loaded.candidate.completion_at is None
-    async with SqlAlchemyUnitOfWork(sessions) as uow:
+    async with SqlAlchemyUnitOfWork(sessions, TEST_WORKER) as uow:
         candidates = await uow.record_candidates.list_for_door_widths(3, 1, "Door", None, minimum=9999, maximum=9999)
         assert [candidate.candidate.build_id for candidate in candidates] == [family_id]
-    async with SqlAlchemyUnitOfWork(sessions) as uow:
+    async with SqlAlchemyUnitOfWork(sessions, TEST_WORKER) as uow:
         assert await uow.record_candidates.list_for_door_widths(3, 1, "Skydoor", None, minimum=6, maximum=6) == ()

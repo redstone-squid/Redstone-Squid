@@ -23,9 +23,10 @@ from squid.core.accounts.errors import AccountIdentityNotFoundError, LastIdentit
 from squid.core.accounts.models import AccountIdentity as AccountIdentityModel
 from squid.core.accounts.models import AccountIdentity as AccountIdentityValue
 from squid.core.accounts.models import AccountProfile as AccountProfileModel
-from squid.core.actors import ActingContext, UserActor
+from squid.core.actors import UserActor
 from squid.core.unit_of_work import UnitOfWorkFactory
 from tests.support.creator_credits import publish_credits
+from tests.support.database import TEST_WORKER
 from tests.support.unit_of_work import transact
 
 CONSENT = PrivacyNoticeReceipt(PRIVACY_NOTICE_VERSION, Instant.from_utc(2026, 8, 4))
@@ -43,7 +44,7 @@ def async_session_factory(
 def repository(
     async_session_factory: async_sessionmaker[AsyncSession],
 ) -> UnitOfWorkFactory[SqlAlchemyUnitOfWork]:
-    return partial(SqlAlchemyUnitOfWork, async_session_factory, verification_code_pepper="pepper")
+    return partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER, verification_code_pepper="pepper")
 
 
 async def _account(repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork], discord_id: int = 1):
@@ -406,7 +407,12 @@ class TestIdentityVisibilityAndUnlink:
         async def unused_username_lookup(_uuid: UUID) -> str | None:
             return None
 
-        service = AccountService(unused_username_lookup, lambda: 123456, uow_factory=repository)
+        service = AccountService(
+            unused_username_lookup,
+            lambda: 123456,
+            uow_factory=repository,
+            actor=UserActor(account_id=account_id),
+        )
         outcomes: list[AccountIdentityValue | LastIdentityError | None] = []
 
         async def unlink(identity_id: int) -> None:
@@ -454,12 +460,7 @@ class TestIdentityVisibilityAndUnlink:
         profile = await transact(repository, lambda uow: uow.accounts.get_profile(account_id))
         assert profile is not None
         assert profile.avatar_identity_id == remaining.id
-        assert [
-            identity.id
-            for identity in await service.list_identities(
-                context=ActingContext.direct(UserActor(account_id=account_id))
-            )
-        ] == [remaining.id]
+        assert [identity.id for identity in await service.list_identities()] == [remaining.id]
         assert (
             await transact(repository, lambda uow: uow.accounts.unlink_identity(account_id, 9999), commit=True) is None
         )

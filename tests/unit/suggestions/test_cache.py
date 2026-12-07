@@ -1,8 +1,10 @@
 """Expiring suggestion cache tests."""
 
+from functools import partial
+
 import anyio
 
-from squid.core.suggestions.infrastructure.cache import TtlCache
+from squid.core.cache import TtlCache
 
 
 class CountingLoader:
@@ -18,40 +20,40 @@ class CountingLoader:
 
 async def test_a_hit_within_the_ttl_does_not_reload() -> None:
     loader = CountingLoader()
-    cache = TtlCache(loader.load, ttl_seconds=60)
-    assert await cache.get("a") == "a-1"
-    assert await cache.get("a") == "a-1"
+    cache = TtlCache[str, str](ttl_seconds=60)
+    assert await cache.get("a", partial(loader.load, "a")) == "a-1"
+    assert await cache.get("a", partial(loader.load, "a")) == "a-1"
     assert loader.calls == ["a"]
 
 
 async def test_an_expired_entry_reloads() -> None:
     loader = CountingLoader()
-    cache = TtlCache(loader.load, ttl_seconds=0)
-    assert await cache.get("a") == "a-1"
-    assert await cache.get("a") == "a-2"
+    cache = TtlCache[str, str](ttl_seconds=0)
+    assert await cache.get("a", partial(loader.load, "a")) == "a-1"
+    assert await cache.get("a", partial(loader.load, "a")) == "a-2"
 
 
 async def test_invalidate_drops_one_key_or_everything() -> None:
     loader = CountingLoader()
-    cache = TtlCache(loader.load, ttl_seconds=60)
-    await cache.get("a")
-    await cache.get("b")
+    cache = TtlCache[str, str](ttl_seconds=60)
+    await cache.get("a", partial(loader.load, "a"))
+    await cache.get("b", partial(loader.load, "b"))
     cache.invalidate("a")
-    await cache.get("a")
-    await cache.get("b")
+    await cache.get("a", partial(loader.load, "a"))
+    await cache.get("b", partial(loader.load, "b"))
     assert loader.calls == ["a", "b", "a"]
     cache.invalidate()
-    await cache.get("b")
+    await cache.get("b", partial(loader.load, "b"))
     assert loader.calls == ["a", "b", "a", "b"]
 
 
 async def test_concurrent_misses_on_one_key_issue_a_single_load() -> None:
     loader = CountingLoader()
-    cache = TtlCache(loader.load, ttl_seconds=60)
+    cache = TtlCache[str, str](ttl_seconds=60)
     results: list[str] = []
 
     async def fetch() -> None:
-        results.append(await cache.get("a"))
+        results.append(await cache.get("a", partial(loader.load, "a")))
 
     async with anyio.create_task_group() as tasks:
         for _ in range(10):

@@ -1,5 +1,6 @@
 """Tag library edits: alias, proposal, and moderation history against current authority."""
 
+import math
 from functools import partial
 
 import pytest
@@ -10,6 +11,7 @@ from squid.core.accounts.domain import PrivacyNoticeReceipt
 from squid.core.actors import ActingContext, AnonymousActor, UserActor
 from squid.core.builds.application.restrictions import RestrictionService
 from squid.core.builds.history import HistoryActor
+from squid.core.cache import TtlCache
 from squid.core.edits.application import EditExecutor
 from squid.core.edits.domain import EditCommand, Revision, RevisionConflictError
 from squid.core.errors import AuthorizationError, ConflictError, InvalidStateError
@@ -29,13 +31,14 @@ from squid.core.tags.application.edits import (
 )
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
 from squid.core.tags.models import TagAlias, TagDefinition
+from tests.support.database import TEST_WORKER, acting_as, edit_executor
 
 
 async def test_alias_history_fences_legacy_writers_and_current_permissions(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     sessions = migrated_session_factory
-    factory = partial(SqlAlchemyUnitOfWork, sessions)
+    factory = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
     async with sessions.begin() as session:
         definition = TagDefinition(
             stable_key="test_restriction",
@@ -49,57 +52,57 @@ async def test_alias_history_fences_legacy_writers_and_current_permissions(
         )
         session.add(definition)
     permissions = PermissionService(uow_factory=factory)
-    executor = EditExecutor(factory, {ALIAS_EDIT: TagAliasEdit(permissions)})
-    restrictions = RestrictionService(uow_factory=factory)
+    executor = edit_executor(factory, {ALIAS_EDIT: TagAliasEdit(permissions)})
+    restrictions = RestrictionService(uow_factory=factory, definitions=TtlCache(ttl_seconds=math.inf))
     actor = UserActor(discord_user_id=1, is_bot_owner=True)
     command = EditCommand(
         ALIAS_EDIT,
-        (await restrictions.alias_revision("Restriction", context=ActingContext.direct(AnonymousActor())),),
+        (await restrictions.alias_revision("Restriction"),),
         AliasValues(alias="Alternate").edit_values(),
     )
-    saved = await executor.execute(command, context=ActingContext.direct(actor))
+    saved = await executor(actor=actor).execute(command)
     assert saved.receipt is not None
-    assert (await executor.execute(command, context=ActingContext.direct(actor))).replayed
+    assert (await executor(actor=actor).execute(command)).replayed
     with pytest.raises(AuthorizationError):
-        await executor.execute(
-            saved.receipt.undo(saved.outcome.revisions), context=ActingContext.direct(UserActor(discord_user_id=2))
-        )
-    undone = await executor.execute(saved.receipt.undo(saved.outcome.revisions), context=ActingContext.direct(actor))
+        await executor(actor=UserActor(discord_user_id=2)).execute(saved.receipt.undo(saved.outcome.revisions))
+    undone = await executor(actor=actor).execute(saved.receipt.undo(saved.outcome.revisions))
     assert undone.receipt is not None
     async with factory() as uow:
         assert not await uow.restrictions.has_alias(definition.id, "Alternate")
-    redone = await executor.execute(saved.receipt.redo(undone.outcome.revisions), context=ActingContext.direct(actor))
+    redone = await executor(actor=actor).execute(saved.receipt.redo(undone.outcome.revisions))
     assert redone.receipt is not None
-    await restrictions.add_alias("Restriction", "Other alias", context=ActingContext.direct(AnonymousActor()))
+    await restrictions.add_alias("Restriction", "Other alias")
     tags = TagService(uow_factory=factory)
     context = ActingContext.direct(AnonymousActor())
-    detail = await tags.public_definition(definition.id, context=context)
+    detail = await tags.public_definition(definition.id)
     assert detail is not None
     assert detail.alias_names == ["Alternate", "Other alias"]
     assert (detail.build_count, detail.record_count) == (0, 0)
     for prefix in ("ReSt", "aLt", " other  A "):
         matches = await tags.public_definitions(
-            kind=TagSemanticKind.RESTRICTION, authority=TagAuthority.OFFICIAL, q=prefix, context=context
+            kind=TagSemanticKind.RESTRICTION, authority=TagAuthority.OFFICIAL, q=prefix
         )
         assert [tag.id for tag in matches] == [definition.id]
     for prefix in ("ternate", "%", "_"):
-        assert not await tags.public_definitions(q=prefix, context=context)
-    assert not await tags.public_definitions(kind=TagSemanticKind.PATTERN, q="alternate", context=context)
-    assert not await tags.public_definitions(authority=TagAuthority.USER, q="alternate", context=context)
+        assert not await tags.public_definitions(q=prefix)
+    assert not await tags.public_definitions(kind=TagSemanticKind.PATTERN, q="alternate")
+    assert not await tags.public_definitions(authority=TagAuthority.USER, q="alternate")
     with pytest.raises(RevisionConflictError):
-        await executor.execute(redone.receipt.undo(redone.outcome.revisions), context=ActingContext.direct(actor))
+        await executor(actor=actor).execute(redone.receipt.undo(redone.outcome.revisions))
 
 
 async def test_proposals_keep_identity_through_undo_and_moderation_is_final(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, verification_code_pepper="test-pepper")
+    factory = partial(
+        SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER, verification_code_pepper="test-pepper"
+    )
     async with factory() as uow:
         account = await uow.accounts.create(consent=PrivacyNoticeReceipt.grant_current())
         await uow.commit()
     tags = TagService(uow_factory=factory)
-    identity = await tags.reserve_identity(context=ActingContext.direct(AnonymousActor()))
-    executor = EditExecutor(
+    identity = await tags.reserve_identity()
+    executor = edit_executor(
         factory,
         {
             PROPOSAL_EDIT: TagProposalEdit(),
@@ -109,29 +112,26 @@ async def test_proposals_keep_identity_through_undo_and_moderation_is_final(
     actor = UserActor(account_id=account.id)
     values = ProposalValues(display_name=" Compact ", value_type=TagValueType.NONE, query_name="compact")
     command = EditCommand(PROPOSAL_EDIT, (Revision(tag_target(identity), 0),), values.edit_values())
-    created = await executor.execute(command, context=ActingContext.direct(actor))
+    created = await executor(actor=actor).execute(command)
     assert created.receipt is not None
-    assert [row.id for row in await tags.pending(context=ActingContext.direct(AnonymousActor()))] == [identity]
-    assert await tags.public_definition(identity, context=ActingContext.direct(AnonymousActor())) is None
+    assert [row.id for row in await tags.pending()] == [identity]
+    assert await tags.public_definition(identity) is None
     with pytest.raises(ConflictError):
-        await executor.execute(
+        await executor(actor=actor).execute(
             EditCommand(
                 PROPOSAL_EDIT,
-                (Revision(tag_target(await tags.reserve_identity(context=ActingContext.direct(AnonymousActor()))), 0),),
+                (Revision(tag_target(await tags.reserve_identity()), 0),),
                 values.edit_values(),
-            ),
-            context=ActingContext.direct(actor),
+            )
         )
-    undone = await executor.execute(
-        created.receipt.undo(created.outcome.revisions), context=ActingContext.direct(actor)
-    )
+    undone = await executor(actor=actor).execute(created.receipt.undo(created.outcome.revisions))
     assert undone.receipt is not None
-    assert await tags.pending(context=ActingContext.direct(AnonymousActor())) == ()
-    assert (await executor.execute(command, context=ActingContext.direct(actor))).replayed
-    assert await tags.pending(context=ActingContext.direct(AnonymousActor())) == ()
-    redone = await executor.execute(created.receipt.redo(undone.outcome.revisions), context=ActingContext.direct(actor))
+    assert await tags.pending() == ()
+    assert (await executor(actor=actor).execute(command)).replayed
+    assert await tags.pending() == ()
+    redone = await executor(actor=actor).execute(created.receipt.redo(undone.outcome.revisions))
     assert redone.receipt is not None
-    (restored,) = await tags.pending(context=ActingContext.direct(AnonymousActor()))
+    (restored,) = await tags.pending()
     assert restored.id == identity
     assert restored.stable_key == values.stable_key
     moderation = EditCommand(
@@ -140,53 +140,49 @@ async def test_proposals_keep_identity_through_undo_and_moderation_is_final(
         ModerationValues(status=TagModerationStatus.APPROVED).edit_values(),
     )
     with pytest.raises(AuthorizationError):
-        await executor.execute(moderation, context=ActingContext.direct(actor))
-    approved = await executor.execute(
-        moderation, context=ActingContext.direct(UserActor(account_id=account.id, is_bot_owner=True))
-    )
+        await executor(actor=actor).execute(moderation)
+    approved = await executor(actor=UserActor(account_id=account.id, is_bot_owner=True)).execute(moderation)
     assert approved.receipt is not None
     assert approved.receipt.final
-    (proposal,) = await tags.list_proposals(TagModerationStatus.APPROVED, context=ActingContext.direct(actor))
+    (proposal,) = await tags.list_proposals(TagModerationStatus.APPROVED)
     assert proposal.definition.id == identity
     assert proposal.proposer == HistoryActor(None, account.public_account_id)
     with pytest.raises(ConflictError):
-        await executor.execute(
+        await executor(actor=UserActor(account_id=account.id, is_bot_owner=True)).execute(
             EditCommand(
                 MODERATION_EDIT,
                 approved.outcome.revisions,
                 ModerationValues(status=TagModerationStatus.REJECTED).edit_values(),
-            ),
-            context=ActingContext.direct(UserActor(account_id=account.id, is_bot_owner=True)),
+            )
         )
 
     with pytest.raises(InvalidStateError):
         approved.receipt.undo(approved.outcome.revisions)
-    assert [row.id for row in await tags.public_definitions(context=ActingContext.direct(AnonymousActor()))] == [
-        identity
-    ]
-    assert await tags.public_definition(identity, context=ActingContext.direct(AnonymousActor())) is not None
+    assert [row.id for row in await tags.public_definitions()] == [identity]
+    assert await tags.public_definition(identity) is not None
     with pytest.raises(ConflictError):
-        await executor.execute(redone.receipt.undo(approved.outcome.revisions), context=ActingContext.direct(actor))
+        await executor(actor=actor).execute(redone.receipt.undo(approved.outcome.revisions))
 
 
 async def test_proposal_undo_refuses_a_definition_already_in_use(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, verification_code_pepper="test-pepper")
+    factory = partial(
+        SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER, verification_code_pepper="test-pepper"
+    )
     async with factory() as uow:
         account = await uow.accounts.create(consent=PrivacyNoticeReceipt.grant_current())
         await uow.commit()
     tags = TagService(uow_factory=factory)
-    identity = await tags.reserve_identity(context=ActingContext.direct(AnonymousActor()))
+    identity = await tags.reserve_identity()
     actor = UserActor(account_id=account.id)
-    executor = EditExecutor(factory, {PROPOSAL_EDIT: TagProposalEdit()})
+    executor = EditExecutor(acting_as(factory, ActingContext.direct(actor)), {PROPOSAL_EDIT: TagProposalEdit()})
     result = await executor.execute(
         EditCommand(
             PROPOSAL_EDIT,
             (Revision(tag_target(identity), 0),),
             ProposalValues(display_name="Used proposal", value_type=TagValueType.NONE).edit_values(),
-        ),
-        context=ActingContext.direct(actor),
+        )
     )
     assert result.receipt is not None
     async with migrated_session_factory.begin() as session:
@@ -194,4 +190,4 @@ async def test_proposal_undo_refuses_a_definition_already_in_use(
         assert definition is not None
         session.add(TagAlias(definition=definition, alias="Referenced", normalized_alias="referenced"))
     with pytest.raises(ConflictError):
-        await executor.execute(result.receipt.undo(result.outcome.revisions), context=ActingContext.direct(actor))
+        await executor.execute(result.receipt.undo(result.outcome.revisions))

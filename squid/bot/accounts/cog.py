@@ -15,7 +15,6 @@ from squid.bot.routes import ScreenUnavailable
 from squid.bot.ui import text_node
 from squid.bot.utils.autocomplete import suggests
 from squid.core.accounts.domain import IdentityProvider
-from squid.core.actors import ActingContext
 from squid.core.i18n import tr
 from squid.core.search.application.completion import render_value
 from squid_i18n import md_tr
@@ -32,7 +31,6 @@ DISCORD_USER = re.compile(r"(<@!?)?(?P<id>\d{17,20})(?(1)>)")
 class VerifyCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT], name="verify"):
     def __init__(self, bot: BotT):
         super().__init__(bot)
-        self.account_service = bot.services.accounts
 
     @sd.command(
         name=tr(t"command-title-baseline = title-baseline"),
@@ -48,15 +46,14 @@ class VerifyCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT], name="verify"):
     )
     async def title_baseline(self, request: sd.Request[Self, BotT], choice: str = "") -> sd.CommandResult:
         """Set a display preference without requiring a Squid account."""
-        context = ActingContext.for_actor(await request.client.actors.resolve(request))
-        settings = self.bot.services.settings
-        prefs = await settings.baseline_preferences(context=context)
+        settings = self.bot.application_for(await request.client.actors.resolve(request)).settings
+        prefs = await settings.baseline_preferences()
         choices: dict[str, int | None] = {"default": None, "none": 0}
         for item in prefs.options:
             choices.update({name.casefold(): item.id for name in (item.name, *item.aliases)})
         choice = choice.strip().casefold()
         if choice in choices:
-            await settings.save_title_preference(choices[choice], context=context)
+            await settings.save_title_preference(choices[choice])
             return sd.Response(
                 text_node(
                     tr(
@@ -109,7 +106,7 @@ class VerifyCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT], name="verify"):
             member = request.guild.get_member(user_id) if request.guild is not None else None
             label = member.display_name if member is not None else name
             return await self._discord_page(request, user_id, label, audience="public")
-        alias = await self.account_service.get_creator_alias(name, context=ActingContext.current())
+        alias = await self.bot.current_application().accounts.get_creator_alias(name)
         if alias is None:
             return _personal(_missing_creator_page(name))
         query = f"creator:{render_value(alias.name, quoted=True)}"
@@ -131,7 +128,9 @@ class VerifyCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT], name="verify"):
     async def _discord_page(
         self, request: sd.Request[Self, BotT], user_id: int, label: str, *, audience: sd.Audience
     ) -> sd.CommandResult:
-        account = await self.account_service.get_account_by_identity(IdentityProvider.DISCORD, str(user_id))
+        account = await self.bot.current_application().accounts.get_account_by_identity(
+            IdentityProvider.DISCORD, str(user_id)
+        )
         # ORM identity columns may still be None before flush.
         if account is None or account.public_account_id is None:  # pyright: ignore[reportUnnecessaryComparison]
             return _personal(_missing_creator_page(label))
@@ -144,7 +143,7 @@ class VerifyCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT], name="verify"):
         self, request: sd.Request[Self, BotT], public_id: UUID, fallback_name: sl.TextLike, *, audience: sd.Audience
     ) -> sd.CommandResult:
         try:
-            page = await CreatorPage.load(self.account_service, public_id, fallback_name)
+            page = await CreatorPage.load(self.bot.current_application().accounts, public_id, fallback_name)
         except ScreenUnavailable as error:
             return _personal(error.message)
         return await request.respond(page, audience=audience)

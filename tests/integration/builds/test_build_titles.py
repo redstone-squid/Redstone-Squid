@@ -2,6 +2,7 @@
 
 from functools import partial
 
+import anyio
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
@@ -16,10 +17,11 @@ from squid.core.records.application import PublicRecordQueryService, RecordCompu
 from squid.core.records.domain import BuildKind
 from squid.core.records.domain.build_records import BuildRecords
 from tests.support.build_edits import build_edit_session
+from tests.support.database import TEST_WORKER
 
 
 class NoSemanticSearch:
-    async def find_build_id(self, query: str, *, context: ActingContext) -> int | None:
+    async def find_build_id(self, query: str) -> int | None:
         return None
 
 
@@ -45,20 +47,24 @@ async def test_summaries_details_and_creator_stats_show_titles_of_approved_build
         session.add(door)
         await session.flush()
         door_id = door.id
-    factory = partial(SqlAlchemyUnitOfWork, sessions)
+    factory = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
     context = ActingContext.direct(AnonymousActor())
-    await RecordComputationService(uow_factory=factory).rebuild(kinds=(BuildKind.DOOR,), context=context)
-    builds = BuildQueryService(NoSemanticSearch(), PermissionService(uow_factory=factory), uow_factory=factory)
+    await RecordComputationService(
+        uow_factory=factory, actor=context.effective, compute_limiter=anyio.CapacityLimiter(1)
+    ).rebuild(kinds=(BuildKind.DOOR,))
+    builds = BuildQueryService(
+        NoSemanticSearch(), PermissionService(uow_factory=factory), uow_factory=factory, actor=context.effective
+    )
     records = PublicRecordQueryService(builds, uow_factory=factory)
     statistics = CatalogueStatsService(uow_factory=factory)
 
-    titles = await records.build_titles(door_id, context=context)
+    titles = await records.build_titles(door_id)
     assert titles.held
-    (summary,) = await builds.get_public_summaries((door_id,), context=context)
+    (summary,) = await builds.get_public_summaries((door_id,))
     assert summary.record_summary == BuildRecordSummary(len(titles.held), 0)
-    page = await builds.list_summaries(statuses=frozenset({BuildStatus.APPROVED}), context=context)
+    page = await builds.list_summaries(statuses=frozenset({BuildStatus.APPROVED}))
     assert [item.record_summary for item in page.items] == [summary.record_summary]
-    stats = await statistics.creator_stats(BuildListFilters(), context=context)
+    stats = await statistics.creator_stats(BuildListFilters())
     assert stats.build_count == 1
     assert {record.id for record in stats.records_held} == {title.record_id for title in titles.held}
 
@@ -67,4 +73,4 @@ async def test_summaries_details_and_creator_stats_show_titles_of_approved_build
         withdrawn = await session.get(Door, door_id)
         assert withdrawn is not None
         withdrawn.submission_status = BuildStatus.REJECTED
-    assert await records.build_titles(door_id, context=context) == BuildRecords()
+    assert await records.build_titles(door_id) == BuildRecords()

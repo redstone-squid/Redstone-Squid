@@ -67,7 +67,7 @@ async def drain(handler: ErrorReportLogHandler, service: RecordingService) -> No
     The recording fake does not suspend while saving, so queued writes finish
     within those turns without waiting for real I/O.
     """
-    task = asyncio.create_task(handler.run(cast(ErrorReportService, service)))
+    task = asyncio.create_task(handler.run(lambda _context: cast(ErrorReportService, service)))
     await asyncio.sleep(0)
     await asyncio.sleep(0)
     task.cancel()

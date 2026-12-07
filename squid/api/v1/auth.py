@@ -83,7 +83,7 @@ async def logout(
     token = request.cookies.get("__Host-squid_session")
     if caller.kind != "account" or token is None or web_auth is None:
         raise AuthenticationError
-    await web_auth.logout(token, context=caller.context())
+    await web_auth.logout(token)
     return signed_out_response()
 
 
@@ -107,7 +107,7 @@ async def list_sessions(
     """List the browsers signed in to the caller's account, marking this one `current`."""
     if web_auth is None:
         raise AuthenticationError
-    sessions = await web_auth.list_sessions(context=caller.context())
+    sessions = await web_auth.list_sessions()
     return Page.from_domain(
         sort.page(
             sessions,
@@ -140,7 +140,7 @@ async def sign_out_session(
     """Sign out one browser of the caller's account. Signing out this one also clears its cookies."""
     if web_auth is None:
         raise AuthenticationError
-    await web_auth.revoke_session(session_id, context=caller.context())
+    await web_auth.revoke_session(session_id)
     if caller.browser_session_id == str(session_id):
         return signed_out_response()
     return Response(content=None, status_code=204)
@@ -162,7 +162,7 @@ async def sign_out_other_sessions(
     """Sign out every browser of the caller's account except this one."""
     if web_auth is None:
         raise AuthenticationError
-    await web_auth.revoke_other_sessions(context=caller.context())
+    await web_auth.revoke_other_sessions()
 
 
 def signed_out_response() -> Response[None]:
@@ -193,9 +193,7 @@ async def browser_authorization_start(
     if web_auth is None:
         raise AuthenticationError
     _validate_redirect(request, redirect_to)
-    return Redirect(
-        await web_auth.authorize_url(provider, redirect_to, locale=locale, context=caller.context()), status_code=307
-    )
+    return Redirect(await web_auth.authorize_url(provider, redirect_to, locale=locale), status_code=307)
 
 
 class LinkAuthorization(BaseModel):
@@ -224,7 +222,7 @@ async def link_provider(
         raise AuthenticationError
     caller.require_account_id()
     _validate_redirect(request, redirect_to)
-    url = await web_auth.authorize_url(provider, redirect_to, link=True, context=caller.context())
+    url = await web_auth.authorize_url(provider, redirect_to, link=True)
     return LinkAuthorization(authorization_url=url)
 
 
@@ -257,12 +255,7 @@ async def browser_authorization_callback(
         return Redirect(f"{site}/sign-in?auth_error=invalid_state", status_code=307)
     try:
         token, redirect_to = await web_auth.callback(
-            provider,
-            code,
-            oauth_state,
-            user_agent=request.headers.get("User-Agent"),
-            error=error,
-            context=caller.context(),
+            provider, code, oauth_state, user_agent=request.headers.get("User-Agent"), error=error
         )
     except CallbackFailure as failure:
         if failure.merge_offer is not None:

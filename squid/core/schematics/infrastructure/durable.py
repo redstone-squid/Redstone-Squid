@@ -13,7 +13,7 @@ import asyncio
 import dataclasses
 import hashlib
 import logging
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from functools import partial
 from typing import Any
@@ -22,7 +22,7 @@ import anyio
 from anyio.abc import TaskGroup
 
 from squid.config import SchematicConfig
-from squid.core.actors import ActingContext
+from squid.core.actors import ActingContext, Actor
 from squid.core.artifacts import ArtifactStore
 from squid.core.concurrency import run_all, run_all_settled
 from squid.core.errors import InfrastructureError, SquidError
@@ -59,7 +59,7 @@ from squid.core.schematics.errors import (
 )
 from squid.core.schematics.infrastructure import wire
 from squid.core.schematics.infrastructure.worker import current_schematic_job_id
-from squid.core.worker_context import worker_execution, worker_scope
+from squid.core.worker_context import worker_execution
 
 logger = logging.getLogger(__name__)
 
@@ -227,11 +227,11 @@ class QueuedSchematicAnalyzer:
         timeout_seconds: float,
     ) -> _JobResponse:
         input_keys = tuple(await run_all([partial(self._stage_input, payload) for payload in payloads]))
-        job_id = await self._jobs.submit(operation, params, input_keys, context=ActingContext.current())
+        job_id = await self._jobs.submit(operation, params, input_keys)
         try:
             async with asyncio.timeout(timeout_seconds):
                 while True:
-                    snapshot = await self._jobs.get(job_id, context=ActingContext.current())
+                    snapshot = await self._jobs.get(job_id)
                     if snapshot is None:
                         msg = "The schematic job result disappeared before it was collected."
                         raise InfrastructureError(msg, resource="schematic", context={"job_id": job_id})
@@ -271,7 +271,11 @@ class QueuedSchematicAnalyzer:
 
 
 class SchematicJobRunner:
-    """Execute claimed jobs with the worker process's native analyzer."""
+    """Execute claimed jobs with the worker process's native analyzer.
+
+    Each job is its own invocation, run by the runner `attempts` opens; without
+    `attempts`, jobs run as this runner.
+    """
 
     def __init__(
         self,
@@ -279,31 +283,37 @@ class SchematicJobRunner:
         artifacts: ArtifactStore,
         analyzer: SchematicAnalyzer,
         config: SchematicConfig,
+        *,
+        attempts: Callable[[ActingContext], SchematicJobRunner] | None = None,
+        actor: Actor,
     ) -> None:
+        self._actor = actor
+        self._attempts = attempts or (lambda _attempt: self)
         self._jobs = jobs
         self._artifacts = artifacts
         self._analyzer = analyzer
         self._config = config
 
-    async def process_batch(self, *, context: ActingContext, limit: int = 8) -> None:
+    async def process_batch(self, *, limit: int = 8) -> None:
         """Claim jobs and let each finish recording its own outcome before reporting batch failures."""
-        with worker_scope(context):
-            jobs = await self._jobs.claim(limit=limit, context=context)
-            # Jobs are independent. Let each record its outcome even if another job's handler
-            # fails; cancelling it here would leave its claim reserved until the lease expires.
-            await run_all_settled([partial(self._process, job) for job in jobs])
+        self._actor.require_worker()
+        jobs = await self._jobs.claim(limit=limit)
+        # Jobs are independent. Let each record its outcome even if another job's handler
+        # fails; cancelling it here would leave its claim reserved until the lease expires.
+        await run_all_settled([partial(self._process, job) for job in jobs])
 
-    async def cleanup(self, *, context: ActingContext) -> None:
-        with worker_scope(context):
-            await self._jobs.cleanup(self._artifacts.delete, context=context)
+    async def cleanup(self) -> None:
+        self._actor.require_worker()
+        await self._jobs.cleanup(self._artifacts.delete)
 
     async def _process(self, job: ClaimedSchematicJob) -> None:
-        with worker_execution("schematic-jobs", job.claim_token):
+        with worker_execution("schematic-jobs", job.claim_token) as attempt:
+            runner = self._attempts(attempt)
             token = current_schematic_job_id.set(job.id)
             try:
                 async with anyio.create_task_group() as tasks:
-                    tasks.start_soon(self._renew_claim, job, tasks)
-                    await self._process_claimed(job)
+                    tasks.start_soon(runner._renew_claim, job, tasks)
+                    await runner._process_claimed(job)
                     tasks.cancel_scope.cancel()
             finally:
                 current_schematic_job_id.reset(token)
@@ -311,7 +321,7 @@ class SchematicJobRunner:
     async def _renew_claim(self, job: ClaimedSchematicJob, tasks: TaskGroup) -> None:
         while True:
             await anyio.sleep(30)
-            if not await self._jobs.renew(job, context=ActingContext.current()):
+            if not await self._jobs.renew(job):
                 tasks.cancel_scope.cancel()
                 return
 
@@ -324,25 +334,18 @@ class SchematicJobRunner:
                 # Include the claim token so an old worker cannot overwrite or delete a newer
                 # worker's output after the job has been reclaimed.
                 result_object_key = f"schematic-jobs/results/{job.id}/{job.claim_token}"
-                if not await self._jobs.register_result_object(job, result_object_key, context=ActingContext.current()):
+                if not await self._jobs.register_result_object(job, result_object_key):
                     return
                 content_type = {"render": "image/png", "render_video": "video/mp4"}.get(
                     job.operation, "application/octet-stream"
                 )
                 await self._artifacts.put(result_object_key, output, content_type=content_type)
-            applied = await self._jobs.complete(job, result, result_object_key, context=ActingContext.current())
+            applied = await self._jobs.complete(job, result, result_object_key)
             if not applied and result_object_key is not None:
                 await self._artifacts.delete(result_object_key)
         except Exception as error:
             kind, context, terminal = _classify_error(error)
-            dead = await self._jobs.fail(
-                job,
-                error,
-                error_kind=kind,
-                error_context=context,
-                terminal=terminal,
-                context=ActingContext.current(),
-            )
+            dead = await self._jobs.fail(job, error, error_kind=kind, error_context=context, terminal=terminal)
             logger.warning(
                 "Schematic job #%s (%s) failed: kind=%s, terminal=%s: %s\nRenderer diagnostics: %s",
                 job.id,

@@ -11,7 +11,7 @@ from dataclasses import replace
 
 import anyio
 
-from squid.core.actors import ActingContext, application_operation
+from squid.core.actors import Actor
 from squid.core.errors import ValidationError
 from squid.core.observability import add_counter, trace_span
 from squid.core.option_revision import content_revision
@@ -45,11 +45,9 @@ class SuggestionService:
     """
 
     def __init__(
-        self,
-        registry: SuggestionRegistry,
-        *,
-        timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS,
+        self, registry: SuggestionRegistry, *, timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS, actor: Actor
     ) -> None:
+        self._actor = actor
         self._registry = registry
         self._timeout_seconds = timeout_seconds
 
@@ -58,14 +56,12 @@ class SuggestionService:
         """The registry this service resolves against."""
         return self._registry
 
-    @application_operation
     async def suggest(
         self,
         request: SuggestionRequest,
         *,
         authorizer: SuggestionAuthorizer | None = None,
         raise_on_failure: bool = False,
-        context: ActingContext,
     ) -> SuggestionResult:
         """Return ranked completions for a partially typed value.
 
@@ -79,7 +75,7 @@ class SuggestionService:
         Composed providers apply their own ranking and limits.
         """
         source = self._registry.resolve(request.source)
-        normalized = _normalize(replace(request, viewer=context.effective))
+        normalized = _normalize(replace(request, viewer=self._actor))
         with trace_span("suggestions.suggest", {"squid.suggestion.source": source.id}) as span:
             if not await self._permitted(source, normalized, authorizer):
                 add_counter("suggestions.denied", attributes={"squid.suggestion.source": source.id})
@@ -107,14 +103,8 @@ class SuggestionService:
                     raise
             return SuggestionResult()
 
-    @application_operation
     async def enumerate(
-        self,
-        source_id: str,
-        *,
-        source_context: dict[str, str] | None = None,
-        locale: str | None = None,
-        context: ActingContext,
+        self, source_id: str, *, source_context: dict[str, str] | None = None, locale: str | None = None
     ) -> SuggestionResult:
         """Return an enumerable source's full candidate set with its content revision.
 
@@ -137,7 +127,7 @@ class SuggestionService:
             context=source_context or {},
             locale=locale,
         )
-        return await self.suggest(request, context=context)
+        return await self.suggest(request)
 
     async def _produce(self, source: SuggestionSource, request: SuggestionRequest) -> SuggestionResult:
         provider = source.provider

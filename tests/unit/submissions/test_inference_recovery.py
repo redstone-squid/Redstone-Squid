@@ -9,7 +9,7 @@ from uuid import UUID, uuid4
 
 import pytest
 
-from squid.core.actors import ActingContext, UserActor
+from squid.core.actors import UserActor
 from squid.core.artifacts.infrastructure import LocalArtifactStore
 from squid.core.builds.application.inference import (
     BuildInferenceInput,
@@ -81,12 +81,7 @@ class RecoveringInference(BuildInferenceService):
 
     @override
     async def infer(
-        self,
-        source: BuildInferenceInput,
-        *,
-        model: str,
-        reasoning_effort: str | None = None,
-        context: ActingContext,
+        self, source: BuildInferenceInput, *, model: str, reasoning_effort: str | None = None
     ) -> list[InferredSpec]:
         return await self.infer_calls(source, model=model, reasoning_effort=reasoning_effort)
 
@@ -100,7 +95,7 @@ class RecoveringInference(BuildInferenceService):
 
 @dataclass
 class Recovery:
-    service: SubmissionInferenceRuns
+    service: partial[SubmissionInferenceRuns]
     repository: RetainedRun
     artifacts: LocalArtifactStore
     inference: RecoveringInference
@@ -111,9 +106,7 @@ class Recovery:
         return f"submission-inference/{self.repository.id}/0"
 
     async def resume(self, *, account_id: int = 7) -> tuple[InferenceCandidate, ...] | None:
-        return await self.service.resume(
-            self.repository.id, context=ActingContext.for_actor(UserActor(account_id=account_id))
-        )
+        return await self.service(actor=UserActor(account_id=account_id)).resume(self.repository.id)
 
 
 @pytest.fixture
@@ -131,17 +124,16 @@ async def recovery(tmp_path: Path) -> Recovery:
         server_id=4,
         images=(InlineImage(b"private image", "image/png", 1, "attachment"),),
     )
-    service = SubmissionInferenceRuns(
-        inference, artifacts, PydanticInferenceRunCodec(), uow_factory=partial(InferenceScope, repository)
+    service = partial(
+        SubmissionInferenceRuns,
+        inference,
+        artifacts,
+        PydanticInferenceRunCodec(),
+        uow_factory=partial(InferenceScope, repository),
     )
     with pytest.raises(RuntimeError, match="model unavailable"):
-        await service.infer(
-            repository.id,
-            repository.owner,
-            bundle,
-            model="original-model",
-            reasoning_effort="low",
-            context=ActingContext.direct(UserActor(account_id=repository.owner)),
+        await service(actor=UserActor(account_id=repository.owner)).infer(
+            repository.id, repository.owner, bundle, model="original-model", reasoning_effort="low"
         )
     assert not repository.completed
     assert repository.token is None

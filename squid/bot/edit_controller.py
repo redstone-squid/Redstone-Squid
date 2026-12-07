@@ -4,11 +4,11 @@ import asyncio
 import logging
 from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 import squid_ui as sl
 import squid_ui.ext.discord as sd
-from squid.core.actors import ActingContext, Actor
-from squid.core.edits.application import EditRunner
+from squid.core.actors import Actor
 from squid.core.edits.domain import (
     EditCommand,
     EditCommitUncertainError,
@@ -23,6 +23,10 @@ from squid.core.i18n import tr
 from squid_reactivity import ReactiveWriteError, Signal, current_transaction
 from squid_ui.content.text import TextLike
 from squid_ui.ext.discord.target_types import ComponentsV2Target
+
+if TYPE_CHECKING:
+    from squid.bot.app import RedstoneSquid
+    from squid.runtime import BotApplication
 
 logger = logging.getLogger(__name__)
 
@@ -75,13 +79,13 @@ class EditController:
 
     def __init__(
         self,
-        runner: EditRunner,
+        client: RedstoneSquid,
         actor: Callable[[], Awaitable[Actor]],
         refresh: Callable[[], Awaitable[None]],
         *,
         limit: int = 20,
     ) -> None:
-        self._runner = runner
+        self._client = client
         self._actor = actor
         self._refresh = refresh
         self._limit = limit
@@ -93,9 +97,9 @@ class EditController:
         self._refresh_failed = False
         self._signal = Signal()
 
-    async def context(self) -> ActingContext:
-        """Resolve the actor for a read or write in this editor."""
-        return ActingContext.for_actor(await self._actor())
+    async def application(self) -> BotApplication:
+        """Open the application acting as this editor's actor, for a read or write."""
+        return self._client.application_for(await self._actor())
 
     def bind(self, kind: str, target: EditTarget, revision: int) -> BoundEdit:
         """Capture a displayed revision; later refreshes never rebase this binding."""
@@ -182,7 +186,7 @@ class EditController:
 
     async def _run(self, command: EditCommand) -> EditResult:
         try:
-            return await self._runner.execute(command, context=await self.context())
+            return await (await self.application()).edits.execute(command)
         except EditCommitUncertainError:
             self.forget(version.target.identity for version in command.expected)
             await self.refresh()

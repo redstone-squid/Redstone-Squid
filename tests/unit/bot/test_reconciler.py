@@ -13,6 +13,7 @@ import pytest
 
 from squid.bot.app import RedstoneSquid
 from squid.bot.sync.cog import ReconciliationCog
+from squid.core.actors import ActingContext
 from squid.core.posts.domain import ResourceKind
 from squid.core.posts.topics import resource_topic
 from squid.core.sync import (
@@ -24,6 +25,7 @@ from squid.core.sync import (
 from squid.runtime import BackgroundTaskSupervisor
 from squid_reactivity import LocalTopicBus
 from tests.support.delivery_uow import ReconciliationUnitOfWork
+from tests.support.discord import serve
 from tests.support.services import bot_application
 
 pytestmark = [
@@ -78,11 +80,12 @@ class ReconciliationHarness:
         self.events: list[object] = []
         self.queue = QueueRecorder(self.events)
         self.post_reconciler = Renderer(self.events)
-        self.services = bot_application(
+        self.application = bot_application(
             discord_reconciliation=DiscordReconciliationService(
                 uow_factory=lambda: ReconciliationUnitOfWork(self.queue)
             )
         )
+        serve(self, self.application)
         self.background_tasks = BackgroundTaskSupervisor()
         self.topic_publisher = LocalTopicBus()
         self.ready = anyio.Event()
@@ -132,7 +135,7 @@ async def test_batch_renders_and_publishes_before_acknowledging(reconciler: Reco
     reconciler.enqueue(refresh, deletion, draft)
     reconciler.ready.set()
 
-    await reconciler.cog.process_reconciliation()
+    await reconciler.cog.process_reconciliation(ActingContext.worker("reconciliation"))
 
     assert reconciler.events == [
         ("render", "build", "42", 7),
@@ -153,7 +156,7 @@ async def test_failed_render_retries_without_publishing_and_batch_continues(reco
     reconciler.post_reconciler.failures.add("build")
     reconciler.ready.set()
 
-    await reconciler.cog.process_reconciliation()
+    await reconciler.cog.process_reconciliation(ActingContext.worker("reconciliation"))
 
     assert reconciler.events == [
         ("render", "build", "42", 7),

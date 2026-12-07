@@ -3,7 +3,7 @@
 from collections.abc import Collection
 from dataclasses import dataclass
 
-from squid.core.actors import ActingContext, UserActor, application_operation
+from squid.core.actors import Actor, UserActor
 from squid.core.errors import AuthorizationError
 from squid.core.permissions.application import PermissionService
 from squid.core.permissions.domain.catalogue import STARBOARD_BOARD_RECOUNT
@@ -43,7 +43,8 @@ class StarboardService:
     and the board's publication thresholds.
     """
 
-    def __init__(self, *, uow_factory: UnitOfWorkFactory[StarboardUnitOfWork]) -> None:
+    def __init__(self, *, uow_factory: UnitOfWorkFactory[StarboardUnitOfWork], actor: Actor) -> None:
+        self._actor = actor
         self._uow_factory = uow_factory
         self._permissions = PermissionService(uow_factory=uow_factory)
 
@@ -55,21 +56,19 @@ class StarboardService:
 
         return RoleWeightPolicy(multipliers, staff_multiplier=1.0)
 
-    @application_operation
-    async def is_relevant_emoji(self, guild_id: int, emoji: str, *, context: ActingContext) -> bool:
+    async def is_relevant_emoji(self, guild_id: int, emoji: str) -> bool:
         # Every process observes committed alias changes, including edits whose UI refresh failed.
         async with self._uow_factory() as uow:
             return emoji in await uow.starboards.relevant_emojis(guild_id)
 
-    @application_operation
-    async def record_vote(self, origin: OriginMessage, emoji: str, *, context: ActingContext) -> StarboardVoteResult:
+    async def record_vote(self, origin: OriginMessage, emoji: str) -> StarboardVoteResult:
         """Record accepted votes across matching boards in one transaction.
 
         A member has one vote per origin and board, so another emoji replaces it.
         Removal is requested if any rejecting board asks for cleanup, even when
         another board accepts the same reaction.
         """
-        actor = context.effective.require_user()
+        actor = self._actor.require_user()
         user_id = actor.require_discord_user_id()
         if actor.guild_id != origin.guild_id:
             raise AuthorizationError
@@ -94,19 +93,15 @@ class StarboardService:
             await uow.commit()
             return result
 
-    @application_operation
-    async def withdraw_vote(
-        self, origin_message_id: int, emoji: str, *, context: ActingContext
-    ) -> tuple[EntryKey, ...]:
-        user_id = context.effective.require_discord_user_id()
+    async def withdraw_vote(self, origin_message_id: int, emoji: str) -> tuple[EntryKey, ...]:
+        user_id = self._actor.require_discord_user_id()
         async with self._uow_factory() as uow:
             result = tuple(await uow.starboards.withdraw_vote(origin_message_id, user_id, emoji))
             await uow.commit()
             return result
 
-    @application_operation
     async def recount(
-        self, origin: OriginMessage, reactions: tuple[tuple[UserActor, str], ...], *, context: ActingContext
+        self, origin: OriginMessage, reactions: tuple[tuple[UserActor, str], ...]
     ) -> tuple[EntryKey, ...]:
         """Replace the origin's stored votes from a complete reaction snapshot.
 
@@ -114,7 +109,7 @@ class StarboardService:
         board. The repository removes old votes across all boards for this origin,
         including votes whose boards no longer accept the source.
         """
-        requester = context.effective
+        requester = self._actor
         if not isinstance(requester, UserActor) or requester.guild_id != origin.guild_id:
             raise AuthorizationError
         async with self._uow_factory() as uow:
@@ -140,78 +135,60 @@ class StarboardService:
             await uow.commit()
             return result
 
-    @application_operation
-    async def clear_votes(
-        self, origin_message_id: int, emoji: str | None = None, *, context: ActingContext
-    ) -> tuple[EntryKey, ...]:
-        context.require_worker()
+    async def clear_votes(self, origin_message_id: int, emoji: str | None = None) -> tuple[EntryKey, ...]:
+        self._actor.require_worker()
         async with self._uow_factory() as uow:
             result = tuple(await uow.starboards.clear_votes(origin_message_id, emoji))
             await uow.commit()
             return result
 
-    @application_operation
-    async def refresh(
-        self, origin_message_id: int, *, force: bool = False, context: ActingContext
-    ) -> tuple[EntryKey, ...]:
-        context.require_worker()
+    async def refresh(self, origin_message_id: int, *, force: bool = False) -> tuple[EntryKey, ...]:
+        self._actor.require_worker()
         async with self._uow_factory() as uow:
             result = tuple(await uow.starboards.refresh(origin_message_id, force=force))
             await uow.commit()
             return result
 
-    @application_operation
-    async def mark_origin_deleted(self, origin_message_id: int, *, context: ActingContext) -> tuple[EntryKey, ...]:
-        context.require_worker()
+    async def mark_origin_deleted(self, origin_message_id: int) -> tuple[EntryKey, ...]:
+        self._actor.require_worker()
         async with self._uow_factory() as uow:
             result = tuple(await uow.starboards.mark_origin_deleted(origin_message_id))
             await uow.commit()
             return result
 
-    @application_operation
-    async def snapshot(self, starboard_id: int, *, context: ActingContext) -> StarboardSnapshot | None:
+    async def snapshot(self, starboard_id: int) -> StarboardSnapshot | None:
         async with self._uow_factory() as uow:
             config = await uow.starboards.get_by_id(starboard_id, for_update=True)
             if config is None:
                 return None
             return StarboardSnapshot.capture(config, dict(await uow.starboards.role_multipliers(starboard_id)))
 
-    @application_operation
-    async def reserve_id(self, *, context: ActingContext) -> int:
+    async def reserve_id(self) -> int:
         """Allocate an unused identity before issuing a creation command."""
         async with self._uow_factory() as uow:
             return await uow.starboards.reserve_id()
 
-    @application_operation
-    async def list_for_guild(self, guild_id: int, *, context: ActingContext) -> tuple[StarboardConfig, ...]:
+    async def list_for_guild(self, guild_id: int) -> tuple[StarboardConfig, ...]:
         async with self._uow_factory() as uow:
             return tuple(await uow.starboards.list_for_guild(guild_id))
 
-    @application_operation
-    async def get(self, guild_id: int, name: str, *, context: ActingContext) -> StarboardConfig | None:
+    async def get(self, guild_id: int, name: str) -> StarboardConfig | None:
         async with self._uow_factory() as uow:
             return await uow.starboards.get(guild_id, name)
 
-    @application_operation
-    async def entry_state(
-        self, starboard_id: int, origin_message_id: int, *, context: ActingContext
-    ) -> EntryState | None:
+    async def entry_state(self, starboard_id: int, origin_message_id: int) -> EntryState | None:
         """Return one entry's config, origin and score, for rendering."""
         async with self._uow_factory() as uow:
             return await uow.starboards.entry_state(starboard_id, origin_message_id)
 
-    @application_operation
-    async def mark_rendered(
-        self, starboard_id: int, origin_message_id: int, score: float, *, context: ActingContext
-    ) -> None:
+    async def mark_rendered(self, starboard_id: int, origin_message_id: int, score: float) -> None:
         """Record the score a post now shows, so an unchanged entry is not re-edited."""
-        context.require_worker()
+        self._actor.require_worker()
         async with self._uow_factory() as uow:
             await uow.starboards.mark_rendered(starboard_id, origin_message_id, score)
             await uow.commit()
 
-    @application_operation
-    async def referenced_channels(self, guild_id: int, *, context: ActingContext) -> frozenset[int]:
+    async def referenced_channels(self, guild_id: int) -> frozenset[int]:
         """Return the guild's channels that enabled boards post to or read from.
 
         Sources that cover every channel in the guild are not listed. Disabled boards are left
@@ -221,15 +198,14 @@ class StarboardService:
         async with self._uow_factory() as uow:
             return await uow.starboards.referenced_channels(guild_id)
 
-    @application_operation
-    async def forget_channels(self, guild_id: int, channel_ids: Collection[int], *, context: ActingContext) -> None:
+    async def forget_channels(self, guild_id: int, channel_ids: Collection[int]) -> None:
         """Stop using channels of this guild that Discord has deleted.
 
         A board whose destination is gone is disabled rather than deleted, so an administrator
         can point it at a new channel and keep its configuration. A source channel that is gone
         is removed from every board that read from it.
         """
-        context.require_worker()
+        self._actor.require_worker()
         async with self._uow_factory() as uow:
             await uow.starboards.forget_channels(guild_id, channel_ids)
             await uow.commit()

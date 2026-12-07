@@ -4,7 +4,6 @@ from typing import Any, override
 
 from litestar.testing import TestClient
 
-from squid.core.actors import ActingContext
 from squid.core.errors import ErrorCode
 from squid.core.versions.application.services import VersionService
 from squid.core.versions.domain import MinecraftVersion, VersionCorrection, VersionEntry
@@ -22,12 +21,12 @@ class RecordingVersions(VersionService):
         self.corrections: list[VersionCorrection] = []
 
     @override
-    async def correct(self, version_id: int, correction: VersionCorrection, *, context: ActingContext) -> VersionEntry:
+    async def correct(self, version_id: int, correction: VersionCorrection) -> VersionEntry:
         self.corrections.append(correction)
         return correction.apply(VersionEntry(version_id, MinecraftVersion("Java", 1, 21, 4), data_version=4189))
 
     @override
-    async def delete(self, version_id: int, *, context: ActingContext) -> None:
+    async def delete(self, version_id: int) -> None:
         raise VersionInUseError(version_id)
 
 

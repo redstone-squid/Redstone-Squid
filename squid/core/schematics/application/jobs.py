@@ -8,12 +8,11 @@ from typing import Any, Literal, Protocol
 import anyio
 from whenever import Instant
 
-from squid.core.actors import ActingContext
+from squid.core.actors import Actor
 from squid.core.errors import InvalidStateError
 from squid.core.i18n import tr
 from squid.core.pagination import Page, PageSelector
 from squid.core.unit_of_work import UnitOfWork, UnitOfWorkFactory
-from squid.core.worker_context import worker_scope
 
 type SchematicJobOperation = Literal[
     "capabilities",
@@ -137,7 +136,9 @@ class SchematicJobService:
         uow_factory: UnitOfWorkFactory[SchematicJobUnitOfWork],
         max_attempts: int = 3,
         retention_hours: int = 24,
+        actor: Actor,
     ) -> None:
+        self._actor = actor
         if max_attempts < 1 or retention_hours < 1:
             msg = tr(t"schematics-schematic-job-retry = Schematic job retry and retention settings must be positive.")
             raise InvalidStateError(msg)
@@ -146,94 +147,72 @@ class SchematicJobService:
         self._retention_hours = retention_hours
 
     async def submit(
-        self,
-        operation: SchematicJobOperation,
-        params: Mapping[str, Any],
-        input_keys: Sequence[str],
-        *,
-        context: ActingContext,
+        self, operation: SchematicJobOperation, params: Mapping[str, Any], input_keys: Sequence[str]
     ) -> int:
-        with context.scope():
-            async with self._uow_factory() as uow:
-                result = await uow.schematic_jobs.submit(operation, params, input_keys)
-                await uow.commit()
-                return result
+        async with self._uow_factory() as uow:
+            result = await uow.schematic_jobs.submit(operation, params, input_keys)
+            await uow.commit()
+            return result
 
-    async def get(self, job_id: int, *, context: ActingContext) -> SchematicJobSnapshot | None:
-        with context.scope():
-            async with self._uow_factory() as uow:
-                return await uow.schematic_jobs.get(job_id)
+    async def get(self, job_id: int) -> SchematicJobSnapshot | None:
+        async with self._uow_factory() as uow:
+            return await uow.schematic_jobs.get(job_id)
 
     async def list_videos(
-        self,
-        account_id: int,
-        *,
-        filters: VideoListFilters,
-        selector: PageSelector,
-        page_size: int,
-        context: ActingContext,
+        self, account_id: int, *, filters: VideoListFilters, selector: PageSelector, page_size: int
     ) -> Page[SchematicJobSnapshot]:
-        with context.scope():
-            async with self._uow_factory() as uow:
-                return await uow.schematic_jobs.list_videos(
-                    account_id, filters=filters, selector=selector, page_size=page_size
-                )
+        async with self._uow_factory() as uow:
+            return await uow.schematic_jobs.list_videos(
+                account_id, filters=filters, selector=selector, page_size=page_size
+            )
 
-    async def claim(self, *, context: ActingContext, limit: int = 8) -> Sequence[ClaimedSchematicJob]:
+    async def claim(self, *, limit: int = 8) -> Sequence[ClaimedSchematicJob]:
         """Commit and return up to limit leases that workers can begin processing."""
-        with worker_scope(context):
-            async with self._uow_factory() as uow:
-                if not 1 <= limit <= 32:
-                    msg = tr(t"schematics-schematic-job-claim = Schematic job claim limit must be between 1 and 32.")
-                    raise InvalidStateError(msg)
-                result = await uow.schematic_jobs.claim(limit=limit)
-                await uow.commit()
-                return result
+        self._actor.require_worker()
+        async with self._uow_factory() as uow:
+            if not 1 <= limit <= 32:
+                msg = tr(t"schematics-schematic-job-claim = Schematic job claim limit must be between 1 and 32.")
+                raise InvalidStateError(msg)
+            result = await uow.schematic_jobs.claim(limit=limit)
+            await uow.commit()
+            return result
 
-    async def renew(self, job: ClaimedSchematicJob, *, context: ActingContext) -> bool:
+    async def renew(self, job: ClaimedSchematicJob) -> bool:
         """Extend a live claim while native work is still running or waiting for a slot."""
-        with worker_scope(context):
-            async with self._uow_factory() as uow:
-                renewed = await uow.schematic_jobs.renew(job)
-                await uow.commit()
-                return renewed
+        self._actor.require_worker()
+        async with self._uow_factory() as uow:
+            renewed = await uow.schematic_jobs.renew(job)
+            await uow.commit()
+            return renewed
 
-    async def register_result_object(
-        self, job: ClaimedSchematicJob, object_key: str, *, context: ActingContext
-    ) -> bool:
+    async def register_result_object(self, job: ClaimedSchematicJob, object_key: str) -> bool:
         """Record cleanup ownership before a worker uploads an output object."""
-        with worker_scope(context):
-            async with self._uow_factory() as uow:
-                result = await uow.schematic_jobs.register_result_object(job, object_key)
-                await uow.commit()
-                return result
+        self._actor.require_worker()
+        async with self._uow_factory() as uow:
+            result = await uow.schematic_jobs.register_result_object(job, object_key)
+            await uow.commit()
+            return result
 
     async def complete(
-        self,
-        job: ClaimedSchematicJob,
-        result: Mapping[str, Any],
-        result_object_key: str | None,
-        *,
-        context: ActingContext,
+        self, job: ClaimedSchematicJob, result: Mapping[str, Any], result_object_key: str | None
     ) -> bool:
         """Commit the result and return whether this claim still owned the job."""
-        with worker_scope(context):
-            async with self._uow_factory() as uow:
-                applied = await uow.schematic_jobs.complete(
-                    job,
-                    result,
-                    result_object_key,
-                    retention_hours=self._retention_hours,
-                )
-                await uow.commit()
-                return applied
+        self._actor.require_worker()
+        async with self._uow_factory() as uow:
+            applied = await uow.schematic_jobs.complete(
+                job,
+                result,
+                result_object_key,
+                retention_hours=self._retention_hours,
+            )
+            await uow.commit()
+            return applied
 
     async def fail(
         self,
         job: ClaimedSchematicJob,
         error: Exception,
         *,
-        context: ActingContext,
         error_kind: SchematicJobErrorKind,
         error_context: Mapping[str, Any],
         terminal: bool,
@@ -242,49 +221,47 @@ class SchematicJobService:
 
         False can mean either a retry was scheduled or the claim no longer owns the job.
         """
-        with worker_scope(context):
-            async with self._uow_factory() as uow:
-                result = await uow.schematic_jobs.fail(
-                    job,
-                    str(error),
-                    error_kind=error_kind,
-                    error_context=error_context,
-                    max_attempts=self._max_attempts,
-                    terminal=terminal,
-                    retention_hours=self._retention_hours,
-                )
-                await uow.commit()
-                return result
+        self._actor.require_worker()
+        async with self._uow_factory() as uow:
+            result = await uow.schematic_jobs.fail(
+                job,
+                str(error),
+                error_kind=error_kind,
+                error_context=error_context,
+                max_attempts=self._max_attempts,
+                terminal=terminal,
+                retention_hours=self._retention_hours,
+            )
+            await uow.commit()
+            return result
 
-    async def cleanup(
-        self, delete_object: Callable[[str], Awaitable[None]], *, context: ActingContext, limit: int = 100
-    ) -> int:
+    async def cleanup(self, delete_object: Callable[[str], Awaitable[None]], *, limit: int = 100) -> int:
         """Delete expired jobs and their retained output objects, returning the number of jobs removed.
 
         Commit cleanup claims before deleting bytes. Ordinary deletion errors release the claims and
         propagate; cancellation can leave them reserved until their leases expire. Shared input
         objects are not part of job cleanup.
         """
-        with worker_scope(context):
-            if not 1 <= limit <= 500:
-                msg = tr(t"schematics-schematic-job-cleanup = Schematic job cleanup limit must be between 1 and 500.")
-                raise InvalidStateError(msg)
+        self._actor.require_worker()
+        if not 1 <= limit <= 500:
+            msg = tr(t"schematics-schematic-job-cleanup = Schematic job cleanup limit must be between 1 and 500.")
+            raise InvalidStateError(msg)
+        async with self._uow_factory() as uow:
+            jobs = await uow.schematic_jobs.claim_cleanup(limit=limit)
+            await uow.commit()
+        try:
+            with anyio.fail_after(240):
+                for key in dict.fromkeys(key for job in jobs for key in job.object_keys):
+                    await delete_object(key)
+        except Exception:
             async with self._uow_factory() as uow:
-                jobs = await uow.schematic_jobs.claim_cleanup(limit=limit)
+                await uow.schematic_jobs.release_cleanup(jobs)
                 await uow.commit()
-            try:
-                with anyio.fail_after(240):
-                    for key in dict.fromkeys(key for job in jobs for key in job.object_keys):
-                        await delete_object(key)
-            except Exception:
-                async with self._uow_factory() as uow:
-                    await uow.schematic_jobs.release_cleanup(jobs)
-                    await uow.commit()
-                raise
-            async with self._uow_factory() as uow:
-                removed = await uow.schematic_jobs.complete_cleanup(jobs)
-                await uow.commit()
-                return removed
+            raise
+        async with self._uow_factory() as uow:
+            removed = await uow.schematic_jobs.complete_cleanup(jobs)
+            await uow.commit()
+            return removed
 
 
 @dataclass(frozen=True, slots=True)

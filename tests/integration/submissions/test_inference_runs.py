@@ -12,6 +12,7 @@ from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.builds.application.inference import InferredSpec
 from squid.core.builds.domain import BuildCategory, BuildSpec, DoorSpec
 from squid.core.errors import AuthorizationError, ConflictError, JSONValue
+from tests.support.database import TEST_WORKER
 from tests.support.expansion import expansion_document
 from tests.support.submission_targets import seed_account_and_version
 from tests.support.unit_of_work import transact
@@ -22,7 +23,7 @@ async def test_completed_run_replays_original_candidates_and_rejects_changed_inp
 ) -> None:
     sessions = migrated_session_factory
     owner = await seed_account_and_version(sessions)
-    repository = partial(SqlAlchemyUnitOfWork, sessions)
+    repository = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
     run = uuid4()
     inputs: dict[str, JSONValue] = {"model": "test", "schema_revision": 1}
     claim = await transact(
@@ -74,7 +75,7 @@ async def test_reclaimed_run_fences_late_completion_and_failure(
 ) -> None:
     sessions = migrated_session_factory
     owner = await seed_account_and_version(sessions)
-    repository = partial(SqlAlchemyUnitOfWork, sessions)
+    repository = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
     run = uuid4()
     first = await transact(repository, lambda uow: uow.inference_runs.begin(run, owner, {}, capacity=1000), commit=True)
     first_token = first.token
@@ -120,7 +121,7 @@ async def test_completed_empty_run_releases_admission_capacity(
 
     sessions = migrated_session_factory
     owner = await seed_account_and_version(sessions)
-    repository = partial(SqlAlchemyUnitOfWork, sessions)
+    repository = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
     run = uuid4()
     claim = await transact(
         repository, lambda uow: uow.inference_runs.begin(run, owner, {"purpose": "submission"}, capacity=1), commit=True
@@ -148,7 +149,7 @@ async def test_uncategorized_candidates_wait_for_staff_review(
 ) -> None:
     sessions = migrated_session_factory
     owner = await seed_account_and_version(sessions)
-    repository = partial(SqlAlchemyUnitOfWork, sessions)
+    repository = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
     uncategorized, categorized = uuid4(), uuid4()
     for run, spec in ((uncategorized, BuildSpec()), (categorized, BuildSpec(category=BuildCategory.DOOR))):
         claim = await transact(

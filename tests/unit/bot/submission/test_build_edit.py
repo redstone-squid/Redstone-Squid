@@ -19,6 +19,7 @@ from squid.bot.submission.ui.credits import CreditEditor
 from squid.bot.submission.ui.expandable_size import DoorSizeEditor
 from squid.bot.submission.ui.sections import SectionEditorScreen, modal_chunks, present_chunk_form
 from squid.bot.utils.autocomplete import BotInteraction
+from squid.core.actors import AnonymousActor
 from squid.core.builds.application import BuildService
 from squid.core.builds.domain import BuildStatus, UnresolvedTags
 from squid.core.builds.domain.credits import name_credits, read_credits
@@ -33,15 +34,17 @@ from squid_reactivity import transaction
 from squid_ui.ext.discord.testing import InteractionHarness, assert_within_limits, commit_render, payload_texts, stage
 from squid_ui.testing import press_event, texts
 from tests.support.build_edit_runner import BuildEditRecorder, build_edit_actor, edit_workspace
-from tests.support.discord import make_command_interaction
+from tests.support.discord import FakeClient, make_command_interaction, serve
+from tests.support.services import bot_application
 
 
 def editor(build: Build, *, showcase_only: bool = False) -> BuildEditScreen:
     return BuildEditScreen(
         build,
-        cast(BuildService, AsyncMock()),
+        FakeClient.serving(
+            bot_application(builds=cast(BuildService, AsyncMock(spec=BuildService)), edits=BuildEditRecorder())
+        ),
         edit_workspace(build, showcase_only=showcase_only),
-        edits=BuildEditRecorder(),
         actor=build_edit_actor,
         authorize=AsyncMock(return_value=True),
         render_build=Mock(return_value=sl.paragraph("Preview")),
@@ -71,7 +74,9 @@ async def test_every_category_renders_its_form_sections_within_discord_limits(bu
 
 async def test_editor_renders_both_histories_when_saved_refresh_fails() -> None:
     screen = editor(_door(version_spec="1.20"))
-    cast(AsyncMock, screen.builds.get).side_effect = RuntimeError("reload failed")
+    cast(AsyncMock, screen.controller._client.current_application().builds.get).side_effect = RuntimeError(
+        "reload failed"
+    )
     with transaction() as tx:
         await screen.workspace.save_values(tx, {"version_compatibility": "1.21"})
     async with stage(screen, owner=object()) as ui:
@@ -134,8 +139,9 @@ async def test_profile_nomination_preserves_the_separately_entered_credit_name()
     profile = SuggestionSource("creator_profiles", StaticProvider.labelled(((profile_id, "Alice"),)))
     workspace = editor(Door(id=1, submission_status=BuildStatus.PENDING, submitter_account_id=1)).workspace
     async with stage(CreditEditor(workspace, "credits"), owner=object()) as ui:
-        ui.interaction.client.services = SimpleNamespace(
-            suggestions=SuggestionService(SuggestionRegistry.of((profile,)))
+        serve(
+            ui.interaction.client,
+            SimpleNamespace(suggestions=SuggestionService(SuggestionRegistry.of((profile,)), actor=AnonymousActor())),
         )
         form = await ui.press_for_form("add-name")
         await form.submit({"kind": "name", "name": "RedFox", "profile_query": "Alice", "role": "creator"})
@@ -159,7 +165,7 @@ async def test_search_patterns_hands_off_to_the_command_and_stages_an_undoable_r
     async with stage(screen, owner=object()) as ui:
         client = ui.interaction.client
         client.contextual_searches = ContextualSearches()
-        client.services = SimpleNamespace(suggestions=SuggestionService(sources))
+        serve(client, SimpleNamespace(suggestions=SuggestionService(sources, actor=AnonymousActor())))
         registration = SimpleNamespace(name="search", type=discord.AppCommandType.chat_input, mention="</search:2>")
         commands = [registration] if registered else []
         command = "</search:2>" if registered else "`/search`"

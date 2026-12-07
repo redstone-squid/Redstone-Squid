@@ -2,7 +2,7 @@
 
 from typing import Protocol
 
-from squid.core.actors import ActingContext
+from squid.core.edits.application import EditRunner
 from squid.core.edits.domain import EditCommand, EditOutcome, EditReceipt, EditResult, EditValues, Revision
 from squid.core.notifications.domain import (
     DEFAULT_INBOX_VISIBILITY,
@@ -17,10 +17,13 @@ from squid.core.notifications.edits import (
     SubscriptionValues,
 )
 from squid.core.notifications.models import NotificationSubscription
+from tests.support.acting import ActorBound
 
 
-class NotificationRecorder(Protocol):
-    async def preferences(self, *, context: ActingContext) -> NotificationPreferences: ...
+class NotificationWrites(Protocol):
+    """The writes a notification double applies for recorded edits."""
+
+    async def preferences(self) -> NotificationPreferences: ...
     async def set_preferences(
         self, account_id: int, *, web_enabled: bool, dm_enabled: bool
     ) -> NotificationPreferences: ...
@@ -29,14 +32,14 @@ class NotificationRecorder(Protocol):
     async def mark_unread(self, account_id: int, notification_id: int, *, visibility: InboxVisibility) -> None: ...
 
 
-class NotificationEditRecorder:
-    def __init__(self, service: NotificationRecorder, visibility: InboxVisibility = DEFAULT_INBOX_VISIBILITY) -> None:
+class NotificationEditRecorder(ActorBound, EditRunner):
+    def __init__(self, service: NotificationWrites, visibility: InboxVisibility = DEFAULT_INBOX_VISIBILITY) -> None:
         self.service = service
         self.visibility = visibility
         self.commands: list[EditCommand] = []
 
-    async def execute(self, command: EditCommand, *, context: ActingContext) -> EditResult:
-        actor = context.effective
+    async def execute(self, command: EditCommand) -> EditResult:
+        actor = self.acting_actor()
         self.commands.append(command)
         account_id = actor.linked_account_id
         assert account_id is not None
@@ -46,7 +49,7 @@ class NotificationEditRecorder:
             case "notifications.preferences":
                 assert isinstance(values["web_enabled"], bool)
                 assert isinstance(values["dm_enabled"], bool)
-                old = await self.service.preferences(context=context)
+                old = await self.service.preferences()
                 before = EditValues.of({"web_enabled": old.web_enabled, "dm_enabled": old.dm_enabled})
                 await self.service.set_preferences(
                     account_id, web_enabled=values["web_enabled"], dm_enabled=values["dm_enabled"]

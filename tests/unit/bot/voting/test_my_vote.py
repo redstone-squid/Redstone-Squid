@@ -11,10 +11,11 @@ import squid_ui.ext.discord as sd
 from squid.bot.routes import AppRequest
 from squid.bot.voting import controls
 from squid.bot.voting.controls import my_vote, withdraw_vote
-from squid.core.actors import ActingContext, UserActor
+from squid.core.actors import UserActor
 from squid.core.voting.application import VoteService
 from squid.core.voting.domain import CastVoteResult, Voter, VoteSelection, VoteSessionSnapshot
 from squid_ui.ext.discord.testing import InteractionHarness, MessageHarness
+from tests.support.acting import ActorBound
 from tests.support.discord import make_layout_bot
 from tests.support.services import bot_application
 from tests.support.voting import build_snapshot
@@ -23,22 +24,23 @@ USER_ID = 42
 ACCOUNT_ID = 7
 
 
-class VoteRecorder(VoteService):
+class VoteRecorder(ActorBound, VoteService):
     def __init__(self, snapshot: VoteSessionSnapshot) -> None:
         self.snapshot = snapshot
         self.cleared: list[UserActor] = []
 
     @override
-    async def get_session(self, vote_session_id: int, *, context: ActingContext) -> VoteSessionSnapshot | None:
+    async def get_session(self, vote_session_id: int) -> VoteSessionSnapshot | None:
         return self.snapshot
 
     @override
-    async def get_session_for_message(self, message_id: int, *, context: ActingContext) -> VoteSessionSnapshot | None:
+    async def get_session_for_message(self, message_id: int) -> VoteSessionSnapshot | None:
         return self.snapshot
 
     @override
-    async def clear_vote(self, vote_session_id: int, *, context: ActingContext) -> CastVoteResult:
-        self.cleared.append(context.effective.require_user())
+    async def clear_vote(self, vote_session_id: int) -> CastVoteResult:
+        actor = self.acting_actor()
+        self.cleared.append(actor.require_user())
         return CastVoteResult(replace(self.snapshot, selections=()))
 
 
@@ -63,7 +65,7 @@ async def click(
     member.id = USER_ID
     interaction.user = member
     interaction.client = make_layout_bot(
-        services=bot_application(votes=votes),
+        application=bot_application(votes=votes),
         account_ids=MagicMock(resolve=AsyncMock(return_value=account_id)),
         refresh_posts=AsyncMock(),
     )

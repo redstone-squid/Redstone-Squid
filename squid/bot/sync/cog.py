@@ -38,15 +38,15 @@ class ReconciliationCog[BotT: squid.bot.app.RedstoneSquid](Cog):
         if self._task is not None:
             await self.bot.background_tasks.cancel(self._task)
 
-    async def process_reconciliation(self) -> None:
+    async def process_reconciliation(self, context: ActingContext) -> None:
         """Drain bounded Discord refresh work."""
         await self.bot.wait_until_ready()
         with trace_span("squid.background.reconciliation", {"squid.surface": TraceSurface.BACKGROUND_LOOP}):
-            for job in await self.bot.services.discord_reconciliation.claim(context=ActingContext.current()):
-                with worker_execution("discord-reconciliation", job.claim_token):
-                    await self._process_job(job)
+            for job in await self.bot.open(context).discord_reconciliation.claim():
+                with worker_execution("discord-reconciliation", job.claim_token) as attempt:
+                    await self._process_job(job, attempt)
 
-    async def _process_job(self, job: ReconciliationJob) -> None:
+    async def _process_job(self, job: ReconciliationJob, attempt: ActingContext) -> None:
         """Render one resource, then acknowledge the job only if that succeeded.
 
         Deletion needs no branch of its own: a renderer reports a vanished resource as
@@ -58,9 +58,7 @@ class ReconciliationCog[BotT: squid.bot.app.RedstoneSquid](Cog):
             if job.resource_kind.post_kind != "submission_draft":
                 await self.bot.post_reconciler.reconcile(job.resource_kind.post_kind, job.source_key, job.generation)
         except Exception as error:
-            dead_lettered = await self.bot.services.discord_reconciliation.fail(
-                job, error, context=ActingContext.current()
-            )
+            dead_lettered = await self.bot.open(attempt).discord_reconciliation.fail(job, error)
             if dead_lettered:
                 logger.exception(
                     "Dead-lettered Discord reconciliation job after repeated failures",
@@ -68,7 +66,7 @@ class ReconciliationCog[BotT: squid.bot.app.RedstoneSquid](Cog):
                 )
             return
         self.bot.topic_publisher.publish(resource_topic(job.resource_kind.post_kind, job.source_key))
-        await self.bot.services.discord_reconciliation.complete(job, context=ActingContext.current())
+        await self.bot.open(attempt).discord_reconciliation.complete(job)
 
 
 async def setup(bot: squid.bot.app.RedstoneSquid) -> None:

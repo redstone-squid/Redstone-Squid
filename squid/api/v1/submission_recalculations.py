@@ -108,7 +108,6 @@ async def list_proposals(
         sort=sort,
         selector=resolve_selector(offset=offset, cursor=cursor),
         page_size=page_size,
-        context=caller.context(),
     )
     return Page[RecalculationProposalResponse].from_domain(page, RecalculationProposalResponse.from_domain)
 
@@ -139,11 +138,7 @@ async def history(
     """List recalculation proposals for a source message after checking the caller's access."""
     caller.require_account_id()
     page = await proposals.list_for_source(
-        message_id,
-        context=caller.context(),
-        sort=sort,
-        selector=resolve_selector(offset=offset, cursor=cursor),
-        page_size=page_size,
+        message_id, sort=sort, selector=resolve_selector(offset=offset, cursor=cursor), page_size=page_size
     )
     return Page.from_domain(page, RecalculationProposalResponse.from_domain)
 
@@ -168,7 +163,7 @@ async def get_proposal(
 ) -> RecalculationProposalResponse:
     """Return a recalculation proposal after checking the caller's access."""
     caller.require_account_id()
-    return RecalculationProposalResponse.from_domain(await proposals.get(proposal_id, context=caller.context()))
+    return RecalculationProposalResponse.from_domain(await proposals.get(proposal_id))
 
 
 @post(
@@ -196,7 +191,7 @@ async def match_proposal(
     """
     caller.require_account_id()
     return RecalculationProposalResponse.from_domain(
-        await proposals.match(proposal_id, data.build_id, context=caller.context(), renew=data.renew)
+        await proposals.match(proposal_id, data.build_id, renew=data.renew)
     )
 
 
@@ -223,7 +218,7 @@ async def approve_proposal(
     An already applied proposal returns its existing approval result.
     """
     caller.require_account_id()
-    return RecalculationProposalResponse.from_domain(await proposals.approve(proposal_id, context=caller.context()))
+    return RecalculationProposalResponse.from_domain(await proposals.approve(proposal_id))
 
 
 router = Router(

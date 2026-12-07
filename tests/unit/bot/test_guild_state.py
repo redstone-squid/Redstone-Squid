@@ -10,7 +10,6 @@ import discord
 import pytest
 
 from squid.bot.guild_state_cog import GuildStateCog
-from squid.core.actors import ActingContext
 from squid.core.settings.application import SettingsService
 from squid.core.settings.domain import Setting
 from squid.core.starboard.application import StarboardService
@@ -30,20 +29,16 @@ class FakeSettings(SettingsService):
     forgotten: list[tuple[int, frozenset[int]]] = field(default_factory=list)
 
     @override
-    async def sync_presence(
-        self, present_server_ids: Iterable[int], *, context: ActingContext
-    ) -> tuple[list[int], list[int]]:
+    async def sync_presence(self, present_server_ids: Iterable[int]) -> tuple[list[int], list[int]]:
         self.presence.append(frozenset(present_server_ids))
         return [], []
 
     @override
-    async def referenced_channels(self, server_id: int, *, context: ActingContext) -> frozenset[int]:
+    async def referenced_channels(self, server_id: int) -> frozenset[int]:
         return self.referenced.get(server_id, frozenset())
 
     @override
-    async def forget_channels(
-        self, server_id: int, channel_ids: Collection[int], *, context: ActingContext
-    ) -> tuple[Setting, ...]:
+    async def forget_channels(self, server_id: int, channel_ids: Collection[int]) -> tuple[Setting, ...]:
         self.forgotten.append((server_id, frozenset(channel_ids)))
         return ()
 
@@ -54,11 +49,11 @@ class FakeStarboards(StarboardService):
     forgotten: list[tuple[int, frozenset[int]]] = field(default_factory=list)
 
     @override
-    async def referenced_channels(self, guild_id: int, *, context: ActingContext) -> frozenset[int]:
+    async def referenced_channels(self, guild_id: int) -> frozenset[int]:
         return self.referenced.get(guild_id, frozenset())
 
     @override
-    async def forget_channels(self, guild_id: int, channel_ids: Collection[int], *, context: ActingContext) -> None:
+    async def forget_channels(self, guild_id: int, channel_ids: Collection[int]) -> None:
         self.forgotten.append((guild_id, frozenset(channel_ids)))
 
 
@@ -97,7 +92,7 @@ def _cog(
         return object()
 
     bot = make_layout_bot(
-        services=bot_application(settings=settings, starboards=starboards),
+        application=bot_application(settings=settings, starboards=starboards),
         guilds=guilds,
         fetch_channel=fetch_channel,
     )

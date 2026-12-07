@@ -10,7 +10,6 @@ import squid_ui as sl
 import squid_ui.ext.discord as sd
 from squid.bot.app import RedstoneSquid
 from squid.bot.posts.reconciler import PostReconciler
-from squid.core.actors import ActingContext
 from squid.core.posts.application import PostService
 from squid.core.posts.domain import ResourceKind
 from squid_reactivity import CellAddress, LocalTopicBus, Topic
@@ -63,9 +62,7 @@ class PostRecorder(PostService):
         pass
 
     @override
-    async def pending_generation(
-        self, resource_kind: ResourceKind, resource_key: str, *, context: ActingContext
-    ) -> int | None:
+    async def pending_generation(self, resource_kind: ResourceKind, resource_key: str) -> int | None:
         assert (resource_kind, resource_key) == ("build", "42")
         return 7
 

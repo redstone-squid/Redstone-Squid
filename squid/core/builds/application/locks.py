@@ -134,9 +134,10 @@ class BuildLockService:
     acquisition or release transaction.
     """
 
-    def __init__(self, *, uow_factory: UnitOfWorkFactory[BuildLockUnitOfWork]) -> None:
+    def __init__(self, *, uow_factory: UnitOfWorkFactory[BuildLockUnitOfWork], tracker: BuildLockTracker) -> None:
+        """`tracker` holds this process's local leases, so every invocation must share it."""
         self._uow_factory = uow_factory
-        self._tracker = BuildLockTracker()
+        self._tracker = tracker
 
     async def acquire(self, build_id: int, *, blocking: bool = True, timeout: float = -1) -> bool:
         """Acquire a lease, returning False if it cannot be obtained in time.

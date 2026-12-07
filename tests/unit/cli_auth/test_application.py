@@ -2,6 +2,7 @@
 
 import base64
 from dataclasses import replace
+from functools import partial
 from uuid import UUID, uuid4
 
 import pytest
@@ -9,7 +10,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from whenever import Instant
 
-from squid.core.actors import ActingContext, UserActor
+from squid.core.actors import UserActor
 from squid.core.cli_auth.application import (
     CliAuthorizationService,
     CliSecretCodec,
@@ -20,6 +21,7 @@ from squid.core.cli_auth.application import (
 )
 from squid.core.cli_auth.errors import InvalidCliDeviceProofError, InvalidCliSessionError
 from squid.core.cli_auth.models import CliDevice, CliDeviceEnrollment, CliSession, CliSessionChallenge
+from tests.support.database import TEST_WORKER
 from tests.support.identity_uow import CliScope
 
 NOW = Instant.parse_iso("2026-08-11T22:00:00Z")
@@ -156,35 +158,38 @@ def _key_pair() -> tuple[Ed25519PrivateKey, bytes]:
 
 
 async def _enrolled_service() -> tuple[
-    CliAuthorizationService,
+    partial[CliAuthorizationService],
     FakeCliAuthorizationRepository,
     Ed25519PrivateKey,
     str,
 ]:
     repository = FakeCliAuthorizationRepository()
-    service = CliAuthorizationService(
-        CliSecretCodec(PEPPER), now=lambda: NOW, uow_factory=lambda: CliScope(repository, FakeConsentReader())
+    service = partial(
+        CliAuthorizationService,
+        CliSecretCodec(PEPPER),
+        now=lambda: NOW,
+        uow_factory=lambda: CliScope(repository, FakeConsentReader()),
     )
     private_key, public_key = _key_pair()
-    issued = await service.start_enrollment(
+    issued = await service(actor=TEST_WORKER.effective).start_enrollment(
         public_key=public_key,
         client_instance_id=uuid4(),
         label="  Workstation   CLI ",
     )
-    preview = await service.preview_enrollment(
-        issued.user_code.lower(), context=ActingContext.direct(UserActor(account_id=42))
-    )
+    preview = await service(actor=UserActor(account_id=42)).preview_enrollment(issued.user_code.lower())
     assert preview.label == "Workstation CLI"
-    await service.approve_enrollment(user_code=issued.user_code, context=ActingContext.direct(UserActor(account_id=42)))
+    await service(actor=UserActor(account_id=42)).approve_enrollment(user_code=issued.user_code)
     signature = private_key.sign(enrollment_proof_message(issued.enrollment.id, issued.device_code))
-    session = await service.exchange_enrollment(device_code=issued.device_code, signature=signature)
+    session = await service(actor=TEST_WORKER.effective).exchange_enrollment(
+        device_code=issued.device_code, signature=signature
+    )
     return service, repository, private_key, session.token
 
 
 async def test_enrollment_proves_private_key_and_issues_authenticated_session() -> None:
     service, repository, _private_key, token = await _enrolled_service()
 
-    identity = await service.authenticate(token)
+    identity = await service(actor=TEST_WORKER.effective).authenticate(token)
 
     assert identity.account_id == 42
     assert repository.enrollments
@@ -196,16 +201,21 @@ async def test_enrollment_proves_private_key_and_issues_authenticated_session() 
 
 async def test_enrollment_rejects_signature_from_another_key() -> None:
     repository = FakeCliAuthorizationRepository()
-    service = CliAuthorizationService(
-        CliSecretCodec(PEPPER), now=lambda: NOW, uow_factory=lambda: CliScope(repository, FakeConsentReader())
+    service = partial(
+        CliAuthorizationService,
+        CliSecretCodec(PEPPER),
+        now=lambda: NOW,
+        uow_factory=lambda: CliScope(repository, FakeConsentReader()),
     )
     _private_key, public_key = _key_pair()
     wrong_key, _wrong_public_key = _key_pair()
-    issued = await service.start_enrollment(public_key=public_key, client_instance_id=uuid4(), label="Laptop")
-    await service.approve_enrollment(user_code=issued.user_code, context=ActingContext.direct(UserActor(account_id=7)))
+    issued = await service(actor=TEST_WORKER.effective).start_enrollment(
+        public_key=public_key, client_instance_id=uuid4(), label="Laptop"
+    )
+    await service(actor=UserActor(account_id=7)).approve_enrollment(user_code=issued.user_code)
 
     with pytest.raises(InvalidCliDeviceProofError):
-        await service.exchange_enrollment(
+        await service(actor=TEST_WORKER.effective).exchange_enrollment(
             device_code=issued.device_code,
             signature=wrong_key.sign(enrollment_proof_message(issued.enrollment.id, issued.device_code)),
         )
@@ -213,32 +223,29 @@ async def test_enrollment_rejects_signature_from_another_key() -> None:
 
 async def test_enrolled_device_can_renew_and_revoke_a_session() -> None:
     service, repository, private_key, first_token = await _enrolled_service()
-    identity = await service.authenticate(first_token)
-    challenge = await service.start_session_challenge(identity.device_id)
+    identity = await service(actor=TEST_WORKER.effective).authenticate(first_token)
+    challenge = await service(actor=TEST_WORKER.effective).start_session_challenge(identity.device_id)
     signature = private_key.sign(session_proof_message(identity.device_id, challenge.challenge.id, challenge.nonce))
 
-    renewed = await service.exchange_session_challenge(
+    renewed = await service(actor=TEST_WORKER.effective).exchange_session_challenge(
         device_id=identity.device_id,
         challenge_id=challenge.challenge.id,
         nonce=challenge.nonce,
         signature=signature,
     )
 
-    assert (await service.authenticate(renewed.token)).device_id == identity.device_id
-    renewed_identity = await service.authenticate(renewed.token)
+    assert (await service(actor=TEST_WORKER.effective).authenticate(renewed.token)).device_id == identity.device_id
+    renewed_identity = await service(actor=TEST_WORKER.effective).authenticate(renewed.token)
     assert (
-        await service.revoke_current_session(
-            renewed_identity,
-            context=ActingContext.direct(
-                UserActor(
-                    account_id=renewed_identity.account_id, credential_id=f"cli-session:{renewed_identity.session_id}"
-                )
-            ),
-        )
+        await service(
+            actor=UserActor(
+                account_id=renewed_identity.account_id, credential_id=f"cli-session:{renewed_identity.session_id}"
+            )
+        ).revoke_current_session(renewed_identity)
         is True
     )
     with pytest.raises(InvalidCliSessionError):
-        await service.authenticate(renewed.token)
+        await service(actor=TEST_WORKER.effective).authenticate(renewed.token)
     assert repository.challenges[challenge.challenge.id].consumed_at == NOW
 
 

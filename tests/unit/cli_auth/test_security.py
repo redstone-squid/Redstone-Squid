@@ -13,6 +13,7 @@ from squid.core.cli_auth.application import CliAuthorizationService
 from squid.core.cli_auth.domain import CliIdentity
 from squid.core.cli_auth.errors import InvalidCliSessionError
 from squid.core.errors import AuthenticationError
+from tests.support.runtime import ServingRuntime
 from tests.unit.api.fakes import TEST_CONFIG
 
 DEVICE_ID = UUID("ea252a1c-0bcd-47f7-84d8-36e6801eb374")
@@ -41,19 +42,15 @@ class FakeCliAuthorization(CliAuthorizationService):
 
 def request_with_service(cli: FakeCliAuthorization) -> Request:
     @dataclass(frozen=True, slots=True)
-    class Services:
+    class Application:
         cli_authorization: CliAuthorizationService
         minecraft_player_authorization: None = None
         minecraft_installations: None = None
         api_keys: None = None
 
-    @dataclass(frozen=True, slots=True)
-    class Runtime:
-        services: Services
-
     app = Litestar(route_handlers=[])
     app.state.config = TEST_CONFIG
-    app.state.runtime = Runtime(Services(cli))
+    app.state.runtime = ServingRuntime(Application(cli))
     return Request(
         cast(
             Scope,

@@ -12,7 +12,6 @@ from squid.api.idempotency import reserve_idempotent_before_request
 from squid.api.pagination import CursorParam, ListResponse, OffsetParam, Page, PageSizeParam, resolve_selector
 from squid.api.security import requires
 from squid.api.v1.schemas.versions import VersionCorrectionRequest, VersionCreateRequest, VersionDetail
-from squid.core.actors import ActingContext
 from squid.core.permissions.domain.catalogue import VERSION_ENTRY_CREATE, VERSION_ENTRY_DELETE, VERSION_ENTRY_EDIT
 from squid.core.versions.domain.models import VersionListSort
 
@@ -33,7 +32,7 @@ async def list_versions(
     offset: OffsetParam = None,
 ) -> Page[VersionDetail]:
     """List recognized Java and Bedrock releases."""
-    versions = await versions_service.list_all(context=ActingContext.current())
+    versions = await versions_service.list_all()
     page = sort.page(versions, selector=resolve_selector(offset=offset, cursor=cursor), page_size=page_size)
     return Page[VersionDetail].from_domain(page, VersionDetail.from_domain)
 
@@ -55,7 +54,6 @@ async def create_version(
     entry = await versions_service.add(
         data.version,
         edition=data.edition,
-        context=caller.context(),
         released_at=Instant(data.released_at) if data.released_at is not None else None,
         breaks_compatibility=data.breaks_compatibility,
     )
@@ -79,7 +77,7 @@ async def correct_version(
     caller: CurrentCaller,
 ) -> VersionDetail:
     """Fix a mistaken release in place. Builds and records that use it follow the correction."""
-    entry = await versions_service.correct(version_id, data.to_domain(), context=caller.context())
+    entry = await versions_service.correct(version_id, data.to_domain())
     return VersionDetail.from_domain(entry)
 
 
@@ -95,7 +93,7 @@ async def correct_version(
 )
 async def delete_version(version_id: FromPath[int], versions_service: Versions, caller: CurrentCaller) -> None:
     """Delete a release nothing uses yet. A release that builds or records use answers 409; correct it instead."""
-    await versions_service.delete(version_id, context=caller.context())
+    await versions_service.delete(version_id)
 
 
 router = Router(

@@ -8,7 +8,7 @@ from uuid import UUID
 import pytest
 from whenever import Instant
 
-from squid.core.actors import ActingContext, UserActor, WorkerActor
+from squid.core.actors import ActingContext, Actor, UserActor, WorkerActor
 from squid.core.builds.form import CheckedInFormManifestRegistry, SubmissionOrigin
 from squid.core.errors import DataIntegrityError, JSONValue
 from squid.core.pagination import Page, PageSelector, offset_page
@@ -144,7 +144,7 @@ class FakeArtifacts:
         self.readiness = readiness
         self.assessed: list[UUID] = []
 
-    async def assess(self, draft_id: UUID, *, context: ActingContext) -> SubmissionArtifactReadiness:
+    async def assess(self, draft_id: UUID) -> SubmissionArtifactReadiness:
         self.assessed.append(draft_id)
         return self.readiness
 
@@ -154,7 +154,7 @@ class FakeSponsors:
         self.sponsor = sponsor
         self.resolved: list[UUID] = []
 
-    async def resolve(self, installation_id: UUID, *, context: ActingContext) -> PublicSponsor | None:
+    async def resolve(self, installation_id: UUID) -> PublicSponsor | None:
         self.resolved.append(installation_id)
         return self.sponsor
 
@@ -263,12 +263,8 @@ class FakeWriter:
     def __init__(self, result: BuildSubmissionResult | Exception) -> None:
         self.result = result
         self.payloads: list[NormalizedSubmission] = []
-        self.contexts: list[ActingContext] = []
 
-    async def execute(
-        self, job: ClaimedFinalizationJob, *, now: Instant, context: ActingContext
-    ) -> BuildSubmissionResult:
-        self.contexts.append(context)
+    async def execute(self, job: ClaimedFinalizationJob, *, now: Instant) -> BuildSubmissionResult:
         self.payloads.append(job.payload)
         if isinstance(self.result, Exception):
             raise self.result
@@ -316,10 +312,13 @@ def _stored(
     )
 
 
-def _drafts(repository: FakeDraftRepository) -> SubmissionDraftService:
+OWNER = UserActor(account_id=7)
+
+
+def _drafts(repository: FakeDraftRepository, actor: Actor = OWNER) -> SubmissionDraftService:
     """A draft service frozen at `NOW`, so a fixture's expiry never depends on the wall clock."""
     return SubmissionDraftService(
-        CheckedInFormManifestRegistry(), now=lambda: NOW, uow_factory=partial(DraftScope, repository)
+        CheckedInFormManifestRegistry(), now=lambda: NOW, uow_factory=partial(DraftScope, repository), actor=actor
     )
 
 
@@ -353,10 +352,9 @@ async def _submit(
         drafts,
         SubmissionPreparation(FakeArtifacts(readiness), FakeSponsors(sponsor)),
         uow_factory=partial(FinalizationScope, jobs, repository),
+        actor=UserActor(account_id=7),
     )
-    outcome = await service.submit(
-        DRAFT_ID, context=ActingContext.for_actor(UserActor(account_id=7)), locale="en", now=NOW
-    )
+    outcome = await service.submit(DRAFT_ID, locale="en", now=NOW)
     assert not isinstance(outcome, DraftEditResult)
     return outcome, jobs
 
@@ -584,28 +582,27 @@ async def test_manifest_failures_are_retained_as_stable_attention_codes() -> Non
 @pytest.mark.asyncio
 async def test_status_rechecks_draft_ownership_before_returning_job() -> None:
     repository = FakeDraftRepository(_stored(SubmissionOrigin.WEB))
-    drafts = _drafts(repository)
     jobs = FakeFinalizationJobs()
     jobs.snapshot = _snapshot(FinalizationJobStatus.PENDING)
-    service = SubmissionFinalizationService(
-        drafts,
-        SubmissionPreparation(FakeArtifacts(SubmissionArtifactReadiness())),
-        uow_factory=partial(FinalizationScope, jobs, repository),
-    )
 
-    assert await service.status(DRAFT_ID, context=ActingContext.for_actor(UserActor(account_id=7))) == jobs.snapshot
+    def service(*, actor: Actor) -> SubmissionFinalizationService:
+        return SubmissionFinalizationService(
+            _drafts(repository, actor),
+            SubmissionPreparation(FakeArtifacts(SubmissionArtifactReadiness())),
+            uow_factory=partial(FinalizationScope, jobs, repository),
+            actor=actor,
+        )
+
+    assert await service(actor=UserActor(account_id=7)).status(DRAFT_ID) == jobs.snapshot
 
     with pytest.raises(DraftAccessDeniedError):
-        await service.status(DRAFT_ID, context=ActingContext.for_actor(UserActor(account_id=8)))
+        await service(actor=UserActor(account_id=8)).status(DRAFT_ID)
     with pytest.raises(DraftAccessDeniedError):
-        await service.attempt(DRAFT_ID, JOB_ID, context=ActingContext.for_actor(UserActor(account_id=8)))
+        await service(actor=UserActor(account_id=8)).attempt(DRAFT_ID, JOB_ID)
     with pytest.raises(DraftAccessDeniedError):
-        await service.attempts(DRAFT_ID, context=ActingContext.for_actor(UserActor(account_id=8)))
-    assert (
-        await service.attempt(DRAFT_ID, JOB_ID, context=ActingContext.for_actor(UserActor(account_id=7)))
-        == jobs.snapshot
-    )
-    page = await service.attempts(DRAFT_ID, context=ActingContext.for_actor(UserActor(account_id=7)))
+        await service(actor=UserActor(account_id=8)).attempts(DRAFT_ID)
+    assert await service(actor=UserActor(account_id=7)).attempt(DRAFT_ID, JOB_ID) == jobs.snapshot
+    page = await service(actor=UserActor(account_id=7)).attempts(DRAFT_ID)
     assert page.items == (jobs.snapshot,)
 
 
@@ -617,9 +614,10 @@ async def _payload() -> NormalizedSubmission:
         drafts,
         SubmissionPreparation(FakeArtifacts(SubmissionArtifactReadiness())),
         uow_factory=partial(FinalizationScope, jobs, repository),
+        actor=UserActor(account_id=7),
     )
 
-    await service.submit(DRAFT_ID, context=ActingContext.for_actor(UserActor(account_id=7)), locale="en", now=NOW)
+    await service.submit(DRAFT_ID, locale="en", now=NOW)
     assert jobs.enqueued is not None
     return jobs.enqueued
 
@@ -700,12 +698,18 @@ async def test_worker_delegates_successful_completion_to_the_executor() -> None:
     jobs.claimed = (_claim(payload),)
     target_result = FinalizedBuild(41)
     executor = FakeWriter(target_result)
-    worker = SubmissionFinalizationWorker(executor, uow_factory=partial(FinalizationScope, jobs))
+    attempts: list[ActingContext] = []
 
-    await worker.process_batch(now=NOW, context=ActingContext.worker("test-worker"))
+    def attempt(context: ActingContext) -> SubmissionFinalizationWorker:
+        attempts.append(context)
+        return worker
+
+    worker = SubmissionFinalizationWorker(executor, uow_factory=partial(FinalizationScope, jobs), attempts=attempt)
+
+    await worker.process_batch(now=NOW)
 
     assert executor.payloads == [payload]
-    assert executor.contexts[0].effective == WorkerActor(worker_name="submission-finalization")
+    assert attempts[0].effective == WorkerActor(worker_name="submission-finalization")
     assert jobs.failures == []
     assert jobs.worker_attention == ()
 
@@ -721,7 +725,7 @@ async def test_actionable_target_failure_returns_draft_to_attention() -> None:
         uow_factory=partial(FinalizationScope, jobs),
     )
 
-    await worker.process_batch(now=NOW, context=ActingContext.worker("test-worker"))
+    await worker.process_batch(now=NOW)
 
     assert jobs.worker_attention == (issue,)
 
@@ -736,7 +740,7 @@ async def test_unexpected_failure_retries_then_dead_letters(caplog: pytest.LogCa
         FakeWriter(RuntimeError("secret")), uow_factory=partial(FinalizationScope, jobs)
     )
 
-    await worker.process_batch(now=NOW, context=ActingContext.worker("test-worker"))
+    await worker.process_batch(now=NOW)
 
     assert jobs.failures == ["RuntimeError"]
     record = next(record for record in caplog.records if "Submission finalization failed" in record.message)
@@ -755,19 +759,23 @@ async def test_attachment_wait_resumes_without_extending_retention() -> None:
             issues=(SubmissionAttentionIssue("media", SubmissionAttentionReason.MEDIA_PROCESSING),),
         )
     )
-    service = SubmissionFinalizationService(
-        _drafts(repository), SubmissionPreparation(artifacts), uow_factory=partial(FinalizationScope, jobs, repository)
-    )
-    waiting = await service.submit(
-        DRAFT_ID, context=ActingContext.for_actor(UserActor(account_id=7)), locale="en", now=NOW
-    )
+
+    def service(*, actor: Actor) -> SubmissionFinalizationService:
+        return SubmissionFinalizationService(
+            _drafts(repository, actor),
+            SubmissionPreparation(artifacts),
+            uow_factory=partial(FinalizationScope, jobs, repository),
+            actor=actor,
+        )
+
+    waiting = await service(actor=UserActor(account_id=7)).submit(DRAFT_ID, locale="en", now=NOW)
     assert isinstance(waiting, DraftPreparationSnapshot)
     assert waiting.waiting_for_artifacts is True
     assert jobs.enqueued is None
 
     jobs.waiting_drafts = (replace(draft, submission_actor_account_id=7),)
     artifacts.readiness = SubmissionArtifactReadiness()
-    await service.resume_waiting(now=NOW.add(seconds=31), context=ActingContext.worker("test-worker"))
+    await service(actor=WorkerActor(worker_name="test-worker")).resume_waiting(now=NOW.add(seconds=31))
     assert jobs.enqueued is not None
     assert jobs.enqueued_expiry == draft.expires_at
 
@@ -777,12 +785,14 @@ async def test_edit_after_wait_reservation_prevents_automatic_submission() -> No
     repository = FakeDraftRepository(replace(draft, snapshot=replace(draft.snapshot, revision=1)))
     jobs = FakeFinalizationJobs()
     jobs.waiting_drafts = (replace(draft, submission_actor_account_id=7),)
+    worker = WorkerActor(worker_name="test-worker")
     service = SubmissionFinalizationService(
-        _drafts(repository),
+        _drafts(repository, worker),
         SubmissionPreparation(FakeArtifacts(SubmissionArtifactReadiness())),
         uow_factory=partial(FinalizationScope, jobs, repository),
+        actor=worker,
     )
-    await service.resume_waiting(now=NOW, context=ActingContext.worker("test-worker"))
+    await service.resume_waiting(now=NOW)
     assert jobs.enqueued is None
 
 
@@ -868,8 +878,9 @@ async def test_ingested_expansion_reaches_the_durable_finalization_payload() -> 
         _drafts(repository),
         SubmissionPreparation(FakeArtifacts(SubmissionArtifactReadiness())),
         uow_factory=partial(FinalizationScope, jobs, repository),
+        actor=UserActor(account_id=7),
     )
-    await service.submit(DRAFT_ID, context=ActingContext.for_actor(UserActor(account_id=7)), locale="en", now=NOW)
+    await service.submit(DRAFT_ID, locale="en", now=NOW)
     assert jobs.enqueued is not None
     assert jobs.enqueued.spec.door is not None
     assert jobs.enqueued.spec.door.parameterization == document

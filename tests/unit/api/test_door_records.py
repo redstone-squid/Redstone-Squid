@@ -7,7 +7,6 @@ from unittest.mock import create_autospec
 import pytest
 from litestar.testing import TestClient
 
-from squid.api.security import ANONYMOUS
 from squid.core.builds.domain.expansion import ExpansionCompletion, ExpansionEvidence
 from squid.core.records.application.doors.live import DoorRecordQuery
 from squid.core.records.application.doors.queries import (
@@ -74,12 +73,12 @@ def test_exact_lookup_without_a_record_id_and_strict_3d_coordinates(criterion: R
         assert response.json()["evaluation"]["opening"] == [5, 7, 2]
         assert response.json()["status"] == "no_matching_configuration"
         assert response.json()["history"] == {"periods": [], "complete": True, "frontier_periods": []}
-        reader.lookup.assert_awaited_once_with(query, context=ANONYMOUS.context())
+        reader.lookup.assert_awaited_once_with(query)
         assert client.post(f"{path}/published", json=body).json() == []
-        reader.history.assert_awaited_once_with(query, context=ANONYMOUS.context())
+        reader.history.assert_awaited_once_with(query)
         assert client.post(path, json={"opening": [5, 7, True]}).status_code == 422
         published = client.post(f"{path}/published", json={"criterion": criterion.value})
         assert published.status_code == 200
         assert published.json() is None
-        reader.current.assert_awaited_once_with(DoorRecordQuery(criterion=criterion), context=ANONYMOUS.context())
+        reader.current.assert_awaited_once_with(DoorRecordQuery(criterion=criterion))
         assert client.post(f"{path}/published", json={"height": 3}).status_code == 422

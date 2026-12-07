@@ -4,19 +4,18 @@ Confirming a build queues a Discord refresh; the post reconciler publishes its c
 That separate path is covered in ``tests/unit/bot/posts/test_reconciler.py``.
 """
 
-from dataclasses import dataclass
-from typing import Any, cast, override
+from typing import override
 
 import pytest
 from whenever import Instant
 
 from squid.bot.voting.event_handlers import PostSubmittedBuildHandler
-from squid.core.actors import ActingContext
 from squid.core.builds.application import BuildQueryService
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import Build, OtherBuild
 from squid.core.events import DomainEvent, UnsupportedEventVersionError
-from squid.runtime import BotApplication
+from tests.support.database import TEST_WORKER
+from tests.support.discord import FakeClient
 from tests.support.services import bot_application
 
 pytestmark = [
@@ -43,7 +42,7 @@ class BuildQueryRecorder(BuildQueryService):
         self.requested: list[int] = []
 
     @override
-    async def get(self, build_id: int, *, context: ActingContext) -> Build | None:
+    async def get(self, build_id: int) -> Build | None:
         self.requested.append(build_id)
         return self.build
 
@@ -63,15 +62,9 @@ def review_calls(monkeypatch: pytest.MonkeyPatch) -> list[Build]:
     return calls
 
 
-@dataclass(frozen=True, slots=True)
-class _Bot:
-    services: BotApplication
-
-
 def _handler(build: Build) -> tuple[PostSubmittedBuildHandler, BuildQueryRecorder]:
     queries = BuildQueryRecorder(build)
-    bot = cast(Any, _Bot(bot_application(build_queries=queries)))
-    return PostSubmittedBuildHandler(bot), queries
+    return PostSubmittedBuildHandler(FakeClient.serving(bot_application(build_queries=queries))), queries
 
 
 async def test_submitted_build_is_sent_to_the_review_publisher(review_calls: list[Build]) -> None:
@@ -79,7 +72,7 @@ async def test_submitted_build_is_sent_to_the_review_publisher(review_calls: lis
     build.submission_status = BuildStatus.PENDING
     handler, queries = _handler(build)
 
-    await handler.handle(_event(event_type="build.submitted", schema_version=2))
+    await handler.handle(_event(event_type="build.submitted", schema_version=2), context=TEST_WORKER)
 
     assert queries.requested == [42]
     assert review_calls == [build]
@@ -91,8 +84,8 @@ async def test_submitted_build_redelivery_reuses_the_same_review_publisher_path(
     handler, queries = _handler(build)
     event = _event(event_type="build.submitted", schema_version=2)
 
-    await handler.handle(event)
-    await handler.handle(event)
+    await handler.handle(event, context=TEST_WORKER)
+    await handler.handle(event, context=TEST_WORKER)
 
     assert queries.requested == [42, 42]
     assert review_calls == [build, build]
@@ -103,7 +96,7 @@ async def test_submitted_build_with_unsupported_schema_is_rejected(review_calls:
     handler, queries = _handler(build)
 
     with pytest.raises(UnsupportedEventVersionError, match="schema version 99"):
-        await handler.handle(_event(event_type="build.submitted", schema_version=99))
+        await handler.handle(_event(event_type="build.submitted", schema_version=99), context=TEST_WORKER)
 
     assert queries.requested == []
     assert review_calls == []

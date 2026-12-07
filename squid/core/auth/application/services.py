@@ -8,7 +8,7 @@ from collections.abc import Callable, Iterable
 
 from whenever import Instant
 
-from squid.core.actors import ActingContext, UserActor, WorkerActor, application_operation
+from squid.core.actors import Actor, UserActor, WorkerActor
 from squid.core.auth.application.ports import ApiKeyUnitOfWork
 from squid.core.auth.domain import IssuedApiKey
 from squid.core.auth.models.entities import ApiKey
@@ -58,7 +58,9 @@ class ApiKeyService:
         permissions: PermissionService | None = None,
         now: Callable[[], Instant] = Instant.now,
         token_bytes: Callable[[int], bytes] = secrets.token_bytes,
+        actor: Actor,
     ) -> None:
+        self._actor = actor
         self._uow_factory = uow_factory
         self._permissions = permissions
         self._pepper = pepper.encode() if isinstance(pepper, str) else pepper
@@ -68,14 +70,12 @@ class ApiKeyService:
         self._now = now
         self._token_bytes = token_bytes
 
-    @application_operation
     async def issue(
         self,
         *,
         label: str,
         scopes: Iterable[str | Pattern],
         owner_account_id: int | None = None,
-        context: ActingContext,
         expires_at: Instant | None = None,
     ) -> IssuedApiKey:
         """Create a credential and return its plaintext token once.
@@ -85,7 +85,7 @@ class ApiKeyService:
         currently hold. Ownerless keys and services without permission checks skip
         that boundary check; their callers must authorize issuance.
         """
-        actor = context.effective
+        actor = self._actor
         if not isinstance(actor, WorkerActor) and (
             not isinstance(actor, UserActor)
             or actor.account_id is None

@@ -26,7 +26,6 @@ from sqlalchemy.orm import selectinload
 
 from squid.core.accounts.infrastructure.attribution import attributed_credits, public_account_ids
 from squid.core.accounts.models import CreatorAlias
-from squid.core.actors import ActingContext
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.titles import format_build_category
 from squid.core.builds.errors import InvalidBuildError
@@ -71,7 +70,7 @@ from squid.core.tags.infrastructure.loading import assignment_display_options
 from squid.core.tags.models import TagAlias, TagDefinition
 from squid.core.tags.models import TagAssignment as TagAssignment
 from squid.core.versions.models import Version
-from squid.core.worker_context import worker_execution, worker_scope
+from squid.core.worker_context import worker_execution
 from squid_i18n import localization_scope
 
 logger = logging.getLogger(__name__)
@@ -723,48 +722,47 @@ class SearchProjectionWorker:
         self._store = SearchProjectionRepository(session)
         self._loader = SearchProjectionLoader(session)
 
-    async def process_batch(self, *, context: ActingContext, limit: int = 50) -> tuple[int, int]:
+    async def process_batch(self, *, limit: int = 50) -> tuple[int, int]:
         """Process queue items and return successful and failed counts."""
-        with worker_scope(context):
-            succeeded = 0
-            failed = 0
-            for item in await self._store.claim(limit=limit):
-                # Keep plain values for retry handling. Rolling back the savepoint can
-                # expire ORM attributes, whose later access would require an async reload.
-                item_id = item.id
-                token = self._store.token_of(item)
-                attempts = item.attempts
-                resource_kind = item.resource_kind
-                source_key = item.source_key
-                with worker_execution("search-projections", token) as execution:
-                    await bind_work_attribution(self._session, execution)
-                    try:
-                        async with self._session.begin_nested():
-                            if item.action == "delete":
+        succeeded = 0
+        failed = 0
+        for item in await self._store.claim(limit=limit):
+            # Keep plain values for retry handling. Rolling back the savepoint can
+            # expire ORM attributes, whose later access would require an async reload.
+            item_id = item.id
+            token = self._store.token_of(item)
+            attempts = item.attempts
+            resource_kind = item.resource_kind
+            source_key = item.source_key
+            with worker_execution("search-projections", token) as execution:
+                await bind_work_attribution(self._session, execution)
+                try:
+                    async with self._session.begin_nested():
+                        if item.action == "delete":
+                            await self._store.delete_document(resource_kind, source_key)
+                        else:
+                            projection = await self._loader.load(resource_kind, source_key)
+                            if projection is None:
                                 await self._store.delete_document(resource_kind, source_key)
                             else:
-                                projection = await self._loader.load(resource_kind, source_key)
-                                if projection is None:
-                                    await self._store.delete_document(resource_kind, source_key)
-                                else:
-                                    await self._store.replace(projection)
-                            await self._store.complete(item_id, token)
-                        succeeded += 1
-                    except Exception as error:
-                        dead_lettered = await self._store.retry(item_id, token, attempts, error)
-                        if dead_lettered:
-                            logger.exception(
-                                "Dead-lettered a search projection after repeated failures",
-                                extra={
-                                    "squid.search.resource_kind": resource_kind,
-                                    "squid.search.source_key": source_key,
-                                    **work_lost(),
-                                },
-                            )
-                        failed += 1
-            if succeeded or failed:
-                await bind_work_attribution(self._session, None, reset=True)
-            return succeeded, failed
+                                await self._store.replace(projection)
+                        await self._store.complete(item_id, token)
+                    succeeded += 1
+                except Exception as error:
+                    dead_lettered = await self._store.retry(item_id, token, attempts, error)
+                    if dead_lettered:
+                        logger.exception(
+                            "Dead-lettered a search projection after repeated failures",
+                            extra={
+                                "squid.search.resource_kind": resource_kind,
+                                "squid.search.source_key": source_key,
+                                **work_lost(),
+                            },
+                        )
+                    failed += 1
+        if succeeded or failed:
+            await bind_work_attribution(self._session, None, reset=True)
+        return succeeded, failed
 
 
 class PostgresSearchProjection:
@@ -773,9 +771,8 @@ class PostgresSearchProjection:
     def __init__(self, session: Callable[[], AsyncSession]) -> None:
         self._session = session
 
-    async def process_batch(self, *, context: ActingContext, limit: int = 50) -> tuple[int, int]:
-        with worker_scope(context):
-            return await SearchProjectionWorker(self._session()).process_batch(limit=limit, context=context)
+    async def process_batch(self, *, limit: int = 50) -> tuple[int, int]:
+        return await SearchProjectionWorker(self._session()).process_batch(limit=limit)
 
 
 def parse_projection_key(resource_kind: str, source_key: str) -> tuple[str, int] | None:

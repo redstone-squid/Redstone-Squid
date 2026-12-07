@@ -1,12 +1,13 @@
 """Schematic suggestions retain evidence without inventing semantic build facts."""
 
 from dataclasses import replace
+from functools import partial
 from uuid import uuid4
 
 import pytest
 from pytest_mock import MockerFixture
 
-from squid.core.actors import ActingContext, AnonymousActor, UserActor
+from squid.core.actors import UserActor
 from squid.core.builds.form import CheckedInFormManifestRegistry, ChoiceOption, SubmissionOrigin
 from squid.core.errors import NotFoundError
 from squid.core.schematics.domain.doors.detection import detect_cycle
@@ -21,7 +22,7 @@ from tests.unit.submissions.test_api_contract import stored_draft
 
 
 class Options:
-    async def options(self, source: str, category: str, *, locale: str | None, context: ActingContext) -> FormOptionSet:
+    async def options(self, source: str, category: str, *, locale: str | None) -> FormOptionSet:
         values = (
             (ChoiceOption("source-java", "Java 1.21.0"),)
             if source == "approved_source_versions"
@@ -53,9 +54,7 @@ async def test_suggestions_preserve_player_answers_and_leave_semantic_fields_unk
             block_counts={"minecraft:stone": 41, "minecraft:observer[facing=up]": 1},
         ),
     )
-    result = await inference.suggest(
-        draft, uuid4(), DraftSchematicState.READY, analysis, context=ActingContext.direct(AnonymousActor())
-    )
+    result = await inference.suggest(draft, uuid4(), DraftSchematicState.READY, analysis)
     values = {suggestion.field_id: suggestion.value for suggestion in result.suggestions}
     assert values["capture_width"] == 3
     assert values["display_name"] == "My door"
@@ -86,9 +85,7 @@ async def test_the_saved_version_prefills_works_in_from_revision_sixteen(
     draft = replace(draft, snapshot=replace(draft.snapshot, schema_revision=16))
     analysis = make_analysis()
     analysis = replace(analysis, metrics=replace(analysis.metrics, source_data_version=100))
-    result = await inference.suggest(
-        draft, uuid4(), DraftSchematicState.READY, analysis, context=ActingContext.direct(AnonymousActor())
-    )
+    result = await inference.suggest(draft, uuid4(), DraftSchematicState.READY, analysis)
     values = {suggestion.field_id: suggestion.value for suggestion in result.suggestions}
     # Web drafts are not asked for the exported version, only the one the build works in.
     assert "source_version" not in values
@@ -98,9 +95,7 @@ async def test_the_saved_version_prefills_works_in_from_revision_sixteen(
 async def test_old_analysis_does_not_claim_absent_components(inference: SchematicSubmissionInference) -> None:
     draft = stored_draft()
     draft = replace(draft, snapshot=replace(draft.snapshot, schema_revision=8))
-    result = await inference.suggest(
-        draft, uuid4(), DraftSchematicState.READY, make_analysis(), context=ActingContext.direct(AnonymousActor())
-    )
+    result = await inference.suggest(draft, uuid4(), DraftSchematicState.READY, make_analysis())
     assert "restrictions" not in {suggestion.field_id for suggestion in result.suggestions}
 
 
@@ -119,9 +114,7 @@ async def test_untrusted_metadata_is_validated_and_source_version_respects_origi
             source_data_version=100,
         ),
     )
-    result = await inference.suggest(
-        draft, uuid4(), DraftSchematicState.READY, analysis, context=ActingContext.direct(AnonymousActor())
-    )
+    result = await inference.suggest(draft, uuid4(), DraftSchematicState.READY, analysis)
     assert {suggestion.field_id for suggestion in result.suggestions} == {
         "capture_width",
         "capture_height",
@@ -134,9 +127,7 @@ async def test_unready_uploads_offer_no_suggestions(
     inference: SchematicSubmissionInference,
     state: DraftSchematicState,
 ) -> None:
-    result = await inference.suggest(
-        stored_draft(), uuid4(), state, make_analysis(), context=ActingContext.direct(AnonymousActor())
-    )
+    result = await inference.suggest(stored_draft(), uuid4(), state, make_analysis())
     assert not result.suggestions
     assert not result.detections
     assert result.measurements is None
@@ -151,21 +142,17 @@ async def test_draft_and_file_access_are_checked_before_returning_metadata(mocke
     uow.draft_schematics.analysis_for_draft = mocker.AsyncMock()
     scope = mocker.MagicMock()
     scope.__aenter__.return_value = uow
-    service = DraftSchematicService(drafts, mocker.Mock(), uow_factory=lambda: scope)
+    service = partial(DraftSchematicService, drafts, mocker.Mock(), uow_factory=lambda: scope)
     with pytest.raises(NotFoundError):
-        await service.suggestions(draft.snapshot.id, uuid4(), context=ActingContext.for_actor(UserActor(account_id=42)))
+        await service(actor=UserActor(account_id=42)).suggestions(draft.snapshot.id, uuid4())
     uow.draft_schematics.analysis_for_draft.assert_not_called()
     source = DraftSchematic(uuid4(), "private.schem", "a" * 64, 1, DraftSchematicState.READY, discarded=True)
     uow.draft_schematics.list.return_value = (source,)
     with pytest.raises(NotFoundError):
-        await service.suggestions(
-            draft.snapshot.id, source.id, context=ActingContext.for_actor(UserActor(account_id=42))
-        )
+        await service(actor=UserActor(account_id=42)).suggestions(draft.snapshot.id, source.id)
     drafts.get_accessible_in.side_effect = DraftAccessDeniedError()
     with pytest.raises(DraftAccessDeniedError):
-        await service.suggestions(
-            draft.snapshot.id, source.id, context=ActingContext.for_actor(UserActor(account_id=43))
-        )
+        await service(actor=UserActor(account_id=43)).suggestions(draft.snapshot.id, source.id)
     uow.draft_schematics.analysis_for_draft.assert_not_called()
 
 
@@ -177,9 +164,7 @@ async def test_inference_reports_shared_dimensions_with_ambiguous_block_placemen
     door = detect_cycle(opened, closed, opened, {"stone", "glass"})
     analysis = replace(make_analysis(), door=door)
     restored = wire.decode_analysis(wire.encode_analysis(analysis))
-    result = await inference.suggest(
-        stored_draft(), uuid4(), DraftSchematicState.READY, restored, context=ActingContext.direct(AnonymousActor())
-    )
+    result = await inference.suggest(stored_draft(), uuid4(), DraftSchematicState.READY, restored)
     assert result.door == door
     assert door.candidates[0].disputed_blocks == ((0, 0, 0), (0, 0, 1))
     detected = {d.field_id: d.value for d in result.detections if d.status == "detected"}

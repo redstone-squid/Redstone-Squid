@@ -20,6 +20,8 @@ from squid.core.reports.application import CatalogueReports, ReportCase
 from squid.core.reports.domain import ReportKind, ReportStatus
 from squid.core.reports.models import CatalogueReport, ReportGroup
 from squid_ui.ext.discord.testing import stage
+from tests.support.discord import FakeClient
+from tests.support.services import bot_application
 
 CONTEXT = ActingContext.direct(UserActor(account_id=1))
 
@@ -54,9 +56,10 @@ def _screen(
         for group in groups
     ]
     reports = create_autospec(CatalogueReports, instance=True)
-    reports.open_cases.side_effect = lambda offset, limit, *, context: cases[offset : offset + limit]
+    reports.open_cases.side_effect = lambda offset, limit: cases[offset : offset + limit]
     grants = Grants(frozenset(held), AsyncMock(return_value=True))
-    return ReportInboxScreen(reports, CONTEXT, grants, "https://squid.example"), reports
+    client = FakeClient.serving(bot_application(catalogue_reports=reports))
+    return ReportInboxScreen(client, CONTEXT, grants, "https://squid.example"), reports
 
 
 def _keys(ui: object) -> set[str]:
@@ -72,12 +75,12 @@ async def test_a_moderator_takes_down_a_build_reported_as_not_real() -> None:
         assert "Not a real build, reported once" in text
         assert "Just a meme — <@555>" in text
         assert "fixed" not in _keys(ui)
-        reports.open_cases.side_effect = lambda offset, limit, *, context: []
+        reports.open_cases.side_effect = lambda offset, limit: []
         form = await ui.press_for_form("take-down")
         await form.submit({"reason": "Memes go in #off-topic"})
         assert any("Taken down" in text for text in ui.texts())
         assert any("No reports are waiting" in text for text in ui.texts())
-    reports.take_down.assert_awaited_once_with(12, "Memes go in #off-topic", context=CONTEXT)
+    reports.take_down.assert_awaited_once_with(12, "Memes go in #off-topic")
 
 
 async def test_a_wrong_category_offers_the_category_editor_and_pages_on() -> None:
@@ -93,9 +96,7 @@ async def test_a_wrong_category_offers_the_category_editor_and_pages_on() -> Non
         await ui.press("next")
         assert any("Incorrect data, reported once" in text for text in ui.texts())
         await ui.press("fixed")
-    reports.resolve_build.assert_awaited_once_with(
-        12, ReportKind.INCORRECT_DATA, ReportStatus.ACTIONED, context=CONTEXT
-    )
+    reports.resolve_build.assert_awaited_once_with(12, ReportKind.INCORRECT_DATA, ReportStatus.ACTIONED)
 
 
 async def test_without_resolve_permission_reports_are_read_only() -> None:
@@ -130,4 +131,4 @@ async def test_a_record_report_lists_every_holder_and_links_the_record() -> None
         assert ui.query('Button[url="https://squid.example/records/java/40"]').exists()
         assert "take-down" not in _keys(ui)
         await ui.press("fixed")
-    reports.resolve_record.assert_awaited_once_with(40, ReportStatus.ACTIONED, context=CONTEXT)
+    reports.resolve_record.assert_awaited_once_with(40, ReportStatus.ACTIONED)

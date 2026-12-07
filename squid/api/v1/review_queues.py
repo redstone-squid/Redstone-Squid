@@ -145,12 +145,7 @@ async def submit_report(caller: CurrentCaller, application: Application, data: J
     sign-in, send `human_proof`; each such report is filed anew.
     """
     return await application.catalogue_reports.submit(
-        data.build_id,
-        data.kind,
-        note=data.note,
-        category=data.category,
-        human_proof=data.human_proof,
-        context=caller.context(),
+        data.build_id, data.kind, note=data.note, category=data.category, human_proof=data.human_proof
     )
 
 
@@ -170,9 +165,7 @@ async def submit_record_report(
     Reporting the same record again updates your open report. Without a sign-in, send
     `human_proof`; each such report is filed anew.
     """
-    return await application.catalogue_reports.submit_for_record(
-        record_id, data.note, human_proof=data.human_proof, context=caller.context()
-    )
+    return await application.catalogue_reports.submit_for_record(record_id, data.note, human_proof=data.human_proof)
 
 
 @post(
@@ -189,7 +182,7 @@ async def resolve_record_reports(
 ) -> None:
     """Close every open report on the record."""
     caller.require_account_id()
-    await application.catalogue_reports.resolve_record(record_id, data.outcome, context=caller.context())
+    await application.catalogue_reports.resolve_record(record_id, data.outcome)
 
 
 @get(
@@ -207,7 +200,7 @@ async def open_reports(
 ) -> list[ReportGroupView]:
     """Page open reports grouped by build or record and kind, oldest first."""
     caller.require_account_id()
-    cases = await application.catalogue_reports.open_cases(offset, limit, context=caller.context())
+    cases = await application.catalogue_reports.open_cases(offset, limit)
     return [ReportGroupView.from_case(case) for case in cases]
 
 
@@ -220,10 +213,7 @@ async def open_reports(
 async def build_reports(caller: CurrentCaller, application: Application, build_id: FromPath[int]) -> list[Report]:
     """Read the open reports on a build you maintain or moderate."""
     caller.require_account_id()
-    return [
-        Report.model_validate(r)
-        for r in await application.catalogue_reports.open_for_build(build_id, context=caller.context())
-    ]
+    return [Report.model_validate(r) for r in await application.catalogue_reports.open_for_build(build_id)]
 
 
 @post(
@@ -246,7 +236,7 @@ async def resolve_reports(
     Maintainers may settle incorrect-data reports on their own builds.
     """
     caller.require_account_id()
-    await application.catalogue_reports.resolve_build(build_id, kind, data.outcome, context=caller.context())
+    await application.catalogue_reports.resolve_build(build_id, kind, data.outcome)
 
 
 @post(
@@ -263,7 +253,7 @@ async def take_down(
 ) -> None:
     """Reject a published build and close every open report on it."""
     caller.require_account_id()
-    await application.catalogue_reports.take_down(build_id, data.feedback, context=caller.context())
+    await application.catalogue_reports.take_down(build_id, data.feedback)
 
 
 @get(
@@ -284,7 +274,7 @@ async def list_items(
     for queue in REVIEW_QUEUES:
         if queue.key == queue_key:
             await caller.require(application.permissions, queue.read)
-            return await queue.items(application, offset, limit, context=caller.context())
+            return await queue.items(application, offset, limit, actor=caller.context().effective)
     raise NotFoundError
 
 

@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.events.application import DomainEventDelivery
+from tests.support.database import TEST_WORKER
 from tests.support.unit_of_work import transact
 
 
@@ -39,7 +40,7 @@ async def test_a_delivery_is_claimed_with_its_event_and_acknowledged(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     event_id = await _seed_delivery(migrated_session_factory)
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
 
     (delivery,) = await transact(
         repository, lambda uow: uow.domain_events.claim(consumer="discord", limit=10), commit=True
@@ -56,7 +57,7 @@ async def test_another_consumer_does_not_see_this_consumers_deliveries(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     await _seed_delivery(migrated_session_factory)
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
 
     assert (
         await transact(repository, lambda uow: uow.domain_events.claim(consumer="webhooks", limit=10), commit=True)
@@ -72,7 +73,7 @@ async def test_a_stale_delivery_token_cannot_acknowledge(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     await _seed_delivery(migrated_session_factory)
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     (delivery,) = await transact(
         repository, lambda uow: uow.domain_events.claim(consumer="discord", limit=10), commit=True
     )
@@ -88,7 +89,7 @@ async def test_a_failed_delivery_backs_off_and_a_ceiling_failure_dead_letters_it
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     await _seed_delivery(migrated_session_factory)
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     (delivery,) = await transact(
         repository, lambda uow: uow.domain_events.claim(consumer="discord", limit=10), commit=True
     )

@@ -7,7 +7,6 @@ import squid_ui as sl
 import squid_ui.ext.discord as sd
 from squid.bot.accounts.identity import with_account
 from squid.bot.ui import tr
-from squid.core.actors import ActingContext
 from squid.core.edits.domain import EditCommand, EditValues, Revision
 from squid.core.notifications.domain import SubscriptionKind, SubscriptionTarget
 from squid.core.notifications.edits import SUBSCRIPTIONS_EDIT, SubscriptionTargetValues, notification_target
@@ -30,17 +29,15 @@ async def _follow(target: SubscriptionTarget, event: sd.PressEvent) -> None:
     bot = cast("RedstoneSquid", event.context.client)
 
     async def save(source: sd.ActionEvent, account_id: int) -> None:
-        actor = await bot.actors.resolve(source.context, refresh=True)
-        context = ActingContext.for_actor(actor)
-        _existing, revision = await bot.services.notifications.subscription_snapshot(target, context=context)
-        await bot.services.edits.execute(
+        application = bot.application_for(await bot.actors.resolve(source.context, refresh=True))
+        _existing, revision = await application.notifications.subscription_snapshot(target)
+        await application.edits.execute(
             EditCommand(
                 SUBSCRIPTIONS_EDIT,
                 (Revision(notification_target(account_id), revision),),
                 EditValues.of({"create": SubscriptionTargetValues.of(target).model_dump(mode="json")}),
-            ),
-            context=context,
+            )
         )
         await source.notice(tr(t"context-follow-saved = Following. Manage your follows in /notifications."))
 
-    await with_account(event, bot.services.accounts, save)
+    await with_account(event, save)

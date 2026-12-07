@@ -1,5 +1,6 @@
 """Staff record changes require live rebuild authority before pinning a version."""
 
+from functools import partial
 from unittest.mock import Mock, create_autospec
 
 import pytest
@@ -17,11 +18,11 @@ async def test_rebuild_denial_precedes_pin_and_computation() -> None:
     computation = create_autospec(RecordComputationService, instance=True)
     permissions = create_autospec(PermissionService, instance=True)
     permissions.require.side_effect = AuthorizationError
-    service = RecordAdministrationService(computation, permissions, uow_factory=factory)
+    service = partial(RecordAdministrationService, computation, permissions, uow_factory=factory)
     context = ActingContext(UserActor(account_id=1), UserActor(account_id=2))
 
     with pytest.raises(AuthorizationError):
-        await service.rebuild(context=context, kinds=(BuildKind.DOOR,))
+        await service(actor=context.effective).rebuild(kinds=(BuildKind.DOOR,))
 
     permissions.require.assert_awaited_once_with(context.effective, RECORD_ENTRY_REBUILD)
     factory.assert_not_called()

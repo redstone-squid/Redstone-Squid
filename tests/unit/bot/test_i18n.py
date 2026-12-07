@@ -16,8 +16,9 @@ from squid.bot.ui import CHROME
 from squid.core.permissions.application.services import PermissionService
 from squid.core.settings.application import SettingsService
 from squid.core.settings.models import ServerSetting
-from squid.runtime import BotApplication
 from squid_ui.chrome import Chrome
+from tests.support.database import TEST_WORKER
+from tests.support.discord import FakeClient
 from tests.support.services import bot_application
 from tests.support.settings import FakeSettingsUnitOfWork, settings_state
 
@@ -25,7 +26,9 @@ from tests.support.settings import FakeSettingsUnitOfWork, settings_state
 def _settings_service(locale: str | None = None) -> SettingsService:
     rows = settings_state({1: ServerSetting(server_id=1, locale=locale)})
     return SettingsService(
-        permissions=create_autospec(PermissionService, instance=True), uow_factory=partial(FakeSettingsUnitOfWork, rows)
+        permissions=create_autospec(PermissionService, instance=True),
+        uow_factory=partial(FakeSettingsUnitOfWork, rows),
+        actor=TEST_WORKER.effective,
     )
 
 
@@ -49,14 +52,9 @@ class InteractionSource:
     user: Author = Author(7)
 
 
-class FakeClient:
-    def __init__(self, application: BotApplication) -> None:
-        self.services = application
-
-
 @dataclass(frozen=True)
 class ContextSource:
-    bot: FakeClient
+    bot: object
     author: Author
     guild: Guild | None
     interaction: None = None
@@ -102,7 +100,7 @@ def test_localization_for_builds_the_negotiated_catalogue() -> None:
 @pytest.mark.asyncio
 async def test_localization_resolver_uses_the_installed_bot_settings() -> None:
     service = _settings_service(locale="zh-CN")
-    client = FakeClient(bot_application(settings=service))
+    client = FakeClient.serving(bot_application(settings=service))
     runtime = sd.install(cast(discord.Client, client), sd.Config(localization=localization_resolver))
     context = cast(
         "object",
@@ -124,7 +122,7 @@ async def test_resolve_locale_prefers_guild_override() -> None:
     service = _settings_service(locale="zh-CN")
     interaction = _make_interaction(guild_locale=discord.Locale.american_english)
 
-    assert await resolve_locale(interaction, service) == "zh-CN"
+    assert await resolve_locale(interaction, FakeClient.serving(bot_application(settings=service))) == "zh-CN"
 
 
 @pytest.mark.asyncio
@@ -132,7 +130,7 @@ async def test_resolve_locale_falls_back_to_guild_locale() -> None:
     service = _settings_service(locale=None)
     interaction = _make_interaction(guild_locale=discord.Locale.chinese)
 
-    assert await resolve_locale(interaction, service) == "zh-CN"
+    assert await resolve_locale(interaction, FakeClient.serving(bot_application(settings=service))) == "zh-CN"
 
 
 @pytest.mark.asyncio
@@ -140,7 +138,7 @@ async def test_resolve_locale_falls_back_to_user_locale() -> None:
     service = _settings_service(locale=None)
     interaction = _make_interaction(guild_locale=None, locale=discord.Locale.chinese)
 
-    assert await resolve_locale(interaction, service) == "zh-CN"
+    assert await resolve_locale(interaction, FakeClient.serving(bot_application(settings=service))) == "zh-CN"
 
 
 @pytest.mark.asyncio
@@ -148,7 +146,7 @@ async def test_resolve_locale_defaults_when_no_guild() -> None:
     service = _settings_service()
     interaction = _make_interaction(guild_id=None, locale=discord.Locale.french)
 
-    assert await resolve_locale(interaction, service) == "en"
+    assert await resolve_locale(interaction, FakeClient.serving(bot_application(settings=service))) == "en"
 
 
 @pytest.mark.asyncio
@@ -159,7 +157,7 @@ async def test_resolve_locale_context_without_interaction_falls_back_to_guild_pr
         MessageSource(guild=_make_guild(1, preferred_locale=discord.Locale.chinese)),
     )
 
-    assert await resolve_locale(ctx, service) == "zh-CN"  # type: ignore[arg-type]
+    assert await resolve_locale(ctx, FakeClient.serving(bot_application(settings=service))) == "zh-CN"  # type: ignore[arg-type]
 
 
 @pytest.mark.asyncio
@@ -170,7 +168,7 @@ async def test_resolve_locale_message_falls_back_to_guild_preferred_locale() -> 
         MessageSource(guild=_make_guild(1, preferred_locale=discord.Locale.chinese)),
     )
 
-    assert await resolve_locale(message, service) == "zh-CN"
+    assert await resolve_locale(message, FakeClient.serving(bot_application(settings=service))) == "zh-CN"
 
 
 @pytest.mark.asyncio
@@ -178,7 +176,7 @@ async def test_resolve_locale_message_without_guild_defaults() -> None:
     service = _settings_service()
     message = cast("discord.Message", MessageSource(guild=None))
 
-    assert await resolve_locale(message, service) == "en"
+    assert await resolve_locale(message, FakeClient.serving(bot_application(settings=service))) == "en"
 
 
 def test_bot_supplies_every_chrome_label() -> None:

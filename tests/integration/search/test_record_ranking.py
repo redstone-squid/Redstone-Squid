@@ -7,7 +7,6 @@ from functools import partial
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
-from squid.core.actors import ActingContext, AnonymousActor
 from squid.core.catalogue.domain.titles import CatalogueName, FormalHeading
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.search.application import SearchService
@@ -21,6 +20,7 @@ from squid.core.search.infrastructure.projection import (
     build_record_projection,
 )
 from tests.support.catalogue import catalogue_name
+from tests.support.database import TEST_WORKER
 from tests.support.public_builds import NoPublicBuilds
 from tests.support.record_categories import stored_category
 
@@ -72,7 +72,7 @@ async def test_record_heading_and_holder_matches(migrated_session_factory: async
         await store.replace(build_record_projection(source, (alice, bob)))
 
     service = SearchService(
-        uow_factory=partial(SqlAlchemyUnitOfWork, migrated_session_factory),
+        uow_factory=partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER),
         builds=NoPublicBuilds(),
     )
     for query, expected in (
@@ -82,11 +82,9 @@ async def test_record_heading_and_holder_matches(migrated_session_factory: async
         ("creator:Bob", f"record:{GENERAL}"),
     ):
         for scope in (SearchScope.ALL, SearchScope.RECORDS):
-            result = await service.search(
-                SearchRequest(query, scope=scope), context=ActingContext.direct(AnonymousActor())
-            )
+            result = await service.search(SearchRequest(query, scope=scope))
             assert result.hits[0].source_id == expected
-    page = await service.search(SearchRequest("seamless Alice"), context=ActingContext.direct(AnonymousActor()))
+    page = await service.search(SearchRequest("seamless Alice"))
     assert page.total == 2
     general = next(hit for hit in page.hits if hit.source_id == f"record:{GENERAL}")
     assert isinstance(general, RecordSearchHit)
@@ -113,14 +111,12 @@ async def test_record_measurements_match_one_known_holder(
         await store.replace(build_record_projection(source, (large, compact, unknown)))
 
     service = SearchService(
-        uow_factory=partial(SqlAlchemyUnitOfWork, migrated_session_factory),
+        uow_factory=partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER),
         builds=NoPublicBuilds(),
     )
     for scope in (SearchScope.RECORDS, SearchScope.ALL):
         query = "criterion:fastest volume<=100 opening_time<=0.5s"
-        (hit,) = (
-            await service.search(SearchRequest(query, scope=scope), context=ActingContext.direct(AnonymousActor()))
-        ).hits
+        (hit,) = (await service.search(SearchRequest(query, scope=scope))).hits
         assert isinstance(hit, RecordSearchHit)
         assert hit.build_id == compact.build_id
         assert {name: metric.value for name, metric in hit.metrics.items()} == {
@@ -131,11 +127,7 @@ async def test_record_measurements_match_one_known_holder(
         assert hit.matched_holder_id == compact.build_id
         assert hit.holder_build_ids == (42, 57, 60)
 
-        (grouped,) = (
-            await service.search(
-                SearchRequest(query, scope=scope, group_by_build=True), context=ActingContext.direct(AnonymousActor())
-            )
-        ).hits
+        (grouped,) = (await service.search(SearchRequest(query, scope=scope, group_by_build=True))).hits
         assert isinstance(grouped, BuildSearchHit)
         assert grouped.source_id == str(compact.build_id)
         assert grouped.records[0].matched
@@ -146,21 +138,11 @@ async def test_record_measurements_match_one_known_holder(
             "volume<=100 AND NOT visible_opening_time>=10gt",
             "volume IS NOT SET visible_opening_time>0",
         ):
-            assert (
-                await service.search(
-                    SearchRequest(impossible, scope=scope), context=ActingContext.direct(AnonymousActor())
-                )
-            ).total == 0
+            assert (await service.search(SearchRequest(impossible, scope=scope))).total == 0
 
-    outside = await service.search(
-        SearchRequest("NOT volume<=100", scope=SearchScope.RECORDS),
-        context=ActingContext.direct(AnonymousActor()),
-    )
+    outside = await service.search(SearchRequest("NOT volume<=100", scope=SearchScope.RECORDS))
     assert {result.source_id for result in outside.hits} == {f"record:{GENERAL}"}
-    only = await service.search(
-        SearchRequest("NOT volume:[1 TO 200]", scope=SearchScope.RECORDS),
-        context=ActingContext.direct(AnonymousActor()),
-    )
+    only = await service.search(SearchRequest("NOT volume:[1 TO 200]", scope=SearchScope.RECORDS))
     assert only.total == 0
 
     for query, holder_id in (
@@ -168,11 +150,7 @@ async def test_record_measurements_match_one_known_holder(
         ("volume IS NOT SET visible_opening_time:0", unknown.build_id),
         ("NOT (volume IS SET) visible_opening_time IS SET", unknown.build_id),
     ):
-        (hit,) = (
-            await service.search(
-                SearchRequest(query, scope=SearchScope.RECORDS), context=ActingContext.direct(AnonymousActor())
-            )
-        ).hits
+        (hit,) = (await service.search(SearchRequest(query, scope=SearchScope.RECORDS))).hits
         assert isinstance(hit, RecordSearchHit)
         assert hit.build_id == holder_id
 
@@ -202,7 +180,7 @@ async def test_build_presence_matches_indexed_values(
         )
 
     service = SearchService(
-        uow_factory=partial(SqlAlchemyUnitOfWork, migrated_session_factory),
+        uow_factory=partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER),
         builds=NoPublicBuilds(),
     )
     for query, expected in (
@@ -210,11 +188,7 @@ async def test_build_presence_matches_indexed_values(
         ("volume IS NOT SET description IS NOT SET", "2"),
         ("title IS SET description IS SET", "1"),
     ):
-        (hit,) = (
-            await service.search(
-                SearchRequest(query, scope=SearchScope.BUILDS), context=ActingContext.direct(AnonymousActor())
-            )
-        ).hits
+        (hit,) = (await service.search(SearchRequest(query, scope=SearchScope.BUILDS))).hits
         assert hit.source_id == expected
 
 
@@ -240,14 +214,12 @@ async def test_record_category_order_across_openings(
             await store.replace(build_record_projection(source, (holder,)))
 
     service = SearchService(
-        uow_factory=partial(SqlAlchemyUnitOfWork, migrated_session_factory), builds=NoPublicBuilds()
+        uow_factory=partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER), builds=NoPublicBuilds()
     )
     for query, expected in (
         ('restriction:"No Clocks"', [4, 3, 1, 2]),
         ("No Clocks", [4, 3, 1, 2]),
         ("3x3 No Clocks", [4, 2, 3, 1]),
     ):
-        result = await service.search(
-            SearchRequest(query, scope=SearchScope.RECORDS), context=ActingContext.direct(AnonymousActor())
-        )
+        result = await service.search(SearchRequest(query, scope=SearchScope.RECORDS))
         assert [hit.source_id for hit in result.hits] == [f"record:{n}" for n in expected]

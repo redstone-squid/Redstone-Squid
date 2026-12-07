@@ -4,7 +4,6 @@ import logging
 from dataclasses import replace
 from typing import Protocol
 
-from squid.core.actors import ActingContext, application_operation
 from squid.core.errors import ErrorCode, ValidationError
 from squid.core.pagination import MAX_PAGE_OFFSET, PageAnchor
 from squid.core.records.application.metrics import RecordHolderSummary
@@ -80,8 +79,7 @@ class SearchService:
         self._builds = builds
         self._embedding_model = embedding_model
 
-    @application_operation
-    async def search(self, request: SearchRequest, *, context: ActingContext) -> SearchPage:
+    async def search(self, request: SearchRequest) -> SearchPage:
         """Parse the request, fetch results, and add offset-based page links.
 
         An unknown or unsortable sort field raises ValidationError.
@@ -91,9 +89,7 @@ class SearchService:
         return lexical results with a warning.
         """
         registry = (
-            await self.fields(context=context)
-            if request.parsed_query is None or request.sort is not None or request.ranges
-            else None
+            await self.fields() if request.parsed_query is None or request.sort is not None or request.ranges else None
         )
         query: SearchQuery | None = request.parsed_query
         clauses: tuple[QueryClause, ...] = ()
@@ -137,7 +133,7 @@ class SearchService:
         offset = request.offset if result.offset is None else result.offset
         following = offset + request.page_size
         return SearchPage(
-            hits=await self._with_holders(result.hits, context=context),
+            hits=await self._with_holders(result.hits),
             total=result.total,
             total_is_bounded=result.total_is_bounded,
             records_indexing=result.records_indexing,
@@ -149,7 +145,7 @@ class SearchService:
             query=input_query,
         )
 
-    async def _with_holders(self, hits: tuple[SearchHit, ...], *, context: ActingContext) -> tuple[SearchHit, ...]:
+    async def _with_holders(self, hits: tuple[SearchHit, ...]) -> tuple[SearchHit, ...]:
         records = [
             record
             for hit in hits
@@ -159,7 +155,7 @@ class SearchService:
         holder_ids = tuple(dict.fromkeys(id for record in records for id in record.holder_build_ids))
         if not holder_ids:
             return hits
-        builds = {build.id: build for build in await self._builds.get_public_summaries(holder_ids, context=context)}
+        builds = {build.id: build for build in await self._builds.get_public_summaries(holder_ids)}
 
         def summarize(record: RecordSearchHit) -> RecordSearchHit:
             holders = tuple(
@@ -179,9 +175,8 @@ class SearchService:
             for hit in hits
         )
 
-    @application_operation
     async def distributions(
-        self, request: SearchRequest, fields: tuple[HistogramField, ...], *, context: ActingContext
+        self, request: SearchRequest, fields: tuple[HistogramField, ...]
     ) -> dict[str, list[tuple[int, int, int]]]:
         async with self._uow_factory() as uow:
             registry = await uow.search_fields.registry()
@@ -194,8 +189,7 @@ class SearchService:
                 bins[field] = await uow.search.histogram(request, query, field)
             return bins
 
-    @application_operation
-    async def counts(self, request: SearchRequest, *, context: ActingContext) -> dict[SearchScope, int | None]:
+    async def counts(self, request: SearchRequest) -> dict[SearchScope, int | None]:
         """Count the matches of `request.query` in every scope.
 
         Counts ignore grouping and the ranked candidate limit, so they can exceed
@@ -214,8 +208,7 @@ class SearchService:
                 counts[scope] = await uow.search.count(replace(request, scope=scope), query)
             return counts
 
-    @application_operation
-    async def suggest(self, query: str | SearchQuery, *, limit: int = 5, context: ActingContext) -> tuple[str, ...]:
+    async def suggest(self, query: str | SearchQuery, *, limit: int = 5) -> tuple[str, ...]:
         """Suggest indexed titles; limit must be between 1 and 25."""
         if not 1 <= limit <= 25:
             msg = "suggestion limit must be between 1 and 25"
@@ -233,8 +226,7 @@ class SearchService:
             )
             return await uow.search.suggest(parsed, limit=limit)
 
-    @application_operation
-    async def fields(self, *, context: ActingContext) -> FieldRegistry:
+    async def fields(self) -> FieldRegistry:
         """Return the field registry used by query parsing."""
         async with self._uow_factory() as uow:
             return await uow.search_fields.registry()

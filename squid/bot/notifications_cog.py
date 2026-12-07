@@ -60,14 +60,14 @@ class NotificationCog(sd.Cog["squid.bot.app.RedstoneSquid"]):
         """Open the Notifications tab of the account workspace."""
         return await AccountWorkspace.open_account(request, tab="notifications")
 
-    async def process_deliveries(self) -> None:
+    async def process_deliveries(self, context: ActingContext) -> None:
         """Drain a bounded DM batch; retry ambiguous failures and suspend explicit forbiddens."""
         await self.bot.wait_until_ready()
-        context = ActingContext.worker("notification-deliveries")
+        notifications = self.bot.open(context).notifications
         for _ in range(DELIVERY_BATCH_SIZE):
             # Reserve only work we can send now; queued claims could expire while
             # earlier sends wait on Discord, allowing another worker to send them.
-            deliveries = await self.bot.services.notifications.claim_deliveries(limit=1, context=context)
+            deliveries = await notifications.claim_deliveries(limit=1)
             if not deliveries:
                 break
             delivery = deliveries[0]
@@ -97,20 +97,18 @@ class NotificationCog(sd.Cog["squid.bot.app.RedstoneSquid"]):
                                 nonce=nonce,
                             )
                 except discord.Forbidden as error:
-                    await self.bot.services.notifications.suspend_dm(delivery, error, context=attempt)
+                    await self.bot.open(attempt).notifications.suspend_dm(delivery, error)
                 except Exception as error:
                     if isinstance(error, TimeoutError):
                         error = TimeoutError("Discord notification delivery timed out")
-                    dead_lettered = await self.bot.services.notifications.fail_delivery(
-                        delivery, error, context=attempt
-                    )
+                    dead_lettered = await self.bot.open(attempt).notifications.fail_delivery(delivery, error)
                     if dead_lettered:
                         logger.exception(
                             "Dead-lettered a Discord notification DM",
                             extra={"squid.notification.delivery_id": delivery.id},
                         )
                 else:
-                    await self.bot.services.notifications.complete_delivery(delivery, context=attempt)
+                    await self.bot.open(attempt).notifications.complete_delivery(delivery)
 
 
 def render_delivery(

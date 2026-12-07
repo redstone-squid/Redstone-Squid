@@ -35,7 +35,7 @@ from squid.core.accounts.domain import (
 )
 from squid.core.accounts.errors import AccountNotFoundError
 from squid.core.accounts.models import Account, AccountIdentity, AccountProfile
-from squid.core.actors import ActingContext, Actor, UserActor
+from squid.core.actors import ActingContext, Actor, UserActor, current_acting_context
 from squid.core.notifications import NotificationPreferences, NotificationService
 from squid.core.notifications.application import Inbox, NotificationEditorSnapshot
 from squid.core.pagination import Page
@@ -48,6 +48,7 @@ from squid_ui.interactions import Visibility
 from squid_ui.testing import RecordingResponder, find, keys, labels, press_event, render_tree, submit_event
 from tests.support.account_edits import AccountEditRecorder
 from tests.support.accounts import FakeAccountRepository, InMemoryAccountService
+from tests.support.discord import FakeClient
 from tests.support.services import bot_application
 
 ACCOUNT_ID = 42
@@ -74,25 +75,27 @@ def _seeded(*identities: AccountIdentity, consent: PrivacyNoticeReceipt | None =
 
 
 def stored(panel: AccountOverview) -> FakeAccountRepository:
-    return cast(InMemoryAccountService, panel._accounts).repository
+    return cast(InMemoryAccountService, panel.edits._client.current_application().accounts).repository
 
 
 def _workspace(
     *, accounts: InMemoryAccountService, notifications: NotificationService | None = None, **kwargs: Any
 ) -> AccountWorkspace:
-    return AccountWorkspace(
+    application = bot_application(
         accounts=accounts,
         notifications=notifications or bot_application().notifications,
         edits=AccountEditRecorder(accounts.repository),
+    )
+    return AccountWorkspace(
+        client=FakeClient.serving(application),
         actor=edit_actor,
         **kwargs,
     )
 
 
 def _overview(*, accounts: InMemoryAccountService, **kwargs: Any) -> AccountOverview:
-    return AccountOverview(
-        accounts=accounts, edits=AccountEditRecorder(accounts.repository), actor=edit_actor, **kwargs
-    )
+    application = bot_application(accounts=accounts, edits=AccountEditRecorder(accounts.repository))
+    return AccountOverview(client=FakeClient.serving(application), actor=edit_actor, **kwargs)
 
 
 async def no_consent_request(
@@ -213,34 +216,24 @@ class LinkAccountService(InMemoryAccountService):
         return Account(identities=(AccountIdentity.discord(AUTHOR_ID),), consent=consent, id=ACCOUNT_ID, created_at=NOW)
 
     @override
-    async def reserve_minecraft_link(
-        self,
-        code: str,
-        *,
-        context: ActingContext,
-        ttl_seconds: int = 120,
-    ) -> LinkReservation:
+    async def reserve_minecraft_link(self, code: str, *, ttl_seconds: int = 120) -> LinkReservation:
         assert code == "abcd"
         self.reservation_ttls.append(ttl_seconds)
         return self.reservation
 
     @override
     async def link_minecraft_account(
-        self,
-        code: str,
-        *,
-        consent: PrivacyNoticeReceipt,
-        context: ActingContext,
-        reservation_token: str | None = None,
+        self, code: str, *, consent: PrivacyNoticeReceipt, reservation_token: str | None = None
     ) -> IdentityRefresh:
-        account_id = context.effective.require_account_id()
+        actor = self.acting_actor()
+        account_id = actor.require_account_id()
         del consent
         assert reservation_token == self.reservation.token
         self.linked.append((account_id, code))
         return IdentityRefresh(account_id, JAVA_UUID, "Notch")
 
     @override
-    async def release_minecraft_link(self, code: str, reservation_token: str, *, context: ActingContext) -> None:
+    async def release_minecraft_link(self, code: str, reservation_token: str) -> None:
         assert reservation_token == self.reservation.token
         self.released.append(code)
 
@@ -259,9 +252,7 @@ class StaffRefreshService(InMemoryAccountService):
         return self.target
 
     @override
-    async def refresh_java_identity(
-        self, account_id: int, *, context: ActingContext, java_uuid: UUID | None = None
-    ) -> IdentityRefresh:
+    async def refresh_java_identity(self, account_id: int, *, java_uuid: UUID | None = None) -> IdentityRefresh:
         del java_uuid
         self.refreshed.append(account_id)
         return self.refresh
@@ -273,14 +264,16 @@ class MergeAccountService(InMemoryAccountService):
         self.completed: list[tuple[int, str]] = []
 
     @override
-    async def preview_merge(self, code: str, *, context: ActingContext) -> MergePreview:
-        surviving_account_id = context.effective.require_account_id()
+    async def preview_merge(self, code: str) -> MergePreview:
+        actor = self.acting_actor()
+        surviving_account_id = actor.require_account_id()
         del surviving_account_id, code
         return MergePreview(UUID(int=8), ("Notch",), identity_count=2, build_count=3)
 
     @override
-    async def complete_merge(self, code: str, *, context: ActingContext, now: Instant | None = None) -> AccountMerge:
-        surviving_account_id = context.effective.require_account_id()
+    async def complete_merge(self, code: str, *, now: Instant | None = None) -> AccountMerge:
+        actor = self.acting_actor()
+        surviving_account_id = actor.require_account_id()
         del now
         self.completed.append((surviving_account_id, code))
         return AccountMerge(surviving_account_id, 9, UUID(int=8), UUID(int=9))
@@ -307,7 +300,7 @@ async def test_someone_with_no_account_gets_consent_and_linking_workspace() -> N
 
 
 async def test_somebody_elses_creator_page_uses_the_public_profile_projection() -> None:
-    with ActingContext.direct(await edit_actor()).scope():
+    with current_acting_context.set(ActingContext.direct(await edit_actor())):
         creator = await CreatorPage.load(_seeded(DISCORD), UUID(int=ACCOUNT_ID), "Someone")
 
     assert "Someone" in str(creator.render())
@@ -931,7 +924,7 @@ async def test_embedded_overview_opens_profile_editor_directly(mocker: MockerFix
         await ui.press(
             next(key for key in ui.root.snapshot().handler_keys if key.endswith("account-tabs.notifications"))
         )
-        notifications.editor_snapshot.assert_awaited_with(context=ActingContext.direct(await edit_actor()))
+        notifications.editor_snapshot.assert_awaited_with()
         assert any("Your inbox is empty" in content for content in ui.texts())
 
 

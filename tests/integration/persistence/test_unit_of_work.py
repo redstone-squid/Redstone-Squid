@@ -5,9 +5,10 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.config import DatabaseConfig
-from squid.core.actors import ActingContext, UserActor
+from squid.core.actors import ActingContext, UserActor, current_acting_context
 from squid.core.errors import DatabaseUnavailableError
 from squid.core.persistence.engine import DatabaseEngine
+from tests.support.database import TEST_WORKER
 
 
 def _url(session_factory: async_sessionmaker[AsyncSession]) -> SecretStr:
@@ -23,9 +24,9 @@ async def test_an_exhausted_pool_fails_fast_as_database_unavailable(
         DatabaseConfig(url=_url(migrated_session_factory), pool_size=1, pool_max_overflow=0, pool_timeout_seconds=0.1)
     )
     try:
-        async with SqlAlchemyUnitOfWork(database.async_session):
+        async with SqlAlchemyUnitOfWork(database.async_session, TEST_WORKER):
             with pytest.raises(DatabaseUnavailableError):
-                await SqlAlchemyUnitOfWork(database.async_session).__aenter__()
+                await SqlAlchemyUnitOfWork(database.async_session, TEST_WORKER).__aenter__()
     finally:
         await database.close()
 
@@ -34,8 +35,8 @@ async def test_work_can_still_choose_its_isolation_level(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     """Entering checks out a connection but must not start the transaction's snapshot."""
-    with ActingContext.direct(UserActor(account_id=7)).scope():
-        async with SqlAlchemyUnitOfWork(migrated_session_factory) as uow:
+    with current_acting_context.set(ActingContext.direct(UserActor(account_id=7))):
+        async with SqlAlchemyUnitOfWork(migrated_session_factory, TEST_WORKER) as uow:
             await uow.record_candidates.begin_computation()
             level = await uow.record_candidates._session().scalar(text("SHOW transaction_isolation"))
 

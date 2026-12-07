@@ -1,6 +1,6 @@
 """Completed videos are attached privately without repeating an acknowledged upload."""
 
-from typing import Literal
+from typing import Literal, cast
 from unittest.mock import AsyncMock, Mock
 
 import discord
@@ -10,13 +10,15 @@ import squid_ui as sl
 import squid_ui.ext.discord as sd
 from squid.bot.catalogue.schematics.tools import SchematicTools, _video_failure_reason
 from squid.bot.catalogue.schematics.video import VideoEditor
-from squid.core.actors import ActingContext, UserActor
+from squid.core.actors import ActingContext, UserActor, current_acting_context
 from squid.core.schematics.application.services import SchematicService
 from squid.core.schematics.application.video import VideoRenderRequest
 from squid.core.schematics.application.video_service import SchematicVideoService, VideoStatus
 from squid_ui.content.text import source_text
 from squid_ui.ext.discord.testing import InteractionHarness
+from tests.support.discord import FakeClient
 from tests.support.grants import grants
+from tests.support.services import bot_application
 
 
 @pytest.fixture
@@ -27,7 +29,9 @@ def delivery() -> tuple[SchematicTools, Mock, Mock]:
     service.public_base_url = "https://squid.example"
     schematics = Mock(spec=SchematicService)
     schematics.videos = service
-    component = SchematicTools(7, schematics=schematics, grants=grants())
+    client = FakeClient.serving(bot_application(schematics=schematics))
+    client.open = Mock(wraps=client.open)  # type: ignore[method-assign]
+    component = SchematicTools(7, client=client, grants=grants())
     request = Mock(spec=sd.Request)
     request.interaction = Mock(filesize_limit=100)
     request.interaction.is_expired.return_value = False
@@ -43,9 +47,9 @@ async def test_completed_video_is_attached_once_and_privately(delivery: tuple[Sc
     assert await component._deliver_video(request, 41)
     request.respond.assert_awaited_once()
     assert request.respond.call_args.kwargs["audience"] == "personal"
-    context = service.get_video.await_args.kwargs["context"]
+    (context,) = cast(Mock, component._client.open).call_args.args
     assert context.effective == UserActor(account_id=10)
-    service.open_video_content.assert_awaited_once_with(41, context=context)
+    service.open_video_content.assert_awaited_once_with(41)
 
 
 async def test_oversized_video_uses_private_link(delivery: tuple[SchematicTools, Mock, Mock]) -> None:
@@ -116,10 +120,10 @@ async def test_check_video_shows_result_after_automatic_delivery(
     service.get_video.reset_mock()
     event = Mock(spec=sl.PressEvent, context=request, notice=AsyncMock())
 
-    with request.client.actors.acting_context.return_value.scope():
+    with current_acting_context.set(request.client.actors.acting_context.return_value):
         await component._refresh_video(event)
 
-    service.get_video.assert_awaited_once_with(41, context=request.client.actors.acting_context.return_value)
+    service.get_video.assert_awaited_once_with(41)
     request.respond.assert_awaited_once()
     assert request.respond.call_args.kwargs["audience"] == "personal"
     event.notice.assert_not_awaited()
@@ -137,7 +141,7 @@ async def test_check_video_reports_pending_render(
     component._video_job_id = 41
     event = Mock(spec=sl.PressEvent, context=request, notice=AsyncMock())
 
-    with request.client.actors.acting_context.return_value.scope():
+    with current_acting_context.set(request.client.actors.acting_context.return_value):
         await component._refresh_video(event)
 
     event.notice.assert_awaited_once()
@@ -192,7 +196,7 @@ async def test_schematic_results_preview_images_and_download_schematics(
     preview: bool,
 ) -> None:
     component, _, _ = delivery
-    monkeypatch.setattr(component._schematics, "available", False)
+    monkeypatch.setattr(component._client.current_application().schematics, "available", False)
     component._asset = sl.assets.Asset("result", filename, media_type, sl.assets.InlineAsset(b"result"))
     client = Mock(spec=discord.Client)
     scope = sd.install(client).scope(object())

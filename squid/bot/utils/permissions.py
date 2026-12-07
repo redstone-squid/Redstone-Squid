@@ -34,7 +34,7 @@ class PermissionNodeRequired(PermissionDeniedError, CheckFailure):
 async def allows(caller: sd.Request[Any, squid.bot.app.RedstoneSquid], node: PermissionNode | str) -> bool:
     """Whether the user behind `caller` holds `node`."""
     subject = await caller.client.actors.resolve(caller)
-    return (await caller.client.services.permissions.check(subject, node)).allowed
+    return (await caller.client.current_application().permissions.check(subject, node)).allowed
 
 
 @dataclass(frozen=True, slots=True)
@@ -126,7 +126,7 @@ async def enforce(
     """
     resolved = tuple(CATALOGUE[node] if isinstance(node, str) else node for node in nodes)
     subject = await caller.client.actors.resolve(caller)
-    result = await caller.client.services.permissions.check(subject, *resolved, mode=mode)
+    result = await caller.client.current_application().permissions.check(subject, *resolved, mode=mode)
     require_check(result, error_type=PermissionNodeRequired)
 
 
@@ -151,7 +151,7 @@ def requires(
         if guild_only and ctx.guild is None:
             raise NoPrivateMessage()
         subject = await ctx.bot.actors.resolve(ctx)
-        result = await ctx.bot.services.permissions.check(subject, *resolved, mode=mode)
+        result = await ctx.bot.current_application().permissions.check(subject, *resolved, mode=mode)
         require_check(result, error_type=PermissionNodeRequired)
         return True
 

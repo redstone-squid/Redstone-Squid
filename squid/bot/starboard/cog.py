@@ -14,7 +14,7 @@ from squid.bot.starboard.debounce import EntryDebouncer, EntryKey
 from squid.bot.starboard.screen import StarboardScreen
 from squid.bot.starboard.spec import StarboardExports, extension
 from squid.bot.utils.permissions import Grants, enforce, hide_unless
-from squid.core.actors import ActingContext, Actor, UserActor
+from squid.core.actors import Actor, UserActor
 from squid.core.errors import ValidationError
 from squid.core.i18n import tr
 from squid.core.messages.models import Message
@@ -58,7 +58,6 @@ class StarboardCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
 
     def __init__(self, bot: BotT) -> None:
         super().__init__(bot)
-        self.service = bot.services.starboards
         self._debouncer = EntryDebouncer(self._refresh_key, bot.background_tasks)
 
     @override
@@ -69,24 +68,19 @@ class StarboardCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
     async def on_reaction_add(self, event: ReactionEvent) -> None:
         payload = event.payload
         assert payload.guild_id is not None  # The subscription is guild-only.
-        if not await self.service.is_relevant_emoji(payload.guild_id, event.emoji, context=ActingContext.current()):
+        if not await self.bot.current_application().starboards.is_relevant_emoji(payload.guild_id, event.emoji):
             return
         message = await event.message(own=False)
         member = await event.member(humans_only=True)
         if message is None or member is None:
             return
         origin = self._origin(message, member.guild)
-        result = await self.service.record_vote(
-            origin,
-            event.emoji,
-            context=ActingContext.for_actor(
-                UserActor(
-                    discord_user_id=member.id,
-                    guild_id=member.guild.id,
-                    discord_role_ids=frozenset(role.id for role in member.roles),
-                )
-            ),
+        voter = UserActor(
+            discord_user_id=member.id,
+            guild_id=member.guild.id,
+            discord_role_ids=frozenset(role.id for role in member.roles),
         )
+        result = await self.bot.application_for(voter).starboards.record_vote(origin, event.emoji)
         if result.remove_reaction:
             with contextlib.suppress(discord.NotFound, discord.Forbidden):
                 await message.remove_reaction(payload.emoji, member)
@@ -96,26 +90,24 @@ class StarboardCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
     async def on_reaction_remove(self, event: ReactionEvent) -> None:
         payload = event.payload
         assert payload.guild_id is not None  # The subscription is guild-only.
-        if not await self.service.is_relevant_emoji(payload.guild_id, event.emoji, context=ActingContext.current()):
+        if not await self.bot.current_application().starboards.is_relevant_emoji(payload.guild_id, event.emoji):
             return
-        self._schedule(
-            await self.service.withdraw_vote(payload.message_id, event.emoji, context=ActingContext.current())
-        )
+        self._schedule(await self.bot.current_application().starboards.withdraw_vote(payload.message_id, event.emoji))
 
     @reaction_handler("clear")
     async def on_reaction_clear(self, event: ReactionClearEvent) -> None:
-        self._schedule(await self.service.clear_votes(event.payload.message_id, context=ActingContext.current()))
+        self._schedule(await self.bot.current_application().starboards.clear_votes(event.payload.message_id))
 
     @reaction_handler("clear_emoji")
     async def on_reaction_clear_emoji(self, event: ReactionClearEvent) -> None:
         self._schedule(
-            await self.service.clear_votes(event.payload.message_id, event.emoji, context=ActingContext.current())
+            await self.bot.current_application().starboards.clear_votes(event.payload.message_id, event.emoji)
         )
 
     @sd.Cog.listener()
     async def on_raw_message_edit(self, payload: discord.RawMessageUpdateEvent) -> None:
         self._schedule(
-            await self.service.refresh(payload.message_id, force=True, context=ActingContext.current()), force=True
+            await self.bot.current_application().starboards.refresh(payload.message_id, force=True), force=True
         )
 
     @sd.Cog.listener()
@@ -123,16 +115,14 @@ class StarboardCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
         # A deleted *post* is tombstoned by the shared message listener and repaired by
         # the reconciler, so only the origin's disappearance is starboard business.
         self._schedule(
-            await self.service.mark_origin_deleted(payload.message_id, context=ActingContext.current()), force=True
+            await self.bot.current_application().starboards.mark_origin_deleted(payload.message_id), force=True
         )
 
     @sd.Cog.listener()
     async def on_raw_bulk_message_delete(self, payload: discord.RawBulkMessageDeleteEvent) -> None:
         # A channel purge arrives only as this event, never as individual deletes.
         for message_id in payload.message_ids:
-            self._schedule(
-                await self.service.mark_origin_deleted(message_id, context=ActingContext.current()), force=True
-            )
+            self._schedule(await self.bot.current_application().starboards.mark_origin_deleted(message_id), force=True)
 
     async def recount(self, message: discord.Message) -> tuple[EntryKey, ...]:
         """Replace one source message's starboard votes with the reactions it has now.
@@ -151,7 +141,7 @@ class StarboardCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
         reactions: list[tuple[UserActor, str]] = []
         for reaction in message.reactions:
             emoji = str(reaction.emoji)
-            if not await self.service.is_relevant_emoji(guild.id, emoji, context=ActingContext.current()):
+            if not await self.bot.current_application().starboards.is_relevant_emoji(guild.id, emoji):
                 continue
             async for user in reaction.users(limit=None):
                 if user.bot:
@@ -164,9 +154,7 @@ class StarboardCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
                         discord_role_ids=frozenset(role.id for role in member.roles),
                     )
                     reactions.append((actor, emoji))
-        keys = await self.service.recount(
-            self._origin(message, guild), tuple(reactions), context=ActingContext.current()
-        )
+        keys = await self.bot.current_application().starboards.recount(self._origin(message, guild), tuple(reactions))
         self._schedule(keys, force=True)
         return keys
 
@@ -249,10 +237,9 @@ class StarboardCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
             return await request.client.actors.resolve(request, refresh=True)
 
         return StarboardScreen(
-            self.service,
+            self.bot,
             guild_id=guild.id,
             grants=grants,
-            edits=self.bot.services.edits,
             actor=actor,
             validate_channel=validate_channel,
             role_label=lambda role_id: (

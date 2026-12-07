@@ -3,7 +3,6 @@
 from dataclasses import dataclass, replace
 from typing import Protocol
 
-from squid.core.actors import ActingContext, application_operation
 from squid.core.builds.domain.compatibility import BuildEditions
 from squid.core.builds.form import ChoiceOption, FormManifest
 from squid.core.errors import InvalidStateError
@@ -24,14 +23,7 @@ class FormManifestRegistry(Protocol):
 class FormOptionCatalog(Protocol):
     """Resolve approved, revisioned options without coupling the form to persistence."""
 
-    async def options(
-        self,
-        source: str,
-        category: str,
-        *,
-        locale: str | None,
-        context: ActingContext,
-    ) -> FormOptionSet: ...
+    async def options(self, source: str, category: str, *, locale: str | None) -> FormOptionSet: ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -66,36 +58,18 @@ class SubmissionFormService:
         self._option_catalog = option_catalog
         self._manifests = manifests
 
-    @application_operation
-    async def manifest(self, *, locale: str | None, context: ActingContext) -> FormManifest:
+    async def manifest(self, *, locale: str | None) -> FormManifest:
         """Return the localized current form with revisioned option-source references."""
         return await self._manifests.current(locale=locale)
 
-    @application_operation
-    async def manifest_revision(
-        self,
-        schema_id: str,
-        revision: int,
-        *,
-        locale: str | None,
-        context: ActingContext,
-    ) -> FormManifest | None:
+    async def manifest_revision(self, schema_id: str, revision: int, *, locale: str | None) -> FormManifest | None:
         """Return one immutable checked-in form revision while this server can validate it."""
         return await self._manifests.get(schema_id, revision, locale=locale)
 
-    @application_operation
-    async def edit_manifest(self, *, locale: str | None, context: ActingContext) -> FormManifest:
+    async def edit_manifest(self, *, locale: str | None) -> FormManifest:
         """Return the localized current form for editing saved builds; see `build_edit_manifest`."""
         return await self._manifests.edit(locale=locale)
 
-    @application_operation
-    async def options(
-        self,
-        source: str,
-        category: str,
-        *,
-        locale: str | None,
-        context: ActingContext,
-    ) -> FormOptionSet:
+    async def options(self, source: str, category: str, *, locale: str | None) -> FormOptionSet:
         """Resolve one category-aware approved option source."""
-        return await self._option_catalog.options(source, category, locale=locale, context=context)
+        return await self._option_catalog.options(source, category, locale=locale)

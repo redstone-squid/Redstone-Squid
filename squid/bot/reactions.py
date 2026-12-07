@@ -69,7 +69,7 @@ from typing import TYPE_CHECKING, Any, Literal, cast, overload
 import anyio
 import discord
 
-from squid.core.actors import ActingContext, UserActor
+from squid.core.actors import ActingContext, UserActor, current_acting_context
 from squid.core.concurrency import run_all
 from squid.core.observability import add_counter, record_gauge, record_histogram
 from squid.runtime import BackgroundTaskSupervisor, JobHandle
@@ -652,7 +652,7 @@ class ReactionRouter:
             "squid.reaction.recovery.attempts",
             attributes={"squid.reaction.kind": item.kind},
         )
-        with item.event.acting_context.scope():
+        with current_acting_context.set(item.event.acting_context):
             await run_all(
                 # `_QueuedEvent` is a union of two `_QueuedReaction` instantiations, so the checker cannot
                 # rebind EventT across the union even though each queued item pairs its own event type with
@@ -738,7 +738,7 @@ class ReactionRouter:
             try:
                 accepted_at = item.accepted_at or item.created_at
                 record_histogram("squid.reaction.queue_latency", time.monotonic() - accepted_at, attributes=attributes)
-                with item.event.acting_context.scope():
+                with current_acting_context.set(item.event.acting_context):
                     await run_all(
                         # See `_recover_unadmitted`: the union of `_QueuedReaction` instantiations hides the
                         # event/callback pairing the dataclass guarantees.

@@ -79,23 +79,17 @@ class FakeTextGenerator:
 
 
 class FakeTags:
-    async def inference_vocabulary(self, *, context: ActingContext) -> str:
+    async def inference_vocabulary(self) -> str:
         return '{"component": ["No Observers"]}'
 
     async def validate_restrictions(
-        self,
-        restrictions: list[str],
-        type: RestrictionTypeLiteral,
-        *,
-        context: ActingContext,
+        self, restrictions: list[str], type: RestrictionTypeLiteral
     ) -> tuple[list[str], list[str]]:
         return [value for value in restrictions if value != "Mystery"], [
             value for value in restrictions if value == "Mystery"
         ]
 
-    async def validate_door_types(
-        self, door_types: list[str], *, context: ActingContext
-    ) -> tuple[list[str], list[str]]:
+    async def validate_door_types(self, door_types: list[str]) -> tuple[list[str], list[str]]:
         return [value for value in door_types if value == "Regular"], [
             value for value in door_types if value != "Regular"
         ]
@@ -105,7 +99,7 @@ class FakeVersions:
     def __init__(self) -> None:
         self.resolved_specs: list[str] = []
 
-    async def resolve_spec(self, version_spec: str, *, context: ActingContext) -> list[str]:
+    async def resolve_spec(self, version_spec: str) -> list[str]:
         self.resolved_specs.append(version_spec)
         return ["Java 1.20.0", "Java 1.21.0"]
 
@@ -127,9 +121,7 @@ async def test_infer_maps_structured_build_and_validates_tags() -> None:
     generator = FakeTextGenerator(InferenceResult(builds=[inferred(source_message_ids=[11, 10])]))
     service = BuildInferenceService(generator, FakeTags(), FakeVersions(), "system prompt")
 
-    builds = await service.infer(
-        source(), model="test-model", reasoning_effort="low", context=ActingContext.direct(AnonymousActor())
-    )
+    builds = await service.infer(source(), model="test-model", reasoning_effort="low")
 
     assert len(builds) == 1
     build = builds[0]
@@ -167,12 +159,12 @@ async def test_infer_returns_multiple_or_no_builds() -> None:
         FakeVersions(),
         "prompt",
     )
-    assert len(await service.infer(source(), model="model", context=ActingContext.direct(AnonymousActor()))) == 2
+    assert len(await service.infer(source(), model="model")) == 2
 
     empty_service = BuildInferenceService(
         FakeTextGenerator(InferenceResult(builds=[])), FakeTags(), FakeVersions(), "prompt"
     )
-    assert await empty_service.infer(source(), model="model", context=ActingContext.direct(AnonymousActor())) == []
+    assert await empty_service.infer(source(), model="model") == []
 
 
 async def test_infer_discards_context_and_bogus_source_ids() -> None:
@@ -182,7 +174,7 @@ async def test_infer_discards_context_and_bogus_source_ids() -> None:
         FakeVersions(),
         "prompt",
     )
-    assert await service.infer(source(), model="model", context=ActingContext.direct(AnonymousActor())) == []
+    assert await service.infer(source(), model="model") == []
 
 
 async def test_infer_passes_images_to_generator() -> None:
@@ -190,7 +182,7 @@ async def test_infer_passes_images_to_generator() -> None:
     generator = FakeTextGenerator(InferenceResult(builds=[]))
     service = BuildInferenceService(generator, FakeTags(), FakeVersions(), "prompt")
 
-    await service.infer(source(images=(image,)), model="model", context=ActingContext.direct(AnonymousActor()))
+    await service.infer(source(images=(image,)), model="model")
 
     assert generator.calls[0][4] == (image,)
 
@@ -205,7 +197,7 @@ async def test_missing_version_stays_unknown(version_spec: str | None) -> None:
         "prompt",
     )
 
-    builds = await service.infer(source(), model="model", context=ActingContext.direct(AnonymousActor()))
+    builds = await service.infer(source(), model="model")
 
     assert builds[0].spec.version_spec is None
     assert builds[0].spec.versions == ()
@@ -226,7 +218,7 @@ async def test_invalid_version_preserves_candidates_for_review(
         "prompt",
     )
 
-    builds = await service.infer(source(), model="model", context=ActingContext.direct(AnonymousActor()))
+    builds = await service.infer(source(), model="model")
 
     assert len(builds) == 2
     assert builds[0].spec.version_spec == "Java unknown"
@@ -254,7 +246,7 @@ async def test_qualified_timings_and_volume_survive_submission_prefill() -> None
         "prompt",
     )
 
-    (build,) = await service.infer(source(), model="model", context=ActingContext.direct(AnonymousActor()))
+    (build,) = await service.infer(source(), model="model")
     prefill = project_submission(build.spec, build_submission_manifest(), {}, origin=SubmissionOrigin.DISCORD)
 
     assert prefill.answers["opening_time"] == 21
@@ -285,7 +277,7 @@ async def test_unparseable_timings_preserve_source_facts_without_model_review_co
         "prompt",
     )
 
-    (build,) = await service.infer(source(), model="model", context=ActingContext.direct(AnonymousActor()))
+    (build,) = await service.infer(source(), model="model")
 
     assert isinstance(build.spec.details, DoorSpec)
     assert build.spec.details.normal_opening_time is None
@@ -329,7 +321,7 @@ async def test_source_links_survive_prefill_without_inventing_or_inheriting_urls
         server_id=40,
     )
 
-    (build,) = await service.infer(inputs, model="model", context=ActingContext.direct(AnonymousActor()))
+    (build,) = await service.infer(inputs, model="model")
     prefill = project_submission(build.spec, build_submission_manifest(), {}, origin=SubmissionOrigin.DISCORD)
 
     assert [(link.url, link.media_type) for link in build.spec.links] == [(url, "video")]
@@ -346,7 +338,7 @@ async def test_utility_does_not_acquire_a_door_orientation() -> None:
         "prompt",
     )
 
-    (build,) = await service.infer(source(), model="model", context=ActingContext.direct(AnonymousActor()))
+    (build,) = await service.infer(source(), model="model")
 
     assert build.spec.details is None
 
@@ -384,7 +376,7 @@ async def test_author_notes_reject_comparisons_inferred_from_an_outdated_post() 
         "prompt",
     )
 
-    (build,) = await service.infer(inputs, model="model", context=ActingContext.direct(AnonymousActor()))
+    (build,) = await service.infer(inputs, model="model")
     prefill = project_submission(build.spec, build_submission_manifest(), {}, origin=SubmissionOrigin.DISCORD)
 
     assert build.spec.dimensions == (12, 18, 3)
@@ -431,7 +423,7 @@ async def test_author_notes_require_an_excerpt_from_this_builds_selected_sources
         "prompt",
     )
 
-    (build,) = await service.infer(inputs, model="model", context=ActingContext.direct(AnonymousActor()))
+    (build,) = await service.infer(inputs, model="model")
 
     assert build.spec.description is None
 
@@ -478,7 +470,7 @@ async def test_author_notes_recover_formatting_without_rewriting_source(
         "prompt",
     )
 
-    (build,) = await service.infer(inputs, model="model", context=ActingContext.direct(AnonymousActor()))
+    (build,) = await service.infer(inputs, model="model")
 
     assert build.spec.description == expected
 
@@ -518,7 +510,7 @@ async def test_author_notes_preserve_explicit_changes_and_requirements_without_r
         "prompt",
     )
 
-    (build,) = await service.infer(inputs, model="model", context=ActingContext.direct(AnonymousActor()))
+    (build,) = await service.infer(inputs, model="model")
     prefill = project_submission(build.spec, build_submission_manifest(), {}, origin=SubmissionOrigin.DISCORD)
 
     assert build.spec.description == f"{change}\n{requirement}\n{fix}"
@@ -596,7 +588,7 @@ async def test_visible_and_true_timings_are_kept_separately_through_prefill() ->
     service = BuildInferenceService(
         FakeTextGenerator(InferenceResult(builds=[value])), FakeTags(), FakeVersions(), "system"
     )
-    [build] = await service.infer(source(), model="test", context=ActingContext.direct(AnonymousActor()))
+    [build] = await service.infer(source(), model="test")
     assert isinstance(build.spec.details, DoorSpec)
     assert (build.spec.details.normal_opening_time, build.spec.details.normal_closing_time) == (27, 27)
     assert (build.spec.details.visible_opening_time, build.spec.details.visible_closing_time) == (25, 25)
@@ -614,7 +606,7 @@ async def test_approximate_minutes_keep_both_ticks_and_the_qualification() -> No
         FakeVersions(),
         "system",
     )
-    [build] = await service.infer(source(), model="test", context=ActingContext.direct(AnonymousActor()))
+    [build] = await service.infer(source(), model="test")
     assert isinstance(build.spec.details, DoorSpec)
     assert build.spec.details.normal_opening_time == 50400
     assert build.spec.details.normal_opening_time_approximate
@@ -636,9 +628,7 @@ async def test_measurement_qualifications_and_variant_ranges_remain_source_excer
     service = BuildInferenceService(
         FakeTextGenerator(InferenceResult(builds=[value])), FakeTags(), FakeVersions(), "system"
     )
-    [build] = await service.infer(
-        BuildInferenceInput((message,), (), (), 30, 40), model="test", context=ActingContext.direct(AnonymousActor())
-    )
+    [build] = await service.infer(BuildInferenceInput((message,), (), (), 30, 40), model="test")
     assert build.spec.description == "(including floor)\nbreaks record at: n=5-14 wide"
 
 
@@ -676,7 +666,7 @@ async def test_expandable_source_facts_survive_inference_without_sample_dimensio
         )
     )
     service = BuildInferenceService(generator, FakeTags(), FakeVersions(), "system prompt")
-    builds = await service.infer(inputs, model="test-model", context=ActingContext.direct(AnonymousActor()))
+    builds = await service.infer(inputs, model="test-model")
     assert isinstance(builds[0].spec.details, DoorSpec)
     actual = builds[0].spec.details.parameterization
     assert actual is not None
@@ -720,7 +710,7 @@ async def test_malformed_provider_fields_do_not_discard_a_build_or_its_other_cre
         "system",
     )
     inputs = BuildInferenceInput((message, source().primary[1]), (), (), 30, 40)
-    builds = await service.infer(inputs, model="test", context=ActingContext.direct(AnonymousActor()))
+    builds = await service.infer(inputs, model="test")
 
     assert len(builds) == 2
     assert [credit.name for credit in builds[0].spec.credits] == ["Builder", "Alice"]
@@ -780,7 +770,7 @@ async def test_timings_without_a_category_field_survive_retention_and_prefill(
         author_name="Builder", content=f"{label}: {duration}", message_id=10, author_id=20, channel_id=30, server_id=40
     )
 
-    [build] = await service.infer(inputs, model="test", context=ActingContext.direct(AnonymousActor()))
+    [build] = await service.infer(inputs, model="test")
     retained = TypeAdapter(InferredSpec).validate_json(TypeAdapter(InferredSpec).dump_json(build)).spec
     projected = project_submission(retained, build_submission_manifest(), {}, origin=SubmissionOrigin.DISCORD)
 
@@ -805,7 +795,7 @@ async def test_extender_stroke_and_timings_survive_retained_candidates_and_prefi
     service = BuildInferenceService(
         FakeTextGenerator(InferenceResult(builds=[value])), FakeTags(), FakeVersions(), "system"
     )
-    [build] = await service.infer(source(), model="test", context=ActingContext.direct(AnonymousActor()))
+    [build] = await service.infer(source(), model="test")
     retained = TypeAdapter(InferredSpec).validate_json(TypeAdapter(InferredSpec).dump_json(build)).spec
     projected = project_submission(retained, build_submission_manifest(), {}, origin=SubmissionOrigin.DISCORD)
     assert projected.answers["movement_orientation"] == "vertical_up"
@@ -822,7 +812,7 @@ async def test_seamless_and_reset_measurements_remain_separate_from_the_duration
     service = BuildInferenceService(
         FakeTextGenerator(InferenceResult(builds=[value])), FakeTags(), FakeVersions(), "system"
     )
-    [build] = await service.infer(source(), model="test", context=ActingContext.direct(AnonymousActor()))
+    [build] = await service.infer(source(), model="test")
     assert isinstance(build.spec.details, DoorSpec)
     assert build.spec.details.normal_opening_time == 2
     assert build.spec.details.visible_opening_time is None
@@ -836,9 +826,7 @@ async def test_inference_keeps_valid_links_when_the_model_invents_an_empty_or_ma
     service = BuildInferenceService(
         FakeTextGenerator(InferenceResult(builds=[value])), FakeTags(), FakeVersions(), "system"
     )
-    [build] = await service.infer(
-        BuildInferenceInput((message,), (), (), 30, 40), model="test", context=ActingContext.direct(AnonymousActor())
-    )
+    [build] = await service.infer(BuildInferenceInput((message,), (), (), 30, 40), model="test")
     assert [link.url for link in build.spec.links] == [urls[-1]]
     assert build.spec.description == "Reference: https://example.test/video.mp4"
     prefill = project_submission(build.spec, build_submission_manifest(), {}, origin=SubmissionOrigin.DISCORD)
@@ -855,7 +843,7 @@ async def test_explicit_edition_survives_without_guessing_a_release(spec: str | 
         versions,
         "system",
     )
-    [build] = await service.infer(source(), model="test", context=ActingContext.direct(AnonymousActor()))
+    [build] = await service.infer(source(), model="test")
     assert build.spec.version_spec == expected
     assert versions.resolved_specs == [expected]
 
@@ -899,9 +887,7 @@ async def test_unassigned_timing_pair_is_quoted_without_guessing_its_direction()
     service = BuildInferenceService(
         FakeTextGenerator(InferenceResult(builds=[value])), FakeTags(), FakeVersions(), "system"
     )
-    [build] = await service.infer(
-        BuildInferenceInput((message,), (), (), 30, 40), model="test", context=ActingContext.direct(AnonymousActor())
-    )
+    [build] = await service.infer(BuildInferenceInput((message,), (), (), 30, 40), model="test")
     assert isinstance(build.spec.details, ExtenderSpec)
     assert build.spec.details.extension_time == 0
     assert build.spec.details.retraction_time is None
@@ -916,9 +902,7 @@ async def test_timing_fallback_does_not_assign_shared_measurements_to_each_varia
         FakeVersions(),
         "system",
     )
-    builds = await service.infer(
-        BuildInferenceInput((message,), (), (), 30, 40), model="test", context=ActingContext.direct(AnonymousActor())
-    )
+    builds = await service.infer(BuildInferenceInput((message,), (), (), 30, 40), model="test")
     assert [build.spec.description for build in builds] == [None, None]
 
 
@@ -939,9 +923,7 @@ async def test_timing_fallback_ignores_dates_and_durations_already_represented()
         FakeVersions(),
         "system",
     )
-    [build] = await service.infer(
-        BuildInferenceInput((message,), (), (), 30, 40), model="test", context=ActingContext.direct(AnonymousActor())
-    )
+    [build] = await service.infer(BuildInferenceInput((message,), (), (), 30, 40), model="test")
     assert build.spec.description is None
 
 
@@ -955,9 +937,7 @@ async def test_a_source_quote_already_covering_an_unparseable_timing_is_not_repe
     service = BuildInferenceService(
         FakeTextGenerator(InferenceResult(builds=[value])), FakeTags(), FakeVersions(), "system"
     )
-    [build] = await service.infer(
-        BuildInferenceInput((message,), (), (), 30, 40), model="test", context=ActingContext.direct(AnonymousActor())
-    )
+    [build] = await service.infer(BuildInferenceInput((message,), (), (), 30, 40), model="test")
     assert isinstance(build.spec.details, DoorSpec)
     assert build.spec.details.normal_opening_time is None
     assert build.spec.description == excerpt
@@ -990,7 +970,7 @@ async def test_equal_qualified_opening_and_closing_times_keep_both_direction_lab
         FakeVersions(),
         "system",
     )
-    [build] = await service.infer(source(), model="test", context=ActingContext.direct(AnonymousActor()))
+    [build] = await service.infer(source(), model="test")
     assert build.spec.description == (
         "Opening: 0.45s; 0 gt input delay, 0 gt reset\nClosing: 0.45s; 0 gt input delay, 0 gt reset"
     )
@@ -1013,9 +993,7 @@ async def test_equal_pair_values_are_not_both_covered_by_one_assigned_measuremen
         FakeVersions(),
         "system",
     )
-    [build] = await service.infer(
-        BuildInferenceInput((message,), (), (), 30, 40), model="test", context=ActingContext.direct(AnonymousActor())
-    )
+    [build] = await service.infer(BuildInferenceInput((message,), (), (), 30, 40), model="test")
     assert isinstance(build.spec.details, DoorSpec)
     assert build.spec.details.normal_opening_time == 5
     assert build.spec.details.normal_closing_time is None
@@ -1036,9 +1014,7 @@ async def test_incomplete_expansion_bounds_do_not_discard_a_message_group() -> N
         FakeVersions(),
         "system",
     )
-    builds = await service.infer(
-        BuildInferenceInput((message,), (), (), 30, 40), model="test", context=ActingContext.direct(AnonymousActor())
-    )
+    builds = await service.infer(BuildInferenceInput((message,), (), (), 30, 40), model="test")
     assert len(builds) == 2
     assert isinstance(builds[0].spec.details, DoorSpec)
     assert builds[0].spec.details.parameterization is not None
@@ -1057,11 +1033,11 @@ async def test_inference_keeps_explicit_version_exclusions() -> None:
     )
 
     context = ActingContext.direct(AnonymousActor())
-    (build,) = await service.infer(source(), model="test", context=context)
+    (build,) = await service.infer(source(), model="test")
 
     assert build.spec.version_spec == "1.8+, !1.16+"
     assert build.spec.versions == ("Java 1.8.0", "Java 1.15.2")
-    versions.resolve_spec.assert_awaited_once_with("1.8+, !1.16+", context=context)
+    versions.resolve_spec.assert_awaited_once_with("1.8+, !1.16+")
 
 
 @pytest.mark.parametrize(
@@ -1076,7 +1052,7 @@ async def test_numeric_edge_shorthand_is_seconds_without_combining_reset(value: 
         "system prompt",
     )
 
-    (build,) = await service.infer(source(), model="test", context=ActingContext.direct(AnonymousActor()))
+    (build,) = await service.infer(source(), model="test")
 
     assert isinstance(build.spec.details, DoorSpec)
     assert build.spec.details.normal_opening_time == expected
@@ -1092,7 +1068,7 @@ async def test_reset_only_qualification_does_not_become_a_movement_duration() ->
         "system prompt",
     )
 
-    (build,) = await service.infer(source(), model="test", context=ActingContext.direct(AnonymousActor()))
+    (build,) = await service.infer(source(), model="test")
 
     assert isinstance(build.spec.details, DoorSpec)
     assert build.spec.details.normal_closing_time is None
@@ -1161,9 +1137,7 @@ async def test_leading_outdated_status_survives_omitted_model_notes(text: str, m
         FakeTextGenerator(InferenceResult(builds=[inferred()])), FakeTags(), FakeVersions(), "system"
     )
 
-    [build] = await service.infer(
-        BuildInferenceInput((message,), (), (), 30, 40), model="test", context=ActingContext.direct(AnonymousActor())
-    )
+    [build] = await service.infer(BuildInferenceInput((message,), (), (), 30, 40), model="test")
 
     assert build.spec.description == marker
 
@@ -1179,9 +1153,7 @@ async def test_outdated_status_does_not_duplicate_the_models_title_or_quote(in_t
         FakeTextGenerator(InferenceResult(builds=[value])), FakeTags(), FakeVersions(), "system"
     )
 
-    [build] = await service.infer(
-        BuildInferenceInput((message,), (), (), 30, 40), model="test", context=ActingContext.direct(AnonymousActor())
-    )
+    [build] = await service.infer(BuildInferenceInput((message,), (), (), 30, 40), model="test")
 
     assert build.spec.description == (None if in_title else "[OUTDATED]")
 
@@ -1192,9 +1164,7 @@ async def test_outdated_status_is_not_assigned_to_every_variant_in_a_shared_post
         FakeTextGenerator(InferenceResult(builds=[inferred(), inferred()])), FakeTags(), FakeVersions(), "system"
     )
 
-    builds = await service.infer(
-        BuildInferenceInput((message,), (), (), 30, 40), model="test", context=ActingContext.direct(AnonymousActor())
-    )
+    builds = await service.infer(BuildInferenceInput((message,), (), (), 30, 40), model="test")
 
     assert [build.spec.description for build in builds] == [None, None]
 
@@ -1206,11 +1176,7 @@ async def test_outdated_reference_and_context_do_not_mark_the_current_build_outd
         FakeTextGenerator(InferenceResult(builds=[inferred()])), FakeTags(), FakeVersions(), "system"
     )
 
-    [build] = await service.infer(
-        BuildInferenceInput((message,), (context,), (), 30, 40),
-        model="test",
-        context=ActingContext.direct(AnonymousActor()),
-    )
+    [build] = await service.infer(BuildInferenceInput((message,), (context,), (), 30, 40), model="test")
 
     assert build.spec.description is None
 
@@ -1231,9 +1197,7 @@ async def test_instant_edge_labels_keep_zero_durations_and_separate_reset_qualif
         FakeTextGenerator(InferenceResult(builds=[value])), FakeTags(), FakeVersions(), "system"
     )
 
-    [build] = await service.infer(
-        BuildInferenceInput((message,), (), (), 30, 40), model="test", context=ActingContext.direct(AnonymousActor())
-    )
+    [build] = await service.infer(BuildInferenceInput((message,), (), (), 30, 40), model="test")
 
     assert isinstance(build.spec.details, DoorSpec)
     assert (build.spec.details.normal_opening_time, build.spec.details.normal_closing_time) == (0, 0)
@@ -1251,7 +1215,7 @@ async def test_instant_prose_does_not_establish_zero_opening_time(value: str) ->
         "system",
     )
 
-    [build] = await service.infer(source(), model="test", context=ActingContext.direct(AnonymousActor()))
+    [build] = await service.infer(source(), model="test")
 
     assert isinstance(build.spec.details, DoorSpec)
     assert build.spec.details.normal_opening_time is None

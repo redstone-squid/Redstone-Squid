@@ -11,8 +11,8 @@ from whenever import Instant
 import squid_ui.ext.discord as sd
 from squid.core.accounts.application import AccountService
 from squid.core.accounts.domain import IdentityProvider
-from squid.core.actors import ActingContext, UserActor, current_acting_context, impersonation_use
-from squid.core.errors import AuthorizationError
+from squid.core.actors import ActingContext, UserActor, current_acting_context
+from squid.core.errors import AuthorizationError, InvalidStateError
 from squid_ui.interactions import ActionMiddleware, ActionProceed, ActionRequest
 
 if TYPE_CHECKING:
@@ -57,6 +57,18 @@ class AccountIdCache:
         self._entries.pop(discord_id, None)
 
 
+def invocation_context() -> ActingContext:
+    """The acting context Discord ingress bound for the invocation this task serves.
+
+    Interactions, commands, routes and gateway events each bind one before any handler runs.
+    """
+    context = current_acting_context.get()
+    if context is None:
+        message = "No Discord invocation is bound to this task"
+        raise InvalidStateError(message)
+    return context
+
+
 def has_manage_server(member: discord.Member) -> bool:
     """Return whether the member owns the guild or has Administrator or Manage Server."""
     permissions = member.guild_permissions
@@ -73,7 +85,7 @@ class DiscordActionContext(ActionMiddleware):
             message = "A Discord action requires its live Discord request"
             raise TypeError(message)
         actor = await source.client.actors.resolve(source)
-        with ActingContext.direct(actor).scope():
+        with current_acting_context.set(ActingContext.direct(actor)):
             await proceed()
 
 
@@ -89,14 +101,13 @@ class DiscordActorResolver:
         context = await self.acting_context(request, session_id, operation)
         active = current_acting_context.get()
         if active is not None:
-            # The ingress scope restores both bindings when this callback ends.
+            # The ingress binding is restored when this callback ends.
             if (
                 not isinstance(active.operator, UserActor)
                 or active.operator.discord_user_id != context.operator.require_discord_user_id()
             ):
                 raise AuthorizationError
             current_acting_context.set(replace(context, invocation_id=active.invocation_id))
-            impersonation_use.set(context.effective.audit_reference)
         return context.effective.require_user()
 
     async def acting_context(
@@ -119,8 +130,8 @@ class DiscordActorResolver:
         channel = request.channel
         if guild is None or not isinstance(channel, discord.abc.GuildChannel | discord.Thread):
             raise AuthorizationError
-        resolved = await self._bot.services.impersonation.use(
-            f"discord:{guild.id}:{operator.discord_user_id}", session_id, operation, context=operator_context
+        resolved = await self._bot.open(operator_context).impersonation.use(
+            f"discord:{guild.id}:{operator.discord_user_id}", session_id, operation
         )
         account = resolved.target
         if resolved.discord_id is None:
@@ -136,6 +147,10 @@ class DiscordActorResolver:
             raise AuthorizationError from error
         effective = replace(await self.resolve(member, account_id=account.id), audit_use_id=resolved.use_id)
         return replace(operator_context, effective=effective, session_id=session_id)
+
+    def _accounts(self) -> AccountService:
+        # Resolution runs before anyone is known to act, so it reads accounts as its own worker.
+        return self._bot.open(ActingContext.worker("discord.actor-resolution")).accounts
 
     async def resolve(
         self,
@@ -174,10 +189,10 @@ class DiscordActorResolver:
                     member = await guild.fetch_member(user.id)
                 except discord.NotFound as error:
                     raise AuthorizationError from error
-            account = await self._bot.services.accounts.get_account_by_identity(IdentityProvider.DISCORD, str(user.id))
+            account = await self._accounts().get_account_by_identity(IdentityProvider.DISCORD, str(user.id))
             account_id = None if account is None else account.id
         elif account_id is None:
-            account_id = await self._bot.account_ids.resolve(self._bot.services.accounts, user.id)
+            account_id = await self._bot.account_ids.resolve(self._accounts(), user.id)
 
         actor = UserActor(
             discord_user_id=user.id,

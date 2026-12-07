@@ -8,7 +8,6 @@ exists but does not verify guild membership.
 from collections.abc import Sequence
 from typing import Protocol
 
-from squid.core.actors import ActingContext
 from squid.core.permissions.domain.models import ALL_GUILDS, GuildListFilters
 from squid.core.permissions.models import PermissionRole
 from squid.core.starboard.domain import EDITABLE_SETTINGS
@@ -22,15 +21,13 @@ from squid.core.suggestions.infrastructure.providers.static import StaticProvide
 class GuildStarboards(Protocol):
     """Read a guild's configured starboards."""
 
-    async def list_for_guild(self, guild_id: int, *, context: ActingContext) -> Sequence[StarboardConfig]: ...
+    async def list_for_guild(self, guild_id: int) -> Sequence[StarboardConfig]: ...
 
 
 class PermissionRoles(Protocol):
     """Read the permission roles visible from a guild."""
 
-    async def roles(
-        self, *, context: ActingContext, filters: GuildListFilters = ALL_GUILDS
-    ) -> Sequence[PermissionRole]: ...
+    async def roles(self, *, filters: GuildListFilters = ALL_GUILDS) -> Sequence[PermissionRole]: ...
 
 
 class StarboardNameProvider:
@@ -47,7 +44,7 @@ class StarboardNameProvider:
                 description=f"#{config.channel_id}" + ("" if config.enabled else " · disabled"),
                 kind="starboard",
             )
-            for config in await self._starboards.list_for_guild(guild_id, context=ActingContext.current())
+            for config in await self._starboards.list_for_guild(guild_id)
         )
 
 
@@ -77,9 +74,7 @@ class PermissionRoleProvider:
                 terms=(role.name, role.slug),
                 kind="permission_role",
             )
-            for role in await self._roles.roles(
-                filters=GuildListFilters.for_guild(guild_id), context=ActingContext.current()
-            )
+            for role in await self._roles.roles(filters=GuildListFilters.for_guild(guild_id))
         )
 
 

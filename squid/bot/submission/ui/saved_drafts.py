@@ -9,7 +9,6 @@ from squid.bot.accounts.identity import ensure_account
 from squid.bot.routes import AppRequest, AppRoutes, ScreenUnavailable
 from squid.bot.submission.ui.drafts import DraftEditorScreen
 from squid.bot.submission.ui.inference import reopen_inference
-from squid.core.actors import ActingContext
 from squid.core.i18n import tr
 from squid.core.pagination import FIRST_PAGE, PageSelector
 from squid.core.submissions.application import StoredDraft
@@ -33,22 +32,19 @@ class SavedDraftsScreen(sd.Screen):
     @classmethod
     async def open_drafts(cls, request: AppRequest, inbox: bool = False) -> Self | None:
         """List the opener's drafts, or the staff correction inbox when `inbox` is set."""
-        await ensure_account(request, request.client.services.accounts)
-        context = ActingContext.for_actor(await request.client.actors.resolve(request))
-        services = request.client.services
+        await ensure_account(request)
+        application = request.client.application_for(await request.client.actors.resolve(request))
         if inbox:
             # The screen pages locally, so it needs the whole queue rather than the first API page.
             drafts: list[StoredDraft] = []
             selector: PageSelector | None = FIRST_PAGE
             while selector is not None:
-                page = await services.submission_drafts.attention_inbox(
-                    selector=selector, page_size=50, context=context
-                )
+                page = await application.submission_drafts.attention_inbox(selector=selector, page_size=50)
                 drafts.extend(page.items)
                 selector = page.next.selector() if page.next is not None else None
         else:
-            drafts = list(await services.submission_drafts.list_active(context=context))
-        runs = await services.submission_inference.list_active(inbox=inbox, context=context)
+            drafts = list(await application.submission_drafts.list_active())
+        runs = await application.submission_inference.list_active(inbox=inbox)
         nodes: list[sl.LayoutNode[ComponentsV2Target, sd.Request]] = [
             sl.cluster(
                 sl.paragraph(_draft_line(draft)),

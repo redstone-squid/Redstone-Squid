@@ -61,7 +61,7 @@ async def list_collections(
     limit: Annotated[int, QueryParameter(ge=1, le=100)] = 50,
 ) -> tuple[CollectionSummary, ...]:
     """List the caller's collections, newest first."""
-    return await application.collections.list_owned(offset, limit, context=caller.context())
+    return await application.collections.list_owned(offset, limit)
 
 
 @get(
@@ -77,9 +77,7 @@ async def get_collection(
 ) -> Response[CollectionDetail]:
     """Read a public collection or one owned by the caller."""
     include_private = caller.account_id is not None and await caller.allows(application.permissions, ACCOUNT_SELF_READ)
-    return collection_response(
-        await application.collections.get(collection_id, include_private=include_private, context=caller.context())
-    )
+    return collection_response(await application.collections.get(collection_id, include_private=include_private))
 
 
 @post(
@@ -100,7 +98,7 @@ async def create_collection(
     data: JSONBody[CollectionSettings],
 ) -> Response[CollectionSummary]:
     """Create a collection owned by the caller."""
-    return collection_response(await application.collections.create(data, context=caller.context()), 201)
+    return collection_response(await application.collections.create(data), 201)
 
 
 @put(
@@ -124,9 +122,7 @@ async def update_collection(
 ) -> Response[CollectionDetail]:
     """Replace the collection title and visibility."""
     return collection_response(
-        await application.collections.edit(
-            collection_id, precondition(collection_id, if_match), data, context=caller.context()
-        )
+        await application.collections.edit(collection_id, precondition(collection_id, if_match), data)
     )
 
 
@@ -151,9 +147,7 @@ async def add_entry(
 ) -> Response[CollectionDetail]:
     """Append one catalogue item."""
     return collection_response(
-        await application.collections.edit(
-            collection_id, precondition(collection_id, if_match), data, context=caller.context()
-        )
+        await application.collections.edit(collection_id, precondition(collection_id, if_match), data)
     )
 
 
@@ -180,10 +174,7 @@ async def update_note(
     """Replace or clear the note on an entry."""
     return collection_response(
         await application.collections.edit(
-            collection_id,
-            precondition(collection_id, if_match),
-            EditNote(entry_id, data.note),
-            context=caller.context(),
+            collection_id, precondition(collection_id, if_match), EditNote(entry_id, data.note)
         )
     )
 
@@ -211,10 +202,7 @@ async def move_entry(
     """Move an entry before another entry or to the end."""
     return collection_response(
         await application.collections.edit(
-            collection_id,
-            precondition(collection_id, if_match),
-            MoveEntry(entry_id, data.before_entry_id),
-            context=caller.context(),
+            collection_id, precondition(collection_id, if_match), MoveEntry(entry_id, data.before_entry_id)
         )
     )
 
@@ -240,9 +228,7 @@ async def remove_entry(
 ) -> Response[CollectionDetail]:
     """Remove one entry."""
     return collection_response(
-        await application.collections.edit(
-            collection_id, precondition(collection_id, if_match), RemoveEntry(entry_id), context=caller.context()
-        )
+        await application.collections.edit(collection_id, precondition(collection_id, if_match), RemoveEntry(entry_id))
     )
 
 
@@ -264,7 +250,7 @@ async def delete_collection(
     if_match: IfMatch = None,
 ) -> None:
     """Delete the collection and its entries."""
-    await application.collections.delete(collection_id, precondition(collection_id, if_match), context=caller.context())
+    await application.collections.delete(collection_id, precondition(collection_id, if_match))
 
 
 router = Router(

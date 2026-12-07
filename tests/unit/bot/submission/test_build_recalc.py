@@ -17,7 +17,7 @@ from squid.bot.utils.permissions import PermissionNodeRequired
 from squid.core.accounts.application import AccountService
 from squid.core.accounts.domain import IdentityProvider, PrivacyNoticeReceipt
 from squid.core.accounts.models import Account
-from squid.core.actors import ActingContext, Actor, UserActor
+from squid.core.actors import ActingContext, Actor, UserActor, current_acting_context
 from squid.core.builds.application.inference import BuildInferenceInput
 from squid.core.builds.domain import BuildCategory, BuildSpec
 from squid.core.permissions.application import PermissionService
@@ -37,7 +37,8 @@ from squid_ui.ext.discord.testing import (
     MessageHarness,
     invoke_context_menu,
 )
-from tests.support.discord import make_layout_bot
+from tests.support.acting import ActorBound
+from tests.support.discord import make_layout_bot, serve
 from tests.support.services import bot_application
 
 BUILD_LOG_CHANNEL = 500
@@ -87,11 +88,11 @@ class SettingsRecorder(SettingsService):
         pass
 
     @override
-    async def get_locale(self, server_id: int, *, context: ActingContext) -> str | None:
+    async def get_locale(self, server_id: int) -> str | None:
         return None
 
     @override
-    async def get_runtime(self, *, context: ActingContext) -> RuntimeSettings:
+    async def get_runtime(self) -> RuntimeSettings:
         return RuntimeSettings(build_log_channel_ids=(BUILD_LOG_CHANNEL,))
 
 
@@ -138,7 +139,7 @@ def _intake(*, allowed: bool = True, indexing_enabled: bool = True) -> Recording
     intake.bot = cast(
         Any,
         make_layout_bot(
-            services=bot_application(
+            application=bot_application(
                 settings=SettingsRecorder(),
                 accounts=AccountRecorder(account),
                 permissions=StubPermissions(allowed=allowed),
@@ -187,7 +188,7 @@ async def _run(intake: BuildMessageIntake[Any], message: discord.Message) -> dis
     cog.bot = intake.bot
     cog.ui = intake.bot.ui.scope(cog)
     cog.intake = intake
-    with ActingContext.direct(UserActor(discord_user_id=interaction.user.id)).scope():
+    with current_acting_context.set(ActingContext.direct(UserActor(discord_user_id=interaction.user.id))):
         await invoke_context_menu(cog, cog.recalc_context_menu, interaction, message)
     return interaction
 
@@ -256,7 +257,6 @@ class RetainedInference(SubmissionInferenceRuns):
         reasoning_effort: str | None = None,
         source_files: tuple[SubmissionSourceFile, ...] = (),
         purpose: Literal["submission", "recalculation"] = "submission",
-        context: ActingContext,
     ) -> tuple[InferenceCandidate, ...]:
         return await self.infer_calls(
             run_id,
@@ -269,26 +269,20 @@ class RetainedInference(SubmissionInferenceRuns):
         )
 
 
-class Proposals(RecalculationProposalService):
+class Proposals(ActorBound, RecalculationProposalService):
     def __init__(self, proposal: RecalculationProposal) -> None:
         self.create_calls: AsyncCallRecorder = AsyncCallRecorder(result=proposal)
 
     @override
     async def create(
-        self,
-        *,
-        context: ActingContext,
-        run_id: UUID,
-        index: int,
-        owner_account_id: int,
-        source_message_id: int,
-        candidate: BuildSpec,
+        self, *, run_id: UUID, index: int, owner_account_id: int, source_message_id: int, candidate: BuildSpec
     ) -> RecalculationProposal:
+        actor = self.acting_actor()
         return await self.create_calls(
             run_id=run_id,
             index=index,
             owner_account_id=owner_account_id,
-            actor=context.effective,
+            actor=actor,
             source_message_id=source_message_id,
             candidate=candidate,
         )
@@ -302,7 +296,7 @@ async def test_production_recalculation_retains_candidates_without_submitting(mo
     proposal = RecalculationProposal(uuid4(), run_id, 1, 7, 123, candidate, None, None, {}, {}, now, now.add(hours=1))
     proposals = Proposals(proposal)
     intake = _intake()
-    intake.bot.services = bot_application(submission_inference=inference, submission_recalculations=proposals)
+    serve(intake.bot, bot_application(submission_inference=inference, submission_recalculations=proposals))
     intake.bot.inference_model = "test-model"
     intake.bot.inference_reasoning_effort = None
     monkeypatch.setattr(

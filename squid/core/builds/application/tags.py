@@ -4,7 +4,6 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
-from squid.core.actors import ActingContext
 from squid.core.builds.domain import BuildCategory, ShowcaseTag, UnresolvedTags
 from squid.core.builds.domain.compatibility import BuildEditions
 from squid.core.builds.errors import InvalidBuildError
@@ -33,15 +32,10 @@ class BuildTagResolver(Protocol):
     """Resolve restriction and pattern names against approved tags."""
 
     async def resolve_tags(
-        self,
-        *,
-        build_kind: str | None,
-        restrictions: Sequence[str],
-        patterns: Sequence[str],
-        context: ActingContext,
+        self, *, build_kind: str | None, restrictions: Sequence[str], patterns: Sequence[str]
     ) -> TagResolution: ...
 
-    async def showcase_definitions(self, keys: Sequence[str], *, context: ActingContext) -> Sequence[TagDefinition]:
+    async def showcase_definitions(self, keys: Sequence[str]) -> Sequence[TagDefinition]:
         """Return the approved showcase tags with these stable keys; unknown keys are left out."""
         ...
 
@@ -55,7 +49,7 @@ def validate_tag_editions(definitions: Sequence[TagDefinition], editions: BuildE
         )
 
 
-async def apply_build_tags(build: Build, resolver: BuildTagResolver, *, context: ActingContext) -> None:
+async def apply_build_tags(build: Build, resolver: BuildTagResolver) -> None:
     """Resolve editable restriction and pattern names into tag assignments.
 
     The repository persists build.tags; BuildLoader derives the editable name
@@ -80,7 +74,7 @@ async def apply_build_tags(build: Build, resolver: BuildTagResolver, *, context:
         ["Regular"] if build.category in {BuildCategory.DOOR, BuildCategory.EXTENDER} else []
     )
     resolution = await resolver.resolve_tags(
-        build_kind=build.category.value, restrictions=requested.restriction_names(), patterns=patterns, context=context
+        build_kind=build.category.value, restrictions=requested.restriction_names(), patterns=patterns
     )
     requested.retain(restrictions=resolution.unknown_restrictions, patterns=resolution.unknown_patterns).write(
         build.extra_info
@@ -120,9 +114,7 @@ async def apply_build_tags(build: Build, resolver: BuildTagResolver, *, context:
     ]
 
 
-async def replace_showcase_tags(
-    build: Build, tags: Sequence[ShowcaseTag], resolver: BuildTagResolver, *, context: ActingContext
-) -> None:
+async def replace_showcase_tags(build: Build, tags: Sequence[ShowcaseTag], resolver: BuildTagResolver) -> None:
     """Make `tags` the build's showcase tags, in that order.
 
     A key the build does not have yet must name an approved showcase tag. Each value must suit its
@@ -143,10 +135,7 @@ async def replace_showcase_tags(
     added = [tag.key for tag in requested if tag.key not in current]
     definitions = {
         **{key: assignment.definition for key, assignment in current.items()},
-        **{
-            definition.stable_key: definition
-            for definition in await resolver.showcase_definitions(added, context=context)
-        },
+        **{definition.stable_key: definition for definition in await resolver.showcase_definitions(added)},
     }
     values: dict[str, TagValue] = {}
     invalid: list[str] = []

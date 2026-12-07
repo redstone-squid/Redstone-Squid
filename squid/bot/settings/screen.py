@@ -15,7 +15,6 @@ from squid.bot.settings.vote_emoji_editor import VoteEmojiEditor
 from squid.bot.ui import CardField, tr
 from squid.bot.utils.permissions import Grants, requires_grant
 from squid.core.actors import Actor
-from squid.core.edits.application import EditRunner
 from squid.core.edits.domain import EditValues
 from squid.core.i18n import SUPPORTED_LOCALES
 from squid.core.permissions.domain.catalogue import (
@@ -44,9 +43,6 @@ from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 if TYPE_CHECKING:
     from squid.bot.app import RedstoneSquid
-    from squid.core.settings.application import SettingsService
-
-type SettingsRequest = sd.Request[Any, RedstoneSquid]
 
 SESSION_SECONDS = 300
 
@@ -101,8 +97,7 @@ class SettingsPanel(sd.Screen):
     def __init__(
         self,
         *,
-        settings: SettingsService,
-        edits: EditRunner,
+        client: RedstoneSquid,
         actor: Callable[[], Awaitable[Actor]],
         guild: discord.Guild,
         grants: Grants,
@@ -110,7 +105,7 @@ class SettingsPanel(sd.Screen):
     ) -> None:
         self._guild = guild
         self._owner_guild_id = owner_guild_id
-        self.settings = SettingsEditor(settings, guild.id, grants, edits, actor)
+        self.settings = SettingsEditor(client, guild.id, grants, actor)
         self.edits = self.settings.edits
         self.server = ServerSettings(self.settings, guild, editable=SETTINGS_SERVER_EDIT in grants)
         self.voting = VotingSettings(
@@ -183,16 +178,15 @@ class SettingsPanel(sd.Screen):
         await self.settings.refresh()
         snapshot = self.settings.snapshot
         assert snapshot is not None
-        request = cast(SettingsRequest, event.context)
-        services = request.client.services
+        application = await self.edits.application()
         boards = (
-            await services.starboards.list_for_guild(self._guild.id, context=await self.edits.context())
+            await application.starboards.list_for_guild(self._guild.id)
             if await self.settings.grants.allows(STARBOARD_BOARD_VIEW)
             else ()
         )
         role_id = None
         if self._guild.id == self._owner_guild_id:
-            role_id = (await services.settings.get_runtime(context=await self.edits.context())).redstoner_role_id
+            role_id = (await application.settings.get_runtime()).redstoner_role_id
         self.diagnostics = GuildPermissionDiagnostics(self._guild, snapshot, boards, redstoner_role_id=role_id)
         self.page = "diagnostics"
 
@@ -205,22 +199,18 @@ class SettingsEditor(sl.Reactive):
 
     def __init__(
         self,
-        settings: SettingsService,
+        client: RedstoneSquid,
         guild_id: int,
         grants: Grants,
-        edits: EditRunner,
         actor: Callable[[], Awaitable[Actor]],
     ) -> None:
-        self._settings = settings
         self._guild_id = guild_id
         self.grants = grants
         self.localization = _SettingsLocalization()
-        self.edits = EditController(edits, actor, self.refresh)
+        self.edits = EditController(client, actor, self.refresh)
 
     async def refresh(self) -> None:
-        self.snapshot, self.revision = await self._settings.guild_snapshot(
-            self._guild_id, context=await self.edits.context()
-        )
+        self.snapshot, self.revision = await (await self.edits.application()).settings.guild_snapshot(self._guild_id)
         if self.localization.root is not None:
             self.localization.root.localize(localization_for(self.snapshot.locale or self.localization.fallback))
 

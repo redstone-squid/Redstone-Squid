@@ -12,7 +12,7 @@ from whenever import Instant
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.models import Account
-from squid.core.actors import ActingContext, UserActor
+from squid.core.actors import ActingContext, Actor, UserActor
 from squid.core.builds.application import BuildService
 from squid.core.builds.application.edit_values import BuildState
 from squid.core.builds.application.ports import BuildUnitOfWork
@@ -34,7 +34,7 @@ from squid.core.submissions.infrastructure.recalculation import PostgresRecalcul
 from squid.core.unit_of_work import UnitOfWorkFactory
 from tests.support.build_edits import build_edit_session
 from tests.support.build_edits import transact_build_edit as transact
-from tests.support.database import record_queries
+from tests.support.database import TEST_WORKER, record_queries
 from tests.support.submission_targets import seed_account_and_version, submission_build
 
 
@@ -43,14 +43,7 @@ class EditPolicy(BuildService):
         self.allowed = True
 
     @override
-    async def authorize_edit(
-        self,
-        build: Build,
-        *,
-        uow: BuildUnitOfWork | None = None,
-        showcase_only: bool = False,
-        context: ActingContext,
-    ) -> None:
+    async def authorize_edit(self, build: Build, *, actor: Actor, uow: BuildUnitOfWork | None = None) -> None:
         if not self.allowed:
             raise AuthorizationError
 
@@ -59,7 +52,7 @@ async def prepared_proposal(
     sessions: async_sessionmaker[AsyncSession],
 ) -> tuple[UnitOfWorkFactory[SqlAlchemyUnitOfWork], RecalculationProposal, Build, UserActor, EditPolicy]:
     owner = await seed_account_and_version(sessions)
-    builds = partial(SqlAlchemyUnitOfWork, sessions)
+    builds = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
     build = submission_build(BuildCategory.DOOR, owner)
     await transact(
         builds,
@@ -86,7 +79,7 @@ async def prepared_proposal(
     build.apply_spec(proposal.applied_to(build).spec)
     proposal = replace(proposal, after=BuildState.of(build).document())
     policy = EditPolicy()
-    repository = partial(SqlAlchemyUnitOfWork, sessions)
+    repository = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
     await transact(repository, lambda uow: uow.recalculation_proposals.create(proposal), commit=True)
     return repository, proposal, build, UserActor(account_id=owner), policy
 
@@ -95,14 +88,15 @@ async def test_approval_commits_once_and_preserves_build_identity(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     repository, proposal, build, actor, policy = await prepared_proposal(migrated_session_factory)
-    result = await revision_service(repository, policy)._approve_prepared(proposal, build, actor)
+    result = await revision_service(repository, policy)(actor=actor)._approve_prepared(proposal, build)
     assert proposal.expected_revision is not None
     assert result.applied_revision == proposal.expected_revision + 1
     assert result.approved_by_account_id == actor.account_id
-    replay = await revision_service(repository, policy)._approve_prepared(proposal, build, actor)
+    replay = await revision_service(repository, policy)(actor=actor)._approve_prepared(proposal, build)
     assert replay == result
     saved = await transact(
-        partial(SqlAlchemyUnitOfWork, migrated_session_factory), lambda uow: uow.builds.get_by_id(build.id or 0)
+        partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER),
+        lambda uow: uow.builds.get_by_id(build.id or 0),
     )
     assert saved is not None
     assert saved.width == 9
@@ -119,12 +113,12 @@ async def test_stale_approval_retains_the_unapplied_proposal(
 ) -> None:
     repository, proposal, build, actor, policy = await prepared_proposal(migrated_session_factory)
     await transact(
-        partial(SqlAlchemyUnitOfWork, migrated_session_factory),
+        partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER),
         lambda uow: uow.builds.save(build),
         commit=True,
     )
     with pytest.raises(BuildRevisionMismatchError):
-        await revision_service(repository, policy)._approve_prepared(proposal, build, actor)
+        await revision_service(repository, policy)(actor=actor)._approve_prepared(proposal, build)
     retained = await transact(repository, lambda uow: uow.recalculation_proposals.get(proposal.id))
     assert retained is not None
     assert retained.applied_revision is None
@@ -136,9 +130,10 @@ async def test_permission_is_rechecked_inside_approval_transaction(
     repository, proposal, build, actor, policy = await prepared_proposal(migrated_session_factory)
     policy.allowed = False
     with pytest.raises(AuthorizationError):
-        await revision_service(repository, policy)._approve_prepared(proposal, build, actor)
+        await revision_service(repository, policy)(actor=actor)._approve_prepared(proposal, build)
     saved = await transact(
-        partial(SqlAlchemyUnitOfWork, migrated_session_factory), lambda uow: uow.builds.get_by_id(build.id or 0)
+        partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER),
+        lambda uow: uow.builds.get_by_id(build.id or 0),
     )
     assert saved is not None
     assert saved.width == 3
@@ -160,9 +155,10 @@ async def test_failed_receipt_rolls_back_the_build_edit(
     monkeypatch.setattr(PostgresRecalculationProposals, "mark_approved", invalid_receipt)
 
     with pytest.raises(IntegrityError):
-        await revision_service(repository, policy)._approve_prepared(proposal, build, actor)
+        await revision_service(repository, policy)(actor=actor)._approve_prepared(proposal, build)
     saved = await transact(
-        partial(SqlAlchemyUnitOfWork, migrated_session_factory), lambda uow: uow.builds.get_by_id(build.id or 0)
+        partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER),
+        lambda uow: uow.builds.get_by_id(build.id or 0),
     )
     assert saved is not None
     assert saved.width == 3
@@ -218,15 +214,17 @@ async def test_history_authorizes_loaded_proposals_without_per_row_queries(
         "requester": UserActor(account_id=requester.id),
         "staff": UserActor(account_id=staff.id),
     }[role]
-    service = RecalculationProposalService(builds, PermissionService(uow_factory=repository), uow_factory=repository)
+    service = RecalculationProposalService(
+        builds, PermissionService(uow_factory=repository), uow_factory=repository, actor=actor
+    )
 
     with record_queries(migrated_session_factory) as statements:
-        history = await service.list_for_source(456, context=ActingContext.for_actor(actor))
+        history = await service.list_for_source(456)
 
     assert [row.id for row in history.items] == [proposal.id for proposal in reversed(proposals)]
     assert sum("FROM submission_revision_proposals" in statement for statement in statements) == 1
     assert sum("FROM permission_epoch" in statement for statement in statements) == (1 if role == "staff" else 0)
-    assert await service.get(history.items[0].id, context=ActingContext.for_actor(actor)) == history.items[0]
+    assert await service.get(history.items[0].id) == history.items[0]
 
 
 async def test_history_refuses_a_list_containing_another_accounts_proposal(
@@ -244,20 +242,22 @@ async def test_history_refuses_a_list_containing_another_accounts_proposal(
         ),
         commit=True,
     )
-    service = RecalculationProposalService(builds, PermissionService(uow_factory=repository), uow_factory=repository)
+    service = RecalculationProposalService(
+        builds, PermissionService(uow_factory=repository), uow_factory=repository, actor=owner
+    )
 
-    assert (await service.get(proposal.id, context=ActingContext.for_actor(owner))).id == proposal.id
+    assert (await service.get(proposal.id)).id == proposal.id
     with pytest.raises(AuthorizationError):
-        await service.get(foreign.id, context=ActingContext.for_actor(owner))
+        await service.get(foreign.id)
     with pytest.raises(AuthorizationError):
-        await service.list_for_source(proposal.source_message_id, context=ActingContext.for_actor(owner))
-    assert (await service.list_for_source(999, context=ActingContext.for_actor(owner))).total == 0
+        await service.list_for_source(proposal.source_message_id)
+    assert (await service.list_for_source(999)).total == 0
 
 
 def revision_service(
     factory: UnitOfWorkFactory[SqlAlchemyUnitOfWork], builds: BuildService
-) -> RecalculationProposalService:
-    return RecalculationProposalService(builds, PermissionService(uow_factory=factory), uow_factory=factory)
+) -> partial[RecalculationProposalService]:
+    return partial(RecalculationProposalService, builds, PermissionService(uow_factory=factory), uow_factory=factory)
 
 
 async def test_staff_list_filters_by_status_and_build_and_pages_oldest_first(
@@ -288,13 +288,15 @@ async def test_staff_list_filters_by_status_and_build_and_pages_oldest_first(
         commit=True,
     )
     service = revision_service(repository, builds)
-    context = ActingContext.for_actor(UserActor(account_id=staff.id))
+    context = ActingContext.direct(UserActor(account_id=staff.id))
     pending = RecalculationProposalFilters((RecalculationProposalStatus.PENDING,))
 
-    first = await service.list_page(pending, sort=RecalculationProposalSort.OLDEST, page_size=2, context=context)
+    first = await service(actor=context.effective).list_page(
+        pending, sort=RecalculationProposalSort.OLDEST, page_size=2
+    )
     assert first.next is not None
-    second = await service.list_page(
-        pending, sort=RecalculationProposalSort.OLDEST, selector=first.next.selector(), page_size=2, context=context
+    second = await service(actor=context.effective).list_page(
+        pending, sort=RecalculationProposalSort.OLDEST, selector=first.next.selector(), page_size=2
     )
 
     assert [row.id for row in first.items + second.items] == [
@@ -304,14 +306,16 @@ async def test_staff_list_filters_by_status_and_build_and_pages_oldest_first(
     ]
     assert first.total == 3
     assert second.next is None
-    applied = await service.list_page(
-        RecalculationProposalFilters((RecalculationProposalStatus.APPLIED,)), context=context
+    applied = await service(actor=context.effective).list_page(
+        RecalculationProposalFilters((RecalculationProposalStatus.APPLIED,))
     )
-    expired = await service.list_page(
-        RecalculationProposalFilters((RecalculationProposalStatus.EXPIRED,)), context=context
+    expired = await service(actor=context.effective).list_page(
+        RecalculationProposalFilters((RecalculationProposalStatus.EXPIRED,))
     )
     assert [row.id for row in applied.items] == [variants["applied"].id]
     assert [row.id for row in expired.items] == [variants["expired"].id]
-    assert (await service.list_page(RecalculationProposalFilters(build_ids=(build.id,)), context=context)).total == 4
+    assert (
+        await service(actor=context.effective).list_page(RecalculationProposalFilters(build_ids=(build.id,)))
+    ).total == 4
     with pytest.raises(AuthorizationError):
-        await service.list_page(pending, context=ActingContext.for_actor(owner))
+        await service(actor=owner).list_page(pending)

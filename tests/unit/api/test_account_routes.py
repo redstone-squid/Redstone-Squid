@@ -26,7 +26,6 @@ from squid.core.accounts.domain import (
 )
 from squid.core.accounts.errors import AccountNotFoundError
 from squid.core.accounts.models import Account, AccountIdentity, AccountProfile
-from squid.core.actors import ActingContext
 from squid.core.errors import AuthenticationError
 from tests.support.accounts import InMemoryAccountService
 
@@ -56,7 +55,7 @@ class AccountRecorder(InMemoryAccountService):
         profile: AccountProfile | None = None,
         refresh: IdentityRefresh | None = None,
     ) -> None:
-        super().__init__()
+        super().__init__(actor=_caller().to_actor())
         self.account = account or _account()
         self.repository.accounts[1] = self.account
         self.repository.profiles[1] = profile or AccountProfile.empty(1)
@@ -65,14 +64,12 @@ class AccountRecorder(InMemoryAccountService):
         self.refreshes: list[tuple[int, UUID | None]] = []
 
     @override
-    async def set_discord_build_indexing(self, *, enabled: bool, context: ActingContext) -> None:
-        assert context.effective.require_account_id() == self.account.id
+    async def set_discord_build_indexing(self, *, enabled: bool) -> None:
+        assert self._actor.require_account_id() == self.account.id
         self.account.discord_build_indexing_enabled = enabled
 
     @override
-    async def refresh_java_identity(
-        self, account_id: int, *, context: ActingContext, java_uuid: UUID | None = None
-    ) -> IdentityRefresh:
+    async def refresh_java_identity(self, account_id: int, *, java_uuid: UUID | None = None) -> IdentityRefresh:
         self.refreshes.append((account_id, java_uuid))
         assert self.refresh is not None
         return self.refresh

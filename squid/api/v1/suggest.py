@@ -11,11 +11,12 @@ from litestar.di import Provide
 from litestar.params import PathParameter, QueryParameter
 
 from squid.api.contract import ANONYMOUS, contract, transport_only
-from squid.api.dependencies import CurrentCaller, Suggestions, get_suggestions
+from squid.api.dependencies import Application, CurrentCaller, Suggestions, get_suggestions
 from squid.api.errors import responses
 from squid.api.security import Caller
 from squid.api.v1.schemas.suggest import SuggestionPage, SuggestionSourceInfo
 from squid.core.i18n import negotiate_locale
+from squid.core.permissions.application import PermissionService
 from squid.core.permissions.domain.catalogue import CATALOGUE
 from squid.core.suggestions.application import SuggestionService
 from squid.core.suggestions.domain import MAX_QUERY_SUGGESTIONS, SourceKind, SuggestionRequest
@@ -47,7 +48,7 @@ async def list_sources(suggestions: Suggestions) -> list[SuggestionSourceInfo]:
 async def suggest(
     source: SourceId,
     request: Request,
-    suggestions: Suggestions,
+    application: Application,
     caller: CurrentCaller,
     q: Annotated[str, QueryParameter(max_length=200)] = "",
     limit: Annotated[int, QueryParameter(ge=1, le=MAX_QUERY_SUGGESTIONS)] = 10,
@@ -59,6 +60,7 @@ async def suggest(
     Unknown sources return 404. Sources hidden from the caller and provider
     failures return an empty list. Request validation errors still return errors.
     """
+    suggestions = application.suggestions
     definition = suggestions.registry.resolve(source)
     result = await suggestions.suggest(
         SuggestionRequest(
@@ -69,8 +71,7 @@ async def suggest(
             locale=negotiate_locale(request.headers.get("accept-language")),
             cursor=cursor,
         ),
-        authorizer=_CallerAuthorizer(request, caller),
-        context=caller.context(),
+        authorizer=_CallerAuthorizer(application.permissions, caller),
     )
     headers: dict[str, str] = {}
     if definition.kind is SourceKind.ENUMERABLE and result.revision is not None:
@@ -84,13 +85,12 @@ async def suggest(
 class _CallerAuthorizer:
     """Answer permission questions for an HTTP caller."""
 
-    def __init__(self, request: Request, caller: Caller) -> None:
-        self._request = request
+    def __init__(self, permissions: PermissionService, caller: Caller) -> None:
+        self._permissions = permissions
         self._caller = caller
 
     async def allows(self, node: str) -> bool:
-        permissions = self._request.app.state.runtime.services.permissions
-        return await self._caller.allows(permissions, CATALOGUE[node])
+        return await self._caller.allows(self._permissions, CATALOGUE[node])
 
 
 __all__ = ["SuggestionService", "router"]

@@ -28,7 +28,6 @@ from squid.api.v1.schemas.search import (
     SearchSuggestions,
     search_node,
 )
-from squid.core.actors import ActingContext
 from squid.core.builds.application import BuildQueryService, PublicBuildSummary
 from squid.core.errors import DataIntegrityError, ValidationError
 from squid.core.exports import ExportFormat
@@ -108,7 +107,7 @@ async def export_search(
     request = search_request(
         q, search_scope, sort, group_by_build, width_min, width_max, opening_time_min, opening_time_max
     )
-    download = await application.catalogue_exports.search(file_format, request, context=caller.context())
+    download = await application.catalogue_exports.search(file_format, request)
     return export_response("search", download)
 
 
@@ -121,7 +120,7 @@ async def export_search(
 )
 async def list_search_fields(search_service: Search) -> list[SearchField]:
     """List the fields queries can use."""
-    registry = await search_service.fields(context=ActingContext.current())
+    registry = await search_service.fields()
     return [SearchField.from_domain(field) for field in registry.definitions]
 
 
@@ -138,9 +137,7 @@ async def suggest_terms(
     limit: Annotated[int, QueryParameter(ge=1, le=25)] = 5,
 ) -> SearchSuggestions:
     """Suggest indexed terms completing a valid query."""
-    return SearchSuggestions(
-        suggestions=list(await search_service.suggest(q, limit=limit, context=ActingContext.current()))
-    )
+    return SearchSuggestions(suggestions=list(await search_service.suggest(q, limit=limit)))
 
 
 async def require_offset_search(request: Request) -> None:
@@ -202,8 +199,8 @@ async def search(
         page_size,
         offset or 0,
     )
-    result = await search_service.search(request, context=caller.context())
-    builds = await hydrate_builds(build_queries, result.hits, context=caller.context())
+    result = await search_service.search(request)
+    builds = await hydrate_builds(build_queries, result.hits)
     items: list[SearchResult] = []
     for hit in result.hits:
         match hit.resource_kind:
@@ -233,10 +230,10 @@ async def search(
                         evidence=list(hit.evidence.matches),
                     )
                 )
-    scope_counts = await search_service.counts(request, context=caller.context()) if counts else None
+    scope_counts = await search_service.counts(request) if counts else None
     histograms = None
     if fields:
-        bins = await search_service.distributions(request, tuple(fields), context=caller.context())
+        bins = await search_service.distributions(request, tuple(fields))
         histograms = {
             field: SearchHistogram(bins=[{"from": lo, "to": hi, "count": count} for lo, hi, count in values])
             for field, values in bins.items()
@@ -270,8 +267,6 @@ def build_hit_id(source_id: str) -> int:
 async def hydrate_builds(
     build_queries: BuildQueryService,
     hits: Sequence[SearchHit],
-    *,
-    context: ActingContext,
 ) -> dict[int, PublicBuildSummary]:
     """Load current build rows for search hits and log any missing rows.
 
@@ -281,7 +276,7 @@ async def hydrate_builds(
     hit_ids = [build_hit_id(hit.source_id) for hit in hits if hit.resource_kind == "build"]
     if not hit_ids:
         return {}
-    summaries = {build.id: build for build in await build_queries.get_public_summaries(hit_ids, context=context)}
+    summaries = {build.id: build for build in await build_queries.get_public_summaries(hit_ids)}
     missing = [identifier for identifier in hit_ids if identifier not in summaries]
     if missing:
         logger.warning("Search projection referenced missing builds", extra={"build_ids": missing})

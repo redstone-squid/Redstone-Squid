@@ -10,7 +10,7 @@ from litestar import Litestar
 from whenever import Instant
 
 from squid.api.dependencies import get_draft_attachments
-from squid.api.security import Caller, current_caller
+from squid.api.security import Caller
 from squid.api.v1.submission_media import router
 from squid.api.v1.submissions import authenticated_submission_context, get_submission_edits
 from squid.core.actors import ActingContext, UserActor
@@ -31,6 +31,7 @@ from squid.core.submissions.application import DraftAttachmentService, StoredDra
 from squid.core.submissions.application.attachment_edits import AttachmentValues
 from squid.core.submissions.domain import DraftSnapshot
 from squid.core.submissions.errors import DraftAccessDeniedError
+from tests.support.acting import ActorBound
 from tests.support.edits import bound_revisions
 from tests.support.litestar import DependencyOverrides, route_app
 
@@ -89,15 +90,16 @@ def snapshot(
     )
 
 
-class FakeDrafts:
+class FakeDrafts(ActorBound):
     def __init__(self, events: list[str], *, deny: bool = False) -> None:
         self.events = events
         self.deny = deny
 
-    async def get_accessible(self, draft_id: UUID, *, context: ActingContext) -> StoredDraft:
+    async def get_accessible(self, draft_id: UUID) -> StoredDraft:
+        actor = self.acting_actor()
         self.events.append("owner")
         assert draft_id == DRAFT_ID
-        assert context.effective.linked_account_id == ACCOUNT_ID
+        assert actor.linked_account_id == ACCOUNT_ID
         if self.deny:
             raise DraftAccessDeniedError
         return stored_draft(draft_id)
@@ -130,11 +132,7 @@ class FakeMedia:
         """Normalized artifact bytes by object key."""
 
     async def submit_staged(
-        self,
-        submission: StagedMediaUploadSubmission,
-        *,
-        context: ActingContext,
-        authorization: MediaDraftUploadAuthorization | None = None,
+        self, submission: StagedMediaUploadSubmission, *, authorization: MediaDraftUploadAuthorization | None = None
     ) -> UUID:
         self.events.append("submit")
         assert authorization is not None
@@ -155,13 +153,13 @@ class FakeMedia:
         )
         return upload_id
 
-    async def get(self, upload_id: UUID, *, context: ActingContext) -> MediaJobSnapshot | None:
+    async def get(self, upload_id: UUID) -> MediaJobSnapshot | None:
         return self.snapshots.get(upload_id)
 
-    async def list_for_draft(self, draft_id: UUID, *, context: ActingContext) -> tuple[MediaJobSnapshot, ...]:
+    async def list_for_draft(self, draft_id: UUID) -> tuple[MediaJobSnapshot, ...]:
         return tuple(item for item in self.snapshots.values() if item.upload.draft_id == draft_id)
 
-    async def attach(self, source_id: UUID, target_id: UUID, upload_id: UUID, *, context: ActingContext) -> bool:
+    async def attach(self, source_id: UUID, target_id: UUID, upload_id: UUID) -> bool:
         raise NotImplementedError
 
     async def download(self, artifact: StoredMediaArtifact, destination: Path) -> bool:
@@ -171,7 +169,7 @@ class FakeMedia:
         destination.write_bytes(content)
         return True
 
-    async def discard(self, draft_id: UUID, upload_id: UUID, *, context: ActingContext) -> bool:
+    async def discard(self, draft_id: UUID, upload_id: UUID) -> bool:
         self.discarded = (draft_id, upload_id)
         current = self.snapshots.get(upload_id)
         if current is None or current.upload.draft_id != draft_id:
@@ -187,21 +185,21 @@ class FakeMedia:
         return True
 
 
-class MediaEditRecorder(EditRunner):
+class MediaEditRecorder(ActorBound, EditRunner):
     def __init__(self, drafts: FakeDrafts, media: FakeMedia) -> None:
         self.drafts = drafts
         self.media = media
 
     @override
-    async def execute(self, command: EditCommand, *, context: ActingContext) -> EditResult:
-        actor = context.effective
+    async def execute(self, command: EditCommand) -> EditResult:
+        actor = self.acting_actor()
         version = bound_revisions(command)[0]
         draft_id = UUID(version.target.key)
-        await self.drafts.get_accessible(draft_id, context=context)
+        await self.drafts.get_accessible(draft_id)
         values = AttachmentValues.model_validate_json(command.values.encoded)
         for item in values.files:
             assert not item.present
-            if not await self.media.discard(draft_id, item.source_id, context=context):
+            if not await self.media.discard(draft_id, item.source_id):
                 raise DraftMediaNotFoundError(item.source_id)
         return EditResult(
             EditOutcome(
@@ -222,14 +220,6 @@ class DisabledMediaApplication:
     submission_drafts: FakeDrafts
 
 
-@dataclass(frozen=True, slots=True)
-class DisabledMediaRuntime:
-    application: DisabledMediaApplication
-
-    def open(self, context: ActingContext) -> DisabledMediaApplication:
-        return self.application
-
-
 def app_with_fakes(media: FakeMedia, drafts: FakeDrafts) -> Litestar:
     """Mount media routes with a fixed caller, bypassing authentication to isolate upload behavior."""
     overrides: DependencyOverrides = {}
@@ -240,11 +230,12 @@ def app_with_fakes(media: FakeMedia, drafts: FakeDrafts) -> Litestar:
     async def account_dependency() -> ActingContext:
         return ActingContext.direct(UserActor(account_id=ACCOUNT_ID))
 
-    async def caller_dependency() -> Caller:
-        return Caller(kind="account", subject=f"account:{ACCOUNT_ID}", account_id=ACCOUNT_ID)
-
     overrides[get_draft_attachments] = attachment_dependency
     overrides[authenticated_submission_context] = account_dependency
-    overrides[current_caller] = caller_dependency
     overrides[get_submission_edits] = lambda: MediaEditRecorder(drafts, media)
-    return route_app([router], overrides=overrides, handle_errors=True)
+    return route_app(
+        [router],
+        overrides=overrides,
+        handle_errors=True,
+        caller=Caller(kind="account", subject=f"account:{ACCOUNT_ID}", account_id=ACCOUNT_ID),
+    )

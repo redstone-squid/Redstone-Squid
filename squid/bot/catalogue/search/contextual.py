@@ -20,7 +20,6 @@ from squid.bot.utils.autocomplete import (
     SuggestionChoice,
     suggests,
 )
-from squid.core.actors import ActingContext
 from squid.core.suggestions.domain import Suggestion, SuggestionRequest
 from squid_i18n import Text, discord_markup, discord_text, inline_code, resolve_text, source_text
 from squid_ui.ext.discord.target_types import ComponentsV2Target
@@ -181,7 +180,7 @@ class ContextualSearches:
         interaction = request.interaction
         assert interaction is not None
         await request.defer("private")
-        result = await request.client.services.suggestions.suggest(
+        result = await request.client.current_application().suggestions.suggest(
             SuggestionRequest(
                 search.source,
                 query=query,
@@ -190,7 +189,6 @@ class ContextualSearches:
                 context=search.source_context(),
             ),
             raise_on_failure=True,
-            context=ActingContext.current(),
         )
         if self.active(interaction) is not search:
             await request.respond(text_node(_EXPIRED))

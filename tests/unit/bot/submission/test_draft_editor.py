@@ -29,7 +29,7 @@ from squid.bot.submission.ui.sections import SectionEditorScreen, _DimensionsFie
 from squid.core.accounts.application.services import AccountService
 from squid.core.accounts.domain import IdentityProvider
 from squid.core.accounts.models import Account, AccountIdentity
-from squid.core.actors import ActingContext, Actor, UserActor
+from squid.core.actors import Actor, UserActor
 from squid.core.builds.application.input import parse_build_ticks
 from squid.core.builds.domain.credits import Credit, CreditAttribution, CreditKind, CreditRole
 from squid.core.builds.form import (
@@ -87,12 +87,14 @@ from squid_ui.ext.discord.modal import build_form_modal
 from squid_ui.ext.discord.testing import commit_render, payload_problems, stage
 from squid_ui.interactions.forms import FormValueError
 from squid_ui.testing import find, find_all, labels, texts
+from tests.support.acting import ActorBound
+from tests.support.discord import FakeClient
 from tests.support.draft_edits import DraftEditRecorder
 from tests.support.edits import bound_revisions
 from tests.support.services import bot_application
 
 
-class Drafts(SubmissionDraftService):
+class Drafts(ActorBound, SubmissionDraftService):
     """Apply changes through DraftSnapshot revision checks while keeping the snapshot in memory."""
 
     def __init__(self, draft: StoredDraft) -> None:
@@ -102,35 +104,31 @@ class Drafts(SubmissionDraftService):
         self.required_actor: Actor | None = None
 
     @override
-    async def get_accessible(self, draft_id: UUID, *, context: ActingContext, owner_only: bool = False) -> StoredDraft:
+    async def get_accessible(self, draft_id: UUID, *, owner_only: bool = False) -> StoredDraft:
+        actor = self.acting_actor()
         assert draft_id == self.current.snapshot.id
-        if self.required_actor is not None and context.effective != self.required_actor:
+        if self.required_actor is not None and actor != self.required_actor:
             raise DraftAccessDeniedError
-        self.actors.append(context.effective)
+        self.actors.append(actor)
         return self.current
 
     @override
     async def apply_change(
-        self,
-        draft_id: UUID,
-        change: DraftChange,
-        *,
-        context: ActingContext,
-        locale: str | None,
-        now: Instant | None = None,
+        self, draft_id: UUID, change: DraftChange, *, locale: str | None, now: Instant | None = None
     ) -> AppliedDraftChange:
-        self.actors.append(context.effective)
+        actor = self.acting_actor()
+        self.actors.append(actor)
         self.changes.append(change)
         self.current = replace(self.current, snapshot=self.current.snapshot.apply(change))
         return AppliedDraftChange(self.current)
 
     @override
-    async def add_editor(self, draft_id: UUID, account_id: int, *, context: ActingContext) -> StoredDraft:
+    async def add_editor(self, draft_id: UUID, account_id: int) -> StoredDraft:
         self.current = replace(self.current, editor_account_ids=self.current.editor_account_ids | {account_id})
         return self.current
 
     @override
-    async def remove_editor(self, draft_id: UUID, account_id: int, *, context: ActingContext) -> StoredDraft:
+    async def remove_editor(self, draft_id: UUID, account_id: int) -> StoredDraft:
         self.current = replace(self.current, editor_account_ids=self.current.editor_account_ids - {account_id})
         return self.current
 
@@ -140,13 +138,11 @@ class Forms(SubmissionFormService):
         pass
 
     @override
-    async def manifest_revision(
-        self, schema_id: str, revision: int, *, locale: str | None, context: ActingContext
-    ) -> FormManifest | None:
+    async def manifest_revision(self, schema_id: str, revision: int, *, locale: str | None) -> FormManifest | None:
         return build_submission_manifest(revision=revision)
 
     @override
-    async def options(self, source: str, category: str, *, locale: str | None, context: ActingContext) -> FormOptionSet:
+    async def options(self, source: str, category: str, *, locale: str | None) -> FormOptionSet:
         # Thirty versions force a second picker page; tag catalogues stay small.
         if source == "approved_source_versions":
             choices = tuple(ChoiceOption(f"Java 1.{minor}", f"Java 1.{minor}") for minor in range(30, 0, -1))
@@ -162,7 +158,7 @@ class Intake(SubmissionAttachmentIntake):
         self.files: tuple[SuppliedAttachment, ...] = ()
 
     @override
-    async def list(self, draft_id: UUID, *, context: ActingContext) -> tuple[SuppliedAttachment, ...]:
+    async def list(self, draft_id: UUID) -> tuple[SuppliedAttachment, ...]:
         return self.files
 
 
@@ -172,12 +168,7 @@ class Tags(TagService):
 
     @override
     async def public_definitions(
-        self,
-        *,
-        kind: TagSemanticKind | None = None,
-        authority: TagAuthority | None = None,
-        q: str = "",
-        context: ActingContext,
+        self, *, kind: TagSemanticKind | None = None, authority: TagAuthority | None = None, q: str = ""
     ) -> list[TagDefinition]:
         return [
             TagDefinition(
@@ -197,7 +188,7 @@ class Finalization(SubmissionFinalizationService):
         self.result: SubmissionRequestResult | None = None
 
     @override
-    async def status(self, draft_id: UUID, *, context: ActingContext) -> SubmissionRequestResult | None:
+    async def status(self, draft_id: UUID) -> SubmissionRequestResult | None:
         return self.result
 
 
@@ -228,7 +219,7 @@ async def open_editor(
     application: BotApplication, drafts: Drafts, actor: int = 7, *, render_card: Any = None
 ) -> DraftEditorScreen:
     editor = await DraftEditorScreen.load(
-        application,
+        FakeClient.serving(application),
         drafts.current.snapshot.id,
         resolve_actor=AsyncMock(return_value=UserActor(account_id=actor)),
         changes=LocalTopicBus().topic("submission_draft", str(drafts.current.snapshot.id)),
@@ -280,7 +271,7 @@ async def test_staff_authority_survives_open_refresh_save_and_submit(
     monkeypatch.setattr(application.submission_finalization, "submit", submit)
     draft_id = drafts.current.snapshot.id
     editor = await DraftEditorScreen.load(
-        application,
+        FakeClient.serving(application),
         draft_id,
         changes=LocalTopicBus().topic("submission_draft", str(draft_id)),
         resolve_actor=resolve_actor,
@@ -299,8 +290,7 @@ async def test_staff_authority_survives_open_refresh_save_and_submit(
     assert drafts.changes[0].client_instance_id == "versioned-editor"
     for call in (*files.await_args_list, *status.await_args_list):
         assert call.args == (draft_id,)
-        assert call.kwargs["context"].effective == actor
-    submit.assert_awaited_once_with(draft_id, context=ActingContext.direct(actor), locale=None)
+    submit.assert_awaited_once_with(draft_id, locale=None)
 
     # The same open workspace must stop using staff authority after it is revoked.
     resolve_actor.return_value = UserActor(account_id=99, discord_user_id=123, guild_id=456)
@@ -317,7 +307,7 @@ async def test_undo_resolves_the_current_actor() -> None:
     application, drafts = setup()
     resolve_actor = AsyncMock(return_value=UserActor(account_id=7))
     editor = await DraftEditorScreen.load(
-        application,
+        FakeClient.serving(application),
         drafts.current.snapshot.id,
         changes=LocalTopicBus().topic("submission_draft", str(drafts.current.snapshot.id)),
         resolve_actor=resolve_actor,
@@ -773,7 +763,7 @@ async def test_answer_history_reverses_saved_values_without_reverting_other_fiel
     assert drafts.current.snapshot.answers["display_name"] == "Saved name"
 
 
-class FileActionIntake(Intake):
+class FileActionIntake(ActorBound, Intake):
     def __init__(self) -> None:
         super().__init__()
         self.registered: list[tuple[UUID, Actor, UUID, bytes]] = []
@@ -785,32 +775,32 @@ class FileActionIntake(Intake):
 
     @override
     async def reserve(
-        self, draft_id: UUID, source_id: UUID, filename: str, content_type: str | None, *, context: ActingContext
+        self, draft_id: UUID, source_id: UUID, filename: str, content_type: str | None
     ) -> SuppliedAttachment:
         return next(file for file in self.files if file.id == source_id)
 
     @override
-    async def register_file(
-        self, draft_id: UUID, source_id: UUID, path: Path, content_type: str | None, *, context: ActingContext
-    ) -> None:
-        self.registered.append((draft_id, context.effective, source_id, path.read_bytes()))
+    async def register_file(self, draft_id: UUID, source_id: UUID, path: Path, content_type: str | None) -> None:
+        actor = self.acting_actor()
+        self.registered.append((draft_id, actor, source_id, path.read_bytes()))
 
     @override
-    async def fail(self, draft_id: UUID, source_id: UUID, *, context: ActingContext) -> None:
-        self.failed.append((draft_id, context.effective, source_id))
+    async def fail(self, draft_id: UUID, source_id: UUID) -> None:
+        actor = self.acting_actor()
+        self.failed.append((draft_id, actor, source_id))
 
 
-class AttachmentEditRecorder(EditRunner):
+class AttachmentEditRecorder(ActorBound, EditRunner):
     def __init__(self, drafts: Drafts) -> None:
         self.drafts = drafts
         self.commands: list[tuple[EditCommand, Actor]] = []
 
     @override
-    async def execute(self, command: EditCommand, *, context: ActingContext) -> EditResult:
-        actor = context.effective
+    async def execute(self, command: EditCommand) -> EditResult:
+        actor = self.acting_actor()
         assert command.kind == DRAFT_ATTACHMENTS
         (expected,) = bound_revisions(command)
-        current = await self.drafts.get_accessible(UUID(expected.target.key), context=ActingContext.for_actor(actor))
+        current = await self.drafts.get_accessible(UUID(expected.target.key))
         require_revision(expected, current.snapshot.revision)
         self.commands.append((command, actor))
         snapshot = replace(current.snapshot, revision=expected.value + 1)
@@ -834,7 +824,7 @@ async def test_file_actions_refresh_staff_authority(operation: str) -> None:
     draft_id = drafts.current.snapshot.id
     ws = (
         await DraftEditorScreen.load(
-            application,
+            FakeClient.serving(application),
             draft_id,
             changes=LocalTopicBus().topic("submission_draft", str(draft_id)),
             resolve_actor=resolve_actor,
@@ -870,8 +860,7 @@ async def test_file_actions_refresh_staff_authority(operation: str) -> None:
 
     uploads.stage.assert_awaited_once()
     staged_draft, staged_revision, (membership,) = uploads.stage.await_args.args
-    staged_actor = uploads.stage.await_args.kwargs["context"].effective
-    assert (staged_draft, staged_actor, staged_revision) == (draft_id, staff, revision)
+    assert (staged_draft, staged_revision) == (draft_id, revision)
     if operation == "failed-replace":
         assert replacement is None
         assert not edits.commands

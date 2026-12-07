@@ -17,7 +17,6 @@ from squid.bot.ui import error_node, text_node
 from squid.bot.utils.permissions import enforce
 from squid.bot.utils.sticky_message import StickyMessage
 from squid.core.accounts.domain import IdentityProvider
-from squid.core.actors import ActingContext
 from squid.core.i18n import tr
 from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_RECALC
 from squid.core.submissions.domain.identity import discord_uuid7
@@ -49,7 +48,7 @@ class BuildMessageIntake[BotT: squid.bot.app.RedstoneSquid]:
         """Check the shared author/channel eligibility rule for ingestion and recalculation."""
         if message.author.bot or not isinstance(message.channel, discord.TextChannel):
             return False
-        settings = await self.bot.services.settings.get_runtime(context=ActingContext.current())
+        settings = await self.bot.current_application().settings.get_runtime()
         return message.channel.id in settings.build_log_channel_ids
 
     async def infer_build_from_message(self, message: discord.Message) -> None:
@@ -57,7 +56,7 @@ class BuildMessageIntake[BotT: squid.bot.app.RedstoneSquid]:
         if not await self._is_build_log_message(message):
             return
         assert isinstance(message.channel, discord.TextChannel)
-        account = await self.bot.services.accounts.get_account_by_identity(
+        account = await self.bot.current_application().accounts.get_account_by_identity(
             IdentityProvider.DISCORD, str(message.author.id)
         )
         # ORM identity columns may still be None before flush.
@@ -83,7 +82,7 @@ class BuildMessageIntake[BotT: squid.bot.app.RedstoneSquid]:
             run_id = await ingest_message_bundle(
                 [message],
                 preceding,
-                self.bot.services,
+                self.bot.application_for,
                 model=self.bot.inference_model,
                 reasoning_effort=self.bot.inference_reasoning_effort,
             )
@@ -106,7 +105,7 @@ class BuildMessageIntake[BotT: squid.bot.app.RedstoneSquid]:
                 ),
             )
 
-        accounts = self.bot.services.accounts
+        accounts = self.bot.current_application().accounts
         if request.user.id == message.author.id:
             account = await accounts.get_or_create_identity(IdentityProvider.DISCORD, str(request.user.id))
             return await self.propose_recalculation(request, message, owner_account_id=account.id)
@@ -139,30 +138,28 @@ class BuildMessageIntake[BotT: squid.bot.app.RedstoneSquid]:
         owner_account_id: int,
     ) -> sd.CommandResult:
         """Retain inferred candidates and return review controls without submitting builds."""
-        context = ActingContext.for_actor(await request.client.actors.resolve(request))
+        application = request.client.application_for(await request.client.actors.resolve(request))
         run_id = (
             discord_uuid7(request.interaction.id, f"discord-recalculation:{request.interaction.id}")
             if request.interaction is not None
             else uuid7()
         )
         bundle = await assemble_bundle([message], preceding=(), include_images=True)
-        candidates = await self.bot.services.submission_inference.infer(
+        candidates = await application.submission_inference.infer(
             run_id,
             owner_account_id,
             bundle,
             purpose="recalculation",
             model=self.bot.inference_model,
             reasoning_effort=self.bot.inference_reasoning_effort,
-            context=context,
         )
         proposals = [
-            await self.bot.services.submission_recalculations.create(
+            await application.submission_recalculations.create(
                 run_id=run_id,
                 index=index,
                 owner_account_id=owner_account_id,
                 source_message_id=message.id,
                 candidate=candidate.spec,
-                context=context,
             )
             for index, candidate in enumerate(candidates)
         ]

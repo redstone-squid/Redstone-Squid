@@ -5,7 +5,7 @@ from typing import Protocol
 
 from whenever import Instant
 
-from squid.core.actors import ActingContext, application_operation
+from squid.core.actors import Actor
 from squid.core.errors import InvalidStateError
 from squid.core.i18n import tr
 from squid.core.idempotency.domain import (
@@ -18,8 +18,7 @@ from squid.core.idempotency.domain import (
     UnsafeHttpMethod,
 )
 from squid.core.replay import REPLAY_RETENTION_HOURS, replay_fingerprint
-from squid.core.unit_of_work import UnitOfWork, UnitOfWorkFactory
-from squid.core.worker_context import worker_scope
+from squid.core.unit_of_work import AttributedUnitOfWork, UnitOfWorkFactory
 
 
 class IdempotencyRepository(Protocol):
@@ -64,7 +63,9 @@ class IdempotencyService:
         uow_factory: UnitOfWorkFactory[IdempotencyUnitOfWork],
         ttl_hours: int = REPLAY_RETENTION_HOURS,
         now: Callable[[], Instant] = Instant.now,
+        actor: Actor,
     ) -> None:
+        self._actor = actor
         if ttl_hours < 1:
             msg = tr(t"idempotency-idempotency-retention = Idempotency retention must be at least one hour.")
             raise InvalidStateError(msg)
@@ -72,12 +73,10 @@ class IdempotencyService:
         self._ttl_hours = ttl_hours
         self._now = now
 
-    @application_operation
     async def reserve(
         self,
         *,
         caller: str,
-        context: ActingContext,
         key: str,
         fingerprint: bytes,
         method: UnsafeHttpMethod,
@@ -92,9 +91,9 @@ class IdempotencyService:
         IdempotencyInProgressError unless the handler opts into atomic outcome
         recovery. That opt-in returns the original mutation ID, never a new one.
         """
-        fingerprint = replay_fingerprint(fingerprint, context)
         now = self._now()
         async with self._uow_factory() as uow:
+            fingerprint = replay_fingerprint(fingerprint, uow.context)
             reservation = await uow.idempotency.reserve(
                 caller=caller,
                 key=key,
@@ -114,23 +113,20 @@ class IdempotencyService:
             raise IdempotencyInProgressError
         return reservation.response
 
-    @application_operation
-    async def complete(
-        self, request: PendingRequest, response: StoredResponse, *, context: ActingContext
-    ) -> StoredResponse:
+    async def complete(self, request: PendingRequest, response: StoredResponse) -> StoredResponse:
         """Return the first completed response, retaining it for later equivalent requests."""
         async with self._uow_factory() as uow:
             stored = await uow.idempotency.complete(request, response, now=self._now())
             await uow.commit()
             return stored
 
-    async def purge_expired(self, *, context: ActingContext) -> int:
+    async def purge_expired(self) -> int:
         """Remove expired reservations and responses, returning the number deleted."""
-        with worker_scope(context):
-            async with self._uow_factory() as uow:
-                result = await uow.idempotency.purge_expired(now=self._now())
-                await uow.commit()
-                return result
+        self._actor.require_worker()
+        async with self._uow_factory() as uow:
+            result = await uow.idempotency.purge_expired(now=self._now())
+            await uow.commit()
+            return result
 
     @staticmethod
     def _validate_existing(existing: ExistingRequest, fingerprint: bytes) -> None:
@@ -138,6 +134,6 @@ class IdempotencyService:
             raise IdempotencyConflictError
 
 
-class IdempotencyUnitOfWork(UnitOfWork, Protocol):
+class IdempotencyUnitOfWork(AttributedUnitOfWork, Protocol):
     @property
     def idempotency(self) -> IdempotencyRepository: ...

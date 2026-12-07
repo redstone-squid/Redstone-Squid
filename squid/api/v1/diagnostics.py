@@ -102,10 +102,7 @@ async def list_error_reports(
         work_lost_only=any(work_lost or ()),
     )
     page = await error_reports.recent(
-        context=caller.context(),
-        selector=resolve_selector(offset=offset, cursor=cursor, sort=sort),
-        page_size=page_size,
-        filters=filters,
+        selector=resolve_selector(offset=offset, cursor=cursor, sort=sort), page_size=page_size, filters=filters
     )
     return Page[ErrorReportSummary].from_domain(page, ErrorReportSummary.from_domain)
 
@@ -125,7 +122,7 @@ def _instant(value: datetime) -> Instant:
 )
 async def error_report_stats(caller: CurrentCaller, error_reports: ErrorReports) -> ErrorReportStats:
     """Count unexpired reports per UTC day and surface, for charting failures over the retention window."""
-    counts = await error_reports.daily_counts(context=caller.context())
+    counts = await error_reports.daily_counts()
     return ErrorReportStats.of(counts, retention_hours=error_reports.retention_hours)
 
 
@@ -152,7 +149,7 @@ async def get_error_report(
     Short references appear in Discord error cards. Full IDs appear in logs and
     the Request-Id response header.
     """
-    report, matches = await error_reports.lookup(reference, context=caller.context())
+    report, matches = await error_reports.lookup(reference)
     return ErrorReportDetail.of(report, matches)
 
 
@@ -177,7 +174,7 @@ async def clear_error_reports(
     Denied by default to everyone but the bot owner: `diagnostics.error.clear` is tagged
     destructive, which both built-in admin roles explicitly exclude.
     """
-    await error_reports.clear_all(context=caller.context())
+    await error_reports.clear_all()
     return Response(content=None, status_code=status.HTTP_204_NO_CONTENT)
 
 

@@ -9,7 +9,7 @@ from whenever import Instant
 
 from squid.bot.voting.poll_wizard import format_duration, parse_option_lines, parse_poll_choices, parse_poll_duration
 from squid.bot.voting.rendering import render_generic_poll
-from squid.core.actors import ActingContext, UserActor
+from squid.core.actors import UserActor
 from squid.core.permissions.domain.catalogue import VOTE_LOG_DELETE_CAST, VOTE_POLL_CLOSE_ANY, VOTE_WEIGHT_STAFF
 from squid.core.voting.application import RoleVoteWeightPolicy, VoteService
 from squid.core.voting.domain import (
@@ -36,6 +36,8 @@ from squid.core.voting.domain import (
 from squid.core.voting.errors import InvalidVoteConfigurationError
 from squid.runtime import BotApplication
 from squid_ui.content.text import NEUTRAL, resolve_text
+from tests.support.acting import ActorBound
+from tests.support.discord import FakeClient
 from tests.support.services import bot_application
 from tests.support.voting import GENERIC_MENU, build_snapshot, poll_snapshot
 
@@ -396,7 +398,7 @@ async def test_publishing_a_network_poll_unscopes_its_options() -> None:
     """Guild-scoped aliases would leave every other server's card unvotable."""
     from squid.bot.voting.publisher import DiscordPollPublisher, PollPublication
 
-    class VoteRecorder(VoteService):
+    class VoteRecorder(ActorBound, VoteService):
         def __init__(self) -> None:
             self.created: dict[str, object] = {}
 
@@ -404,7 +406,6 @@ async def test_publishing_a_network_poll_unscopes_its_options() -> None:
         async def create_generic_poll(
             self,
             *,
-            context: ActingContext,
             question: str,
             visibility: VoteVisibility,
             duration_seconds: int,
@@ -413,8 +414,9 @@ async def test_publishing_a_network_poll_unscopes_its_options() -> None:
             scope: PollScope = PollScope.GUILD,
             now: Instant | None = None,
         ) -> int:
+            actor = self.acting_actor()
             self.created = {
-                "author_account_id": context.effective.require_account_id(),
+                "author_account_id": actor.require_account_id(),
                 "question": question,
                 "visibility": visibility,
                 "duration_seconds": duration_seconds,
@@ -434,22 +436,18 @@ async def test_publishing_a_network_poll_unscopes_its_options() -> None:
         id: int
         guild: Guild
 
-    @dataclass(frozen=True)
-    class Bot:
-        services: BotApplication
-
     class PublisherRecorder(DiscordPollPublisher):
         @override
-        async def attach(self, vote_session_id: int, channel: Any) -> PollPublication:
+        async def attach(self, application: BotApplication, vote_session_id: int, channel: Any) -> PollPublication:
             assert vote_session_id == 7
             return PollPublication(vote_session_id, cast(discord.Message, object()))
 
     votes = VoteRecorder()
     channel = Channel(id=200, guild=Guild(id=10))
-    publisher = PublisherRecorder(cast(Any, Bot(services=bot_application(votes=votes))))
+    publisher = PublisherRecorder(FakeClient.serving(bot_application(votes=votes)))
 
     await publisher.create_and_publish(
-        context=ActingContext.direct(UserActor(account_id=1)),
+        actor=UserActor(account_id=1, guild_id=10),
         channel=cast(Any, channel),
         question="Which?",
         visibility=VoteVisibility.ANONYMOUS_LIVE,

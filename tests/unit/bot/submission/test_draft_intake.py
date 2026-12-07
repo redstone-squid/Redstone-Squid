@@ -17,7 +17,6 @@ import pytest
 import wrapture
 
 from squid.bot.submission.draft_intake import receive_attachments, receive_retained_file, register_uploaded_file
-from squid.core.actors import ActingContext, UserActor
 from squid.core.errors import ValidationError
 from squid.core.media.application.jobs import MediaProcessingJobService
 from squid.core.media.domain import MediaLimits
@@ -39,24 +38,22 @@ class Intake(SubmissionAttachmentIntake):
 
     @override
     async def reserve(
-        self, draft_id: UUID, source_id: UUID, filename: str, content_type: str | None, *, context: ActingContext
+        self, draft_id: UUID, source_id: UUID, filename: str, content_type: str | None
     ) -> SuppliedAttachment:
         self.files[source_id] = SuppliedAttachment(source_id, filename, "image", IntakeStatus.PENDING)
         return self.files[source_id]
 
     @override
-    async def list(self, draft_id: UUID, *, context: ActingContext) -> tuple[SuppliedAttachment, ...]:
+    async def list(self, draft_id: UUID) -> tuple[SuppliedAttachment, ...]:
         return tuple(self.files.values())
 
     @override
-    async def register_file(
-        self, draft_id: UUID, source_id: UUID, path: Path, content_type: str | None, *, context: ActingContext
-    ) -> None:
+    async def register_file(self, draft_id: UUID, source_id: UUID, path: Path, content_type: str | None) -> None:
         self.registered.append(path.read_bytes())
         self.files[source_id] = replace(self.files[source_id], status=IntakeStatus.READY)
 
     @override
-    async def fail(self, draft_id: UUID, source_id: UUID, *, context: ActingContext) -> None:
+    async def fail(self, draft_id: UUID, source_id: UUID) -> None:
         self.files[source_id] = replace(self.files[source_id], status=IntakeStatus.FAILED)
 
 
@@ -86,9 +83,7 @@ async def test_reserves_all_files_before_download_and_retains_partial_failure() 
         Attachment(1, intake, fails=True, expected_reservations=2),
         Attachment(2, intake, expected_reservations=2),
     ]
-    await receive_attachments(
-        application, uuid4(), UserActor(account_id=7), cast(list[discord.Attachment], attachments)
-    )
+    await receive_attachments(application, uuid4(), cast(list[discord.Attachment], attachments))
     assert [item.status for item in intake.files.values()] == [IntakeStatus.FAILED, IntakeStatus.READY]
     assert intake.registered == [b"file"]
 
@@ -100,7 +95,6 @@ async def test_oversized_source_is_retained_without_downloading(size: int) -> No
     await receive_attachments(
         application,
         uuid4(),
-        UserActor(account_id=7),
         cast(list[discord.Attachment], [Attachment(1, intake, size=size)]),
     )
     assert [item.status for item in intake.files.values()] == [IntakeStatus.FAILED]
@@ -117,7 +111,6 @@ async def test_download_uses_limit_for_file_type(filename: str) -> None:
     await receive_attachments(
         bot_application(submission_intake=intake),
         uuid4(),
-        UserActor(account_id=7),
         [cast(discord.Attachment, attachment)],
     )
     expected = IntakeStatus.FAILED if filename.endswith(".schem") else IntakeStatus.READY
@@ -156,9 +149,7 @@ async def test_retained_download_enforces_configured_limit(declared_size: int) -
     get = wrapture.binding(aiohttp.ClientSession, "get").on_call.returns(cdn_response(b"1234", b"56789"))
     with wrapture.timeline(get):
         with pytest.raises(ValidationError, match="limit"):
-            await receive_retained_file(
-                bot_application(submission_intake=intake), uuid4(), UserActor(account_id=7), source.id
-            )
+            await receive_retained_file(bot_application(submission_intake=intake), uuid4(), source.id)
         get.events.assert_times(int(declared_size <= 8))
 
     assert intake.files[source.id].status is IntakeStatus.FAILED
@@ -172,9 +163,7 @@ async def test_retained_video_larger_than_schematic_limit_is_registered() -> Non
     intake.files[source.id] = SuppliedAttachment(source.id, source.filename, "video", IntakeStatus.PENDING, source)
     get = wrapture.binding(aiohttp.ClientSession, "get").on_call.returns(cdn_response(data))
     with wrapture.timeline(get):
-        await receive_retained_file(
-            bot_application(submission_intake=intake), uuid4(), UserActor(account_id=7), source.id
-        )
+        await receive_retained_file(bot_application(submission_intake=intake), uuid4(), source.id)
         get.events.with_args(url=source.url, allow_redirects=False).assert_once()
 
     assert intake.files[source.id].status is IntakeStatus.READY
@@ -190,10 +179,6 @@ async def test_uploaded_video_larger_than_schematic_limit_is_registered() -> Non
         return data
 
     source = UploadedFile("clip.mp4", "video/mp4", len(data), "", read)
-    await intake.reserve(
-        draft_id, source_id, source.name, source.media_type, context=ActingContext.for_actor(UserActor(account_id=7))
-    )
-    await register_uploaded_file(
-        bot_application(submission_intake=intake), draft_id, UserActor(account_id=7), source_id, source
-    )
+    await intake.reserve(draft_id, source_id, source.name, source.media_type)
+    await register_uploaded_file(bot_application(submission_intake=intake), draft_id, source_id, source)
     assert intake.registered == [data]

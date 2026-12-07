@@ -7,7 +7,7 @@ from whenever import Instant
 
 from squid.core.accounts.domain import IdentityProvider
 from squid.core.accounts.models import Account
-from squid.core.actors import ActingContext, Actor, UserActor, application_operation
+from squid.core.actors import Actor, UserActor
 from squid.core.auth.application.ports import ImpersonationUnitOfWork
 from squid.core.auth.models.sessions import ImpersonationSession
 from squid.core.errors import AuthorizationError, NotFoundError, ValidationError
@@ -24,7 +24,11 @@ class AuthorizedImpersonation:
 
 
 class ImpersonationService:
-    def __init__(self, factory: UnitOfWorkFactory[ImpersonationUnitOfWork], permissions: PermissionService):
+    def __init__(
+        self,
+        factory: UnitOfWorkFactory[ImpersonationUnitOfWork],
+        permissions: PermissionService,
+    ):
         self.factory = factory
         self.permissions = permissions
 
@@ -42,17 +46,16 @@ class ImpersonationService:
             uow=uow,
         )
 
-    @application_operation
     async def start(
-        self, binding: str, target_id: int, reason: str, *, context: ActingContext, target_discord_id: int | None = None
+        self, binding: str, target_id: int, reason: str, *, target_discord_id: int | None = None
     ) -> ImpersonationSession:
-        operator = context.operator
         reason = reason.strip()
         if not reason or len(reason) > 500:
             msg = "Give a debugging reason of at most 500 characters."
             raise ValidationError(msg)
         now = Instant.now()
         async with self.factory() as uow:
+            operator = uow.context.operator
             await self._authorize(operator, uow)
             account = await uow.accounts.get_by_id(target_id)
             if account is None:
@@ -76,12 +79,9 @@ class ImpersonationService:
             await uow.commit()
         return session
 
-    @application_operation
-    async def use(
-        self, binding: str, session_id: UUID, operation: str, *, context: ActingContext
-    ) -> AuthorizedImpersonation:
-        operator = context.operator
+    async def use(self, binding: str, session_id: UUID, operation: str) -> AuthorizedImpersonation:
         async with self.factory() as uow:
+            operator = uow.context.operator
             await self._authorize(operator, uow)
             session = await uow.impersonation.locked(session_id, operator.require_account_id(), binding)
             if session is None or session.revoked_at is not None or session.expires_at <= Instant.now():
@@ -98,19 +98,17 @@ class ImpersonationService:
             await uow.commit()
         return AuthorizedImpersonation(account, session.target_discord_id, use_id)
 
-    @application_operation
-    async def inspect(self, binding: str, session_id: UUID, *, context: ActingContext) -> ImpersonationSession:
-        operator = context.operator
+    async def inspect(self, binding: str, session_id: UUID) -> ImpersonationSession:
         async with self.factory() as uow:
+            operator = uow.context.operator
             session = await uow.impersonation.locked(session_id, operator.require_account_id(), binding)
             if session is None:
                 raise NotFoundError
             return session
 
-    @application_operation
-    async def stop(self, binding: str, session_id: UUID, *, context: ActingContext) -> None:
-        operator = context.operator
+    async def stop(self, binding: str, session_id: UUID) -> None:
         async with self.factory() as uow:
+            operator = uow.context.operator
             session = await uow.impersonation.locked(session_id, operator.require_account_id(), binding)
             if session is not None and session.revoked_at is None:
                 session.revoked_at = Instant.now()

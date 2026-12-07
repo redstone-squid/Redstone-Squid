@@ -26,7 +26,7 @@ from squid.bot.reactions import (
 from squid.bot.ui import render_payload, text_node
 from squid.bot.voting.actors import describe_rejection, resolve_actor
 from squid.bot.voting.members import ReactingMembers, VoterMemberSync
-from squid.core.actors import ActingContext, UserActor
+from squid.core.actors import UserActor
 from squid.core.locks import KeyedLock
 from squid.core.voting.application.accounts import DiscordVoterLookup
 from squid.core.voting.application.recount import BallotRecounter
@@ -62,17 +62,24 @@ class VoteReactionHandler:
 
     def __init__(self, bot: squid.bot.app.RedstoneSquid, members: VoterMemberSync) -> None:
         self.bot = bot
-        self.vote_service = bot.services.votes
         self._members = members
-        self._voters = DiscordVoterLookup(bot.services.accounts)
-        self._recounter = BallotRecounter(
-            self.vote_service, bot.services.vote_cards(bot), self._voters, ReactingMembers(bot)
-        )
         self._background_tasks: set[JobHandle] = set()
         self._session_locks: KeyedLock[int] = KeyedLock()
         self._recounting: dict[int, int] = {}
         """How many recount calls are waiting or running, by voting session ID."""
         self._subscription: ReactionSubscription | None = None
+
+    def _voters(self) -> DiscordVoterLookup:
+        return DiscordVoterLookup(self.bot.current_application().accounts)
+
+    def _recounter(self) -> BallotRecounter:
+        application = self.bot.current_application()
+        return BallotRecounter(
+            application.votes,
+            application.vote_cards(self.bot),
+            DiscordVoterLookup(application.accounts),
+            ReactingMembers(self.bot),
+        )
 
     def start(self) -> None:
         """Subscribe to reactions after the cog has loaded."""
@@ -101,12 +108,12 @@ class VoteReactionHandler:
         The session is read again once the lock is held, since a recount or another
         reaction may have changed it while this one waited.
         """
-        found = await self.vote_service.get_session_for_message(message_id, context=ActingContext.current())
+        found = await self.bot.current_application().votes.get_session_for_message(message_id)
         if found is None or not found.is_open:
             yield None
             return
         async with self._session_locks.hold(found.id):
-            snapshot = await self.vote_service.get_session(found.id, context=ActingContext.current())
+            snapshot = await self.bot.current_application().votes.get_session(found.id)
             yield snapshot if snapshot is not None and snapshot.is_open else None
 
     @reaction_handler("add", recover=True)
@@ -133,7 +140,7 @@ class VoteReactionHandler:
         if message is None or member is None:
             return
         # Without an account the member votes under their Discord ID.
-        account_id = await self._voters.voter_account_id(member.id)
+        account_id = await self._voters().voter_account_id(member.id)
         # Build reviews are weighed from stored owner-guild roles; keep this member's current.
         await self._members.record((member,))
         actor = await resolve_actor(self.bot, member, account_id=account_id)
@@ -183,9 +190,9 @@ class VoteReactionHandler:
             if snapshot is None or snapshot.is_anonymous:
                 return
             # Removing a reaction must never create an account.
-            account_id = await self.bot.account_ids.resolve(self.bot.services.accounts, payload.user_id)
+            account_id = await self.bot.account_ids.resolve(self.bot.current_application().accounts, payload.user_id)
             if account_id is not None and snapshot.selection_for(Voter.account(account_id)) is None:
-                account_id = await self._voters.voter_account_id(payload.user_id)
+                account_id = await self._voters().voter_account_id(payload.user_id)
             member = await event.member(humans_only=True)
             if member is None:
                 return
@@ -202,7 +209,7 @@ class VoteReactionHandler:
 
     async def count_cards(self, session_id: int, revision: int) -> tuple[bool, tuple[int, ...]]:
         async with self._session_locks.hold(session_id):
-            return await self._recounter.count_cards(session_id, revision, context=ActingContext.current())
+            return await self._recounter().count_cards(session_id, revision)
 
     def is_recounting(self, vote_session_id: int) -> bool:
         """Return whether a recount of this session is waiting or running."""
@@ -221,7 +228,7 @@ class VoteReactionHandler:
         self._recounting[vote_session_id] = self._recounting.get(vote_session_id, 0) + 1
         try:
             async with self._session_locks.hold(vote_session_id):
-                changed = await self._recounter.recount(vote_session_id, context=ActingContext.current())
+                changed = await self._recounter().recount(vote_session_id)
         finally:
             self._recounting[vote_session_id] -= 1
             if not self._recounting[vote_session_id]:
@@ -247,9 +254,7 @@ class VoteReactionHandler:
         already_selected = current is not None and current.option_id == option.id
         if selected is already_selected:
             return CastVoteResult(snapshot), False
-        return await self.vote_service.cast_vote(
-            snapshot.id, option.id, emoji=emoji, context=ActingContext.for_actor(actor)
-        ), True
+        return await self.bot.application_for(actor).votes.cast_vote(snapshot.id, option.id, emoji=emoji), True
 
     async def _restore_reactions(self, message_id: int) -> None:
         """Restore baseline reactions without changing stored ballots.
@@ -257,7 +262,7 @@ class VoteReactionHandler:
         A clear removes the voting controls from Discord, not the database's
         selections. Anonymous ballots cannot be reconstructed from reaction lists.
         """
-        snapshot = await self.vote_service.get_session_for_message(message_id, context=ActingContext.current())
+        snapshot = await self.bot.current_application().votes.get_session_for_message(message_id)
         if snapshot is None or not snapshot.is_open:
             return
         location = next((item for item in snapshot.messages if item.id == message_id), None)
@@ -282,7 +287,7 @@ class VoteReactionHandler:
         """Tell a voter why their ballot was refused, in their server's language."""
         if rejection in _QUIET_REJECTIONS:
             return
-        locale = await resolve_locale(message, self.bot.services.settings)
+        locale = await resolve_locale(message, self.bot)
         with localization_scope(localization_for(locale)):
             payload = render_payload([text_node(describe_rejection(rejection))])
         with contextlib.suppress(discord.Forbidden, discord.NotFound):

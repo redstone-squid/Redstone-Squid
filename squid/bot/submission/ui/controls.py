@@ -4,7 +4,6 @@ from uuid import UUID
 
 from squid.bot.routes import AppRequest, AppRoutes, ScreenUnavailable
 from squid.bot.submission.ui import opening, recalculation
-from squid.core.actors import ActingContext
 from squid.core.i18n import tr
 
 router = AppRoutes()
@@ -30,7 +29,7 @@ async def _open_editor(
 ) -> None:
     if session is not None:
         await request.client.actors.request_actor(request, session, f"build:{build_id}")
-    build = await request.client.services.builds.get(build_id, context=ActingContext.current())
+    build = await request.client.current_application().builds.get(build_id)
     if build is None:
         raise ScreenUnavailable(tr(t"build-editor-build-deleted = That build no longer exists."))
     await opening.open_build_editor(request, build, recovered=recovered, session=session)
@@ -39,7 +38,7 @@ async def _open_editor(
 @builds.route("/revision/{proposal_id}/reopen")
 async def reopen_revision(request: AppRequest, proposal_id: UUID) -> recalculation.RecalculationProposalScreen:
     """Reopen a retained diff under the caller's current edit authority."""
-    return await recalculation.RecalculationProposalScreen.load(request.client.services, proposal_id, request)
+    return await recalculation.RecalculationProposalScreen.load(proposal_id, request)
 
 
 __all__ = [

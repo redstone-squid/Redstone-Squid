@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 from dataclasses import asdict, replace
 from typing import Protocol
 
-from squid.core.actors import ActingContext
+from squid.core.actors import Actor
 from squid.core.builds.application.queries import (
     BuildListSort,
     BuildQueryService,
@@ -64,7 +64,10 @@ class CatalogueExports:
         snapshots: ExportSnapshots[CatalogueExportUnitOfWork],
         semantic: SemanticBuildSearch,
         permissions: PermissionService,
+        *,
+        actor: Actor,
     ):
+        self._actor = actor
         self.snapshots = snapshots
         self.semantic = semantic
         self.permissions = permissions
@@ -73,7 +76,7 @@ class CatalogueExports:
     async def _readers(self) -> AsyncGenerator[tuple[BuildQueryService, PublicRecordQueryService, SearchService]]:
         async with self.snapshots() as snapshot:
             factory = snapshot.uow_factory
-            builds = BuildQueryService(self.semantic, self.permissions, uow_factory=factory)
+            builds = BuildQueryService(self.semantic, self.permissions, uow_factory=factory, actor=self._actor)
             yield (
                 builds,
                 PublicRecordQueryService(builds, uow_factory=factory),
@@ -88,7 +91,6 @@ class CatalogueExports:
         submitter_account_id: int | None,
         filters: BuildListFilters,
         sort: BuildListSort,
-        context: ActingContext,
     ) -> Download:
         async with self._readers() as (builds, _, _search):
 
@@ -100,7 +102,6 @@ class CatalogueExports:
                         submitter_account_id=submitter_account_id,
                         filters=filters,
                         sort=sort,
-                        context=context,
                         selector=selector,
                         page_size=100,
                     )
@@ -112,17 +113,13 @@ class CatalogueExports:
 
             return await encode_export([ExportTable("builds", BUILD_COLUMNS, rows())], file_format)
 
-    async def records(
-        self, file_format: ExportFormat, *, filters: RecordListFilters, sort: RecordListSort, context: ActingContext
-    ) -> Download:
+    async def records(self, file_format: ExportFormat, *, filters: RecordListFilters, sort: RecordListSort) -> Download:
         async with self._readers() as (_, records, _search):
 
             async def rows() -> AsyncIterator[dict[str, object]]:
                 selector = FIRST_PAGE
                 while True:
-                    page = await records.list_page(
-                        filters=filters, sort=sort, context=context, selector=selector, page_size=100
-                    )
+                    page = await records.list_page(filters=filters, sort=sort, selector=selector, page_size=100)
                     for record in page.items:
                         yield {
                             "id": str(record.record_id),
@@ -153,20 +150,16 @@ class CatalogueExports:
             }
             return await encode_export([ExportTable("records", columns, rows())], file_format)
 
-    async def search(self, file_format: ExportFormat, request: SearchRequest, *, context: ActingContext) -> Download:
+    async def search(self, file_format: ExportFormat, request: SearchRequest) -> Download:
         build_only = request.scope == SearchScope.BUILDS and not request.group_by_build
         async with self._readers() as (builds, _records, search):
 
             async def rows() -> AsyncIterator[dict[str, object]]:
                 offset = 0
                 while True:
-                    page = await search.search(replace(request, offset=offset, page_size=50), context=context)
+                    page = await search.search(replace(request, offset=offset, page_size=50))
                     ids = [int(hit.source_id) for hit in page.hits if hit.resource_kind == "build"]
-                    summaries = (
-                        {build.id: build for build in await builds.get_public_summaries(ids, context=context)}
-                        if ids
-                        else {}
-                    )
+                    summaries = {build.id: build for build in await builds.get_public_summaries(ids)} if ids else {}
                     for hit in page.hits:
                         details: dict[str, object]
                         if hit.resource_kind == "build":

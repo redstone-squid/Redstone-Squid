@@ -14,7 +14,6 @@ from squid.bot.submission.build_card import render_build_card
 from squid.bot.voting.rendering import render_build_review, render_delete_log, render_generic_poll
 from squid.bot.voting.sessions import configured_vote_channels
 from squid.core.accounts.domain import IdentityProvider
-from squid.core.actors import ActingContext
 from squid.core.concurrency import DISCORD_FANOUT_LIMIT, TaskFailure, settle_all
 from squid.core.i18n import tr
 from squid.core.posts.domain import ResourceKind
@@ -53,7 +52,7 @@ class VoteSessionRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
 
     @override
     async def desired(self, resource_key: str) -> Sequence[DesiredPost] | None:
-        snapshot = await self.bot.services.votes.get_session(int(resource_key), context=ActingContext.current())
+        snapshot = await self.bot.current_application().votes.get_session(int(resource_key))
         if snapshot is None:
             return None
         if snapshot.kind in {"build", "build_edit"}:
@@ -65,7 +64,7 @@ class VoteSessionRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
     @override
     async def after_send(self, resource_key: str, message: discord.Message) -> None:
         """Seed the reactions the session is voted on with."""
-        snapshot = await self.bot.services.votes.get_session(int(resource_key), context=ActingContext.current())
+        snapshot = await self.bot.current_application().votes.get_session(int(resource_key))
         if snapshot is None or not snapshot.is_open:
             return
         guild_id = message.guild.id if message.guild is not None else 0
@@ -90,7 +89,8 @@ class VoteSessionRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
         if not isinstance(target, BuildVoteTarget | BuildEditVoteTarget):
             logger.warning("A build review session has no build", extra={"squid.vote_session.id": snapshot.id})
             return ()
-        build = await self.bot.services.build_queries.get(target.build_id, context=ActingContext.current())
+        application = self.bot.current_application()
+        build = await application.build_queries.get(target.build_id)
         if build is None:
             return ()
 
@@ -127,8 +127,8 @@ class VoteSessionRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
             card = await render_build_card(
                 build,
                 self.bot.media_previews,
-                schematic_summaries=self.bot.services.schematic_summaries,
-                published_media=self.bot.services.published_build_media,
+                schematic_summaries=application.schematic_summaries,
+                published_media=application.published_build_media,
             )
         posts: list[DesiredPost] = []
         for channel_id, guild_id in channels.items():
@@ -159,7 +159,7 @@ class VoteSessionRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
                 content = message.content
             else:
                 # Deleted or unreadable: show what was stored, so voters still see what they judge.
-                stored = await self.bot.services.messages.get(target.message_id, context=ActingContext.current())
+                stored = await self.bot.current_application().messages.get(target.message_id)
                 content = (stored.content if stored is not None else None) or ""
         layout = render_delete_log(snapshot, content)
         return [
@@ -192,7 +192,9 @@ class VoteSessionRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
             if selection.voter.discord_user_id is not None
         }
         account_ids = [selection.voter.account_id for selection in snapshot.selections]
-        accounts = await self.bot.services.accounts.get_accounts([item for item in account_ids if item is not None])
+        accounts = await self.bot.current_application().accounts.get_accounts(
+            [item for item in account_ids if item is not None]
+        )
         for account_id, account in accounts.items():
             identity = account.most_recent_identity_for(IdentityProvider.DISCORD)
             if identity is not None and identity.discord_id is not None:
@@ -201,9 +203,7 @@ class VoteSessionRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
 
     async def _published_channels(self, snapshot: VoteSessionSnapshot) -> dict[int, int]:
         """Channels this session already has live posts in, mapped to their guild."""
-        posts = await self.bot.services.posts.list_for_resource(
-            "vote_session", str(snapshot.id), context=ActingContext.current()
-        )
+        posts = await self.bot.current_application().posts.list_for_resource("vote_session", str(snapshot.id))
         live = {post.channel_id for post in posts if post.is_live}
         return {message.channel_id: message.guild_id for message in snapshot.messages if message.channel_id in live}
 

@@ -12,6 +12,7 @@ from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.domain import IdentityProvider
 from squid.core.persistence.base import Base
 from squid.core.unit_of_work import UnitOfWorkFactory
+from tests.support.database import TEST_WORKER
 from tests.support.unit_of_work import transact
 
 _TABLES = [Base.metadata.tables["verification_attempts"]]
@@ -29,7 +30,7 @@ async def repository(
     async with async_engine.begin() as connection:
         await connection.run_sync(Base.metadata.create_all, tables=_TABLES)
     try:
-        yield partial(SqlAlchemyUnitOfWork, async_session_factory, verification_code_pepper="pepper")
+        yield partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER, verification_code_pepper="pepper")
     finally:
         async with async_engine.begin() as connection:
             await connection.run_sync(Base.metadata.drop_all, tables=list(reversed(_TABLES)))

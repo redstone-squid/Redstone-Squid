@@ -17,8 +17,6 @@ from squid.bot.catalogue.search.clauses import CatalogueQuery
 from squid.bot.catalogue.search.labels import filter_label
 from squid.bot.lookup import RequestAuthorizer, SuggestionSource
 from squid.bot.ui import tr
-from squid.core.actors import ActingContext
-from squid.core.search.application import SearchService
 from squid.core.search.application.fields import FieldRegistry
 from squid.core.search.application.parser import SearchQueryParser
 from squid.core.search.domain.fields import FieldDefinition, FieldType
@@ -85,7 +83,7 @@ class GuidedSearch(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
 
     def __init__(
         self,
-        service: SearchService,
+        client: RedstoneSquid,
         *,
         scope: SearchScope,
         query: CatalogueQuery,
@@ -94,7 +92,7 @@ class GuidedSearch(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
         actions: Callable[[], tuple[sl.semantic.Action[sd.Request[Any, RedstoneSquid]], ...]] | None = None,
         creators: Mapping[str, str] | None = None,
     ) -> None:
-        self.service = service
+        self._client = client
         self.creators = creators
         self.scope = scope
         self.query = query
@@ -105,7 +103,7 @@ class GuidedSearch(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
 
     @override
     async def on_load(self) -> None:
-        self.parser = SearchQueryParser(await self.service.fields(context=ActingContext.current()), scope=self.scope)
+        self.parser = SearchQueryParser(await self._client.current_application().search.fields(), scope=self.scope)
 
     @property
     def clauses(self) -> tuple[QueryExpression, ...]:
@@ -469,7 +467,7 @@ class GuidedSearch(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
             suggestion = SuggestionRequest(
                 source, query=query, context=source_context, viewer=viewer, locale=str(event.locale)
             )
-            return SuggestionSource(request.client.services.suggestions, suggestion, RequestAuthorizer(request))
+            return SuggestionSource(request.client, suggestion, RequestAuthorizer(request))
 
         initial_source = search("")
         picker = sp.SearchPicker(

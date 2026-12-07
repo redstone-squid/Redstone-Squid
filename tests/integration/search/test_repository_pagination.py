@@ -29,6 +29,7 @@ from squid.core.search.domain import (
 from squid.core.search.infrastructure.documents import SearchProjection
 from squid.core.search.infrastructure.projection import SearchProjectionRepository
 from squid.core.unit_of_work import UnitOfWorkFactory
+from tests.support.database import TEST_WORKER
 from tests.support.unit_of_work import transact
 
 pytestmark = pytest.mark.asyncio
@@ -143,7 +144,7 @@ async def test_grouping_precedes_pagination_and_keeps_all_visible_holders(
     expected: int,
 ) -> None:
     await seed_grouped_records(async_session_factory)
-    backend = partial(SqlAlchemyUnitOfWork, async_session_factory)
+    backend = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
     hits = []
     for offset in range(expected + 1):
         page = await search(backend, SearchRequest(query, scope=scope, group_by_build=True, page_size=1, offset=offset))
@@ -176,7 +177,7 @@ async def test_grouped_sort_aggregates_record_values_before_paging(
     first: str,
 ) -> None:
     await seed_grouped_records(async_session_factory)
-    backend = partial(SqlAlchemyUnitOfWork, async_session_factory)
+    backend = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
     page = await search(
         backend,
         SearchRequest(
@@ -198,7 +199,7 @@ async def test_record_scope_includes_only_matching_records(
     async_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     await seed_grouped_records(async_session_factory)
-    backend = partial(SqlAlchemyUnitOfWork, async_session_factory)
+    backend = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
     page = await search(backend, SearchRequest("criterion:smallest", group_by_build=True))
     assert page.total == 2
     for hit in page.hits:
@@ -224,7 +225,7 @@ async def test_sorted_grouped_search_locates_the_anchor_in_visible_results(
 ) -> None:
     await seed_grouped_records(async_session_factory)
     page = await search(
-        partial(SqlAlchemyUnitOfWork, async_session_factory),
+        partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER),
         SearchRequest("", page_size=1, sort=SearchSort("width"), group_by_build=True, anchor=anchor),
     )
 
@@ -239,7 +240,7 @@ async def test_grouped_rank_limit_does_not_truncate_record_details(
 ) -> None:
     await seed_grouped_records(async_session_factory)
     monkeypatch.setattr(search_repository, "_CANDIDATE_LIMIT", 1)
-    backend = partial(SqlAlchemyUnitOfWork, async_session_factory)
+    backend = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
     page = await search(backend, SearchRequest("door", scope=SearchScope.ALL, group_by_build=True))
     assert page.total_is_bounded
     assert page.total == 1
@@ -259,7 +260,7 @@ async def test_grouped_visibility_applies_to_each_holder_and_supports_an_empty_s
     async_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     await seed_grouped_records(async_session_factory)
-    backend = partial(SqlAlchemyUnitOfWork, async_session_factory)
+    backend = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
     page = await search(backend, SearchRequest("", group_by_build=True, visible_statuses=frozenset({"pending"})))
     assert page.total == 1
     hit = page.hits[0]
@@ -302,7 +303,7 @@ async def test_filter_only_offsets_partition_the_matches_without_overlap(
     async_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     await seed_builds(async_session_factory, ["Alpha door", "Bravo door", "Charlie door", "Delta door"])
-    backend = partial(SqlAlchemyUnitOfWork, async_session_factory)
+    backend = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
 
     first = await search(backend, request("status:approved"))
     second = await search(backend, request("status:approved", offset=2))
@@ -330,7 +331,7 @@ async def test_a_document_with_several_sort_values_is_paged_once(
         ["Alpha door", "Bravo door", "Charlie door"],
         widths={"Alpha door": [2, 9], "Bravo door": [4], "Charlie door": [6]},
     )
-    backend = partial(SqlAlchemyUnitOfWork, async_session_factory)
+    backend = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
     sort = SearchSort("width", SortDirection.ASCENDING)
 
     first = await search(backend, request("status:approved", sort=sort))
@@ -356,7 +357,7 @@ async def test_sort_direction_picks_the_extreme_value_it_orders_by(
         ["Alpha door", "Bravo door"],
         widths={"Alpha door": [1, 9], "Bravo door": [5]},
     )
-    backend = partial(SqlAlchemyUnitOfWork, async_session_factory)
+    backend = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
 
     ascending = await search(backend, request("status:approved", sort=SearchSort("width", SortDirection.ASCENDING)))
     descending = await search(backend, request("status:approved", sort=SearchSort("width", SortDirection.DESCENDING)))
@@ -378,7 +379,7 @@ async def test_documents_without_the_sort_field_come_last(
         ["Alpha door", "Bravo door", "Charlie door"],
         widths={"Bravo door": [4], "Charlie door": [2]},
     )
-    backend = partial(SqlAlchemyUnitOfWork, async_session_factory)
+    backend = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
     sort = SearchSort("width", SortDirection.ASCENDING)
 
     page = await search(backend, request("status:approved", page_size=3, sort=sort))
@@ -396,7 +397,7 @@ async def test_ranked_offsets_are_stable_across_requests(
     async_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     await seed_builds(async_session_factory, ["Piston door", "Piston trapdoor", "Piston hipster door"])
-    backend = partial(SqlAlchemyUnitOfWork, async_session_factory)
+    backend = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
 
     whole = await search(backend, request("piston", page_size=3))
     first = await search(backend, request("piston"))
@@ -425,7 +426,7 @@ async def test_public_title_suggestions_share_search_visibility(
     async with async_session_factory.begin() as session:
         for index, (kind, status, title) in enumerate(documents):
             await _index(session, kind, str(index), title, status=status)
-    backend = partial(SqlAlchemyUnitOfWork, async_session_factory)
+    backend = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
     query = SearchQueryParser().parse("piston")
     public_titles = {"Piston approved", "Piston uppercase", "Piston record", "Piston metadata"}
 
@@ -454,7 +455,7 @@ async def test_count_includes_every_visible_match_in_the_scope(
     expected: int,
 ) -> None:
     await seed_grouped_records(async_session_factory)
-    backend = partial(SqlAlchemyUnitOfWork, async_session_factory)
+    backend = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
     request = SearchRequest("door", scope=scope)
 
     count = await transact(
@@ -471,7 +472,7 @@ async def test_width_histogram_counts_each_matching_document_once_per_bin(
     await seed_builds(async_session_factory, ["A", "B", "C", "Unknown"], widths={"A": [1, 2], "B": [1], "C": [40]})
     request = SearchRequest("", scope=SearchScope.BUILDS, page_size=1)
     query = SearchQueryParser(DEFAULT_FIELD_REGISTRY, scope=request.scope).parse(request.query)
-    async with SqlAlchemyUnitOfWork(async_session_factory) as uow:
+    async with SqlAlchemyUnitOfWork(async_session_factory, TEST_WORKER) as uow:
         assert await uow.search.histogram(request, query, "width") == [(1, 3, 2), (39, 41, 1)]
 
 
@@ -496,7 +497,7 @@ async def test_width_and_tag_selection(
                     *(FieldValue("tag", tag) for tag in tags),
                 ),
             )
-    backend = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    backend = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     for query, expected in [
         ("width<=5 tag:any(slim,seamless)", {"1", "2", "3"}),
         ("width<=5 AND (tag:slim OR tag:seamless)", {"1", "2", "3"}),

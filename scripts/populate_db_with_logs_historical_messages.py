@@ -12,7 +12,7 @@ import logging
 import math
 import sys
 from collections import deque
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import AsyncIterator, Callable, Sequence
 from dataclasses import dataclass, fields, replace
 from datetime import datetime
 from pathlib import Path
@@ -30,6 +30,8 @@ from squid.config import load_bot_process_config
 from squid.core.accounts.domain import IdentityProvider
 from squid.core.actors import ActingContext, UserActor
 from squid.runtime import BotApplication
+
+type ApplicationOpener = Callable[[ActingContext], BotApplication]
 
 logger = logging.getLogger(__name__)
 
@@ -124,77 +126,75 @@ async def iter_bundles(channel: discord.TextChannel, options: ImportOptions) -> 
         yield MessageBundle(tuple(primary), preceding)
 
 
-async def process_group(bundle: MessageBundle, application: BotApplication, options: ImportOptions) -> ImportSummary:
+async def process_group(
+    bundle: MessageBundle, open_application: ApplicationOpener, options: ImportOptions
+) -> ImportSummary:
     """Check indexing preferences and existing builds before inference; isolate failures per bundle."""
     primary = bundle.primary
     author = UserActor(discord_user_id=primary[0].author.id)
     worker = ActingContext.worker("historical-import")
     context = ActingContext(operator=worker.operator, effective=author, invocation_id=worker.invocation_id)
-    with context.scope():
-        try:
-            account = await application.accounts.get_account_by_identity(
-                IdentityProvider.DISCORD, str(primary[0].author.id)
-            )
-            if (
-                account is None
-                or account.id is None  # pyright: ignore[reportUnnecessaryComparison]  # Unflushed identity.
-                or not account.discord_build_indexing_enabled
-            ):
-                return ImportSummary(groups=1, skipped_indexing_disabled=1)
-            retained = await application.submission_inference.public_status(
-                message_bundle_run_id(primary), context=context
-            )
-            # A saved build may be only one candidate of a retained run. Resume its other
-            # candidates before consulting the legacy source-message duplicate guard.
-            if retained is None:
-                existing = [
-                    bool(await application.builds.list_ids_for_source_message(message.id, context=worker))
-                    for message in primary
-                ]
-                if all(existing):
-                    return ImportSummary(groups=1, skipped_existing=1)
-                if any(existing):
-                    logger.error(
-                        "Partially imported bundle %s; rerun with narrower bounds", [message.id for message in primary]
-                    )
-                    return ImportSummary(groups=1, failed=1)
-            if options.dry_run:
-                inputs = await assemble_bundle(
-                    primary, preceding=bundle.preceding, include_images=options.include_images
+    application = open_application(context)
+    try:
+        account = await application.accounts.get_account_by_identity(
+            IdentityProvider.DISCORD, str(primary[0].author.id)
+        )
+        if (
+            account is None
+            or account.id is None  # pyright: ignore[reportUnnecessaryComparison]  # Unflushed identity.
+            or not account.discord_build_indexing_enabled
+        ):
+            return ImportSummary(groups=1, skipped_indexing_disabled=1)
+        retained = await application.submission_inference.public_status(message_bundle_run_id(primary))
+        # A saved build may be only one candidate of a retained run. Resume its other
+        # candidates before consulting the legacy source-message duplicate guard.
+        if retained is None:
+            existing = [
+                bool(await open_application(worker).builds.list_ids_for_source_message(message.id))
+                for message in primary
+            ]
+            if all(existing):
+                return ImportSummary(groups=1, skipped_existing=1)
+            if any(existing):
+                logger.error(
+                    "Partially imported bundle %s; rerun with narrower bounds", [message.id for message in primary]
                 )
-                candidates = await application.build_inference.infer(
-                    inputs, model=options.model, reasoning_effort=options.reasoning_effort, context=context
-                )
-                logger.info("Dry run group %s: %r", [message.id for message in primary], candidates)
-                return ImportSummary(groups=1, processed=1, inferred_candidates=len(candidates))
-            run_id = await ingest_message_bundle(
-                primary,
-                bundle.preceding,
-                application,
-                model=options.model,
-                reasoning_effort=options.reasoning_effort,
-                include_images=options.include_images,
-                retry_failed=options.retry_failed,
-            )
-            status = await application.submission_inference.public_status(run_id, context=context)
-            if status is None:
-                logger.error("The imported inference run %s has no retained status", run_id)
                 return ImportSummary(groups=1, failed=1)
-            count = len(status.candidates)
-            logger.info(
-                "Retained group %s as inference run %s: %s candidates",
-                [message.id for message in primary],
-                run_id,
-                count,
+        if options.dry_run:
+            inputs = await assemble_bundle(primary, preceding=bundle.preceding, include_images=options.include_images)
+            candidates = await application.build_inference.infer(
+                inputs, model=options.model, reasoning_effort=options.reasoning_effort
             )
-            return ImportSummary(groups=1, processed=1, inferred_candidates=count)
-        except Exception:
-            logger.exception("Failed to import message group beginning at %s", primary[0].id)
+            logger.info("Dry run group %s: %r", [message.id for message in primary], candidates)
+            return ImportSummary(groups=1, processed=1, inferred_candidates=len(candidates))
+        run_id = await ingest_message_bundle(
+            primary,
+            bundle.preceding,
+            lambda actor: open_application(context.with_actor(actor)),
+            model=options.model,
+            reasoning_effort=options.reasoning_effort,
+            include_images=options.include_images,
+            retry_failed=options.retry_failed,
+        )
+        status = await application.submission_inference.public_status(run_id)
+        if status is None:
+            logger.error("The imported inference run %s has no retained status", run_id)
             return ImportSummary(groups=1, failed=1)
+        count = len(status.candidates)
+        logger.info(
+            "Retained group %s as inference run %s: %s candidates",
+            [message.id for message in primary],
+            run_id,
+            count,
+        )
+        return ImportSummary(groups=1, processed=1, inferred_candidates=count)
+    except Exception:
+        logger.exception("Failed to import message group beginning at %s", primary[0].id)
+        return ImportSummary(groups=1, failed=1)
 
 
 async def process_channel(
-    channel: discord.TextChannel, application: BotApplication, options: ImportOptions
+    channel: discord.TextChannel, open_application: ApplicationOpener, options: ImportOptions
 ) -> ImportSummary:
     """Stop scheduling on failure, drain in-flight groups, and report a safe retry boundary."""
     summary = ImportSummary()
@@ -211,7 +211,7 @@ async def process_channel(
             async for bundle in queue:
                 if stopped.is_set():
                     continue
-                result = await process_group(bundle, application, options)
+                result = await process_group(bundle, open_application, options)
                 summary += result
                 if result.failed:
                     message_id = bundle.primary[0].id
@@ -250,7 +250,7 @@ async def process_channel(
 
 
 async def run_import(
-    client: discord.Client, application: BotApplication, channel_ids: Sequence[int], options: ImportOptions
+    client: discord.Client, open_application: ApplicationOpener, channel_ids: Sequence[int], options: ImportOptions
 ) -> ImportSummary:
     """Import channels sequentially, starting at the requested resume channel when supplied."""
     summary = ImportSummary()
@@ -266,7 +266,7 @@ async def run_import(
             msg = f"Discord channel {channel_id} is not a text channel."
             raise TypeError(msg)
         try:
-            summary += await process_channel(channel, application, options)
+            summary += await process_channel(channel, open_application, options)
         except ImportStopped as exc:
             exc.summary = summary + exc.summary
             raise
@@ -359,7 +359,7 @@ async def main(arguments: argparse.Namespace) -> int:
         channel_ids = arguments.channel_ids
         if not channel_ids:
             channel_ids = (
-                await runtime.services.settings.get_runtime(context=ActingContext.worker("historical-import"))
+                await runtime.open(ActingContext.worker("historical-import")).settings.get_runtime()
             ).build_log_channel_ids
         if not channel_ids:
             logger.error("No build-log channels configured; provide --channel-id")
@@ -374,7 +374,7 @@ async def main(arguments: argparse.Namespace) -> int:
         boundary = before.id if isinstance(before, discord.Object) else before.isoformat()
         logger.info("History upper boundary: --before %s", boundary)
         try:
-            summary = await run_import(client, runtime.services, channel_ids, options)
+            summary = await run_import(client, runtime.open, channel_ids, options)
         except ImportStopped as exc:
             exc.log_resume(boundary)
             return 1

@@ -3,7 +3,7 @@
 from collections.abc import Awaitable, Callable, Sequence
 from functools import partial
 from itertools import batched
-from typing import Any, override
+from typing import TYPE_CHECKING, Any, override
 from uuid import UUID
 
 import squid_ui as sl
@@ -12,14 +12,16 @@ from squid.bot.accounts.identity import with_account
 from squid.bot.accounts.profile_render import present_claimant
 from squid.bot.ui import tr
 from squid.bot.utils.permissions import Grants
-from squid.core.accounts.application import AccountService
 from squid.core.accounts.errors import AliasAlreadyClaimedError
 from squid.core.accounts.models import AliasClaim
-from squid.core.actors import ActingContext, Actor
+from squid.core.actors import Actor
 from squid.core.errors import AuthorizationError
 from squid.core.permissions.domain.catalogue import ACCOUNT_CLAIM_APPROVE, ACCOUNT_CLAIM_REJECT
 from squid_i18n import md_tr
 from squid_ui.ext.discord.target_types import ComponentsV2Target
+
+if TYPE_CHECKING:
+    from squid.bot.app import RedstoneSquid
 
 REVIEW_SECONDS = 300
 CLAIMS_PER_PAGE = 5
@@ -41,7 +43,7 @@ class ClaimReviewComponent(sl.Component[ComponentsV2Target, sd.Request]):
 
     def __init__(
         self,
-        accounts: AccountService,
+        client: RedstoneSquid,
         claims: Sequence[AliasClaim],
         *,
         actor: Callable[[], Awaitable[Actor]],
@@ -49,7 +51,7 @@ class ClaimReviewComponent(sl.Component[ComponentsV2Target, sd.Request]):
         grants: Grants,
         timeout: float = REVIEW_SECONDS,
     ) -> None:
-        self._accounts = accounts
+        self._client = client
         self._actor = actor
         self._claims = tuple(claims)
         self._author_id = author_id
@@ -177,7 +179,7 @@ class ClaimReviewComponent(sl.Component[ComponentsV2Target, sd.Request]):
         async def resolve(live: sd.ActionEvent, staff_account_id: int) -> None:
             await self._resolve(live, claim, staff_account_id, approve=approve)
 
-        await with_account(event, self._accounts, resolve)
+        await with_account(event, resolve)
 
     async def _resolve(
         self,
@@ -188,19 +190,19 @@ class ClaimReviewComponent(sl.Component[ComponentsV2Target, sd.Request]):
         approve: bool,
     ) -> None:
         """Resolve the selected claim or arm explicit reassignment after an ownership conflict."""
-        context = ActingContext.for_actor(await self._actor())
-        if context.effective.require_account_id() != staff_account_id:
+        actor = await self._actor()
+        if actor.require_account_id() != staff_account_id:
             raise AuthorizationError
+        accounts = self._client.application_for(actor).accounts
         try:
             if approve:
-                resolved = await self._accounts.approve_alias_claim(
+                resolved = await accounts.approve_alias_claim(
                     claim.id,
                     reassign=self.reassign_armed == claim.id,
-                    context=context,
                     credit_ids=[UUID(key) for key in self.included] if self.included is not None else None,
                 )
             else:
-                resolved = await self._accounts.reject_alias_claim(claim.id, context=context)
+                resolved = await accounts.reject_alias_claim(claim.id)
         except AliasAlreadyClaimedError as conflict:
             self.reassign_armed = claim.id
             await event.notice(_conflict_text(conflict), visibility=sl.interactions.Visibility.PUBLIC)
@@ -219,9 +221,7 @@ class ClaimReviewComponent(sl.Component[ComponentsV2Target, sd.Request]):
 
     async def _reload(self) -> None:
         self._claims = tuple(
-            await self._accounts.pending_alias_claims(
-                with_claimants=True, context=ActingContext.for_actor(await self._actor())
-            )
+            await self._client.application_for(await self._actor()).accounts.pending_alias_claims(with_claimants=True)
         )
         self.included = None
         self.selected_id = None

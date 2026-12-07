@@ -5,6 +5,7 @@ from collections.abc import Iterable
 from squid.core.suggestions.application import SuggestionRegistry, SuggestionSource
 from squid.core.suggestions.application.ports import SearchFields
 from squid.core.suggestions.application.queries import SuggestionRepository
+from squid.core.suggestions.infrastructure.cache import SuggestionCache
 from squid.core.suggestions.infrastructure.providers.documents import document_sources
 from squid.core.suggestions.infrastructure.providers.guilds import GuildStarboards, PermissionRoles, guild_sources
 from squid.core.suggestions.infrastructure.providers.notifications import AccountSubscriptions, notification_sources
@@ -19,6 +20,7 @@ from squid.core.suggestions.infrastructure.providers.versions import CanonicalMi
 def build_registry(
     *,
     repository: SuggestionRepository,
+    cache: SuggestionCache,
     search: SearchFields,
     versions: CanonicalMinecraftVersions,
     tags: PendingTagDefinitions,
@@ -32,19 +34,20 @@ def build_registry(
 
     Optional services add guild starboards, permission roles, subscriptions,
     and pending claims. Their sources are absent when the service is not supplied.
-    All providers use the supplied repository or services for their reads.
+    All providers use the supplied repository or services for their reads, and keep
+    their candidate lists in the process-wide `cache`.
     """
     return SuggestionRegistry.of(
         (
-            *tag_sources(repository, tags),
-            *search_sources(search, repository),
+            *tag_sources(repository, tags, cache),
+            *search_sources(search, repository, cache),
             *document_sources(repository),
             *static_sources(),
             *permission_sources(),
             *guild_sources(starboards, permission_roles),
             *notification_sources(notifications),
             *record_sources(repository, accounts),
-            *version_sources(versions, repository),
+            *version_sources(versions, repository, cache),
             *extra_sources,
         )
     )

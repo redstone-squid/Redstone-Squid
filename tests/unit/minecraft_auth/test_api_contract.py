@@ -14,7 +14,7 @@ from whenever import Instant
 from squid.api.app import create_api_app
 from squid.api.dependencies import get_minecraft_installations, get_minecraft_player_authorization
 from squid.api.openapi import openapi_document
-from squid.api.security import ANONYMOUS, Caller, current_browser_account_id, current_caller
+from squid.api.security import ANONYMOUS, Caller, current_browser_account_id
 from squid.api.v1.minecraft_auth import router
 from squid.api.v1.schemas.minecraft_auth import (
     ChallengeApprovalRequest,
@@ -22,7 +22,6 @@ from squid.api.v1.schemas.minecraft_auth import (
     InstallationCreateRequest,
     PaperChallengeCreateRequest,
 )
-from squid.core.actors import ActingContext
 from squid.core.errors import AuthenticationError
 from squid.core.idempotency import IdempotencyService, PendingRequest
 from squid.core.minecraft_auth.application import InstallationCredentialService, PlayerAuthorizationService
@@ -38,7 +37,9 @@ from squid.core.minecraft_auth.domain import (
 )
 from squid.core.minecraft_auth.errors import AuthorizationPendingError, InvalidInstallationCredentialError
 from squid.core.minecraft_auth.models import PaperInstallation, PlayerAuthorizationChallenge, PlayerGrant
+from tests.support.acting import ActorBound
 from tests.support.litestar import DependencyOverrides, asgi_transport, route_app
+from tests.support.runtime import ServingRuntime
 from tests.unit.api.fakes import TEST_CONFIG
 
 pytestmark = pytest.mark.asyncio
@@ -96,7 +97,7 @@ def grant(*, origin: MinecraftClientOrigin, installation_id: UUID | None = None)
     return IssuedPlayerGrant(grant=stored, token=f"sqpt_{GRANT_ID.hex}_{'p' * 43}")
 
 
-class FakeInstallations(InstallationCredentialService):
+class FakeInstallations(ActorBound, InstallationCredentialService):
     """Record owner IDs and update one fixture installation without checking ownership.
 
     Header authentication accepts the original fixture secret even after rotation; these
@@ -109,10 +110,9 @@ class FakeInstallations(InstallationCredentialService):
         self.owner_ids: list[int] = []
 
     @override
-    async def register(
-        self, *, context: ActingContext, label: str, profile: PublicServerProfile | None = None
-    ) -> IssuedInstallationCredential:
-        owner_account_id = context.effective.require_account_id()
+    async def register(self, *, label: str, profile: PublicServerProfile | None = None) -> IssuedInstallationCredential:
+        actor = self.acting_actor()
+        owner_account_id = actor.require_account_id()
         self.owner_ids.append(owner_account_id)
         self.current = replace(self.current, label=label.strip(), profile=profile or PublicServerProfile())
         return IssuedInstallationCredential(
@@ -121,32 +121,34 @@ class FakeInstallations(InstallationCredentialService):
         )
 
     @override
-    async def list_owned(self, *, context: ActingContext) -> tuple[PaperInstallation, ...]:
-        owner_account_id = context.effective.require_account_id()
+    async def list_owned(self) -> tuple[PaperInstallation, ...]:
+        actor = self.acting_actor()
+        owner_account_id = actor.require_account_id()
         self.owner_ids.append(owner_account_id)
         return (self.current,)
 
     @override
-    async def rotate(self, *, context: ActingContext, installation_id: UUID) -> IssuedInstallationCredential:
-        owner_account_id = context.effective.require_account_id()
+    async def rotate(self, *, installation_id: UUID) -> IssuedInstallationCredential:
+        actor = self.acting_actor()
+        owner_account_id = actor.require_account_id()
         assert installation_id == self.current.id
         self.owner_ids.append(owner_account_id)
         self.current = replace(self.current, credential_version=2, rotated_at=NOW)
         return IssuedInstallationCredential(self.current, f"sqpi_{self.current.id.hex}_{ROTATED_SECRET}")
 
     @override
-    async def revoke(self, *, context: ActingContext, installation_id: UUID) -> PaperInstallation:
-        owner_account_id = context.effective.require_account_id()
+    async def revoke(self, *, installation_id: UUID) -> PaperInstallation:
+        actor = self.acting_actor()
+        owner_account_id = actor.require_account_id()
         assert installation_id == self.current.id
         self.owner_ids.append(owner_account_id)
         self.current = replace(self.current, revoked_at=NOW)
         return self.current
 
     @override
-    async def update_profile(
-        self, *, context: ActingContext, installation_id: UUID, profile: PublicServerProfile
-    ) -> PaperInstallation:
-        owner_account_id = context.effective.require_account_id()
+    async def update_profile(self, *, installation_id: UUID, profile: PublicServerProfile) -> PaperInstallation:
+        actor = self.acting_actor()
+        owner_account_id = actor.require_account_id()
         assert installation_id == self.current.id
         self.owner_ids.append(owner_account_id)
         self.current = replace(self.current, profile=profile)
@@ -178,7 +180,7 @@ class FakeInstallations(InstallationCredentialService):
         return await self.authenticate(f"sqpi_{parsed_id.hex}_{installation_secret}")
 
 
-class FakePlayers(PlayerAuthorizationService):
+class FakePlayers(ActorBound, PlayerAuthorizationService):
     """Record route arguments and return fixed challenges or grants without tracking exchanges."""
 
     def __init__(self) -> None:
@@ -210,12 +212,13 @@ class FakePlayers(PlayerAuthorizationService):
         return challenge(origin=MinecraftClientOrigin.FABRIC)
 
     @override
-    async def preview(self, *, context: ActingContext, user_code: str) -> PlayerChallengePreview:
+    async def preview(self, *, user_code: str) -> PlayerChallengePreview:
+        actor = self.acting_actor()
         assert user_code == USER_CODE
         return PlayerChallengePreview(
             java_uuid=JAVA_UUID,
             player_name="Player",
-            owned=context.effective.require_account_id() == ACCOUNT_ID,
+            owned=actor.require_account_id() == ACCOUNT_ID,
             origin=MinecraftClientOrigin.PAPER,
             server_label="Server",
             expires_at=NOW.add(minutes=10),
@@ -223,14 +226,15 @@ class FakePlayers(PlayerAuthorizationService):
         )
 
     @override
-    async def approve(self, *, context: ActingContext, user_code: str) -> PlayerAuthorizationChallenge:
-        account_id = context.effective.require_account_id()
+    async def approve(self, *, user_code: str) -> PlayerAuthorizationChallenge:
+        actor = self.acting_actor()
+        account_id = actor.require_account_id()
         assert user_code == USER_CODE
         self.approved_as = account_id
         return PlayerAuthorizationChallenge(
             id=CHALLENGE_ID,
             device_code_hash=b"d" * 32,
-            user_code_hash=b"u" * 32,
+            user_code_hash=b"t" * 32,
             origin=MinecraftClientOrigin.FABRIC,
             java_uuid=JAVA_UUID,
             created_at=NOW,
@@ -259,13 +263,15 @@ class FakePlayers(PlayerAuthorizationService):
         return grant(origin=MinecraftClientOrigin.FABRIC)
 
     @override
-    async def list_active_grants(self, *, context: ActingContext) -> tuple[PlayerGrantSummary, ...]:
-        assert context.effective.require_account_id() == ACCOUNT_ID
+    async def list_active_grants(self) -> tuple[PlayerGrantSummary, ...]:
+        actor = self.acting_actor()
+        assert actor.require_account_id() == ACCOUNT_ID
         return (PlayerGrantSummary(GRANT_ID, MinecraftClientOrigin.FABRIC, None, NOW, NOW.add(hours=1)),)
 
     @override
-    async def revoke_grant(self, *, context: ActingContext, grant_id: UUID) -> bool:
-        account_id = context.effective.require_account_id()
+    async def revoke_grant(self, *, grant_id: UUID) -> bool:
+        actor = self.acting_actor()
+        account_id = actor.require_account_id()
         self.revoked_as = (grant_id, account_id)
         return True
 
@@ -290,12 +296,8 @@ def app_with_fakes(
 ) -> Litestar:
 
     @dataclass(frozen=True, slots=True)
-    class Services:
+    class Application:
         idempotency: IdempotencyService | RecordingIdempotency | None
-
-    @dataclass(frozen=True, slots=True)
-    class Runtime:
-        services: Services
 
     overrides: DependencyOverrides = {}
 
@@ -310,15 +312,18 @@ def app_with_fakes(
             raise AuthenticationError
         return ACCOUNT_ID
 
-    async def caller_dependency() -> Caller:
-        return Caller(kind="account", subject=f"account:{ACCOUNT_ID}", account_id=ACCOUNT_ID)
+    caller = Caller(kind="account", subject=f"account:{ACCOUNT_ID}", account_id=ACCOUNT_ID)
 
     overrides[get_minecraft_installations] = installation_dependency
     overrides[get_minecraft_player_authorization] = player_dependency
     overrides[current_browser_account_id] = account_dependency
-    overrides[current_caller] = caller_dependency
-    app = route_app([router], overrides=overrides, handle_errors=True)
-    app.state.runtime = Runtime(Services(idempotency))
+    app = route_app(
+        [router],
+        overrides=overrides,
+        handle_errors=True,
+        caller=caller if signed_in else ANONYMOUS,
+    )
+    app.state.runtime = ServingRuntime(Application(idempotency))
     app.state.config = TEST_CONFIG.model_copy(
         update={"minecraft_auth": TEST_CONFIG.minecraft_auth.model_copy(update={"verification_uri": VERIFICATION_URI})}
     )

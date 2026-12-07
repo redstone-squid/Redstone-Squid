@@ -20,6 +20,7 @@ import discord
 from discord import app_commands
 
 import squid_ui.ext.discord as sd
+from squid.bot.actors import invocation_context
 from squid.bot.i18n import to_locale_str
 from squid.bot.recount.spec import extension
 from squid.bot.starboard.spec import StarboardRecount
@@ -28,7 +29,7 @@ from squid.bot.ui import text_node
 from squid.bot.utils.permissions import enforce
 from squid.bot.voting.spec import VoteRecount
 from squid.bot.voting.spec import extension as voting_extension
-from squid.core.actors import ActingContext
+from squid.core.actors import current_acting_context
 from squid.core.i18n import tr
 from squid.core.permissions.domain.catalogue import STARBOARD_BOARD_RECOUNT
 from squid_i18n import md_tr
@@ -81,7 +82,8 @@ class RecountCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
         async def authorize_starboard() -> None:
             await enforce(request, STARBOARD_BOARD_RECOUNT)
 
-        with ActingContext.for_actor(await request.client.actors.resolve(request)).scope():
+        actor = await request.client.actors.resolve(request)
+        with current_acting_context.set(invocation_context().with_actor(actor)):
             return text_node(await self.recount_link(guild.id, message, authorize_starboard=authorize_starboard))
 
     @sd.context_menu(name=to_locale_str(tr(t"command-recount-context = Recount reactions")), defer="private")
@@ -104,7 +106,7 @@ class RecountCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
         channel_id, message_id = int(match["channel"]), int(match["message"])
 
         # A vote card, recognized by its session.
-        snapshot = await self.bot.services.votes.get_session_for_message(message_id, context=ActingContext.current())
+        snapshot = await self.bot.current_application().votes.get_session_for_message(message_id)
         if snapshot is not None:
             if not snapshot.is_open:
                 return tr(t"bot-recount-that-vote-is-already-closed = That vote is already closed.")
@@ -140,13 +142,11 @@ class RecountCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
 
     async def _starboard_origin(self, channel_id: int, message_id: int) -> tuple[int, int]:
         """Return the source message a starboard post mirrors, or the given message itself."""
-        post = await self.bot.services.posts.resolve(message_id, context=ActingContext.current())
+        post = await self.bot.current_application().posts.resolve(message_id)
         if post is None or post.resource_kind != "starboard_entry":
             return channel_id, message_id
         starboard_id, _, origin_id = post.resource_key.partition(":")
-        state = await self.bot.services.starboards.entry_state(
-            int(starboard_id), int(origin_id), context=ActingContext.current()
-        )
+        state = await self.bot.current_application().starboards.entry_state(int(starboard_id), int(origin_id))
         if state is None:
             return channel_id, message_id
         return state.origin.channel_id, state.origin.id

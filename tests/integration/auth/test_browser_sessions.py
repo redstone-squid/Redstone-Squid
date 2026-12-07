@@ -13,6 +13,7 @@ from squid.core.actors import ActingContext, UserActor
 from squid.core.auth.application.web import WebSessionService
 from squid.core.auth.models.sessions import WebSession
 from squid.core.errors import AuthorizationError, NotFoundError
+from tests.support.database import TEST_WORKER, acting_as
 
 FIREFOX = "Mozilla/5.0 (X11; Linux x86_64; rv:128.0) Gecko/20100101 Firefox/128.0"
 IPHONE = (
@@ -37,9 +38,11 @@ async def test_owner_lists_and_signs_out_only_their_own_sessions(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     clock = Clock()
-    service = WebSessionService(
-        {}, 336, "pepper", now=clock, uow_factory=partial(SqlAlchemyUnitOfWork, migrated_session_factory)
-    )
+    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
+
+    def service(context: ActingContext) -> WebSessionService:
+        return WebSessionService({}, 336, "pepper", now=clock, uow_factory=acting_as(factory, context))
+
     async with migrated_session_factory.begin() as session:
         owner, other = Account(), Account()
         session.add_all([owner, other])
@@ -51,7 +54,7 @@ async def test_owner_lists_and_signs_out_only_their_own_sessions(
         session.add_all([current, phone, stranger])
     context = browser(owner.id, str(current.id))
 
-    listed = {row.id: row for row in await service.list_sessions(context=context)}
+    listed = {row.id: row for row in await service(context).list_sessions()}
 
     assert set(listed) == {current.id, phone.id}
     assert (listed[current.id].current, listed[current.id].browser, listed[current.id].platform) == (
@@ -61,14 +64,14 @@ async def test_owner_lists_and_signs_out_only_their_own_sessions(
     )
     assert (listed[phone.id].current, listed[phone.id].browser, listed[phone.id].platform) == (False, "Safari", "iOS")
     with pytest.raises(NotFoundError):
-        await service.revoke_session(stranger.id, context=context)
+        await service(context).revoke_session(stranger.id)
     with pytest.raises(AuthorizationError):
-        await service.list_sessions(context=ActingContext.direct(UserActor(account_id=owner.id)))
+        await service(ActingContext.direct(UserActor(account_id=owner.id))).list_sessions()
 
-    assert await service.revoke_other_sessions(context=context) == 1
-    assert [row.id for row in await service.list_sessions(context=context)] == [current.id]
-    await service.revoke_session(current.id, context=context)
-    assert await service.list_sessions(context=context) == ()
+    assert await service(context).revoke_other_sessions() == 1
+    assert [row.id for row in await service(context).list_sessions()] == [current.id]
+    await service(context).revoke_session(current.id)
+    assert await service(context).list_sessions() == ()
 
 
 async def test_last_seen_is_written_at_most_once_a_minute(
@@ -76,7 +79,7 @@ async def test_last_seen_is_written_at_most_once_a_minute(
 ) -> None:
     clock = Clock()
     service = WebSessionService(
-        {}, 336, "pepper", now=clock, uow_factory=partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+        {}, 336, "pepper", now=clock, uow_factory=partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     )
     token = "browser-token"
     async with migrated_session_factory.begin() as session:

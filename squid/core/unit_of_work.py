@@ -4,6 +4,8 @@ from collections.abc import Callable
 from types import TracebackType
 from typing import ClassVar, Protocol, Self
 
+from squid.core.actors import ActingContext
+
 
 class EventFact(Protocol):
     """A business transition ready for transactional publication."""
@@ -36,6 +38,17 @@ class UnitOfWork(Protocol):
     async def emit(self, event: EventFact) -> None: ...
 
     async def commit(self) -> None: ...
+
+
+class AttributedUnitOfWork(UnitOfWork, Protocol):
+    """A unit of work that tells its user who is acting, operator and session included.
+
+    Services read the full context here only for attribution: replay binding, impersonation and
+    browser sessions. Authorization uses the actor the service was opened with.
+    """
+
+    @property
+    def context(self) -> ActingContext: ...
 
 
 type UnitOfWorkFactory[UowT: UnitOfWork] = Callable[[], UowT]

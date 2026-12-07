@@ -2,7 +2,7 @@
 
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
-from typing import override
+from typing import cast, override
 from uuid import NAMESPACE_URL, uuid5
 
 import anyio
@@ -13,7 +13,6 @@ from whenever import Instant
 import squid_ui.ext.discord as sd
 import squid_ui_widgets as sp
 from squid.bot.diagnostics.screen import ERROR_CHROME, ErrorReportScreen, report_attachment
-from squid.core.actors import ActingContext, UserActor
 from squid.core.diagnostics.application import ErrorReportService
 from squid.core.diagnostics.domain import EVERY_REPORT, ErrorReportFilters
 from squid.core.diagnostics.models import ErrorReport
@@ -74,12 +73,11 @@ def make_screen(
 ) -> ErrorReportScreen:
     operations = ErrorReportRecorder(reports, report=report, matches=matches)
 
-    async def reader() -> ActingContext:
-        return ActingContext.direct(UserActor(discord_user_id=7))
+    async def reports() -> ErrorReportRecorder:
+        return operations
 
     return ErrorReportScreen(
-        operations,
-        context=reader,
+        reports,
         reference=report.reference if report is not None else None,
         can_clear=can_clear,
         authorize_clear=Authorizer(allowed=True) if can_clear else None,
@@ -101,7 +99,7 @@ class ErrorReportRecorder(ErrorReportService):
         self.clear_calls = 0
 
     @override
-    async def lookup(self, reference: str, *, context: ActingContext, prefix: bool = False) -> tuple[ErrorReport, int]:
+    async def lookup(self, reference: str, *, prefix: bool = False) -> tuple[ErrorReport, int]:
         assert self.report is not None
         assert reference == self.report.reference
         assert prefix
@@ -109,18 +107,13 @@ class ErrorReportRecorder(ErrorReportService):
 
     @override
     async def recent(
-        self,
-        *,
-        context: ActingContext,
-        selector: PageSelector = FIRST_PAGE,
-        page_size: int = 20,
-        filters: ErrorReportFilters = EVERY_REPORT,
+        self, *, selector: PageSelector = FIRST_PAGE, page_size: int = 20, filters: ErrorReportFilters = EVERY_REPORT
     ) -> Page[ErrorReport]:
         self.recent_calls.append((page_size, filters.work_lost_only))
         return offset_page(self.reports, offset=selector.offset, page_size=page_size)
 
     @override
-    async def clear_all(self, *, context: ActingContext) -> int:
+    async def clear_all(self) -> int:
         self.clear_calls += 1
         return 3
 
@@ -351,8 +344,8 @@ async def test_filtering_reloads_from_the_service() -> None:
     await screen._toggle_filter(press_event(responder=responder))
 
     assert screen.work_lost_only is True
-    assert isinstance(screen._operations, ErrorReportRecorder)
-    assert screen._operations.recent_calls[-1] == (100, True)
+    assert isinstance(cast(ErrorReportRecorder, await screen._open_reports()), ErrorReportRecorder)
+    assert cast(ErrorReportRecorder, await screen._open_reports()).recent_calls[-1] == (100, True)
 
 
 async def test_clear_finishes_once_with_a_terminal_count() -> None:
@@ -367,8 +360,8 @@ async def test_clear_finishes_once_with_a_terminal_count() -> None:
         await ui.root.dispatch(key, interaction_harness(user_id=1))
 
     assert screen.cleared_count == 3
-    assert isinstance(screen._operations, ErrorReportRecorder)
-    assert screen._operations.clear_calls == 1
+    assert isinstance(cast(ErrorReportRecorder, await screen._open_reports()), ErrorReportRecorder)
+    assert cast(ErrorReportRecorder, await screen._open_reports()).clear_calls == 1
 
 
 async def test_clear_rechecks_permission_before_deleting() -> None:
@@ -379,8 +372,8 @@ async def test_clear_rechecks_permission_before_deleting() -> None:
 
     await screen._clear(decision_event(responder))
 
-    assert isinstance(screen._operations, ErrorReportRecorder)
-    assert screen._operations.clear_calls == 0
+    assert isinstance(cast(ErrorReportRecorder, await screen._open_reports()), ErrorReportRecorder)
+    assert cast(ErrorReportRecorder, await screen._open_reports()).clear_calls == 0
     assert len(responder.notices) == 1
     assert responder.finished is False
 
@@ -433,12 +426,14 @@ async def test_live_updates_preserve_the_open_report_and_stop_with_the_screen(
         await open_report(root, interaction_harness(), "aaa111")
         original_browser = screen._browser
         assert screen._updates is not None
-        assert isinstance(screen._operations, ErrorReportRecorder)
-        screen._operations.reports = (make_report("bbb222"), make_report("aaa111"))
+        assert isinstance(cast(ErrorReportRecorder, await screen._open_reports()), ErrorReportRecorder)
+        cast(ErrorReportRecorder, await screen._open_reports()).reports = (make_report("bbb222"), make_report("aaa111"))
         while not screen._updates.changed.pending:
             await asyncio.sleep(0)
         assert screen._updates.changed.pending
-        assert screen._updates._shown != tuple(report.id for report in screen._operations.reports)
+        assert screen._updates._shown != tuple(
+            report.id for report in cast(ErrorReportRecorder, await screen._open_reports()).reports
+        )
         await screen._updates.changed.resolve()
         assert screen._updates.changed.value is True
         view = commit_render(root)
@@ -462,12 +457,12 @@ async def test_manual_refresh_replaces_the_list_and_preserves_filter() -> None:
     await screen.on_load()
     responder = RecordingResponder()
     await screen._toggle_filter(press_event(responder=responder))
-    assert isinstance(screen._operations, ErrorReportRecorder)
-    screen._operations.reports = (make_report("bbb222", work_lost=True),)
+    assert isinstance(cast(ErrorReportRecorder, await screen._open_reports()), ErrorReportRecorder)
+    cast(ErrorReportRecorder, await screen._open_reports()).reports = (make_report("bbb222", work_lost=True),)
     old_updates = screen._updates
     await screen._refresh_reports(press_event(responder=responder))
-    assert screen.reports == screen._operations.reports
-    assert screen._operations.recent_calls[-1] == (100, True)
+    assert screen.reports == cast(ErrorReportRecorder, await screen._open_reports()).reports
+    assert cast(ErrorReportRecorder, await screen._open_reports()).recent_calls[-1] == (100, True)
     assert screen._updates is not old_updates
     assert screen._updates is not None
     assert screen._updates.changed.value is False
@@ -477,8 +472,10 @@ async def test_update_check_failure_keeps_manual_refresh_available() -> None:
 
     screen = make_screen((make_report(),))
     await screen.on_load()
-    assert isinstance(screen._operations, ErrorReportRecorder)
-    screen._operations.recent = AsyncCallRecorder(error=RuntimeError("database unavailable"))
+    assert isinstance(cast(ErrorReportRecorder, await screen._open_reports()), ErrorReportRecorder)
+    cast(ErrorReportRecorder, await screen._open_reports()).recent = AsyncCallRecorder(
+        error=RuntimeError("database unavailable")
+    )
     updates = screen._updates
     assert updates is not None
     await updates.changed.reload()
@@ -492,8 +489,8 @@ async def test_refresh_button_commits_a_new_report_window() -> None:
         screen = make_screen((make_report("aaa111"),))
         root, _ = await message_root_browser(screen, execution_host=execution_host)
         old_updates = screen._updates
-        assert isinstance(screen._operations, ErrorReportRecorder)
-        screen._operations.reports = (make_report("bbb222"),)
+        assert isinstance(cast(ErrorReportRecorder, await screen._open_reports()), ErrorReportRecorder)
+        cast(ErrorReportRecorder, await screen._open_reports()).reports = (make_report("bbb222"),)
         key = next(key for key in root._presenter.publication.handlers if key.endswith("refresh"))
         await root.dispatch(key, interaction_harness())
         assert tuple(report.reference for report in screen.reports) == ("bbb222",)
@@ -510,25 +507,21 @@ async def test_report_monitor_cancels_initial_check_and_remounts_with_a_new_run(
 
     entered, release = asyncio.Event(), asyncio.Event()
     screen = make_screen((make_report(),))
-    assert isinstance(screen._operations, ErrorReportRecorder)
-    original = screen._operations.recent
+    assert isinstance(cast(ErrorReportRecorder, await screen._open_reports()), ErrorReportRecorder)
+    original = cast(ErrorReportRecorder, await screen._open_reports()).recent
     calls = 0
 
     async def recent(
-        *,
-        context: ActingContext,
-        selector: PageSelector = FIRST_PAGE,
-        page_size: int = 20,
-        filters: ErrorReportFilters = EVERY_REPORT,
+        *, selector: PageSelector = FIRST_PAGE, page_size: int = 20, filters: ErrorReportFilters = EVERY_REPORT
     ) -> Page[ErrorReport]:
         nonlocal calls
         calls += 1
         if calls > 1:
             entered.set()
             await release.wait()
-        return await original(context=context, selector=selector, page_size=page_size, filters=filters)
+        return await original(selector=selector, page_size=page_size, filters=filters)
 
-    screen._operations.recent = AsyncCallRecorder(callback=recent)
+    cast(ErrorReportRecorder, await screen._open_reports()).recent = AsyncCallRecorder(callback=recent)
     async with running_execution_host() as host:
         root, _ = await message_root_browser(screen, execution_host=host)
         updates = screen._updates
@@ -557,8 +550,10 @@ async def test_initial_monitor_failure_keeps_report_and_refresh_controls_live() 
     screen = make_screen((make_report(),))
     async with running_execution_host() as host:
         root, _ = await message_root_browser(screen, execution_host=host)
-        assert isinstance(screen._operations, ErrorReportRecorder)
-        screen._operations.recent = AsyncCallRecorder(error=RuntimeError("database unavailable"))
+        assert isinstance(cast(ErrorReportRecorder, await screen._open_reports()), ErrorReportRecorder)
+        cast(ErrorReportRecorder, await screen._open_reports()).recent = AsyncCallRecorder(
+            error=RuntimeError("database unavailable")
+        )
         updates = screen._updates
         assert updates is not None
         run = updates.monitor.current_run

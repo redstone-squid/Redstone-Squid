@@ -1,5 +1,6 @@
 """Permission history preserves policy and audits inside the shared graph transaction."""
 
+from collections.abc import Callable
 from functools import partial
 
 import pytest
@@ -47,32 +48,37 @@ from squid.core.permissions.domain.catalogue import PERM_NODE_VIEW, ROLE_DEFINIT
 from squid.core.permissions.domain.models import AccountGrantSubject, PermissionSubjectFilters
 from squid.core.permissions.models import PermissionAuditEntry
 from squid.core.unit_of_work import UnitOfWorkFactory
+from tests.support.database import TEST_WORKER, acting_as
 
 
 async def setup(
     sessions: async_sessionmaker[AsyncSession],
 ) -> tuple[
     UnitOfWorkFactory[SqlAlchemyUnitOfWork],
-    PermissionAdministrationService,
-    EditExecutor[SqlAlchemyUnitOfWork],
+    Callable[..., PermissionAdministrationService],
+    Callable[..., EditExecutor[SqlAlchemyUnitOfWork]],
     Actor,
     int,
 ]:
-    factory = partial(SqlAlchemyUnitOfWork, sessions)
-    admin = PermissionAdministrationService(PermissionService(uow_factory=factory), uow_factory=factory)
-    executor = EditExecutor(
-        factory,
-        {
-            GRANT_EDIT: PermissionGrantEdit(admin),
-            BULK_ASSIGNMENT_EDIT: PermissionAssignmentBatchEdit(admin),
-            ASSIGNMENT_EDIT: PermissionAssignmentEdit(admin),
-            RANK_EDIT: PermissionRankEdit(admin),
-            PATTERN_EDIT: PermissionPatternEdit(admin),
-            INCLUDE_EDIT: PermissionIncludeEdit(admin),
-            ROLE_CREATE: PermissionRoleCreation(admin),
-            ROLE_DELETE: PermissionRoleDeletion(admin),
-        },
-    )
+    factory = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
+    admin = partial(PermissionAdministrationService, PermissionService(uow_factory=factory), uow_factory=factory)
+
+    def executor(*, context: ActingContext) -> EditExecutor[SqlAlchemyUnitOfWork]:
+        bound = admin(actor=context.effective)
+        return EditExecutor(
+            acting_as(factory, context),
+            {
+                GRANT_EDIT: PermissionGrantEdit(bound),
+                BULK_ASSIGNMENT_EDIT: PermissionAssignmentBatchEdit(bound),
+                ASSIGNMENT_EDIT: PermissionAssignmentEdit(bound),
+                RANK_EDIT: PermissionRankEdit(bound),
+                PATTERN_EDIT: PermissionPatternEdit(bound),
+                INCLUDE_EDIT: PermissionIncludeEdit(bound),
+                ROLE_CREATE: PermissionRoleCreation(bound),
+                ROLE_DELETE: PermissionRoleDeletion(bound),
+            },
+        )
+
     async with sessions.begin() as session:
         owner, subject = Account(), Account()
         session.add_all((owner, subject))
@@ -80,13 +86,15 @@ async def setup(
     return factory, admin, executor, UserActor(account_id=owner.id, is_bot_owner=True), subject.id
 
 
-async def command(admin: PermissionAdministrationService, kind: str, values: PermissionValues) -> EditCommand:
+async def command(
+    admin: Callable[..., PermissionAdministrationService], kind: str, values: PermissionValues
+) -> EditCommand:
     return EditCommand(
         kind,
         (
             Revision(
                 PERMISSION_GRAPH,
-                await admin.revision(context=ActingContext.direct(UserActor(discord_user_id=42, is_bot_owner=True))),
+                await admin(actor=UserActor(discord_user_id=42, is_bot_owner=True)).revision(),
             ),
         ),
         values.edit_values(),
@@ -97,37 +105,27 @@ async def test_permission_commands_undo_redo_and_final_role_deletion(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     factory, admin, executor, owner, subject = await setup(migrated_session_factory)
-    role_id = await admin.reserve_role_identity(
-        context=ActingContext.direct(UserActor(discord_user_id=42, is_bot_owner=True))
-    )
-    created = await executor.execute(
+    role_id = await admin(actor=UserActor(discord_user_id=42, is_bot_owner=True)).reserve_role_identity()
+    created = await executor(context=ActingContext.direct(owner)).execute(
         await command(
             admin, ROLE_CREATE, RolePresenceValues(role_id=role_id, slug="history-role", name="History role", rank=1)
-        ),
-        context=ActingContext.direct(owner),
+        )
     )
     assert created.receipt is not None
-    assert (
-        await admin.role("history-role", context=ActingContext.direct(UserActor(discord_user_id=42, is_bot_owner=True)))
-    ).id == role_id
-    undone = await executor.execute(
-        created.receipt.undo(created.outcome.revisions), context=ActingContext.direct(owner)
+    assert (await admin(actor=UserActor(discord_user_id=42, is_bot_owner=True)).role("history-role")).id == role_id
+    undone = await executor(context=ActingContext.direct(owner)).execute(
+        created.receipt.undo(created.outcome.revisions)
     )
     assert undone.receipt is not None
     assert role_id not in {
-        role.id
-        for role in await admin.roles(context=ActingContext.direct(UserActor(discord_user_id=42, is_bot_owner=True)))
+        role.id for role in await admin(actor=UserActor(discord_user_id=42, is_bot_owner=True)).roles()
     }
-    restored = await executor.execute(
-        created.receipt.redo(undone.outcome.revisions), context=ActingContext.direct(owner)
+    restored = await executor(context=ActingContext.direct(owner)).execute(
+        created.receipt.redo(undone.outcome.revisions)
     )
     assert restored.receipt is not None
-    assert (
-        await admin.role("history-role", context=ActingContext.direct(UserActor(discord_user_id=42, is_bot_owner=True)))
-    ).id == role_id
-    included = await admin.create_role(
-        context=ActingContext.direct(owner), slug="included-role", name="Included role", rank=0
-    )
+    assert (await admin(actor=UserActor(discord_user_id=42, is_bot_owner=True)).role("history-role")).id == role_id
+    included = await admin(actor=owner).create_role(slug="included-role", name="Included role", rank=0)
     changes: tuple[tuple[str, PermissionValues], ...] = (
         (RANK_EDIT, RankValues(role_id=role_id, rank=10)),
         (PATTERN_EDIT, PatternValues(role_id=role_id, pattern=PERM_NODE_VIEW.name, mode=1)),
@@ -138,57 +136,52 @@ async def test_permission_commands_undo_redo_and_final_role_deletion(
     last = restored
     for kind, values in changes:
         saved_command = await command(admin, kind, values)
-        saved = await executor.execute(saved_command, context=ActingContext.direct(owner))
+        saved = await executor(context=ActingContext.direct(owner)).execute(saved_command)
         assert saved.receipt is not None
-        assert (await executor.execute(saved_command, context=ActingContext.direct(owner))).replayed
-        reversed_result = await executor.execute(
-            saved.receipt.undo(saved.outcome.revisions), context=ActingContext.direct(owner)
+        assert (await executor(context=ActingContext.direct(owner)).execute(saved_command)).replayed
+        reversed_result = await executor(context=ActingContext.direct(owner)).execute(
+            saved.receipt.undo(saved.outcome.revisions)
         )
         assert reversed_result.receipt is not None
-        last = await executor.execute(
-            saved.receipt.redo(reversed_result.outcome.revisions), context=ActingContext.direct(owner)
+        last = await executor(context=ActingContext.direct(owner)).execute(
+            saved.receipt.redo(reversed_result.outcome.revisions)
         )
         assert last.receipt is not None
         assert last.receipt.after == saved.receipt.after
         assert (
-            await admin.revision(context=ActingContext.direct(UserActor(discord_user_id=42, is_bot_owner=True)))
+            await admin(actor=UserActor(discord_user_id=42, is_bot_owner=True)).revision()
             == last.outcome.revisions[0].value
         )
     with pytest.raises(ConflictError):
-        await executor.execute(restored.receipt.undo(last.outcome.revisions), context=ActingContext.direct(owner))
+        await executor(context=ActingContext.direct(owner)).execute(restored.receipt.undo(last.outcome.revisions))
     assert last.receipt is not None
     async with migrated_session_factory() as session:
         audits = await session.scalar(select(func.count()).select_from(PermissionAuditEntry))
-    noop = await executor.execute(
-        await command(admin, ASSIGNMENT_EDIT, changes[-1][1]), context=ActingContext.direct(owner)
+    noop = await executor(context=ActingContext.direct(owner)).execute(
+        await command(admin, ASSIGNMENT_EDIT, changes[-1][1])
     )
     assert not noop.outcome.changed
     async with migrated_session_factory() as session:
         assert await session.scalar(select(func.count()).select_from(PermissionAuditEntry)) == audits
-    await admin.set_rank(
-        await admin.role(
-            "history-role", context=ActingContext.direct(UserActor(discord_user_id=42, is_bot_owner=True))
-        ),
+    await admin(actor=owner).set_rank(
+        await admin(actor=UserActor(discord_user_id=42, is_bot_owner=True)).role("history-role"),
         11,
-        context=ActingContext.direct(owner),
     )
     with pytest.raises(RevisionConflictError):
-        await executor.execute(last.receipt.undo(last.outcome.revisions), context=ActingContext.direct(owner))
-    deleted = await executor.execute(
-        await command(admin, ROLE_DELETE, RoleDeletionValues(role_id=role_id)), context=ActingContext.direct(owner)
+        await executor(context=ActingContext.direct(owner)).execute(last.receipt.undo(last.outcome.revisions))
+    deleted = await executor(context=ActingContext.direct(owner)).execute(
+        await command(admin, ROLE_DELETE, RoleDeletionValues(role_id=role_id))
     )
     assert deleted.receipt is not None
     assert deleted.receipt.final
     with pytest.raises(InvalidStateError):
         deleted.receipt.undo(deleted.outcome.revisions)
     assert role_id not in {
-        role.id
-        for role in await admin.roles(context=ActingContext.direct(UserActor(discord_user_id=42, is_bot_owner=True)))
+        role.id for role in await admin(actor=UserActor(discord_user_id=42, is_bot_owner=True)).roles()
     }
     assert (
-        await admin.assignments_for(
-            context=ActingContext.direct(UserActor(discord_user_id=42, is_bot_owner=True)),
-            filters=PermissionSubjectFilters.for_subject(account_id=subject),
+        await admin(actor=UserActor(discord_user_id=42, is_bot_owner=True)).assignments_for(
+            filters=PermissionSubjectFilters.for_subject(account_id=subject)
         )
         == ()
     )
@@ -198,38 +191,31 @@ async def test_permission_commands_resolve_current_rank_and_authority_even_for_n
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     factory, admin, executor, owner, subject = await setup(migrated_session_factory)
-    guardian = await admin.create_role(
-        context=ActingContext.direct(owner), slug="guardian-role", name="Guardian", rank=100
-    )
-    target = await admin.create_role(context=ActingContext.direct(owner), slug="editable-role", name="Editable", rank=1)
-    await admin.assign(guardian, context=ActingContext.direct(owner), subject=AccountGrantSubject(subject))
-    await admin.grant(
-        context=ActingContext.direct(owner), pattern=ROLE_DEFINITION_MANAGE.name, subject=AccountGrantSubject(subject)
-    )
+    guardian = await admin(actor=owner).create_role(slug="guardian-role", name="Guardian", rank=100)
+    target = await admin(actor=owner).create_role(slug="editable-role", name="Editable", rank=1)
+    await admin(actor=owner).assign(guardian, subject=AccountGrantSubject(subject))
+    await admin(actor=owner).grant(pattern=ROLE_DEFINITION_MANAGE.name, subject=AccountGrantSubject(subject))
     actor = UserActor(account_id=subject)
-    saved = await executor.execute(
-        await command(admin, RANK_EDIT, RankValues(role_id=target.id, rank=10)), context=ActingContext.direct(actor)
+    saved = await executor(context=ActingContext.direct(actor)).execute(
+        await command(admin, RANK_EDIT, RankValues(role_id=target.id, rank=10))
     )
     assert saved.receipt is not None
     with pytest.raises(AuthorizationError):
-        await executor.execute(
-            await command(admin, RANK_EDIT, RankValues(role_id=target.id, rank=100)),
-            context=ActingContext.direct(actor),
+        await executor(context=ActingContext.direct(actor)).execute(
+            await command(admin, RANK_EDIT, RankValues(role_id=target.id, rank=100))
         )
-    await admin.revoke(
-        context=ActingContext.direct(owner), pattern=ROLE_DEFINITION_MANAGE.name, subject=AccountGrantSubject(subject)
-    )
+    await admin(actor=owner).revoke(pattern=ROLE_DEFINITION_MANAGE.name, subject=AccountGrantSubject(subject))
     current = (
         Revision(
             PERMISSION_GRAPH,
-            await admin.revision(context=ActingContext.direct(UserActor(discord_user_id=42, is_bot_owner=True))),
+            await admin(actor=UserActor(discord_user_id=42, is_bot_owner=True)).revision(),
         ),
     )
     with pytest.raises(AuthorizationError):
-        await executor.execute(saved.receipt.undo(current), context=ActingContext.direct(actor))
+        await executor(context=ActingContext.direct(actor)).execute(saved.receipt.undo(current))
     with pytest.raises(AuthorizationError):
-        await executor.execute(
-            await command(admin, RANK_EDIT, RankValues(role_id=target.id, rank=10)), context=ActingContext.direct(actor)
+        await executor(context=ActingContext.direct(actor)).execute(
+            await command(admin, RANK_EDIT, RankValues(role_id=target.id, rank=10))
         )
 
 
@@ -237,30 +223,25 @@ async def test_multi_recipient_assignment_undo_preserves_existing_membership(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     _, admin, executor, owner, subject = await setup(migrated_session_factory)
-    role = await admin.create_role(context=ActingContext.direct(owner), slug="reviewers", name="Reviewers", rank=1)
-    await admin.assign(
-        role, context=ActingContext.direct(owner), subject=AccountGrantSubject(subject), scope_guild_id=42
-    )
+    role = await admin(actor=owner).create_role(slug="reviewers", name="Reviewers", rank=1)
+    await admin(actor=owner).assign(role, subject=AccountGrantSubject(subject), scope_guild_id=42)
     values = AssignmentBatch(
         assignments=(
             AssignmentValues(account_id=subject, role_id=role.id, guild_id=42, scope_guild_id=42),
             AssignmentValues(discord_role_id=99, role_id=role.id, guild_id=42, scope_guild_id=42),
         )
     )
-    result = await executor.execute(
-        await command(admin, BULK_ASSIGNMENT_EDIT, values), context=ActingContext.direct(owner)
+    result = await executor(context=ActingContext.direct(owner)).execute(
+        await command(admin, BULK_ASSIGNMENT_EDIT, values)
     )
     assert result.receipt is not None
-    assert await admin.assignments_for(
-        context=ActingContext.direct(UserActor(discord_user_id=42, is_bot_owner=True)),
-        filters=PermissionSubjectFilters.for_subject(discord_role_id=99, guild_id=42),
+    assert await admin(actor=UserActor(discord_user_id=42, is_bot_owner=True)).assignments_for(
+        filters=PermissionSubjectFilters.for_subject(discord_role_id=99, guild_id=42)
     )
-    await executor.execute(result.receipt.undo(result.outcome.revisions), context=ActingContext.direct(owner))
-    assert await admin.assignments_for(
-        context=ActingContext.direct(UserActor(discord_user_id=42, is_bot_owner=True)),
-        filters=PermissionSubjectFilters.for_subject(account_id=subject, guild_id=42),
+    await executor(context=ActingContext.direct(owner)).execute(result.receipt.undo(result.outcome.revisions))
+    assert await admin(actor=UserActor(discord_user_id=42, is_bot_owner=True)).assignments_for(
+        filters=PermissionSubjectFilters.for_subject(account_id=subject, guild_id=42)
     )
-    assert not await admin.assignments_for(
-        context=ActingContext.direct(UserActor(discord_user_id=42, is_bot_owner=True)),
-        filters=PermissionSubjectFilters.for_subject(discord_role_id=99, guild_id=42),
+    assert not await admin(actor=UserActor(discord_user_id=42, is_bot_owner=True)).assignments_for(
+        filters=PermissionSubjectFilters.for_subject(discord_role_id=99, guild_id=42)
     )

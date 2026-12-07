@@ -16,6 +16,7 @@ from squid.bot.voting.poll_wizard import PollDraft, PollScreen, parse_option_lin
 from squid.bot.voting.publisher import DiscordPollPublisher
 from squid.core.actors import UserActor
 from squid.core.voting.domain import PollScope, VoteVisibility
+from tests.support.discord import FakeClient
 from tests.support.voting import GENERIC_MENU
 
 
@@ -23,9 +24,9 @@ from tests.support.voting import GENERIC_MENU
 def poll_context() -> tuple[Any, Any]:
     cog = VoteCog.__new__(VoteCog)
     account = SimpleNamespace(id=7)
-    cast(Any, cog).bot = SimpleNamespace(
+    cast(Any, cog).bot = FakeClient(
         actors=SimpleNamespace(resolve=AsyncMock(return_value=UserActor(account_id=7, guild_id=10))),
-        services=SimpleNamespace(
+        application=SimpleNamespace(
             accounts=SimpleNamespace(get_or_create_identity=AsyncMock(return_value=account)),
             permissions=SimpleNamespace(check=AsyncMock(return_value=SimpleNamespace(allowed=True))),
         ),
@@ -37,7 +38,9 @@ def poll_context() -> tuple[Any, Any]:
             return_value=SimpleNamespace(message=SimpleNamespace(jump_url="https://discord.com/channels/1/2/3"))
         ),
     )
-    request = SimpleNamespace(user=MagicMock(spec=discord.Member), guild=SimpleNamespace(id=10), channel=object())
+    request = SimpleNamespace(
+        user=MagicMock(spec=discord.Member), guild=SimpleNamespace(id=10), channel=object(), client=cog.bot
+    )
     request.user.id = 11
     return cog, request
 
@@ -98,7 +101,7 @@ async def test_network_permission_is_rechecked_at_publish(poll_context: tuple[An
     cog, request = poll_context
     screen = await invoke(cog, request, question="Ready?", scope="network", preview=True)
     assert isinstance(screen, PollScreen)
-    cog.bot.services.permissions.check.return_value = SimpleNamespace(allowed=False)
+    cog.bot.application.permissions.check.return_value = SimpleNamespace(allowed=False)
 
     async with sd.testing.stage(screen, owner=object()) as ui:
         await ui.press(next(key for key in ui.root.snapshot().handler_keys if key.endswith("poll.finish")))

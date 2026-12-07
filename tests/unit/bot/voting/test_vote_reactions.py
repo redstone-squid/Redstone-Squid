@@ -19,7 +19,7 @@ from squid.bot.voting.cog import VoteCog
 from squid.core.accounts.application import AccountService
 from squid.core.accounts.domain import PRIVACY_NOTICE_VERSION, IdentityProvider, PrivacyNoticeReceipt
 from squid.core.accounts.models import Account, AccountIdentity
-from squid.core.actors import ActingContext, Actor, UserActor
+from squid.core.actors import Actor, UserActor, current_acting_context
 from squid.core.permissions.application import PermissionService
 from squid.core.permissions.application.ports import PermissionUnitOfWork
 from squid.core.permissions.domain import CheckMode, Decision, PermissionCheck, PermissionNode, Reason
@@ -40,6 +40,7 @@ from squid.core.voting.domain import (
 from squid.core.voting.infrastructure.discord_cards import DiscordVoteCards
 from squid.runtime import BackgroundTaskSupervisor
 from squid_ui.ext.discord.testing import MessageHarness
+from tests.support.acting import ActorBound
 from tests.support.discord import make_layout_bot, make_reaction_payload
 from tests.support.services import bot_application
 from tests.support.voting import GENERIC_MENU, poll_snapshot
@@ -185,7 +186,7 @@ class Permissions(PermissionService):
 
 
 @dataclass
-class Votes(VoteService):
+class Votes(ActorBound, VoteService):
     """Record casts without mutating the snapshot; tests explicitly seed resulting selections."""
 
     trace: list[str]
@@ -200,21 +201,19 @@ class Votes(VoteService):
     recorded_members: list[tuple[int, GuildMember]] = field(default_factory=list)
 
     @override
-    async def record_members(
-        self, guild_id: int, members: Sequence[GuildMember], *, complete: bool = False, context: ActingContext
-    ) -> None:
+    async def record_members(self, guild_id: int, members: Sequence[GuildMember], *, complete: bool = False) -> None:
         self.recorded_members.extend((guild_id, member) for member in members)
 
     @override
-    async def get_session(self, vote_session_id: int, *, context: ActingContext) -> VoteSessionSnapshot | None:
+    async def get_session(self, vote_session_id: int) -> VoteSessionSnapshot | None:
         return self.snapshot if vote_session_id == self.snapshot.id else None
 
     @override
-    async def get_session_for_message(self, message_id: int, *, context: ActingContext) -> VoteSessionSnapshot | None:
+    async def get_session_for_message(self, message_id: int) -> VoteSessionSnapshot | None:
         return self.snapshot if any(message.id == message_id for message in self.snapshot.messages) else None
 
     @override
-    async def list_open(self, kind: VoteKind, *, context: ActingContext) -> Sequence[VoteSessionSnapshot]:
+    async def list_open(self, kind: VoteKind) -> Sequence[VoteSessionSnapshot]:
         return (self.snapshot,) if self.snapshot.kind is kind else ()
 
     @override
@@ -226,9 +225,16 @@ class Votes(VoteService):
         emoji: str | None = None,
         toggle: bool = True,
         count_revision: int | None = None,
-        context: ActingContext,
     ) -> CastVoteResult:
-        actor = context.effective
+        return self._cast(self.acting_actor(), vote_session_id, option_id, emoji)
+
+    @override
+    async def _record_observed_reaction(
+        self, voter: Actor, vote_session_id: int, option_id: str, *, emoji: str, count_revision: int | None
+    ) -> CastVoteResult:
+        return self._cast(voter, vote_session_id, option_id, emoji)
+
+    def _cast(self, actor: Actor, vote_session_id: int, option_id: str, emoji: str | None) -> CastVoteResult:
         assert vote_session_id == self.snapshot.id
         if self.failure is not None:
             raise self.failure
@@ -236,33 +242,13 @@ class Votes(VoteService):
         self.trace.append("committed" if self.rejection is None else "refused")
         return CastVoteResult(self.snapshot, self.rejection)
 
-    @override
-    async def _record_observed_reaction(
-        self,
-        voter: Actor,
-        vote_session_id: int,
-        option_id: str,
-        *,
-        emoji: str,
-        count_revision: int | None,
-        context: ActingContext,
-    ) -> CastVoteResult:
-        return await self.cast_vote(
-            vote_session_id,
-            option_id,
-            emoji=emoji,
-            toggle=False,
-            count_revision=count_revision,
-            context=ActingContext.direct(voter),
-        )
-
 
 class Settings(SettingsService):
     def __init__(self) -> None:
         pass
 
     @override
-    async def get_locale(self, server_id: int, *, context: ActingContext) -> str | None:
+    async def get_locale(self, server_id: int) -> str | None:
         return None
 
 
@@ -272,7 +258,7 @@ class ReactionHarness:
         self.votes = Votes(self.trace)
         self.accounts = Accounts()
         self.permissions = Permissions()
-        self.services = bot_application(
+        self.application = bot_application(
             votes=self.votes,
             accounts=self.accounts,
             permissions=self.permissions,
@@ -288,7 +274,7 @@ class ReactionHarness:
             user=discord.Object(999),
             owner_server_id=10,
             tree=Mock(spec=discord.app_commands.CommandTree),
-            services=self.services,
+            application=self.application,
             account_ids=AccountIdCache(),
             background_tasks=self.supervisor,
             get_guild=self.guilds.get,
@@ -303,7 +289,7 @@ class ReactionHarness:
 
     @asynccontextmanager
     async def running(self) -> AsyncIterator[None]:
-        with self.event().acting_context.scope():
+        with current_acting_context.set(self.event().acting_context):
             async with self.supervisor.running():
                 subscription = self.bot.reactions.subscribe(self.cog.reactions)
                 try:

@@ -46,7 +46,7 @@ from squid.core.versions.models import Version
 from tests.support.build_edits import build_edit_session
 from tests.support.build_edits import transact_build_edit as transact
 from tests.support.catalogue import formatted_title
-from tests.support.database import record_queries
+from tests.support.database import TEST_WORKER, record_queries
 from tests.support.record_batches import batch_with_records
 from tests.support.submission_targets import seed_account_and_version, submission_build
 
@@ -110,7 +110,7 @@ async def _events(sessions: async_sessionmaker[AsyncSession]) -> list[DomainEven
 
 async def _doors(sessions: async_sessionmaker[AsyncSession], count: int) -> list[int]:
     owner = await seed_account_and_version(sessions)
-    builds = partial(SqlAlchemyUnitOfWork, sessions)
+    builds = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
     build_ids: list[int] = []
     for _ in range(count):
         build = submission_build(BuildCategory.DOOR, owner)
@@ -125,7 +125,7 @@ async def test_publication_renames_quietly_and_reports_holder_changes(
 ) -> None:
     sessions = migrated_session_factory
     build_ids = await _doors(sessions, 5)
-    records = partial(SqlAlchemyUnitOfWork, sessions)
+    records = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
     batch = _batch(
         await transact(records, lambda uow: uow.record_settings.active_rules_revision_id(), commit=True), build_ids
     )
@@ -160,7 +160,7 @@ async def test_full_publication_exceeds_asyncpg_argument_limit(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     sessions = migrated_session_factory
-    records = partial(SqlAlchemyUnitOfWork, sessions)
+    records = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
     build_ids = await _doors(sessions, 1)
     revision = await transact(records, lambda uow: uow.record_settings.active_rules_revision_id(), commit=True)
     batch = replace(_batch(revision, build_ids), full=True)
@@ -231,7 +231,7 @@ async def test_retirement_and_revival_keep_the_title(
 ) -> None:
     sessions = migrated_session_factory
     build_ids = await _doors(sessions, 2)
-    records = partial(SqlAlchemyUnitOfWork, sessions)
+    records = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
     batch = _batch(
         await transact(records, lambda uow: uow.record_settings.active_rules_revision_id(), commit=True), build_ids
     )
@@ -275,7 +275,7 @@ async def test_archive_keeps_each_published_state_and_rejects_rewrites(
 ) -> None:
     sessions = migrated_session_factory
     build_ids = await _doors(sessions, 2)
-    records = partial(SqlAlchemyUnitOfWork, sessions)
+    records = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
     batch = _batch(
         await transact(records, lambda uow: uow.record_settings.active_rules_revision_id(), commit=True), build_ids
     )
@@ -350,7 +350,7 @@ async def test_an_older_generation_cannot_replace_a_newer_publication(
 ) -> None:
     sessions = migrated_session_factory
     build_ids = await _doors(sessions, 2)
-    records = partial(SqlAlchemyUnitOfWork, sessions)
+    records = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
     batch = _batch(
         await transact(records, lambda uow: uow.record_settings.active_rules_revision_id(), commit=True), build_ids
     )
@@ -378,7 +378,7 @@ async def test_a_backstop_records_changes_no_pending_work_explains(
 ) -> None:
     sessions = migrated_session_factory
     build_ids = await _doors(sessions, 2)
-    records = partial(SqlAlchemyUnitOfWork, sessions)
+    records = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
     batch = _batch(
         await transact(records, lambda uow: uow.record_settings.active_rules_revision_id(), commit=True), build_ids
     )
@@ -433,12 +433,12 @@ async def test_bulk_definitions_keep_public_requests_and_stable_title_ids(
             )
     build = submission_build(BuildCategory.DOOR, owner)
     await transact(
-        partial(SqlAlchemyUnitOfWork, sessions),
+        partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER),
         lambda uow: uow.builds.save(build),
         commit=True,
     )
     assert build.id is not None
-    records = partial(SqlAlchemyUnitOfWork, sessions)
+    records = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
     seed = _batch(
         await transact(records, lambda uow: uow.record_settings.active_rules_revision_id(), commit=True), [build.id]
     )
@@ -590,7 +590,7 @@ async def test_unchanged_publication_preserves_ids_and_events(
 ) -> None:
     sessions = migrated_session_factory
     build_ids = await _doors(sessions, 1)
-    records = partial(SqlAlchemyUnitOfWork, sessions)
+    records = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
     revision = await transact(records, lambda uow: uow.record_settings.active_rules_revision_id(), commit=True)
     batch = _batch(revision, build_ids)
     await transact(records, lambda uow: uow.record_publication.publish(batch), commit=True)

@@ -7,8 +7,7 @@ import squid_ui.ext.discord as sd
 from squid.bot.submission.build_card import BuildCard
 from squid.bot.submission.ui.build_edit import BuildEditScreen, BuildEditWorkspace
 from squid.bot.ui import error_node, tr
-from squid.core.actors import ActingContext, Actor
-from squid.core.builds.application import BuildService
+from squid.core.actors import Actor
 from squid.core.builds.domain import EditAccess
 from squid.core.builds.form import ChoiceOption
 from squid.core.builds.models import Build
@@ -21,7 +20,6 @@ if TYPE_CHECKING:
 async def prepare_build_editor(
     request: sd.Request[Any, RedstoneSquid],
     build: Build,
-    builds: BuildService | None = None,
     *,
     recovered: bool = False,
     session: UUID | None = None,
@@ -38,37 +36,33 @@ async def prepare_build_editor(
 
     async def access(current: Build) -> EditAccess:
         current_actor = await actor()
-        may_edit_any = (await client.services.permissions.check(current_actor, BUILD_SUBMISSION_EDIT)).allowed
+        may_edit_any = (
+            await client.current_application().permissions.check(current_actor, BUILD_SUBMISSION_EDIT)
+        ).allowed
         return current.edit_access(current_actor.linked_account_id, may_edit_any=may_edit_any)
 
     # The editor keeps the scope it opened with; losing full access closes it rather than narrowing it.
     scope = await access(build)
-    context = ActingContext.for_actor(await actor())
-    is_moderator = (await client.services.permissions.check(context.effective, BUILD_SUBMISSION_EDIT)).allowed
+    opener_actor = await actor()
+    opener = client.application_for(opener_actor)
+    is_moderator = (await opener.permissions.check(opener_actor, BUILD_SUBMISSION_EDIT)).allowed
 
     async def authorize() -> bool:
         current = await access(build if prepared is None else prepared.build)
         return scope is not EditAccess.NONE and current in {scope, EditAccess.FULL}
 
     def render_build(current: Build) -> BuildCard:
-        return BuildCard(
-            current,
-            client.media_previews,
-            schematic_summaries=client.services.schematic_summaries,
-            published_media=client.services.published_build_media,
-        )
+        return BuildCard.for_invocation(client, current)
 
     async def refresh_posts(build_id: int) -> None:
         await client.refresh_posts("build", str(build_id))
 
-    forms = client.services.submission_forms
-    manifest = await forms.edit_manifest(locale=None, context=context)
+    manifest = await opener.submission_forms.edit_manifest(locale=None)
     category = build.category.value.lower()
 
     async def load_options(source: str) -> tuple[ChoiceOption, ...]:
-        return (
-            await forms.options(source, category, locale=None, context=ActingContext.for_actor(await actor()))
-        ).options
+        forms = client.application_for(await actor()).submission_forms
+        return (await forms.options(source, category, locale=None)).options
 
     # Load every catalogue now: the restriction and pattern catalogues decide which of the build's
     # names are resolved, and the others label its saved answers in the overview.
@@ -82,11 +76,10 @@ async def prepare_build_editor(
     )
     prepared = BuildEditScreen(
         build,
-        client.services.builds if builds is None else builds,
+        client,
         workspace,
         node=render_build(build),
         authorize=authorize,
-        edits=client.services.edits,
         actor=actor,
         render_build=render_build,
         refresh_posts=refresh_posts,

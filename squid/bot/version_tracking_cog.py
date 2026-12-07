@@ -1,8 +1,7 @@
 """Minecraft version catalogue management."""
 
-from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, Protocol, Self, override
+from typing import TYPE_CHECKING, Any, Self, override
 
 import discord
 
@@ -14,7 +13,7 @@ from squid.bot.ui import render_payload, text_node, tr
 from squid.bot.utils.permissions import Grants, requires_grant
 from squid.core.actors import ActingContext
 from squid.core.permissions.domain.catalogue import VERSION_ENTRY_CREATE
-from squid.core.versions.domain import Edition, VersionEntry
+from squid.core.versions.domain import Edition
 from squid.core.versions.errors import InvalidVersionError
 from squid_i18n import md_tr
 from squid_ui.content.text import localization_scope
@@ -24,23 +23,6 @@ from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 if TYPE_CHECKING:
     import squid.bot.app
-
-
-class VersionOperations(Protocol):
-    """Version reads and writes used by the live catalogue."""
-
-    async def list_display(
-        self, edition: Edition, *, limit: int | None = None, context: ActingContext
-    ) -> Sequence[str]: ...
-
-    async def add(
-        self,
-        version_string: str,
-        *,
-        edition: Edition | None = None,
-        breaks_compatibility: bool = False,
-        context: ActingContext,
-    ) -> VersionEntry: ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -56,13 +38,8 @@ class VersionScreen(sd.Screen):
 
     policy = sd.ResponseSpec(nav=sl.page_jump_nav, timeout=300, session=sd.SessionSpec("versions"))
 
-    def __init__(
-        self,
-        versions: VersionOperations,
-        *,
-        grants: Grants,
-    ) -> None:
-        self._versions = versions
+    def __init__(self, client: squid.bot.app.RedstoneSquid, *, grants: Grants) -> None:
+        self._client = client
         self.grants = grants
         self._browser: sp.Browser[VersionItem, ComponentsV2Target, sd.Request] | None = None
 
@@ -71,8 +48,9 @@ class VersionScreen(sd.Screen):
         await self._refresh()
 
     async def _refresh(self) -> None:
-        java = await self._versions.list_display("Java", context=ActingContext.current())
-        bedrock = await self._versions.list_display("Bedrock", context=ActingContext.current())
+        versions = self._client.current_application().versions
+        java = await versions.list_display("Java")
+        bedrock = await versions.list_display("Bedrock")
         entries = tuple(VersionItem("Java", value) for value in java) + tuple(
             VersionItem("Bedrock", value) for value in bedrock
         )
@@ -117,11 +95,10 @@ class VersionScreen(sd.Screen):
         edition = form.edition
         version_text = form.version
         version = str(
-            await self._versions.add(
+            await self._client.current_application().versions.add(
                 version_text,
                 edition=edition,
                 breaks_compatibility=form.breaks_compatibility,
-                context=ActingContext.current(),
             )
         )
         await self._refresh()
@@ -133,7 +110,6 @@ class VersionTracker[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT], name="Vers
 
     def __init__(self, bot: BotT):
         super().__init__(bot)
-        self.version_service = bot.services.versions
 
     @sd.command(
         name=to_locale_str(tr(t"command-versions-name = versions")),
@@ -141,14 +117,14 @@ class VersionTracker[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT], name="Vers
     )
     async def versions(self, request: sd.Request[Self, BotT]) -> VersionScreen:
         """Open the paged version catalogue."""
-        return VersionScreen(self.version_service, grants=await Grants.load(request, VERSION_ENTRY_CREATE))
+        return VersionScreen(self.bot, grants=await Grants.load(request, VERSION_ENTRY_CREATE))
 
     @sd.Cog.listener(name="on_message")
     async def on_message_version_add(self, message: discord.Message) -> None:
         """Ingest version announcements, ignoring our own replies and non-version posts."""
         if message.guild is None or message.guild.id != self.bot.owner_server_id:
             return
-        settings = await self.bot.services.settings.get_runtime(context=ActingContext.current())
+        settings = await self.bot.current_application().settings.get_runtime()
         channel_id = message.channel.id
         if channel_id != settings.version_tracker_channel_id:
             return
@@ -157,14 +133,13 @@ class VersionTracker[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT], name="Vers
         try:
             headline = message.content.split("\n", 1)[0].rstrip()
             suffix = " [breaking]"
-            version = await self.version_service.add(
-                headline.removesuffix(suffix),
-                breaks_compatibility=headline.endswith(suffix),
-                context=ActingContext.worker("discord.version-announcement"),
+            announcer = self.bot.open(ActingContext.worker("discord.version-announcement"))
+            version = await announcer.versions.add(
+                headline.removesuffix(suffix), breaks_compatibility=headline.endswith(suffix)
             )
         except InvalidVersionError:
             return
-        locale = await resolve_locale(message, self.bot.services.settings)
+        locale = await resolve_locale(message, self.bot)
         with localization_scope(localization_for(locale)):
             payload = render_payload(
                 [

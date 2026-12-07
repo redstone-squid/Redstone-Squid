@@ -26,11 +26,11 @@ class PostSubmittedBuildHandler:
     def __init__(self, bot: squid.bot.app.RedstoneSquid) -> None:
         self.bot = bot
 
-    async def handle(self, event: DomainEvent) -> None:
+    async def handle(self, event: DomainEvent, context: ActingContext) -> None:
         if event.schema_version not in self._SCHEMA_VERSIONS:
             msg = f"Unsupported build.submitted schema version {event.schema_version}"
             raise UnsupportedEventVersionError(msg)
-        build = await self.bot.services.build_queries.get(event.aggregate_id, context=ActingContext.current())
+        build = await self.bot.open(context).build_queries.get(event.aggregate_id)
         if build is None:
             logger.warning(
                 "Cannot post a submitted build that no longer exists",
@@ -48,8 +48,8 @@ class DeleteVotedMessageHandler:
     def __init__(self, bot: squid.bot.app.RedstoneSquid) -> None:
         self.bot = bot
 
-    async def handle(self, event: DomainEvent) -> None:
-        snapshot = await self.bot.services.votes.get_session(event.aggregate_id, context=ActingContext.current())
+    async def handle(self, event: DomainEvent, context: ActingContext) -> None:
+        snapshot = await self.bot.open(context).votes.get_session(event.aggregate_id)
         if snapshot is None or snapshot.is_open or snapshot.result is not VoteSessionResult.APPROVED:
             return
         target = snapshot.target

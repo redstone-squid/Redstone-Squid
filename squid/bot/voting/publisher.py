@@ -9,7 +9,7 @@ returned message so a retry can reuse the work already completed.
 import logging
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING
 
 import discord
 
@@ -17,9 +17,10 @@ from squid.bot._types import GuildMessageable
 from squid.bot.message_adapter import to_message_snapshot
 from squid.bot.ui import render_payload, text_node
 from squid.bot.voting.poll_wizard import parse_option_lines
-from squid.core.actors import ActingContext, application_operation
+from squid.core.actors import Actor
 from squid.core.permissions.domain.catalogue import VOTE_NETWORK_CREATE
 from squid.core.voting.domain import PollScope, VoteKind, VoteMenu, VoteVisibility
+from squid.runtime import BotApplication
 from squid_ui.ext.discord import send_to
 
 if TYPE_CHECKING:
@@ -52,30 +53,6 @@ class PollPublicationError(RuntimeError):
         self.pending = pending
 
 
-class PollPublisher(Protocol):
-    """Poll creation and Discord publication, as the wizard views need it."""
-
-    async def resolve_options(self, guild_id: int, lines: Sequence[str]) -> VoteMenu: ...
-
-    async def create_and_publish(
-        self,
-        *,
-        context: ActingContext,
-        channel: GuildMessageable,
-        question: str,
-        visibility: VoteVisibility,
-        duration_seconds: int,
-        menu: VoteMenu,
-        scope: PollScope = PollScope.GUILD,
-    ) -> PollPublication: ...
-
-    async def resume(
-        self, pending: PendingPollPublication, channel: GuildMessageable, *, context: ActingContext
-    ) -> PollPublication: ...
-
-    async def may_create_network(self, member: discord.Member) -> bool: ...
-
-
 class DiscordPollPublisher:
     """Publish polls into Discord channels on behalf of the wizard."""
 
@@ -84,9 +61,7 @@ class DiscordPollPublisher:
 
     async def palette(self, guild_id: int) -> tuple[str, ...]:
         """Return the guild's configured generic emoji palette."""
-        preset = await self._bot.services.votes.emoji_preset(
-            guild_id, VoteKind.GENERIC, context=ActingContext.current()
-        )
+        preset = await self._bot.current_application().votes.emoji_preset(guild_id, VoteKind.GENERIC)
         return tuple(alias.emoji for alias in preset.menu.aliases)
 
     async def resolve_options(self, guild_id: int, lines: Sequence[str]) -> VoteMenu:
@@ -98,11 +73,10 @@ class DiscordPollPublisher:
             emoji_is_usable=self._emoji_is_usable,
         )
 
-    @application_operation
     async def create_and_publish(
         self,
         *,
-        context: ActingContext,
+        actor: Actor,
         channel: GuildMessageable,
         question: str,
         visibility: VoteVisibility,
@@ -112,16 +86,17 @@ class DiscordPollPublisher:
     ) -> PollPublication:
         """Create a durable poll, then attach its initial card with one automatic retry.
 
-        Publication failure raises `PollPublicationError` with the same session ID
-        and any message returned by Discord. Network polls use unscoped aliases
-        so cards in other guilds can offer the same choices.
+        The poll is created and attached as `actor`. Publication failure raises
+        `PollPublicationError` with the same session ID and any message returned
+        by Discord. Network polls use unscoped aliases so cards in other guilds
+        can offer the same choices.
         """
         if scope is PollScope.NETWORK:
             # Aliases resolved against the author's guild would leave every other
             # server's card with nothing to react to.
             menu = replace(menu, aliases=tuple(replace(alias, guild_id=None) for alias in menu.aliases))
-        session_id = await self._bot.services.votes.create_generic_poll(
-            context=context,
+        application = self._bot.application_for(actor)
+        session_id = await application.votes.create_generic_poll(
             question=question,
             visibility=visibility,
             duration_seconds=duration_seconds,
@@ -130,10 +105,10 @@ class DiscordPollPublisher:
             scope=scope,
         )
         try:
-            return await self.attach(session_id, channel)
+            return await self.attach(application, session_id, channel)
         except PollPublicationError as first_failure:
             try:
-                return await self.resume(first_failure.pending, channel, context=context)
+                return await self.resume(application, first_failure.pending, channel)
             except PollPublicationError as final_failure:
                 pending = final_failure.pending
                 attributes: dict[str, int | str] = {"squid.vote.session_id": pending.vote_session_id}
@@ -152,34 +127,37 @@ class DiscordPollPublisher:
     async def may_create_network(self, member: discord.Member) -> bool:
         """Whether `member` may publish a poll into every server's vote channel."""
         subject = await self._bot.actors.resolve(member)
-        return (await self._bot.services.permissions.check(subject, VOTE_NETWORK_CREATE)).allowed
+        return (await self._bot.current_application().permissions.check(subject, VOTE_NETWORK_CREATE)).allowed
 
-    async def attach(self, vote_session_id: int, channel: GuildMessageable) -> PollPublication:
+    async def attach(
+        self, application: BotApplication, vote_session_id: int, channel: GuildMessageable
+    ) -> PollPublication:
         """Send and attach one card, preserving retry state if either step fails."""
         try:
             message = await self._send_placeholder(channel)
         except Exception as error:
             raise PollPublicationError(PendingPollPublication(vote_session_id, None)) from error
-        return await self.attach_message(vote_session_id, message)
+        return await self.attach_message(application, vote_session_id, message)
 
-    async def attach_message(self, vote_session_id: int, message: discord.Message) -> PollPublication:
+    async def attach_message(
+        self, application: BotApplication, vote_session_id: int, message: discord.Message
+    ) -> PollPublication:
         """Attach an already sent message, safe to repeat after a partial failure."""
         try:
-            await self._bot.services.messages.observe(to_message_snapshot(message), context=ActingContext.current())
-            await self._bot.services.votes.attach_message(vote_session_id, message.id, context=ActingContext.current())
+            await application.messages.observe(to_message_snapshot(message))
+            await application.votes.attach_message(vote_session_id, message.id)
             await self._bot.refresh_posts("vote_session", str(vote_session_id))
         except Exception as error:
             raise PollPublicationError(PendingPollPublication(vote_session_id, message)) from error
         return PollPublication(vote_session_id, message)
 
-    @application_operation
     async def resume(
-        self, pending: PendingPollPublication, channel: GuildMessageable, *, context: ActingContext
+        self, application: BotApplication, pending: PendingPollPublication, channel: GuildMessageable
     ) -> PollPublication:
         """Resume the same session and reuse a message that Discord already accepted."""
         if pending.message is None:
-            return await self.attach(pending.vote_session_id, channel)
-        return await self.attach_message(pending.vote_session_id, pending.message)
+            return await self.attach(application, pending.vote_session_id, channel)
+        return await self.attach_message(application, pending.vote_session_id, pending.message)
 
     async def _send_placeholder(self, channel: GuildMessageable) -> discord.Message:
         result = await send_to(channel)(render_payload([text_node("Publishing poll…")]))

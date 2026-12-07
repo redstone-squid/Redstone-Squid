@@ -8,7 +8,7 @@ from sqlalchemy import Select, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from squid.core.accounts.infrastructure.attribution import attributed_credits
-from squid.core.actors import ActingContext
+from squid.core.actors import Actor
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import Build
 from squid.core.exports import Download, ExportFormat, ExportTable, encode_export
@@ -224,12 +224,13 @@ async def submission_rows(session: AsyncSession, account_id: int) -> AsyncIterat
 
 
 class AccountExports:
-    def __init__(self, snapshots: ExportSnapshots[UnitOfWork]):
+    def __init__(self, snapshots: ExportSnapshots[UnitOfWork], *, actor: Actor):
+        self._actor = actor
         self.snapshots = snapshots
 
-    async def download(self, file_format: ExportFormat, *, context: ActingContext) -> Download:
+    async def download(self, file_format: ExportFormat) -> Download:
         """Export everything the acting account owns or is credited with."""
-        account_id = context.effective.require_account_id()
+        account_id = self._actor.require_account_id()
         async with self.snapshots() as snapshot:
             session = snapshot.session
             credits = attributed_credits(viewer_account_id=account_id)

@@ -7,6 +7,7 @@ import discord
 import squid_ui as sl
 import squid_ui.ext.discord as sd
 from squid.bot.accounts.identity import ensure_account
+from squid.bot.actors import invocation_context
 from squid.bot.app import RedstoneSquid
 from squid.bot.catalogue.browse import BuildBrowseScreen
 from squid.bot.catalogue.build_label import build_label
@@ -49,27 +50,30 @@ class ReportInboxScreen(sd.Screen[None, Any, RedstoneSquid]):
 
     def __init__(
         self,
-        reports: CatalogueReports,
+        client: RedstoneSquid,
         context: ActingContext,
         grants: Grants,
         site_url: str | None = None,
     ) -> None:
-        self.reports = reports
+        self.client = client
         self.context = context
         self.grants = grants
         self.site_url = site_url
         """The public catalogue, to link reported records to their pages."""
         self.case = None
 
+    def _reports(self) -> CatalogueReports:
+        # The inbox acts as its opener, whoever presses later.
+        return self.client.open(self.context).catalogue_reports
+
     @router.route("/reports")
     @classmethod
     async def open(cls, request: AppRequest) -> Self:
-        services = request.client.services
-        await ensure_account(request, services.accounts)
-        context = ActingContext.for_actor(await request.client.actors.resolve(request, refresh=True))
-        await services.permissions.require(context.effective, REPORT_LIST)
+        await ensure_account(request)
+        context = invocation_context().with_actor(await request.client.actors.resolve(request, refresh=True))
+        await request.client.open(context).permissions.require(context.effective, REPORT_LIST)
         screen = cls(
-            services.catalogue_reports,
+            request.client,
             context,
             await Grants.load(request, REPORT_RESOLVE, BUILD_SUBMISSION_RECLASSIFY),
             request.client.notification_site_url,
@@ -206,10 +210,10 @@ class ReportInboxScreen(sd.Screen[None, Any, RedstoneSquid]):
                 return md_tr(t"report-inbox-line = No details — {reporter}, {when}")
 
     async def _load(self) -> None:
-        cases = await self.reports.open_cases(self.position, 2, context=self.context)
+        cases = await self._reports().open_cases(self.position, 2)
         if not cases and self.position > 0:
             self.position -= 1
-            cases = await self.reports.open_cases(self.position, 2, context=self.context)
+            cases = await self._reports().open_cases(self.position, 2)
         self.case = cases[0] if cases else None
         self.has_next = len(cases) > 1
 
@@ -235,18 +239,16 @@ class ReportInboxScreen(sd.Screen[None, Any, RedstoneSquid]):
         assert self.case is not None
         group = self.case.group
         if group.record_id is not None:
-            await self.reports.resolve_record(group.record_id, status, context=self.context)
+            await self._reports().resolve_record(group.record_id, status)
         else:
             assert group.build_id is not None
-            await self.reports.resolve_build(group.build_id, group.kind, status, context=self.context)
+            await self._reports().resolve_build(group.build_id, group.kind, status)
         self.notice = notice
         await self._load()
 
     async def _take_down(self, event: sl.SubmitEvent[Any]) -> None:
         assert self.case is not None and self.case.group.build_id is not None
-        await self.reports.take_down(
-            self.case.group.build_id, cast(str | None, event.values.get("reason")), context=self.context
-        )
+        await self._reports().take_down(self.case.group.build_id, cast(str | None, event.values.get("reason")))
         self.notice = tr(
             t"report-inbox-taken-down = Taken down. Its maintainers were told, and its reports are closed."
         )

@@ -2,7 +2,6 @@
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from types import SimpleNamespace
 from typing import Any, cast, override
 
 import discord
@@ -13,7 +12,8 @@ import squid_ui as sl
 import squid_ui.ext.discord as sd
 from squid.bot.settings.screen import SettingsPanel
 from squid.bot.utils.permissions import Grants
-from squid.core.actors import ActingContext, Actor, UserActor
+from squid.core.actors import Actor, UserActor
+from squid.core.edits.application import EditRunner
 from squid.core.edits.domain import (
     EditCommand,
     EditOutcome,
@@ -37,7 +37,8 @@ from squid_reactivity import ReactiveWriteError, transaction
 from squid_reactivity.transactions import readonly_transaction
 from squid_ui.ext.discord.testing import commit_render, delivered_to, http_error, interaction_harness, message_harness
 from squid_ui.testing import RecordingResponder, submit_event
-from tests.support.discord import make_layout_bot
+from tests.support.acting import ActorBound
+from tests.support.discord import FakeClient, make_layout_bot
 from tests.support.edits import bound_revisions
 from tests.support.grants import grants
 from tests.support.services import bot_application
@@ -87,36 +88,24 @@ class FakeSettingsService(SettingsService):
         self.clears: list[tuple[int, Setting]] = []
 
     @override
-    async def guild_snapshot(self, guild_id: int, *, context: ActingContext) -> tuple[GuildSettings, int]:
+    async def guild_snapshot(self, guild_id: int) -> tuple[GuildSettings, int]:
         voting = {}
         for kind in VoteKind:
-            weights = await self.votes.get_role_weights(guild_id, kind, context=context)
+            weights = await self.votes.get_role_weights(guild_id, kind)
             voting[kind] = VoteConfiguration(None, tuple(weight for weight in weights if weight.kind == kind))
         return GuildSettings(
             **{name: self.stored.get(key) for key, name in CHANNEL_FIELDS.items()}, locale=self.locale, voting=voting
         ), self.revision
 
     @override
-    async def get_all(self, server_id: int, *, context: ActingContext) -> SettingOptions:
+    async def get_all(self, server_id: int) -> SettingOptions:
         del server_id
         return cast(SettingOptions, dict(self.stored))
 
-    async def set_channel(self, server_id: int, setting: ScalarChannelSetting, channel_id: int) -> None:
-        self.channel_writes.append((server_id, setting, channel_id))
-        self.stored[setting] = channel_id
-
-    async def clear(self, server_id: int, setting: Setting) -> None:
-        self.clears.append((server_id, setting))
-        self.stored.pop(setting, None)
-
     @override
-    async def get_locale(self, server_id: int, *, context: ActingContext) -> str | None:
+    async def get_locale(self, server_id: int) -> str | None:
         del server_id
         return self.locale
-
-    async def set_locale(self, server_id: int, locale: str | None) -> None:
-        del server_id
-        self.locale = locale
 
 
 class FakeVoteService(VoteService):
@@ -125,17 +114,15 @@ class FakeVoteService(VoteService):
         self.role_weight_error: RuntimeError | None = None
 
     @override
-    async def configuration(self, guild_id: int, kind: VoteKind, *, context: ActingContext) -> VoteConfiguration:
+    async def configuration(self, guild_id: int, kind: VoteKind) -> VoteConfiguration:
         return VoteConfiguration(None, self.role_weights)
 
     @override
-    async def emoji_preset(self, guild_id: int, kind: VoteKind, *, context: ActingContext) -> EmojiPreset:
+    async def emoji_preset(self, guild_id: int, kind: VoteKind) -> EmojiPreset:
         return EmojiPreset(guild_id, kind, VoteMenu(()))
 
     @override
-    async def get_role_weights(
-        self, guild_id: int, kind: VoteKind, *, context: ActingContext
-    ) -> tuple[RoleWeight, ...]:
+    async def get_role_weights(self, guild_id: int, kind: VoteKind) -> tuple[RoleWeight, ...]:
         del guild_id, kind
         if self.role_weight_error is not None:
             raise self.role_weight_error
@@ -178,13 +165,17 @@ def make_component_panel(
     async def actor() -> Actor:
         return UserActor(account_id=1, guild_id=GUILD_ID)
 
-    async def execute(command: EditCommand, *, context: ActingContext) -> EditResult:
-        actor = context.effective
+    class Edits(ActorBound, EditRunner):
+        @override
+        async def execute(self, command: EditCommand) -> EditResult:
+            return await execute(command, self.acting_actor())
+
+    async def execute(command: EditCommand, actor: Actor) -> EditResult:
         if not await panel.settings.grants.allows(SETTINGS_SERVER_EDIT):
             raise AuthorizationError
         if bound_revisions(command)[0].value != settings.revision:
             raise RevisionConflictError(bound_revisions(command)[0], settings.revision)
-        current, _ = await settings.guild_snapshot(GUILD_ID, context=context)
+        current, _ = await settings.guild_snapshot(GUILD_ID)
         before = EditValues.of(current.model_dump(mode="json"))
         after = before.patch(command.values)
         values = after.unpack()
@@ -193,9 +184,11 @@ def make_component_panel(
                 continue
             channel = cast(int | None, values[name])
             if channel is None:
-                await settings.clear(GUILD_ID, key)
+                settings.clears.append((GUILD_ID, key))
+                settings.stored.pop(key, None)
             else:
-                await settings.set_channel(GUILD_ID, key, channel)
+                settings.channel_writes.append((GUILD_ID, key, channel))
+                settings.stored[key] = channel
         settings.locale = cast(str | None, values["locale"])
         voting = GuildSettings.model_validate(values).voting
         votes.role_weights = tuple(weight for configuration in voting.values() for weight in configuration.weights)
@@ -210,8 +203,7 @@ def make_component_panel(
         )
 
     panel = SettingsPanel(
-        settings=settings,
-        edits=cast(Any, SimpleNamespace(execute=execute)),
+        client=FakeClient.serving(bot_application(settings=settings, edits=Edits())),
         actor=actor,
         guild=make_guild(channels=channels if channels is not None else {12: "general"}),
         grants=grants(*EVERYTHING),
@@ -252,7 +244,7 @@ async def test_a_half_loaded_voting_page_is_not_left_applied() -> None:
     panel, _, _ = make_component_panel()
     await panel.open_voting(VoteKind.BUILD)
     loaded_preset = panel.voting.configuration.preset
-    votes = cast(FakeSettingsService, panel.settings._settings).votes
+    votes = cast(FakeSettingsService, panel.settings.edits._client.current_application().settings).votes
     votes.role_weight_error = RuntimeError("database is down")
 
     with pytest.raises(RuntimeError, match="database is down"), transaction():
@@ -395,7 +387,7 @@ async def test_diagnostics_rechecks_access_and_refreshes_settings() -> None:
     async def navigate(destination: str) -> None:
         key = next(key for key in message_root.snapshot().handler_keys if key.endswith(destination))
         interaction = interaction_harness(user_id=1)
-        interaction.client = make_layout_bot(services=bot_application())
+        interaction.client = make_layout_bot(application=bot_application())
         await message_root.dispatch(key, interaction, generation=message_root.generation)
 
     settings.stored["Vote"] = 13
@@ -467,7 +459,7 @@ async def test_clearing_the_weight_form_removes_the_existing_role_weight() -> No
 async def test_a_reset_press_after_an_undelivered_arm_only_arms_again() -> None:
     """The reader never saw "Confirm reset", so their next press must not reset voting."""
     panel, _, message_root = make_component_panel()
-    votes = cast(FakeSettingsService, panel.settings._settings).votes
+    votes = cast(FakeSettingsService, panel.settings.edits._client.current_application().settings).votes
     weight = RoleWeight(GUILD_ID, VoteKind.BUILD, 101, 2)
     votes.role_weights = (weight,)
     with transaction():

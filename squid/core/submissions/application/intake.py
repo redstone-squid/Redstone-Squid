@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Protocol
 from uuid import UUID
 
-from squid.core.actors import ActingContext, Actor, WorkerActor
+from squid.core.actors import Actor, WorkerActor
 from squid.core.errors import ConflictError, NotFoundError, ValidationError
 from squid.core.media.application.jobs import (
     MediaDraftUploadAuthorization,
@@ -61,7 +61,9 @@ class SubmissionAttachmentIntake:
         media: MediaProcessingJobService | None,
         *,
         uow_factory: UnitOfWorkFactory[AttachmentIntakeUnitOfWork],
+        actor: Actor,
     ) -> None:
+        self._actor = actor
         self._drafts = drafts
         self._uow_factory = uow_factory
         self._schematics = schematics
@@ -77,47 +79,41 @@ class SubmissionAttachmentIntake:
         return SCHEMATIC_FILE_SCHEMA_MAX_BYTES
 
     async def reserve(
-        self, draft_id: UUID, source_id: UUID, filename: str, content_type: str | None, *, context: ActingContext
+        self, draft_id: UUID, source_id: UUID, filename: str, content_type: str | None
     ) -> SuppliedAttachment:
         """Record the supplied file before the client adapter downloads it."""
-        actor = context.effective
-        with context.scope():
-            async with self._uow_factory() as uow:
-                if source_id.int == 0 or not filename.strip() or len(filename) > 255:
-                    message = "A supplied attachment needs a valid identifier and filename."
-                    raise ValidationError(message)
-                kind = classify_supplied_file(filename, content_type)
-                attachment = SuppliedAttachment(source_id, filename, kind, IntakeStatus.PENDING)
-                await uow.attachment_intake.reserve(
-                    await self._drafts.get_accessible_in(uow, draft_id, actor), attachment
-                )
-                await uow.commit()
-                return attachment
+        actor = self._actor
+        async with self._uow_factory() as uow:
+            if source_id.int == 0 or not filename.strip() or len(filename) > 255:
+                message = "A supplied attachment needs a valid identifier and filename."
+                raise ValidationError(message)
+            kind = classify_supplied_file(filename, content_type)
+            attachment = SuppliedAttachment(source_id, filename, kind, IntakeStatus.PENDING)
+            await uow.attachment_intake.reserve(await self._drafts.get_accessible_in(uow, draft_id, actor), attachment)
+            await uow.commit()
+            return attachment
 
-    async def register_file(
-        self, draft_id: UUID, source_id: UUID, path: Path, content_type: str | None, *, context: ActingContext
-    ) -> None:
+    async def register_file(self, draft_id: UUID, source_id: UUID, path: Path, content_type: str | None) -> None:
         """Pass downloaded bytes to the media or schematic service and record the outcome."""
-        actor = context.effective
-        with context.scope():
-            async with self._uow_factory() as uow:
-                draft = await self._drafts.get_accessible_in(uow, draft_id, actor)
-                attachment = next(
-                    (item for item in await uow.attachment_intake.list(draft_id) if item.id == source_id), None
-                )
-            if attachment is None:
-                raise NotFoundError
-            if attachment.status is IntakeStatus.DISCARDED and not attachment.history_managed:
-                message = "This supplied file was discarded; supply a new file identifier."
-                raise ConflictError(message)
-            if content_type in {None, "application/octet-stream"}:
-                content_type = mimetypes.guess_type(attachment.filename)[0]
-            try:
-                await self._register(draft, actor, attachment, path, content_type)
-            except Exception:
-                await self._set_status(draft_id, source_id, IntakeStatus.FAILED)
-                raise
-            await self._set_status(draft_id, source_id, IntakeStatus.READY)
+        actor = self._actor
+        async with self._uow_factory() as uow:
+            draft = await self._drafts.get_accessible_in(uow, draft_id, actor)
+            attachment = next(
+                (item for item in await uow.attachment_intake.list(draft_id) if item.id == source_id), None
+            )
+        if attachment is None:
+            raise NotFoundError
+        if attachment.status is IntakeStatus.DISCARDED and not attachment.history_managed:
+            message = "This supplied file was discarded; supply a new file identifier."
+            raise ConflictError(message)
+        if content_type in {None, "application/octet-stream"}:
+            content_type = mimetypes.guess_type(attachment.filename)[0]
+        try:
+            await self._register(draft, actor, attachment, path, content_type)
+        except Exception:
+            await self._set_status(draft_id, source_id, IntakeStatus.FAILED)
+            raise
+        await self._set_status(draft_id, source_id, IntakeStatus.READY)
 
     async def _register(
         self,
@@ -133,17 +129,14 @@ class SubmissionAttachmentIntake:
                 raise ValidationError(message)
             await self._schematics.upload(
                 draft.snapshot.id,
-                context=ActingContext.for_actor(actor),
                 filename=attachment.filename,
                 data=path.read_bytes(),
                 upload_id=attachment.id,
             )
         elif attachment.kind in {"image", "video"} and self._media is not None:
-            existing = await self._media.get(attachment.id, context=ActingContext.current())
+            existing = await self._media.get(attachment.id)
             if existing is not None and existing.upload.draft_id != draft.snapshot.id:
-                if not await self._media.attach(
-                    existing.upload.draft_id, draft.snapshot.id, attachment.id, context=ActingContext.current()
-                ):
+                if not await self._media.attach(existing.upload.draft_id, draft.snapshot.id, attachment.id):
                     message = "This shared file is no longer available; upload a replacement."
                     raise ConflictError(message)
                 return
@@ -160,59 +153,51 @@ class SubmissionAttachmentIntake:
                 authorization=MediaDraftUploadAuthorization(
                     owner_account_id=draft.snapshot.owner_account_id, draft_revision=draft.snapshot.revision
                 ),
-                context=ActingContext.current(),
             )
         else:
             message = "This file type cannot currently be processed; retry or explicitly discard it."
             raise ValidationError(message)
 
-    async def fail(self, draft_id: UUID, source_id: UUID, *, context: ActingContext) -> None:
+    async def fail(self, draft_id: UUID, source_id: UUID) -> None:
         """Retain a download failure for explicit retry or discard."""
-        actor = context.effective
-        with context.scope():
-            async with self._uow_factory() as uow:
-                await self._drafts.get_accessible_in(uow, draft_id, actor)
-                await uow.attachment_intake.set_status(draft_id, source_id, IntakeStatus.FAILED)
-                await uow.commit()
+        actor = self._actor
+        async with self._uow_factory() as uow:
+            await self._drafts.get_accessible_in(uow, draft_id, actor)
+            await uow.attachment_intake.set_status(draft_id, source_id, IntakeStatus.FAILED)
+            await uow.commit()
 
-    async def list(self, draft_id: UUID, *, context: ActingContext) -> tuple[SuppliedAttachment, ...]:
-        actor = context.effective
-        with context.scope():
-            async with self._uow_factory() as uow:
-                await self._drafts.get_accessible_in(uow, draft_id, actor)
-                return await uow.attachment_intake.list(draft_id)
+    async def list(self, draft_id: UUID) -> tuple[SuppliedAttachment, ...]:
+        actor = self._actor
+        async with self._uow_factory() as uow:
+            await self._drafts.get_accessible_in(uow, draft_id, actor)
+            return await uow.attachment_intake.list(draft_id)
 
-    async def discard(self, draft_id: UUID, source_id: UUID, *, context: ActingContext) -> None:
+    async def discard(self, draft_id: UUID, source_id: UUID) -> None:
         """Discard processor references before resolving the supplied-file requirement."""
-        with context.scope():
-            attachment = next(
-                (item for item in await self.list(draft_id, context=context) if item.id == source_id), None
-            )
-            if attachment is None:
-                raise NotFoundError
-            if attachment.status is IntakeStatus.DISCARDED:
-                return
-            if attachment.source is not None:
-                await self.reserve(
-                    draft_id, source_id, attachment.filename, attachment.source.content_type, context=context
-                )
-            if attachment.kind == "schematic":
-                if any(item.id == source_id for item in await self._schematics.list(draft_id, context=context)):
-                    await self._schematics.discard(draft_id, source_id, context=context)
-            elif attachment.kind in {"image", "video"} and self._media is not None:
-                await self._media.discard(draft_id, source_id, context=context)
-            await self._set_status(draft_id, source_id, IntakeStatus.DISCARDED)
+        attachment = next((item for item in await self.list(draft_id) if item.id == source_id), None)
+        if attachment is None:
+            raise NotFoundError
+        if attachment.status is IntakeStatus.DISCARDED:
+            return
+        if attachment.source is not None:
+            await self.reserve(draft_id, source_id, attachment.filename, attachment.source.content_type)
+        if attachment.kind == "schematic":
+            if any(item.id == source_id for item in await self._schematics.list(draft_id)):
+                await self._schematics.discard(draft_id, source_id)
+        elif attachment.kind in {"image", "video"} and self._media is not None:
+            await self._media.discard(draft_id, source_id)
+        await self._set_status(draft_id, source_id, IntakeStatus.DISCARDED)
 
     async def _set_status(self, draft_id: UUID, source_id: UUID, status: IntakeStatus) -> None:
         async with self._uow_factory() as uow:
             await uow.attachment_intake.set_status(draft_id, source_id, status)
             await uow.commit()
 
-    async def issues_for_draft(self, draft_id: UUID, *, context: ActingContext) -> tuple[SubmissionAttentionIssue, ...]:
+    async def issues_for_draft(self, draft_id: UUID) -> tuple[SubmissionAttentionIssue, ...]:
         """Read unresolved attachment requirements for submission preparation."""
         async with self._uow_factory() as uow:
-            if not isinstance(context.effective, WorkerActor):
-                await self._drafts.get_accessible_in(uow, draft_id, context.effective)
+            if not isinstance(self._actor, WorkerActor):
+                await self._drafts.get_accessible_in(uow, draft_id, self._actor)
             return await uow.attachment_intake.issues_for_draft(draft_id)
 
 

@@ -12,6 +12,7 @@ import pytest
 from discord import app_commands
 from discord.ext import commands as ext_commands
 
+from squid.core.cache import TtlCache
 from squid.core.suggestions.application import SuggestionRegistry
 from squid.core.suggestions.infrastructure.catalogue import build_registry
 
@@ -34,6 +35,7 @@ def discord_registry() -> SuggestionRegistry:
     stub = cast(Any, object())
     return build_registry(
         repository=stub,
+        cache=TtlCache(),
         search=stub,
         versions=stub,
         tags=stub,

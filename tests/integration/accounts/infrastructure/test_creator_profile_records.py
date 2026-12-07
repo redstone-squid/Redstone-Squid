@@ -25,6 +25,7 @@ from squid.core.persistence.base import Base
 from squid.core.unit_of_work import UnitOfWorkFactory
 from tests.support.build_edits import build_edit_session
 from tests.support.build_edits import transact_build_edit as transact
+from tests.support.database import TEST_WORKER
 
 JAVA_UUID = UUID("11111111-1111-1111-1111-111111111111")
 CONSENT = PrivacyNoticeReceipt(PRIVACY_NOTICE_VERSION, Instant.from_utc(2026, 8, 4))
@@ -40,7 +41,7 @@ def async_session_factory(
 
 @pytest.fixture
 def repository(async_session_factory: async_sessionmaker[AsyncSession]) -> UnitOfWorkFactory[SqlAlchemyUnitOfWork]:
-    return partial(SqlAlchemyUnitOfWork, async_session_factory, verification_code_pepper="pepper")
+    return partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER, verification_code_pepper="pepper")
 
 
 async def _credit_builds(

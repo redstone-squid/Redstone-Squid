@@ -3,13 +3,14 @@
 from datetime import UTC, datetime
 from functools import partial
 
+import anyio
 import pytest
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.models import Account
-from squid.core.actors import ActingContext, AnonymousActor
+from squid.core.actors import AnonymousActor
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.expansion import (
     DoorParameterization,
@@ -35,7 +36,7 @@ from squid.core.records.models import (
 from squid.core.records.timeline_models import TimelineTitle
 from squid.core.versions.models import Version
 from tests.support.build_edits import build_edit_session
-from tests.support.database import record_queries
+from tests.support.database import TEST_WORKER, record_queries
 from tests.support.public_builds import public_builds
 
 
@@ -216,22 +217,23 @@ async def test_width_lookup_reads_stored_families_and_fixed_exceptions_without_w
     models = (TimelineTitle, RecordDefinition, ComputationRun, RulesRevision, RecordRecomputeQueueItem)
     async with sessions() as session:
         before = [await session.scalar(select(func.count()).select_from(model)) for model in models]
-    factory = partial(SqlAlchemyUnitOfWork, sessions)
+    factory = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
     service = RangePublicationService(
         PermissionService(uow_factory=factory),
         uow_factory=factory,
         analyzer=SubprocessRangeAnalyzer(),
         builds=public_builds(factory),
+        actor=AnonymousActor(),
+        publishing=anyio.CapacityLimiter(1),
+        live_lookups=anyio.CapacityLimiter(2),
     )
     with record_queries(sessions) as statements:
-        result = await service.lookup(
-            DoorRangeQuery(height=3, version_id=version_id), context=ActingContext.direct(AnonymousActor())
-        )
+        result = await service.lookup(DoorRangeQuery(height=3, version_id=version_id))
         assert result.analysis.status is RegionAnalysisStatus.EXACT
         assert {c.build_id for c in result.configurations} == {family_id, fixed_id}
         for width in (1, 2, 5, 6, 7, 9, 9999):
             region = next(r for r in result.analysis.regions if r.domain.contains(width))
-            async with SqlAlchemyUnitOfWork(sessions) as uow:
+            async with SqlAlchemyUnitOfWork(sessions, TEST_WORKER) as uow:
                 sources = await uow.record_candidates.list_for_door_widths(
                     3, 1, "Door", version_id, minimum=width, maximum=width
                 )
@@ -245,14 +247,11 @@ async def test_width_lookup_reads_stored_families_and_fixed_exceptions_without_w
                 minimum=7,
                 maximum=9999,
                 version_id=version_id,
-            ),
-            context=ActingContext.direct(AnonymousActor()),
+            )
         )
         assert {c.build_id for c in clipped.configurations} == {family_id}
         assert all(r.resolution.holder_ids == (family_id,) for r in clipped.analysis.regions)
-        empty = await service.lookup(
-            DoorRangeQuery(height=3, orientation="Skydoor"), context=ActingContext.direct(AnonymousActor())
-        )
+        empty = await service.lookup(DoorRangeQuery(height=3, orientation="Skydoor"))
         assert empty.analysis.status is RegionAnalysisStatus.EXACT
         assert not empty.analysis.regions[0].resolution
     assert not any(statement.lstrip().upper().startswith(("INSERT", "UPDATE", "DELETE")) for statement in statements)

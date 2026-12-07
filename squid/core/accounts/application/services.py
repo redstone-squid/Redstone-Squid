@@ -53,7 +53,7 @@ from squid.core.accounts.models import (
     CreatorAlias,
     MergeTicket,
 )
-from squid.core.actors import ActingContext, Actor, application_operation
+from squid.core.actors import Actor
 from squid.core.errors import ConflictError, InvalidStateError
 from squid.core.pagination import Page, PageSelector
 from squid.core.permissions.application import PermissionService
@@ -125,7 +125,9 @@ class AccountService:
         verification_code_factory: Callable[[], int],
         *,
         uow_factory: UnitOfWorkFactory[AccountUnitOfWork],
+        actor: Actor,
     ):
+        self._actor = actor
         self._uow_factory = uow_factory
         self._permissions = PermissionService(uow_factory=uow_factory)
         self._minecraft_username_lookup = minecraft_username_lookup
@@ -141,17 +143,15 @@ class AccountService:
         async with self._uow_factory() as uow:
             return await uow.accounts.get_by_id(account_id)
 
-    @application_operation
-    async def catalogue_preferences(self, *, context: ActingContext) -> Sequence[CataloguePreference]:
+    async def catalogue_preferences(self) -> Sequence[CataloguePreference]:
         async with self._uow_factory() as uow:
-            return await uow.accounts.catalogue_preferences(context.effective.require_account_id())
+            return await uow.accounts.catalogue_preferences(self._actor.require_account_id())
 
-    @application_operation
-    async def save_catalogue_preference(self, *, scope: str, filters: str, sort: str, context: ActingContext) -> None:
+    async def save_catalogue_preference(self, *, scope: str, filters: str, sort: str) -> None:
         async with self._uow_factory() as uow:
             await uow.accounts.save_catalogue_preference(
                 CataloguePreference(
-                    account_id=context.effective.require_account_id(), scope=scope, filters=filters, sort=sort
+                    account_id=self._actor.require_account_id(), scope=scope, filters=filters, sort=sort
                 )
             )
             await uow.commit()
@@ -175,10 +175,9 @@ class AccountService:
             await uow.commit()
             return result
 
-    @application_operation
-    async def set_discord_build_indexing(self, *, enabled: bool, context: ActingContext) -> None:
+    async def set_discord_build_indexing(self, *, enabled: bool) -> None:
         """Save an explicit indexing choice for the acting account or verified Discord user."""
-        actor = context.effective.require_user()
+        actor = self._actor.require_user()
         async with self._uow_factory() as uow:
             if actor.account_id is None:
                 account = await uow.accounts.get_or_create_identity(
@@ -191,19 +190,13 @@ class AccountService:
             account.discord_build_indexing_enabled = enabled
             await uow.commit()
 
-    @application_operation
     async def merge_accounts(
-        self,
-        surviving_proof: RecentAccountProof,
-        absorbed_proof: RecentAccountProof,
-        *,
-        context: ActingContext,
-        now: Instant | None = None,
+        self, surviving_proof: RecentAccountProof, absorbed_proof: RecentAccountProof, *, now: Instant | None = None
     ) -> AccountMerge:
         """Merge two accounts only after recent, independent proof of both."""
         checked_at = now or Instant.now()
         if (
-            context.effective.require_account_id() != surviving_proof.account_id
+            self._actor.require_account_id() != surviving_proof.account_id
             or surviving_proof.account_id == absorbed_proof.account_id
             or not surviving_proof.is_recent_at(checked_at)
             or not absorbed_proof.is_recent_at(checked_at)
@@ -217,14 +210,8 @@ class AccountService:
             await uow.commit()
             return result
 
-    @application_operation
     async def delete_account(
-        self,
-        proof: RecentAccountProof,
-        credits: CreditRetention,
-        *,
-        context: ActingContext,
-        now: Instant | None = None,
+        self, proof: RecentAccountProof, credits: CreditRetention, *, now: Instant | None = None
     ) -> None:
         """Delete the caller's account after a recent sign-in.
 
@@ -237,7 +224,7 @@ class AccountService:
             RecentSignInRequiredError: The proof is for another account or too old.
             AccountDeletionBlockedError: Submissions are under review or votes the account opened are open.
         """
-        account_id = context.effective.require_account_id()
+        account_id = self._actor.require_account_id()
         if proof.account_id != account_id or not proof.is_recent_at(now or Instant.now()):
             raise RecentSignInRequiredError
         async with (
@@ -245,72 +232,68 @@ class AccountService:
             # Credit changes write build history; the tombstone remains their actor.
             uow.builds.editing(actor=account_id, operation="edit", source="account_deletion"),
         ):
-            await self._permissions.require(context.effective, ACCOUNT_SELF_MANAGE, uow=uow)
+            await self._permissions.require(self._actor, ACCOUNT_SELF_MANAGE, uow=uow)
             await uow.accounts.delete(account_id, credits)
             await uow.commit()
 
-    async def create_merge_code(self, *, context: ActingContext) -> tuple[str, MergeTicket]:
+    async def create_merge_code(self) -> tuple[str, MergeTicket]:
         """Create a single-use code for the account that will be absorbed in a merge.
 
         The caller must authenticate that account. Creation replaces any earlier ticket
         and records the proof timestamp used at redemption. The plaintext code is
         returned once; only its digest is stored.
         """
-        account_id = context.effective.require_account_id()
-        with context.scope():
-            async with self._uow_factory() as uow:
-                await self._permissions.require(context.effective, ACCOUNT_SELF_MANAGE, uow=uow)
-                code = base64.b32encode(secrets.token_bytes(MERGE_CODE_BYTES)).decode("ascii").rstrip("=")
-                # The pepper stays in infrastructure: the repository hashes, exactly as it does for a
-                # verification code, so no application-layer value is ever the stored one.
-                ticket = await uow.accounts.replace_merge_ticket(account_id, code, MERGE_TICKET_TTL_SECONDS)
-                result = code, ticket
-                await uow.commit()
-                return result
+        account_id = self._actor.require_account_id()
+        async with self._uow_factory() as uow:
+            await self._permissions.require(self._actor, ACCOUNT_SELF_MANAGE, uow=uow)
+            code = base64.b32encode(secrets.token_bytes(MERGE_CODE_BYTES)).decode("ascii").rstrip("=")
+            # The pepper stays in infrastructure: the repository hashes, exactly as it does for a
+            # verification code, so no application-layer value is ever the stored one.
+            ticket = await uow.accounts.replace_merge_ticket(account_id, code, MERGE_TICKET_TTL_SECONDS)
+            result = code, ticket
+            await uow.commit()
+            return result
 
-    async def preview_merge(self, code: str, *, context: ActingContext) -> MergePreview:
+    async def preview_merge(self, code: str) -> MergePreview:
         """Describe the account and credits a code would merge, without consuming the code.
 
         Show this before confirmation: completion deletes the absorbed account and
         turns its public creator ID into a permanent redirect.
         """
-        surviving_account_id = context.effective.require_account_id()
-        with context.scope():
-            async with self._uow_factory() as uow:
-                await self._permissions.require(context.effective, ACCOUNT_SELF_MANAGE, uow=uow)
-                ticket = await uow.accounts.peek_merge_ticket(_normalize_merge_code(code))
-                if ticket is None or ticket.account_id == surviving_account_id:
-                    # Self-merge is refused here as well as in `merge_accounts`, so the preview never
-                    # renders a confirmation for something that cannot commit.
-                    raise InvalidMergeCodeError
-                preview = await self._merge_preview(uow, ticket.account_id)
-                if preview is None:
-                    raise InvalidMergeCodeError
-                return preview
+        surviving_account_id = self._actor.require_account_id()
+        async with self._uow_factory() as uow:
+            await self._permissions.require(self._actor, ACCOUNT_SELF_MANAGE, uow=uow)
+            ticket = await uow.accounts.peek_merge_ticket(_normalize_merge_code(code))
+            if ticket is None or ticket.account_id == surviving_account_id:
+                # Self-merge is refused here as well as in `merge_accounts`, so the preview never
+                # renders a confirmation for something that cannot commit.
+                raise InvalidMergeCodeError
+            preview = await self._merge_preview(uow, ticket.account_id)
+            if preview is None:
+                raise InvalidMergeCodeError
+            return preview
 
-    async def complete_merge(self, code: str, *, context: ActingContext, now: Instant | None = None) -> AccountMerge:
+    async def complete_merge(self, code: str, *, now: Instant | None = None) -> AccountMerge:
         """Merge the account named by the code into the caller's account.
 
         The caller must authenticate the surviving account. The ticket's creation time
         supplies recent proof for the absorbed account. Ticket consumption and the merge
         share a transaction, so a failed merge does not spend the code.
         """
-        surviving_account_id = context.effective.require_account_id()
-        with context.scope():
-            async with (
-                self._uow_factory() as uow,
-                uow.builds.editing(actor=surviving_account_id, operation="account_merge", source="account_merge"),
-            ):
-                await self._permissions.require(context.effective, ACCOUNT_SELF_MANAGE, uow=uow)
-                ticket = await uow.accounts.consume_merge_ticket(_normalize_merge_code(code))
-                if ticket is None:
-                    raise InvalidMergeCodeError
-                result = await self._merge_ticket(uow, surviving_account_id, ticket, now or Instant.now())
-                await uow.commit()
-                return result
+        surviving_account_id = self._actor.require_account_id()
+        async with (
+            self._uow_factory() as uow,
+            uow.builds.editing(actor=surviving_account_id, operation="account_merge", source="account_merge"),
+        ):
+            await self._permissions.require(self._actor, ACCOUNT_SELF_MANAGE, uow=uow)
+            ticket = await uow.accounts.consume_merge_ticket(_normalize_merge_code(code))
+            if ticket is None:
+                raise InvalidMergeCodeError
+            result = await self._merge_ticket(uow, surviving_account_id, ticket, now or Instant.now())
+            await uow.commit()
+            return result
 
-    @application_operation
-    async def preview_merge_offer(self, absorbed_public_id: UUID, *, context: ActingContext) -> MergePreview:
+    async def preview_merge_offer(self, absorbed_public_id: UUID) -> MergePreview:
         """Describe the account a link conflict offered to merge into the caller's account.
 
         Linking an identity that another account holds issues the offer; see
@@ -319,9 +302,9 @@ class AccountService:
         Raises:
             MergeOfferNotFoundError: No live offer from that account names the caller.
         """
-        surviving_account_id = context.effective.require_account_id()
+        surviving_account_id = self._actor.require_account_id()
         async with self._uow_factory() as uow:
-            await self._permissions.require(context.effective, ACCOUNT_SELF_MANAGE, uow=uow)
+            await self._permissions.require(self._actor, ACCOUNT_SELF_MANAGE, uow=uow)
             absorbed_account_id = await uow.accounts.account_id_for_public_id(absorbed_public_id)
             if (
                 absorbed_account_id is None
@@ -333,14 +316,8 @@ class AccountService:
                 raise MergeOfferNotFoundError
             return preview
 
-    @application_operation
     async def complete_merge_offer(
-        self,
-        absorbed_public_id: UUID,
-        proof: RecentAccountProof,
-        *,
-        context: ActingContext,
-        now: Instant | None = None,
+        self, absorbed_public_id: UUID, proof: RecentAccountProof, *, now: Instant | None = None
     ) -> AccountMerge:
         """Merge the account a link conflict offered into the caller's account.
 
@@ -351,7 +328,7 @@ class AccountService:
             RecentSignInRequiredError: The proof is for another account or too old.
             MergeOfferNotFoundError: No live offer from that account names the caller.
         """
-        surviving_account_id = context.effective.require_account_id()
+        surviving_account_id = self._actor.require_account_id()
         checked_at = now or Instant.now()
         if proof.account_id != surviving_account_id or not proof.is_recent_at(checked_at):
             raise RecentSignInRequiredError
@@ -359,7 +336,7 @@ class AccountService:
             self._uow_factory() as uow,
             uow.builds.editing(actor=surviving_account_id, operation="account_merge", source="account_merge"),
         ):
-            await self._permissions.require(context.effective, ACCOUNT_SELF_MANAGE, uow=uow)
+            await self._permissions.require(self._actor, ACCOUNT_SELF_MANAGE, uow=uow)
             absorbed_account_id = await uow.accounts.account_id_for_public_id(absorbed_public_id)
             ticket = (
                 None
@@ -399,22 +376,19 @@ class AccountService:
             raise InvalidMergeProofError
         return await uow.accounts.merge(surviving_account_id, ticket.account_id)
 
-    @application_operation
-    async def get_creator_alias(self, alias: int | str, *, context: ActingContext) -> CreatorAlias | None:
+    async def get_creator_alias(self, alias: int | str) -> CreatorAlias | None:
         """Return a creator credit by ID or by name without loading its linked account."""
         async with self._uow_factory() as uow:
             if isinstance(alias, int):
                 return await uow.accounts.get_alias(alias)
             return await uow.accounts.get_alias_by_name(alias)
 
-    @application_operation
-    async def credit_ownership(self, alias_id: int, *, context: ActingContext) -> CreditedNameOwnership:
+    async def credit_ownership(self, alias_id: int) -> CreditedNameOwnership:
         """Report who owns a name's published credits, including the caller's pending claims."""
         async with self._uow_factory() as uow:
-            return await uow.accounts.credit_ownership(alias_id, viewer_account_id=context.effective.linked_account_id)
+            return await uow.accounts.credit_ownership(alias_id, viewer_account_id=self._actor.linked_account_id)
 
-    @application_operation
-    async def resolve_public_id(self, public_id: UUID, *, context: ActingContext) -> int:
+    async def resolve_public_id(self, public_id: UUID) -> int:
         """Return the account a public ID names, following merge redirects.
 
         Raises AccountNotFoundError for an ID that never existed.
@@ -425,14 +399,12 @@ class AccountService:
             raise AccountNotFoundError(public_id=public_id)
         return account_id
 
-    @application_operation
-    async def public_ids(self, account_ids: Collection[int], *, context: ActingContext) -> dict[int, UUID]:
+    async def public_ids(self, account_ids: Collection[int]) -> dict[int, UUID]:
         """Return the public ID of each existing account, for responses that name internal accounts."""
         async with self._uow_factory() as uow:
             return await uow.accounts.public_ids_for(account_ids)
 
-    @application_operation
-    async def get_creator_profile(self, public_id: UUID, *, context: ActingContext) -> CreatorProfile | None:
+    async def get_creator_profile(self, public_id: UUID) -> CreatorProfile | None:
         """Return a public creator profile, following permanent merge redirects."""
         async with self._uow_factory() as uow:
             return await uow.accounts.get_creator_profile(public_id)
@@ -473,13 +445,8 @@ class AccountService:
         identity = min(account.identities, key=lambda identity: not identity.provider.signs_in)
         return identity.provider, identity.subject
 
-    @application_operation
     async def reserve_minecraft_link(
-        self,
-        code: str,
-        *,
-        context: ActingContext,
-        ttl_seconds: int = LINK_RESERVATION_TTL_SECONDS,
+        self, code: str, *, ttl_seconds: int = LINK_RESERVATION_TTL_SECONDS
     ) -> LinkReservation:
         """Reserve a valid code so a consent prompt can preview the link.
 
@@ -492,7 +459,7 @@ class AccountService:
             InvalidVerificationCodeError: The code is unknown, spent, expired or already held.
             AccountAlreadyLinkedError: The account holds another Java player, or another account holds this one.
         """
-        attempted_by = await self._attempted_by(context.effective)
+        attempted_by = await self._attempted_by(self._actor)
         await self._guard_verification_attempts(attempted_by)
         async with self._uow_factory() as uow:
             reservation = await uow.accounts.reserve_verification_code(code, ttl_seconds=ttl_seconds)
@@ -500,17 +467,16 @@ class AccountService:
         if reservation is None:
             await self._record_verification_failure(attempted_by)
             raise InvalidVerificationCodeError
-        account_id = context.effective.linked_account_id
+        account_id = self._actor.linked_account_id
         account = None if account_id is None else await self.get_account_by_id(account_id)
         if account is not None and (
             conflict := reservation.preview.conflict_with(account.identities_for(IdentityProvider.JAVA))
         ):
-            await self.release_minecraft_link(code, reservation.token, context=context)
+            await self.release_minecraft_link(code, reservation.token)
             raise AccountAlreadyLinkedError(account_id=account.id, minecraft_uuid=conflict)
         return reservation
 
-    @application_operation
-    async def release_minecraft_link(self, code: str, reservation_token: str, *, context: ActingContext) -> None:
+    async def release_minecraft_link(self, code: str, reservation_token: str) -> None:
         """Give a held code back after a declined or abandoned prompt.
 
         Best-effort by design: if this never runs, `reserved_until` lapses on its own, so a crash
@@ -520,14 +486,8 @@ class AccountService:
             await uow.accounts.release_verification_code(code, reservation_token)
             await uow.commit()
 
-    @application_operation
     async def link_minecraft_account(
-        self,
-        code: str,
-        *,
-        consent: PrivacyNoticeReceipt,
-        context: ActingContext,
-        reservation_token: str | None = None,
+        self, code: str, *, consent: PrivacyNoticeReceipt, reservation_token: str | None = None
     ) -> IdentityRefresh:
         """Link a verified Java identity to the caller's account and reconcile its creator credit.
 
@@ -540,8 +500,8 @@ class AccountService:
         """
         if consent.version != PRIVACY_NOTICE_VERSION:
             raise StaleConsentNoticeError(offered=consent.version, current=PRIVACY_NOTICE_VERSION)
-        account_id = context.effective.require_account_id()
-        attempted_by = await self._attempted_by(context.effective)
+        account_id = self._actor.require_account_id()
+        attempted_by = await self._attempted_by(self._actor)
         if reservation_token is None:
             await self._guard_verification_attempts(attempted_by)
         async with (
@@ -595,60 +555,48 @@ class AccountService:
                 )
             await uow.commit()
 
-    async def list_identities(self, *, context: ActingContext) -> tuple[AccountIdentity, ...]:
+    async def list_identities(self) -> tuple[AccountIdentity, ...]:
         """Return every identity linked to the account, including hidden ones."""
-        account_id = context.effective.require_account_id()
-        with context.scope():
-            async with self._uow_factory() as uow:
-                account = await uow.accounts.get_by_id(account_id)
-                if account is None:
-                    raise AccountNotFoundError(account_id)
-                return account.identities
+        account_id = self._actor.require_account_id()
+        async with self._uow_factory() as uow:
+            account = await uow.accounts.get_by_id(account_id)
+            if account is None:
+                raise AccountNotFoundError(account_id)
+            return account.identities
 
-    @application_operation
-    async def record_identity_avatar_key(
-        self, identity_id: int, avatar_key: str | None, *, context: ActingContext
-    ) -> None:
+    async def record_identity_avatar_key(self, identity_id: int, avatar_key: str | None) -> None:
         """Store the provider key an avatar URL needs, when a caller happens to hold a fresh one."""
         async with self._uow_factory() as uow:
-            await uow.accounts.set_identity_avatar_key(context.effective.require_account_id(), identity_id, avatar_key)
+            await uow.accounts.set_identity_avatar_key(self._actor.require_account_id(), identity_id, avatar_key)
             await uow.commit()
 
-    @application_operation
-    async def editor_snapshot(self, account_id: int, *, context: ActingContext) -> AccountEditorSnapshot:
+    async def editor_snapshot(self, account_id: int) -> AccountEditorSnapshot:
         """Read the profile and identities under their shared account revision lock."""
         async with self._uow_factory() as uow:
-            required = (
-                ACCOUNT_SELF_READ if account_id == context.effective.linked_account_id else ACCOUNT_PROFILE_MODERATE
-            )
-            await self._permissions.require(context.effective, required, uow=uow)
+            required = ACCOUNT_SELF_READ if account_id == self._actor.linked_account_id else ACCOUNT_PROFILE_MODERATE
+            await self._permissions.require(self._actor, required, uow=uow)
             account = await uow.accounts.lock_for_edit(account_id)
             profile = await uow.accounts.get_profile(account_id)
             assert profile is not None
             return AccountEditorSnapshot(account, profile)
 
-    @application_operation
-    async def get_profile(self, account_id: int, *, context: ActingContext) -> AccountProfile:
+    async def get_profile(self, account_id: int) -> AccountProfile:
         """Return an account's own profile, including anything it has chosen to hide."""
         async with self._uow_factory() as uow:
-            required = (
-                ACCOUNT_SELF_READ if account_id == context.effective.linked_account_id else ACCOUNT_PROFILE_MODERATE
-            )
-            await self._permissions.require(context.effective, required, uow=uow)
+            required = ACCOUNT_SELF_READ if account_id == self._actor.linked_account_id else ACCOUNT_PROFILE_MODERATE
+            await self._permissions.require(self._actor, required, uow=uow)
             profile = await uow.accounts.get_profile(account_id)
             if profile is None:
                 raise AccountNotFoundError(account_id)
             return profile
 
-    @application_operation
-    async def get_public_profile(self, public_id: UUID, *, context: ActingContext) -> PublicCreatorProfile | None:
+    async def get_public_profile(self, public_id: UUID) -> PublicCreatorProfile | None:
         """Return what a stranger may see of one creator, following merge redirects."""
         async with self._uow_factory() as uow:
             record = await uow.accounts.get_creator_profile_record(public_id)
             return None if record is None else PublicCreatorProfile.from_record(record)
 
-    @application_operation
-    async def credit_owners(self, build_id: int, *, context: ActingContext) -> dict[int, UUID]:
+    async def credit_owners(self, build_id: int) -> dict[int, UUID]:
         """Map each credit position on a build to the public ID of the creator it belongs to.
 
         Unclaimed names and credits matching only a private identity are absent.
@@ -656,9 +604,7 @@ class AccountService:
         async with self._uow_factory() as uow:
             return await uow.accounts.credit_owners(build_id)
 
-    async def refresh_java_identity(
-        self, account_id: int, *, context: ActingContext, java_uuid: UUID | None = None
-    ) -> IdentityRefresh:
+    async def refresh_java_identity(self, account_id: int, *, java_uuid: UUID | None = None) -> IdentityRefresh:
         """Fetch a linked Java identity's current name from Mojang and reconcile its credit.
 
         An explicit java_uuid selects that identity. Otherwise choose the most recently
@@ -668,59 +614,57 @@ class AccountService:
         MinecraftAccountNotFoundError if Mojang has no profile for it, or
         MinecraftServiceUnavailableError if the lookup fails.
         """
-        subject = context.effective
+        subject = self._actor
         permission = (
             ACCOUNT_IDENTITY_REFRESH if subject.linked_account_id == account_id else ACCOUNT_IDENTITY_REFRESH_ANY
         )
-        with context.scope():
-            await self._permissions.require(subject, permission)
-            account = await self.get_account_by_id(account_id)
-            if account is None:
-                raise AccountNotFoundError(account_id)
-            identity = (
-                account.most_recent_identity_for(IdentityProvider.JAVA)
-                if java_uuid is None
-                else account.identity_for(IdentityProvider.JAVA, str(java_uuid))
+        await self._permissions.require(subject, permission)
+        account = await self.get_account_by_id(account_id)
+        if account is None:
+            raise AccountNotFoundError(account_id)
+        identity = (
+            account.most_recent_identity_for(IdentityProvider.JAVA)
+            if java_uuid is None
+            else account.identity_for(IdentityProvider.JAVA, str(java_uuid))
+        )
+        if identity is None or identity.java_uuid is None:
+            raise NoLinkedMinecraftAccountError(account_id=account_id)
+        username = await self._minecraft_username_lookup(identity.java_uuid)
+        if username is None:
+            raise MinecraftAccountNotFoundError(identity.java_uuid)
+        async with (
+            self._uow_factory() as uow,
+            uow.builds.editing(
+                actor=subject.linked_account_id if subject.linked_account_id is not None else subject.reference,
+                operation="edit",
+                source="identity_refresh",
+            ),
+        ):
+            await self._permissions.require(subject, permission, uow=uow)
+            result = await uow.accounts.refresh_java_identity(
+                account_id=account_id,
+                java_uuid=identity.java_uuid,
+                username=username,
             )
-            if identity is None or identity.java_uuid is None:
-                raise NoLinkedMinecraftAccountError(account_id=account_id)
-            username = await self._minecraft_username_lookup(identity.java_uuid)
-            if username is None:
-                raise MinecraftAccountNotFoundError(identity.java_uuid)
-            async with (
-                self._uow_factory() as uow,
-                uow.builds.editing(
-                    actor=subject.linked_account_id if subject.linked_account_id is not None else subject.reference,
-                    operation="edit",
-                    source="identity_refresh",
-                ),
-            ):
-                await self._permissions.require(subject, permission, uow=uow)
-                result = await uow.accounts.refresh_java_identity(
-                    account_id=account_id,
-                    java_uuid=identity.java_uuid,
-                    username=username,
-                )
-                await uow.commit()
-                return result
+            await uow.commit()
+            return result
 
-    async def request_alias_claim(self, name: str, *, context: ActingContext) -> AliasClaim:
+    async def request_alias_claim(self, name: str) -> AliasClaim:
         """Open a staff-reviewed request for the published credits under a name that the caller doesn't own."""
-        account_id = context.effective.require_account_id()
-        with context.scope():
-            async with (
-                self._uow_factory() as uow,
-                uow.builds.editing(actor=account_id, operation="edit", source="alias_claim"),
-            ):
-                account = await uow.accounts.get_by_id(account_id)
-                if account is None or account.id is None:  # pyright: ignore[reportUnnecessaryComparison]
-                    raise AccountNotFoundError(account_id)
-                try:
-                    result = await uow.accounts.request_claim(name=name, account_id=account.id)
-                except AliasAlreadyClaimedError as conflict:
-                    raise await self._name_the_holder(uow, conflict) from None
-                await uow.commit()
-                return result
+        account_id = self._actor.require_account_id()
+        async with (
+            self._uow_factory() as uow,
+            uow.builds.editing(actor=account_id, operation="edit", source="alias_claim"),
+        ):
+            account = await uow.accounts.get_by_id(account_id)
+            if account is None or account.id is None:  # pyright: ignore[reportUnnecessaryComparison]
+                raise AccountNotFoundError(account_id)
+            try:
+                result = await uow.accounts.request_claim(name=name, account_id=account.id)
+            except AliasAlreadyClaimedError as conflict:
+                raise await self._name_the_holder(uow, conflict) from None
+            await uow.commit()
+            return result
 
     async def _name_the_holder(
         self, uow: AccountUnitOfWork, conflict: AliasAlreadyClaimedError
@@ -738,58 +682,42 @@ class AccountService:
             return conflict
         return conflict.with_holder_name(profile.aliases[0])
 
-    async def credit_claim_page(
-        self, *, context: ActingContext, selector: PageSelector, page_size: int
-    ) -> Page[AliasClaim]:
+    async def credit_claim_page(self, *, selector: PageSelector, page_size: int) -> Page[AliasClaim]:
         """Page the caller's own claims newest first."""
-        with context.scope():
-            async with self._uow_factory() as uow:
-                return await uow.accounts.claim_page(
-                    account_id=context.effective.require_account_id(), selector=selector, page_size=page_size
-                )
+        async with self._uow_factory() as uow:
+            return await uow.accounts.claim_page(
+                account_id=self._actor.require_account_id(), selector=selector, page_size=page_size
+            )
 
-    async def claim_review_page(
-        self, *, context: ActingContext, selector: PageSelector, page_size: int
-    ) -> Page[ClaimReview]:
+    async def claim_review_page(self, *, selector: PageSelector, page_size: int) -> Page[ClaimReview]:
         """Page pending claims oldest first, with the claimant, build names and current credit owners."""
-        with context.scope():
-            async with self._uow_factory() as uow:
-                await self._permissions.require(context.effective, ACCOUNT_CLAIM_LIST, uow=uow)
-                page = await uow.accounts.claim_page(account_id=None, selector=selector, page_size=page_size)
-                reviews = await uow.accounts.review_claims(page.items)
-                return Page(reviews, page.total, page.next, page.prev)
+        async with self._uow_factory() as uow:
+            await self._permissions.require(self._actor, ACCOUNT_CLAIM_LIST, uow=uow)
+            page = await uow.accounts.claim_page(account_id=None, selector=selector, page_size=page_size)
+            reviews = await uow.accounts.review_claims(page.items)
+            return Page(reviews, page.total, page.next, page.prev)
 
-    async def pending_alias_claims(
-        self, *, context: ActingContext, with_claimants: bool = False
-    ) -> Sequence[AliasClaim]:
+    async def pending_alias_claims(self, *, with_claimants: bool = False) -> Sequence[AliasClaim]:
         """List creator credit claims awaiting staff review.
 
         *with_claimants* loads each claimant's account for presentation, at a fixed cost
         rather than one query per claim.
         """
-        with context.scope():
-            async with self._uow_factory() as uow:
-                await self._permissions.require(context.effective, ACCOUNT_CLAIM_LIST, uow=uow)
-                return await uow.accounts.pending_claims(with_claimants=with_claimants)
+        async with self._uow_factory() as uow:
+            await self._permissions.require(self._actor, ACCOUNT_CLAIM_LIST, uow=uow)
+            return await uow.accounts.pending_claims(with_claimants=with_claimants)
 
     async def approve_alias_claim(
-        self,
-        claim_id: int,
-        *,
-        context: ActingContext,
-        reassign: bool = False,
-        credit_ids: Collection[UUID] | None = None,
+        self, claim_id: int, *, reassign: bool = False, credit_ids: Collection[UUID] | None = None
     ) -> AliasClaim:
         """Assign the selected build credits. Replacing an existing owner requires confirmation."""
-        with context.scope():
-            return await self._resolve_claim(
-                claim_id, ClaimStatus.APPROVED, context.effective, reassign=reassign, credit_ids=credit_ids
-            )
+        return await self._resolve_claim(
+            claim_id, ClaimStatus.APPROVED, self._actor, reassign=reassign, credit_ids=credit_ids
+        )
 
-    async def reject_alias_claim(self, claim_id: int, *, context: ActingContext) -> AliasClaim:
+    async def reject_alias_claim(self, claim_id: int) -> AliasClaim:
         """Close the request without crediting the claimant."""
-        with context.scope():
-            return await self._resolve_claim(claim_id, ClaimStatus.REJECTED, context.effective)
+        return await self._resolve_claim(claim_id, ClaimStatus.REJECTED, self._actor)
 
     async def _resolve_claim(
         self,
@@ -824,10 +752,9 @@ class AccountService:
             await uow.commit()
             return result
 
-    @application_operation
-    async def generate_verification_code(self, minecraft_uuid: UUID, *, context: ActingContext) -> int:
+    async def generate_verification_code(self, minecraft_uuid: UUID) -> int:
         """Generate a verification code after validating the Java account."""
-        await self._permissions.require(context.effective, ACCOUNT_VERIFY_RELAY)
+        await self._permissions.require(self._actor, ACCOUNT_VERIFY_RELAY)
         minecraft_username = await self._minecraft_username_lookup(minecraft_uuid)
         if minecraft_username is None:
             raise MinecraftAccountNotFoundError(minecraft_uuid)

@@ -115,8 +115,9 @@ def build_service(
     *,
     retention_hours: int = 168,
     max_traceback_chars: int = 20000,
-) -> ErrorReportService:
-    return ErrorReportService(
+) -> partial[ErrorReportService]:
+    return partial(
+        ErrorReportService,
         permissions=create_autospec(PermissionService, instance=True),
         uow_factory=partial(FakeErrorReportUnitOfWork, repository),
         retention_hours=retention_hours,
@@ -143,9 +144,8 @@ async def test_record_captures_the_traceback_and_classification() -> None:
     repository = _state()
     service = build_service(repository)
 
-    await service.record(
+    await service(actor=READER.effective).record(
         raised(RecordNotFoundError(record_id=7)),
-        context=READER,
         correlation_id="a" * 32,
         reference="a" * 12,
         surface="application_command",
@@ -171,8 +171,8 @@ async def test_record_swallows_a_storage_failure(caplog: pytest.LogCaptureFixtur
     service = build_service(_state(failing=True))
 
     with caplog.at_level("ERROR"):
-        await service.record(
-            raised(RuntimeError("boom")), context=READER, correlation_id="c" * 32, reference="c" * 12, surface="http"
+        await service(actor=READER.effective).record(
+            raised(RuntimeError("boom")), correlation_id="c" * 32, reference="c" * 12, surface="http"
         )
 
     assert "Could not store an error report" in caplog.text
@@ -182,8 +182,8 @@ async def test_record_skips_a_database_outage_it_could_not_store(caplog: pytest.
     """Storing needs the database, so trying would only wait on the same exhausted pool."""
     repository = _state()
 
-    await build_service(repository).record(
-        raised(DatabaseUnavailableError()), context=READER, correlation_id="d" * 32, reference="d" * 12, surface="http"
+    await build_service(repository)(actor=READER.effective).record(
+        raised(DatabaseUnavailableError()), correlation_id="d" * 32, reference="d" * 12, surface="http"
     )
 
     assert repository.value.saved == []
@@ -197,8 +197,8 @@ async def test_record_gives_up_on_a_slow_store_in_one_line(
     repository = _state(delay=1)
 
     with anyio.fail_after(0.5):
-        await build_service(repository).record(
-            raised(RuntimeError("boom")), context=READER, correlation_id="e" * 32, reference="e" * 12, surface="http"
+        await build_service(repository)(actor=READER.effective).record(
+            raised(RuntimeError("boom")), correlation_id="e" * 32, reference="e" * 12, surface="http"
         )
 
     assert repository.value.saved == []
@@ -221,7 +221,9 @@ async def test_record_truncates_a_runaway_traceback_from_the_front() -> None:
     try:
         recurse(50)
     except RuntimeError as error:
-        await service.record(error, context=READER, correlation_id="d" * 32, reference="d" * 12, surface="worker")
+        await service(actor=READER.effective).record(
+            error, correlation_id="d" * 32, reference="d" * 12, surface="worker"
+        )
 
     (report,) = repository.value.saved
     assert len(report.traceback) <= 204
@@ -232,12 +234,12 @@ async def test_record_truncates_a_runaway_traceback_from_the_front() -> None:
 async def test_lookup_resolves_either_width_of_the_reference() -> None:
     repository = _state()
     service = build_service(repository)
-    await service.record(
-        raised(RuntimeError("boom")), context=READER, correlation_id="e" * 32, reference="e" * 12, surface="http"
+    await service(actor=READER.effective).record(
+        raised(RuntimeError("boom")), correlation_id="e" * 32, reference="e" * 12, surface="http"
     )
 
-    from_card, _ = await service.lookup("e" * 12, context=READER)
-    from_header, _ = await service.lookup("e" * 32, context=READER)
+    from_card, _ = await service(actor=READER.effective).lookup("e" * 12)
+    from_header, _ = await service(actor=READER.effective).lookup("e" * 32)
 
     assert from_card.id == from_header.id
 
@@ -245,11 +247,11 @@ async def test_lookup_resolves_either_width_of_the_reference() -> None:
 async def test_lookup_strips_the_backticks_the_error_card_rendered() -> None:
     repository = _state()
     service = build_service(repository)
-    await service.record(
-        raised(RuntimeError("boom")), context=READER, correlation_id="f" * 32, reference="f" * 12, surface="http"
+    await service(actor=READER.effective).record(
+        raised(RuntimeError("boom")), correlation_id="f" * 32, reference="f" * 12, surface="http"
     )
 
-    report, _ = await service.lookup(f"  `{'f' * 12}` ", context=READER)
+    report, _ = await service(actor=READER.effective).lookup(f"  `{'f' * 12}` ")
 
     assert report.reference == "f" * 12
 
@@ -259,11 +261,11 @@ async def test_lookup_reports_how_many_share_a_reference() -> None:
     repository = _state()
     service = build_service(repository)
     for correlation in ("1" * 12 + "a" * 20, "1" * 12 + "b" * 20):
-        await service.record(
-            raised(RuntimeError("boom")), context=READER, correlation_id=correlation, reference="1" * 12, surface="http"
+        await service(actor=READER.effective).record(
+            raised(RuntimeError("boom")), correlation_id=correlation, reference="1" * 12, surface="http"
         )
 
-    _, matches = await service.lookup("1" * 12, context=READER)
+    _, matches = await service(actor=READER.effective).lookup("1" * 12)
 
     assert matches == 2
 
@@ -272,27 +274,27 @@ async def test_lookup_rejects_an_unknown_reference() -> None:
     service = build_service(_state())
 
     with pytest.raises(ErrorReportNotFoundError):
-        await service.lookup("0" * 12, context=READER)
+        await service(actor=READER.effective).lookup("0" * 12)
 
 
 async def test_lookup_rejects_an_empty_reference() -> None:
     service = build_service(_state())
 
     with pytest.raises(ErrorReportNotFoundError):
-        await service.lookup("  ``  ", context=READER)
+        await service(actor=READER.effective).lookup("  ``  ")
 
 
 async def test_clear_all_deletes_every_report_expired_or_not() -> None:
     repository = _state()
     service = build_service(repository)
-    await service.record(
-        raised(RuntimeError("boom")), context=READER, correlation_id="a" * 32, reference="a" * 12, surface="http"
+    await service(actor=READER.effective).record(
+        raised(RuntimeError("boom")), correlation_id="a" * 32, reference="a" * 12, surface="http"
     )
-    await service.record(
-        raised(RuntimeError("boom")), context=READER, correlation_id="b" * 32, reference="b" * 12, surface="http"
+    await service(actor=READER.effective).record(
+        raised(RuntimeError("boom")), correlation_id="b" * 32, reference="b" * 12, surface="http"
     )
 
-    deleted = await service.clear_all(context=READER)
+    deleted = await service(actor=READER.effective).clear_all()
 
     assert deleted == 2
     assert repository.value.saved == []
@@ -300,7 +302,7 @@ async def test_clear_all_deletes_every_report_expired_or_not() -> None:
 
 async def test_retention_must_be_at_least_an_hour() -> None:
     with pytest.raises(InvalidStateError, match="at least one hour"):
-        build_service(_state(), retention_hours=0)
+        build_service(_state(), retention_hours=0)(actor=READER.effective)
 
 
 async def test_record_swallows_commit_failure_without_publishing_state(caplog: pytest.LogCaptureFixture) -> None:
@@ -314,11 +316,10 @@ async def test_record_swallows_commit_failure_without_publishing_state(caplog: p
         permissions=create_autospec(PermissionService, instance=True),
         uow_factory=partial(FailingCommit, committed),
         now=lambda: FROZEN,
+        actor=READER.effective,
     )
     with caplog.at_level("ERROR"):
-        await service.record(
-            RuntimeError("original"), context=READER, correlation_id="a" * 32, reference="a" * 12, surface="http"
-        )
+        await service.record(RuntimeError("original"), correlation_id="a" * 32, reference="a" * 12, surface="http")
     assert committed.value.saved == []
     assert "commit failed" in caplog.text
 
@@ -327,8 +328,8 @@ async def test_core_clear_requires_authority_before_opening_the_report_transacti
     permissions = create_autospec(PermissionService, instance=True)
     permissions.require.side_effect = AuthorizationError
     factory = Mock()
-    service = ErrorReportService(permissions=permissions, uow_factory=factory)
+    service = ErrorReportService(permissions=permissions, uow_factory=factory, actor=READER.effective)
     with pytest.raises(AuthorizationError):
-        await service.clear_all(context=READER)
+        await service.clear_all()
     permissions.require.assert_awaited_once_with(READER.effective, DIAGNOSTICS_ERROR_CLEAR)
     factory.assert_not_called()

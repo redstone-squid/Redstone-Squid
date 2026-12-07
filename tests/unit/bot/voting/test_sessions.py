@@ -9,7 +9,6 @@ import discord
 import pytest
 
 from squid.bot.voting.sessions import ensure_build_review
-from squid.core.actors import ActingContext
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import OtherBuild
 from squid.core.settings.domain.runtime import RuntimeSettings
@@ -46,7 +45,8 @@ async def test_build_reviews_read_current_default_thresholds() -> None:
         ),
         ensure_build_submission_vote=AsyncMock(return_value=123),
     )
-    bot = SimpleNamespace(services=SimpleNamespace(settings=settings, votes=votes), refresh_posts=AsyncMock())
+    application = SimpleNamespace(settings=settings, votes=votes)
+    bot = SimpleNamespace(current_application=lambda: application, refresh_posts=AsyncMock())
     build = OtherBuild(id=42, submission_status=BuildStatus.PENDING, submitter_account_id=7)
     channels = [cast(discord.TextChannel, SimpleNamespace(id=10, guild=SimpleNamespace(id=1)))]
     await ensure_build_review(cast(Any, bot), build, channels)
@@ -62,13 +62,12 @@ async def test_review_batches_presets_for_unique_destination_guilds() -> None:
         emoji_presets=AsyncMock(return_value={}),
         ensure_build_submission_vote=AsyncMock(return_value=123),
     )
-    bot = SimpleNamespace(
-        services=SimpleNamespace(settings=RuntimeSettingsStub(), votes=votes), refresh_posts=AsyncMock()
-    )
+    application = SimpleNamespace(settings=RuntimeSettingsStub(), votes=votes)
+    bot = SimpleNamespace(current_application=lambda: application, refresh_posts=AsyncMock())
     build = OtherBuild(id=42, submission_status=BuildStatus.PENDING, submitter_account_id=7)
     channels = [
         cast(discord.TextChannel, SimpleNamespace(id=id_, guild=SimpleNamespace(id=guild)))
         for id_, guild in [(10, 1), (10, 1), (11, 1), (20, 2)]
     ]
     assert await ensure_build_review(cast(Any, bot), build, channels) == 123
-    votes.emoji_presets.assert_awaited_once_with((1, 2), VoteKind.BUILD, context=ActingContext.current())
+    votes.emoji_presets.assert_awaited_once_with((1, 2), VoteKind.BUILD)

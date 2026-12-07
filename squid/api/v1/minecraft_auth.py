@@ -156,7 +156,7 @@ async def create_installation(
     Retrying with the same Idempotency-Key can replay this response. Installation
     listings omit the secret; rotate the credential if it is lost.
     """
-    issued = await installations.register(label=data.label, profile=data.profile.to_domain(), context=context)
+    issued = await installations.register(label=data.label, profile=data.profile.to_domain())
     return IssuedInstallationResponse.from_domain(issued)
 
 
@@ -182,7 +182,7 @@ async def list_installations(
     page_size: PageSizeParam = 50,
 ) -> Page[InstallationResponse]:
     """List only the signed-in account's Paper installations, without secrets or digests."""
-    owned = await installations.list_owned(context=context)
+    owned = await installations.list_owned()
     page = sort.page(
         owned,
         selector=resolve_selector(offset=offset, cursor=cursor),
@@ -216,7 +216,7 @@ async def rotate_installation(
     _reservation: NamedDependency[SkipValidation[None]],
 ) -> IssuedInstallationResponse:
     """Revoke an owned installation's old credential and return its replacement secret."""
-    issued = await installations.rotate(installation_id=installation_id, context=context)
+    issued = await installations.rotate(installation_id=installation_id)
     return IssuedInstallationResponse.from_domain(issued)
 
 
@@ -243,9 +243,7 @@ async def update_installation_profile(
     _reservation: NamedDependency[SkipValidation[None]],
 ) -> InstallationResponse:
     """Replace an owned server's explicit public-listing and sponsorship preferences."""
-    installation = await installations.update_profile(
-        installation_id=installation_id, profile=data.to_domain(), context=context
-    )
+    installation = await installations.update_profile(installation_id=installation_id, profile=data.to_domain())
     return InstallationResponse.from_domain(installation)
 
 
@@ -271,7 +269,7 @@ async def revoke_installation(
     _reservation: NamedDependency[SkipValidation[None]],
 ) -> None:
     """Revoke an owned server and all pending or active authorization derived from it."""
-    await installations.revoke(installation_id=installation_id, context=context)
+    await installations.revoke(installation_id=installation_id)
 
 
 @post(
@@ -403,7 +401,7 @@ async def preview_challenge(
     user_code: Annotated[UserCode, QueryParameter()],
 ) -> ChallengePreviewResponse:
     """Show the player, origin and server a code would authorize, and whether the caller owns the player."""
-    return ChallengePreviewResponse.from_domain(await players.preview(user_code=user_code, context=context))
+    return ChallengePreviewResponse.from_domain(await players.preview(user_code=user_code))
 
 
 @post(
@@ -428,7 +426,7 @@ async def approve_challenge(
     _reservation: NamedDependency[SkipValidation[None]],
 ) -> ChallengeApprovalResponse:
     """Approve only the Java UUID authoritatively attached to the signed-in account."""
-    challenge = await players.approve(user_code=data.user_code, context=context)
+    challenge = await players.approve(user_code=data.user_code)
     return ChallengeApprovalResponse.from_domain(challenge)
 
 
@@ -454,7 +452,7 @@ async def list_grants(
     page_size: PageSizeParam = 50,
 ) -> Page[PlayerGrantResponse]:
     """List the signed-in account's active Minecraft player grants."""
-    owned = await players.list_active_grants(context=context)
+    owned = await players.list_active_grants()
     page = sort.page(
         owned,
         selector=resolve_selector(offset=offset, cursor=cursor),
@@ -488,7 +486,7 @@ async def revoke_grant(
     _reservation: NamedDependency[SkipValidation[None]],
 ) -> None:
     """Revoke one grant only when it belongs to the signed-in account."""
-    revoked = await players.revoke_grant(grant_id=grant_id, context=context)
+    revoked = await players.revoke_grant(grant_id=grant_id)
     if not revoked:
         raise NotFoundError
 

@@ -5,7 +5,6 @@ from typing import override
 
 from whenever import Instant
 
-from squid.core.actors import ActingContext
 from squid.core.diagnostics.application import ErrorReportService
 from squid.core.errors import JSONValue
 from squid.core.events.application import DomainEventDelivery, DomainEventService
@@ -31,12 +30,13 @@ from squid.core.voting.domain import (
     VoteVisibility,
 )
 from squid_ui.ext.discord.testing import AsyncCallRecorder
+from tests.support.acting import ActorBound
 from tests.support.settings import RuntimeSettingsStub
 
 
 class CommunitySettings(RuntimeSettingsStub):
     @override
-    async def get_locale(self, server_id: int, *, context: ActingContext) -> str | None:
+    async def get_locale(self, server_id: int) -> str | None:
         return None
 
 
@@ -45,11 +45,11 @@ class EmptyDomainEvents(DomainEventService):
         pass
 
     @override
-    async def claim(self, consumer: str, limit: int = 20, *, context: ActingContext) -> Sequence[DomainEventDelivery]:
+    async def claim(self, consumer: str, limit: int = 20) -> Sequence[DomainEventDelivery]:
         return ()
 
 
-class CommunityVotes(VoteService):
+class CommunityVotes(ActorBound, VoteService):
     def __init__(self) -> None:
         self.reviews: dict[int, tuple[int, ...]] = {}
         self.cards: dict[int, VoteSessionSnapshot] = {}
@@ -61,7 +61,6 @@ class CommunityVotes(VoteService):
     async def create_generic_poll(
         self,
         *,
-        context: ActingContext,
         question: str,
         visibility: VoteVisibility,
         duration_seconds: int,
@@ -70,8 +69,9 @@ class CommunityVotes(VoteService):
         scope: PollScope = PollScope.GUILD,
         now: Instant | None = None,
     ) -> int:
+        actor = self.acting_actor()
         return await self.poll_creations(
-            author_account_id=context.effective.require_account_id(),
+            author_account_id=actor.require_account_id(),
             question=question,
             visibility=visibility,
             duration_seconds=duration_seconds,
@@ -81,25 +81,23 @@ class CommunityVotes(VoteService):
         )
 
     @override
-    async def attach_message(self, vote_session_id: int, message_id: int, *, context: ActingContext) -> None:
+    async def attach_message(self, vote_session_id: int, message_id: int) -> None:
         await self.poll_attachments(vote_session_id, message_id)
 
     @override
-    async def record_members(
-        self, guild_id: int, members: Sequence[GuildMember], *, complete: bool = False, context: ActingContext
-    ) -> None:
-        del guild_id, members, complete, context
+    async def record_members(self, guild_id: int, members: Sequence[GuildMember], *, complete: bool = False) -> None:
+        del guild_id, members, complete
 
     @override
-    async def get_session_for_message(self, message_id: int, *, context: ActingContext) -> VoteSessionSnapshot | None:
+    async def get_session_for_message(self, message_id: int) -> VoteSessionSnapshot | None:
         return self.cards[message_id]
 
     @override
-    async def pending_reviews(self, guild_id: int, *, context: ActingContext) -> Sequence[int]:
+    async def pending_reviews(self, guild_id: int) -> Sequence[int]:
         return self.reviews[guild_id]
 
     @override
-    async def emoji_preset(self, guild_id: int, kind: VoteKind, *, context: ActingContext) -> EmojiPreset:
+    async def emoji_preset(self, guild_id: int, kind: VoteKind) -> EmojiPreset:
         return EmojiPreset(guild_id, kind, DEFAULT_VOTE_MENU)
 
     @override
@@ -112,9 +110,9 @@ class CommunityVotes(VoteService):
         channel_id: int,
         server_id: int,
         menu: VoteMenu = DEFAULT_VOTE_MENU,
-        context: ActingContext,
     ) -> int:
-        self.deletion_targets.append((context.effective.require_account_id(), server_id, channel_id, message_id))
+        actor = self.acting_actor()
+        self.deletion_targets.append((actor.require_account_id(), server_id, channel_id, message_id))
         return 42
 
 
@@ -132,16 +130,13 @@ class VotePosts(PostService):
         resource_key: str,
         surface: Surface,
         applied_revision: int,
-        context: ActingContext,
     ) -> None:
         assert resource_kind == "vote_session"
         assert surface == "vote_card"
         self.cards[resource_key] = channel_id, message_id
 
     @override
-    async def pending_generation(
-        self, resource_kind: ResourceKind, resource_key: str, *, context: ActingContext
-    ) -> int | None:
+    async def pending_generation(self, resource_kind: ResourceKind, resource_key: str) -> int | None:
         return None
 
 
@@ -150,20 +145,20 @@ class ObservedMessages(MessageService):
         self.observed: list[MessageSnapshot] = []
 
     @override
-    async def observe(self, snapshot: MessageSnapshot, *, context: ActingContext) -> None:
+    async def observe(self, snapshot: MessageSnapshot) -> None:
         self.observed.append(snapshot)
 
 
-class Boards(StarboardService):
+class Boards(ActorBound, StarboardService):
     def __init__(self) -> None:
         self.boards: dict[int, tuple[StarboardConfig, ...]] = {}
 
     @override
-    async def list_for_guild(self, guild_id: int, *, context: ActingContext) -> tuple[StarboardConfig, ...]:
+    async def list_for_guild(self, guild_id: int) -> tuple[StarboardConfig, ...]:
         return self.boards[guild_id]
 
     @override
-    async def snapshot(self, starboard_id: int, *, context: ActingContext) -> StarboardSnapshot:
+    async def snapshot(self, starboard_id: int) -> StarboardSnapshot:
         (board,) = (board for boards in self.boards.values() for board in boards if board.id == starboard_id)
         return StarboardSnapshot.capture(board, {})
 
@@ -181,7 +176,6 @@ class OwnerReports(ErrorReportService):
         reference: str,
         surface: str,
         origin: str | None = None,
-        context: ActingContext,
         details: Mapping[str, JSONValue] | None = None,
         log_tail: Sequence[str] = (),
         work_lost: bool = False,
@@ -195,12 +189,7 @@ class PublishedTags(TagService):
 
     @override
     async def public_definitions(
-        self,
-        *,
-        kind: TagSemanticKind | None = None,
-        authority: TagAuthority | None = None,
-        q: str = "",
-        context: ActingContext,
+        self, *, kind: TagSemanticKind | None = None, authority: TagAuthority | None = None, q: str = ""
     ) -> Sequence[TagDefinition]:
         return (
             TagDefinition(

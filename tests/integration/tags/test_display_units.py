@@ -15,6 +15,7 @@ from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanti
 from squid.core.tags.models import TagAssignment, TagDefinition, UnitDefinition
 from tests.support.build_edits import build_edit_session
 from tests.support.build_edits import transact_build_edit as transact
+from tests.support.database import TEST_WORKER
 
 
 async def test_public_values_and_incompatible_assignment_units(
@@ -45,7 +46,7 @@ async def test_public_values_and_incompatible_assignment_units(
         )
         session.add(definition)
         await session.flush()
-    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     build = OtherBuild(
         submitter_account_id=account.id,
         submission_status=BuildStatus.APPROVED,

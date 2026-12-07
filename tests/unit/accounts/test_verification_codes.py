@@ -8,10 +8,11 @@ to guessing or test the attempt limits.
 import hashlib
 import hmac
 import inspect
+from typing import Any, cast
 
 import pytest
 
-from squid.bootstrap import Infrastructure
+from squid.bootstrap import Services
 from squid.core.accounts.application.services import generate_verification_code
 from squid.core.accounts.infrastructure.repository import AccountRepository
 
@@ -63,7 +64,7 @@ def test_the_generated_code_covers_ten_digit_bounds(
 
 def test_bootstrap_installs_the_widened_factory() -> None:
     """Check that bootstrap uses the tested generator rather than a separate implementation."""
-    source = inspect.getsource(Infrastructure.accounts.func)  # type: ignore[attr-defined]
+    source = inspect.getsource(cast(Any, Services.accounts).func)
 
     assert "generate_verification_code" in source
     assert "900_000" not in source

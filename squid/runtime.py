@@ -28,7 +28,13 @@ from squid.core.auth.application import ApiKeyService
 from squid.core.auth.application.viewer import ViewerQueries
 from squid.core.auth.application.web import WebSessionService
 from squid.core.auth.impersonation import ImpersonationService
-from squid.core.builds.application import BuildInferenceService, BuildQueryService, BuildService, RestrictionService
+from squid.core.builds.application import (
+    BuildEmbeddingService,
+    BuildInferenceService,
+    BuildQueryService,
+    BuildService,
+    RestrictionService,
+)
 from squid.core.builds.application.ports import BuildSchematicSummaryProvider
 from squid.core.catalogue.application import CatalogueStatsService
 from squid.core.catalogue_exports import CatalogueExports
@@ -41,7 +47,6 @@ from squid.core.door_ranges.application.publication import RangePublicationServi
 from squid.core.edits.application import EditRunner
 from squid.core.events.application import DomainEventService
 from squid.core.events.infrastructure.listener import DomainEventWakeListener
-from squid.core.events.models import DomainEvent
 from squid.core.idempotency import IdempotencyService
 from squid.core.media.application.build_media import PublishedBuildMedia
 from squid.core.media.application.jobs import MediaProcessingJobRunner, MediaProcessingJobService, MediaStorageCleanup
@@ -94,7 +99,7 @@ from squid.core.tags.application import TagService
 from squid.core.versions.application.services import VersionService
 from squid.core.voting.application import VoteService
 from squid.core.voting.application.recount import BallotRecounter, VoteCardReactions
-from squid.core.worker_context import WorkerOperation, worker_execution
+from squid.core.worker_context import worker_execution
 from squid_reactivity import TopicBus
 from squid_storage import PostgresTopicBridge
 
@@ -240,23 +245,18 @@ class WorkerApplication:
     media_runner: MediaProcessingJobRunner | None
     media_cleanup: MediaStorageCleanup
     submission_finalization: SubmissionFinalizationWorker
-    index_build_embedding: Callable[[DomainEvent], Awaitable[None]]
+    submission_drafts: SubmissionDraftService
+    submission_schematics: DraftSchematicService
+    submission_inference: SubmissionInferenceRuns
+    embeddings: BuildEmbeddingService
     search_embeddings: SearchEmbeddingService
-    refresh_search_index: WorkerOperation[tuple[int, int]]
-    record_queue_health: WorkerOperation[None]
-    purge_idempotency: WorkerOperation[int]
-    purge_work_activity: WorkerOperation[int]
-    expire_submission_drafts: WorkerOperation[int]
-    process_submission_schematics: WorkerOperation[None]
-    cleanup_submission_schematics: WorkerOperation[None]
-    cleanup_submission_inference: WorkerOperation[None]
+    refresh_search_index: Callable[[], Awaitable[tuple[int, int]]]
+    record_queue_health: Callable[[], Awaitable[None]]
+    purge_idempotency: Callable[[], Awaitable[int]]
+    purge_work_activity: Callable[[], Awaitable[int]]
     open_topic_bridge: TopicBridgeFactory | None = None
-    mirror_build_image: WorkerOperation[None] | None = None
-    preview_retained_image: WorkerOperation[None] | None = None
-
-
-UNMIGRATED = ActingContext.worker("unmigrated")
-"""Stand-in identity for `ApplicationRuntime.services`; see docs/plans/invocation-scoped-services.md."""
+    mirror_build_image: Callable[[], Awaitable[None]] | None = None
+    preview_retained_image: Callable[[], Awaitable[None]] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -272,11 +272,6 @@ class ApplicationRuntime[AppT]:
     close_resources: Callable[[], Awaitable[None]]
     keep_database_active: Callable[[], Awaitable[None]]
     check_readiness: Callable[[], Awaitable[None]] | None = None
-
-    @property
-    def services(self) -> AppT:
-        """The application for code not yet opened per invocation; removed once every service migrates."""
-        return self.open(UNMIGRATED)
 
     async def close(self) -> None:
         await self.close_resources()
@@ -304,7 +299,7 @@ LOG_CAPTURE_JOB = RuntimeJob.LOG_CAPTURE
 
 def start_log_capture(
     supervisor: BackgroundTaskSupervisor,
-    service: ErrorReportService,
+    reports: Callable[[ActingContext], ErrorReportService],
     *,
     enabled: bool = True,
     capacity: int = 256,
@@ -318,7 +313,7 @@ def start_log_capture(
     if not enabled:
         return
     handler = install_log_capture(capacity=capacity)
-    supervisor.start(handler.run(service), name=LOG_CAPTURE_JOB)
+    supervisor.start(handler.run(reports), name=LOG_CAPTURE_JOB)
 
 
 def start_permission_epoch_watch(
@@ -331,7 +326,7 @@ def start_permission_epoch_watch(
     The optional listener lets the process notice changes sooner.
     """
     supervisor.start_periodic(
-        watcher.refresh,
+        lambda _context: watcher.refresh(),
         name=PERMISSION_EPOCH_JOB,
         interval=PERMISSION_POLL_INTERVAL_SECONDS,
     )
@@ -372,15 +367,15 @@ class BackgroundTaskSupervisor:
         self._handles: set[JobHandle] = set()
         self._closing = False
         self._last_success: dict[str, Instant] = {}
-        self._error_reports: ErrorReportService | None = None
+        self._error_reports: Callable[[ActingContext], ErrorReportService] | None = None
 
-    def capture_failures_into(self, service: ErrorReportService | None) -> None:
-        """Choose where periodic jobs store error reports, or disable capture with `None`.
+    def capture_failures_into(self, reports: Callable[[ActingContext], ErrorReportService] | None) -> None:
+        """Choose how periodic jobs open their error reports, or disable capture with `None`.
 
-        This can be set after the application services have been created. Failures
-        are still logged when no report service is configured.
+        A failed run's report is stored as that run. Failures are still logged when
+        capture is disabled.
         """
-        self._error_reports = service
+        self._error_reports = reports
 
     @asynccontextmanager
     async def running(self) -> AsyncGenerator[Self]:
@@ -436,7 +431,7 @@ class BackgroundTaskSupervisor:
 
     def start_periodic(
         self,
-        operation: Callable[[], Awaitable[None]],
+        operation: Callable[[ActingContext], Awaitable[None]],
         *,
         name: str,
         interval: float,
@@ -444,6 +439,7 @@ class BackgroundTaskSupervisor:
     ) -> JobHandle:
         """Run an operation repeatedly, waiting `interval` seconds after each run.
 
+        Each run is a worker invocation named `name`, passed to `operation`.
         Failures are logged and the next run is still scheduled. Successful runs
         update the heartbeat under `name`. By default the first run starts at once;
         set `run_immediately=False` to wait one interval first.
@@ -489,7 +485,7 @@ class BackgroundTaskSupervisor:
 
     async def _run_periodic(
         self,
-        operation: Callable[[], Awaitable[None]],
+        operation: Callable[[ActingContext], Awaitable[None]],
         *,
         name: str,
         interval: float,
@@ -503,15 +499,15 @@ class BackgroundTaskSupervisor:
             # One correlation per run, so a failure's stored report carries the lines this run
             # logged rather than a slice of whatever else the process was doing. The logging call
             # stays inside the scope; only then does it carry the id the report is filed under.
-            with worker_execution(name), correlation_scope() as correlation:
+            with worker_execution(name) as context, correlation_scope() as correlation:
                 try:
-                    await operation()
+                    await operation(context)
                 except anyio.get_cancelled_exc_class():
                     raise
                 except Exception as error:
                     # Captured before logging, so the tail is the run rather than an echo of the
                     # traceback the report already holds.
-                    await self._capture(error, name=name, correlation=correlation)
+                    await self._capture(error, name=name, correlation=correlation, context=context)
                     logger.exception(
                         "Background job %s failed",
                         name,
@@ -535,19 +531,18 @@ class BackgroundTaskSupervisor:
                     record_gauge("squid.background.job.last_success", time.time(), attributes=attributes)
             await anyio.sleep(interval)
 
-    async def _capture(self, error: BaseException, *, name: str, correlation: str) -> None:
+    async def _capture(self, error: BaseException, *, name: str, correlation: str, context: ActingContext) -> None:
         """Store a periodic job failure and log any error from the reporting service."""
         if self._error_reports is None:
             return
         try:
             buffer = correlated_log_buffer()
-            await self._error_reports.record(
+            await self._error_reports(context).record(
                 error,
                 correlation_id=correlation,
                 reference=correlation_reference(correlation),
                 surface="background_job",
                 origin=name,
-                context=ActingContext.current(),
                 details={"job": name},
                 log_tail=buffer.drain(correlation) if buffer is not None else (),
             )

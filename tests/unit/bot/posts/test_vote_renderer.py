@@ -12,7 +12,6 @@ from squid.bot.posts import vote_renderer
 from squid.bot.posts.vote_renderer import VoteSessionRenderer
 from squid.core.accounts.application import AccountService
 from squid.core.accounts.models import Account
-from squid.core.actors import ActingContext
 from squid.core.messages.application import MessageService
 from squid.core.messages.models import Message
 from squid.core.posts.application import PostService
@@ -23,7 +22,7 @@ from squid.core.settings.domain import Setting
 from squid.core.voting.application import VoteService
 from squid.core.voting.domain import PollScope, VoteKind, VoteMessage, VoteSessionSnapshot, VoteStatus
 from squid.runtime import BotApplication
-from tests.support.discord import make_layout_bot
+from tests.support.discord import make_layout_bot, serve
 from tests.support.services import bot_application
 from tests.support.voting import DEFAULT_DELETE_LOG_TARGET, build_snapshot, poll_snapshot
 
@@ -41,7 +40,7 @@ class VoteRecorder(VoteService):
         self.snapshot = snapshot
 
     @override
-    async def get_session(self, vote_session_id: int, *, context: ActingContext) -> VoteSessionSnapshot | None:
+    async def get_session(self, vote_session_id: int) -> VoteSessionSnapshot | None:
         assert vote_session_id == self.snapshot.id
         return self.snapshot
 
@@ -51,9 +50,7 @@ class SettingsRecorder(SettingsService):
         self.vote_channels = vote_channels
 
     @override
-    async def get_many(
-        self, server_ids: Iterable[int], setting: Setting, *, context: ActingContext
-    ) -> Mapping[int, int | None]:
+    async def get_many(self, server_ids: Iterable[int], setting: Setting) -> Mapping[int, int | None]:
         assert setting == "Vote"
         return {guild_id: channel_id for channel_id, guild_id in self.vote_channels.items() if guild_id in server_ids}
 
@@ -63,9 +60,7 @@ class PostRecorder(PostService):
         self.snapshot = snapshot
 
     @override
-    async def list_for_resource(
-        self, resource_kind: ResourceKind, resource_key: str, *, context: ActingContext
-    ) -> Sequence[DiscordPost]:
+    async def list_for_resource(self, resource_kind: ResourceKind, resource_key: str) -> Sequence[DiscordPost]:
         assert (resource_kind, resource_key) == ("vote_session", str(self.snapshot.id))
         return [
             DiscordPost(
@@ -89,11 +84,14 @@ class AccountRecorder(AccountService):
         return {}
 
 
-@dataclass(frozen=True)
+@dataclass
 class Bot:
     guilds: list[Guild]
     channels: dict[int, discord.TextChannel]
-    services: BotApplication
+    application: BotApplication
+
+    def __post_init__(self) -> None:
+        serve(self, self.application)
 
     def get_channel(self, channel_id: int) -> discord.TextChannel | None:
         return self.channels.get(channel_id)
@@ -109,7 +107,7 @@ def renderer_for(snapshot: VoteSessionSnapshot, vote_channels: dict[int, int]) -
     bot = Bot(
         guilds=guilds,
         channels=channels,
-        services=bot_application(
+        application=bot_application(
             votes=VoteRecorder(snapshot),
             settings=SettingsRecorder(vote_channels),
             posts=PostRecorder(snapshot),
@@ -173,7 +171,7 @@ async def test_a_deleted_vote_target_is_shown_from_its_stored_copy(monkeypatch: 
             pass
 
         @override
-        async def get(self, message_id: int, *, context: ActingContext) -> Message:
+        async def get(self, message_id: int) -> Message:
             return Message(id=message_id, channel_id=1, author_id=2, content="the stored text")
 
     def render(snapshot: VoteSessionSnapshot, content: str) -> object:
@@ -181,7 +179,7 @@ async def test_a_deleted_vote_target_is_shown_from_its_stored_copy(monkeypatch: 
         return object()
 
     bot = make_layout_bot(
-        fetch_stored_message=fetch_stored_message, services=bot_application(messages=StoredMessages())
+        fetch_stored_message=fetch_stored_message, application=bot_application(messages=StoredMessages())
     )
     renderer = VoteSessionRenderer(cast(Any, bot))
 

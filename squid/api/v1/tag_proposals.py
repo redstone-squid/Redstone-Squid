@@ -110,11 +110,7 @@ async def list_proposals(
     """Page showcase proposals in the selected moderation state."""
     caller.require_account_id()
     page = await application.tags.proposal_page(
-        status,
-        context=caller.context(),
-        sort=sort,
-        selector=resolve_selector(cursor=cursor, offset=offset),
-        page_size=page_size,
+        status, sort=sort, selector=resolve_selector(cursor=cursor, offset=offset), page_size=page_size
     )
     return Page[TagProposalDetail].from_domain(page, TagProposalDetail.from_domain)
 
@@ -137,9 +133,9 @@ async def create_proposal(
     caller.require_account_id()
     name, query = normalize_proposal(data.name, data.query_name)
     values = ProposalValues(display_name=name, value_type=data.value_type, edition=data.edition, query_name=query)
-    identity = await application.tags.reserve_identity(context=caller.context())
+    identity = await application.tags.reserve_identity()
     result = await application.edits.execute(
-        EditCommand(PROPOSAL_EDIT, (Revision(tag_target(identity), 0),), values.edit_values()), context=caller.context()
+        EditCommand(PROPOSAL_EDIT, (Revision(tag_target(identity), 0),), values.edit_values())
     )
     return TagEditResponse(id=identity, revision=result.outcome.revisions[0].value)
 
@@ -175,8 +171,7 @@ def moderation_route(action: str, status: TagModerationStatus, permission: Permi
                 (Revision(tag_target(tag_id), data.revision),),
                 ModerationValues(status=status).edit_values(),
                 operation_id,
-            ),
-            context=caller.context(),
+            )
         )
         return TagEditResponse(id=tag_id, revision=result.outcome.revisions[0].value)
 
@@ -212,7 +207,6 @@ async def add_alias(
             (Revision(tag_target(tag_id), data.revision),),
             AliasValues(alias=data.alias).edit_values(),
             operation_id,
-        ),
-        context=caller.context(),
+        )
     )
     return TagEditResponse(id=tag_id, revision=result.outcome.revisions[0].value)

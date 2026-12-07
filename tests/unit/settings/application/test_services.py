@@ -19,16 +19,17 @@ async def test_membership_changes_commit_without_clearing_settings() -> None:
     service = SettingsService(
         permissions=create_autospec(PermissionService, instance=True),
         uow_factory=partial(FakeSettingsUnitOfWork, committed),
+        actor=AnonymousActor(),
     )
-    await service.guild_removed(1, context=ActingContext.direct(AnonymousActor()))
+    await service.guild_removed(1)
     assert committed.value == {}
-    await service.guild_joined(1, context=ActingContext.direct(AnonymousActor()))
+    await service.guild_joined(1)
     assert committed.value[1].in_server
     committed.value[1].locale = "fr"
-    await service.guild_removed(1, context=ActingContext.direct(AnonymousActor()))
+    await service.guild_removed(1)
     assert not committed.value[1].in_server
     assert committed.value[1].locale == "fr"
-    await service.guild_joined(1, context=ActingContext.direct(AnonymousActor()))
+    await service.guild_joined(1)
     assert committed.value[1].in_server
     assert committed.value[1].locale == "fr"
 
@@ -38,15 +39,16 @@ async def test_reads_preserve_missing_server_semantics() -> None:
     service = SettingsService(
         permissions=create_autospec(PermissionService, instance=True),
         uow_factory=partial(FakeSettingsUnitOfWork, committed),
+        actor=AnonymousActor(),
     )
-    assert await service.get_many(iter([1, 2, 3]), "Vote", context=ActingContext.direct(AnonymousActor())) == {
+    assert await service.get_many(iter([1, 2, 3]), "Vote") == {
         1: 123,
         2: None,
     }
-    assert await service.get(3, "Vote", context=ActingContext.direct(AnonymousActor())) is None
-    assert await service.get_locale(3, context=ActingContext.direct(AnonymousActor())) is None
-    assert await service.get_all(3, context=ActingContext.direct(AnonymousActor())) == {}
-    assert await service.get_all(1, context=ActingContext.direct(AnonymousActor())) == {
+    assert await service.get(3, "Vote") is None
+    assert await service.get_locale(3) is None
+    assert await service.get_all(3) == {}
+    assert await service.get_all(1) == {
         "Smallest": None,
         "Fastest": None,
         "First": None,
@@ -61,10 +63,10 @@ async def test_reading_a_runtime_revision_checks_permission_before_persisting_de
     permissions = create_autospec(PermissionService, instance=True)
     permissions.require.side_effect = AuthorizationError
     factory = Mock()
-    settings = SettingsService(uow_factory=factory, permissions=permissions)
+    settings = partial(SettingsService, uow_factory=factory, permissions=permissions)
     context = ActingContext.direct(UserActor(account_id=42))
     with pytest.raises(AuthorizationError):
-        await settings.runtime_snapshot(context=context, for_edit=editing)
+        await settings(actor=context.effective).runtime_snapshot(for_edit=editing)
     permissions.require.assert_awaited_once_with(
         context.effective, SETTINGS_RUNTIME_EDIT if editing else SETTINGS_RUNTIME_VIEW
     )

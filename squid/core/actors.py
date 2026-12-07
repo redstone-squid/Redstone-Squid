@@ -1,19 +1,13 @@
 """Trusted identity and permission context shared by application operations."""
 
 from abc import ABC, abstractmethod
-from collections.abc import Callable, Coroutine, Generator
-from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
 from enum import StrEnum
-from functools import wraps
-from typing import Any, ClassVar, Literal
+from typing import ClassVar, Literal
 from uuid import UUID, uuid4
 
 from squid.core.errors import AuthenticationError, AuthorizationError, InvalidStateError
-
-impersonation_use: ContextVar[UUID | None] = ContextVar("impersonation_use", default=None)
-"""Authorized invocation whose application transactions are being audited."""
 
 
 class ActorKind(StrEnum):
@@ -59,10 +53,10 @@ class _Principal(ABC):
         """Nonsecret label used to attribute an operation."""
         return self.key
 
-    @contextmanager
-    def audit_scope(self) -> Generator[None]:
-        with impersonation_use.set(self.audit_reference or impersonation_use.get()):
-            yield
+    def require_worker(self) -> str:
+        if not isinstance(self, WorkerActor):
+            raise AuthorizationError
+        return self.worker_name
 
     def require_account_id(self) -> int:
         account_id = self.require_user().account_id
@@ -186,22 +180,6 @@ class ActingContext:
             message = "An acting context requires an Actor for both operator and effective identity"
             raise InvalidStateError(message)
 
-    @classmethod
-    def current(cls) -> ActingContext:
-        context = current_acting_context.get()
-        if context is None:
-            message = "Application operation requires an acting context"
-            raise InvalidStateError(message)
-        return context
-
-    @classmethod
-    def for_actor(cls, actor: Actor) -> ActingContext:
-        """Carry the invocation through trusted enrichment of its effective principal."""
-        current = current_acting_context.get()
-        if current is None:
-            return cls.direct(actor)
-        return current.with_actor(actor)
-
     def with_actor(self, actor: Actor) -> ActingContext:
         """Attach verified guild or linked-account facts to this invocation."""
         effective = self.effective
@@ -227,11 +205,6 @@ class ActingContext:
         operator = resolved if self.session_id is None and self.operator == effective else self.operator
         return replace(self, operator=operator, effective=resolved)
 
-    def require_worker(self) -> str:
-        if not isinstance(self.effective, WorkerActor):
-            raise AuthorizationError
-        return self.effective.worker_name
-
     @classmethod
     def direct(cls, actor: Actor) -> ActingContext:
         return cls(actor, actor)
@@ -240,28 +213,9 @@ class ActingContext:
     def worker(cls, name: str) -> ActingContext:
         return cls.direct(WorkerActor(worker_name=name))
 
-    @contextmanager
-    def scope(self) -> Generator[None]:
-        """Bind attribution to nested operations for the lifetime of this invocation."""
-        with current_acting_context.set(self), impersonation_use.set(self.effective.audit_reference):
-            yield
-
 
 current_acting_context: ContextVar[ActingContext | None] = ContextVar("current_acting_context", default=None)
+"""The invocation an edge is serving, for ambient readers such as log capture and locale resolution.
 
-
-def application_operation[**P, R](
-    operation: Callable[P, Coroutine[Any, Any, R]],
-) -> Callable[P, Coroutine[Any, Any, R]]:
-    """Bind an operation's required keyword-only context through nested calls and transactions."""
-
-    @wraps(operation)
-    async def invoke(*args: P.args, **kwargs: P.kwargs) -> R:
-        context = kwargs.get("context")
-        if not isinstance(context, ActingContext):
-            message = "An application operation requires an acting context"
-            raise InvalidStateError(message)
-        with context.scope():
-            return await operation(*args, **kwargs)
-
-    return invoke
+Edges set it; application code receives its context when its services are opened instead.
+"""

@@ -74,15 +74,14 @@ async def list_review_votes(
         sort=sort,
         selector=resolve_selector(offset=offset, cursor=cursor),
         page_size=page_size,
-        context=caller.context(),
     )
     build_ids = [
         session.target.build_id
         for session in page.items
         if isinstance(session.target, BuildVoteTarget | BuildEditVoteTarget)
     ]
-    builds = {build.id: build for build in await build_queries.get_summaries(build_ids, context=caller.context())}
-    submitters = await build_queries.submitters(list(builds), context=caller.context())
+    builds = {build.id: build for build in await build_queries.get_summaries(build_ids)}
+    submitters = await build_queries.submitters(list(builds))
 
     def render(session: VoteSessionSnapshot) -> ReviewVoteSummary:
         detail = VoteSessionDetail.from_domain(session, caller_account_id=account_id)
@@ -112,13 +111,13 @@ async def get_vote_session(
 
     A signed-in caller with a consented account also sees whether they may vote and their weight.
     """
-    session = await votes.get_session(vote_session_id, context=caller.context())
+    session = await votes.get_session(vote_session_id)
     if session is None:
         raise VoteSessionNotFoundError(vote_session_id)
     detail = VoteSessionDetail.from_domain(session, caller_account_id=caller.account_id)
     if caller.kind != "account" or caller.account_id is None or not session.is_open:
         return detail
-    weight = await votes.base_weight(vote_session_id, context=caller.context())
+    weight = await votes.base_weight(vote_session_id)
     match weight:
         case VoteRejection.NOT_ELIGIBLE | VoteRejection.WRONG_GUILD:
             viewer = VoteViewer(eligible=False, weight=None)
@@ -150,7 +149,7 @@ async def cast_vote(
     Repeating the call with the same option keeps the ballot.
     """
     account_id = caller.require_account_id()
-    result = await votes.cast_vote(vote_session_id, data.option_id, toggle=False, context=caller.context())
+    result = await votes.cast_vote(vote_session_id, data.option_id, toggle=False)
     _raise_vote_rejection(vote_session_id, result)
     assert result.session is not None
     return VoteSessionDetail.from_domain(result.session, caller_account_id=account_id)
@@ -173,7 +172,7 @@ async def clear_vote(
 ) -> VoteSessionDetail:
     """Remove the caller's ballot; repeating this keeps it absent."""
     account_id = caller.require_account_id()
-    result = await votes.clear_vote(vote_session_id, context=caller.context())
+    result = await votes.clear_vote(vote_session_id)
     _raise_vote_rejection(vote_session_id, result)
     assert result.session is not None
     return VoteSessionDetail.from_domain(result.session, caller_account_id=account_id)

@@ -12,6 +12,7 @@ from squid.core.actors import ActingContext, AnonymousActor, UserActor
 from squid.core.permissions.application.services import PermissionService
 from squid.core.settings.application import SettingsService
 from squid.core.settings.domain.runtime import RuntimeSettings
+from tests.support.database import TEST_WORKER
 
 
 async def test_catalogue_preferences_replace_and_clear_one_tab(
@@ -23,7 +24,7 @@ async def test_catalogue_preferences_replace_and_clear_one_tab(
         await session.flush()
         first_id, second_id = first.id, second.id
 
-    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, verification_code_pepper="test")
+    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER, verification_code_pepper="test")
     for account_id, scope, filters, sort in (
         (first_id, "builds", "width:3", "width"),
         (second_id, "builds", "", "-width"),
@@ -67,11 +68,11 @@ async def test_title_preference_survives_discord_link_and_shared_titles_follow_r
         ).scalar_one()
         await session.execute(text("INSERT INTO tag_applicabilities VALUES (:id, 'Door')"), {"id": tag_id})
 
-    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, verification_code_pepper="test")
-    settings = SettingsService(uow_factory=factory, permissions=PermissionService(uow_factory=factory))
+    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER, verification_code_pepper="test")
+    settings = partial(SettingsService, uow_factory=factory, permissions=PermissionService(uow_factory=factory))
     guest = ActingContext.direct(AnonymousActor())
     discord = ActingContext.direct(UserActor(discord_user_id=12345))
-    assert (await settings.baseline_preferences(context=guest)).effective is None
+    assert (await settings(actor=guest.effective).baseline_preferences()).effective is None
 
     async with migrated_session_factory.begin() as session:
         await session.execute(text("INSERT INTO messages (id, author_id) VALUES (100, 1), (101, 1)"))
@@ -82,12 +83,12 @@ async def test_title_preference_survives_discord_link_and_shared_titles_follow_r
         """)
         )
 
-    await settings.save_title_preference(tag_id, context=discord)
-    option = (await settings.baseline_preferences(context=discord)).effective
+    await settings(actor=discord.effective).save_title_preference(tag_id)
+    option = (await settings(actor=discord.effective).baseline_preferences()).effective
     assert option is not None
     assert option.opposite == "Glassful"
     assert option.applies("door")
-    assert (await settings.baseline_preferences(context=discord, shared=True)).effective is None
+    assert (await settings(actor=discord.effective).baseline_preferences(shared=True)).effective is None
     async with factory() as uow:
         account = await uow.accounts.get_or_create_identity(IdentityProvider.DISCORD, "12345")
         runtime = await uow.settings.runtime(RuntimeSettings(), for_update=True)
@@ -101,11 +102,11 @@ async def test_title_preference_survives_discord_link_and_shared_titles_follow_r
         )
         assert queued.all() == [("1", "refresh")]
     browser = ActingContext.direct(UserActor(account_id=account.id))
-    assert (await settings.baseline_preferences(context=browser)).selection == tag_id
-    assert (await settings.baseline_preferences(context=guest)).effective == option
-    await settings.save_title_preference(0, context=browser)
+    assert (await settings(actor=browser.effective).baseline_preferences()).selection == tag_id
+    assert (await settings(actor=guest.effective).baseline_preferences()).effective == option
+    await settings(actor=browser.effective).save_title_preference(0)
     linked = ActingContext.direct(UserActor(account_id=account.id, discord_user_id=12345))
-    assert (await settings.baseline_preferences(context=linked)).effective is None
-    assert (await settings.baseline_preferences(context=linked, shared=True)).effective == option
-    await settings.save_title_preference(None, context=linked)
-    assert (await settings.baseline_preferences(context=browser)).effective == option
+    assert (await settings(actor=linked.effective).baseline_preferences()).effective is None
+    assert (await settings(actor=linked.effective).baseline_preferences(shared=True)).effective == option
+    await settings(actor=linked.effective).save_title_preference(None)
+    assert (await settings(actor=browser.effective).baseline_preferences()).effective == option

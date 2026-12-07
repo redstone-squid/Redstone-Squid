@@ -3,13 +3,14 @@
 from collections.abc import Sequence
 from functools import partial
 
+import anyio
 import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.models import Account
-from squid.core.actors import ActingContext, AnonymousActor, UserActor
+from squid.core.actors import ActingContext, AnonymousActor, UserActor, WorkerActor
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import BuildVersion, Door
 from squid.core.door_ranges.application.analysis import DoorRangeQuery, analyze_door_widths
@@ -35,6 +36,7 @@ from squid.core.versions.application.services import VersionService
 from squid.core.versions.domain import VersionCorrection
 from squid.core.versions.models import Version
 from tests.support.build_edits import build_edit_session
+from tests.support.database import TEST_WORKER
 from tests.support.public_builds import NoPublicBuilds
 
 
@@ -42,7 +44,7 @@ async def test_pin_invalidates_both_kinds_and_is_not_changed_by_fixed_publicatio
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     sessions = migrated_session_factory
-    factory = partial(SqlAlchemyUnitOfWork, sessions)
+    factory = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
     async with sessions.begin() as session:
         current = Version(edition="Java", major_version=1, minor_version=21, patch_number=0)
         other = Version(edition="Java", major_version=1, minor_version=20, patch_number=0)
@@ -90,7 +92,7 @@ async def test_current_ranges_follow_the_pin_without_changing_fixed_queries(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     sessions = migrated_session_factory
-    factory = partial(SqlAlchemyUnitOfWork, sessions)
+    factory = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
     async with sessions.begin() as session:
         first = Version(edition="Java", major_version=1, minor_version=21, patch_number=0)
         second = Version(edition="Java", major_version=1, minor_version=22, patch_number=0)
@@ -117,18 +119,17 @@ async def test_current_ranges_follow_the_pin_without_changing_fixed_queries(
             return analyze_door_widths(sources, height=query.height)
 
     analyzer = PinChangingAnalyzer()
-    publisher = RangePublicationService(
+    publisher = partial(
+        RangePublicationService,
         PermissionService(uow_factory=factory),
         uow_factory=factory,
         analyzer=analyzer,
         builds=NoPublicBuilds(),
+        live_lookups=anyio.CapacityLimiter(2),
+        publishing=anyio.CapacityLimiter(1),
     )
-    fixed = await publisher.publish(
-        DoorRangeQuery(height=3, version_id=first_id), context=ActingContext.direct(AnonymousActor())
-    )
-    current = await publisher.publish(
-        DoorRangeQuery(height=3, follow_current_version=True), context=ActingContext.direct(AnonymousActor())
-    )
+    fixed = await publisher(actor=AnonymousActor()).publish(DoorRangeQuery(height=3, version_id=first_id))
+    current = await publisher(actor=AnonymousActor()).publish(DoorRangeQuery(height=3, follow_current_version=True))
     assert current.query_id != fixed.query_id
     assert current.active is None
     assert current.latest is not None
@@ -136,10 +137,10 @@ async def test_current_ranges_follow_the_pin_without_changing_fixed_queries(
     assert fixed.active is not None
     assert fixed.active.resolved_version_id == first_id
 
-    await publisher.process_queue(context=ActingContext.worker("test-worker"))
+    await publisher(actor=WorkerActor(worker_name="test-worker")).process_queue()
 
-    current = await publisher.get(current.query_id, context=ActingContext.direct(AnonymousActor()))
-    fixed = await publisher.get(fixed.query_id, context=ActingContext.direct(AnonymousActor()))
+    current = await publisher(actor=AnonymousActor()).get(current.query_id)
+    fixed = await publisher(actor=AnonymousActor()).get(fixed.query_id)
     assert current is not None
     assert current.active is not None
     assert current.active.resolved_version_id == analyzer.second_id
@@ -151,19 +152,21 @@ async def test_current_ranges_follow_the_pin_without_changing_fixed_queries(
 async def test_current_range_without_a_pin_stays_pending(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
-    publisher = RangePublicationService(
+    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
+    publisher = partial(
+        RangePublicationService,
         PermissionService(uow_factory=factory),
         uow_factory=factory,
         analyzer=SubprocessRangeAnalyzer(),
         builds=NoPublicBuilds(),
+        live_lookups=anyio.CapacityLimiter(2),
+        publishing=anyio.CapacityLimiter(1),
     )
-    query_id = await publisher.register(
-        DoorRangeQuery(height=3, follow_current_version=True),
-        context=ActingContext.direct(UserActor(is_bot_owner=True, account_id=7)),
+    query_id = await publisher(actor=UserActor(is_bot_owner=True, account_id=7)).register(
+        DoorRangeQuery(height=3, follow_current_version=True)
     )
-    assert await publisher.process_queue(context=ActingContext.worker("test-worker")) == (0, 1)
-    publication = await publisher.get(query_id, context=ActingContext.direct(AnonymousActor()))
+    assert await publisher(actor=WorkerActor(worker_name="test-worker")).process_queue() == (0, 1)
+    publication = await publisher(actor=AnonymousActor()).get(query_id)
     assert publication is not None
     assert publication.active is None
     assert publication.latest is not None
@@ -174,7 +177,7 @@ async def test_moving_a_server_alias_keeps_the_original_release_standing(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     sessions = migrated_session_factory
-    factory = partial(SqlAlchemyUnitOfWork, sessions)
+    factory = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
     async with build_edit_session(sessions) as session:
         account = Account()
         session.add(account)
@@ -208,15 +211,13 @@ async def test_moving_a_server_alias_keeps_the_original_release_standing(
         with pytest.raises(NotFoundError):
             await uow.record_settings.set_version_alias("Bedrock", "example-server", older_id)
     with pytest.raises(ConflictError):
-        await VersionService(uow_factory=factory).correct(
-            older_id,
-            VersionCorrection(edition="Bedrock"),
-            context=ActingContext.direct(UserActor(account_id=account.id, is_bot_owner=True)),
+        await VersionService(uow_factory=factory, actor=UserActor(account_id=account.id, is_bot_owner=True)).correct(
+            older_id, VersionCorrection(edition="Bedrock")
         )
 
-    service = RecordComputationService(uow_factory=factory)
+    service = partial(RecordComputationService, uow_factory=factory, compute_limiter=anyio.CapacityLimiter(1))
     context = ActingContext.direct(AnonymousActor())
-    await service.rebuild(kinds=(BuildKind.DOOR,), context=context)
+    await service(actor=context.effective).rebuild(kinds=(BuildKind.DOOR,))
 
     async def smallest(version: str) -> tuple[int, int | None, tuple[int, ...]]:
         async with factory() as uow:
@@ -251,7 +252,7 @@ async def test_moving_a_server_alias_keeps_the_original_release_standing(
         async with sessions.begin() as session:
             worker = SearchProjectionWorker(session)
             while True:
-                succeeded, failed = await worker.process_batch(context=ActingContext.worker("test-worker"))
+                succeeded, failed = await worker.process_batch()
                 assert failed == 0
                 if not succeeded:
                     break
@@ -270,7 +271,7 @@ async def test_moving_a_server_alias_keeps_the_original_release_standing(
         await uow.record_settings.set_version_alias("Java", "example-server", newer_id)
         await uow.record_settings.set_version_alias("Java", "another-server", newer_id)
         await uow.commit()
-    await service.rebuild(kinds=(BuildKind.DOOR,), context=context)
+    await service(actor=context.effective).rebuild(kinds=(BuildKind.DOOR,))
     await index()
 
     assert await smallest("example-server") == await smallest(str(newer_id)) == current

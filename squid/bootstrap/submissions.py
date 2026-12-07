@@ -1,13 +1,16 @@
 """Assemble the submission services shared by application processes."""
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from functools import cached_property
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.config import CompatibilityServerPreset
+from squid.core.actors import ActingContext
 from squid.core.artifacts import ArtifactStore
 from squid.core.builds.application import BuildInferenceService, BuildService
 from squid.core.builds.form import CheckedInFormManifestRegistry
+from squid.core.cache import TtlCache
 from squid.core.media.application.jobs import MediaProcessingJobService
 from squid.core.media.domain import MediaLimits
 from squid.core.minecraft_auth.application import InstallationCredentialService
@@ -43,9 +46,13 @@ from squid.core.versions.application.services import VersionService
 
 @dataclass(frozen=True)
 class SubmissionServices:
-    """Share drafts, forms, and intake across the submission services a process uses."""
+    """Share drafts, forms, and intake across one invocation's submission services.
+
+    `attempts` opens the submission services for a worker attempt's own invocation.
+    """
 
     uow_factory: UnitOfWorkFactory[SqlAlchemyUnitOfWork]
+    context: ActingContext
     permissions: PermissionService
     builds: BuildService
     build_inference: BuildInferenceService
@@ -57,6 +64,8 @@ class SubmissionServices:
     tags: TagService
     version_service: VersionService
     minecraft_installations: InstallationCredentialService | None
+    server_releases: TtlCache[str, str | None]
+    attempts: Callable[[ActingContext], SubmissionServices]
     inferred_capacity: int
     max_schematic_bytes: int
     compatibility_servers: tuple[CompatibilityServerPreset, ...] = ()
@@ -68,7 +77,8 @@ class SubmissionServices:
     @cached_property
     def forms(self) -> SubmissionFormService:
         return SubmissionFormService(
-            SuggestionFormOptionCatalog(self.suggestions, self.compatibility_servers), self.manifests
+            SuggestionFormOptionCatalog(self.suggestions, self.server_releases, self.compatibility_servers),
+            self.manifests,
         )
 
     @cached_property
@@ -78,6 +88,7 @@ class SubmissionServices:
             inferred_capacity=self.inferred_capacity,
             permissions=self.permissions,
             uow_factory=self.uow_factory,
+            actor=self.context.effective,
         )
 
     @cached_property
@@ -89,16 +100,21 @@ class SubmissionServices:
             uow_factory=self.uow_factory,
             capacity=self.inferred_capacity,
             permissions=self.permissions,
+            actor=self.context.effective,
         )
 
     @cached_property
     def uploads(self) -> DraftAttachmentUploads:
-        return DraftAttachmentUploads(self.drafts, self.uow_factory)
+        return DraftAttachmentUploads(self.drafts, self.uow_factory, actor=self.context.effective)
 
     @cached_property
     def intake(self) -> SubmissionAttachmentIntake:
         return SubmissionAttachmentIntake(
-            self.drafts, self.draft_schematics, self.media_jobs, uow_factory=self.uow_factory
+            self.drafts,
+            self.draft_schematics,
+            self.media_jobs,
+            uow_factory=self.uow_factory,
+            actor=self.context.effective,
         )
 
     @cached_property
@@ -107,6 +123,7 @@ class SubmissionServices:
             self.builds,
             self.permissions,
             uow_factory=self.uow_factory,
+            actor=self.context.effective,
         )
 
     @cached_property
@@ -118,6 +135,7 @@ class SubmissionServices:
             ingestor=self.schematics,
             inference=SchematicSubmissionInference(self.forms, self.version_service),
             max_bytes=self.max_schematic_bytes,
+            actor=self.context.effective,
         )
 
     @cached_property
@@ -134,8 +152,12 @@ class SubmissionServices:
         return SubmissionFinalizationService(
             self.drafts,
             SubmissionPreparation(readiness, sponsors, forms=self.forms),
-            editor=BuildDraftEditor(self.drafts, self.builds, self.forms, self.permissions, self.uow_factory),
+            editor=BuildDraftEditor(
+                self.drafts, self.builds, self.forms, self.permissions, self.uow_factory, actor=self.context.effective
+            ),
             uow_factory=self.uow_factory,
+            attempts=lambda attempt: self.attempts(attempt).finalization,
+            actor=self.context.effective,
         )
 
     @cached_property
@@ -145,7 +167,9 @@ class SubmissionServices:
                 SubmissionBuildPreparation(self.builds, self.tags, self.version_service),
                 drafts=self.drafts,
                 uow_factory=self.uow_factory,
+                actor=self.context.effective,
             ),
             preparation=self.finalization,
             uow_factory=self.uow_factory,
+            attempts=lambda attempt: self.attempts(attempt).finalization_worker,
         )

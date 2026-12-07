@@ -36,6 +36,7 @@ from squid.core.search.models import SearchDocument, SearchProjectionQueueItem, 
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
 from squid.core.tags.models import TagAlias, TagAssignment, TagDefinition, TagRelation, TagSlug
 from tests.support.build_edits import build_edit_session
+from tests.support.database import TEST_WORKER
 from tests.support.public_builds import public_builds
 from tests.support.record_categories import stored_category
 
@@ -43,9 +44,7 @@ from tests.support.record_categories import stored_category
 async def _refresh(sessions: async_sessionmaker[AsyncSession]) -> None:
     async with sessions.begin() as session:
         while True:
-            succeeded, failed = await SearchProjectionWorker(session).process_batch(
-                context=ActingContext.worker("test-worker")
-            )
+            succeeded, failed = await SearchProjectionWorker(session).process_batch()
             assert failed == 0
             if succeeded == 0:
                 break
@@ -110,13 +109,10 @@ async def test_keyword_aliases_and_exact_filters_keep_display_names(
 ) -> None:
     target_id, textual_id, _ = catalogue
     service = SearchService(
-        uow_factory=partial(SqlAlchemyUnitOfWork, migrated_session_factory),
-        builds=public_builds(partial(SqlAlchemyUnitOfWork, migrated_session_factory)),
+        uow_factory=partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER),
+        builds=public_builds(partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)),
     )
-    page = await service.search(
-        SearchRequest("observerless", scope=SearchScope.BUILDS, group_by_build=True),
-        context=ActingContext.direct(AnonymousActor()),
-    )
+    page = await service.search(SearchRequest("observerless", scope=SearchScope.BUILDS, group_by_build=True))
     assert _ids(page) == {target_id, textual_id}
     target = next(hit for hit in page.hits if hit.source_id == str(target_id))
     assert isinstance(target, BuildSearchHit)
@@ -137,45 +133,25 @@ async def test_keyword_aliases_and_exact_filters_keep_display_names(
         "restriction:observerless AND pattern:laced",
         "restriction:observerless OR pattern:missing",
     ):
-        page = await service.search(
-            SearchRequest(query, scope=SearchScope.BUILDS, group_by_build=True),
-            context=ActingContext.direct(AnonymousActor()),
-        )
+        page = await service.search(SearchRequest(query, scope=SearchScope.BUILDS, group_by_build=True))
         assert _ids(page) == {target_id}, query
         assert page.total == 1
 
     for query in ('"pocket sized"', "laced"):
-        page = await service.search(
-            SearchRequest(query, scope=SearchScope.BUILDS), context=ActingContext.direct(AnonymousActor())
-        )
+        page = await service.search(SearchRequest(query, scope=SearchScope.BUILDS))
         assert _ids(page) == {target_id}, query
 
     for query in ("NOT restriction:observerless", "NOT restriction:observerless AND NOT pattern:laced"):
-        assert _ids(
-            await service.search(
-                SearchRequest(query, scope=SearchScope.BUILDS), context=ActingContext.direct(AnonymousActor())
-            )
-        ) == {textual_id}
+        assert _ids(await service.search(SearchRequest(query, scope=SearchScope.BUILDS))) == {textual_id}
 
     for query in ("ghostkeyword", "restriction:ghostkeyword", "tag:ghostkeyword", "restriction:observers"):
-        assert (
-            _ids(
-                await service.search(
-                    SearchRequest(query, scope=SearchScope.BUILDS), context=ActingContext.direct(AnonymousActor())
-                )
-            )
-            == set()
-        ), query
+        assert _ids(await service.search(SearchRequest(query, scope=SearchScope.BUILDS))) == set(), query
 
     sorted_page = await service.search(
-        SearchRequest("restriction:observerless", scope=SearchScope.BUILDS, sort=SearchSort("created_at")),
-        context=ActingContext.direct(AnonymousActor()),
+        SearchRequest("restriction:observerless", scope=SearchScope.BUILDS, sort=SearchSort("created_at"))
     )
     assert _ids(sorted_page) == {target_id}
-    metadata = await service.search(
-        SearchRequest("restriction:observerless", scope=SearchScope.METADATA),
-        context=ActingContext.direct(AnonymousActor()),
-    )
+    metadata = await service.search(SearchRequest("restriction:observerless", scope=SearchScope.METADATA))
     assert [hit.title for hit in metadata.hits if hit.resource_kind == "metadata"] == ["No Observers"]
 
 
@@ -184,8 +160,8 @@ async def test_alias_addition_rename_and_removal_refresh_assigned_builds(
 ) -> None:
     target_id, _, tag_id = catalogue
     service = SearchService(
-        uow_factory=partial(SqlAlchemyUnitOfWork, migrated_session_factory),
-        builds=public_builds(partial(SqlAlchemyUnitOfWork, migrated_session_factory)),
+        uow_factory=partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER),
+        builds=public_builds(partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)),
     )
     async with migrated_session_factory.begin() as session:
         definition = await session.get(TagDefinition, tag_id)
@@ -222,21 +198,9 @@ async def test_alias_addition_rename_and_removal_refresh_assigned_builds(
         await _refresh(migrated_session_factory)
         if new is not None:
             for query in (f'"{new}"', f'restriction:"{new}"'):
-                assert _ids(
-                    await service.search(
-                        SearchRequest(query, scope=SearchScope.BUILDS), context=ActingContext.direct(AnonymousActor())
-                    )
-                ) == {target_id}
+                assert _ids(await service.search(SearchRequest(query, scope=SearchScope.BUILDS))) == {target_id}
         if old is not None:
-            assert (
-                _ids(
-                    await service.search(
-                        SearchRequest(f'restriction:"{old}"', scope=SearchScope.BUILDS),
-                        context=ActingContext.direct(AnonymousActor()),
-                    )
-                )
-                == set()
-            )
+            assert _ids(await service.search(SearchRequest(f'restriction:"{old}"', scope=SearchScope.BUILDS))) == set()
             # Check the indexed values too: bare text could still find the renamed synonym.
             async with migrated_session_factory() as session:
                 stale = await session.scalar(
@@ -276,15 +240,12 @@ async def test_migration_requeues_existing_builds_and_tag_metadata(
         assert {("build", str(target_id)), ("build", str(textual_id)), ("metadata", f"tag:{tag_id}")} <= queued
     await _refresh(migrated_session_factory)
     service = SearchService(
-        uow_factory=partial(SqlAlchemyUnitOfWork, migrated_session_factory),
-        builds=public_builds(partial(SqlAlchemyUnitOfWork, migrated_session_factory)),
+        uow_factory=partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER),
+        builds=public_builds(partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)),
     )
-    assert _ids(
-        await service.search(
-            SearchRequest("restriction:observerless", scope=SearchScope.BUILDS),
-            context=ActingContext.direct(AnonymousActor()),
-        )
-    ) == {target_id}
+    assert _ids(await service.search(SearchRequest("restriction:observerless", scope=SearchScope.BUILDS))) == {
+        target_id
+    }
 
 
 async def test_record_category_filters_match_without_holders_and_refresh_aliases(
@@ -339,14 +300,12 @@ async def test_record_category_filters_match_without_holders_and_refresh_aliases
     await _refresh(migrated_session_factory)
 
     service = SearchService(
-        uow_factory=partial(SqlAlchemyUnitOfWork, migrated_session_factory),
-        builds=public_builds(partial(SqlAlchemyUnitOfWork, migrated_session_factory)),
+        uow_factory=partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER),
+        builds=public_builds(partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)),
     )
 
     async def matches(query: str) -> set[str]:
-        page = await service.search(
-            SearchRequest(query, scope=SearchScope.RECORDS), context=ActingContext.direct(AnonymousActor())
-        )
+        page = await service.search(SearchRequest(query, scope=SearchScope.RECORDS))
         return {hit.source_id for hit in page.hits}
 
     door, thick_door, extender = result_ids
@@ -376,7 +335,7 @@ async def test_catalogue_listing_filters_by_tag_id_and_slug(
     assert slug is not None
 
     async def listed(filters: BuildListFilters) -> list[int]:
-        async with SqlAlchemyUnitOfWork(migrated_session_factory) as uow:
+        async with SqlAlchemyUnitOfWork(migrated_session_factory, TEST_WORKER) as uow:
             builds = await uow.builds.list_page(
                 statuses=frozenset({BuildStatus.APPROVED}), filters=filters, page_size=10
             )
@@ -448,7 +407,7 @@ async def test_expandable_filters_include_subtypes(
         finite_id, infinite_slug = finite.id, infinite.slug
 
     async def listed(filters: BuildListFilters) -> set[int]:
-        async with SqlAlchemyUnitOfWork(sessions) as uow:
+        async with SqlAlchemyUnitOfWork(sessions, TEST_WORKER) as uow:
             page = await uow.builds.list_page(statuses=frozenset({BuildStatus.APPROVED}), filters=filters, page_size=10)
             assert page.total == len(page.items)
             return {build.id for build in page.items}
@@ -460,7 +419,7 @@ async def test_expandable_filters_include_subtypes(
     assert await listed(BuildListFilters(tag_ids=(expandable_id,), tag_slugs=(infinite_slug,))) == {infinite_build}
 
     await _refresh(sessions)
-    factory = partial(SqlAlchemyUnitOfWork, sessions)
+    factory = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
     service = SearchService(uow_factory=factory, builds=public_builds(factory))
     context = ActingContext.direct(AnonymousActor())
     for query, expected in (
@@ -470,7 +429,7 @@ async def test_expandable_filters_include_subtypes(
         ('tag:expandable tag:"infinitely expandable"', {infinite_build}),
         ("NOT tag:expandable", set()),
     ):
-        page = await service.search(SearchRequest(query, scope=SearchScope.BUILDS), context=context)
+        page = await service.search(SearchRequest(query, scope=SearchScope.BUILDS))
         assert _ids(page) == expected
         if query == "tag:expandable":
             infinite_hit = next(hit for hit in page.hits if hit.source_id == str(infinite_build))

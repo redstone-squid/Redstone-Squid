@@ -13,11 +13,12 @@ import pytest
 from whenever import Instant
 
 from squid.bot.voting.publisher import DiscordPollPublisher, PollPublication, PollPublicationError
-from squid.core.actors import ActingContext, UserActor
+from squid.core.actors import UserActor
 from squid.core.messages.application.services import MessageService
 from squid.core.messages.domain import MessageSnapshot
 from squid.core.voting.application import VoteService
 from squid.core.voting.domain import PollScope, VoteMenu, VoteVisibility
+from tests.support.discord import serve
 from tests.support.services import bot_application
 from tests.support.voting import GENERIC_MENU
 
@@ -32,7 +33,6 @@ class VoteRecorder(VoteService):
     async def create_generic_poll(
         self,
         *,
-        context: ActingContext,
         question: str,
         visibility: VoteVisibility,
         duration_seconds: int,
@@ -41,12 +41,12 @@ class VoteRecorder(VoteService):
         scope: PollScope = PollScope.GUILD,
         now: Instant | None = None,
     ) -> int:
-        del context, question, visibility, duration_seconds, menu, guild_id, scope, now
+        del question, visibility, duration_seconds, menu, guild_id, scope, now
         self.create_calls += 1
         return 41
 
     @override
-    async def attach_message(self, vote_session_id: int, message_id: int, *, context: ActingContext) -> None:
+    async def attach_message(self, vote_session_id: int, message_id: int) -> None:
         self.attach_calls.append((vote_session_id, message_id))
         if len(self.attach_calls) <= self.attachment_failures:
             raise RuntimeError("temporary database failure")
@@ -57,13 +57,14 @@ class MessageRecorder(MessageService):
         self.snapshots: list[MessageSnapshot] = []
 
     @override
-    async def observe(self, snapshot: MessageSnapshot, *, context: ActingContext) -> None:
+    async def observe(self, snapshot: MessageSnapshot) -> None:
         self.snapshots.append(snapshot)
 
 
 class Bot:
     def __init__(self, votes: VoteRecorder, messages: MessageRecorder) -> None:
-        self.services = bot_application(votes=votes, messages=messages)
+        self.application = bot_application(votes=votes, messages=messages)
+        serve(self, self.application)
         self.refresh_calls: list[tuple[str, str]] = []
 
     async def refresh_posts(self, resource_kind: str, resource_key: str) -> None:
@@ -111,7 +112,7 @@ class PublisherRecorder(DiscordPollPublisher):
 
 async def _publish(publisher: DiscordPollPublisher, channel: Channel) -> PollPublication:
     return await publisher.create_and_publish(
-        context=ActingContext.direct(UserActor(account_id=7)),
+        actor=UserActor(account_id=1, guild_id=10),
         channel=cast(Any, channel),
         question="Which?",
         visibility=VoteVisibility.ANONYMOUS_LIVE,
@@ -157,9 +158,7 @@ async def test_a_send_failure_preserves_the_session_for_a_later_send() -> None:
     message = Message(31, channel, Snowflake(40), channel.guild)
     publisher.send_failure = None
     publisher.message = message
-    completed = await publisher.resume(
-        raised.value.pending, cast(Any, channel), context=ActingContext.direct(UserActor(account_id=7))
-    )
+    completed = await publisher.resume(bot.application, raised.value.pending, cast(Any, channel))
 
     assert completed.message is message
     assert votes.create_calls == 1

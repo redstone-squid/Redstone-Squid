@@ -6,7 +6,7 @@ from typing import Protocol
 
 from squid.core.accounts.application.ports import AccountRepository
 from squid.core.accounts.models import Account
-from squid.core.actors import ActingContext, AnonymousActor
+from squid.core.actors import Actor, AnonymousActor
 from squid.core.builds.application import BuildQueryService
 from squid.core.builds.application.edits import BUILD_STATUS_EDIT, build_target
 from squid.core.builds.domain import BuildCategory, BuildStatus
@@ -80,7 +80,10 @@ class CatalogueReports:
         records: PublicRecordQueryService,
         edits: EditRunner,
         human_check: HumanCheck | None = None,
+        *,
+        actor: Actor,
     ) -> None:
+        self._actor = actor
         self._uow_factory = uow_factory
         self.permissions = permissions
         self.builds = builds
@@ -96,7 +99,6 @@ class CatalogueReports:
         note: str | None = None,
         category: BuildCategory | None = None,
         human_proof: str | None = None,
-        context: ActingContext,
     ) -> int:
         """File a report, or update the caller's open report of the same kind on that build.
 
@@ -105,53 +107,49 @@ class CatalogueReports:
         reports are about records and go through `submit_for_record`. `human_proof` is the
         signed-out visitor's human-check token.
         """
-        reporter_id = await self._require_reporter(context, human_proof)
+        reporter_id = await self._require_reporter(human_proof)
         note = _clean(note)
         if kind is ReportKind.BETTER_BUILD:
             raise ValidationError
         if kind is ReportKind.INCORRECT_DATA and note is None:
             raise ValidationError(tr(t"reports-note-required = Say what is wrong so it can be fixed."))
-        build = await self.builds.get_public(build_id, context=context)
+        build = await self.builds.get_public(build_id)
         if (kind is ReportKind.WRONG_CATEGORY) != (category is not None) or category == build.category:
             raise ValidationError(tr(t"reports-category-required = Choose the category this build belongs in instead."))
         return await self._file(
             CatalogueReport(build_id=build_id, kind=kind, category=category, note=note, reporter_id=reporter_id)
         )
 
-    async def submit_for_record(
-        self, record_id: int, note: str | None, *, human_proof: str | None = None, context: ActingContext
-    ) -> int:
+    async def submit_for_record(self, record_id: int, note: str | None, *, human_proof: str | None = None) -> int:
         """Report that another build should hold a record, or update the caller's open report on it.
 
         The note names the build: a link to it, or a description when nobody has submitted it.
         """
-        reporter_id = await self._require_reporter(context, human_proof)
+        reporter_id = await self._require_reporter(human_proof)
         note = _clean(note)
         if note is None:
             raise ValidationError(tr(t"reports-better-build-required = Say which build should hold this record."))
-        if await self.records.get(record_id, context=context) is None:
+        if await self.records.get(record_id) is None:
             raise RecordNotFoundError(record_id)
         return await self._file(
             CatalogueReport(record_id=record_id, kind=ReportKind.BETTER_BUILD, note=note, reporter_id=reporter_id)
         )
 
-    async def open_groups(self, offset: int, limit: int, *, context: ActingContext) -> list[ReportGroup]:
-        await self.permissions.require(context.effective, REPORT_LIST)
+    async def open_groups(self, offset: int, limit: int) -> list[ReportGroup]:
+        await self.permissions.require(self._actor, REPORT_LIST)
         async with self._uow_factory() as uow:
             return await uow.catalogue_reports.open_groups(offset, limit)
 
-    async def open_cases(self, offset: int, limit: int, *, context: ActingContext) -> list[ReportCase]:
+    async def open_cases(self, offset: int, limit: int) -> list[ReportCase]:
         """Page open groups as `open_groups` does, with their subjects and reporters loaded for moderators.
 
         A group whose build or record has left the public catalogue is left out.
         """
-        groups = await self.open_groups(offset, limit, context=context)
+        groups = await self.open_groups(offset, limit)
         build_ids = [g.build_id for g in groups if g.build_id is not None]
-        builds = {build.id: build for build in await self.builds.get_many(build_ids, context=context)}
+        builds = {build.id: build for build in await self.builds.get_many(build_ids)}
         # Few records are reported at once, so each is read as its page would read it.
-        records = {
-            g.record_id: await self.records.get(g.record_id, context=context) for g in groups if g.record_id is not None
-        }
+        records = {g.record_id: await self.records.get(g.record_id) for g in groups if g.record_id is not None}
         reporter_ids = {r.reporter_id for g in groups for r in g.reports if r.reporter_id is not None}
         async with self._uow_factory() as uow:
             reporters = await uow.accounts.get_many(list(reporter_ids))
@@ -163,26 +161,24 @@ class CatalogueReports:
                 cases.append(ReportCase(g, build, record, reporters))
         return cases
 
-    async def open_for_build(self, build_id: int, *, context: ActingContext) -> list[CatalogueReport]:
+    async def open_for_build(self, build_id: int) -> list[CatalogueReport]:
         """Open reports on a build, for its maintainers and moderators."""
-        if not await self._maintains(build_id, context):
-            await self.permissions.require(context.effective, REPORT_LIST)
+        if not await self._maintains(build_id):
+            await self.permissions.require(self._actor, REPORT_LIST)
         async with self._uow_factory() as uow:
             return await uow.catalogue_reports.open_for_build(build_id)
 
-    async def resolve_build(
-        self, build_id: int, kind: ReportKind, status: ReportStatus, *, context: ActingContext
-    ) -> list[CatalogueReport]:
+    async def resolve_build(self, build_id: int, kind: ReportKind, status: ReportStatus) -> list[CatalogueReport]:
         """Close every open report of this kind on the build, and return them.
 
         Raises:
             NotFoundError: There were no open reports to close.
         """
-        reviewer_id = context.effective.require_account_id()
+        reviewer_id = self._actor.require_account_id()
         if status is ReportStatus.OPEN:
             raise ValidationError
-        if kind is not ReportKind.INCORRECT_DATA or not await self._maintains(build_id, context):
-            await self.permissions.require(context.effective, REPORT_RESOLVE)
+        if kind is not ReportKind.INCORRECT_DATA or not await self._maintains(build_id):
+            await self.permissions.require(self._actor, REPORT_RESOLVE)
         async with self._uow_factory() as uow:
             closed = list(await uow.catalogue_reports.resolve_build(build_id, kind, status, reviewer_id))
             if not closed:
@@ -190,18 +186,16 @@ class CatalogueReports:
             await uow.commit()
             return closed
 
-    async def resolve_record(
-        self, record_id: int, status: ReportStatus, *, context: ActingContext
-    ) -> list[CatalogueReport]:
+    async def resolve_record(self, record_id: int, status: ReportStatus) -> list[CatalogueReport]:
         """Close every open report on the record, and return them.
 
         Raises:
             NotFoundError: There were no open reports to close.
         """
-        reviewer_id = context.effective.require_account_id()
+        reviewer_id = self._actor.require_account_id()
         if status is ReportStatus.OPEN:
             raise ValidationError
-        await self.permissions.require(context.effective, REPORT_RESOLVE)
+        await self.permissions.require(self._actor, REPORT_RESOLVE)
         async with self._uow_factory() as uow:
             closed = list(await uow.catalogue_reports.resolve_record(record_id, status, reviewer_id))
             if not closed:
@@ -209,29 +203,28 @@ class CatalogueReports:
             await uow.commit()
             return closed
 
-    async def take_down(self, build_id: int, feedback: str | None, *, context: ActingContext) -> list[CatalogueReport]:
+    async def take_down(self, build_id: int, feedback: str | None) -> list[CatalogueReport]:
         """Reject a published build and close every open report on it as actioned.
 
         The build leaves the catalogue and its maintainers are told, with `feedback` as the reason.
         Reports of other kinds close too, since there is nothing left to fix. Undoing the take-down
         from build history returns the build to review.
         """
-        actor = context.effective
+        actor = self._actor
         reviewer_id = actor.require_account_id()
         await self.permissions.require(actor, REPORT_RESOLVE)
         status = {"submission_status": BuildStatus.REJECTED.value, "feedback": (feedback or "").strip() or None}
         await self._edits.execute(
-            EditCommand(BUILD_STATUS_EDIT, (LatestRevision(build_target(build_id)),), EditValues.of(status)),
-            context=context,
+            EditCommand(BUILD_STATUS_EDIT, (LatestRevision(build_target(build_id)),), EditValues.of(status))
         )
         async with self._uow_factory() as uow:
             closed = list(await uow.catalogue_reports.resolve_build(build_id, None, ReportStatus.ACTIONED, reviewer_id))
             await uow.commit()
             return closed
 
-    async def _require_reporter(self, context: ActingContext, human_proof: str | None) -> int | None:
+    async def _require_reporter(self, human_proof: str | None) -> int | None:
         """Return the reporter's account, or None for a signed-out visitor who passed the human check."""
-        actor = context.effective
+        actor = self._actor
         if not isinstance(actor, AnonymousActor):
             reporter_id = actor.require_account_id()
             await self.permissions.require(actor, REPORT_SUBMIT)
@@ -249,9 +242,9 @@ class CatalogueReports:
             await uow.commit()
             return report_id
 
-    async def _maintains(self, build_id: int, context: ActingContext) -> bool:
-        build = await self.builds.get(build_id, context=context)
-        return build is not None and build.is_maintainer(context.effective.linked_account_id)
+    async def _maintains(self, build_id: int) -> bool:
+        build = await self.builds.get(build_id)
+        return build is not None and build.is_maintainer(self._actor.linked_account_id)
 
 
 def _clean(note: str | None) -> str | None:

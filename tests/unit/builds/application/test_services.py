@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 from copy import copy
 from dataclasses import replace
 from decimal import Decimal
+from functools import partial
 from typing import Literal, override
 from uuid import UUID
 
@@ -35,6 +36,7 @@ from squid.core.permissions.application.ports import PermissionRepository, Permi
 from squid.core.permissions.models import PermissionGrant
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
 from squid.core.tags.models import TagAssignment, TagDefinition
+from tests.support.database import TEST_WORKER
 from tests.support.permissions import permission_uow_factory
 from tests.support.unit_of_work import FakeBuildEditing, PublishingFakeUnitOfWork
 
@@ -182,7 +184,7 @@ class FakeBuildLocks:
 
 
 class FakeVersions:
-    async def newest(self, edition: Literal["Java", "Bedrock"], *, context: ActingContext) -> str:
+    async def newest(self, edition: Literal["Java", "Bedrock"]) -> str:
         return f"{edition} 1.21.0"
 
 
@@ -209,12 +211,7 @@ class FakeTagResolver:
         self.known_patterns = known_patterns
 
     async def resolve_tags(
-        self,
-        *,
-        build_kind: str | None,
-        restrictions: Sequence[str],
-        patterns: Sequence[str],
-        context: ActingContext,
+        self, *, build_kind: str | None, restrictions: Sequence[str], patterns: Sequence[str]
     ) -> TagResolution:
         del build_kind
         restriction_lookup = {
@@ -271,7 +268,7 @@ class FakeTagResolver:
             unknown_patterns=frozenset(unknown_patterns),
         )
 
-    async def showcase_definitions(self, keys: Sequence[str], *, context: ActingContext) -> Sequence[TagDefinition]:
+    async def showcase_definitions(self, keys: Sequence[str]) -> Sequence[TagDefinition]:
         return [definition for definition in SHOWCASE_TAGS.values() if definition.stable_key in keys]
 
 
@@ -300,8 +297,9 @@ def build_service(
     locks: FakeBuildLocks | None = None,
     *,
     permissions: PermissionRepository | None = None,
-) -> BuildService:
-    return BuildService(
+) -> partial[BuildService]:
+    return partial(
+        BuildService,
         locks or FakeBuildLocks(),
         FakeRestrictionRepository(),
         FakeVersions(),
@@ -324,9 +322,8 @@ def existing_build() -> Door:
     )
 
 
-async def _apply(service: BuildService, build: Build, changes: dict) -> Build:
-    with ActingContext.worker("test").scope():
-        await service._apply_state(build, BuildState.of(build).edited(changes))
+async def _apply(service: partial[BuildService], build: Build, changes: dict) -> Build:
+    await service(actor=TEST_WORKER.effective)._apply_state(build, BuildState.of(build).edited(changes))
     return build
 
 
@@ -365,13 +362,13 @@ async def test_status_changes_and_cleanup_use_lock_manager(existing_build: Door)
     service = build_service(repository, locks)
     cutoff = Instant.from_utc(2026, 7, 29)
 
-    await service.approve(
-        42, operation="edit", source="test", context=ActingContext.worker("events.core.vote_session.closed")
+    await service(actor=WorkerActor(worker_name="events.core.vote_session.closed")).approve(
+        42, operation="edit", source="test"
     )
-    await service.reject(
-        42, operation="edit", source="test", context=ActingContext.worker("events.core.vote_session.closed")
+    await service(actor=WorkerActor(worker_name="events.core.vote_session.closed")).reject(
+        42, operation="edit", source="test"
     )
-    await service.clean_stale_locks(older_than=cutoff, context=ActingContext.worker("test-worker"))
+    await service(actor=WorkerActor(worker_name="test-worker")).clean_stale_locks(older_than=cutoff)
 
     assert [build.id for build in repository.confirmed] == [existing_build.id]
     assert [build.id for build in repository.denied] == [existing_build.id]
@@ -385,13 +382,12 @@ async def test_prepare_for_account_does_not_require_a_discord_identity() -> None
     service = build_service(repository)
     draft_id = UUID("11111111-1111-1111-1111-111111111111")
 
-    build = await service.prepare_for_account(
+    build = await service(actor=UserActor(account_id=17)).prepare_for_account(
         OtherBuild(description="A submission with no chat client attached"),
         submitter_account_id=17,
         source_submission_draft_id=draft_id,
         display_name="  Workshop prototype  ",
         ai_generated=False,
-        context=ActingContext.direct(UserActor(account_id=17)),
     )
 
     assert build.submitter_account_id == 17
@@ -407,9 +403,9 @@ async def test_get_by_source_submission_draft_id_returns_an_existing_build() -> 
     draft_id = UUID("11111111-1111-4111-8111-111111111111")
     existing = OtherBuild(id=41, source_submission_draft_id=draft_id)
 
-    result = await build_service(FakeBuildRepository(existing)).get_by_source_submission_draft_id(
-        draft_id, context=ActingContext.worker("submission-finalization")
-    )
+    result = await build_service(FakeBuildRepository(existing))(
+        actor=WorkerActor(worker_name="submission-finalization")
+    ).get_by_source_submission_draft_id(draft_id)
 
     assert result is not None
     assert result.id == existing.id
@@ -424,11 +420,12 @@ async def test_save_commits_without_waiting_for_an_embedding() -> None:
         FakeVersions(),
         FakeTagResolver(),
         uow_factory=lambda: BuildScope(repository),
+        actor=WorkerActor(worker_name="test"),
     )
     build = Door(id=42)
     repository.build = build.copy_for_edit()
 
-    await service.save(build, operation="edit", source="test", context=ActingContext.worker("test"))
+    await service.save(build, operation="edit", source="test")
 
     assert build.versions == []
     assert build.embedding is None
@@ -485,9 +482,11 @@ class TestAuthorizedEditing:
             FakeBuildRepository(build), permissions=self._permissions(*([granted] if granted else []))
         )
         context = ActingContext.direct(actor)
-        assert (await service.get(42, context=context) is not None) is visible
-        assert (await service.get_by_source_submission_draft_id(draft_id, context=context) is not None) is visible
-        assert list(await service.list_ids_for_source_message(9, context=context)) == ([42] if visible else [])
+        assert (await service(actor=context.effective).get(42) is not None) is visible
+        assert (
+            await service(actor=context.effective).get_by_source_submission_draft_id(draft_id) is not None
+        ) is visible
+        assert list(await service(actor=context.effective).list_ids_for_source_message(9)) == ([42] if visible else [])
 
     async def test_attachment_review_requires_edit_authority(self) -> None:
         build = OtherBuild(
@@ -508,8 +507,8 @@ class TestAuthorizedEditing:
         service = build_service(repository, permissions=self._permissions("build.submission.edit"))
         unprivileged = build_service(repository, permissions=self._permissions())
         with pytest.raises(AuthorizationError):
-            await unprivileged.next_attachment_review(0, context=ActingContext.direct(self.OWNER))
-        assert await service.next_attachment_review(0, context=ActingContext.direct(self.STRANGER)) == 7
+            await unprivileged(actor=self.OWNER).next_attachment_review(0)
+        assert await service(actor=self.STRANGER).next_attachment_review(0) == 7
 
     @pytest.mark.parametrize("outcome", ["approve", "reject"])
     async def test_moderation_requires_its_grant_or_closed_vote_delivery(
@@ -517,22 +516,20 @@ class TestAuthorizedEditing:
     ) -> None:
         repository = FakeBuildRepository(existing_build)
         service = build_service(repository, permissions=self._permissions())
-        for context in (ActingContext.direct(self.STRANGER), ActingContext.worker("unrelated")):
+        for actor in (self.STRANGER, WorkerActor(worker_name="unrelated")):
             with pytest.raises(AuthorizationError):
-                await getattr(service, outcome)(42, source="vote_outcome", context=context)
+                await getattr(service(actor=actor), outcome)(42, source="vote_outcome")
         assert repository.confirmed == []
         assert repository.denied == []
         granted = build_service(repository, permissions=self._permissions(f"build.submission.{outcome}"))
-        await getattr(granted, outcome)(42, source="moderator", context=ActingContext.direct(self.STRANGER))
+        await getattr(granted(actor=self.STRANGER), outcome)(42, source="moderator")
         assert repository.confirmed or repository.denied
 
     async def test_the_owner_may_edit_their_pending_build(self, existing_build: Door) -> None:
         repository = FakeBuildRepository(existing_build)
         service = build_service(repository, permissions=self._permissions())
 
-        build = await service.apply_edit(
-            42, replace(existing_build.spec(), description="mine"), context=ActingContext.for_actor(self.OWNER)
-        )
+        build = await service(actor=self.OWNER).apply_edit(42, replace(existing_build.spec(), description="mine"))
 
         assert build.description == "mine"
         assert len(repository.saved) == 1
@@ -542,9 +539,7 @@ class TestAuthorizedEditing:
         service = build_service(repository, permissions=self._permissions())
 
         with pytest.raises(BuildNotFoundError):
-            await service.apply_edit(
-                42, replace(existing_build.spec(), description="theirs"), context=ActingContext.for_actor(self.STRANGER)
-            )
+            await service(actor=self.STRANGER).apply_edit(42, replace(existing_build.spec(), description="theirs"))
 
         assert repository.saved == []
 
@@ -552,8 +547,8 @@ class TestAuthorizedEditing:
         repository = FakeBuildRepository(existing_build)
         service = build_service(repository, permissions=self._permissions("build.submission.edit"))
 
-        build = await service.apply_edit(
-            42, replace(existing_build.spec(), description="moderated"), context=ActingContext.for_actor(self.STRANGER)
+        build = await service(actor=self.STRANGER).apply_edit(
+            42, replace(existing_build.spec(), description="moderated")
         )
 
         assert build.description == "moderated"
@@ -561,13 +556,11 @@ class TestAuthorizedEditing:
     async def test_a_creator_can_edit_published_description(self, existing_build: Door) -> None:
         existing_build.submission_status = BuildStatus.APPROVED
         existing_build.credited_creator_account_ids = frozenset({2})
-        await apply_build_tags(existing_build, FakeTagResolver(), context=ActingContext.direct(AnonymousActor()))
+        await apply_build_tags(existing_build, FakeTagResolver())
         repository = FakeBuildRepository(existing_build)
         service = build_service(repository, permissions=self._permissions())
 
-        build = await service.apply_edit(
-            42, replace(existing_build.spec(), description="updated"), context=ActingContext.for_actor(self.STRANGER)
-        )
+        build = await service(actor=self.STRANGER).apply_edit(42, replace(existing_build.spec(), description="updated"))
         assert build.description == "updated"
 
     async def test_a_creator_cannot_directly_change_published_dimensions(self, existing_build: Door) -> None:
@@ -576,9 +569,7 @@ class TestAuthorizedEditing:
         service = build_service(repository, permissions=self._permissions())
 
         with pytest.raises(AuthorizationError):
-            await service.apply_edit(
-                42, replace(existing_build.spec(), dimensions=(1, 2, 3)), context=ActingContext.for_actor(self.OWNER)
-            )
+            await service(actor=self.OWNER).apply_edit(42, replace(existing_build.spec(), dimensions=(1, 2, 3)))
 
         assert repository.saved == []
 
@@ -586,16 +577,14 @@ class TestAuthorizedEditing:
         service = build_service(FakeBuildRepository(), permissions=self._permissions())
 
         with pytest.raises(BuildNotFoundError):
-            await service.apply_edit(42, Door().spec(), context=ActingContext.for_actor(self.OWNER))
+            await service(actor=self.OWNER).apply_edit(42, Door().spec())
 
     async def test_authorized_editing_requires_a_permission_service(self, existing_build: Door) -> None:
         """A missing permission service must not silently authorize edits."""
         service = build_service(FakeBuildRepository(existing_build))
 
         with pytest.raises(InvalidStateError):
-            await service.apply_edit(
-                42, replace(existing_build.spec(), description="mine"), context=ActingContext.for_actor(self.OWNER)
-            )
+            await service(actor=self.OWNER).apply_edit(42, replace(existing_build.spec(), description="mine"))
 
 
 async def test_permission_revoked_during_preparation_prevents_commit(
@@ -616,7 +605,7 @@ async def test_permission_revoked_during_preparation_prevents_commit(
 
     permissions = Permissions()
     repository = FakeBuildRepository(existing_build)
-    service = build_service(repository, permissions=permissions)
+    service = build_service(repository, permissions=permissions)(actor=UserActor(account_id=2))
 
     prepare = service._prepare_for_persistence
 
@@ -626,18 +615,14 @@ async def test_permission_revoked_during_preparation_prevents_commit(
 
     monkeypatch.setattr(service, "_prepare_for_persistence", prepare_and_change)
     with pytest.raises(AuthorizationError):
-        await service.apply_edit(
-            42,
-            replace(existing_build.spec(), description="denied"),
-            context=ActingContext.for_actor(UserActor(account_id=2)),
-        )
+        await service.apply_edit(42, replace(existing_build.spec(), description="denied"))
     assert repository.saved == []
 
 
 async def test_unresolved_names_are_kept_until_an_official_tag_matches_them() -> None:
     build = Door(component_restrictions=["No Slime"], patterns=["Spiral"])
 
-    await apply_build_tags(build, FakeTagResolver(), context=ActingContext.direct(AnonymousActor()))
+    await apply_build_tags(build, FakeTagResolver())
 
     assert build.component_restrictions == []
     assert build.patterns == []
@@ -647,12 +632,12 @@ async def test_unresolved_names_are_kept_until_an_official_tag_matches_them() ->
     }
 
     # An unrelated edit keeps the names, and does not add Regular in place of the unresolved pattern.
-    await apply_build_tags(build, FakeTagResolver(), context=ActingContext.direct(AnonymousActor()))
+    await apply_build_tags(build, FakeTagResolver())
     assert build.patterns == []
     assert build.extra_info.get("unknown_patterns") == ["Spiral"]
 
     resolver = FakeTagResolver(known_restrictions={"No Slime": "component"}, known_patterns=("Spiral",))
-    await apply_build_tags(build, resolver, context=ActingContext.direct(AnonymousActor()))
+    await apply_build_tags(build, resolver)
 
     assert build.component_restrictions == ["No Slime"]
     assert build.patterns == ["Spiral"]
@@ -664,8 +649,8 @@ async def test_vote_outcome_leaves_an_existing_decision_unchanged(existing_build
     existing_build.submission_status = status
     repository = FakeBuildRepository(existing_build)
     service = build_service(repository)
-    await service.approve(42, source="vote_outcome", context=ActingContext.worker("events.core.vote_session.closed"))
-    await service.reject(42, source="vote_outcome", context=ActingContext.worker("events.core.vote_session.closed"))
+    await service(actor=WorkerActor(worker_name="events.core.vote_session.closed")).approve(42, source="vote_outcome")
+    await service(actor=WorkerActor(worker_name="events.core.vote_session.closed")).reject(42, source="vote_outcome")
     assert repository.confirmed == []
     assert repository.denied == []
     assert existing_build.submission_status is status

@@ -3,7 +3,7 @@
 from typing import Literal, Protocol
 from uuid import UUID
 
-from squid.core.actors import ActingContext, application_operation
+from squid.core.actors import Actor
 from squid.core.auth.application.viewer import ViewerQueries
 from squid.core.builds.application.edits import BUILD_STATUS_EDIT, build_target
 from squid.core.builds.application.ports import BuildRepository
@@ -40,13 +40,15 @@ class SubmissionReviews:
         edits: EditRunner,
         uow_factory: UnitOfWorkFactory[WithdrawalUnitOfWork],
         permissions: PermissionService,
+        *,
+        actor: Actor,
     ) -> None:
+        self._actor = actor
         self._views = views
         self._edits = edits
         self._uow_factory = uow_factory
         self._permissions = permissions
 
-    @application_operation
     async def decide(
         self,
         submission_id: UUID,
@@ -54,10 +56,8 @@ class SubmissionReviews:
         decision: Literal["approve", "reject"],
         feedback: str | None,
         operation_id: UUID,
-        *,
-        context: ActingContext,
     ) -> SubmissionDetail:
-        detail = await self._views.submission(submission_id, context=context)
+        detail = await self._views.submission(submission_id)
         if detail.submission.kind != "new_build":
             raise AuthorizationError
         status = BuildStatus.APPROVED if decision == "approve" else BuildStatus.REJECTED
@@ -67,13 +67,11 @@ class SubmissionReviews:
                 (Revision(build_target(detail.submission.build_id), revision),),
                 EditValues.of({"submission_status": status.value, "feedback": feedback}),
                 operation_id,
-            ),
-            context=context,
+            )
         )
-        return await self._views.submission(submission_id, context=context)
+        return await self._views.submission(submission_id)
 
-    @application_operation
-    async def withdraw(self, submission_id: UUID, *, context: ActingContext) -> SubmissionDetail:
+    async def withdraw(self, submission_id: UUID) -> SubmissionDetail:
         """Cancel the caller's own pending submission.
 
         An edit closes its review vote without a decision. A new build also closes
@@ -85,9 +83,9 @@ class SubmissionReviews:
             NotFoundError: The submission does not exist or is not the caller's.
             SubmissionNotPendingError: It was already decided, cancelled, or stale.
         """
-        account_id = context.effective.require_account_id()
+        account_id = self._actor.require_account_id()
         async with self._uow_factory() as uow:
-            await self._permissions.require(context.effective, BUILD_SUBMISSION_CREATE, uow=uow)
+            await self._permissions.require(self._actor, BUILD_SUBMISSION_CREATE, uow=uow)
             submission = await uow.builds.get_submission_for_update(submission_id)
             if submission is None or submission.submitter_account_id != account_id:
                 raise NotFoundError
@@ -106,4 +104,4 @@ class SubmissionReviews:
                 async with uow.builds.editing(actor=account_id, source="submission_withdrawal", operation="moderation"):
                     await uow.builds.reject(build)
             await uow.commit()
-        return await self._views.submission(submission_id, context=context)
+        return await self._views.submission(submission_id)

@@ -21,7 +21,7 @@ from typing import Protocol
 
 from whenever import Instant
 
-from squid.core.actors import ActingContext, Actor, UserActor, application_operation
+from squid.core.actors import Actor, UserActor
 from squid.core.errors import AuthorizationError, ConflictError, NotFoundError, ServiceUnavailableError, ValidationError
 from squid.core.i18n import tr
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector
@@ -120,7 +120,9 @@ class PermissionAdministrationService:
         catalogue: Catalogue = CATALOGUE,
         transaction: PermissionAdminUnitOfWork | None = None,
         members: GuildMembers | None = None,
+        actor: Actor,
     ) -> None:
+        self._actor = actor
         self._uow_factory = uow_factory
         self._permissions = permissions
         self._catalogue = catalogue
@@ -135,6 +137,7 @@ class PermissionAdministrationService:
             catalogue=self._catalogue,
             transaction=uow,
             members=self._members,
+            actor=self._actor,
         )
 
     @asynccontextmanager
@@ -152,16 +155,14 @@ class PermissionAdministrationService:
             if self._transaction is None:
                 await uow.commit()
 
-    @application_operation
-    async def revision(self, *, context: ActingContext) -> int:
+    async def revision(self) -> int:
         async with self._read() as uow:
             return await uow.permissions.epoch()
 
-    @application_operation
-    async def resolve_actor(self, *, context: ActingContext) -> UserActor:
+    async def resolve_actor(self) -> UserActor:
         """Resolve the caller's capabilities and highest role rank in one transaction."""
         async with self._read() as uow:
-            return await self._resolve_actor(uow, context.effective)
+            return await self._resolve_actor(uow, self._actor)
 
     async def _resolve_actor(self, uow: PermissionAdminUnitOfWork, subject: Actor) -> UserActor:
         subject = subject.require_user()
@@ -396,11 +397,9 @@ class PermissionAdministrationService:
 
     # ---- Direct grants -------------------------------------------------
 
-    @application_operation
     async def grant(
         self,
         *,
-        context: ActingContext,
         subject: GrantSubject,
         pattern: str,
         effect: Effect = Effect.ALLOW,
@@ -413,7 +412,7 @@ class PermissionAdministrationService:
         discord_role_id = subject.discord_role_id
         guild_id = subject.guild_id
         async with self._write() as uow:
-            actor = await self._resolve_actor(uow, context.effective)
+            actor = await self._resolve_actor(uow, self._actor)
             self.check_grant(
                 actor, pattern=pattern, effect=effect, scope_guild_id=scope_guild_id, reason=reason, subject=subject
             )
@@ -441,10 +440,7 @@ class PermissionAdministrationService:
                 ),
             )
 
-    @application_operation
-    async def revoke(
-        self, *, context: ActingContext, subject: GrantSubject, pattern: str, scope_guild_id: int | None = None
-    ) -> bool:
+    async def revoke(self, *, subject: GrantSubject, pattern: str, scope_guild_id: int | None = None) -> bool:
         """Remove a stored rule, returning whether it existed.
 
         Remaining rules determine the result; the catalogue default applies only if
@@ -453,7 +449,7 @@ class PermissionAdministrationService:
         account_id = subject.account_id
         discord_role_id = subject.discord_role_id
         async with self._write() as uow:
-            actor = await self._resolve_actor(uow, context.effective)
+            actor = await self._resolve_actor(uow, self._actor)
             await self.check_revoke(uow, actor, pattern=pattern, account_id=account_id, scope_guild_id=scope_guild_id)
             return await uow.permission_admin.delete_grant(
                 pattern=pattern,
@@ -496,57 +492,35 @@ class PermissionAdministrationService:
         }
         return len(granting)
 
-    @application_operation
-    async def rules_for(
-        self,
-        *,
-        context: ActingContext,
-        filters: PermissionSubjectFilters,
-    ) -> tuple[PermissionGrant, ...]:
+    async def rules_for(self, *, filters: PermissionSubjectFilters) -> tuple[PermissionGrant, ...]:
         """List stored direct grants matching the supplied subject and guild filters."""
         async with self._read() as uow:
             return await uow.permission_admin.list_rules(
                 filters=filters,
             )
 
-    @application_operation
-    async def assignments_for(
-        self,
-        *,
-        context: ActingContext,
-        filters: PermissionSubjectFilters,
-    ) -> tuple[PermissionRoleAssignment, ...]:
+    async def assignments_for(self, *, filters: PermissionSubjectFilters) -> tuple[PermissionRoleAssignment, ...]:
         """List permission-role assignments matching the supplied subject and guild filters."""
         async with self._read() as uow:
             return await uow.permission_admin.list_assignments(
                 filters=filters,
             )
 
-    @application_operation
-    async def audit(
-        self, *, context: ActingContext, guild_id: int | None = None, limit: int = 20
-    ) -> tuple[PermissionAuditEntry, ...]:
+    async def audit(self, *, guild_id: int | None = None, limit: int = 20) -> tuple[PermissionAuditEntry, ...]:
         """The most recent permission mutations."""
         async with self._read() as uow:
             return (
                 await uow.permission_admin.list_audit(filters=GuildListFilters.for_guild(guild_id), page_size=limit)
             ).items
 
-    @application_operation
     async def audit_page(
-        self,
-        *,
-        context: ActingContext,
-        filters: GuildListFilters = ALL_GUILDS,
-        selector: PageSelector = FIRST_PAGE,
-        page_size: int = 20,
+        self, *, filters: GuildListFilters = ALL_GUILDS, selector: PageSelector = FIRST_PAGE, page_size: int = 20
     ) -> Page[PermissionAuditEntry]:
         """Page permission mutations newest first."""
         async with self._read() as uow:
             return await uow.permission_admin.list_audit(filters=filters, selector=selector, page_size=page_size)
 
-    @application_operation
-    async def stored_grant(self, grant_id: int, *, context: ActingContext) -> PermissionGrant:
+    async def stored_grant(self, grant_id: int) -> PermissionGrant:
         async with self._read() as uow:
             found = next((rule for rule in await uow.permission_admin.list_rules() if rule.id == grant_id), None)
         if found is None:
@@ -554,16 +528,12 @@ class PermissionAdministrationService:
             raise NotFoundError(msg, resource="permission_grant")
         return found
 
-    @application_operation
-    async def revoke_stored(self, grant_id: int, *, context: ActingContext) -> None:
+    async def revoke_stored(self, grant_id: int) -> None:
         """Revoke one stored grant by ID, with the same checks as `revoke`."""
-        grant = await self.stored_grant(grant_id, context=context)
-        await self.revoke(
-            context=context, subject=subject_of(grant), pattern=grant.pattern, scope_guild_id=grant.scope_guild_id
-        )
+        grant = await self.stored_grant(grant_id)
+        await self.revoke(subject=subject_of(grant), pattern=grant.pattern, scope_guild_id=grant.scope_guild_id)
 
-    @application_operation
-    async def stored_assignment(self, assignment_id: int, *, context: ActingContext) -> PermissionRoleAssignment:
+    async def stored_assignment(self, assignment_id: int) -> PermissionRoleAssignment:
         async with self._read() as uow:
             assignments = await uow.permission_admin.list_assignments()
         found = next((assignment for assignment in assignments if assignment.id == assignment_id), None)
@@ -572,23 +542,14 @@ class PermissionAdministrationService:
             raise NotFoundError(msg, resource="permission_assignment")
         return found
 
-    @application_operation
-    async def unassign_stored(self, assignment_id: int, *, context: ActingContext) -> None:
+    async def unassign_stored(self, assignment_id: int) -> None:
         """Remove one stored assignment by ID, with the same checks as `unassign`."""
-        assignment = await self.stored_assignment(assignment_id, context=context)
-        role = await self.role_by_id(assignment.role_id, context=context)
-        await self.unassign(
-            role, context=context, subject=subject_of(assignment), scope_guild_id=assignment.scope_guild_id
-        )
+        assignment = await self.stored_assignment(assignment_id)
+        role = await self.role_by_id(assignment.role_id)
+        await self.unassign(role, subject=subject_of(assignment), scope_guild_id=assignment.scope_guild_id)
 
-    @application_operation
     async def explain(
-        self,
-        subject: GrantSubject,
-        *,
-        context: ActingContext,
-        guild_id: int | None = None,
-        nodes: Sequence[str] = (),
+        self, subject: GrantSubject, *, guild_id: int | None = None, nodes: Sequence[str] = ()
     ) -> tuple[Decision, ...]:
         """Resolve `nodes`, or every node the caller may inspect, for one subject.
 
@@ -598,14 +559,14 @@ class PermissionAdministrationService:
         Callers who cannot grant globally or manage global roles see only guild-scoped
         nodes, as `/access` shows them.
         """
-        await self._permissions.require(context.effective, PERM_SUBJECT_INSPECT)
+        await self._permissions.require(self._actor, PERM_SUBJECT_INSPECT)
         if unknown := [name for name in nodes if name not in self._catalogue]:
             msg = f"Unknown permission node {unknown[0]!r}."
             raise ValidationError(
                 msg,
                 issues=(SimpleIssue(field="/query/node", code=FieldErrorCode.UNKNOWN_OPTION),),
             )
-        caller = await self._permissions.check(context.effective, PERM_GRANT_GLOBAL, ROLE_DEFINITION_MANAGE, mode="any")
+        caller = await self._permissions.check(self._actor, PERM_GRANT_GLOBAL, ROLE_DEFINITION_MANAGE, mode="any")
         visible = [
             node.name
             for node in self._catalogue.values()
@@ -628,17 +589,13 @@ class PermissionAdministrationService:
 
     # ---- Permission roles ----------------------------------------------
 
-    @application_operation
-    async def roles(
-        self, *, context: ActingContext, filters: GuildListFilters = ALL_GUILDS
-    ) -> tuple[PermissionRole, ...]:
+    async def roles(self, *, filters: GuildListFilters = ALL_GUILDS) -> tuple[PermissionRole, ...]:
         """Every role visible from one guild, highest rank first."""
         async with self._read() as uow:
             roles = await uow.permission_admin.list_roles(filters=filters)
             return tuple(sorted(roles, key=lambda role: (-role.rank, role.slug)))
 
-    @application_operation
-    async def role(self, slug: str, *, context: ActingContext, guild_id: int | None = None) -> PermissionRole:
+    async def role(self, slug: str, *, guild_id: int | None = None) -> PermissionRole:
         async with self._read() as uow:
             found = await uow.permission_admin.get_role(slug, guild_id=guild_id)
             if found is None:
@@ -667,8 +624,7 @@ class PermissionAdministrationService:
             return False
         return bool(scopes) and scopes <= {NodeScope.GUILD}
 
-    @application_operation
-    async def role_by_id(self, role_id: int, *, context: ActingContext) -> PermissionRole:
+    async def role_by_id(self, role_id: int) -> PermissionRole:
         async with self._read() as uow:
             found = next((role for role in await uow.permission_admin.list_roles() if role.id == role_id), None)
         if found is None:
@@ -676,8 +632,7 @@ class PermissionAdministrationService:
             raise NotFoundError(msg, resource="permission_role")
         return found
 
-    @application_operation
-    async def reserve_role_identity(self, *, context: ActingContext) -> int:
+    async def reserve_role_identity(self) -> int:
         async with self._read() as uow:
             return await uow.permission_admin.reserve_role_identity()
 
@@ -693,20 +648,12 @@ class PermissionAdministrationService:
             msg = f"You cannot create a role at rank {rank}; your own highest is {actor.require_permission_rank()}."
             raise PermissionRankError(msg, public_context={"rank": rank})
 
-    @application_operation
     async def create_role(
-        self,
-        *,
-        context: ActingContext,
-        slug: str,
-        name: str,
-        description: str | None = None,
-        guild_id: int | None = None,
-        rank: int = 0,
+        self, *, slug: str, name: str, description: str | None = None, guild_id: int | None = None, rank: int = 0
     ) -> PermissionRole:
         """Create an empty role. Patterns are added separately, each gated."""
         async with self._write() as uow:
-            actor = await self._resolve_actor(uow, context.effective)
+            actor = await self._resolve_actor(uow, self._actor)
             self.check_role_creation(actor, rank=rank, guild_id=guild_id)
             if await uow.permission_admin.get_role(slug, guild_id=guild_id) is not None:
                 msg = f"A role named {slug!r} already exists here."
@@ -727,10 +674,9 @@ class PermissionAdministrationService:
                 ),
             )
 
-    @application_operation
-    async def delete_role(self, role: PermissionRole, *, context: ActingContext) -> bool:
+    async def delete_role(self, role: PermissionRole) -> bool:
         async with self._write() as uow:
-            actor = await self._resolve_actor(uow, context.effective)
+            actor = await self._resolve_actor(uow, self._actor)
             self._require_role_management(actor, role)
             return await uow.permission_admin.delete_role(
                 role.id,
@@ -743,10 +689,9 @@ class PermissionAdministrationService:
                 ),
             )
 
-    @application_operation
-    async def set_rank(self, role: PermissionRole, rank: int, *, context: ActingContext) -> None:
+    async def set_rank(self, role: PermissionRole, rank: int) -> None:
         async with self._write() as uow:
-            actor = await self._resolve_actor(uow, context.effective)
+            actor = await self._resolve_actor(uow, self._actor)
             self.check_rank(actor, role, rank)
             await uow.permission_admin.set_role_rank(
                 role.id,
@@ -759,17 +704,14 @@ class PermissionAdministrationService:
                 ),
             )
 
-    @application_operation
-    async def add_pattern(
-        self, role: PermissionRole, pattern: str, *, context: ActingContext, mode: int = PatternMode.INCLUDE
-    ) -> None:
+    async def add_pattern(self, role: PermissionRole, pattern: str, *, mode: int = PatternMode.INCLUDE) -> None:
         """Include or exclude a pattern from a role.
 
         Includes require the actor to hold every selected node. Exclusions only narrow
         the role, so they require management authority but not the excluded permissions.
         """
         async with self._write() as uow:
-            actor = await self._resolve_actor(uow, context.effective)
+            actor = await self._resolve_actor(uow, self._actor)
             self.check_pattern(actor, role, pattern, mode)
             await uow.permission_admin.set_role_pattern(
                 role.id,
@@ -785,10 +727,9 @@ class PermissionAdministrationService:
                 ),
             )
 
-    @application_operation
-    async def remove_pattern(self, role: PermissionRole, pattern: str, *, context: ActingContext) -> bool:
+    async def remove_pattern(self, role: PermissionRole, pattern: str) -> bool:
         async with self._write() as uow:
-            actor = await self._resolve_actor(uow, context.effective)
+            actor = await self._resolve_actor(uow, self._actor)
             self._require_role_management(actor, role)
             return await uow.permission_admin.remove_role_pattern(
                 role.id,
@@ -802,14 +743,13 @@ class PermissionAdministrationService:
                 ),
             )
 
-    @application_operation
-    async def add_include(self, role: PermissionRole, included: PermissionRole, *, context: ActingContext) -> None:
+    async def add_include(self, role: PermissionRole, included: PermissionRole) -> None:
         """Compose one role into another.
 
         Refuse cycles, and refuse a guild role unless `role` belongs to the same guild.
         """
         async with self._write() as uow:
-            actor = await self._resolve_actor(uow, context.effective)
+            actor = await self._resolve_actor(uow, self._actor)
             await self.check_include(uow, actor, role, included)
             await uow.permission_admin.add_role_include(
                 role.id,
@@ -838,10 +778,9 @@ class PermissionAdministrationService:
             frontier.extend(edges.get(current, ()))
         return False
 
-    @application_operation
-    async def remove_include(self, role: PermissionRole, included: PermissionRole, *, context: ActingContext) -> bool:
+    async def remove_include(self, role: PermissionRole, included: PermissionRole) -> bool:
         async with self._write() as uow:
-            actor = await self._resolve_actor(uow, context.effective)
+            actor = await self._resolve_actor(uow, self._actor)
             self._require_role_management(actor, role)
             return await uow.permission_admin.remove_role_include(
                 role.id,
@@ -854,12 +793,10 @@ class PermissionAdministrationService:
                 ),
             )
 
-    @application_operation
     async def assign(
         self,
         role: PermissionRole,
         *,
-        context: ActingContext,
         subject: GrantSubject,
         scope_guild_id: int | None = None,
         expires_at: Instant | None = None,
@@ -870,7 +807,7 @@ class PermissionAdministrationService:
         discord_role_id = subject.discord_role_id
         guild_id = subject.guild_id
         async with self._write() as uow:
-            actor = await self._resolve_actor(uow, context.effective)
+            actor = await self._resolve_actor(uow, self._actor)
             await self.check_assignment(uow, actor, role, scope_guild_id=scope_guild_id, subject=subject)
             await uow.permission_admin.assign_role(
                 role.id,
@@ -895,14 +832,11 @@ class PermissionAdministrationService:
                 ),
             )
 
-    @application_operation
-    async def unassign(
-        self, role: PermissionRole, *, context: ActingContext, subject: GrantSubject, scope_guild_id: int | None = None
-    ) -> bool:
+    async def unassign(self, role: PermissionRole, *, subject: GrantSubject, scope_guild_id: int | None = None) -> bool:
         account_id = subject.account_id
         discord_role_id = subject.discord_role_id
         async with self._write() as uow:
-            actor = await self._resolve_actor(uow, context.effective)
+            actor = await self._resolve_actor(uow, self._actor)
             await self.check_unassignment(uow, actor, role, scope_guild_id)
             return await uow.permission_admin.unassign_role(
                 role.id,

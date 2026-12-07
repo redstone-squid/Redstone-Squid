@@ -6,7 +6,6 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol
 
-from squid.core.actors import ActingContext
 from squid.core.builds.application.queries import BuildRecordSummary, PublicBuildMention, PublicBuildSummary
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.pagination import Page, PageSelector
@@ -104,15 +103,11 @@ class RecordCandidateRepository(Protocol):
 class PublicBuildSummaryReader(Protocol):
     """Load only build fields approved for public record details."""
 
-    async def get_public_summaries(
-        self, build_ids: Sequence[int], *, context: ActingContext
-    ) -> Sequence[PublicBuildSummary]: ...
+    async def get_public_summaries(self, build_ids: Sequence[int]) -> Sequence[PublicBuildSummary]: ...
 
 
 class RecordBuildReader(PublicBuildSummaryReader, Protocol):
-    async def get_public_mentions(
-        self, build_ids: Sequence[int], *, context: ActingContext
-    ) -> Sequence[PublicBuildMention]: ...
+    async def get_public_mentions(self, build_ids: Sequence[int]) -> Sequence[PublicBuildMention]: ...
 
 
 class RecordSettingsRepository(Protocol):

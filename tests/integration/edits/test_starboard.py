@@ -9,7 +9,6 @@ from whenever import Instant
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.actors import ActingContext, AnonymousActor, UserActor
-from squid.core.edits.application import EditExecutor
 from squid.core.edits.domain import EditCommand, EditResult, EditValues, Revision, RevisionConflictError
 from squid.core.errors import AuthorizationError, ConflictError
 from squid.core.messages.models import Message
@@ -29,6 +28,7 @@ from squid.core.starboard.application.edits import (
 from squid.core.starboard.application.services import StarboardService
 from squid.core.starboard.application.snapshots import StarboardSnapshot
 from squid.core.starboard.models import OriginMessage, StarboardConfig, StarboardEmoji
+from tests.support.database import TEST_WORKER, acting_as, edit_executor
 from tests.support.starboard_setup import create_starboard
 
 ACTOR = UserActor(guild_id=10, is_bot_owner=True, discord_user_id=42)
@@ -37,22 +37,18 @@ ACTOR = UserActor(guild_id=10, is_bot_owner=True, discord_user_id=42)
 async def test_configuration_children_share_revision_and_undo_checks_current_authority(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
-    service = StarboardService(uow_factory=factory)
-    executor = EditExecutor(factory, {STARBOARD_EDIT: StarboardEdit(PermissionService(uow_factory=factory))})
+    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
+    service = StarboardService(uow_factory=factory, actor=AnonymousActor())
+    executor = edit_executor(factory, {STARBOARD_EDIT: StarboardEdit(PermissionService(uow_factory=factory))})
     row = await create_starboard(factory, 10, 20)
-    snapshot = await service.snapshot(row.id, context=ActingContext.direct(AnonymousActor()))
+    snapshot = await service.snapshot(row.id)
     assert snapshot is not None
     expected = (Revision(starboard_target(row.id), snapshot.revision),)
     results: list[EditResult | RevisionConflictError] = []
 
     async def edit(values: BoardValues) -> None:
         try:
-            results.append(
-                await executor.execute(
-                    EditCommand(STARBOARD_EDIT, expected, values.values()), context=ActingContext.direct(ACTOR)
-                )
-            )
+            results.append(await executor(actor=ACTOR).execute(EditCommand(STARBOARD_EDIT, expected, values.values())))
         except RevisionConflictError as error:
             results.append(error)
 
@@ -64,62 +60,57 @@ async def test_configuration_children_share_revision_and_undo_checks_current_aut
     saved = next(result for result in results if isinstance(result, EditResult))
     assert saved.receipt is not None
     with pytest.raises(AuthorizationError):
-        await executor.execute(
-            saved.receipt.undo(saved.outcome.revisions),
-            context=ActingContext.direct(UserActor(guild_id=10, discord_user_id=42)),
+        await executor(actor=UserActor(guild_id=10, discord_user_id=42)).execute(
+            saved.receipt.undo(saved.outcome.revisions)
         )
-    undone = await executor.execute(saved.receipt.undo(saved.outcome.revisions), context=ActingContext.direct(ACTOR))
+    undone = await executor(actor=ACTOR).execute(saved.receipt.undo(saved.outcome.revisions))
     assert undone.receipt is not None
-    current = await service.snapshot(row.id, context=ActingContext.direct(AnonymousActor()))
+    current = await service.snapshot(row.id)
     assert current is not None
     values = BoardValues.capture(current).model_copy(
         update={"emojis": (EmojiValues(emoji="✅", direction="up", position=0, multiplier=1.0),)}
     )
-    await executor.execute(
-        EditCommand(STARBOARD_EDIT, undone.outcome.revisions, values.values()), context=ActingContext.direct(ACTOR)
-    )
+    await executor(actor=ACTOR).execute(EditCommand(STARBOARD_EDIT, undone.outcome.revisions, values.values()))
     with pytest.raises(RevisionConflictError):
-        await executor.execute(saved.receipt.redo(undone.outcome.revisions), context=ActingContext.direct(ACTOR))
-    assert await service.is_relevant_emoji(10, "✅", context=ActingContext.direct(AnonymousActor()))
-    assert not await service.is_relevant_emoji(10, "⭐", context=ActingContext.direct(AnonymousActor()))
+        await executor(actor=ACTOR).execute(saved.receipt.redo(undone.outcome.revisions))
+    assert await service.is_relevant_emoji(10, "✅")
+    assert not await service.is_relevant_emoji(10, "⭐")
 
 
 async def test_creation_retains_identity_and_revision_and_refuses_name_reuse(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
-    service = StarboardService(uow_factory=factory)
-    executor = EditExecutor(factory, {STARBOARD_CREATE: StarboardCreation(PermissionService(uow_factory=factory))})
-    identity = await service.reserve_id(context=ActingContext.direct(AnonymousActor()))
+    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
+    service = StarboardService(uow_factory=factory, actor=AnonymousActor())
+    executor = edit_executor(
+        acting_as(factory, ActingContext.direct(ACTOR)),
+        {STARBOARD_CREATE: StarboardCreation(PermissionService(uow_factory=factory))},
+    )
+    identity = await service.reserve_id()
     config = StarboardConfig(
         id=identity, guild_id=10, channel_id=20, name=" main ", emojis=(StarboardEmoji(emoji="⭐", direction="up"),)
     )
     values = BoardPresence(**BoardValues.capture(StarboardSnapshot.capture(config, {})).model_dump(), present=True)
-    created = await executor.execute(
-        EditCommand(STARBOARD_CREATE, (Revision(starboard_target(identity), 0),), values.values()),
-        context=ActingContext.direct(ACTOR),
+    created = await executor(actor=ACTOR).execute(
+        EditCommand(STARBOARD_CREATE, (Revision(starboard_target(identity), 0),), values.values())
     )
     assert created.receipt is not None
     assert created.outcome.revisions == (Revision(starboard_target(identity), 1),)
-    undone = await executor.execute(
-        created.receipt.undo(created.outcome.revisions), context=ActingContext.direct(ACTOR)
-    )
+    undone = await executor(actor=ACTOR).execute(created.receipt.undo(created.outcome.revisions))
     assert undone.receipt is not None
-    assert await service.get(10, "main", context=ActingContext.direct(AnonymousActor())) is None
-    redone = await executor.execute(created.receipt.redo(undone.outcome.revisions), context=ActingContext.direct(ACTOR))
+    assert await service.get(10, "main") is None
+    redone = await executor(actor=ACTOR).execute(created.receipt.redo(undone.outcome.revisions))
     assert redone.receipt is not None
     assert redone.outcome.revisions == (Revision(starboard_target(identity), 3),)
-    restored = await service.get(10, "main", context=ActingContext.direct(AnonymousActor()))
+    restored = await service.get(10, "main")
     assert restored is not None
     assert restored.id == identity
-    undone_again = await executor.execute(
-        redone.receipt.undo(redone.outcome.revisions), context=ActingContext.direct(ACTOR)
-    )
+    undone_again = await executor(actor=ACTOR).execute(redone.receipt.undo(redone.outcome.revisions))
     assert undone_again.receipt is not None
     other = await create_starboard(factory, 10, 21)
     assert other.id != identity
     with pytest.raises(ConflictError):
-        await executor.execute(redone.receipt.redo(undone_again.outcome.revisions), context=ActingContext.direct(ACTOR))
+        await executor(actor=ACTOR).execute(redone.receipt.redo(undone_again.outcome.revisions))
     async with factory() as uow:
         tombstone = await uow.starboards.get_by_id(identity, include_archived=True)
         assert tombstone is not None
@@ -130,20 +121,20 @@ async def test_creation_retains_identity_and_revision_and_refuses_name_reuse(
 async def test_used_board_refuses_creation_undo_but_explicit_delete_is_final(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
-    service = StarboardService(uow_factory=factory)
+    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
+    service = partial(StarboardService, uow_factory=factory)
     permissions = PermissionService(uow_factory=factory)
-    executor = EditExecutor(
-        factory, {STARBOARD_CREATE: StarboardCreation(permissions), STARBOARD_DELETE: StarboardDeletion(permissions)}
+    executor = edit_executor(
+        acting_as(factory, ActingContext.direct(ACTOR)),
+        {STARBOARD_CREATE: StarboardCreation(permissions), STARBOARD_DELETE: StarboardDeletion(permissions)},
     )
-    identity = await service.reserve_id(context=ActingContext.direct(AnonymousActor()))
+    identity = await service(actor=AnonymousActor()).reserve_id()
     config = StarboardConfig(
         id=identity, guild_id=10, channel_id=20, name="main", emojis=(StarboardEmoji(emoji="⭐", direction="up"),)
     )
     values = BoardPresence(**BoardValues.capture(StarboardSnapshot.capture(config, {})).model_dump(), present=True)
-    created = await executor.execute(
-        EditCommand(STARBOARD_CREATE, (Revision(starboard_target(identity), 0),), values.values()),
-        context=ActingContext.direct(ACTOR),
+    created = await executor(actor=ACTOR).execute(
+        EditCommand(STARBOARD_CREATE, (Revision(starboard_target(identity), 0),), values.values())
     )
     assert created.receipt is not None
     origin = OriginMessage(
@@ -153,36 +144,36 @@ async def test_used_board_refuses_creation_undo_but_explicit_delete_is_final(
             id=100, guild_id=10, channel_id=30, author_id=40, created_at=Instant.now().subtract(seconds=60)
         ),
     )
-    await service.record_vote(origin, "⭐", context=ActingContext.for_actor(UserActor(discord_user_id=50, guild_id=10)))
+    await service(actor=UserActor(discord_user_id=50, guild_id=10)).record_vote(origin, "⭐")
     with pytest.raises(ConflictError, match="already in use"):
-        await executor.execute(created.receipt.undo(created.outcome.revisions), context=ActingContext.direct(ACTOR))
-    deleted = await executor.execute(
-        EditCommand(STARBOARD_DELETE, created.outcome.revisions, EditValues.of({})), context=ActingContext.direct(ACTOR)
+        await executor(actor=ACTOR).execute(created.receipt.undo(created.outcome.revisions))
+    deleted = await executor(actor=ACTOR).execute(
+        EditCommand(STARBOARD_DELETE, created.outcome.revisions, EditValues.of({}))
     )
     assert deleted.receipt is not None
     assert deleted.receipt.final
-    assert await service.list_for_guild(10, context=ActingContext.direct(AnonymousActor())) == ()
-    assert not await service.is_relevant_emoji(10, "⭐", context=ActingContext.direct(AnonymousActor()))
-    ignored = await service.record_vote(
-        origin, "⭐", context=ActingContext.for_actor(UserActor(discord_user_id=51, guild_id=10))
-    )
+    assert await service(actor=AnonymousActor()).list_for_guild(10) == ()
+    assert not await service(actor=AnonymousActor()).is_relevant_emoji(10, "⭐")
+    ignored = await service(actor=UserActor(discord_user_id=51, guild_id=10)).record_vote(origin, "⭐")
     assert ignored.keys == ()
 
 
 async def test_first_vote_and_creation_undo_cannot_both_win(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
-    service = StarboardService(uow_factory=factory)
-    executor = EditExecutor(factory, {STARBOARD_CREATE: StarboardCreation(PermissionService(uow_factory=factory))})
-    identity = await service.reserve_id(context=ActingContext.direct(AnonymousActor()))
+    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
+    service = StarboardService(uow_factory=factory, actor=AnonymousActor())
+    executor = edit_executor(
+        acting_as(factory, ActingContext.direct(ACTOR)),
+        {STARBOARD_CREATE: StarboardCreation(PermissionService(uow_factory=factory))},
+    )
+    identity = await service.reserve_id()
     config = StarboardConfig(
         id=identity, guild_id=10, channel_id=20, name="main", emojis=(StarboardEmoji(emoji="⭐", direction="up"),)
     )
     values = BoardPresence(**BoardValues.capture(StarboardSnapshot.capture(config, {})).model_dump(), present=True)
-    created = await executor.execute(
-        EditCommand(STARBOARD_CREATE, (Revision(starboard_target(identity), 0),), values.values()),
-        context=ActingContext.direct(ACTOR),
+    created = await executor(actor=ACTOR).execute(
+        EditCommand(STARBOARD_CREATE, (Revision(starboard_target(identity), 0),), values.values())
     )
     assert created.receipt is not None
     inverse = created.receipt.undo(created.outcome.revisions)
@@ -197,14 +188,14 @@ async def test_first_vote_and_creation_undo_cannot_both_win(
 
     async def undo() -> None:
         try:
-            undo_results.append(await executor.execute(inverse, context=ActingContext.direct(ACTOR)))
+            undo_results.append(await executor(actor=ACTOR).execute(inverse))
         except ConflictError as error:
             undo_results.append(error)
 
     async with anyio.create_task_group() as tasks:
         tasks.start_soon(undo)
         tasks.start_soon(
-            partial(service.record_vote, context=ActingContext.direct(UserActor(discord_user_id=50, guild_id=10))),
+            StarboardService(uow_factory=factory, actor=UserActor(discord_user_id=50, guild_id=10)).record_vote,
             origin,
             "⭐",
         )

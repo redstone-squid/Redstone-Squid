@@ -17,12 +17,12 @@ from squid.bot.app import RedstoneSquid
 from squid.bot.posts.reconciler import PostReconciler
 from squid.bot.posts.renderer import DesiredPost
 from squid.bot.posts.submission_renderer import SubmissionStatusRenderer
-from squid.core.actors import ActingContext, AnonymousActor
 from squid.core.messages.application import MessageService
 from squid.core.messages.domain import MessageSnapshot
 from squid.core.posts.application import PostService
 from squid.core.posts.domain import ResourceKind, Surface
 from squid.core.posts.models import DiscordPost
+from tests.support.discord import serve
 from tests.support.services import bot_application
 from tests.support.settings import RuntimeSettingsStub
 
@@ -117,9 +117,7 @@ class FakePosts(PostService):
         self.posts: dict[int, DiscordPost] = {}
 
     @override
-    async def list_for_resource(
-        self, resource_kind: ResourceKind, resource_key: str, *, context: ActingContext
-    ) -> Sequence[DiscordPost]:
+    async def list_for_resource(self, resource_kind: ResourceKind, resource_key: str) -> Sequence[DiscordPost]:
         return [
             post
             for post in self.posts.values()
@@ -136,7 +134,6 @@ class FakePosts(PostService):
         resource_key: str,
         surface: Surface,
         applied_revision: int,
-        context: ActingContext,
     ) -> None:
         clash = [
             post
@@ -159,7 +156,7 @@ class FakePosts(PostService):
         )
 
     @override
-    async def mark_rendered(self, message_id: int, applied_revision: int, *, context: ActingContext) -> None:
+    async def mark_rendered(self, message_id: int, applied_revision: int) -> None:
         post = self.posts[message_id]
         if post.applied_revision < applied_revision:
             self.posts[message_id] = DiscordPost(
@@ -172,7 +169,7 @@ class FakePosts(PostService):
             )
 
     @override
-    async def suppress(self, message_id: int, *, context: ActingContext) -> bool:
+    async def suppress(self, message_id: int) -> bool:
         post = self.posts.get(message_id)
         if post is None or not post.is_live:
             return False
@@ -188,7 +185,7 @@ class FakePosts(PostService):
         return True
 
     @override
-    async def forget(self, message_id: int, *, context: ActingContext) -> None:
+    async def forget(self, message_id: int) -> None:
         self.posts.pop(message_id, None)
 
 
@@ -198,11 +195,11 @@ class FakeMessages(MessageService):
         self.deleted: list[int] = []
 
     @override
-    async def observe(self, snapshot: MessageSnapshot, *, context: ActingContext) -> None:
+    async def observe(self, snapshot: MessageSnapshot) -> None:
         self.observed.append(snapshot.id)
 
     @override
-    async def mark_deleted(self, message_id: int, *, context: ActingContext) -> bool:
+    async def mark_deleted(self, message_id: int) -> bool:
         self.deleted.append(message_id)
         return True
 
@@ -239,7 +236,8 @@ class FakeRenderer:
 class FakeBot:
     def __init__(self, channels: Sequence[FakeChannel]) -> None:
         self.channels = {channel.id: channel for channel in channels}
-        self.services = bot_application(posts=FakePosts(), messages=FakeMessages(), settings=RuntimeSettingsStub())
+        self.application = bot_application(posts=FakePosts(), messages=FakeMessages(), settings=RuntimeSettingsStub())
+        serve(self, self.application)
 
     async def get_or_fetch_messageable_channel(self, channel_id: int) -> FakeChannel | None:
         return self.channels.get(channel_id)
@@ -257,8 +255,8 @@ async def test_publishes_to_every_configured_channel() -> None:
     await reconciler.reconcile("build", "42", 7)
 
     assert [len(channel.sent) for channel in channels] == [1, 1]
-    assert len(reconciler.bot.services.posts.posts) == 2
-    assert sorted(renderer.after_send_calls) == sorted(reconciler.bot.services.posts.posts)
+    assert len(reconciler.bot.application.posts.posts) == 2
+    assert sorted(renderer.after_send_calls) == sorted(reconciler.bot.application.posts.posts)
 
 
 async def test_reconciling_twice_does_not_publish_again() -> None:
@@ -278,14 +276,13 @@ async def test_inference_status_refresh_removes_legacy_posts_without_sending_new
     legacy_status = FakeMessage(2, channel.id)
     channel.messages = {source.id: source, legacy_status.id: legacy_status}
     bot = FakeBot([channel])
-    await bot.services.posts.record(
+    await bot.application.posts.record(
         message_id=legacy_status.id,
         channel_id=channel.id,
         resource_kind="inference_run",
         resource_key="42",
         surface="submission_status",
         applied_revision=1,
-        context=ActingContext.direct(AnonymousActor()),
     )
     renderer = SubmissionStatusRenderer(cast(RedstoneSquid, bot))
     reconciler = PostReconciler(cast(RedstoneSquid, bot), [renderer])
@@ -296,12 +293,7 @@ async def test_inference_status_refresh_removes_legacy_posts_without_sending_new
     assert legacy_status.deleted
     assert not source.deleted
     assert channel.sent == []
-    assert (
-        await bot.services.posts.list_for_resource(
-            "inference_run", "42", context=ActingContext.direct(AnonymousActor())
-        )
-        == []
-    )
+    assert await bot.application.posts.list_for_resource("inference_run", "42") == []
 
 
 async def test_a_partial_failure_is_repaired_by_posting_only_the_missing_channel() -> None:
@@ -353,7 +345,7 @@ async def test_a_vanished_resource_removes_every_post() -> None:
     await reconciler.reconcile("build", "42", 8)
 
     assert all(message.deleted for message in posted)
-    assert reconciler.bot.services.posts.posts == {}
+    assert reconciler.bot.application.posts.posts == {}
 
 
 async def test_a_channel_that_is_no_longer_wanted_loses_its_post() -> None:
@@ -367,7 +359,7 @@ async def test_a_channel_that_is_no_longer_wanted_loses_its_post() -> None:
     await reconciler.reconcile("build", "42", 8)
 
     assert dropped.deleted is True
-    assert [post.channel_id for post in reconciler.bot.services.posts.posts.values()] == [1]
+    assert [post.channel_id for post in reconciler.bot.application.posts.posts.values()] == [1]
 
 
 async def test_a_hand_deleted_post_stays_deleted_by_default() -> None:

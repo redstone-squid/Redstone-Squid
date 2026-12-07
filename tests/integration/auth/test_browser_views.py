@@ -23,6 +23,7 @@ from squid.core.permissions.errors import PermissionDeniedError
 from squid.core.submissions.domain.drafts import DraftStatus
 from squid.core.submissions.models.entities import SubmissionDraft
 from squid.core.submissions.models.reviews import BuildSubmission
+from tests.support.database import TEST_WORKER
 
 
 async def test_browser_reads_and_links_are_scoped_to_the_account(
@@ -59,39 +60,42 @@ async def test_browser_reads_and_links_are_scoped_to_the_account(
         assert await accounts.link_browser_identity(owner.id, IdentityProvider.DISCORD, "123")
         assert await accounts.link_browser_identity(owner.id, IdentityProvider.DISCORD, "123")
         assert not await accounts.link_browser_identity(other.id, IdentityProvider.DISCORD, "123")
-    views = ViewerQueries(
-        partial(SqlAlchemyUnitOfWork, migrated_session_factory),
-        PermissionService(uow_factory=partial(SqlAlchemyUnitOfWork, migrated_session_factory)),
+    views = partial(
+        ViewerQueries,
+        partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER),
+        PermissionService(uow_factory=partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)),
     )
     owner_context = ActingContext.direct(UserActor(account_id=owner.id))
     staff = UserActor(account_id=other.id, is_bot_owner=True)
     staff_context = ActingContext.direct(staff)
-    user, counts, allowed = await views.session(context=owner_context)
+    user, counts, allowed = await views(actor=owner_context.effective).session()
     assert BUILD_SUBMISSION_VIEW_PENDING.name not in allowed
     assert user.id == owner.public_account_id
     assert counts == SessionCounts(0, 1, 1, None)
-    _, counts, allowed = await views.session(context=staff_context)
+    _, counts, allowed = await views(actor=staff_context.effective).session()
     assert BUILD_SUBMISSION_VIEW_PENDING.name in allowed
     assert counts == SessionCounts(0, 1, 0, 1)
-    assert (await views.creator(other.public_account_id, context=owner_context)).subscription_id == subscription.id
-    assert (await views.creator(other.public_account_id, context=staff_context)).is_self
     assert (
-        await views.subscription(
-            SubscriptionTarget(SubscriptionKind.CREATOR, creator_id=other.public_account_id), context=staff_context
+        await views(actor=owner_context.effective).creator(other.public_account_id)
+    ).subscription_id == subscription.id
+    assert (await views(actor=staff_context.effective).creator(other.public_account_id)).is_self
+    assert (
+        await views(actor=staff_context.effective).subscription(
+            SubscriptionTarget(SubscriptionKind.CREATOR, creator_id=other.public_account_id)
         )
         is None
     )
 
     limited = ActingContext.direct(replace(staff, credential_scopes=frozenset({ACCOUNT_SELF_READ.name})))
-    _, counts, allowed = await views.session(context=limited)
+    _, counts, allowed = await views(actor=limited.effective).session()
     assert counts.review_queue is None
     assert allowed == (ACCOUNT_SELF_READ.name,)
-    own_detail = await views.submission(submission.id, context=owner_context)
+    own_detail = await views(actor=owner_context.effective).submission(submission.id)
     assert own_detail.facts == {"description": "Original description"}
     assert not own_detail.can_approve
-    assert (await views.submission(submission.id, context=staff_context)).submission == own_detail.submission
+    assert (await views(actor=staff_context.effective).submission(submission.id)).submission == own_detail.submission
     with pytest.raises(NotFoundError):
-        await views.submission(submission.id, context=limited)
+        await views(actor=limited.effective).submission(submission.id)
     denied = ActingContext.direct(replace(staff, credential_scopes=frozenset()))
     with pytest.raises(PermissionDeniedError):
-        await views.creator(other.public_account_id, context=denied)
+        await views(actor=denied.effective).creator(other.public_account_id)

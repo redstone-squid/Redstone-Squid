@@ -19,7 +19,7 @@ from whenever import Instant
 import squid.core.persistence.model_registry  # noqa: F401
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.models import Account
-from squid.core.actors import ActingContext, AnonymousActor, UserActor
+from squid.core.actors import ActingContext, UserActor, WorkerActor
 from squid.core.artifacts import ArtifactMetadata
 from squid.core.artifacts.infrastructure import LocalArtifactStore
 from squid.core.builds.infrastructure.schematic_summary import SchematicServiceSummaryProvider
@@ -40,6 +40,7 @@ from squid.core.schematics.domain.models import (
 )
 from squid.core.schematics.models import SchematicJob
 from tests.support.build_edits import build_edit_session
+from tests.support.database import TEST_WORKER
 from tests.support.services import unconfigured
 from tests.unit.schematics.fakes import FakeSchematicAnalyzer, FakeVersionResolver, make_analysis
 
@@ -76,7 +77,9 @@ def preview_publisher(
     async_session_factory: async_sessionmaker[AsyncSession],
     preview_artifacts: LocalArtifactStore,
 ) -> SchematicPreviewStorage:
-    return SchematicPreviewStorage(preview_artifacts, uow_factory=partial(SqlAlchemyUnitOfWork, async_session_factory))
+    return SchematicPreviewStorage(
+        preview_artifacts, uow_factory=partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
+    )
 
 
 @pytest.fixture
@@ -91,8 +94,12 @@ def repository(
     async_session_factory: async_sessionmaker[AsyncSession],
     preview_artifacts: LocalArtifactStore,
     preview_publisher: SchematicPreviewStorage,
-) -> SchematicStorageService:
-    return SchematicStorageService(preview_artifacts, uow_factory=partial(SqlAlchemyUnitOfWork, async_session_factory))
+) -> partial[SchematicStorageService]:
+    return partial(
+        SchematicStorageService,
+        preview_artifacts,
+        uow_factory=partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER),
+    )
 
 
 async def _ready_preview_object(
@@ -114,21 +121,27 @@ async def _ready_preview_object(
 
 
 async def test_storing_the_same_bytes_twice_yields_one_row_and_one_digest(
-    repository: SchematicStorageService,
+    repository: partial[SchematicStorageService],
 ) -> None:
     """Repeated uploads of identical bytes must reuse their content-addressed file."""
-    first = await repository.put_file(b"schematic-bytes", source_format=SchematicFormat.LITEMATIC)
-    second = await repository.put_file(b"schematic-bytes", source_format=SchematicFormat.LITEMATIC)
+    first = await repository(actor=TEST_WORKER.effective).put_file(
+        b"schematic-bytes", source_format=SchematicFormat.LITEMATIC
+    )
+    second = await repository(actor=TEST_WORKER.effective).put_file(
+        b"schematic-bytes", source_format=SchematicFormat.LITEMATIC
+    )
 
     assert first == second
-    assert await repository.get_file(first) == b"schematic-bytes"
+    assert await repository(actor=TEST_WORKER.effective).get_file(first) == b"schematic-bytes"
 
 
 async def test_new_payload_stores_only_object_metadata(
-    repository: SchematicStorageService,
+    repository: partial[SchematicStorageService],
     async_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    digest = await repository.put_file(b"verified", source_format=SchematicFormat.LITEMATIC)
+    digest = await repository(actor=TEST_WORKER.effective).put_file(
+        b"verified", source_format=SchematicFormat.LITEMATIC
+    )
 
     async with async_session_factory() as session:
         state = (
@@ -142,20 +155,20 @@ async def test_new_payload_stores_only_object_metadata(
 
 
 async def test_re_analysing_a_file_replaces_its_row_rather_than_adding_one(
-    repository: SchematicStorageService,
+    repository: partial[SchematicStorageService],
     async_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     """Reanalysis updates the existing attachment rather than accumulating duplicate measurements."""
-    digest = await repository.put_file(b"door", source_format=SchematicFormat.LITEMATIC)
-    await repository.record_analysis(
-        1, digest, make_analysis(block_count=10), context=ActingContext.worker("test"), primary=True
+    digest = await repository(actor=TEST_WORKER.effective).put_file(b"door", source_format=SchematicFormat.LITEMATIC)
+    await repository(actor=WorkerActor(worker_name="test")).record_analysis(
+        1, digest, make_analysis(block_count=10), primary=True
     )
 
-    await repository.record_analysis(
-        1, digest, make_analysis(block_count=59), context=ActingContext.worker("test"), primary=True
+    await repository(actor=WorkerActor(worker_name="test")).record_analysis(
+        1, digest, make_analysis(block_count=59), primary=True
     )
 
-    stored = await repository.list_for_build(1)
+    stored = await repository(actor=TEST_WORKER.effective).list_for_build(1)
     assert len(stored) == 1
     assert stored[0].analysis.metrics.block_count == 59
     async with async_session_factory() as session:
@@ -164,7 +177,7 @@ async def test_re_analysing_a_file_replaces_its_row_rather_than_adding_one(
 
 
 async def test_uploader_account_attribution_reaches_the_persisted_attachment(
-    repository: SchematicStorageService,
+    repository: partial[SchematicStorageService],
     async_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     async with build_edit_session(async_session_factory) as session:
@@ -172,15 +185,11 @@ async def test_uploader_account_attribution_reaches_the_persisted_attachment(
         session.add(account)
         await session.flush()
         account_id = account.id
-    digest = await repository.put_file(b"attributed", source_format=SchematicFormat.LITEMATIC)
-
-    await repository.record_analysis(
-        1,
-        digest,
-        make_analysis(),
-        primary=True,
-        context=ActingContext.direct(UserActor(account_id=account_id)),
+    digest = await repository(actor=TEST_WORKER.effective).put_file(
+        b"attributed", source_format=SchematicFormat.LITEMATIC
     )
+
+    await repository(actor=UserActor(account_id=account_id)).record_analysis(1, digest, make_analysis(), primary=True)
 
     async with async_session_factory() as session:
         stored_account_id = await session.scalar(
@@ -190,44 +199,38 @@ async def test_uploader_account_attribution_reaches_the_persisted_attachment(
     assert stored_account_id == account_id
 
 
-async def test_promoting_a_new_primary_demotes_the_previous_one(repository: SchematicStorageService) -> None:
+async def test_promoting_a_new_primary_demotes_the_previous_one(repository: partial[SchematicStorageService]) -> None:
     """Demote the old primary before promoting its replacement to satisfy the partial unique index."""
-    first = await repository.put_file(b"first", source_format=SchematicFormat.LITEMATIC)
-    second = await repository.put_file(b"second", source_format=SchematicFormat.LITEMATIC)
-    await repository.record_analysis(
-        1,
-        first,
-        make_analysis(),
-        context=ActingContext.worker("test"),
-        primary=True,
-        original_filename="first.litematic",
+    first = await repository(actor=TEST_WORKER.effective).put_file(b"first", source_format=SchematicFormat.LITEMATIC)
+    second = await repository(actor=TEST_WORKER.effective).put_file(b"second", source_format=SchematicFormat.LITEMATIC)
+    await repository(actor=WorkerActor(worker_name="test")).record_analysis(
+        1, first, make_analysis(), primary=True, original_filename="first.litematic"
     )
 
-    await repository.record_analysis(
-        1,
-        second,
-        make_analysis(),
-        context=ActingContext.worker("test"),
-        primary=True,
-        original_filename="second.litematic",
+    await repository(actor=WorkerActor(worker_name="test")).record_analysis(
+        1, second, make_analysis(), primary=True, original_filename="second.litematic"
     )
 
-    primary = await repository.get_featured(1)
+    primary = await repository(actor=TEST_WORKER.effective).get_featured(1)
     assert primary is not None
     assert primary.original_filename == "second.litematic"
-    assert sum(stored.is_primary for stored in await repository.list_for_build(1)) == 1
+    assert sum(stored.is_primary for stored in await repository(actor=TEST_WORKER.effective).list_for_build(1)) == 1
 
 
 async def test_replacing_a_featured_attachment_fences_its_render_and_replaces_the_generated_url(
-    repository: SchematicStorageService,
+    repository: partial[SchematicStorageService],
     preview_publisher: SchematicPreviewStorage,
     preview_artifacts: LocalArtifactStore,
     async_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    first_digest = await repository.put_file(b"first", source_format=SchematicFormat.LITEMATIC)
-    second_digest = await repository.put_file(b"second", source_format=SchematicFormat.LITEMATIC)
-    first_id = await repository.record_analysis(
-        1, first_digest, make_analysis(), context=ActingContext.worker("test"), primary=True
+    first_digest = await repository(actor=TEST_WORKER.effective).put_file(
+        b"first", source_format=SchematicFormat.LITEMATIC
+    )
+    second_digest = await repository(actor=TEST_WORKER.effective).put_file(
+        b"second", source_format=SchematicFormat.LITEMATIC
+    )
+    first_id = await repository(actor=WorkerActor(worker_name="test")).record_analysis(
+        1, first_digest, make_analysis(), primary=True
     )
     manual_url = "https://media.example/user-managed-render.png"
     async with build_edit_session(async_session_factory) as session:
@@ -253,8 +256,8 @@ async def test_replacing_a_featured_attachment_fences_its_render_and_replaces_th
         )
     assert initial_links == {manual_url, first_url}
 
-    second_id = await repository.record_analysis(
-        1, second_digest, make_analysis(), context=ActingContext.worker("test"), primary=True
+    second_id = await repository(actor=WorkerActor(worker_name="test")).record_analysis(
+        1, second_digest, make_analysis(), primary=True
     )
     async with async_session_factory() as session:
         links_after_replacement = set(
@@ -312,18 +315,22 @@ async def test_replacing_a_featured_attachment_fences_its_render_and_replaces_th
 
 
 async def test_primary_replacement_wins_a_concurrent_render_publication(
-    repository: SchematicStorageService,
+    repository: partial[SchematicStorageService],
     preview_publisher: SchematicPreviewStorage,
     preview_artifacts: LocalArtifactStore,
     async_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    first_digest = await repository.put_file(b"first", source_format=SchematicFormat.LITEMATIC)
-    second_digest = await repository.put_file(b"second", source_format=SchematicFormat.LITEMATIC)
-    first_id = await repository.record_analysis(
-        1, first_digest, make_analysis(), context=ActingContext.worker("test"), primary=True
+    first_digest = await repository(actor=TEST_WORKER.effective).put_file(
+        b"first", source_format=SchematicFormat.LITEMATIC
     )
-    await repository.record_analysis(
-        1, second_digest, make_analysis(), context=ActingContext.worker("test"), primary=False
+    second_digest = await repository(actor=TEST_WORKER.effective).put_file(
+        b"second", source_format=SchematicFormat.LITEMATIC
+    )
+    first_id = await repository(actor=WorkerActor(worker_name="test")).record_analysis(
+        1, first_digest, make_analysis(), primary=True
+    )
+    await repository(actor=WorkerActor(worker_name="test")).record_analysis(
+        1, second_digest, make_analysis(), primary=False
     )
     await _ready_preview_object(preview_publisher, preview_artifacts, "renders/late.png")
 
@@ -346,8 +353,8 @@ async def test_primary_replacement_wins_a_concurrent_render_publication(
 
     async def replace_primary() -> None:
         await start.wait()
-        await repository.record_analysis(
-            1, second_digest, make_analysis(), context=ActingContext.worker("test"), primary=True
+        await repository(actor=WorkerActor(worker_name="test")).record_analysis(
+            1, second_digest, make_analysis(), primary=True
         )
 
     with anyio.fail_after(5):
@@ -357,7 +364,7 @@ async def test_primary_replacement_wins_a_concurrent_render_publication(
             start.set()
 
     assert len(results) == 1
-    featured = await repository.get_featured(1)
+    featured = await repository(actor=TEST_WORKER.effective).get_featured(1)
     assert featured is not None
     assert featured.file_sha256 == second_digest
     async with async_session_factory() as session:
@@ -376,14 +383,16 @@ async def test_primary_replacement_wins_a_concurrent_render_publication(
 
 
 async def test_republishing_the_same_recipe_replaces_its_prior_generated_url(
-    repository: SchematicStorageService,
+    repository: partial[SchematicStorageService],
     preview_publisher: SchematicPreviewStorage,
     preview_artifacts: LocalArtifactStore,
     async_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    digest = await repository.put_file(b"same-recipe", source_format=SchematicFormat.LITEMATIC)
-    schematic_id = await repository.record_analysis(
-        1, digest, make_analysis(), context=ActingContext.worker("test"), primary=True
+    digest = await repository(actor=TEST_WORKER.effective).put_file(
+        b"same-recipe", source_format=SchematicFormat.LITEMATIC
+    )
+    schematic_id = await repository(actor=WorkerActor(worker_name="test")).record_analysis(
+        1, digest, make_analysis(), primary=True
     )
     object_key = "renders/same-recipe.png"
     await _ready_preview_object(preview_publisher, preview_artifacts, object_key)
@@ -415,16 +424,18 @@ async def test_republishing_the_same_recipe_replaces_its_prior_generated_url(
 
 
 async def test_preview_cleanup_retains_an_object_referenced_by_multiple_builds(
-    repository: SchematicStorageService,
+    repository: partial[SchematicStorageService],
     preview_publisher: SchematicPreviewStorage,
     preview_artifacts: LocalArtifactStore,
 ) -> None:
-    digest = await repository.put_file(b"shared-preview", source_format=SchematicFormat.LITEMATIC)
-    first_id = await repository.record_analysis(
-        1, digest, make_analysis(), context=ActingContext.worker("test"), primary=True
+    digest = await repository(actor=TEST_WORKER.effective).put_file(
+        b"shared-preview", source_format=SchematicFormat.LITEMATIC
     )
-    second_id = await repository.record_analysis(
-        2, digest, make_analysis(), context=ActingContext.worker("test"), primary=True
+    first_id = await repository(actor=WorkerActor(worker_name="test")).record_analysis(
+        1, digest, make_analysis(), primary=True
+    )
+    second_id = await repository(actor=WorkerActor(worker_name="test")).record_analysis(
+        2, digest, make_analysis(), primary=True
     )
     shared_key = "renders/shared.png"
     orphan_key = "renders/orphan.png"
@@ -453,13 +464,15 @@ async def test_preview_cleanup_retains_an_object_referenced_by_multiple_builds(
 
 
 async def test_missing_cached_preview_is_marked_for_safe_regeneration(
-    repository: SchematicStorageService,
+    repository: partial[SchematicStorageService],
     preview_publisher: SchematicPreviewStorage,
     preview_artifacts: LocalArtifactStore,
 ) -> None:
-    digest = await repository.put_file(b"missing-preview", source_format=SchematicFormat.LITEMATIC)
-    schematic_id = await repository.record_analysis(
-        1, digest, make_analysis(), context=ActingContext.worker("test"), primary=True
+    digest = await repository(actor=TEST_WORKER.effective).put_file(
+        b"missing-preview", source_format=SchematicFormat.LITEMATIC
+    )
+    schematic_id = await repository(actor=WorkerActor(worker_name="test")).record_analysis(
+        1, digest, make_analysis(), primary=True
     )
     object_key = "renders/missing.png"
     await _ready_preview_object(preview_publisher, preview_artifacts, object_key)
@@ -487,7 +500,7 @@ async def test_missing_cached_preview_is_marked_for_safe_regeneration(
 
 
 async def test_cached_preview_that_disappears_during_publication_is_retried(
-    repository: SchematicStorageService,
+    repository: partial[SchematicStorageService],
     preview_artifacts: LocalArtifactStore,
     async_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
@@ -512,10 +525,14 @@ async def test_cached_preview_that_disappears_during_publication_is_retried(
             await self._delegate.delete(key)
 
     artifacts = DisappearingArtifactStore(preview_artifacts)
-    publisher = SchematicPreviewStorage(artifacts, uow_factory=partial(SqlAlchemyUnitOfWork, async_session_factory))
-    digest = await repository.put_file(b"vanishing-preview", source_format=SchematicFormat.LITEMATIC)
-    schematic_id = await repository.record_analysis(
-        1, digest, make_analysis(), context=ActingContext.worker("test"), primary=True
+    publisher = SchematicPreviewStorage(
+        artifacts, uow_factory=partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
+    )
+    digest = await repository(actor=TEST_WORKER.effective).put_file(
+        b"vanishing-preview", source_format=SchematicFormat.LITEMATIC
+    )
+    schematic_id = await repository(actor=WorkerActor(worker_name="test")).record_analysis(
+        1, digest, make_analysis(), primary=True
     )
     object_key = "renders/vanishing.png"
     await _ready_preview_object(publisher, artifacts, object_key)
@@ -544,14 +561,16 @@ async def test_cached_preview_that_disappears_during_publication_is_retried(
 
 
 async def test_a_fingerprint_lookup_finds_the_same_build_resubmitted_under_another_id(
-    repository: SchematicStorageService,
+    repository: partial[SchematicStorageService],
 ) -> None:
     shared = make_analysis(shape="translated-shape")
     for build_id, payload in ((1, b"original"), (2, b"moved")):
-        digest = await repository.put_file(payload, source_format=SchematicFormat.LITEMATIC)
-        await repository.record_analysis(build_id, digest, shared, context=ActingContext.worker("test"), primary=True)
+        digest = await repository(actor=TEST_WORKER.effective).put_file(
+            payload, source_format=SchematicFormat.LITEMATIC
+        )
+        await repository(actor=WorkerActor(worker_name="test")).record_analysis(build_id, digest, shared, primary=True)
 
-    matches = await repository.find_fingerprint_matches(
+    matches = await repository(actor=TEST_WORKER.effective).find_fingerprint_matches(
         "translated-shape",
         preset=FingerprintPreset.SHAPE,
         analyzer_version=shared.analyzer_version,
@@ -562,65 +581,73 @@ async def test_a_fingerprint_lookup_finds_the_same_build_resubmitted_under_anoth
 
 
 async def test_an_exact_file_lookup_finds_every_build_using_the_same_bytes(
-    repository: SchematicStorageService,
+    repository: partial[SchematicStorageService],
 ) -> None:
-    digest = await repository.put_file(b"shared", source_format=SchematicFormat.LITEMATIC)
-    await repository.record_analysis(1, digest, make_analysis(), context=ActingContext.worker("test"), primary=True)
-    await repository.record_analysis(2, digest, make_analysis(), context=ActingContext.worker("test"), primary=True)
+    digest = await repository(actor=TEST_WORKER.effective).put_file(b"shared", source_format=SchematicFormat.LITEMATIC)
+    await repository(actor=WorkerActor(worker_name="test")).record_analysis(1, digest, make_analysis(), primary=True)
+    await repository(actor=WorkerActor(worker_name="test")).record_analysis(2, digest, make_analysis(), primary=True)
 
-    matches = await repository.find_file_matches(digest, exclude_build_id=2)
+    matches = await repository(actor=TEST_WORKER.effective).find_file_matches(digest, exclude_build_id=2)
 
     assert [match.build_id for match in matches] == [1]
 
 
 async def test_a_fingerprint_from_another_engine_version_never_matches(
-    repository: SchematicStorageService,
+    repository: partial[SchematicStorageService],
 ) -> None:
     """Fingerprint definitions can change between engine releases, so lookups must include the version."""
-    digest = await repository.put_file(b"original", source_format=SchematicFormat.LITEMATIC)
-    await repository.record_analysis(
-        1,
-        digest,
-        make_analysis(shape="s", analyzer_version="engine-1"),
-        context=ActingContext.worker("test"),
-        primary=True,
+    digest = await repository(actor=TEST_WORKER.effective).put_file(
+        b"original", source_format=SchematicFormat.LITEMATIC
+    )
+    await repository(actor=WorkerActor(worker_name="test")).record_analysis(
+        1, digest, make_analysis(shape="s", analyzer_version="engine-1"), primary=True
     )
 
     assert (
-        await repository.find_fingerprint_matches("s", preset=FingerprintPreset.SHAPE, analyzer_version="engine-2")
+        await repository(actor=TEST_WORKER.effective).find_fingerprint_matches(
+            "s", preset=FingerprintPreset.SHAPE, analyzer_version="engine-2"
+        )
         == []
     )
 
 
 async def test_metric_neighbours_shortlist_builds_of_comparable_size(
-    repository: SchematicStorageService,
+    repository: partial[SchematicStorageService],
 ) -> None:
     close = make_analysis(dimensions=(3, 4, 5), block_count=50)
     far = make_analysis(dimensions=(80, 90, 100), block_count=100_000)
     for build_id, payload, analysis in ((1, b"close", close), (2, b"far", far)):
-        digest = await repository.put_file(payload, source_format=SchematicFormat.LITEMATIC)
-        await repository.record_analysis(build_id, digest, analysis, context=ActingContext.worker("test"), primary=True)
+        digest = await repository(actor=TEST_WORKER.effective).put_file(
+            payload, source_format=SchematicFormat.LITEMATIC
+        )
+        await repository(actor=WorkerActor(worker_name="test")).record_analysis(
+            build_id, digest, analysis, primary=True
+        )
 
-    neighbours = await repository.find_metric_neighbours(close.metrics, tolerance=0.2, exclude_build_id=99)
+    neighbours = await repository(actor=TEST_WORKER.effective).find_metric_neighbours(
+        close.metrics, tolerance=0.2, exclude_build_id=99
+    )
 
     assert [neighbour.build_id for neighbour in neighbours] == [1]
 
 
 async def test_the_stored_read_model_carries_the_file_facts_from_the_file_row(
-    repository: SchematicStorageService,
+    repository: partial[SchematicStorageService],
 ) -> None:
     """Read format and byte size from the file metadata, even when the analysis reports different values."""
-    digest = await repository.put_file(b"sponge-bytes", source_format=SchematicFormat.SPONGE_SCHEM)
-    await repository.record_analysis(1, digest, make_analysis(), context=ActingContext.worker("test"), primary=True)
+    digest = await repository(actor=TEST_WORKER.effective).put_file(
+        b"sponge-bytes", source_format=SchematicFormat.SPONGE_SCHEM
+    )
+    await repository(actor=WorkerActor(worker_name="test")).record_analysis(1, digest, make_analysis(), primary=True)
 
-    stored = (await repository.list_for_build(1))[0]
+    stored = (await repository(actor=TEST_WORKER.effective).list_for_build(1))[0]
 
     assert stored.analysis.metrics.source_format is SchematicFormat.SPONGE_SCHEM
     assert stored.analysis.metrics.byte_size == len(b"sponge-bytes")
 
 
 async def test_publication_round_trips_and_reanalysis_does_not_reset_it(
-    repository: SchematicStorageService,
+    repository: partial[SchematicStorageService],
     async_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     now = Instant.parse_iso("2026-08-11T12:00:00Z")
@@ -629,7 +656,9 @@ async def test_publication_round_trips_and_reanalysis_does_not_reset_it(
         session.add(account)
         await session.flush()
         account_id = account.id
-    digest = await repository.put_file(b"public", source_format=SchematicFormat.SPONGE_SCHEM)
+    digest = await repository(actor=TEST_WORKER.effective).put_file(
+        b"public", source_format=SchematicFormat.SPONGE_SCHEM
+    )
     publication = SchematicPublication(
         visibility=SchematicVisibility.PUBLIC_DOWNLOAD,
         license=SchematicLicense.CC_BY_4_0,
@@ -637,19 +666,14 @@ async def test_publication_round_trips_and_reanalysis_does_not_reset_it(
         rights_attested_by_account_id=account_id,
         published_at=now,
     )
-    schematic_id = await repository.record_analysis(
-        1,
-        digest,
-        make_analysis(),
-        context=ActingContext.worker("test"),
-        primary=True,
-        publication=publication,
+    schematic_id = await repository(actor=WorkerActor(worker_name="test")).record_analysis(
+        1, digest, make_analysis(), primary=True, publication=publication
     )
 
-    await repository.record_analysis(
-        1, digest, make_analysis(block_count=59), context=ActingContext.worker("test"), primary=True
+    await repository(actor=WorkerActor(worker_name="test")).record_analysis(
+        1, digest, make_analysis(block_count=59), primary=True
     )
-    stored = await repository.get_for_build(1, schematic_id)
+    stored = await repository(actor=TEST_WORKER.effective).get_for_build(1, schematic_id)
 
     assert stored is not None
     assert stored.publication == publication
@@ -657,26 +681,26 @@ async def test_publication_round_trips_and_reanalysis_does_not_reset_it(
 
 
 async def test_schema_ceiling_accepts_the_exact_boundary_and_refuses_one_byte_more(
-    repository: SchematicStorageService,
+    repository: partial[SchematicStorageService],
 ) -> None:
     """Defence in depth: the size cap is a check constraint, not only an application rule."""
     exact = b"\x00" * SCHEMATIC_FILE_SCHEMA_MAX_BYTES
-    digest = await repository.put_file(exact, source_format=SchematicFormat.LITEMATIC)
-    assert await repository.get_file(digest) == exact
+    digest = await repository(actor=TEST_WORKER.effective).put_file(exact, source_format=SchematicFormat.LITEMATIC)
+    assert await repository(actor=TEST_WORKER.effective).get_file(digest) == exact
 
     with pytest.raises(IntegrityError):
-        await repository.put_file(
+        await repository(actor=TEST_WORKER.effective).put_file(
             b"\x00" * (SCHEMATIC_FILE_SCHEMA_MAX_BYTES + 1),
             source_format=SchematicFormat.LITEMATIC,
         )
 
 
 async def test_simulation_evidence_round_trips_without_changing_the_analysis(
-    repository: SchematicStorageService,
+    repository: partial[SchematicStorageService],
 ) -> None:
-    digest = await repository.put_file(b"door", source_format=SchematicFormat.LITEMATIC)
-    schematic_id = await repository.record_analysis(
-        1, digest, make_analysis(), context=ActingContext.worker("test"), primary=True
+    digest = await repository(actor=TEST_WORKER.effective).put_file(b"door", source_format=SchematicFormat.LITEMATIC)
+    schematic_id = await repository(actor=WorkerActor(worker_name="test")).record_analysis(
+        1, digest, make_analysis(), primary=True
     )
     evidence = SimulationResult(
         ticks_run=9,
@@ -690,9 +714,9 @@ async def test_simulation_evidence_round_trips_without_changing_the_analysis(
         trustworthy=True,
     )
 
-    await repository.record_simulation(schematic_id, evidence)
+    await repository(actor=TEST_WORKER.effective).record_simulation(schematic_id, evidence)
 
-    stored = await repository.get_featured(1)
+    stored = await repository(actor=TEST_WORKER.effective).get_featured(1)
     assert stored is not None
     assert stored.simulation_evidence == evidence
     assert stored.analysis.metrics.block_count == make_analysis().metrics.block_count
@@ -713,7 +737,9 @@ async def test_preview_cleanup_commits_its_fence_before_deleting_storage(
             await super().delete(key)
 
     artifacts = PausedDeletion(tmp_path / "cleanup")
-    publisher = SchematicPreviewStorage(artifacts, uow_factory=partial(SqlAlchemyUnitOfWork, async_session_factory))
+    publisher = SchematicPreviewStorage(
+        artifacts, uow_factory=partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
+    )
     key = "renders/cleanup.png"
     await _ready_preview_object(publisher, artifacts, key)
 
@@ -735,7 +761,7 @@ async def test_preview_cleanup_commits_its_fence_before_deleting_storage(
 
 
 async def test_card_measurements_and_refresh_follow_replacement_and_withdrawal(
-    repository: SchematicStorageService,
+    repository: partial[SchematicStorageService],
     preview_publisher: SchematicPreviewStorage,
     async_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
@@ -754,11 +780,13 @@ async def test_card_measurements_and_refresh_follow_replacement_and_withdrawal(
     )
     schematics = SchematicService(
         FakeSchematicAnalyzer(),
-        repository,
+        repository(actor=TEST_WORKER.effective),
         preview_publisher,
         FakeVersionResolver(),
         permissions=unconfigured(PermissionService),
         engine_installed=False,
+        poisoned=set(),
+        actor=TEST_WORKER.effective,
     )
     provider = SchematicServiceSummaryProvider(schematics, public_base_url="https://api.example.com")
 
@@ -770,24 +798,23 @@ async def test_card_measurements_and_refresh_follow_replacement_and_withdrawal(
             assert isinstance(value, int)
             return value
 
-    first_digest = await repository.put_file(b"first", source_format=SchematicFormat.LITEMATIC)
-    await repository.record_analysis(
-        1, first_digest, make_analysis(), context=ActingContext.worker("test"), primary=True, publication=publication
+    first_digest = await repository(actor=TEST_WORKER.effective).put_file(
+        b"first", source_format=SchematicFormat.LITEMATIC
     )
-    first = await provider.summary_for(1, context=ActingContext.direct(AnonymousActor()))
+    await repository(actor=WorkerActor(worker_name="test")).record_analysis(
+        1, first_digest, make_analysis(), primary=True, publication=publication
+    )
+    first = await provider.summary_for(1)
     assert first is not None
     first_generation = await generation()
 
-    second_digest = await repository.put_file(b"second", source_format=SchematicFormat.LITEMATIC)
-    second_id = await repository.record_analysis(
-        1,
-        second_digest,
-        make_analysis(dimensions=(8, 9, 10)),
-        context=ActingContext.worker("test"),
-        primary=True,
-        publication=publication,
+    second_digest = await repository(actor=TEST_WORKER.effective).put_file(
+        b"second", source_format=SchematicFormat.LITEMATIC
     )
-    second = await provider.summary_for(1, context=ActingContext.direct(AnonymousActor()))
+    second_id = await repository(actor=WorkerActor(worker_name="test")).record_analysis(
+        1, second_digest, make_analysis(dimensions=(8, 9, 10)), primary=True, publication=publication
+    )
+    second = await provider.summary_for(1)
     assert second is not None
     assert second.download_url != first.download_url
     assert (second.width, second.height, second.length) == (8, 9, 10)
@@ -798,40 +825,42 @@ async def test_card_measurements_and_refresh_follow_replacement_and_withdrawal(
         await session.execute(
             text("UPDATE build_schematics SET withdrawn_at = now() WHERE id = :id"), {"id": second_id}
         )
-    assert await provider.summary_for(1, context=ActingContext.direct(AnonymousActor())) is None
+    assert await provider.summary_for(1) is None
     assert await generation() > second_generation
 
 
 async def test_reanalysis_keeps_the_attachment_time_and_replaces_block_counts(
-    repository: SchematicStorageService,
+    repository: partial[SchematicStorageService],
 ) -> None:
-    digest = await repository.put_file(b"door", source_format=SchematicFormat.LITEMATIC)
+    digest = await repository(actor=TEST_WORKER.effective).put_file(b"door", source_format=SchematicFormat.LITEMATIC)
     context = ActingContext.worker("test")
-    await repository.record_analysis(
-        1, digest, make_analysis(block_counts={"minecraft:lever[powered=true]": 2}), context=context, primary=True
+    await repository(actor=context.effective).record_analysis(
+        1, digest, make_analysis(block_counts={"minecraft:lever[powered=true]": 2}), primary=True
     )
-    first = (await repository.list_for_build(1))[0]
+    first = (await repository(actor=TEST_WORKER.effective).list_for_build(1))[0]
 
-    await repository.record_analysis(
-        1, digest, make_analysis(block_counts={"minecraft:stone": 5}), context=context, primary=True
+    await repository(actor=context.effective).record_analysis(
+        1, digest, make_analysis(block_counts={"minecraft:stone": 5}), primary=True
     )
 
-    second = (await repository.list_for_build(1))[0]
+    second = (await repository(actor=TEST_WORKER.effective).list_for_build(1))[0]
     assert first.analysis.metrics.block_counts == {"minecraft:lever[powered=true]": 2}
     assert second.analysis.metrics.block_counts == {"minecraft:stone": 5}
     assert second.attached_at == first.attached_at is not None
 
 
 async def test_video_listing_keeps_the_callers_jobs_for_files_their_attachment_still_holds(
-    repository: SchematicStorageService,
+    repository: partial[SchematicStorageService],
     async_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     context = ActingContext.worker("test")
-    door = await repository.put_file(b"door", source_format=SchematicFormat.LITEMATIC)
-    door_id = await repository.record_analysis(1, door, make_analysis(), context=context, primary=True)
-    lamp = await repository.put_file(b"lamp", source_format=SchematicFormat.LITEMATIC)
-    lamp_id = await repository.record_analysis(2, lamp, make_analysis(), context=context, primary=True)
-    jobs = SchematicJobService(uow_factory=partial(SqlAlchemyUnitOfWork, async_session_factory))
+    door = await repository(actor=TEST_WORKER.effective).put_file(b"door", source_format=SchematicFormat.LITEMATIC)
+    door_id = await repository(actor=context.effective).record_analysis(1, door, make_analysis(), primary=True)
+    lamp = await repository(actor=TEST_WORKER.effective).put_file(b"lamp", source_format=SchematicFormat.LITEMATIC)
+    lamp_id = await repository(actor=context.effective).record_analysis(2, lamp, make_analysis(), primary=True)
+    jobs = SchematicJobService(
+        uow_factory=partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER), actor=context.effective
+    )
 
     async def submit(account_id: int, schematic_id: int, sha256: str) -> int:
         # Insert directly: submission admits only two unfinished videos per account.
@@ -847,14 +876,10 @@ async def test_video_listing_keeps_the_callers_jobs_for_files_their_attachment_s
     await submit(10, door_id, "f" * 64)
     newer = await submit(10, lamp_id, lamp)
 
-    listed = await jobs.list_videos(10, filters=VideoListFilters(), selector=FIRST_PAGE, page_size=1, context=context)
+    listed = await jobs.list_videos(10, filters=VideoListFilters(), selector=FIRST_PAGE, page_size=1)
     assert ([job.id for job in listed.items], listed.total) == ([newer], 2)
     assert listed.next is not None
-    rest = await jobs.list_videos(
-        10, filters=VideoListFilters(), selector=listed.next.selector(), page_size=1, context=context
-    )
+    rest = await jobs.list_videos(10, filters=VideoListFilters(), selector=listed.next.selector(), page_size=1)
     assert [job.id for job in rest.items] == [older]
-    one = await jobs.list_videos(
-        10, filters=VideoListFilters((door_id,)), selector=FIRST_PAGE, page_size=20, context=context
-    )
+    one = await jobs.list_videos(10, filters=VideoListFilters((door_id,)), selector=FIRST_PAGE, page_size=20)
     assert [job.id for job in one.items] == [older]

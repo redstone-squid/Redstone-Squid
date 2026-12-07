@@ -11,7 +11,7 @@ from pydantic import BaseModel
 
 from squid.api.attachment_edits import AttachmentEdit, attachment_edit_request
 from squid.api.contract import DEVICE, MINECRAFT, WEB, WEB_WRITE, contract, transport_only
-from squid.api.dependencies import get_schematics
+from squid.api.dependencies import Application, get_schematics
 from squid.api.idempotency import edit_operation_id, reserve_edit_request, reserve_idempotent_request
 from squid.api.request_body import streams_own_body
 from squid.api.v1.submissions import SubmissionContext, authenticated_submission_context, get_submission_edits
@@ -35,9 +35,8 @@ class AttachSchematicRequest(BaseModel):
     source_draft_id: UUID
 
 
-def schematic_service(request: Request) -> DraftSchematicService:
-    """Resolve the application service from the API runtime."""
-    return request.app.state.runtime.services.submission_schematics
+def schematic_service(application: Application) -> DraftSchematicService:
+    return application.submission_schematics
 
 
 Schematics = NamedDependency[SkipValidation[DraftSchematicService]]
@@ -66,7 +65,7 @@ async def list_schematics(
     draft_id: FromPath[UUID], context: SubmissionContext, schematics: Schematics
 ) -> list[DraftSchematic]:
     """List retained sources, including failures and explicit discards."""
-    return list(await schematics.list(draft_id, context=context))
+    return list(await schematics.list(draft_id))
 
 
 @get(
@@ -84,7 +83,7 @@ async def schematic_suggestions(
     draft_id: FromPath[UUID], upload_id: FromPath[UUID], context: SubmissionContext, schematics: Schematics
 ) -> SchematicSubmissionSuggestions:
     """Suggest reviewable answers from a retained upload; pending uploads have no suggestions."""
-    return await schematics.suggestions(draft_id, upload_id, context=context)
+    return await schematics.suggestions(draft_id, upload_id)
 
 
 @put(
@@ -114,17 +113,15 @@ async def upload_schematic(
     filename: Annotated[str, QueryParameter(min_length=1, max_length=255)],
 ) -> DraftSchematic:
     """Upload or retry one stable source ID while keeping its bytes private."""
-    await schematics.reserve(draft_id, filename=filename, upload_id=upload_id, context=context)
+    await schematics.reserve(draft_id, filename=filename, upload_id=upload_id)
     data = bytearray()
     try:
         async for chunk in request.stream():
             _check_size(len(data) + len(chunk), schematics.max_bytes)
             data.extend(chunk)
-        source = await schematics.upload(
-            draft_id, context=context, filename=filename, data=bytes(data), upload_id=upload_id
-        )
+        source = await schematics.upload(draft_id, filename=filename, data=bytes(data), upload_id=upload_id)
     except Exception:
-        await schematics.fail(draft_id, upload_id, context=context)
+        await schematics.fail(draft_id, upload_id)
         raise
     return source
 
@@ -217,7 +214,7 @@ async def attach_schematic(
     _reservation: NamedDependency[SkipValidation[None]],
 ) -> list[DraftSchematic]:
     """Assign an already supplied file to another candidate without another upload."""
-    await schematics.attach(data.source_draft_id, draft_id, upload_id, context=context)
+    await schematics.attach(data.source_draft_id, draft_id, upload_id)
     return await list_schematics.fn(draft_id, context, schematics)
 
 

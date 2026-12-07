@@ -5,7 +5,6 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
-from squid.core.actors import ActingContext, application_operation
 from squid.core.builds.history import HistoryActor
 from squid.core.errors import ValidationError
 from squid.core.i18n import tr
@@ -63,33 +62,24 @@ class TagService:
     def __init__(self, *, uow_factory: UnitOfWorkFactory[TagUnitOfWork]) -> None:
         self._uow_factory = uow_factory
 
-    @application_operation
-    async def reserve_identity(self, *, context: ActingContext) -> int:
+    async def reserve_identity(self) -> int:
         async with self._uow_factory() as uow:
             return await uow.tags.reserve_identity()
 
-    @application_operation
-    async def pending(self, *, context: ActingContext) -> Sequence[TagDefinition]:
+    async def pending(self) -> Sequence[TagDefinition]:
         """List user definitions awaiting staff review."""
-        proposals = await self.list_proposals(TagModerationStatus.PENDING, context=context)
+        proposals = await self.list_proposals(TagModerationStatus.PENDING)
         return tuple(proposal.definition for proposal in proposals)
 
-    @application_operation
-    async def list_proposals(self, status: TagModerationStatus, *, context: ActingContext) -> Sequence[TagProposal]:
+    async def list_proposals(self, status: TagModerationStatus) -> Sequence[TagProposal]:
         """List showcase proposals in one moderation state, oldest first."""
         async with self._uow_factory() as uow:
             return await uow.tags.proposals(status)
 
     async def proposal_page(
-        self,
-        status: TagModerationStatus,
-        *,
-        context: ActingContext,
-        sort: ChronologicalSort,
-        selector: PageSelector,
-        page_size: int,
+        self, status: TagModerationStatus, *, sort: ChronologicalSort, selector: PageSelector, page_size: int
     ) -> Page[TagProposal]:
-        rows = await self.list_proposals(status, context=context)
+        rows = await self.list_proposals(status)
         return sort.page(
             rows,
             selector=selector,
@@ -98,21 +88,14 @@ class TagService:
             created_at=lambda row: row.definition.created_at,
         )
 
-    @application_operation
     async def public_definitions(
-        self,
-        *,
-        kind: TagSemanticKind | None = None,
-        authority: TagAuthority | None = None,
-        q: str = "",
-        context: ActingContext,
+        self, *, kind: TagSemanticKind | None = None, authority: TagAuthority | None = None, q: str = ""
     ) -> Sequence[TagDefinition]:
         """List tag definitions available to public search and build clients."""
         async with self._uow_factory() as uow:
             return await uow.tags.approved(kind=kind, authority=authority, q=q)
 
-    @application_operation
-    async def public_definition(self, tag_id: int | str, *, context: ActingContext) -> TagDefinition | None:
+    async def public_definition(self, tag_id: int | str) -> TagDefinition | None:
         """Return an approved tag, or None if it is missing or has another status."""
         async with self._uow_factory() as uow:
             definition = await uow.tags.get(tag_id)

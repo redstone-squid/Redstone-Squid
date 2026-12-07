@@ -11,7 +11,7 @@ import pytest
 from whenever import Instant
 
 from squid.config import SchematicConfig
-from squid.core.actors import ActingContext
+from squid.core.actors import WorkerActor
 from squid.core.artifacts.infrastructure import LocalArtifactStore
 from squid.core.schematics.application.jobs import (
     ClaimedSchematicJob,
@@ -23,6 +23,7 @@ from squid.core.schematics.application.jobs import (
 )
 from squid.core.schematics.errors import AmbiguousSimulationInputError, InvalidSchematicError
 from squid.core.schematics.infrastructure.durable import SchematicJobRunner, _job_failure
+from tests.support.database import TEST_WORKER
 from tests.support.schematic_job_uow import JobScope
 from tests.unit.schematics.fakes import FakeSchematicAnalyzer
 
@@ -111,13 +112,14 @@ async def test_a_missing_input_artifact_is_classified_and_failed_terminally(
     )
     repository = RecordingJobRepository(job)
     runner = SchematicJobRunner(
-        SchematicJobService(uow_factory=partial(JobScope, repository)),
+        SchematicJobService(uow_factory=partial(JobScope, repository), actor=TEST_WORKER.effective),
         LocalArtifactStore(tmp_path / "objects"),
         FakeSchematicAnalyzer(),
         SchematicConfig(),
+        actor=WorkerActor(worker_name="test-worker"),
     )
 
-    await runner.process_batch(context=ActingContext.worker("test-worker"))
+    await runner.process_batch()
 
     assert len(repository.failures) == 1
     failure = repository.failures[0]

@@ -9,21 +9,20 @@ and queue acknowledgements together so a rollback leaves the work available.
 import time
 from typing import Protocol
 
-from squid.core.actors import ActingContext
+from squid.core.actors import Actor
 from squid.core.unit_of_work import UnitOfWork, UnitOfWorkFactory
-from squid.core.worker_context import worker_scope
 
 
 class SearchProjectionRepository(Protocol):
     """Refresh queued documents in the caller's transaction."""
 
-    async def process_batch(self, *, context: ActingContext, limit: int = 50) -> tuple[int, int]: ...
+    async def process_batch(self, *, limit: int = 50) -> tuple[int, int]: ...
 
 
 async def refresh_search_index(
     uow_factory: UnitOfWorkFactory[SearchProjectionUnitOfWork],
     *,
-    context: ActingContext,
+    actor: Actor,
     limit: int = 50,
     budget_seconds: float = 10,
 ) -> tuple[int, int]:
@@ -34,15 +33,15 @@ async def refresh_search_index(
     """
     deadline = time.monotonic() + budget_seconds
     succeeded = failed = 0
-    with worker_scope(context):
-        while True:
-            async with uow_factory() as uow:
-                batch_succeeded, batch_failed = await uow.search_projection.process_batch(limit=limit, context=context)
-                await uow.commit()
-            succeeded += batch_succeeded
-            failed += batch_failed
-            if batch_succeeded + batch_failed < limit or time.monotonic() >= deadline:
-                return succeeded, failed
+    actor.require_worker()
+    while True:
+        async with uow_factory() as uow:
+            batch_succeeded, batch_failed = await uow.search_projection.process_batch(limit=limit)
+            await uow.commit()
+        succeeded += batch_succeeded
+        failed += batch_failed
+        if batch_succeeded + batch_failed < limit or time.monotonic() >= deadline:
+            return succeeded, failed
 
 
 class SearchProjectionUnitOfWork(UnitOfWork, Protocol):

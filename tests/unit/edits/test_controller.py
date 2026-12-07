@@ -1,15 +1,17 @@
 """Session history undoes and redoes this controller's own saves, and never another writer's."""
 
 from functools import partial
-from typing import override
+from typing import Any, override
 
 import pytest
 
 from squid.bot.edit_controller import EditController
-from squid.core.actors import Actor
+from squid.core.actors import ActingContext, Actor
 from squid.core.edits.application import EditExecutor
 from squid.core.edits.domain import EditCommitUncertainError, EditValues, RevisionConflictError
 from squid_ui.testing import RecordingResponder, control, keys, press_event
+from tests.support.discord import FakeClient
+from tests.support.services import bot_application
 from tests.support.unit_of_work import CommittedState
 from tests.unit.edits.test_executor import ACTOR, TARGET, Handler, Store, Work, command
 
@@ -22,8 +24,13 @@ async def refresh() -> None:
     pass
 
 
+def client_for(state: CommittedState[Store], work: type[Work] = Work) -> Any:
+    edits = EditExecutor(partial(work, state, context=ActingContext.direct(ACTOR)), {"example": Handler()})
+    return FakeClient(application=bot_application(edits=edits))
+
+
 def controller_for(state: CommittedState[Store], work: type[Work] = Work) -> EditController:
-    return EditController(EditExecutor(partial(work, state), {"example": Handler()}), actor, refresh)
+    return EditController(client_for(state, work), actor, refresh)
 
 
 async def test_undo_and_redo_follow_the_controllers_own_revisions() -> None:
@@ -110,7 +117,7 @@ async def test_refresh_failure_does_not_lose_a_committed_edit() -> None:
         raise RuntimeError("rendering failed")
 
     state = CommittedState(Store())
-    controller = EditController(EditExecutor(partial(Work, state), {"example": Handler()}), actor, broken_refresh)
+    controller = EditController(client_for(state), actor, broken_refresh)
     result = await controller.execute(command(), "Edit")
     assert result.outcome.changed
     assert controller.refresh_failed
@@ -124,7 +131,7 @@ async def test_settings_screens_get_refresh_without_undo() -> None:
         raise RuntimeError("rendering failed")
 
     state = CommittedState(Store())
-    controller = EditController(EditExecutor(partial(Work, state), {"example": Handler()}), actor, broken_refresh)
+    controller = EditController(client_for(state), actor, broken_refresh)
     assert controller.refresh_controls() == ()
 
     await controller.execute(command(), "Edit")

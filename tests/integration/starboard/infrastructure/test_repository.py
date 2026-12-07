@@ -23,6 +23,7 @@ from squid.core.starboard.models import (
 from squid.core.starboard.models import (
     StarboardEmoji as StarboardEmojiRow,
 )
+from tests.support.database import TEST_WORKER
 from tests.support.schema import model_tables
 
 TABLES = model_tables(
@@ -62,7 +63,7 @@ async def test_vote_overwrite_and_exact_emoji_withdrawal(
     async_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     await seed_guild(async_session_factory)
-    async with SqlAlchemyUnitOfWork(async_session_factory) as uow:
+    async with SqlAlchemyUnitOfWork(async_session_factory, TEST_WORKER) as uow:
         created = await uow.starboards.create(
             StarboardConfig(
                 id=0,
@@ -80,32 +81,32 @@ async def test_vote_overwrite_and_exact_emoji_withdrawal(
         message=Message(id=100, guild_id=10, channel_id=30, author_id=40, created_at=Instant.now()),
     )
 
-    async with SqlAlchemyUnitOfWork(async_session_factory) as uow:
+    async with SqlAlchemyUnitOfWork(async_session_factory, TEST_WORKER) as uow:
         keys = await uow.starboards.record_votes(origin, 50, (PendingVote(created, "⭐", "up", 1),))
         await uow.commit()
     assert keys == [(created.id, origin.id)]
-    async with SqlAlchemyUnitOfWork(async_session_factory) as uow:
+    async with SqlAlchemyUnitOfWork(async_session_factory, TEST_WORKER) as uow:
         state = await uow.starboards.entry_state(created.id, origin.id)
     assert state is not None
     assert state.entry.score == 1
 
-    async with SqlAlchemyUnitOfWork(async_session_factory) as uow:
+    async with SqlAlchemyUnitOfWork(async_session_factory, TEST_WORKER) as uow:
         await uow.starboards.record_votes(origin, 50, (PendingVote(created, "💩", "down", 1),))
         await uow.commit()
-    async with SqlAlchemyUnitOfWork(async_session_factory) as uow:
+    async with SqlAlchemyUnitOfWork(async_session_factory, TEST_WORKER) as uow:
         state = await uow.starboards.entry_state(created.id, origin.id)
     assert state is not None
     assert state.entry.score == -1
 
     # Withdrawing an emoji the member did not cast changes nothing.
-    async with SqlAlchemyUnitOfWork(async_session_factory) as uow:
+    async with SqlAlchemyUnitOfWork(async_session_factory, TEST_WORKER) as uow:
         assert await uow.starboards.withdraw_vote(origin.id, 50, "⭐") == ()
         await uow.commit()
 
-    async with SqlAlchemyUnitOfWork(async_session_factory) as uow:
+    async with SqlAlchemyUnitOfWork(async_session_factory, TEST_WORKER) as uow:
         await uow.starboards.withdraw_vote(origin.id, 50, "💩")
         await uow.commit()
-    async with SqlAlchemyUnitOfWork(async_session_factory) as uow:
+    async with SqlAlchemyUnitOfWork(async_session_factory, TEST_WORKER) as uow:
         state = await uow.starboards.entry_state(created.id, origin.id)
     assert state is not None
     assert state.entry.score == 0
@@ -116,7 +117,7 @@ async def test_whole_guild_and_channel_sources_do_not_duplicate_configs(
     async_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     await seed_guild(async_session_factory)
-    async with SqlAlchemyUnitOfWork(async_session_factory) as uow:
+    async with SqlAlchemyUnitOfWork(async_session_factory, TEST_WORKER) as uow:
         created = await uow.starboards.create(
             StarboardConfig(
                 id=0, guild_id=10, channel_id=20, name="main", emojis=(StarboardEmoji(emoji="⭐", direction="up"),)
@@ -126,7 +127,7 @@ async def test_whole_guild_and_channel_sources_do_not_duplicate_configs(
     async with async_session_factory.begin() as session:
         await session.execute(insert(StarboardSource).values(starboard_id=created.id, guild_id=10, channel_id=30))
 
-    async with SqlAlchemyUnitOfWork(async_session_factory) as uow:
+    async with SqlAlchemyUnitOfWork(async_session_factory, TEST_WORKER) as uow:
         configs = await uow.starboards.configs_for_source(10, 30)
 
     assert [item.id for item in configs] == [created.id]
@@ -137,19 +138,19 @@ async def test_forgetting_a_deleted_channel_disables_its_board_and_drops_it_as_a
 ) -> None:
     # "first" posts to channel 20 and also reads from channel 30; "second" posts to channel 21.
     # Guild 10 has no settings row yet: creating a board makes one.
-    async with SqlAlchemyUnitOfWork(async_session_factory) as uow:
+    async with SqlAlchemyUnitOfWork(async_session_factory, TEST_WORKER) as uow:
         first = await uow.starboards.create(StarboardConfig(id=0, guild_id=10, channel_id=20, name="first", required=1))
         await uow.starboards.create(StarboardConfig(id=0, guild_id=10, channel_id=21, name="second", required=1))
         await uow.commit()
     async with async_session_factory.begin() as session:
         await session.execute(insert(StarboardSource).values(starboard_id=first.id, guild_id=10, channel_id=30))
 
-    async with SqlAlchemyUnitOfWork(async_session_factory) as uow:
+    async with SqlAlchemyUnitOfWork(async_session_factory, TEST_WORKER) as uow:
         assert await uow.starboards.referenced_channels(10) == {20, 21, 30}
         assert await uow.starboards.forget_channels(10, {20, 30})
         await uow.commit()
 
-    async with SqlAlchemyUnitOfWork(async_session_factory) as uow:
+    async with SqlAlchemyUnitOfWork(async_session_factory, TEST_WORKER) as uow:
         boards = {board.name: board for board in await uow.starboards.list_for_guild(10)}
         # The disabled board's destination is no longer listed, so it is not checked again.
         assert await uow.starboards.referenced_channels(10) == {21}

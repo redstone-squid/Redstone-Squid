@@ -17,7 +17,7 @@ from squid.api.v1.schematics import (
     render_build_schematic,
     router,
 )
-from squid.core.actors import ActingContext, AnonymousActor
+from squid.core.actors import ActingContext, AnonymousActor, current_acting_context
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.errors import BuildNotFoundError
 from squid.core.builds.models import Build, Door
@@ -65,7 +65,7 @@ def _public_publication() -> SchematicPublication:
 
 @pytest.fixture(autouse=True)
 def public_request_context() -> Iterator[None]:
-    with ActingContext.direct(AnonymousActor()).scope():
+    with current_acting_context.set(ActingContext.direct(AnonymousActor())):
         yield
 
 
@@ -74,7 +74,7 @@ class ConfirmedBuilds(BuildQueryFake):
         pass
 
     @override
-    async def get_public(self, build_id: int, *, context: ActingContext) -> Build:
+    async def get_public(self, build_id: int) -> Build:
         if build_id != 7:
             raise BuildNotFoundError(build_id)
         return Door(
@@ -89,8 +89,8 @@ class ConfirmedBuilds(BuildQueryFake):
         )
 
     @override
-    async def get(self, build_id: int, *, context: ActingContext) -> Build | None:
-        return await self.get_public(build_id, context=context) if build_id == 7 else None
+    async def get(self, build_id: int) -> Build | None:
+        return await self.get_public(build_id) if build_id == 7 else None
 
 
 ANONYMOUS = Caller(kind="anonymous", subject="anonymous")
@@ -115,7 +115,6 @@ class PublicSchematics(SchematicService):
         self,
         build_id: int,
         *,
-        context: ActingContext,
         selector: PageSelector = FIRST_PAGE,
         page_size: int = 50,
         sort: AttachmentListSort = AttachmentListSort.ID,
@@ -124,9 +123,7 @@ class PublicSchematics(SchematicService):
         return offset_page(items, offset=selector.offset, page_size=page_size)
 
     @override
-    async def public_download(
-        self, build_id: int, schematic_id: int, *, context: ActingContext
-    ) -> PublicSchematicDownload:
+    async def public_download(self, build_id: int, schematic_id: int) -> PublicSchematicDownload:
         assert (build_id, schematic_id) == (7, 3)
         assert self.stored.publication.license is not None
         return PublicSchematicDownload(
@@ -167,9 +164,7 @@ class RenderingSchematics(PublicSchematics):
         )
 
     @override
-    async def render_now(
-        self, build_id: int, *, context: ActingContext, request: RenderRequest | None = None
-    ) -> RenderedSchematic:
+    async def render_now(self, build_id: int, *, request: RenderRequest | None = None) -> RenderedSchematic:
         assert build_id == 7
         if self._refusal is not None:
             raise SchematicRenderRefusedError(self._refusal.value, self._refusal.description)

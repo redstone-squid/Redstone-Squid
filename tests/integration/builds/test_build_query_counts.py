@@ -20,7 +20,7 @@ from squid.core.versions.infrastructure.catalogue import ReleaseSnapshot
 from squid.core.versions.models import Version
 from tests.support.build_edits import build_edit_session
 from tests.support.build_edits import transact_build_edit as transact
-from tests.support.database import record_queries
+from tests.support.database import TEST_WORKER, record_queries
 
 # Keep the budget independent of page size; fixture data exercises related creator and version loads.
 # Category columns load in one extra query per category on the page; the fixtures use only `OtherBuild`.
@@ -47,7 +47,7 @@ async def _seed(session_factory: async_sessionmaker[AsyncSession], count: int) -
         session.add_all(CreatorAlias(name=f"Builder {index}") for index in range(count))
         account_id = account.id
 
-    repository = partial(SqlAlchemyUnitOfWork, session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, session_factory, TEST_WORKER)
     build_ids: list[int] = []
     for index in range(count):
         build = OtherBuild(
@@ -76,7 +76,7 @@ async def test_list_page_query_count_does_not_grow_with_the_page(
 ) -> None:
     """Reading a page costs the same number of queries at any page size."""
     await _seed(migrated_session_factory, count)
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
 
     with record_queries(migrated_session_factory) as statements:
         page = await transact(
@@ -94,7 +94,7 @@ async def test_list_summaries_match_whole_builds_for_fewer_queries(
 ) -> None:
     """A summary page reads what summarizing each whole build would, without the aggregate's loads."""
     await _seed(migrated_session_factory, 5)
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     statuses = frozenset({BuildStatus.PENDING})
     builds = await transact(repository, lambda uow: uow.builds.list_page(statuses=statuses, page_size=3))
 
@@ -110,7 +110,7 @@ async def test_get_access_reads_visibility_in_one_query(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     account_id, build_ids = await _seed(migrated_session_factory, 2)
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
 
     with record_queries(migrated_session_factory) as statements:
         access = await transact(repository, lambda uow: uow.builds.get_access([*reversed(build_ids), -1]))
@@ -123,7 +123,7 @@ async def test_get_many_batches_cross_context_loads(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     _, build_ids = await _seed(migrated_session_factory, 5)
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
 
     with record_queries(migrated_session_factory) as statements:
         builds = await transact(repository, lambda uow: uow.builds.get_many(build_ids))
@@ -140,7 +140,7 @@ async def test_get_builds_by_id_preserves_positions_including_duplicates(
 ) -> None:
     """Positional results survive batching, including repeats and misses."""
     _, build_ids = await _seed(migrated_session_factory, 2)
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
 
     requested = [build_ids[0], 999_999, build_ids[1], build_ids[0]]
     builds = await transact(repository, lambda uow: uow.builds.get_builds_by_id(requested))
@@ -157,7 +157,7 @@ async def test_typed_credits_keep_same_names_separate_and_resolve_verified_subje
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     account_id, _ = await _seed(migrated_session_factory, 1)
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     credits = [
         Credit(
             name="Alex", kind=CreditKind.DISCORD, subject="123456789", username="alex_d", source_message_id=123456790
@@ -189,7 +189,9 @@ async def test_private_provider_identity_does_not_reveal_credit_ownership_on_a_p
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     account_id, _ = await _seed(migrated_session_factory, 1)
-    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, verification_code_pepper="test-pepper")
+    repository = partial(
+        SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER, verification_code_pepper="test-pepper"
+    )
     build = OtherBuild(
         submission_status=BuildStatus.APPROVED,
         submitter_account_id=account_id,
@@ -243,7 +245,7 @@ async def test_reported_volume_is_projected_and_sorted_independently(
         await session.flush()
         reported_id, calculated_id = volume_only.id, with_dimensions.id
 
-    repository = partial(SqlAlchemyUnitOfWork, sessions)
+    repository = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
     statuses = frozenset({BuildStatus.APPROVED})
     async with repository() as uow:
         volume = await uow.builds.list_summaries(statuses=statuses, sort=BuildListSort.SMALLEST_VOLUME, page_size=20)

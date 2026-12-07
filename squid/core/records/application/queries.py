@@ -7,7 +7,6 @@ from datetime import datetime
 from time import monotonic
 from typing import Self
 
-from squid.core.actors import ActingContext
 from squid.core.builds.application.queries import PublicBuildMention
 from squid.core.errors import DataIntegrityError
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector
@@ -57,13 +56,13 @@ class PublicRecordQueryService:
             OrderedDict()
         )
 
-    async def build_titles(self, build_id: int, *, context: ActingContext) -> BuildRecords:
+    async def build_titles(self, build_id: int) -> BuildRecords:
         """Return the titles a build holds, ties or held; a build that is not approved has none."""
         async with self._uow_factory() as uow:
             titles = await uow.record_queries.build_titles((build_id,))
         return titles.get(build_id, BuildRecords())
 
-    async def releases(self, *, context: ActingContext) -> tuple[RecordEditionReleases, ...]:
+    async def releases(self) -> tuple[RecordEditionReleases, ...]:
         async with self._uow_factory() as uow:
             return await uow.record_queries.list_releases()
 
@@ -74,7 +73,6 @@ class PublicRecordQueryService:
         sort: RecordListSort = RecordListSort.ID,
         filters: RecordListFilters = ALL_RECORDS,
         page_size: int = 20,
-        context: ActingContext,
     ) -> Page[PublicRecordSummary]:
         """Return one page of current standings in display order, with one summary load for the page."""
         async with self._uow_factory() as uow:
@@ -82,7 +80,7 @@ class PublicRecordQueryService:
                 selector=selector, sort=sort, filters=filters, page_size=page_size
             )
         holder_ids = tuple(dict.fromkeys(build_id for record in page.items for build_id in record.holder_build_ids))
-        builds = {build.id: build for build in await self._builds.get_public_summaries(holder_ids, context=context)}
+        builds = {build.id: build for build in await self._builds.get_public_summaries(holder_ids)}
         items = tuple(PublicRecordSummary.from_standing(standing, builds) for standing in page.items)
         return Page(items, page.total, page.next, page.prev)
 
@@ -94,7 +92,6 @@ class PublicRecordQueryService:
         sort: RecordCategorySort = RecordCategorySort.CATALOGUE,
         filters: RecordListFilters = ALL_RECORDS,
         page_size: int = 20,
-        context: ActingContext,
     ) -> tuple[Page[RecordCategorySummary], tuple[RecordCriterion, ...]]:
         """Return one page of categories in a version scope, and the criteria the listing could show.
 
@@ -117,9 +114,7 @@ class PublicRecordQueryService:
                 for build_id in record.standing.holder_build_ids
             )
         )
-        mentions = {
-            mention.build_id: mention for mention in await self._builds.get_public_mentions(holder_ids, context=context)
-        }
+        mentions = {mention.build_id: mention for mention in await self._builds.get_public_mentions(holder_ids)}
         items = tuple(
             replace(
                 RecordCategorySummary.of(records, mentions),
@@ -130,11 +125,7 @@ class PublicRecordQueryService:
         return Page(items, page.total, page.next, page.prev), criteria
 
     async def choices(
-        self,
-        *,
-        version_scope: RecordVersionShortcut,
-        filters: RecordListFilters = ALL_RECORDS,
-        context: ActingContext,
+        self, *, version_scope: RecordVersionShortcut, filters: RecordListFilters = ALL_RECORDS
     ) -> RecordCategoryChoices:
         """Return what a category or series listing in `version_scope` could be narrowed to.
 
@@ -164,7 +155,6 @@ class PublicRecordQueryService:
         sort: RecordCategorySort = RecordCategorySort.CATALOGUE,
         filters: RecordListFilters = ALL_RECORDS,
         page_size: int = 10,
-        context: ActingContext,
     ) -> tuple[Page[RecordSeries], tuple[RecordCriterion, ...]]:
         """Return one page of series for one criterion, and every criterion the listing could show.
 
@@ -184,19 +174,12 @@ class PublicRecordQueryService:
                 for build_id in record.standing.holder_build_ids
             )
         )
-        mentions = {
-            mention.build_id: mention for mention in await self._builds.get_public_mentions(holder_ids, context=context)
-        }
+        mentions = {mention.build_id: mention for mention in await self._builds.get_public_mentions(holder_ids)}
         items = tuple(RecordSeries.of(series_id, records, mentions) for series_id, records in page.items)
         return Page(items, page.total, page.next, page.prev), criteria
 
     async def holder_changes(
-        self,
-        *,
-        version_scope: RecordVersionShortcut,
-        filters: RecordListFilters = ALL_RECORDS,
-        limit: int = 5,
-        context: ActingContext,
+        self, *, version_scope: RecordVersionShortcut, filters: RecordListFilters = ALL_RECORDS, limit: int = 5
     ) -> tuple[RecordHolderChange, ...]:
         """Return the latest new, tied, or broken records in a version scope, newest first."""
         async with self._uow_factory() as uow:
@@ -208,7 +191,7 @@ class PublicRecordQueryService:
                 id for change in changes for id in (*change.holder_build_ids, *change.previous_holder_build_ids)
             )
         )
-        builds = {build.id: build for build in await self._builds.get_public_summaries(ids, context=context)}
+        builds = {build.id: build for build in await self._builds.get_public_summaries(ids)}
         return tuple(change.with_builds(builds) for change in changes)
 
     async def get(
@@ -218,7 +201,6 @@ class PublicRecordQueryService:
         version: str = RecordVersionShortcut.ALL_TIME,
         at: datetime | None = None,
         as_published_at: datetime | None = None,
-        context: ActingContext,
     ) -> PublicRecordDetail | None:
         """Return a record's standing in a scope, with the builds it names.
 
@@ -266,7 +248,7 @@ class PublicRecordQueryService:
                 )
             )
         )
-        by_id = {build.id: build for build in await self._builds.get_public_summaries(named_ids, context=context)}
+        by_id = {build.id: build for build in await self._builds.get_public_summaries(named_ids)}
         unavailable_ids = [build_id for build_id in outcome.holder_build_ids if build_id not in by_id]
         if unavailable_ids and current and not pending:
             msg = "A published record references holder builds that are unavailable to the public catalogue."

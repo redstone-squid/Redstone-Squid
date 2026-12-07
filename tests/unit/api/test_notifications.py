@@ -1,5 +1,6 @@
 """Notification REST orchestration contracts."""
 
+from collections.abc import Iterator
 from dataclasses import asdict
 from types import SimpleNamespace
 from typing import cast, override
@@ -20,7 +21,7 @@ from squid.api.v1.notifications import (
     update_preferences,
 )
 from squid.api.v1.schemas.notifications import NotificationPreferenceUpdate, NotificationSubscriptionCreate
-from squid.core.actors import ActingContext
+from squid.core.actors import Actor, current_acting_context
 from squid.core.notifications import (
     DEFAULT_INBOX_VISIBILITY,
     InboxVisibility,
@@ -48,13 +49,21 @@ from squid.core.notifications.domain import (
 from squid.core.notifications.models import NotificationSubscription
 from squid.core.pagination import FIRST_PAGE, ChronologicalSort, Page, PageSelector
 from squid.runtime import ApiApplication
+from tests.support.acting import ActorBound
 from tests.support.catalogue import catalogue_name
-from tests.support.notification_edits import NotificationEditRecorder
+from tests.support.notification_edits import NotificationEditRecorder, NotificationWrites
 
 ACCOUNT = Caller(kind="account", subject="account:7", nodes=UNBOUNDED, account_id=7)
 
 
-class NotificationRecorder(NotificationService):
+@pytest.fixture(autouse=True)
+def _signed_in() -> Iterator[None]:
+    """Bind the caller that authentication would, since tests call the handlers directly."""
+    with current_acting_context.set(ACCOUNT.context()):
+        yield
+
+
+class NotificationRecorder(ActorBound, NotificationService, NotificationWrites):
     def __init__(self) -> None:
         self.preferences_result = NotificationPreferences(account_id=7)
         self.subscription_result: NotificationSubscription | None = None
@@ -63,11 +72,11 @@ class NotificationRecorder(NotificationService):
         self.unread: tuple[int, ...] = ()
         self.preference_updates: list[tuple[int, bool, bool]] = []
         self.subscription_calls: list[tuple[int, SubscriptionTarget]] = []
-        self.inbox_reads: list[tuple[ActingContext, PageSelector, int, bool]] = []
+        self.inbox_reads: list[tuple[Actor, PageSelector, int, bool]] = []
         self.read_changes: list[tuple[int, int, bool, InboxVisibility]] = []
 
     @override
-    async def preferences(self, *, context: ActingContext) -> NotificationPreferences:
+    async def preferences(self) -> NotificationPreferences:
         return self.preferences_result
 
     async def set_preferences(self, account_id: int, *, web_enabled: bool, dm_enabled: bool) -> NotificationPreferences:
@@ -81,28 +90,21 @@ class NotificationRecorder(NotificationService):
 
     @override
     async def inbox(
-        self,
-        *,
-        context: ActingContext,
-        selector: PageSelector = FIRST_PAGE,
-        page_size: int = 20,
-        filters: InboxListFilters = ALL_INBOX_ITEMS,
+        self, *, selector: PageSelector = FIRST_PAGE, page_size: int = 20, filters: InboxListFilters = ALL_INBOX_ITEMS
     ) -> Inbox:
-        self.inbox_reads.append((context, selector, page_size, filters.unread_only))
+        self.inbox_reads.append((self.acting_actor(), selector, page_size, filters.unread_only))
         return self.inbox_result
 
     @override
-    async def unread_ids(self, *, context: ActingContext, through_id: int | None = None) -> tuple[int, ...]:
+    async def unread_ids(self, *, through_id: int | None = None) -> tuple[int, ...]:
         return tuple(item for item in self.unread if through_id is None or item <= through_id)
 
     @override
-    async def editor_snapshot(self, *, context: ActingContext) -> NotificationEditorSnapshot:
+    async def editor_snapshot(self) -> NotificationEditorSnapshot:
         return NotificationEditorSnapshot(self.preferences_result, self.follows)
 
     @override
-    async def subscription_snapshot(
-        self, target: SubscriptionTarget, *, context: ActingContext
-    ) -> tuple[FollowedSubject | None, int]:
+    async def subscription_snapshot(self, target: SubscriptionTarget) -> tuple[FollowedSubject | None, int]:
         if self.subscription_result is None:
             return None, 0
         record_filter = target.record_filter
@@ -189,7 +191,9 @@ def test_empty_record_filter_is_rejected_at_the_api_boundary() -> None:
 async def test_inbox_uses_the_authenticated_account() -> None:
     notifications = NotificationRecorder()
     await list_inbox.fn(notifications, ACCOUNT)
-    assert notifications.inbox_reads == [(ACCOUNT.context(), PageSelector(sort=ChronologicalSort.NEWEST), 20, False)]
+    assert notifications.inbox_reads == [
+        (ACCOUNT.context().effective, PageSelector(sort=ChronologicalSort.NEWEST), 20, False)
+    ]
 
 
 async def test_read_and_unread_routes_share_the_resolved_visibility() -> None:

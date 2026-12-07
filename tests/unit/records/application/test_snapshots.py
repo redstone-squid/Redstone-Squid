@@ -3,6 +3,8 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from unittest.mock import Mock
 
+import anyio
+
 from squid.core.records.application import RecordComputationService
 from squid.core.records.application.candidates import CandidateBuild, CandidateTag
 from squid.core.records.application.computation.snapshots import RecordSnapshot
@@ -11,6 +13,7 @@ from squid.core.records.domain import BuildKind, Candidate, DoorCategory, Extend
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.records.domain.models import DOOR_TIMING_METHODS, RecordTagRole, TimingVariant
 from squid.core.records.domain.resolution import resolve_record
+from tests.support.database import TEST_WORKER
 from tests.unit.records.application.test_live import family
 
 
@@ -46,7 +49,9 @@ def test_captured_inputs_preserve_tag_types_and_compute_deterministically() -> N
 
     assert isinstance(snapshot.sources[0].restrictions[0].assigned_value, Decimal)
     assert isinstance(snapshot.sources[0].restrictions[1].assigned_value, str)
-    service = RecordComputationService(uow_factory=Mock())
+    service = RecordComputationService(
+        uow_factory=Mock(), compute_limiter=anyio.CapacityLimiter(1), actor=TEST_WORKER.effective
+    )
     assert service.compute_snapshot(snapshot) == service.compute_snapshot(snapshot)
 
 
@@ -74,7 +79,9 @@ def test_editions_keep_independent_all_time_and_current_holders() -> None:
         captured_at=datetime.now(UTC),
         full=True,
     )
-    batch = RecordComputationService(uow_factory=Mock()).compute_snapshot(snapshot)
+    batch = RecordComputationService(
+        uow_factory=Mock(), compute_limiter=anyio.CapacityLimiter(1), actor=TEST_WORKER.effective
+    ).compute_snapshot(snapshot)
     java_key = CategoryIdentity(DoorShape("2x2", "Door"))
     assert {
         (r.version_id, r.category.identity): r.resolution.holder_ids
@@ -140,7 +147,9 @@ def test_fixed_publication_preserves_the_existing_rank_for_every_door_criterion(
         captured_at=datetime.now(UTC),
         full=True,
     )
-    batch = RecordComputationService(uow_factory=Mock()).compute_snapshot(snapshot)
+    batch = RecordComputationService(
+        uow_factory=Mock(), compute_limiter=anyio.CapacityLimiter(1), actor=TEST_WORKER.effective
+    ).compute_snapshot(snapshot)
     assert {r.criterion for r in batch.records} == set(RecordCriterion)
     for record in batch.records:
         expected = resolve_record(record.criterion, [s.candidate for s in candidates], DOOR_TIMING_METHODS)
@@ -165,7 +174,9 @@ def test_discovery_and_lookup_preserve_stored_text_thresholds() -> None:
         full=True,
         sources=(source,),
     )
-    batch = RecordComputationService(uow_factory=Mock()).compute_snapshot(snapshot)
+    batch = RecordComputationService(
+        uow_factory=Mock(), compute_limiter=anyio.CapacityLimiter(1), actor=TEST_WORKER.effective
+    ).compute_snapshot(snapshot)
     assert batch.door_regions is not None
     restricted = next(row for row in batch.door_regions if row.query.restriction_ids)
     assert restricted.query.restriction_values == ((5, "exact", text),)
@@ -189,7 +200,9 @@ def test_extender_frontier_compares_retraction_at_a_known_length() -> None:
         )
         for i, length, volume, ticks in ((1, 3, 10, 5), (2, 3, 14, 3), (3, None, 1, 1))
     )
-    batch = RecordComputationService(uow_factory=Mock()).compute_snapshot(
+    batch = RecordComputationService(
+        uow_factory=Mock(), compute_limiter=anyio.CapacityLimiter(1), actor=TEST_WORKER.effective
+    ).compute_snapshot(
         RecordSnapshot(
             rules_revision_id=1,
             kind=BuildKind.EXTENDER,

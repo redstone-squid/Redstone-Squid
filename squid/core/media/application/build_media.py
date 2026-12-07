@@ -6,7 +6,6 @@ from typing import Literal, Protocol
 from urllib.parse import urlsplit
 from uuid import UUID
 
-from squid.core.actors import ActingContext
 from squid.core.artifacts import ArtifactStore
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.models import PublicBuildPreview
@@ -147,25 +146,22 @@ class PublishedBuildMedia:
         self._public_base_url = public_base_url.rstrip("/")
 
     async def outputs(
-        self, build_id: int, *, context: ActingContext, upload_id: UUID | None = None, unreviewed: bool = False
+        self, build_id: int, *, upload_id: UUID | None = None, unreviewed: bool = False
     ) -> list[MediaArtifactRecord]:
         """Return outputs retained by a receipt for this build's own submission.
 
         Only approved builds have outputs unless `unreviewed` is set, which the caller may
         pass only after checking that the viewer can see the build.
         """
-        with context.scope():
-            async with self._uow_factory() as uow:
-                return await uow.media_jobs.published_outputs(
-                    build_id, upload_id=upload_id, approved_only=not unreviewed
-                )
+        async with self._uow_factory() as uow:
+            return await uow.media_jobs.published_outputs(build_id, upload_id=upload_id, approved_only=not unreviewed)
 
-    async def gallery(self, build: GalleryBuild, *, context: ActingContext) -> list[PublishedMediaItem]:
+    async def gallery(self, build: GalleryBuild) -> list[PublishedMediaItem]:
         """Return retained uploads and linked media for a build the viewer can see."""
         approved = build.submission_status is BuildStatus.APPROVED
         items: list[PublishedMediaItem] = []
         seen: set[str] = set()
-        for artifact in await self.outputs(build.id, context=context, unreviewed=not approved):
+        for artifact in await self.outputs(build.id, unreviewed=not approved):
             if artifact.sha256 in seen:
                 continue
             seen.add(artifact.sha256)
@@ -183,23 +179,14 @@ class PublishedBuildMedia:
             )
         return [*items, *PublishedMediaItem.linked(build)]
 
-    async def retained_preview_content(
-        self, build_id: int, upload_id: UUID, *, medium: bool, context: ActingContext
-    ) -> bytes | None:
-        with context.scope():
-            async with self._uow_factory() as uow:
-                return await uow.media_jobs.retained_preview_content(build_id, upload_id, medium=medium)
+    async def retained_preview_content(self, build_id: int, upload_id: UUID, *, medium: bool) -> bytes | None:
+        async with self._uow_factory() as uow:
+            return await uow.media_jobs.retained_preview_content(build_id, upload_id, medium=medium)
 
-    async def mirror_content(
-        self, build_id: int, mirror_id: UUID, *, context: ActingContext
-    ) -> tuple[str, bytes] | None:
-        with context.scope():
-            async with self._uow_factory() as uow:
-                return await uow.media_jobs.mirror_content(build_id, mirror_id)
+    async def mirror_content(self, build_id: int, mirror_id: UUID) -> tuple[str, bytes] | None:
+        async with self._uow_factory() as uow:
+            return await uow.media_jobs.mirror_content(build_id, mirror_id)
 
-    async def thumbnail_content(
-        self, build_id: int, mirror_id: UUID, *, medium: bool, context: ActingContext
-    ) -> bytes | None:
-        with context.scope():
-            async with self._uow_factory() as uow:
-                return await uow.media_jobs.thumbnail_content(build_id, mirror_id, medium=medium)
+    async def thumbnail_content(self, build_id: int, mirror_id: UUID, *, medium: bool) -> bytes | None:
+        async with self._uow_factory() as uow:
+            return await uow.media_jobs.thumbnail_content(build_id, mirror_id, medium=medium)

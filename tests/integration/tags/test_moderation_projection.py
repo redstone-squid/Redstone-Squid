@@ -11,6 +11,7 @@ from squid.core.accounts.models import AccountIdentity as AccountIdentityValue
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
 from squid.core.tags.models import TagDefinition
 from tests.support.build_edits import build_edit_session
+from tests.support.database import TEST_WORKER
 
 
 async def _account(session_factory: async_sessionmaker[AsyncSession], *, bedrock_xuid: int) -> int:
@@ -56,7 +57,7 @@ async def test_moderation_and_projection_request_share_a_transaction(
 ) -> None:
     account_id = await _account(migrated_session_factory, bedrock_xuid=2535465049322445)
     tag_id = await _approved_tag(migrated_session_factory, created_by_account_id=account_id)
-    async with SqlAlchemyUnitOfWork(migrated_session_factory) as work:
+    async with SqlAlchemyUnitOfWork(migrated_session_factory, TEST_WORKER) as work:
         updated = await work.tags.set_status(tag_id, TagModerationStatus.ARCHIVED)
         assert updated is not None
         assert updated.moderation_status is TagModerationStatus.ARCHIVED

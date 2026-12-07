@@ -6,7 +6,7 @@ from uuid import UUID
 
 from whenever import Instant
 
-from squid.core.actors import ActingContext, application_operation
+from squid.core.actors import Actor
 from squid.core.builds.application.edit_answers import BuildAnswers
 from squid.core.builds.application.edit_values import BuildState
 from squid.core.builds.application.edits import (
@@ -67,7 +67,10 @@ class BuildDraftEditor:
         forms: SubmissionFormService,
         permissions: PermissionService,
         factory: UnitOfWorkFactory[BuildDraftUnitOfWork],
+        *,
+        actor: Actor,
     ) -> None:
+        self._actor = actor
         self.drafts = drafts
         self.builds = builds
         self.forms = forms
@@ -83,13 +86,12 @@ class BuildDraftEditor:
             saved.answers.pop(key, None)
         return saved
 
-    @application_operation
     async def create(
-        self, build_id: int, category: str, capabilities: frozenset[str], locale: str | None, *, context: ActingContext
+        self, build_id: int, category: str, capabilities: frozenset[str], locale: str | None
     ) -> StoredDraft:
-        actor = context.effective
+        actor = self._actor
         await self.permissions.require(actor, BUILD_SUBMISSION_CREATE)
-        build = await self.builds.get(build_id, context=context)
+        build = await self.builds.get(build_id)
         if build is None or build.submission_status is not BuildStatus.APPROVED:
             raise BuildNotFoundError(build_id)
         if build.category.value.lower() != category:
@@ -98,7 +100,6 @@ class BuildDraftEditor:
         answers = self.public_answers(build).answers
         return await self.drafts.create(
             owner_account_id=actor.require_account_id(),
-            context=context,
             category=category,
             origin=SubmissionOrigin.WEB,
             client_capabilities=capabilities,
@@ -106,14 +107,13 @@ class BuildDraftEditor:
             edit_source=DraftEditSource(build_id=build_id, revision=build.revision, answers=answers),
         )
 
-    @application_operation
-    async def rebase(self, draft_id: UUID, expected_revision: int, *, context: ActingContext) -> StoredDraft:
+    async def rebase(self, draft_id: UUID, expected_revision: int) -> StoredDraft:
         """Move an edit draft onto the build's latest revision, as after a stale-revision 412.
 
         The draft keeps its changes to fields nobody else changed; fields both sides
         changed take the build's latest value. Rebasing an up-to-date draft changes nothing.
         """
-        actor = context.effective
+        actor = self._actor
         account_id = actor.require_account_id()
         async with self.factory() as uow:
             current = await uow.submission_drafts.lock_edit(draft_id)
@@ -140,9 +140,8 @@ class BuildDraftEditor:
             await uow.commit()
             return rebased
 
-    @application_operation
-    async def finish(self, draft_id: UUID, locale: str | None, *, context: ActingContext) -> DraftEditResult:
-        actor = context.effective
+    async def finish(self, draft_id: UUID, locale: str | None) -> DraftEditResult:
+        actor = self._actor
         async with self.factory() as uow:
             current = await uow.submission_drafts.lock_edit(draft_id)
             await self.drafts.get_accessible_in(uow, draft_id, actor)
@@ -174,7 +173,7 @@ class BuildDraftEditor:
                 await uow.commit()
                 return result
             options = {
-                key: (await self.forms.options(key, current.snapshot.category, locale=locale, context=context)).options
+                key: (await self.forms.options(key, current.snapshot.category, locale=locale)).options
                 for field, key in (("restrictions", "approved_restrictions"), ("patterns", "approved_patterns"))
                 if answers.get(field) != saved.answers.get(field)
             }

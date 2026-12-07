@@ -17,6 +17,7 @@ from squid.core.minecraft_auth.domain import (
     MinecraftPlayerContext,
 )
 from squid.core.minecraft_auth.errors import InvalidInstallationCredentialError
+from tests.support.runtime import ServingRuntime
 from tests.unit.api.fakes import TEST_CONFIG
 
 GRANT_ID = UUID("139533d8-3172-4b0f-bb86-c76603cd75af")
@@ -92,18 +93,14 @@ def request_with_services(
     headers: tuple[tuple[bytes, bytes], ...] = (),
 ) -> Request:
     @dataclass(frozen=True, slots=True)
-    class Services:
+    class Application:
         minecraft_player_authorization: PlayerAuthorizationService
         minecraft_installations: InstallationCredentialService
         api_keys: None = None
 
-    @dataclass(frozen=True, slots=True)
-    class Runtime:
-        services: Services
-
     app = Litestar(route_handlers=[])
     app.state.config = TEST_CONFIG
-    app.state.runtime = Runtime(Services(players, installations))
+    app.state.runtime = ServingRuntime(Application(players, installations))
     return Request(
         cast(
             Scope,

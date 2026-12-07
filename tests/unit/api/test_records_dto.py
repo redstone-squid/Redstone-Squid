@@ -419,7 +419,7 @@ async def test_range_lookup_serializes_live_analysis_and_validates_dimensions(st
             "version": "Java 1.21.5",
         }
         assert body["holders"] == []
-        publications.lookup.assert_awaited_once_with(query, context=ANONYMOUS.context())
+        publications.lookup.assert_awaited_once_with(query)
         publications.lookup.reset_mock()
         for invalid in (
             {"height": 3, "opening": [1, 3, 1]},
@@ -518,6 +518,6 @@ async def test_published_ranges_show_active_and_failed_latest_attempts() -> None
         assert body["latest"]["error"] == "cancelled"
         assert body["latest"]["snapshot_hash"] == "def"
         assert body["latest"]["result"] is None
-        publications.get.assert_awaited_once_with(7, context=ANONYMOUS.context())
+        publications.get.assert_awaited_once_with(7)
         publications.publish.assert_not_called()
         publications.register.assert_not_called()

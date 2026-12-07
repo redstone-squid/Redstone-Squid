@@ -13,7 +13,7 @@ from anyio import CancelScope
 from pydantic import ValidationError as SchemaValidationError
 from whenever import Instant
 
-from squid.core.actors import ActingContext, Actor
+from squid.core.actors import Actor
 from squid.core.edits.domain import (
     EditCommand,
     EditCommitUncertainError,
@@ -28,14 +28,14 @@ from squid.core.edits.domain import (
 )
 from squid.core.errors import ConflictError, InvalidStateError, ValidationError
 from squid.core.replay import REPLAY_RETENTION_HOURS, replay_fingerprint
-from squid.core.unit_of_work import UnitOfWork, UnitOfWorkFactory
+from squid.core.unit_of_work import AttributedUnitOfWork, UnitOfWorkFactory
 
 logger = logging.getLogger(__name__)
 
 
 @runtime_checkable
 class EditRunner(Protocol):
-    async def execute(self, command: EditCommand, *, context: ActingContext) -> EditResult: ...
+    async def execute(self, command: EditCommand) -> EditResult: ...
 
 
 class EditRepository(Protocol):
@@ -48,7 +48,7 @@ class EditRepository(Protocol):
     async def record(self, outcome: EditOutcome) -> None: ...
 
 
-class EditUnitOfWork(UnitOfWork, Protocol):
+class EditUnitOfWork(AttributedUnitOfWork, Protocol):
     @property
     def edits(self) -> EditRepository: ...
 
@@ -84,12 +84,11 @@ class EditExecutor[UowT: EditUnitOfWork]:
         self._factory = factory
         self._handlers = dict(handlers)
 
-    async def execute(self, command: EditCommand, *, context: ActingContext) -> EditResult:
+    async def execute(self, command: EditCommand) -> EditResult:
         confirmed: EditResult | None = None
         try:
-            with context.scope():
-                async with self._factory() as uow:
-                    confirmed = await self._execute_in(uow, command, context=context)
+            async with self._factory() as uow:
+                confirmed = await self._execute_in(uow, command)
         except Exception:
             if confirmed is None:
                 raise
@@ -98,10 +97,10 @@ class EditExecutor[UowT: EditUnitOfWork]:
             logger.warning("Edit committed but transaction cleanup failed", exc_info=True)
         return confirmed
 
-    async def _execute_in(self, uow: UowT, command: EditCommand, *, context: ActingContext) -> EditResult:
-        actor = context.effective
+    async def _execute_in(self, uow: UowT, command: EditCommand) -> EditResult:
+        actor = uow.context.effective
         actor_key = actor.key
-        fingerprint = replay_fingerprint(command.fingerprint, context)
+        fingerprint = replay_fingerprint(command.fingerprint, uow.context)
         handler = self._handlers[command.kind]
         await uow.edits.lock_operation(command.operation_id)
         existing = await uow.edits.outcome(command.operation_id)

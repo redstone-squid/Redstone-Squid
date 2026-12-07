@@ -6,8 +6,9 @@ from typing import Protocol
 from squid.core.accounts.application.edits import UNLINK_EDIT, ProfileValues
 from squid.core.accounts.domain import ProfileUpdate
 from squid.core.accounts.models import AccountIdentity, AccountProfile
-from squid.core.actors import ActingContext
+from squid.core.edits.application import EditRunner
 from squid.core.edits.domain import EditCommand, EditOutcome, EditReceipt, EditResult, EditValues, Revision
+from tests.support.acting import ActorBound
 
 
 class AccountStore(Protocol):
@@ -20,13 +21,13 @@ class AccountStore(Protocol):
     async def unlink_identity(self, account_id: int, identity_id: int) -> AccountIdentity | None: ...
 
 
-class AccountEditRecorder:
+class AccountEditRecorder(ActorBound, EditRunner):
     def __init__(self, accounts: AccountStore) -> None:
         self.accounts = accounts
         self.commands: list[EditCommand] = []
 
-    async def execute(self, command: EditCommand, *, context: ActingContext) -> EditResult:
-        actor = context.effective
+    async def execute(self, command: EditCommand) -> EditResult:
+        actor = self.acting_actor()
         self.commands.append(command)
         account_id = int(command.expected[0].target.key)
         values = command.values.unpack()

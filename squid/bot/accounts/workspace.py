@@ -23,14 +23,11 @@ from squid.bot.routes import AppRequest, AppRoutes, ScreenUnavailable
 from squid.bot.submission.indexing import open_indexing_settings
 from squid.bot.ui import tr
 from squid.bot.utils.permissions import Grants, requires_grant
-from squid.core.accounts.application import AccountService
 from squid.core.accounts.application.edits import account_target
 from squid.core.accounts.domain import IdentityProvider, LinkPreview, PrivacyNoticeReceipt
 from squid.core.accounts.errors import AccountNotFoundError
 from squid.core.accounts.models import Account
-from squid.core.actors import ActingContext, Actor
-from squid.core.edits.application import EditRunner
-from squid.core.notifications import NotificationService
+from squid.core.actors import Actor
 from squid.core.permissions.domain.catalogue import (
     ACCOUNT_CLAIM_APPROVE,
     ACCOUNT_CLAIM_LIST,
@@ -67,9 +64,7 @@ class AccountWorkspace(sd.Screen[None, Any, RedstoneSquid]):
     def __init__(
         self,
         *,
-        accounts: AccountService,
-        notifications: NotificationService,
-        edits: EditRunner,
+        client: RedstoneSquid,
         actor: Callable[[], Awaitable[Actor]],
         actor_id: int,
         account: Account | None,
@@ -77,9 +72,7 @@ class AccountWorkspace(sd.Screen[None, Any, RedstoneSquid]):
         grants: Grants,
         discord_username: str | None = None,
     ) -> None:
-        self._accounts = accounts
-        self._notification_service = notifications
-        self._edits = edits
+        self._client = client
         self._edit_actor = actor
         self._actor_id = actor_id
         self._discord_username = discord_username
@@ -91,7 +84,7 @@ class AccountWorkspace(sd.Screen[None, Any, RedstoneSquid]):
     async def create(cls, request: AppRequest) -> Self:
         """Build the workspace for the requesting user, refreshing their stored Discord avatar."""
         actor = request.user
-        account = await request.client.services.accounts.get_account_by_identity(
+        account = await request.client.current_application().accounts.get_account_by_identity(
             IdentityProvider.DISCORD, str(actor.id)
         )
         if account is not None:
@@ -127,9 +120,7 @@ class AccountWorkspace(sd.Screen[None, Any, RedstoneSquid]):
             return await request.client.actors.resolve(request, refresh=True)
 
         return cls(
-            accounts=request.client.services.accounts,
-            notifications=request.client.services.notifications,
-            edits=request.client.services.edits,
+            client=request.client,
             actor=edit_actor,
             actor_id=actor.id,
             discord_username=actor.name,
@@ -185,7 +176,9 @@ class AccountWorkspace(sd.Screen[None, Any, RedstoneSquid]):
 
     async def _rebuild(self, *, changed_account_id: int | None = None) -> None:
         """Reload the account and rebuild tabs from its current identity and consent state."""
-        self._account = await self._accounts.get_account_by_identity(IdentityProvider.DISCORD, str(self._actor_id))
+        self._account = await self._client.current_application().accounts.get_account_by_identity(
+            IdentityProvider.DISCORD, str(self._actor_id)
+        )
         account_id = None if self._account is None else self._account.id
         if self._overview is not None and changed_account_id is not None:
             self._overview.edits.forget({account_target(changed_account_id).identity})
@@ -193,8 +186,7 @@ class AccountWorkspace(sd.Screen[None, Any, RedstoneSquid]):
             self._overview = None
         elif self._overview is None or self._overview._account_id != account_id:
             self._overview = AccountOverview(
-                accounts=self._accounts,
-                edits=self._edits,
+                client=self._client,
                 actor=self._edit_actor,
                 account_id=account_id,
                 actor_id=self._actor_id,
@@ -209,8 +201,7 @@ class AccountWorkspace(sd.Screen[None, Any, RedstoneSquid]):
         elif self._notifications is None or self._notifications.account_id != account_id:
             assert account_id is not None
             self._notifications = NotificationPanel(
-                notifications=self._notification_service,
-                edits=self._edits,
+                client=self._client,
                 actor=self._edit_actor,
                 account_id=account_id,
             )
@@ -239,11 +230,10 @@ class AccountWorkspace(sd.Screen[None, Any, RedstoneSquid]):
             sp.Tab("notifications", tr(t"account-workspace-notifications = Notifications"), notifications),
         ]
         if ACCOUNT_CLAIM_LIST in self.grants:
-            claims = await self._accounts.pending_alias_claims(
-                with_claimants=True, context=ActingContext.for_actor(await self._edit_actor())
-            )
+            accounts = self._client.application_for(await self._edit_actor()).accounts
+            claims = await accounts.pending_alias_claims(with_claimants=True)
             review = ClaimReviewComponent(
-                self._accounts, claims, actor=self._edit_actor, author_id=self._actor_id, grants=self.grants
+                self._client, claims, actor=self._edit_actor, author_id=self._actor_id, grants=self.grants
             )
             tabs.append(sp.Tab("review", tr(t"account-workspace-review-claims = Review claims"), review))
         selected: str | None = self._pending_focus
@@ -399,7 +389,9 @@ class AccountWorkspace(sd.Screen[None, Any, RedstoneSquid]):
         )
 
     async def _create_account(self, event: sd.PressEvent) -> None:
-        await self._accounts.get_or_create_identity(IdentityProvider.DISCORD, str(self._actor_id))
+        await self._client.current_application().accounts.get_or_create_identity(
+            IdentityProvider.DISCORD, str(self._actor_id)
+        )
         await self._rebuild()
 
     async def _link(self, event: sd.SubmitEvent) -> None:
@@ -411,10 +403,11 @@ class AccountWorkspace(sd.Screen[None, Any, RedstoneSquid]):
         account = self._account
         form = _LinkForm.from_submission(event)
         code = form.code
-        context = ActingContext.for_actor(await self._edit_actor())
-        reservation = await self._accounts.reserve_minecraft_link(
+        actor = await self._edit_actor()
+        # Release acts as the reserving actor, even from a later prompt's interaction.
+        accounts = self._client.application_for(actor).accounts
+        reservation = await accounts.reserve_minecraft_link(
             code,
-            context=context,
             ttl_seconds=int(LINK_CONFIRMATION_TIMEOUT_SECONDS),
         )
         settled = False
@@ -426,13 +419,13 @@ class AccountWorkspace(sd.Screen[None, Any, RedstoneSquid]):
                 async with settlement:
                     if settled:
                         return
-                    await self._accounts.release_minecraft_link(code, reservation.token, context=context)
+                    await accounts.release_minecraft_link(code, reservation.token)
                     settled = True
 
         async def consented_account_id(consent: PrivacyNoticeReceipt) -> int:
             linked_account = account
             if linked_account is None or linked_account.id is None:  # pyright: ignore[reportUnnecessaryComparison]
-                linked_account = await self._accounts.get_or_create_identity(
+                linked_account = await self._client.current_application().accounts.get_or_create_identity(
                     IdentityProvider.DISCORD,
                     str(self._actor_id),
                     consent=consent,
@@ -452,12 +445,10 @@ class AccountWorkspace(sd.Screen[None, Any, RedstoneSquid]):
                     if settled:
                         return
                     linked_account_id = await consented_account_id(consent)
-                    refresh = await self._accounts.link_minecraft_account(
+                    linker = replace((await self._edit_actor()).require_user(), account_id=linked_account_id)
+                    refresh = await self._client.application_for(linker).accounts.link_minecraft_account(
                         code,
                         consent=consent,
-                        context=ActingContext.for_actor(
-                            replace((await self._edit_actor()).require_user(), account_id=linked_account_id)
-                        ),
                         reservation_token=reservation.token,
                     )
                     settled = True
@@ -489,8 +480,8 @@ class AccountWorkspace(sd.Screen[None, Any, RedstoneSquid]):
     )
     async def _refresh_identity(self, event: sd.PressEvent) -> None:
         account_id = self._account_id()
-        refresh = await self._accounts.refresh_java_identity(
-            account_id, context=ActingContext.for_actor(await self._edit_actor())
+        refresh = await self._client.application_for(await self._edit_actor()).accounts.refresh_java_identity(
+            account_id
         )
         await self._rebuild(changed_account_id=account_id)
         await event.notice(refresh_message(refresh))
@@ -505,11 +496,13 @@ class AccountWorkspace(sd.Screen[None, Any, RedstoneSquid]):
         form = _RefreshMemberForm.from_submission(event)
         member = form.user
         assert isinstance(member, discord.abc.Snowflake)
-        account = await self._accounts.get_account_by_identity(IdentityProvider.DISCORD, str(member.id))
+        account = await self._client.current_application().accounts.get_account_by_identity(
+            IdentityProvider.DISCORD, str(member.id)
+        )
         if account is None or account.id is None:  # pyright: ignore[reportUnnecessaryComparison]
             raise AccountNotFoundError(provider=IdentityProvider.DISCORD, subject=str(member.id))
-        refresh = await self._accounts.refresh_java_identity(
-            account.id, context=ActingContext.for_actor(await self._edit_actor())
+        refresh = await self._client.application_for(await self._edit_actor()).accounts.refresh_java_identity(
+            account.id
         )
         await self._rebuild(changed_account_id=account.id)
         await event.notice(refresh_message(refresh))
@@ -531,9 +524,7 @@ class AccountWorkspace(sd.Screen[None, Any, RedstoneSquid]):
         await self._submit_claim(event, item.value)
 
     async def _submit_claim(self, event: sd.ActionEvent, name: str) -> None:
-        claim = await self._accounts.request_alias_claim(
-            name, context=ActingContext.for_actor(await self._edit_actor())
-        )
+        claim = await self._client.application_for(await self._edit_actor()).accounts.request_alias_claim(name)
         claim_id = claim.id
         alias_name = claim.alias_name
         await event.notice(
@@ -543,7 +534,7 @@ class AccountWorkspace(sd.Screen[None, Any, RedstoneSquid]):
         )
 
     async def _create_merge_code(self, event: sd.PressEvent) -> None:
-        code, ticket = await self._accounts.create_merge_code(context=ActingContext.for_actor(await self._edit_actor()))
+        code, ticket = await self._client.application_for(await self._edit_actor()).accounts.create_merge_code()
         expiry = sl.md(discord.utils.format_dt(ticket.expires_at.to_stdlib(), style="R"))
         await event.notice(
             md_tr(
@@ -556,7 +547,7 @@ class AccountWorkspace(sd.Screen[None, Any, RedstoneSquid]):
         """Preview the merge and retain its code until the user confirms or cancels."""
         form = _MergeForm.from_submission(event)
         code = form.code
-        preview = await self._accounts.preview_merge(code, context=ActingContext.for_actor(await self._edit_actor()))
+        preview = await self._client.application_for(await self._edit_actor()).accounts.preview_merge(code)
         aliases = len(preview.alias_names)
         identities = preview.identity_count
         builds = preview.build_count
@@ -579,7 +570,7 @@ class AccountWorkspace(sd.Screen[None, Any, RedstoneSquid]):
             self._merge_code = None
             self._merge_decision = None
             return
-        result = await self._accounts.complete_merge(code, context=ActingContext.for_actor(await self._edit_actor()))
+        result = await self._client.application_for(await self._edit_actor()).accounts.complete_merge(code)
         self._merge_code = None
         self._merge_decision = None
         await self._rebuild(changed_account_id=result.surviving_account_id)
@@ -632,6 +623,6 @@ async def refresh_discord_avatar_key(
         return
     key = user.avatar.key if user.avatar is not None else None
     if key != identity.avatar_key:
-        await request.client.services.accounts.record_identity_avatar_key(
-            identity.id, key, context=ActingContext.for_actor(await request.client.actors.resolve(request))
-        )
+        await request.client.application_for(
+            await request.client.actors.resolve(request)
+        ).accounts.record_identity_avatar_key(identity.id, key)

@@ -10,13 +10,14 @@ import pytest
 from pytest_mock import MockerFixture
 
 from squid.bot import welcome_relay_cog as welcome_relay
-from squid.core.actors import ActingContext, UserActor
+from squid.core.actors import ActingContext, UserActor, current_acting_context
 from squid.core.community.application import WelcomeRelayService
 from squid.core.community.domain import WelcomeRelayPolicy
 from squid.core.settings.domain.runtime import RuntimeSettings
 from squid.runtime import BotApplication
 from squid_i18n.text import NEUTRAL, discord_text, resolve_text
 from squid_ui.ext.discord.testing import AsyncCallRecorder
+from tests.support.discord import serve
 from tests.support.services import bot_application
 from tests.support.settings import RuntimeSettingsStub
 
@@ -37,12 +38,15 @@ class CommunityConfig:
     welcome_relay_channel_id: int
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass
 class Bot:
-    services: BotApplication
+    application: BotApplication
     community_config: CommunityConfig
     owner_server_id: int
     get_or_fetch_messageable_channel: AsyncCallRecorder
+
+    def __post_init__(self) -> None:
+        serve(self, self.application)
 
 
 @dataclass(frozen=True, slots=True)
@@ -110,16 +114,20 @@ async def test_welcome_relay_forwards_once_in_either_event_order_without_cache_o
 
     with anyio.fail_after(0.2):
         if message_first:
-            with ActingContext.direct(UserActor(discord_user_id=member.id, guild_id=member.guild.id)).scope():
+            with current_acting_context.set(
+                ActingContext.direct(UserActor(discord_user_id=member.id, guild_id=member.guild.id))
+            ):
                 await cog.maybe_forward_welcome_message(message)
             fetch_channel.assert_not_awaited()
-            with ActingContext.worker("discord.gateway.member_join").scope():
+            with current_acting_context.set(ActingContext.worker("discord.gateway.member_join")):
                 await cog.track_new_member(member)
         else:
-            with ActingContext.worker("discord.gateway.member_join").scope():
+            with current_acting_context.set(ActingContext.worker("discord.gateway.member_join")):
                 await cog.track_new_member(member)
             fetch_channel.assert_not_awaited()
-            with ActingContext.direct(UserActor(discord_user_id=member.id, guild_id=member.guild.id)).scope():
+            with current_acting_context.set(
+                ActingContext.direct(UserActor(discord_user_id=member.id, guild_id=member.guild.id))
+            ):
                 await cog.maybe_forward_welcome_message(message)
 
     fetch_channel.assert_awaited_once_with(20)

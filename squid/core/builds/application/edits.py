@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from typing import Protocol
 from uuid import UUID, uuid4
 
-from squid.core.actors import ActingContext, Actor
+from squid.core.actors import Actor
 from squid.core.builds.application.edit_values import BuildState
 from squid.core.builds.application.ports import BuildUnitOfWork
 from squid.core.builds.application.services import BuildService
@@ -100,16 +100,14 @@ class BuildFieldsEdit:
             if current is None:
                 raise BuildNotFoundError(build_id)
             expected = require_revision(expected, current.revision)
-        build = await self._builds.get(build_id, context=ActingContext.current())
+        build = await self._builds.get(build_id)
         if build is None:
             raise BuildNotFoundError(build_id)
         if build.revision != expected.value:
             raise RevisionConflictError(expected, build.revision)
         before = BuildState.of(build)
         requested = command.values.unpack()
-        await self._builds.prepare_edit(
-            build, before.edited(requested), suggestion=self._suggestions, context=ActingContext.for_actor(actor)
-        )
+        await self._builds.prepare_edit(build, before.edited(requested), suggestion=self._suggestions, actor=actor)
         current = await uow.builds.get_for_update(build_id)
         if current is None:
             raise BuildNotFoundError(build_id)
@@ -117,7 +115,7 @@ class BuildFieldsEdit:
         after = BuildState.of(build)
         changes = before.changes_to(after)
         changed = {key for key, _, _ in changes}
-        decision = await self._builds.edit_decision(current, changed, uow=uow, context=ActingContext.for_actor(actor))
+        decision = await self._builds.edit_decision(current, changed, actor=actor, uow=uow)
         suggestion = (
             self._suggestions
             and decision is BuildEditDecision.DENY

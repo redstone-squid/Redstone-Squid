@@ -4,7 +4,8 @@ from collections.abc import Sequence
 
 import pytest
 
-from squid.core.actors import ActingContext, AnonymousActor
+from squid.core.actors import AnonymousActor
+from squid.core.cache import TtlCache
 from squid.core.suggestions.application import SuggestionRegistry, SuggestionService, SuggestionSource, content_revision
 from squid.core.suggestions.application.queries import TagEntry
 from squid.core.suggestions.domain import SourceKind, Suggestion, SuggestionRequest
@@ -34,27 +35,21 @@ async def test_tags_completions_match_names_and_aliases_without_reloading(by_id:
     reader = TagReader()
     source = SuggestionSource(
         id="patterns",
-        provider=TagProvider(reader, "pattern", build_kind="Door", authority=None, by_id=by_id),
+        provider=TagProvider(reader, "pattern", build_kind="Door", authority=None, by_id=by_id, cache=TtlCache()),
         kind=SourceKind.ENUMERABLE,
     )
-    service = SuggestionService(SuggestionRegistry.of((source,)))
+    service = SuggestionService(SuggestionRegistry.of((source,)), actor=AnonymousActor())
     compact = Suggestion("7" if by_id else "compact", "Compact", kind="pattern")
     seamless = Suggestion(
         "42" if by_id else "seamless", "Seamless", description="also flush, hidden, smooth", kind="pattern"
     )
 
-    result = await service.enumerate("patterns", context=ActingContext.direct(AnonymousActor()))
+    result = await service.enumerate("patterns")
     assert result.items == (compact, seamless)
     assert result.revision == content_revision(result.items)
     # Even aliases omitted from the display hint remain searchable.
     for query in ("seamless", "flush", "invisible"):
-        assert (
-            await service.suggest(
-                SuggestionRequest(source="patterns", query=query), context=ActingContext.direct(AnonymousActor())
-            )
-        ).items[0] == seamless
-    numbered = await service.suggest(
-        SuggestionRequest(source="patterns", query="42"), context=ActingContext.direct(AnonymousActor())
-    )
+        assert (await service.suggest(SuggestionRequest(source="patterns", query=query))).items[0] == seamless
+    numbered = await service.suggest(SuggestionRequest(source="patterns", query="42"))
     assert numbered.items == ((seamless,) if by_id else ())
     assert reader.calls == [("pattern", "Door", None)]

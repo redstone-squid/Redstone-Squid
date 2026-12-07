@@ -16,6 +16,7 @@ from squid.core.starboard.application.services import StarboardService
 from squid.core.starboard.application.snapshots import StarboardSnapshot
 from squid.core.starboard.models import StarboardConfig, StarboardEmoji
 from squid.core.unit_of_work import UnitOfWorkFactory
+from tests.support.database import acting_as
 
 
 async def create_starboard(
@@ -25,8 +26,8 @@ async def create_starboard(
     *,
     required: float = 3.0,
 ) -> StarboardConfig:
-    service = StarboardService(uow_factory=factory)
-    identity = await service.reserve_id(context=ActingContext.direct(AnonymousActor()))
+    service = StarboardService(uow_factory=factory, actor=AnonymousActor())
+    identity = await service.reserve_id()
     config = StarboardConfig(
         id=identity,
         guild_id=guild_id,
@@ -36,11 +37,11 @@ async def create_starboard(
         emojis=(StarboardEmoji(emoji="⭐", direction="up"), StarboardEmoji(emoji="💩", direction="down", position=1)),
     )
     values = BoardPresence(**BoardValues.capture(StarboardSnapshot.capture(config, {})).model_dump(), present=True)
-    executor = EditExecutor(factory, {STARBOARD_CREATE: StarboardCreation(PermissionService(uow_factory=factory))})
-    await executor.execute(
-        EditCommand(STARBOARD_CREATE, (Revision(starboard_target(identity), 0),), values.values()),
-        context=ActingContext.direct(UserActor(discord_user_id=42, guild_id=guild_id, is_bot_owner=True)),
+    executor = EditExecutor(
+        acting_as(factory, ActingContext.direct(UserActor(discord_user_id=42, guild_id=guild_id, is_bot_owner=True))),
+        {STARBOARD_CREATE: StarboardCreation(PermissionService(uow_factory=factory))},
     )
-    stored = await service.get(guild_id, "main", context=ActingContext.direct(AnonymousActor()))
+    await executor.execute(EditCommand(STARBOARD_CREATE, (Revision(starboard_target(identity), 0),), values.values()))
+    stored = await service.get(guild_id, "main")
     assert stored is not None
     return stored

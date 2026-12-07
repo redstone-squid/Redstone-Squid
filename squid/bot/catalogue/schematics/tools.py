@@ -9,6 +9,7 @@ import anyio
 
 import squid_ui as sl
 import squid_ui.ext.discord as sd
+from squid.bot.actors import invocation_context
 from squid.bot.catalogue.schematics.presentation import (
     WRITABLE_EXTENSIONS,
     _describe,
@@ -23,7 +24,7 @@ from squid.core.permissions.domain.catalogue import (
     BUILD_SCHEMATIC_DOWNLOAD_PRIVATE,
     BUILD_SCHEMATIC_VIEW_PRIVATE,
 )
-from squid.core.schematics.application import ConvertRequest, SchematicService, StoredSchematic, summarise_losses
+from squid.core.schematics.application import ConvertRequest, StoredSchematic, summarise_losses
 from squid.core.schematics.application.video import VideoRenderRequest
 from squid.core.schematics.domain.models import SchematicFormat
 from squid.core.schematics.errors import SchematicRenderRefusedError
@@ -50,12 +51,12 @@ class SchematicTools(sl.Component[ComponentsV2Target, SchematicRequest]):
         self,
         build_id: int,
         *,
-        schematics: SchematicService,
+        client: RedstoneSquid,
         grants: Grants,
         show_details: Callable[[], bool] | None = None,
     ) -> None:
         self._build_id = build_id
-        self._schematics = schematics
+        self._client = client
         self.grants = grants
         self._show_details = show_details
         self._video_delivery_lock = asyncio.Lock()
@@ -85,9 +86,10 @@ class SchematicTools(sl.Component[ComponentsV2Target, SchematicRequest]):
         return nodes
 
     def _schematic_nodes(self) -> tuple[sl.LayoutNode[ComponentsV2Target, SchematicRequest], ...]:
-        if not self._schematics.available:
+        schematics = self._client.current_application().schematics
+        if not schematics.available:
             return ()
-        videos_enabled = self._schematics.videos is not None and self._schematics.videos.enabled
+        videos_enabled = schematics.videos is not None and schematics.videos.enabled
         return (
             sl.actions(
                 sl.action(
@@ -150,8 +152,8 @@ class SchematicTools(sl.Component[ComponentsV2Target, SchematicRequest]):
         A publicly downloadable schematic is open to everyone. Otherwise the uploader may use it, as
         may anyone holding `private_access`; the download and view actions pass different nodes.
         """
-        context = ActingContext.current()
-        stored = await self._schematics.featured_for_build(self._build_id, context=context)
+        context = invocation_context()
+        stored = await self._client.open(context).schematics.featured_for_build(self._build_id)
         if stored is None:
             await event.notice(tr(t"build-schematic-missing = This build has no schematic attached."))
             return None
@@ -166,17 +168,16 @@ class SchematicTools(sl.Component[ComponentsV2Target, SchematicRequest]):
         stored = await self._primary(event, BUILD_SCHEMATIC_VIEW_PRIVATE)
         if stored is None:
             return
-        self._schematic_result = _describe(
-            stored, render_skip=await self._schematics.explain_render_skip(stored, context=ActingContext.current())
-        )
+        schematics = self._client.current_application().schematics
+        self._schematic_result = _describe(stored, render_skip=await schematics.explain_render_skip(stored))
 
     async def _schematic_download(self, event: sl.PressEvent) -> None:
         request = cast(SchematicRequest, event.context)
         request.client.command_limits.check(request.user.id, cost=4)
         if await self._primary(event, BUILD_SCHEMATIC_DOWNLOAD_PRIVATE) is None:
             return
-        data, _ = await self._schematics.convert(
-            self._build_id, ConvertRequest(target_format=SchematicFormat.LITEMATIC), context=ActingContext.current()
+        data, _ = await self._client.current_application().schematics.convert(
+            self._build_id, ConvertRequest(target_format=SchematicFormat.LITEMATIC)
         )
         self._asset = self._schematic_asset(data, "litematic")
 
@@ -186,9 +187,8 @@ class SchematicTools(sl.Component[ComponentsV2Target, SchematicRequest]):
         if await self._primary(event, BUILD_SCHEMATIC_VIEW_PRIVATE) is None:
             return
         try:
-            rendered = await self._schematics.render_now(
-                self._build_id, request=self._schematics.render_recipe(), context=ActingContext.current()
-            )
+            schematics = self._client.current_application().schematics
+            rendered = await schematics.render_now(self._build_id, request=schematics.render_recipe())
         except SchematicRenderRefusedError as error:
             await event.notice(error.public_text())
             return
@@ -208,9 +208,9 @@ class SchematicTools(sl.Component[ComponentsV2Target, SchematicRequest]):
     async def _submit_recipe(self, event: sd.ActionEvent, recipe: VideoRenderRequest) -> None:
         request = cast(SchematicRequest, event.context)
         request.client.command_limits.check(request.user.id, cost=4)
-        context = ActingContext.current()
+        context = invocation_context()
         stored = await self._primary(event, BUILD_SCHEMATIC_VIEW_PRIVATE)
-        service = self._schematics.videos
+        service = self._client.open(context).schematics.videos
         if stored is None or service is None or context.effective.linked_account_id is None:
             return
         await self._queue_recipe(request, stored, context, recipe, event)
@@ -223,14 +223,9 @@ class SchematicTools(sl.Component[ComponentsV2Target, SchematicRequest]):
         recipe: VideoRenderRequest,
         event: sl.ActionEvent[Any],
     ) -> None:
-        service = self._schematics.videos
+        service = self._client.open(context).schematics.videos
         assert service is not None
-        status = await service.submit_video(
-            self._build_id,
-            stored.id,
-            recipe,
-            context=context,
-        )
+        status = await service.submit_video(self._build_id, stored.id, recipe)
         self._video_recipe = recipe
         self._video_recipes[status.id] = recipe
         self._video_job_id = status.id
@@ -252,7 +247,7 @@ class SchematicTools(sl.Component[ComponentsV2Target, SchematicRequest]):
     async def _refresh_video(self, event: sd.PressEvent[RedstoneSquid]) -> None:
         request = event.context
         if self._video_job_id is not None and not await self._deliver_video(
-            request, self._video_job_id, repeat=True, session_id=ActingContext.current().session_id
+            request, self._video_job_id, repeat=True, session_id=invocation_context().session_id
         ):
             await event.notice(tr(t"schematic-video-pending = The video is still rendering."))
 
@@ -269,11 +264,11 @@ class SchematicTools(sl.Component[ComponentsV2Target, SchematicRequest]):
             return delivered
 
     async def _deliver_video_once(self, request: SchematicRequest, job_id: int, session_id: UUID | None) -> bool:
-        service = self._schematics.videos
         context = await request.client.actors.acting_context(request, session_id, "schematic_video_delivery")
+        service = self._client.open(context).schematics.videos
         if service is None or context.effective.linked_account_id is None:
             return True
-        status = await service.get_video(job_id, context=context)
+        status = await service.get_video(job_id)
         if status.status in ("queued", "running"):
             return False
         if status.input_candidates:
@@ -293,7 +288,7 @@ class SchematicTools(sl.Component[ComponentsV2Target, SchematicRequest]):
                 audience="personal",
             )
             return True
-        content = await service.open_video_content(job_id, context=context)
+        content = await service.open_video_content(job_id)
         interaction = request.interaction
         if interaction is None or interaction.is_expired():
             return True
@@ -352,8 +347,8 @@ class SchematicTools(sl.Component[ComponentsV2Target, SchematicRequest]):
         source.client.command_limits.check(source.user.id, cost=4)
         if await self._primary(event, BUILD_SCHEMATIC_DOWNLOAD_PRIVATE) is None:
             return
-        data, losses = await self._schematics.convert(
-            self._build_id, request, version_label=version_label, context=ActingContext.current()
+        data, losses = await self._client.current_application().schematics.convert(
+            self._build_id, request, version_label=version_label
         )
         file_format = request.target_format
         self._asset = self._schematic_asset(data, WRITABLE_EXTENSIONS[file_format])

@@ -19,7 +19,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Protocol
 
-from squid.core.actors import ActingContext, UserActor, application_operation
+from squid.core.actors import UserActor
 from squid.core.voting.application.services import VoteService
 from squid.core.voting.domain import GuildMember, VoteMessage, Voter, VoteRejection, VoteSessionSnapshot, VoteStatus
 
@@ -107,19 +107,14 @@ class BallotRecounter:
     """
 
     def __init__(
-        self,
-        votes: VoteService,
-        cards: VoteCardReactions,
-        voters: ConsentedVoterLookup,
-        members: ReactingMembers,
+        self, votes: VoteService, cards: VoteCardReactions, voters: ConsentedVoterLookup, members: ReactingMembers
     ) -> None:
         self._votes = votes
         self._cards = cards
         self._voters = voters
         self._members = members
 
-    @application_operation
-    async def recount(self, vote_session_id: int, *, context: ActingContext) -> bool:
+    async def recount(self, vote_session_id: int) -> bool:
         """Make the session's ballots and card reactions agree, as far as Discord allows.
 
         For each voter seen reacting:
@@ -137,15 +132,14 @@ class BallotRecounter:
         Returns:
             Whether any ballot changed. Closed and unknown sessions are left alone.
         """
-        changed, _ = await self.count_cards(vote_session_id, context=context)
+        changed, _ = await self.count_cards(vote_session_id)
         return changed
 
-    @application_operation
     async def count_cards(
-        self, vote_session_id: int, count_revision: int | None = None, *, context: ActingContext
+        self, vote_session_id: int, count_revision: int | None = None
     ) -> tuple[bool, tuple[int, ...]]:
         """Return ballot changes and the IDs of cards whose reactions could not be read."""
-        snapshot = await self._votes.get_session(vote_session_id, context=ActingContext.current())
+        snapshot = await self._votes.get_session(vote_session_id)
         if snapshot is None:
             return False, ()
         if count_revision is not None and (
@@ -231,12 +225,7 @@ class BallotRecounter:
                 return _Ballot(stored, unresolved=True)
             actor = replace(actor, discord_role_ids=member.role_ids, discord_guild_admin=member.manage_server)
         result = await self._votes._record_observed_reaction(
-            actor,
-            snapshot.id,
-            desired.option_id,
-            emoji=desired.emoji,
-            count_revision=count_revision,
-            context=ActingContext.current(),
+            actor, snapshot.id, desired.option_id, emoji=desired.emoji, count_revision=count_revision
         )
         if result.rejection is VoteRejection.CLOSED:
             return _Ballot(stored, unresolved=True)

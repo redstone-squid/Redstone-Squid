@@ -17,7 +17,7 @@ from litestar.testing import TestClient
 from squid.api.security import Caller
 from squid.api.v1.browser_views import BrowserViews
 from squid.api.v1.schemas.votes import VoteSessionDetail
-from squid.bootstrap.schematics import create_schematic_service
+from squid.bootstrap.schematics import SchematicResources, create_schematic_service
 from squid.config import SchematicConfig
 from squid.core.accounts.application import AccountService
 from squid.core.accounts.domain import (
@@ -28,7 +28,6 @@ from squid.core.accounts.domain import (
     UnlinkedCredit,
 )
 from squid.core.accounts.models import CreatorAlias
-from squid.core.actors import ActingContext
 from squid.core.artifacts.infrastructure import LocalArtifactStore
 from squid.core.builds.application import BuildQueryService
 from squid.core.builds.application.queries import CreatorBuilds, PublicBuildMention
@@ -63,6 +62,7 @@ from squid.core.voting.domain import (
     VoteVisibility,
 )
 from squid.runtime import ApiApplication
+from tests.support.database import TEST_WORKER
 from tests.support.public_builds import BuildQueryFake
 from tests.support.voting import build_snapshot, poll_snapshot
 from tests.unit.api.fakes import MockDatabaseManager, MockPublicRecords, MockSchematics
@@ -80,17 +80,12 @@ class PublicTagFake(TagService):
 
     @override
     async def public_definitions(
-        self,
-        *,
-        kind: TagSemanticKind | None = None,
-        authority: TagAuthority | None = None,
-        q: str = "",
-        context: ActingContext,
+        self, *, kind: TagSemanticKind | None = None, authority: TagAuthority | None = None, q: str = ""
     ) -> Sequence[TagDefinition]:
         return (self.definition,)
 
     @override
-    async def public_definition(self, tag_id: int | str, *, context: ActingContext) -> TagDefinition | None:
+    async def public_definition(self, tag_id: int | str) -> TagDefinition | None:
         return self.definition if tag_id == self.definition.id else None
 
 
@@ -99,7 +94,7 @@ class VersionFake(VersionService):
         pass
 
     @override
-    async def list_all(self, *, context: ActingContext) -> list[VersionEntry]:
+    async def list_all(self) -> list[VersionEntry]:
         return [
             VersionEntry(1, MinecraftVersion("Java", 1, 21, 5), data_version=4325),
             VersionEntry(2, MinecraftVersion("Bedrock", 1, 21, 50)),
@@ -111,13 +106,13 @@ class AccountFake(AccountService):
         pass
 
     @override
-    async def get_creator_alias(self, alias: int | str, *, context: ActingContext) -> CreatorAlias | None:
+    async def get_creator_alias(self, alias: int | str) -> CreatorAlias | None:
         if alias != 7 and (not isinstance(alias, str) or alias.casefold() != "builder"):
             return None
         return CreatorAlias(id=7, name="Builder")
 
     @override
-    async def get_public_profile(self, public_id: UUID, *, context: ActingContext) -> PublicCreatorProfile | None:
+    async def get_public_profile(self, public_id: UUID) -> PublicCreatorProfile | None:
         if public_id != CREATOR_PUBLIC_ID:
             return None
         return PublicCreatorProfile(
@@ -133,7 +128,7 @@ VISIBLE_CREDIT = UUID("33333333-3333-3333-3333-333333333333")
 
 class CreditedNameAccountsFake(AccountFake):
     @override
-    async def credit_ownership(self, alias_id: int, *, context: ActingContext) -> CreditedNameOwnership:
+    async def credit_ownership(self, alias_id: int) -> CreditedNameOwnership:
         """Build 5 is public; build 6 has since been withdrawn from the catalogue."""
         return CreditedNameOwnership(
             (CreditedNameOwner(CREATOR_PUBLIC_ID, "Builder", None, 2),),
@@ -151,7 +146,7 @@ class CreditedNameStatsFake(CatalogueStatsService):
         pass
 
     @override
-    async def creator_stats(self, filters: BuildListFilters, *, context: ActingContext) -> CreatorStats:
+    async def creator_stats(self, filters: BuildListFilters) -> CreatorStats:
         return CreatorStats.of(CreatorBuilds((1,), (), ()), ())
 
 
@@ -160,9 +155,7 @@ class CreditedNameBuildsFake(BuildQueryService):
         pass
 
     @override
-    async def get_public_mentions(
-        self, build_ids: Sequence[int], *, context: ActingContext
-    ) -> Sequence[PublicBuildMention]:
+    async def get_public_mentions(self, build_ids: Sequence[int]) -> Sequence[PublicBuildMention]:
         name = CatalogueName(FormalHeading("Piston door", None), "Piston door")
         return [PublicBuildMention(5, name, None, (), None)] if 5 in build_ids else []
 
@@ -172,9 +165,7 @@ class SchematicFake(SchematicService):
         pass
 
     @override
-    async def render_content(
-        self, recipe_hash: str, *, context: ActingContext, max_bytes: int = 8 * 1024 * 1024
-    ) -> bytes:
+    async def render_content(self, recipe_hash: str, *, max_bytes: int = 8 * 1024 * 1024) -> bytes:
         # Raising rather than returning None, because that is what the real service does
         # when the hash is unknown, and the route has no branch for a missing preview.
         if recipe_hash != RENDER_RECIPE_HASH:
@@ -193,27 +184,25 @@ class RefusingRenderFake(SchematicService):
         return RenderRequest()
 
     @override
-    async def render_now(
-        self, build_id: int, *, context: ActingContext, request: RenderRequest | None = None
-    ) -> RenderedSchematic:
+    async def render_now(self, build_id: int, *, request: RenderRequest | None = None) -> RenderedSchematic:
         reason = RenderSkipReason.OVER_VOLUME_BUDGET
         raise SchematicRenderRefusedError(reason.value, reason.description)
 
 
 class ConfirmedBuildFake(BuildQueryFake):
     @override
-    async def publication(self, build: Build, *, context: ActingContext) -> BuildPublication:
+    async def publication(self, build: Build) -> BuildPublication:
         return BuildPublication()
 
     def __init__(self) -> None:
         pass
 
     @override
-    async def get_public(self, build_id: int, *, context: ActingContext) -> Build:
+    async def get_public(self, build_id: int) -> Build:
         return door(build_id, BuildStatus.APPROVED)
 
     @override
-    async def get(self, build_id: int, *, context: ActingContext) -> Build | None:
+    async def get(self, build_id: int) -> Build | None:
         """Build 7 is approved and build 9 awaits review; build 8 is not visible."""
         if build_id == 8:
             return None
@@ -249,16 +238,14 @@ class PublishedMediaFake(PublishedBuildMedia):
         (tmp_path / self.artifact.object_key).write_bytes(data)
 
     @override
-    async def retained_preview_content(
-        self, build_id: int, upload_id: UUID, *, medium: bool, context: ActingContext
-    ) -> bytes | None:
+    async def retained_preview_content(self, build_id: int, upload_id: UUID, *, medium: bool) -> bytes | None:
         if build_id == 7 and upload_id == self.artifact.upload_id and self.artifact.preview_ready:
             return b"medium" if medium else b"square"
         return None
 
     @override
     async def outputs(
-        self, build_id: int, *, context: ActingContext, upload_id: UUID | None = None, unreviewed: bool = False
+        self, build_id: int, *, upload_id: UUID | None = None, unreviewed: bool = False
     ) -> list[MediaArtifactRecord]:
         retained = build_id == 7 or (build_id == 9 and unreviewed)
         return [self.artifact] if retained and upload_id in {None, self.artifact.upload_id} else []
@@ -269,7 +256,7 @@ class VoteFake(VoteService):
         self.session = session
 
     @override
-    async def get_session(self, vote_session_id: int, *, context: ActingContext) -> VoteSessionSnapshot | None:
+    async def get_session(self, vote_session_id: int) -> VoteSessionSnapshot | None:
         return self.session if vote_session_id == self.session.id else None
 
 
@@ -590,7 +577,16 @@ def test_schematic_render_content_is_immutable_png(app_factory: tuple[Litestar, 
 
 def _pack_service(config: SchematicConfig) -> SchematicService:
     # The API's real wiring, so a pack configured without rendering still reaches the routes.
-    return create_schematic_service(config, Mock(), Mock(), uow_factory=Mock(), permissions=Mock(), render_capable=True)
+    return create_schematic_service(
+        config,
+        Mock(),
+        Mock(),
+        SchematicResources.create(config, render_capable=True),
+        versions=Mock(),
+        uow_factory=Mock(),
+        permissions=Mock(),
+        actor=TEST_WORKER.effective,
+    )
 
 
 def test_resource_pack_redirects_to_its_digest_and_serves_an_immutable_zip(

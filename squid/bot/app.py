@@ -19,7 +19,7 @@ from squid.bootstrap import create_bot_runtime
 # Note that every import to a package that imports back RedstoneSquid (even if it is just in TYPE_CHECKING)
 # will create an import cycle from the view of a static type checker, which slows down type checking significantly.
 from squid.bot._types import MessageableChannel
-from squid.bot.actors import AccountIdCache, DiscordActionContext, DiscordActorResolver
+from squid.bot.actors import AccountIdCache, DiscordActionContext, DiscordActorResolver, invocation_context
 from squid.bot.catalogue.search.contextual import ContextualSearches
 from squid.bot.diagnostics.gateway import GatewayHistory
 from squid.bot.errors import UI_ERRORS, SquidCommandTree
@@ -47,7 +47,7 @@ from squid.config import (
     load_bot_process_config,
     load_or_exit,
 )
-from squid.core.actors import ActingContext, UserActor, current_acting_context
+from squid.core.actors import ActingContext, Actor, UserActor, current_acting_context
 from squid.core.errors import RateLimitedError
 from squid.core.observability import TraceSurface, correlation_scope, trace_span
 from squid.core.posts.domain import ResourceKind
@@ -56,7 +56,6 @@ from squid.health import ProcessHealthServer
 from squid.logging_config import configure_bot_logging
 from squid.observability import configure_observability
 from squid.runtime import (
-    UNMIGRATED,
     BackgroundTaskSupervisor,
     BotApplication,
     RuntimeJob,
@@ -258,10 +257,22 @@ class RedstoneSquid(Bot):
         """Open the application acting for one invocation."""
         return self._open_application(context)
 
-    @property
-    def services(self) -> BotApplication:
-        """The application for code not yet opened per invocation; removed once every service migrates."""
-        return self.open(UNMIGRATED)
+    def current_application(self) -> BotApplication:
+        """Open the application acting for the invocation this task serves.
+
+        Ingress binds the invocation's context for every interaction, command, route and gateway
+        event. Objects that outlive an invocation, such as cogs and screens, call this when they
+        act rather than keeping an application, which would keep acting for whoever opened it.
+        """
+        return self.open(invocation_context())
+
+    def application_for(self, actor: Actor) -> BotApplication:
+        """Open the current invocation's application acting as its verified, enriched `actor`.
+
+        Raises:
+            InvalidStateError: `actor` is not the invocation's effective principal.
+        """
+        return self.open(invocation_context().with_actor(actor))
 
     @override
     def dispatch(self, event_name: str, /, *args: Any, **kwargs: Any) -> None:
@@ -276,7 +287,7 @@ class RedstoneSquid(Bot):
             context = active
         else:
             context = ActingContext.worker(f"discord.gateway.{event_name}")
-        with context.scope():
+        with current_acting_context.set(context):
             super().dispatch(event_name, *args, **kwargs)
 
     async def on_interaction(self, interaction: discord.Interaction) -> None:
@@ -357,7 +368,7 @@ class RedstoneSquid(Bot):
                 active = ActingContext.direct(
                     UserActor(discord_user_id=ctx.author.id, guild_id=ctx.guild.id if ctx.guild else None)
                 )
-            with active.scope(), localization_scope(request.localization):
+            with current_acting_context.set(active), localization_scope(request.localization):
                 await super().invoke(ctx)
                 if ctx.command_failed:
                     span.set_error()
@@ -366,7 +377,7 @@ class RedstoneSquid(Bot):
     async def start(self, token: str, *, reconnect: bool = True) -> None:
         """Own development diagnostics for the bot and the tasks it starts."""
         observation = observe_events(self.action_ledger) if self.development_mode else contextlib.nullcontext()
-        with ActingContext.worker("discord.gateway").scope(), observation:
+        with current_acting_context.set(ActingContext.worker("discord.gateway")), observation:
             await super().start(token, reconnect=reconnect)
 
     @override
@@ -418,14 +429,16 @@ class RedstoneSquid(Bot):
         If an extension fails to load, unload those already loaded in reverse order.
         The caller remains responsible for closing the bot and its background jobs.
         """
-        self.background_tasks.capture_failures_into(self.services.error_reports)
+        self.background_tasks.capture_failures_into(lambda context: self.open(context).error_reports)
         await self.tree.set_translator(SquidAppCommandTranslator())
+        # Setup runs before any interaction or gateway event binds an invocation.
+        application = self.open(ActingContext.worker("discord.setup"))
         # Permission cache invalidation is needed regardless of which cogs are enabled.
-        start_permission_epoch_watch(self.background_tasks, self.services.permission_epoch)
+        start_permission_epoch_watch(self.background_tasks, application.permission_epoch)
         self.background_tasks.start(self.ui.run(), name=RuntimeJob.LAYOUT)
         self.background_tasks.start(self.interaction_metrics.run(), name=RuntimeJob.INTERACTION_METRICS)
-        if self.services.open_topic_bridge is not None:
-            self.topic_bridge = await self.services.open_topic_bridge(self.topic_bus)
+        if application.open_topic_bridge is not None:
+            self.topic_bridge = await application.open_topic_bridge(self.topic_bus)
         if self.topic_bridge is not None:
             self.topic_publisher = self.topic_bridge
             self.background_tasks.start(self.topic_bridge.run(), name=RuntimeJob.TOPIC_BRIDGE)
@@ -502,11 +515,9 @@ class RedstoneSquid(Bot):
         if lookup.message is not None:
             message = lookup.message
             edited_at = None if message.edited_at is None else Instant(message.edited_at)
-            await self.services.messages.refresh_content(
-                message.id, message.content, edited_at, context=ActingContext.current()
-            )
+            await self.current_application().messages.refresh_content(message.id, message.content, edited_at)
         elif lookup.gone:
-            await self.services.messages.mark_deleted(message_id, context=ActingContext.current())
+            await self.current_application().messages.mark_deleted(message_id)
         return lookup.message
 
     async def refresh_posts(self, resource_kind: ResourceKind, resource_key: str) -> None:
@@ -517,9 +528,7 @@ class RedstoneSquid(Bot):
         can retry one if immediate delivery fails.
         """
         self.topic_publisher.publish(resource_topic(resource_kind, resource_key))
-        generation = await self.services.posts.pending_generation(
-            resource_kind, resource_key, context=ActingContext.current()
-        )
+        generation = await self.current_application().posts.pending_generation(resource_kind, resource_key)
         if generation is None:
             return
         await self.post_reconciler.reconcile(resource_kind, resource_key, generation)
@@ -556,7 +565,7 @@ async def _run_bot(
         ):
             start_log_capture(
                 bot.background_tasks,
-                runtime.services.error_reports,
+                lambda context: runtime.open(context).error_reports,
                 enabled=config.diagnostics.capture_logged_errors,
                 capacity=config.diagnostics.log_capture_queue,
             )

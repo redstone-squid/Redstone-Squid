@@ -9,7 +9,7 @@ import pytest
 import squid_ui.ext.discord as sd
 from squid.bot.catalogue.records import RecordsScreen
 from squid.bot.utils.permissions import Grants
-from squid.core.actors import ActingContext, UserActor
+from squid.core.actors import ActingContext, Actor, UserActor, current_acting_context
 from squid.core.permissions.domain import PermissionNode
 from squid.core.permissions.domain.catalogue import RECORD_ENTRY_INSPECT, RECORD_ENTRY_REBUILD
 from squid.core.records.application import (
@@ -24,8 +24,10 @@ from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.suggestions.domain import Suggestion
 from squid_ui.ext.discord.testing import assert_within_limits, commit_render, delivered_to, message_harness, stage
 from squid_ui.testing import RecordingResponder, labels, press, press_event, submit, submit_event
+from tests.support.acting import ActorBound
 from tests.support.catalogue import catalogue_name
-from tests.support.discord import make_layout_bot
+from tests.support.discord import FakeClient, make_layout_bot
+from tests.support.services import bot_application
 
 pytestmark = pytest.mark.usefixtures("discord_screen_context")
 
@@ -37,7 +39,7 @@ class RecordRecorder(RecordService):
         self.recompute_calls: list[int] = []
 
     @override
-    async def gaps(self, *, kind: BuildKind | None = None, context: ActingContext) -> Sequence[RecordGap]:
+    async def gaps(self, *, kind: BuildKind | None = None) -> Sequence[RecordGap]:
         self.gap_reads += 1
         return (
             RecordGap(
@@ -51,35 +53,28 @@ class RecordRecorder(RecordService):
         )
 
     @override
-    async def title_gaps(
-        self, *, kind: BuildKind | None = None, context: ActingContext
-    ) -> Sequence[RecordNameDiagnostic]:
+    async def title_gaps(self, *, kind: BuildKind | None = None) -> Sequence[RecordNameDiagnostic]:
         return (RecordNameDiagnostic(2, "Unknown door", ({"code": "unknown"},), BuildKind.DOOR),)
 
     @override
-    async def request_recompute(self, record_id: int, *, context: ActingContext) -> bool:
+    async def request_recompute(self, record_id: int) -> bool:
         self.recompute_calls.append(record_id)
         return True
 
     @override
-    async def lookup_or_materialize(self, identity: CategoryIdentity, *, context: ActingContext) -> int:
+    async def lookup_or_materialize(self, identity: CategoryIdentity) -> int:
         self.lookup = identity
         return 5
 
 
-class ComputationRecorder(RecordAdministrationService):
+class ComputationRecorder(ActorBound, RecordAdministrationService):
     def __init__(self) -> None:
         self.rebuild_calls: list[tuple[BuildKind, ...]] = []
-        self.contexts: list[ActingContext] = []
+        self.actors: list[Actor] = []
 
     @override
-    async def rebuild(
-        self,
-        *,
-        context: ActingContext,
-        kinds: Sequence[BuildKind] = (BuildKind.DOOR, BuildKind.EXTENDER),
-    ) -> RebuildSummary:
-        self.contexts.append(context)
+    async def rebuild(self, *, kinds: Sequence[BuildKind] = (BuildKind.DOOR, BuildKind.EXTENDER)) -> RebuildSummary:
+        self.actors.append(self.acting_actor())
         self.rebuild_calls.append(tuple(kinds))
         return RebuildSummary((), records=4, changed=3, retired=1, with_gaps=1)
 
@@ -109,8 +104,7 @@ def make_screen(*, inspect: bool = True, rebuild: bool = True) -> ScreenHarness:
 
     return ScreenHarness(
         RecordsScreen(
-            records,
-            computation,
+            FakeClient.serving(bot_application(records=records, record_administration=computation)),
             grants=Grants(
                 frozenset(
                     node for node, held in ((RECORD_ENTRY_INSPECT, inspect), (RECORD_ENTRY_REBUILD, rebuild)) if held
@@ -165,9 +159,9 @@ async def test_rebuild_uses_the_existing_default_kinds() -> None:
     await press(screen._tabs, "records-tabs.maintenance")
 
     context = ActingContext.direct(UserActor(discord_user_id=10))
-    with context.scope():
+    with current_acting_context.set(context):
         await submit(screen._tabs, "rebuild", {"kind": None})
-    assert harness.computation.contexts == [context]
+    assert harness.computation.actors == [context.effective]
 
     assert harness.computation.rebuild_calls == [(BuildKind.DOOR, BuildKind.EXTENDER)]
 
@@ -188,10 +182,10 @@ async def test_failed_diagnostics_offer_a_retry_and_leave_the_other_tabs_working
     failures = [ConnectionError("database unavailable")]
     original_gaps = harness.records.gaps
 
-    async def gaps(*, kind: BuildKind | None = None, context: ActingContext) -> Sequence[RecordGap]:
+    async def gaps(*, kind: BuildKind | None = None) -> Sequence[RecordGap]:
         if failures:
             raise failures.pop()
-        return await original_gaps(kind=kind, context=context)
+        return await original_gaps(kind=kind)
 
     harness.records.gaps = gaps
     async with stage(harness.screen, owner=object()) as ui:
@@ -217,7 +211,7 @@ async def test_diagnostic_recompute_rechecks_permission() -> None:
 async def test_large_diagnostics_render_within_discord_limits() -> None:
     harness = make_screen()
 
-    async def gaps(*, kind: BuildKind | None = None, context: ActingContext) -> Sequence[RecordGap]:
+    async def gaps(*, kind: BuildKind | None = None) -> Sequence[RecordGap]:
         return tuple(
             RecordGap(
                 i,

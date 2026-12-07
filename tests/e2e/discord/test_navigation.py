@@ -11,7 +11,6 @@ from squid.bot.catalogue.browse import BuildBrowseScreen, BuildCreatorsScreen
 from squid.bot.routes import AppRequest, AppRoutes
 from squid.bot.submission.ui.drafts import DraftEditorScreen
 from squid.core.accounts.domain import PrivacyNoticeReceipt
-from squid.core.actors import ActingContext
 from squid.core.builds.application import BuildQueryService
 from squid.core.builds.domain import BuildStatus, Credit
 from squid.core.builds.models import Build, Door
@@ -23,6 +22,7 @@ from squid.core.submissions.errors import DraftAccessDeniedError, DraftNotFoundE
 from tests.e2e.discord.environment import command_environment, displayed_text
 from tests.e2e.discord.workspace_services import staff_member, staff_permissions
 from tests.support.accounts import FakeAccountRepository, InMemoryAccountService
+from tests.support.acting import ActorBound
 from tests.support.services import bot_application
 from tests.support.submission_form import Schematics
 
@@ -36,7 +36,7 @@ class BuildQueries(BuildQueryService):
             self.build.credits = credits or []
 
     @override
-    async def get(self, build_id: int, *, context: ActingContext) -> Build | None:
+    async def get(self, build_id: int) -> Build | None:
         assert build_id == 12
         return self.build
 
@@ -46,7 +46,7 @@ class SearchFields(SearchService):
         pass
 
     @override
-    async def fields(self, *, context: ActingContext) -> FieldRegistry:
+    async def fields(self) -> FieldRegistry:
         return DEFAULT_FIELD_REGISTRY
 
 
@@ -109,14 +109,15 @@ async def test_build_creators_open_only_for_approved_credited_builds(
         assert ("That build is unavailable." in text) is not opens
 
 
-class UnavailableDrafts(SubmissionDraftService):
+class UnavailableDrafts(ActorBound, SubmissionDraftService):
     def __init__(self, error: Exception) -> None:
         self.error = error
         self.lookups: list[tuple[UUID, int | None]] = []
 
     @override
-    async def get_accessible(self, draft_id: UUID, *, context: ActingContext, owner_only: bool = False) -> StoredDraft:
-        self.lookups.append((draft_id, context.effective.linked_account_id))
+    async def get_accessible(self, draft_id: UUID, *, owner_only: bool = False) -> StoredDraft:
+        actor = self.acting_actor()
+        self.lookups.append((draft_id, actor.linked_account_id))
         raise self.error
 
 

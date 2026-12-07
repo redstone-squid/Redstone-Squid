@@ -8,7 +8,8 @@ import squid_ui as sl
 import squid_ui.ext.discord as sd
 from squid.bot.starboard.cog import StarboardCog
 from squid.bot.starboard.screen import StarboardScreen
-from squid.core.actors import ActingContext, Actor, UserActor
+from squid.core.actors import Actor, UserActor
+from squid.core.edits.application import EditRunner
 from squid.core.edits.domain import EditCommand, EditOutcome, EditReceipt, EditResult, EditValues, Revision
 from squid.core.permissions.domain import PermissionNode
 from squid.core.permissions.domain.catalogue import (
@@ -24,8 +25,11 @@ from squid.core.starboard.application.snapshots import StarboardSnapshot
 from squid.core.starboard.models import StarboardConfig, StarboardEmoji
 from squid_reactivity import transaction
 from squid_ui.testing import RecordingResponder, labels, submit_event
+from tests.support.acting import ActorBound
+from tests.support.discord import FakeClient
 from tests.support.edits import bound_revisions
 from tests.support.grants import grants
+from tests.support.services import bot_application
 
 
 def board(name: str = "main") -> StarboardConfig:
@@ -41,37 +45,23 @@ class FakeStarboardService(StarboardService):
         self.deletions: list[tuple[int, str]] = []
 
     @override
-    async def reserve_id(self, *, context: ActingContext) -> int:
+    async def reserve_id(self) -> int:
         return 2
 
     @override
-    async def snapshot(self, starboard_id: int, *, context: ActingContext) -> StarboardSnapshot:
+    async def snapshot(self, starboard_id: int) -> StarboardSnapshot:
         return StarboardSnapshot.capture(self.config, {})
 
     @override
-    async def list_for_guild(self, guild_id: int, *, context: ActingContext) -> tuple[StarboardConfig, ...]:
+    async def list_for_guild(self, guild_id: int) -> tuple[StarboardConfig, ...]:
         del guild_id
         self.list_reads += 1
         return (self.config,)
 
     @override
-    async def get(self, guild_id: int, name: str, *, context: ActingContext) -> StarboardConfig | None:
+    async def get(self, guild_id: int, name: str) -> StarboardConfig | None:
         del guild_id
         return self.config if name == self.config.name else None
-
-    async def delete_starboard(self, guild_id: int, name: str) -> bool:
-        self.deletions.append((guild_id, name))
-        return True
-
-    async def update_settings(self, guild_id: int, name: str, **settings: object) -> StarboardConfig | None:
-        del guild_id, name, settings
-        return self.config
-
-    async def set_emojis(self, config: StarboardConfig, emojis: tuple[StarboardEmoji, ...]) -> None:
-        del config, emojis
-
-    async def set_role_multiplier(self, config: StarboardConfig, role_id: int, multiplier: float | None) -> None:
-        del config, role_id, multiplier
 
 
 class ChannelValidator:
@@ -82,16 +72,17 @@ class ChannelValidator:
         self.calls.append(channel_id)
 
 
-class EditRecorder:
+class EditRecorder(ActorBound, EditRunner):
     def __init__(self, operations: FakeStarboardService) -> None:
         self.operations = operations
         self.commands: list[EditCommand] = []
 
-    async def execute(self, command: EditCommand, *, context: ActingContext) -> EditResult:
-        actor = context.effective
+    @override
+    async def execute(self, command: EditCommand) -> EditResult:
+        actor = self.acting_actor()
         self.commands.append(command)
         if command.kind == STARBOARD_DELETE:
-            await self.operations.delete_starboard(7, self.operations.config.name)
+            self.operations.deletions.append((7, self.operations.config.name))
             before, after = EditValues.of({"present": True}), EditValues.of({"present": False})
         else:
             values = (
@@ -130,29 +121,30 @@ def make_screen(
     *,
     capabilities: frozenset[PermissionNode] = frozenset(),
     allowed: bool = True,
-) -> tuple[StarboardScreen, FakeStarboardService, ChannelValidator]:
+) -> tuple[StarboardScreen, FakeStarboardService, ChannelValidator, EditRecorder]:
     operations = FakeStarboardService()
     creator = ChannelValidator()
+    edits = EditRecorder(operations)
 
     async def actor() -> Actor:
         return UserActor(account_id=1, guild_id=7)
 
     return (
         StarboardScreen(
-            operations,
+            FakeClient.serving(bot_application(starboards=operations, edits=edits)),
             guild_id=7,
             grants=grants(*capabilities, current=allowed),
             validate_channel=creator,
-            edits=EditRecorder(operations),
             actor=actor,
         ),
         operations,
         creator,
+        edits,
     )
 
 
 async def test_starboard_screen_uses_user_guild_tabs_and_browser() -> None:
-    screen, _, _ = make_screen(
+    screen, _, _, _ = make_screen(
         capabilities=frozenset(
             {
                 STARBOARD_BOARD_CREATE,
@@ -175,7 +167,7 @@ async def test_starboard_screen_uses_user_guild_tabs_and_browser() -> None:
 
 
 async def test_create_uses_injected_discord_operation_and_refreshes() -> None:
-    screen, operations, creator = make_screen(capabilities=frozenset({STARBOARD_BOARD_CREATE}))
+    screen, operations, creator, _ = make_screen(capabilities=frozenset({STARBOARD_BOARD_CREATE}))
     await screen.on_load()
     event = form_event(channel_id=discord.Object(11), name="main", required=4.0)
 
@@ -188,7 +180,7 @@ async def test_create_uses_injected_discord_operation_and_refreshes() -> None:
 
 
 async def test_revoked_delete_permission_prevents_the_decision() -> None:
-    screen, _, _ = make_screen(capabilities=frozenset({STARBOARD_BOARD_DELETE}), allowed=False)
+    screen, _, _, _ = make_screen(capabilities=frozenset({STARBOARD_BOARD_DELETE}), allowed=False)
     event = form_event(name="main")
 
     await screen._request_delete(StarboardSnapshot.capture(board(), {}), cast(sl.ActionEvent, event))
@@ -198,7 +190,7 @@ async def test_revoked_delete_permission_prevents_the_decision() -> None:
 
 
 async def test_delete_requires_confirmation_and_refreshes() -> None:
-    screen, operations, _ = make_screen(capabilities=frozenset({STARBOARD_BOARD_DELETE}))
+    screen, operations, _, _ = make_screen(capabilities=frozenset({STARBOARD_BOARD_DELETE}))
     await screen.on_load()
     submit = form_event(name="main")
     await screen._request_delete(screen._snapshots[1], cast(sl.ActionEvent, submit))
@@ -218,7 +210,7 @@ def test_starboard_is_one_app_only_workspace() -> None:
 
 
 async def test_edit_retains_the_snapshot_revision_and_validates_the_selected_channel() -> None:
-    screen, operations, validator = make_screen(capabilities=frozenset({STARBOARD_BOARD_EDIT}))
+    screen, operations, validator, recorder = make_screen(capabilities=frozenset({STARBOARD_BOARD_EDIT}))
     await screen.on_load()
     before = screen._snapshots[1]
     operations.config.revision = 9
@@ -227,13 +219,12 @@ async def test_edit_retains_the_snapshot_revision_and_validates_the_selected_cha
     await screen._edit(before, "channel_id", form_event(value=discord.Object(42)))
 
     assert validator.calls == [42]
-    recorder = cast(EditRecorder, screen.edits._runner)
     assert bound_revisions(recorder.commands[-1])[0].value == before.revision
     assert operations.config.channel_id == 42
 
 
 async def test_revoked_edit_permission_prevents_channel_validation_and_mutation() -> None:
-    screen, operations, validator = make_screen(allowed=False)
+    screen, operations, validator, _ = make_screen(allowed=False)
     await screen.on_load()
     event = form_event(value=discord.Object(42))
 

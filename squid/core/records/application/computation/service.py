@@ -1,12 +1,12 @@
 """Recompute and publish records from approved builds."""
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 from datetime import UTC, datetime
 
 import anyio
 
-from squid.core.actors import ActingContext, application_operation
+from squid.core.actors import ActingContext, Actor
 from squid.core.records.application.candidates import CandidateBuild
 from squid.core.records.application.computation.batch import ComputationBatch, QueueProcessSummary, RebuildSummary
 from squid.core.records.application.computation.frontier import compute_frontier_record
@@ -48,7 +48,7 @@ from squid.core.records.domain.resolution import resolve_record
 from squid.core.records.domain.rules import record_criteria, timing_methods
 from squid.core.unit_of_work import UnitOfWorkFactory
 from squid.core.versions.domain import Edition
-from squid.core.worker_context import worker_execution, worker_scope
+from squid.core.worker_context import worker_execution
 
 _BATCH_SIZE = 200
 """How many queued items of one kind a worker claims and publishes together."""
@@ -70,6 +70,7 @@ class RecordComputationService:
     publishes them in one transaction. A full batch recomputes every category;
     it runs after rules, version pin and tag changes, and as a backstop that
     reports drift: differences the affected sets should have caught.
+    Computation runs in threads bounded by the process-wide `compute_limiter`.
     """
 
     def __init__(
@@ -78,16 +79,18 @@ class RecordComputationService:
         uow_factory: UnitOfWorkFactory[RecordUnitOfWork],
         formatter: TitleFormatter | None = None,
         category_limit: int = 8,
+        compute_limiter: anyio.CapacityLimiter,
+        attempts: Callable[[ActingContext], RecordComputationService] | None = None,
+        actor: Actor,
     ) -> None:
+        self._actor = actor
+        self._attempts = attempts or (lambda _attempt: self)
         self._uow_factory = uow_factory
         self._formatter = formatter or RulesTitleFormatter()
         self.planner = RecordPlanner(self._formatter, category_limit)
-        self._compute_limiter = anyio.CapacityLimiter(1)
+        self._compute_limiter = compute_limiter
 
-    @application_operation
-    async def rebuild(
-        self, *, kinds: Sequence[BuildKind] = (BuildKind.DOOR, BuildKind.EXTENDER), context: ActingContext
-    ) -> RebuildSummary:
+    async def rebuild(self, *, kinds: Sequence[BuildKind] = (BuildKind.DOOR, BuildKind.EXTENDER)) -> RebuildSummary:
         """Recompute and publish every record of `kinds`, without reporting drift."""
         summary = RebuildSummary()
         for kind in kinds:
@@ -337,52 +340,53 @@ class RecordComputationService:
             )
         return records
 
-    async def process_queue(self, *, context: ActingContext, limit: int = 20) -> QueueProcessSummary:
+    async def process_queue(self, *, limit: int = 20) -> QueueProcessSummary:
         """Process up to `limit` batches; publication also acknowledges each batch.
 
         Each batch holds one kind, and a kind is never claimed by two workers at
         once. A failed batch backs off while other kinds continue. A change
         queued during computation replaces its item's claim token, so the
-        acknowledgement leaves it pending.
+        acknowledgement leaves it pending. Each batch is its own invocation, run by
+        the service `attempts` opens; without `attempts`, batches run as this service.
         """
-        with worker_scope(context):
-            kinds: list[BuildKind] = []
-            summary = RebuildSummary()
-            failures: list[Exception] = []
-            for _ in range(limit):
-                async with self._uow_factory() as uow:
-                    # A newly catalogued release queues its recompute before anything is claimed.
-                    await uow.record_settings.refresh_current_version()
-                    lease = await uow.record_queue.claim(limit=_BATCH_SIZE)
-                    await uow.commit()
-                if lease.kind is None:
-                    break
-                with worker_execution("record-maintenance", next(iter(lease.claim_tokens), None)):
-                    try:
-                        async with monitor_record_rebuild(lease.kind):
-                            snapshot = await self._capture(lease.kind, lease)
-                            record_rebuild_checkpoint("planning categories")
-                            batch = await self._compute(snapshot)
-                            record_rebuild_checkpoint("preparing publication")
-                            async with self._uow_factory() as uow:
-                                published = await uow.record_publication.publish(batch)
-                                record_rebuild_checkpoint("committing publication")
-                                await uow.record_queue.complete(lease)
-                                await uow.commit()
-                        summary += published
-                    except Exception as error:
-                        async with self._uow_factory() as uow:
-                            await uow.record_queue.fail(lease, str(error))
+        self._actor.require_worker()
+        kinds: list[BuildKind] = []
+        summary = RebuildSummary()
+        failures: list[Exception] = []
+        for _ in range(limit):
+            async with self._uow_factory() as uow:
+                # A newly catalogued release queues its recompute before anything is claimed.
+                await uow.record_settings.refresh_current_version()
+                lease = await uow.record_queue.claim(limit=_BATCH_SIZE)
+                await uow.commit()
+            if lease.kind is None:
+                break
+            with worker_execution("record-maintenance", next(iter(lease.claim_tokens), None)) as attempt:
+                service = self._attempts(attempt)
+                try:
+                    async with monitor_record_rebuild(lease.kind):
+                        snapshot = await service._capture(lease.kind, lease)
+                        record_rebuild_checkpoint("planning categories")
+                        batch = await service._compute(snapshot)
+                        record_rebuild_checkpoint("preparing publication")
+                        async with service._uow_factory() as uow:
+                            published = await uow.record_publication.publish(batch)
+                            record_rebuild_checkpoint("committing publication")
+                            await uow.record_queue.complete(lease)
                             await uow.commit()
-                        failures.append(error)
-                        continue
-                    kinds.append(lease.kind)
-            if failures:
-                raise failures[0]
-            return QueueProcessSummary(kinds=tuple(dict.fromkeys(kinds)), rebuild=summary if kinds else None)
+                    summary += published
+                except Exception as error:
+                    async with service._uow_factory() as uow:
+                        await uow.record_queue.fail(lease, str(error))
+                        await uow.commit()
+                    failures.append(error)
+                    continue
+                kinds.append(lease.kind)
+        if failures:
+            raise failures[0]
+        return QueueProcessSummary(kinds=tuple(dict.fromkeys(kinds)), rebuild=summary if kinds else None)
 
-    @application_operation
-    async def inspect(self, stored: StoredRecord, *, context: ActingContext) -> RecordInspection:
+    async def inspect(self, stored: StoredRecord) -> RecordInspection:
         """Compute one stored record in its scope from current builds, without publishing, and compare the two."""
         record_id = stored.record_id
         snapshot = await self._capture(stored.kind, RecomputeLease(kind=stored.kind, records=frozenset({record_id})))
@@ -412,14 +416,12 @@ class RecordComputationService:
             members_lost=tuple(sorted(set(stored.member_build_ids) - member_ids)),
         )
 
-    async def queue_backstop(self, *, context: ActingContext) -> None:
+    async def queue_backstop(self) -> None:
         """Queue the scheduled full recompute of every kind that checks the affected sets."""
-        with worker_scope(context):
-            async with self._uow_factory() as uow:
-                await uow.record_queue.request_full(
-                    (BuildKind.DOOR, BuildKind.EXTENDER), target=RecomputeTarget.BACKSTOP
-                )
-                await uow.commit()
+        self._actor.require_worker()
+        async with self._uow_factory() as uow:
+            await uow.record_queue.request_full((BuildKind.DOOR, BuildKind.EXTENDER), target=RecomputeTarget.BACKSTOP)
+            await uow.commit()
 
     def format_record_titles(self, category: CategoryCandidates) -> dict[RecordCriterion, FormattedTitle]:
         """Format a record name for each criterion in this category."""

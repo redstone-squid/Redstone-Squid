@@ -1,10 +1,11 @@
 """Small in-memory build editor for transport tests; database tests exercise the handler."""
 
 from squid.bot.submission.ui.build_edit import BuildEditWorkspace
-from squid.core.actors import ActingContext, Actor, UserActor
+from squid.core.actors import Actor, UserActor
 from squid.core.builds.application.edit_values import BuildState
 from squid.core.builds.form import ChoiceOption, build_edit_manifest
 from squid.core.builds.models import Build, Door
+from squid.core.edits.application import EditRunner
 from squid.core.edits.domain import (
     EditCommand,
     EditOutcome,
@@ -13,23 +14,22 @@ from squid.core.edits.domain import (
     Revision,
     require_revision,
 )
+from tests.support.acting import ActorBound
 
 
 async def build_edit_actor() -> Actor:
     return UserActor(account_id=1)
 
 
-class BuildEditRecorder:
+class BuildEditRecorder(ActorBound, EditRunner):
     def __init__(self, build: Build | None = None, *, error: Exception | None = None) -> None:
         self.build = build or Door(id=1)
         self.error = error
         self.commands: list[EditCommand] = []
-        self.actors: list[Actor] = []
 
-    async def execute(self, command: EditCommand, *, context: ActingContext) -> EditResult:
-        actor = context.effective
+    async def execute(self, command: EditCommand) -> EditResult:
+        actor = self.acting_actor()
         self.commands.append(command)
-        self.actors.append(actor)
         if self.error is not None:
             raise self.error
         expected = command.expected[0]

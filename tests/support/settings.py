@@ -4,7 +4,6 @@ from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import replace
 from typing import override
 
-from squid.core.actors import ActingContext
 from squid.core.catalogue.domain.baseline import BaselinePreferences, BaselineRestriction
 from squid.core.settings.application import SettingsService
 from squid.core.settings.domain.runtime import RuntimeSettings
@@ -81,17 +80,17 @@ class RuntimeSettingsStub(SettingsService):
         self.value = value or RuntimeSettings()
 
     @override
-    async def baseline_preferences(self, *, context: ActingContext, shared: bool = False) -> BaselinePreferences:
+    async def baseline_preferences(self, *, shared: bool = False) -> BaselinePreferences:
         return BaselinePreferences((), None, self.value.title_baseline)
 
     @override
-    async def get_runtime(self, *, context: ActingContext) -> RuntimeSettings:
+    async def get_runtime(self) -> RuntimeSettings:
         return self.value
 
     @override
-    async def runtime_snapshot(self, *, context: ActingContext, for_edit: bool = False) -> tuple[RuntimeSettings, int]:
+    async def runtime_snapshot(self, *, for_edit: bool = False) -> tuple[RuntimeSettings, int]:
         return self.value, 1
 
     @override
-    async def runtime_names(self, settings: RuntimeSettings, *, context: ActingContext) -> Mapping[int, str] | None:
+    async def runtime_names(self, settings: RuntimeSettings) -> Mapping[int, str] | None:
         return None

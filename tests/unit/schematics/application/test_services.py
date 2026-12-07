@@ -3,13 +3,14 @@
 import gzip
 import logging
 import zlib
+from collections.abc import Callable
 from dataclasses import replace
 from unittest.mock import AsyncMock
 
 import pytest
 from whenever import Instant
 
-from squid.core.actors import ActingContext, UserActor
+from squid.core.actors import ActingContext, Actor, UserActor, WorkerActor
 from squid.core.errors import DataIntegrityError
 from squid.core.permissions.application import PermissionService
 from squid.core.schematics.application import (
@@ -49,6 +50,7 @@ from squid.core.schematics.errors import (
     SchematicWorkerCrashedError,
 )
 from squid_i18n import NEUTRAL, discord_text, resolve_text, source_text
+from tests.support.database import TEST_WORKER
 from tests.support.permissions import permission_uow_factory
 from tests.unit.api.fakes import EmptyPermissionStore
 from tests.unit.schematics.fakes import (
@@ -125,11 +127,20 @@ def service(
     render_request: RenderRequest | None = None,
     render_max_block_count: int = 400_000,
     render_max_bounding_volume: int = 2_000_000,
-) -> tuple[SchematicService, FakeSchematicAnalyzer, FakeSchematicStore]:
+) -> tuple[Callable[..., SchematicService], FakeSchematicAnalyzer, FakeSchematicStore]:
+    """Return an opener of the service, with its analyzer and store doubles.
+
+    The store acts for whoever the service was last opened for, as each application's own store would,
+    and seeds fixtures as the test worker until then.
+    """
     analyzer = analyzer or FakeSchematicAnalyzer()
     store = store or FakeSchematicStore()
-    return (
-        SchematicService(
+    store.actor = store.actor or TEST_WORKER.effective
+    poisoned: set[str] = set()
+
+    def open_for(*, actor: Actor) -> SchematicService:
+        store.actor = actor
+        return SchematicService(
             analyzer,
             store,
             store,
@@ -142,10 +153,11 @@ def service(
             render_request=render_request,
             render_max_block_count=render_max_block_count,
             render_max_bounding_volume=render_max_bounding_volume,
-        ),
-        analyzer,
-        store,
-    )
+            poisoned=poisoned,
+            actor=actor,
+        )
+
+    return open_for, analyzer, store
 
 
 def original_publication(*, public: bool = False) -> SchematicPublication:
@@ -175,10 +187,8 @@ def test_default_upload_budgets_match_the_public_plugin_contract() -> None:
 async def test_record_preserves_provider_neutral_uploader_account_identity() -> None:
     schematics, _, store = service()
 
-    await schematics.attach(
-        7,
-        IngestRequest(data=litematic_bytes(), filename="door.litematic"),
-        context=ActingContext.direct(UserActor(account_id=314)),
+    await schematics(actor=UserActor(account_id=314)).attach(
+        7, IngestRequest(data=litematic_bytes(), filename="door.litematic")
     )
 
     assert store.uploaded_by_account_ids == [314]
@@ -188,12 +198,12 @@ async def test_private_attachment_reads_check_the_effective_actor() -> None:
     schematics, _, _ = service()
     owner = ActingContext.direct(UserActor(account_id=314))
     other = ActingContext.direct(UserActor(account_id=315))
-    await schematics.attach(7, IngestRequest(data=litematic_bytes(), filename="door.litematic"), context=owner)
+    await schematics(actor=owner.effective).attach(7, IngestRequest(data=litematic_bytes(), filename="door.litematic"))
 
-    assert await schematics.featured_for_build(7, context=other) is None
-    assert await schematics.list_for_build(7, context=other) == []
-    assert await schematics.featured_for_build(7, context=owner) is not None
-    assert len(await schematics.list_for_build(7, context=owner)) == 1
+    assert await schematics(actor=other.effective).featured_for_build(7) is None
+    assert await schematics(actor=other.effective).list_for_build(7) == []
+    assert await schematics(actor=owner.effective).featured_for_build(7) is not None
+    assert len(await schematics(actor=owner.effective).list_for_build(7)) == 1
 
 
 def test_publication_requires_rights_and_no_content_rewriting() -> None:
@@ -218,8 +228,8 @@ async def test_ingest_stores_bytes_and_passes_the_sniffed_format_to_the_analyzer
     schematics, analyzer, store = service()
     data = litematic_bytes()
 
-    ingested = await schematics.ingest(
-        IngestRequest(data=data, filename="door.litematic"), context=ActingContext.worker("test-worker")
+    ingested = await schematics(actor=WorkerActor(worker_name="test-worker")).ingest(
+        IngestRequest(data=data, filename="door.litematic")
     )
 
     assert store.files[ingested.sha256] == data
@@ -238,8 +248,8 @@ async def test_piston_upload_keeps_static_analysis_when_testing_its_control(work
     analyzer.detect_door = detect
     data = litematic_bytes()
 
-    ingested = await schematics.ingest(
-        IngestRequest(data=data, filename="door.litematic"), context=ActingContext.worker("test-worker")
+    ingested = await schematics(actor=WorkerActor(worker_name="test-worker")).ingest(
+        IngestRequest(data=data, filename="door.litematic")
     )
 
     detect.assert_awaited_once_with(data, source_format=SchematicFormat.LITEMATIC)
@@ -253,15 +263,10 @@ async def test_public_content_requires_the_build_attachment_and_complete_publica
     schematics, _analyzer, store = service()
     digest = await store.put_file(b"stored", source_format=SchematicFormat.SPONGE_SCHEM)
     public_id = await store.record_analysis(
-        7,
-        digest,
-        make_analysis(),
-        context=ActingContext.worker("test"),
-        primary=True,
-        publication=original_publication(public=True),
+        7, digest, make_analysis(), primary=True, publication=original_publication(public=True)
     )
 
-    download = await schematics.public_download(7, public_id, context=ActingContext.worker("test-worker"))
+    download = await schematics(actor=WorkerActor(worker_name="test-worker")).public_download(7, public_id)
 
     assert download.content == b"stored"
     # Carried on the result rather than asserted in the route: the domain already
@@ -269,28 +274,23 @@ async def test_public_content_requires_the_build_attachment_and_complete_publica
     assert download.license is SchematicLicense.CC_BY_4_0
     assert download.source_format is make_analysis().metrics.source_format
     with pytest.raises(SchematicNotFoundError):
-        await schematics.public_download(8, public_id, context=ActingContext.worker("test-worker"))
+        await schematics(actor=WorkerActor(worker_name="test-worker")).public_download(8, public_id)
 
-    private_id = await store.record_analysis(
-        7, digest, make_analysis(), context=ActingContext.worker("test"), primary=False
-    )
+    private_id = await store.record_analysis(7, digest, make_analysis(), primary=False)
     with pytest.raises(SchematicNotFoundError):
-        await schematics.public_download(7, private_id, context=ActingContext.worker("test-worker"))
+        await schematics(actor=WorkerActor(worker_name="test-worker")).public_download(7, private_id)
 
 
 async def test_public_listing_hides_legacy_and_withdrawn_attachments() -> None:
     schematics, _analyzer, store = service()
     digest = await store.put_file(b"stored", source_format=SchematicFormat.SPONGE_SCHEM)
     public = original_publication(public=True)
-    await store.record_analysis(
-        7, digest, make_analysis(), context=ActingContext.worker("test"), primary=True, publication=public
-    )
-    await store.record_analysis(7, digest, make_analysis(), context=ActingContext.worker("test"), primary=False)
+    await store.record_analysis(7, digest, make_analysis(), primary=True, publication=public)
+    await store.record_analysis(7, digest, make_analysis(), primary=False)
     await store.record_analysis(
         7,
         digest,
         make_analysis(),
-        context=ActingContext.worker("test"),
         primary=False,
         publication=SchematicPublication(
             visibility=public.visibility,
@@ -303,9 +303,9 @@ async def test_public_listing_hides_legacy_and_withdrawn_attachments() -> None:
     )
 
     assert [
-        item.id for item in await schematics.list_public_for_build(7, context=ActingContext.worker("test-worker"))
+        item.id for item in await schematics(actor=WorkerActor(worker_name="test-worker")).list_public_for_build(7)
     ] == [1]
-    page = await schematics.list_public_page(7, context=ActingContext.worker("test-worker"))
+    page = await schematics(actor=WorkerActor(worker_name="test-worker")).list_public_page(7)
     assert [item.id for item in page.items] == [1]
     assert page.total == 1
 
@@ -315,33 +315,21 @@ async def test_two_public_attachments_download_while_only_the_featured_one_suppl
     publication = original_publication(public=True)
     first_digest = await store.put_file(b"featured", source_format=SchematicFormat.LITEMATIC)
     second_digest = await store.put_file(b"secondary", source_format=SchematicFormat.LITEMATIC)
-    featured_id = await store.record_analysis(
-        7,
-        first_digest,
-        make_analysis(),
-        context=ActingContext.worker("test"),
-        primary=True,
-        publication=publication,
-    )
+    featured_id = await store.record_analysis(7, first_digest, make_analysis(), primary=True, publication=publication)
     secondary_id = await store.record_analysis(
-        7,
-        second_digest,
-        make_analysis(),
-        context=ActingContext.worker("test"),
-        primary=False,
-        publication=publication,
+        7, second_digest, make_analysis(), primary=False, publication=publication
     )
 
     assert [
-        item.id for item in await schematics.list_public_for_build(7, context=ActingContext.worker("test-worker"))
+        item.id for item in await schematics(actor=WorkerActor(worker_name="test-worker")).list_public_for_build(7)
     ] == [featured_id, secondary_id]
     assert (
-        await schematics.public_download(7, featured_id, context=ActingContext.worker("test-worker"))
+        await schematics(actor=WorkerActor(worker_name="test-worker")).public_download(7, featured_id)
     ).content == b"featured"
     assert (
-        await schematics.public_download(7, secondary_id, context=ActingContext.worker("test-worker"))
+        await schematics(actor=WorkerActor(worker_name="test-worker")).public_download(7, secondary_id)
     ).content == b"secondary"
-    preview = await schematics.prepare_render(7, context=ActingContext.worker("test-worker"))
+    preview = await schematics(actor=WorkerActor(worker_name="test-worker")).prepare_render(7)
     assert isinstance(preview, FreshRender)
     assert preview.schematic_id == featured_id
 
@@ -350,9 +338,8 @@ async def test_ingest_refuses_an_oversized_upload_before_reaching_the_analyzer()
     schematics, analyzer, _ = service(limits=SchematicLimits(max_upload_bytes=8))
 
     with pytest.raises(SchematicTooLargeError):
-        await schematics.ingest(
-            IngestRequest(data=litematic_bytes(b"\x00" * 512), filename="door.litematic"),
-            context=ActingContext.worker("test-worker"),
+        await schematics(actor=WorkerActor(worker_name="test-worker")).ingest(
+            IngestRequest(data=litematic_bytes(b"\x00" * 512), filename="door.litematic")
         )
 
     assert analyzer.analyze_calls == []
@@ -363,8 +350,8 @@ async def test_ingest_refuses_a_decompression_bomb_before_reaching_the_analyzer(
     schematics, analyzer, _ = service(limits=SchematicLimits(max_inflated_bytes=1024))
 
     with pytest.raises(DecompressionBudgetExceededError):
-        await schematics.ingest(
-            IngestRequest(data=bomb, filename="door.litematic"), context=ActingContext.worker("test-worker")
+        await schematics(actor=WorkerActor(worker_name="test-worker")).ingest(
+            IngestRequest(data=bomb, filename="door.litematic")
         )
 
     assert analyzer.analyze_calls == []
@@ -374,9 +361,8 @@ async def test_ingest_refuses_bytes_that_are_not_a_schematic_however_they_are_na
     schematics, analyzer, _ = service()
 
     with pytest.raises(InvalidSchematicError):
-        await schematics.ingest(
-            IngestRequest(data=gzip.compress(b"not nbt at all"), filename="door.litematic"),
-            context=ActingContext.worker("test-worker"),
+        await schematics(actor=WorkerActor(worker_name="test-worker")).ingest(
+            IngestRequest(data=gzip.compress(b"not nbt at all"), filename="door.litematic")
         )
 
     assert analyzer.analyze_calls == []
@@ -389,9 +375,9 @@ async def test_a_file_that_crashed_a_worker_is_never_analyzed_a_second_time() ->
     request = IngestRequest(data=litematic_bytes(), filename="poison.litematic")
 
     with pytest.raises(SchematicWorkerCrashedError):
-        await schematics.ingest(request, context=ActingContext.worker("test-worker"))
+        await schematics(actor=WorkerActor(worker_name="test-worker")).ingest(request)
     with pytest.raises(InvalidSchematicError):
-        await schematics.ingest(request, context=ActingContext.worker("test-worker"))
+        await schematics(actor=WorkerActor(worker_name="test-worker")).ingest(request)
 
     assert len(analyzer.analyze_calls) == 1
 
@@ -399,8 +385,8 @@ async def test_a_file_that_crashed_a_worker_is_never_analyzed_a_second_time() ->
 async def test_attach_records_the_analysis_against_the_build() -> None:
     schematics, _, store = service()
 
-    await schematics.attach(
-        7, IngestRequest(data=litematic_bytes(), filename="door.litematic"), context=ActingContext.worker("test-worker")
+    await schematics(actor=WorkerActor(worker_name="test-worker")).attach(
+        7, IngestRequest(data=litematic_bytes(), filename="door.litematic")
     )
 
     build_id, _, analysis, primary = store.records[0]
@@ -411,10 +397,10 @@ async def test_attach_records_the_analysis_against_the_build() -> None:
 async def test_duplicate_detection_reports_a_byte_identical_file_without_comparing() -> None:
     schematics, analyzer, _ = service()
     request = IngestRequest(data=litematic_bytes(), filename="door.litematic")
-    await schematics.attach(7, request, context=ActingContext.worker("test-worker"))
+    await schematics(actor=WorkerActor(worker_name="test-worker")).attach(7, request)
 
-    duplicate = await schematics.ingest(request, context=ActingContext.worker("test-worker"))
-    matches = await schematics.find_duplicates(duplicate, context=ActingContext.worker("test-worker"))
+    duplicate = await schematics(actor=WorkerActor(worker_name="test-worker")).ingest(request)
+    matches = await schematics(actor=WorkerActor(worker_name="test-worker")).find_duplicates(duplicate)
 
     assert [(match.build_id, match.tier) for match in matches] == [(7, "identical")]
     assert analyzer.compare_calls == []
@@ -422,17 +408,14 @@ async def test_duplicate_detection_reports_a_byte_identical_file_without_compari
 
 async def test_duplicate_detection_uses_shape_as_the_moved_or_rotated_identity() -> None:
     schematics, analyzer, _ = service()
-    await schematics.attach(
-        7,
-        IngestRequest(data=litematic_bytes(), filename="original.litematic"),
-        context=ActingContext.worker("test-worker"),
+    await schematics(actor=WorkerActor(worker_name="test-worker")).attach(
+        7, IngestRequest(data=litematic_bytes(), filename="original.litematic")
     )
 
-    moved = await schematics.ingest(
-        IngestRequest(data=litematic_bytes(b"\x00"), filename="moved.litematic"),
-        context=ActingContext.worker("test-worker"),
+    moved = await schematics(actor=WorkerActor(worker_name="test-worker")).ingest(
+        IngestRequest(data=litematic_bytes(b"\x00"), filename="moved.litematic")
     )
-    matches = await schematics.find_duplicates(moved, context=ActingContext.worker("test-worker"))
+    matches = await schematics(actor=WorkerActor(worker_name="test-worker")).find_duplicates(moved)
 
     assert [(match.build_id, match.tier) for match in matches] == [(7, "structural-match")]
     assert analyzer.compare_calls == []
@@ -443,13 +426,7 @@ async def test_duplicate_detection_compares_only_shortlisted_near_matches() -> N
     schematics, _, store = service(analyzer)
     candidate_data = b"candidate"
     candidate_digest = await store.put_file(candidate_data, source_format=SchematicFormat.LITEMATIC)
-    await store.record_analysis(
-        7,
-        candidate_digest,
-        make_analysis(shape="old-shape", block_count=43),
-        context=ActingContext.worker("test"),
-        primary=True,
-    )
+    await store.record_analysis(7, candidate_digest, make_analysis(shape="old-shape", block_count=43), primary=True)
     analyzer.comparisons[candidate_data] = SchematicComparison(
         preset=FingerprintPreset.SHAPE,
         identical=False,
@@ -457,10 +434,10 @@ async def test_duplicate_detection_compares_only_shortlisted_near_matches() -> N
         summary='{"changed":1}',
     )
 
-    uploaded = await schematics.ingest(
-        IngestRequest(data=litematic_bytes(), filename="new.litematic"), context=ActingContext.worker("test-worker")
+    uploaded = await schematics(actor=WorkerActor(worker_name="test-worker")).ingest(
+        IngestRequest(data=litematic_bytes(), filename="new.litematic")
     )
-    matches = await schematics.find_duplicates(uploaded, context=ActingContext.worker("test-worker"))
+    matches = await schematics(actor=WorkerActor(worker_name="test-worker")).find_duplicates(uploaded)
 
     assert [(match.build_id, match.tier, match.footprint_distance) for match in matches] == [(7, "near", 0.5)]
     assert matches[0].detail == '{"changed":1}'
@@ -474,45 +451,40 @@ async def test_duplicate_detection_discards_comparisons_beyond_the_near_threshol
     schematics, _, store = service(analyzer)
     candidate_data = b"candidate"
     candidate_digest = await store.put_file(candidate_data, source_format=SchematicFormat.LITEMATIC)
-    await store.record_analysis(
-        7, candidate_digest, make_analysis(shape="old-shape"), context=ActingContext.worker("test"), primary=True
-    )
+    await store.record_analysis(7, candidate_digest, make_analysis(shape="old-shape"), primary=True)
     analyzer.comparisons[candidate_data] = SchematicComparison(
         preset=FingerprintPreset.SHAPE,
         identical=False,
         footprint_distance=1.01,
     )
 
-    uploaded = await schematics.ingest(
-        IngestRequest(data=litematic_bytes(), filename="new.litematic"), context=ActingContext.worker("test-worker")
+    uploaded = await schematics(actor=WorkerActor(worker_name="test-worker")).ingest(
+        IngestRequest(data=litematic_bytes(), filename="new.litematic")
     )
 
-    assert await schematics.find_duplicates(uploaded, context=ActingContext.worker("test-worker")) == []
+    assert await schematics(actor=WorkerActor(worker_name="test-worker")).find_duplicates(uploaded) == []
 
 
 async def test_record_attaches_an_analysis_produced_before_the_build_existed() -> None:
     """The submission flow analyzes first so it can prefill the form, and records after."""
     schematics, _, store = service()
     request = IngestRequest(data=litematic_bytes(), filename="door.litematic")
-    ingested = await schematics.ingest(request, context=ActingContext.worker("test-worker"))
+    ingested = await schematics(actor=WorkerActor(worker_name="test-worker")).ingest(request)
 
-    await schematics.record(11, ingested, request, primary=False, context=ActingContext.worker("test-worker"))
+    await schematics(actor=WorkerActor(worker_name="test-worker")).record(11, ingested, request, primary=False)
 
     assert store.records == [(11, ingested.sha256, ingested.analysis, False)]
 
 
 async def test_convert_resolves_a_version_label_to_a_data_version() -> None:
     schematics, analyzer, store = service()
-    await schematics.attach(
-        3, IngestRequest(data=litematic_bytes(), filename="door.litematic"), context=ActingContext.worker("test-worker")
+    await schematics(actor=WorkerActor(worker_name="test-worker")).attach(
+        3, IngestRequest(data=litematic_bytes(), filename="door.litematic")
     )
     store.files[store.records[0][1]] = litematic_bytes()
 
-    await schematics.convert(
-        3,
-        ConvertRequest(target_format=SchematicFormat.LITEMATIC),
-        version_label="Java 1.16.5",
-        context=ActingContext.worker("test-worker"),
+    await schematics(actor=WorkerActor(worker_name="test-worker")).convert(
+        3, ConvertRequest(target_format=SchematicFormat.LITEMATIC), version_label="Java 1.16.5"
     )
 
     assert analyzer.convert_calls == [(SchematicFormat.LITEMATIC, 2586)]
@@ -520,16 +492,13 @@ async def test_convert_resolves_a_version_label_to_a_data_version() -> None:
 
 async def test_convert_refuses_a_version_it_has_no_data_version_for() -> None:
     schematics, _, _ = service()
-    await schematics.attach(
-        3, IngestRequest(data=litematic_bytes(), filename="door.litematic"), context=ActingContext.worker("test-worker")
+    await schematics(actor=WorkerActor(worker_name="test-worker")).attach(
+        3, IngestRequest(data=litematic_bytes(), filename="door.litematic")
     )
 
     with pytest.raises(InvalidSchematicError):
-        await schematics.convert(
-            3,
-            ConvertRequest(target_format=SchematicFormat.LITEMATIC),
-            version_label="Java 1.7.10",
-            context=ActingContext.worker("test-worker"),
+        await schematics(actor=WorkerActor(worker_name="test-worker")).convert(
+            3, ConvertRequest(target_format=SchematicFormat.LITEMATIC), version_label="Java 1.7.10"
         )
 
 
@@ -537,76 +506,58 @@ async def test_convert_reports_a_build_with_no_schematic() -> None:
     schematics, _, _ = service()
 
     with pytest.raises(SchematicNotFoundError):
-        await schematics.convert(
-            404, ConvertRequest(target_format=SchematicFormat.LITEMATIC), context=ActingContext.worker("test-worker")
+        await schematics(actor=WorkerActor(worker_name="test-worker")).convert(
+            404, ConvertRequest(target_format=SchematicFormat.LITEMATIC)
         )
 
 
 async def test_an_instance_without_the_engine_reports_unavailable_rather_than_failing_late() -> None:
     schematics, analyzer, _ = service(engine_installed=False)
 
-    assert schematics.available is False
-    assert (await schematics.capabilities(context=ActingContext.worker("test-worker"))).available is False
+    assert schematics(actor=WorkerActor(worker_name="test-worker")).available is False
+    assert (await schematics(actor=WorkerActor(worker_name="test-worker")).capabilities()).available is False
     with pytest.raises(SchematicSupportUnavailableError):
-        await schematics.ingest(
-            IngestRequest(data=litematic_bytes(), filename="door.litematic"),
-            context=ActingContext.worker("test-worker"),
+        await schematics(actor=WorkerActor(worker_name="test-worker")).ingest(
+            IngestRequest(data=litematic_bytes(), filename="door.litematic")
         )
     assert analyzer.analyze_calls == []
 
 
 async def test_attaching_a_second_schematic_can_leave_the_first_primary() -> None:
     schematics, _, store = service(FakeSchematicAnalyzer(make_analysis(shape="other")))
-    await schematics.attach(
-        5, IngestRequest(data=litematic_bytes(), filename="a.litematic"), context=ActingContext.worker("test-worker")
+    await schematics(actor=WorkerActor(worker_name="test-worker")).attach(
+        5, IngestRequest(data=litematic_bytes(), filename="a.litematic")
     )
 
-    await schematics.attach(
-        5,
-        IngestRequest(data=litematic_bytes(b"\x00"), filename="b.litematic"),
-        primary=False,
-        context=ActingContext.worker("test-worker"),
+    await schematics(actor=WorkerActor(worker_name="test-worker")).attach(
+        5, IngestRequest(data=litematic_bytes(b"\x00"), filename="b.litematic"), primary=False
     )
 
     assert [record[3] for record in store.records] == [True, False]
-    primary = await schematics.featured_for_build(5, context=ActingContext.worker("test-worker"))
+    primary = await schematics(actor=WorkerActor(worker_name="test-worker")).featured_for_build(5)
     assert primary is not None
     assert primary.original_filename == "a.litematic"
 
 
-async def test_closing_the_service_closes_the_analyzer() -> None:
-    schematics, analyzer, _ = service()
-
-    await schematics.aclose()
-
-    assert analyzer.closed is True
-
-
 async def test_render_prepares_png_then_reuses_the_persisted_recipe() -> None:
     schematics, analyzer, _ = service(render_enabled=True, resource_pack=FakeResourcePack())
-    await schematics.attach(
-        7,
-        IngestRequest(data=litematic_bytes(), filename="door.litematic"),
-        publication=original_publication(),
-        context=ActingContext.worker("test-worker"),
+    await schematics(actor=WorkerActor(worker_name="test-worker")).attach(
+        7, IngestRequest(data=litematic_bytes(), filename="door.litematic"), publication=original_publication()
     )
 
-    prepared = await schematics.prepare_render(7, context=ActingContext.worker("test-worker"))
+    prepared = await schematics(actor=WorkerActor(worker_name="test-worker")).prepare_render(7)
 
     assert isinstance(prepared, FreshRender)
     assert prepared.png == analyzer.render_output
     assert analyzer.render_calls[0][2] == VerifiedResourcePack.from_bytes(b"resource-pack")
     assert (
-        await schematics.publish_fresh_preview(
-            prepared,
-            "https://cdn.example/render.png",
-            "renders/recipe.png",
-            context=ActingContext.worker("test-worker"),
+        await schematics(actor=WorkerActor(worker_name="test-worker")).publish_fresh_preview(
+            prepared, "https://cdn.example/render.png", "renders/recipe.png"
         )
         is not None
     )
 
-    cached = await schematics.prepare_render(7, context=ActingContext.worker("test-worker"))
+    cached = await schematics(actor=WorkerActor(worker_name="test-worker")).prepare_render(7)
     assert isinstance(cached, CachedRender)
     assert cached.url == "https://cdn.example/render.png"
     assert len(analyzer.render_calls) == 1
@@ -615,29 +566,24 @@ async def test_render_prepares_png_then_reuses_the_persisted_recipe() -> None:
 async def test_render_names_the_reason_a_build_is_skipped() -> None:
     """The durable worker and moderator surfaces both need the reason, not just "nothing"."""
     schematics, analyzer, _ = service(render_enabled=True, resource_pack=FakeResourcePack())
-    await schematics.attach(
-        7,
-        IngestRequest(data=litematic_bytes(), filename="legacy.litematic"),
-        context=ActingContext.worker("test-worker"),
+    await schematics(actor=WorkerActor(worker_name="test-worker")).attach(
+        7, IngestRequest(data=litematic_bytes(), filename="legacy.litematic")
     )
 
-    assert await schematics.prepare_render(404, context=ActingContext.worker("test-worker")) == SkippedRender(
+    assert await schematics(actor=WorkerActor(worker_name="test-worker")).prepare_render(404) == SkippedRender(
         RenderSkipReason.NO_PRIMARY_SCHEMATIC
     )
-    assert isinstance(await schematics.prepare_render(7, context=ActingContext.worker("test-worker")), FreshRender)
+    assert isinstance(await schematics(actor=WorkerActor(worker_name="test-worker")).prepare_render(7), FreshRender)
     assert len(analyzer.render_calls) == 1
 
 
 async def test_render_is_skipped_wholesale_when_previews_are_disabled() -> None:
     schematics, analyzer, _ = service(resource_pack=FakeResourcePack())
-    await schematics.attach(
-        7,
-        IngestRequest(data=litematic_bytes(), filename="door.litematic"),
-        publication=original_publication(),
-        context=ActingContext.worker("test-worker"),
+    await schematics(actor=WorkerActor(worker_name="test-worker")).attach(
+        7, IngestRequest(data=litematic_bytes(), filename="door.litematic"), publication=original_publication()
     )
 
-    assert await schematics.prepare_render(7, context=ActingContext.worker("test-worker")) == SkippedRender(
+    assert await schematics(actor=WorkerActor(worker_name="test-worker")).prepare_render(7) == SkippedRender(
         RenderSkipReason.RENDERING_DISABLED
     )
     assert analyzer.render_calls == []
@@ -645,15 +591,12 @@ async def test_render_is_skipped_wholesale_when_previews_are_disabled() -> None:
 
 async def test_render_is_skipped_when_the_stored_file_has_gone_missing() -> None:
     schematics, analyzer, store = service(render_enabled=True, resource_pack=FakeResourcePack())
-    await schematics.attach(
-        7,
-        IngestRequest(data=litematic_bytes(), filename="door.litematic"),
-        publication=original_publication(),
-        context=ActingContext.worker("test-worker"),
+    await schematics(actor=WorkerActor(worker_name="test-worker")).attach(
+        7, IngestRequest(data=litematic_bytes(), filename="door.litematic"), publication=original_publication()
     )
     store.files.clear()
 
-    assert await schematics.prepare_render(7, context=ActingContext.worker("test-worker")) == SkippedRender(
+    assert await schematics(actor=WorkerActor(worker_name="test-worker")).prepare_render(7) == SkippedRender(
         RenderSkipReason.MISSING_FILE
     )
     assert analyzer.render_calls == []
@@ -663,20 +606,19 @@ async def test_permanent_render_skips_do_not_acquire_unavailable_render_resource
     pack = FakeResourcePack(failure=SchematicRenderUnavailableError("pack unavailable"))
     schematics, _, store = service(render_enabled=True, resource_pack=pack)
 
-    assert await schematics.prepare_render(404, context=ActingContext.worker("test-worker")) == SkippedRender(
+    assert await schematics(actor=WorkerActor(worker_name="test-worker")).prepare_render(404) == SkippedRender(
         RenderSkipReason.NO_PRIMARY_SCHEMATIC
     )
 
-    await schematics.attach(
+    await schematics(actor=WorkerActor(worker_name="test-worker")).attach(
         8,
         IngestRequest(data=litematic_bytes(b"\x00"), filename="missing.litematic"),
         publication=original_publication(),
-        context=ActingContext.worker("test-worker"),
     )
-    stored = await schematics.featured_for_build(8, context=ActingContext.worker("test-worker"))
+    stored = await schematics(actor=WorkerActor(worker_name="test-worker")).featured_for_build(8)
     assert stored is not None
     store.files.pop(stored.file_sha256)
-    assert await schematics.prepare_render(8, context=ActingContext.worker("test-worker")) == SkippedRender(
+    assert await schematics(actor=WorkerActor(worker_name="test-worker")).prepare_render(8) == SkippedRender(
         RenderSkipReason.MISSING_FILE
     )
     assert pack.load_calls == 0
@@ -685,16 +627,14 @@ async def test_permanent_render_skips_do_not_acquire_unavailable_render_resource
 async def test_explaining_a_render_skip_costs_nothing(caplog: pytest.LogCaptureFixture) -> None:
     """A moderator asking about a build must not set a render going to get an answer."""
     schematics, analyzer, _ = service(render_enabled=True, resource_pack=FakeResourcePack())
-    await schematics.attach(
-        7,
-        IngestRequest(data=litematic_bytes(), filename="legacy.litematic"),
-        context=ActingContext.worker("test-worker"),
+    await schematics(actor=WorkerActor(worker_name="test-worker")).attach(
+        7, IngestRequest(data=litematic_bytes(), filename="legacy.litematic")
     )
-    stored = await schematics.featured_for_build(7, context=ActingContext.worker("test-worker"))
+    stored = await schematics(actor=WorkerActor(worker_name="test-worker")).featured_for_build(7)
     assert stored is not None
 
     with caplog.at_level(logging.INFO, logger="squid.core.schematics.application.preview_service"):
-        assert await schematics.explain_render_skip(stored, context=ActingContext.worker("test-worker")) is None
+        assert await schematics(actor=WorkerActor(worker_name="test-worker")).explain_render_skip(stored) is None
 
     assert analyzer.render_calls == []
     assert analyzer.capabilities_calls == 0
@@ -703,33 +643,27 @@ async def test_explaining_a_render_skip_costs_nothing(caplog: pytest.LogCaptureF
 
 async def test_an_original_schematic_within_budget_has_no_skip_to_explain() -> None:
     schematics, _, _ = service(render_enabled=True, resource_pack=FakeResourcePack())
-    await schematics.attach(
-        7,
-        IngestRequest(data=litematic_bytes(), filename="door.litematic"),
-        publication=original_publication(),
-        context=ActingContext.worker("test-worker"),
+    await schematics(actor=WorkerActor(worker_name="test-worker")).attach(
+        7, IngestRequest(data=litematic_bytes(), filename="door.litematic"), publication=original_publication()
     )
-    stored = await schematics.featured_for_build(7, context=ActingContext.worker("test-worker"))
+    stored = await schematics(actor=WorkerActor(worker_name="test-worker")).featured_for_build(7)
     assert stored is not None
 
-    assert await schematics.explain_render_skip(stored, context=ActingContext.worker("test-worker")) is None
+    assert await schematics(actor=WorkerActor(worker_name="test-worker")).explain_render_skip(stored) is None
 
 
 async def test_explaining_a_render_skip_reports_a_missing_source_without_acquiring_resources() -> None:
     pack = FakeResourcePack(failure=SchematicRenderUnavailableError("pack unavailable"))
     schematics, _, store = service(render_enabled=True, resource_pack=pack)
-    await schematics.attach(
-        7,
-        IngestRequest(data=litematic_bytes(), filename="door.litematic"),
-        publication=original_publication(),
-        context=ActingContext.worker("test-worker"),
+    await schematics(actor=WorkerActor(worker_name="test-worker")).attach(
+        7, IngestRequest(data=litematic_bytes(), filename="door.litematic"), publication=original_publication()
     )
-    stored = await schematics.featured_for_build(7, context=ActingContext.worker("test-worker"))
+    stored = await schematics(actor=WorkerActor(worker_name="test-worker")).featured_for_build(7)
     assert stored is not None
     store.files.clear()
 
     assert (
-        await schematics.explain_render_skip(stored, context=ActingContext.worker("test-worker"))
+        await schematics(actor=WorkerActor(worker_name="test-worker")).explain_render_skip(stored)
         is RenderSkipReason.MISSING_FILE
     )
     assert pack.load_calls == 0
@@ -737,21 +671,15 @@ async def test_explaining_a_render_skip_reports_a_missing_source_without_acquiri
 
 async def test_render_recipe_includes_the_schematic_content_identity() -> None:
     schematics, _, _ = service(render_enabled=True, resource_pack=FakeResourcePack())
-    await schematics.attach(
-        7,
-        IngestRequest(data=litematic_bytes(), filename="first.litematic"),
-        publication=original_publication(),
-        context=ActingContext.worker("test-worker"),
+    await schematics(actor=WorkerActor(worker_name="test-worker")).attach(
+        7, IngestRequest(data=litematic_bytes(), filename="first.litematic"), publication=original_publication()
     )
-    await schematics.attach(
-        8,
-        IngestRequest(data=litematic_bytes(b"\x00"), filename="second.litematic"),
-        publication=original_publication(),
-        context=ActingContext.worker("test-worker"),
+    await schematics(actor=WorkerActor(worker_name="test-worker")).attach(
+        8, IngestRequest(data=litematic_bytes(b"\x00"), filename="second.litematic"), publication=original_publication()
     )
 
-    first = await schematics.prepare_render(7, context=ActingContext.worker("test-worker"))
-    second = await schematics.prepare_render(8, context=ActingContext.worker("test-worker"))
+    first = await schematics(actor=WorkerActor(worker_name="test-worker")).prepare_render(7)
+    second = await schematics(actor=WorkerActor(worker_name="test-worker")).prepare_render(8)
 
     assert isinstance(first, FreshRender)
     assert isinstance(second, FreshRender)
@@ -761,11 +689,8 @@ async def test_render_recipe_includes_the_schematic_content_identity() -> None:
 async def test_render_recipe_is_stable_and_invalidated_by_camera_or_pack_identity() -> None:
     store = FakeSchematicStore()
     baseline, _, _ = service(store=store, render_enabled=True, resource_pack=FakeResourcePack(b"pack-a"))
-    await baseline.attach(
-        7,
-        IngestRequest(data=litematic_bytes(), filename="door.litematic"),
-        publication=original_publication(),
-        context=ActingContext.worker("test-worker"),
+    await baseline(actor=WorkerActor(worker_name="test-worker")).attach(
+        7, IngestRequest(data=litematic_bytes(), filename="door.litematic"), publication=original_publication()
     )
     same, _, _ = service(store=store, render_enabled=True, resource_pack=FakeResourcePack(b"pack-a"))
     camera, _, _ = service(
@@ -776,10 +701,10 @@ async def test_render_recipe_is_stable_and_invalidated_by_camera_or_pack_identit
     )
     pack, _, _ = service(store=store, render_enabled=True, resource_pack=FakeResourcePack(b"pack-b"))
 
-    baseline_render = await baseline.prepare_render(7, context=ActingContext.worker("test-worker"))
-    same_render = await same.prepare_render(7, context=ActingContext.worker("test-worker"))
-    camera_render = await camera.prepare_render(7, context=ActingContext.worker("test-worker"))
-    pack_render = await pack.prepare_render(7, context=ActingContext.worker("test-worker"))
+    baseline_render = await baseline(actor=WorkerActor(worker_name="test-worker")).prepare_render(7)
+    same_render = await same(actor=WorkerActor(worker_name="test-worker")).prepare_render(7)
+    camera_render = await camera(actor=WorkerActor(worker_name="test-worker")).prepare_render(7)
+    pack_render = await pack(actor=WorkerActor(worker_name="test-worker")).prepare_render(7)
 
     assert isinstance(baseline_render, FreshRender)
     assert isinstance(same_render, FreshRender)
@@ -808,15 +733,12 @@ async def test_render_skips_a_schematic_over_a_budget(
         render_max_block_count=400,
         render_max_bounding_volume=1000,
     )
-    await schematics.attach(
-        7,
-        IngestRequest(data=litematic_bytes(), filename="door.litematic"),
-        publication=original_publication(),
-        context=ActingContext.worker("test-worker"),
+    await schematics(actor=WorkerActor(worker_name="test-worker")).attach(
+        7, IngestRequest(data=litematic_bytes(), filename="door.litematic"), publication=original_publication()
     )
 
     with caplog.at_level(logging.INFO, logger="squid.core.schematics.application.preview_service"):
-        assert await schematics.prepare_render(7, context=ActingContext.worker("test-worker")) == SkippedRender(reason)
+        assert await schematics(actor=WorkerActor(worker_name="test-worker")).prepare_render(7) == SkippedRender(reason)
 
     assert analyzer.render_calls == []
     assert vars(caplog.records[-1])["squid.build.id"] == 7
@@ -832,28 +754,20 @@ async def test_render_worker_crash_is_retried_by_the_durable_queue() -> None:
     """
     analyzer = FakeSchematicAnalyzer()
     schematics, _, store = service(analyzer, render_enabled=True, resource_pack=FakeResourcePack())
-    await schematics.attach(
-        7,
-        IngestRequest(data=litematic_bytes(), filename="door.litematic"),
-        publication=original_publication(),
-        context=ActingContext.worker("test-worker"),
+    await schematics(actor=WorkerActor(worker_name="test-worker")).attach(
+        7, IngestRequest(data=litematic_bytes(), filename="door.litematic"), publication=original_publication()
     )
     analyzer.failure = SchematicWorkerCrashedError(operation="render", exit_code=-9)
 
     with pytest.raises(SchematicWorkerCrashedError):
-        await schematics.prepare_render(7, context=ActingContext.worker("test-worker"))
-    assert await schematics.prepare_render(7, context=ActingContext.worker("test-worker")) == SkippedRender(
+        await schematics(actor=WorkerActor(worker_name="test-worker")).prepare_render(7)
+    assert await schematics(actor=WorkerActor(worker_name="test-worker")).prepare_render(7) == SkippedRender(
         RenderSkipReason.POISONED_FILE
     )
     await store.record_analysis(
-        8,
-        store.records[0][1],
-        analyzer.analysis,
-        context=ActingContext.worker("test"),
-        primary=True,
-        publication=original_publication(),
+        8, store.records[0][1], analyzer.analysis, primary=True, publication=original_publication()
     )
-    assert await schematics.prepare_render(8, context=ActingContext.worker("test-worker")) == SkippedRender(
+    assert await schematics(actor=WorkerActor(worker_name="test-worker")).prepare_render(8) == SkippedRender(
         RenderSkipReason.POISONED_FILE
     )
     assert len(analyzer.render_calls) == 1
@@ -864,34 +778,28 @@ async def test_a_renderer_that_does_not_return_a_png_is_an_operational_failure()
     analyzer = FakeSchematicAnalyzer()
     analyzer.render_output = b"<html>not a png</html>"
     schematics, _, _ = service(analyzer, render_enabled=True, resource_pack=FakeResourcePack())
-    await schematics.attach(
-        7,
-        IngestRequest(data=litematic_bytes(), filename="door.litematic"),
-        publication=original_publication(),
-        context=ActingContext.worker("test-worker"),
+    await schematics(actor=WorkerActor(worker_name="test-worker")).attach(
+        7, IngestRequest(data=litematic_bytes(), filename="door.litematic"), publication=original_publication()
     )
 
     with pytest.raises(SchematicRenderUnavailableError):
-        await schematics.prepare_render(7, context=ActingContext.worker("test-worker"))
+        await schematics(actor=WorkerActor(worker_name="test-worker")).prepare_render(7)
 
 
 async def test_rendering_now_serves_the_recipe_the_queue_already_rendered() -> None:
     """Asking for the default view must not re-render the preview the build already has."""
     schematics, analyzer, store = service(render_enabled=True, resource_pack=FakeResourcePack())
-    await schematics.attach(
-        7,
-        IngestRequest(data=litematic_bytes(), filename="door.litematic"),
-        publication=original_publication(),
-        context=ActingContext.worker("test-worker"),
+    await schematics(actor=WorkerActor(worker_name="test-worker")).attach(
+        7, IngestRequest(data=litematic_bytes(), filename="door.litematic"), publication=original_publication()
     )
-    prepared = await schematics.prepare_render(7, context=ActingContext.worker("test-worker"))
+    prepared = await schematics(actor=WorkerActor(worker_name="test-worker")).prepare_render(7)
     assert isinstance(prepared, FreshRender)
-    await schematics.publish_fresh_preview(
-        prepared, "https://cdn.example/render.png", "renders/recipe.png", context=ActingContext.worker("test-worker")
+    await schematics(actor=WorkerActor(worker_name="test-worker")).publish_fresh_preview(
+        prepared, "https://cdn.example/render.png", "renders/recipe.png"
     )
     store.render_content[prepared.recipe_hash] = b"\x89PNG\r\n\x1a\ncached"
 
-    rendered = await schematics.render_now(7, context=ActingContext.worker("test-worker"))
+    rendered = await schematics(actor=WorkerActor(worker_name="test-worker")).render_now(7)
 
     assert rendered.png == b"\x89PNG\r\n\x1a\ncached"
     assert rendered.recipe_hash == prepared.recipe_hash
@@ -901,21 +809,18 @@ async def test_rendering_now_serves_the_recipe_the_queue_already_rendered() -> N
 
 async def test_rendering_now_with_a_different_camera_renders_a_different_recipe() -> None:
     schematics, analyzer, store = service(render_enabled=True, resource_pack=FakeResourcePack())
-    await schematics.attach(
-        7,
-        IngestRequest(data=litematic_bytes(), filename="door.litematic"),
-        publication=original_publication(),
-        context=ActingContext.worker("test-worker"),
+    await schematics(actor=WorkerActor(worker_name="test-worker")).attach(
+        7, IngestRequest(data=litematic_bytes(), filename="door.litematic"), publication=original_publication()
     )
-    prepared = await schematics.prepare_render(7, context=ActingContext.worker("test-worker"))
+    prepared = await schematics(actor=WorkerActor(worker_name="test-worker")).prepare_render(7)
     assert isinstance(prepared, FreshRender)
-    await schematics.publish_fresh_preview(
-        prepared, "https://cdn.example/render.png", "renders/recipe.png", context=ActingContext.worker("test-worker")
+    await schematics(actor=WorkerActor(worker_name="test-worker")).publish_fresh_preview(
+        prepared, "https://cdn.example/render.png", "renders/recipe.png"
     )
     store.render_content[prepared.recipe_hash] = b"\x89PNG\r\n\x1a\ncached"
 
-    rendered = await schematics.render_now(
-        7, request=schematics.render_recipe(yaw=45.0), context=ActingContext.worker("test-worker")
+    rendered = await schematics(actor=WorkerActor(worker_name="test-worker")).render_now(
+        7, request=schematics(actor=WorkerActor(worker_name="test-worker")).render_recipe(yaw=45.0)
     )
 
     assert rendered.from_cache is False
@@ -928,14 +833,12 @@ async def test_rendering_now_with_a_different_camera_renders_a_different_recipe(
 
 async def test_rendering_now_refuses_with_the_reason_rather_than_a_blank_image() -> None:
     schematics, analyzer, _ = service(render_enabled=True, resource_pack=FakeResourcePack(), render_max_block_count=0)
-    await schematics.attach(
-        7,
-        IngestRequest(data=litematic_bytes(), filename="legacy.litematic"),
-        context=ActingContext.worker("test-worker"),
+    await schematics(actor=WorkerActor(worker_name="test-worker")).attach(
+        7, IngestRequest(data=litematic_bytes(), filename="legacy.litematic")
     )
 
     with pytest.raises(SchematicRenderRefusedError) as refusal:
-        await schematics.render_now(7, context=ActingContext.worker("test-worker"))
+        await schematics(actor=WorkerActor(worker_name="test-worker")).render_now(7)
 
     assert refusal.value.reason == RenderSkipReason.OVER_BLOCK_BUDGET.value
     assert refusal.value.public_context == {"reason": "over_block_budget"}
@@ -948,31 +851,30 @@ async def test_rendering_now_reports_a_build_with_no_schematic_as_missing() -> N
     schematics, _, _ = service(render_enabled=True, resource_pack=FakeResourcePack())
 
     with pytest.raises(SchematicNotFoundError):
-        await schematics.render_now(404, context=ActingContext.worker("test-worker"))
+        await schematics(actor=WorkerActor(worker_name="test-worker")).render_now(404)
 
 
 async def test_rendering_now_is_unavailable_where_previews_are_disabled() -> None:
     """The refusal is operational, not a fact about the build, so it is not a skip reason."""
     schematics, analyzer, _ = service(resource_pack=FakeResourcePack())
-    await schematics.attach(
-        7,
-        IngestRequest(data=litematic_bytes(), filename="door.litematic"),
-        publication=original_publication(),
-        context=ActingContext.worker("test-worker"),
+    await schematics(actor=WorkerActor(worker_name="test-worker")).attach(
+        7, IngestRequest(data=litematic_bytes(), filename="door.litematic"), publication=original_publication()
     )
 
     with pytest.raises(SchematicRenderUnavailableError):
-        await schematics.render_now(7, context=ActingContext.worker("test-worker"))
+        await schematics(actor=WorkerActor(worker_name="test-worker")).render_now(7)
     assert analyzer.render_calls == []
 
 
 async def test_measure_timing_persists_evidence_without_editing_a_build() -> None:
     schematics, analyzer, store = service()
-    await schematics.attach(
-        7, IngestRequest(data=litematic_bytes(), filename="door.litematic"), context=ActingContext.worker("test-worker")
+    await schematics(actor=WorkerActor(worker_name="test-worker")).attach(
+        7, IngestRequest(data=litematic_bytes(), filename="door.litematic")
     )
 
-    result = await schematics.measure_timing(7, input_position=(12, 5, -3), context=ActingContext.worker("test-worker"))
+    result = await schematics(actor=WorkerActor(worker_name="test-worker")).measure_timing(
+        7, input_position=(12, 5, -3)
+    )
 
     assert result is analyzer.simulation_output
     assert analyzer.simulate_calls[0][1].input_position == (12, 5, -3)
@@ -990,8 +892,8 @@ async def test_detect_lattice_returns_the_persisted_highest_coverage_candidate()
         region_max=(2, 11, 6),
     )
     schematics, _, _ = service(FakeSchematicAnalyzer(make_analysis(lattice=lattice)))
-    await schematics.attach(
-        7, IngestRequest(data=litematic_bytes(), filename="door.litematic"), context=ActingContext.worker("test-worker")
+    await schematics(actor=WorkerActor(worker_name="test-worker")).attach(
+        7, IngestRequest(data=litematic_bytes(), filename="door.litematic")
     )
 
-    assert await schematics.detect_lattice(7, context=ActingContext.worker("test-worker")) == lattice
+    assert await schematics(actor=WorkerActor(worker_name="test-worker")).detect_lattice(7) == lattice

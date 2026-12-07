@@ -28,6 +28,7 @@ from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_EDIT
 from squid.core.permissions.models import PermissionGrant, PermissionRole, PermissionRoleAssignment
 from squid.runtime import BotApplication
 from squid_ui.testing import RecordingResponder, press_event
+from tests.support.discord import serve
 from tests.support.grants import grants
 from tests.support.permissions import permission_uow_factory
 from tests.support.services import bot_application
@@ -85,7 +86,8 @@ class Bot:
     def __init__(self, *, owner_id: int, application: BotApplication, guild: Guild) -> None:
         self.owner_id = owner_id
         self.owner_ids = None
-        self.services = application
+        self.application = application
+        serve(self, application)
         self.account_ids = AccountIdCache()
         self.actors = DiscordActorResolver(cast(RedstoneSquid, self))
         self.guild = guild
@@ -206,7 +208,7 @@ class TestSubject:
         second = await bot.actors.resolve(context)
 
         assert first is second
-        assert cast(FakeAccountService, bot.services.accounts).lookups == 1
+        assert cast(FakeAccountService, bot.current_application().accounts).lookups == 1
 
     async def test_manage_server_reaches_the_bridge(self) -> None:
         bot, guild = _bot(member_id=9)
@@ -252,14 +254,14 @@ async def test_editor_actor_refreshes_discord_roles_and_bypasses_identity_cache(
     request.client = bot
     request.guild = live_guild
     request.user = old_member
-    await bot.account_ids.resolve(bot.services.accounts, 8)
+    await bot.account_ids.resolve(bot.current_application().accounts, 8)
     first = await bot.actors.resolve(request, refresh=True)
     second = await bot.actors.resolve(request, refresh=True)
     assert first.discord_role_ids == frozenset()
     assert not first.discord_guild_admin
     assert second.account_id == 8
     assert live_guild.fetch_member.await_count == 2
-    assert cast(FakeAccountService, bot.services.accounts).lookups == 3
+    assert cast(FakeAccountService, bot.current_application().accounts).lookups == 3
 
 
 class _GuardedScreen:

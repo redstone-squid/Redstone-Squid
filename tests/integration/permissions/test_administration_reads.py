@@ -18,6 +18,7 @@ from squid.core.permissions.domain.models import (
     ExternalRoleGrantSubject,
     PermissionSubjectFilters,
 )
+from tests.support.database import TEST_WORKER
 
 OWNER = ActingContext.direct(UserActor(account_id=None, discord_user_id=1, is_bot_owner=True))
 NODE = "build.submission.approve"
@@ -31,9 +32,9 @@ async def account(sessions: async_sessionmaker[AsyncSession]) -> int:
         return row.id
 
 
-def administration(sessions: async_sessionmaker[AsyncSession]) -> PermissionAdministrationService:
-    factory = partial(SqlAlchemyUnitOfWork, sessions)
-    return PermissionAdministrationService(PermissionService(uow_factory=factory), uow_factory=factory)
+def administration(sessions: async_sessionmaker[AsyncSession]) -> partial[PermissionAdministrationService]:
+    factory = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
+    return partial(PermissionAdministrationService, PermissionService(uow_factory=factory), uow_factory=factory)
 
 
 async def test_a_stored_grant_is_explained_and_revoked_by_its_id(
@@ -41,40 +42,42 @@ async def test_a_stored_grant_is_explained_and_revoked_by_its_id(
 ) -> None:
     admin = administration(migrated_session_factory)
     subject = AccountGrantSubject(await account(migrated_session_factory))
-    await admin.grant(context=OWNER, subject=subject, pattern=NODE)
-    (grant,) = await admin.rules_for(
-        context=OWNER, filters=PermissionSubjectFilters.for_subject(account_id=subject.account_id)
+    await admin(actor=OWNER.effective).grant(subject=subject, pattern=NODE)
+    (grant,) = await admin(actor=OWNER.effective).rules_for(
+        filters=PermissionSubjectFilters.for_subject(account_id=subject.account_id)
     )
 
-    (decision,) = await admin.explain(subject, context=OWNER, nodes=(NODE,))
+    (decision,) = await admin(actor=OWNER.effective).explain(subject, nodes=(NODE,))
     assert decision.allowed
     assert decision.reason is Reason.RULE
     assert decision.decisive_rule is not None
 
-    await admin.revoke_stored(grant.id, context=OWNER)
+    await admin(actor=OWNER.effective).revoke_stored(grant.id)
     assert (
-        await admin.rules_for(
-            context=OWNER, filters=PermissionSubjectFilters.for_subject(account_id=subject.account_id)
+        await admin(actor=OWNER.effective).rules_for(
+            filters=PermissionSubjectFilters.for_subject(account_id=subject.account_id)
         )
         == ()
     )
     with pytest.raises(NotFoundError):
-        await admin.revoke_stored(grant.id, context=OWNER)
+        await admin(actor=OWNER.effective).revoke_stored(grant.id)
 
 
 async def test_an_assignment_is_removed_by_its_id(migrated_session_factory: async_sessionmaker[AsyncSession]) -> None:
     admin = administration(migrated_session_factory)
-    role = await admin.create_role(context=OWNER, slug="api-reviewer", name="Reviewer", rank=3)
+    role = await admin(actor=OWNER.effective).create_role(slug="api-reviewer", name="Reviewer", rank=3)
     subject = ExternalRoleGrantSubject(guild_id=10, discord_role_id=20)
-    await admin.assign(await admin.role_by_id(role.id, context=OWNER), context=OWNER, subject=subject)
-    (assignment,) = await admin.assignments_for(
-        context=OWNER, filters=PermissionSubjectFilters.for_subject(discord_role_id=20)
+    await admin(actor=OWNER.effective).assign(await admin(actor=OWNER.effective).role_by_id(role.id), subject=subject)
+    (assignment,) = await admin(actor=OWNER.effective).assignments_for(
+        filters=PermissionSubjectFilters.for_subject(discord_role_id=20)
     )
 
-    await admin.unassign_stored(assignment.id, context=OWNER)
+    await admin(actor=OWNER.effective).unassign_stored(assignment.id)
 
     assert (
-        await admin.assignments_for(context=OWNER, filters=PermissionSubjectFilters.for_subject(discord_role_id=20))
+        await admin(actor=OWNER.effective).assignments_for(
+            filters=PermissionSubjectFilters.for_subject(discord_role_id=20)
+        )
         == ()
     )
 
@@ -85,18 +88,20 @@ async def test_explaining_an_account_in_a_guild_needs_discord(
     admin = administration(migrated_session_factory)
 
     with pytest.raises(ServiceUnavailableError):
-        await admin.explain(AccountGrantSubject(await account(migrated_session_factory)), context=OWNER, guild_id=10)
+        await admin(actor=OWNER.effective).explain(
+            AccountGrantSubject(await account(migrated_session_factory)), guild_id=10
+        )
 
 
 async def test_audit_anchors_page_newest_first(migrated_session_factory: async_sessionmaker[AsyncSession]) -> None:
     admin = administration(migrated_session_factory)
     subject = AccountGrantSubject(await account(migrated_session_factory))
     for pattern in ("build.**", "tag.**", "record.**"):
-        await admin.grant(context=OWNER, subject=subject, pattern=pattern)
+        await admin(actor=OWNER.effective).grant(subject=subject, pattern=pattern)
 
-    first = await admin.audit_page(context=OWNER, page_size=2, selector=FIRST_PAGE)
+    first = await admin(actor=OWNER.effective).audit_page(page_size=2, selector=FIRST_PAGE)
     assert [entry.pattern for entry in first.items] == ["record.**", "tag.**"]
     assert first.total == 3
     assert first.next is not None
-    rest = await admin.audit_page(context=OWNER, page_size=2, selector=first.next.selector())
+    rest = await admin(actor=OWNER.effective).audit_page(page_size=2, selector=first.next.selector())
     assert [entry.pattern for entry in rest.items] == ["build.**"]

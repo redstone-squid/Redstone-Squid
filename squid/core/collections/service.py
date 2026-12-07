@@ -8,7 +8,7 @@ from uuid import UUID
 from pydantic import BaseModel, Field
 from whenever import Instant
 
-from squid.core.actors import ActingContext, application_operation
+from squid.core.actors import Actor
 from squid.core.collections.models import Collection, CollectionEntry
 from squid.core.errors import NotFoundError, StaleRevisionError, ValidationError
 from squid.core.unit_of_work import UnitOfWork, UnitOfWorkFactory
@@ -102,14 +102,14 @@ class CollectionUnitOfWork(UnitOfWork, Protocol):
 
 
 class CollectionService:
-    def __init__(self, uow_factory: UnitOfWorkFactory[CollectionUnitOfWork]):
+    def __init__(self, uow_factory: UnitOfWorkFactory[CollectionUnitOfWork], *, actor: Actor):
+        self._actor = actor
         self._uow_factory = uow_factory
 
-    @application_operation
-    async def create(self, settings: CollectionSettings, *, context: ActingContext) -> CollectionSummary:
+    async def create(self, settings: CollectionSettings) -> CollectionSummary:
         async with self._uow_factory() as uow:
             row = Collection(
-                owner_account_id=context.effective.require_account_id(),
+                owner_account_id=self._actor.require_account_id(),
                 title=collection_title(settings),
                 public=settings.public,
             )
@@ -117,17 +117,15 @@ class CollectionService:
             await uow.commit()
             return CollectionSummary(row.id, row.title, row.public, row.revision)
 
-    @application_operation
-    async def list_owned(self, offset: int, limit: int, *, context: ActingContext) -> tuple[CollectionSummary, ...]:
+    async def list_owned(self, offset: int, limit: int) -> tuple[CollectionSummary, ...]:
         async with self._uow_factory() as uow:
-            return await uow.collections.list_owned(context.effective.require_account_id(), offset, limit)
+            return await uow.collections.list_owned(self._actor.require_account_id(), offset, limit)
 
-    @application_operation
-    async def get(self, collection_id: UUID, *, include_private: bool, context: ActingContext) -> CollectionDetail:
+    async def get(self, collection_id: UUID, *, include_private: bool) -> CollectionDetail:
         async with self._uow_factory() as uow:
             row = await uow.collections.get(collection_id, editing=False)
             if row is None or (
-                not row.public and (not include_private or row.owner_account_id != context.effective.linked_account_id)
+                not row.public and (not include_private or row.owner_account_id != self._actor.linked_account_id)
             ):
                 raise NotFoundError
             entries = await uow.collections.entries(collection_id)
@@ -142,25 +140,21 @@ class CollectionService:
             raise StaleRevisionError(expected, row.revision)
         return row
 
-    @application_operation
-    async def delete(self, collection_id: UUID, expected: int | None, *, context: ActingContext) -> None:
+    async def delete(self, collection_id: UUID, expected: int | None) -> None:
         async with self._uow_factory() as uow:
             await uow.collections.delete(
-                await self._owned(uow.collections, collection_id, context.effective.require_account_id(), expected)
+                await self._owned(uow.collections, collection_id, self._actor.require_account_id(), expected)
             )
             await uow.commit()
 
-    @application_operation
     async def edit(
         self,
         collection_id: UUID,
         expected: int | None,
         change: CollectionSettings | AddEntry | MoveEntry | RemoveEntry | EditNote,
-        *,
-        context: ActingContext,
     ) -> CollectionDetail:
         async with self._uow_factory() as uow:
-            row = await self._owned(uow.collections, collection_id, context.effective.require_account_id(), expected)
+            row = await self._owned(uow.collections, collection_id, self._actor.require_account_id(), expected)
             entries = await uow.collections.entries(collection_id)
             by_id = {entry.id: entry for entry in entries}
             match change:

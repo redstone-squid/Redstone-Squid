@@ -7,7 +7,6 @@ import pytest
 from litestar.testing import TestClient
 from whenever import Date, Instant
 
-from squid.core.actors import ActingContext
 from squid.core.diagnostics.domain import (
     EVERY_REPORT,
     ErrorReportDayCount,
@@ -47,24 +46,19 @@ class StubErrorReports:
         self.filters: list[ErrorReportFilters] = []
         self.retention_hours = 168
 
-    async def lookup(self, reference: str, *, context: ActingContext) -> tuple[ErrorReport, int]:
+    async def lookup(self, reference: str) -> tuple[ErrorReport, int]:
         if self._report is None:
             raise ErrorReportNotFoundError(context={"reference": reference})
         return self._report, self._matches
 
     async def recent(
-        self,
-        *,
-        context: ActingContext,
-        selector: PageSelector = FIRST_PAGE,
-        page_size: int = 20,
-        filters: ErrorReportFilters = EVERY_REPORT,
+        self, *, selector: PageSelector = FIRST_PAGE, page_size: int = 20, filters: ErrorReportFilters = EVERY_REPORT
     ) -> Page[ErrorReport]:
         self.filters.append(filters)
         shown = self._report is not None and (self._report.work_lost or not filters.work_lost_only)
         return offset_page([self._report] if shown else [], offset=selector.offset, page_size=page_size)
 
-    async def daily_counts(self, *, context: ActingContext) -> list[ErrorReportDayCount]:
+    async def daily_counts(self) -> list[ErrorReportDayCount]:
         return [ErrorReportDayCount(day=Date(2026, 8, 17), surface="route", count=3)]
 
 

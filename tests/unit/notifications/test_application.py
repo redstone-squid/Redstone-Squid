@@ -1,12 +1,13 @@
 """Notification edit policy and background cleanup contracts."""
 
+from functools import partial
 from typing import cast
 from unittest.mock import AsyncMock
 
 import pytest
 from pydantic import JsonValue
 
-from squid.core.actors import ActingContext, UserActor
+from squid.core.actors import ActingContext, UserActor, WorkerActor
 from squid.core.edits.domain import EditCommand, EditValues, Revision
 from squid.core.errors import OwnershipRequiredError
 from squid.core.notifications import NotificationPreferences, NotificationService
@@ -89,10 +90,11 @@ async def test_cleanup_reads_retention_each_time() -> None:
         permissions=AsyncMock(spec=PermissionService),
         uow_factory=lambda: NotificationUnitOfWork(cast(NotificationRepository, repository)),
         runtime_settings=settings.get_runtime,
+        actor=WorkerActor(worker_name="test-worker"),
     )
-    assert await service.cleanup(context=ActingContext.worker("test-worker")) == 1
+    assert await service.cleanup() == 1
     settings.value = RuntimeSettings(notification_retention_days=7)
-    assert await service.cleanup(context=ActingContext.worker("test-worker")) == 1
+    assert await service.cleanup() == 1
     assert repository.days == [90, 7]
 
 
@@ -103,9 +105,11 @@ async def test_inbox_checks_the_reader_and_filters_staff_rows(staff: bool) -> No
     repository.count_inbox.return_value = 0
     permissions = AsyncMock(spec=PermissionService)
     permissions.check.return_value.allowed = staff
-    service = NotificationService(permissions=permissions, uow_factory=lambda: NotificationUnitOfWork(repository))
+    service = partial(
+        NotificationService, permissions=permissions, uow_factory=lambda: NotificationUnitOfWork(repository)
+    )
     context = ActingContext.direct(UserActor(account_id=7))
-    await service.inbox(context=context)
+    await service(actor=context.effective).inbox()
     permissions.require.assert_awaited_once_with(context.effective, ACCOUNT_SELF_READ)
     permissions.check.assert_awaited_once_with(context.effective, BUILD_SUBMISSION_VIEW_PENDING)
     assert repository.list_inbox.await_args.args == (7,)

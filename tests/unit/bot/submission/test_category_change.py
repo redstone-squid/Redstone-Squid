@@ -1,6 +1,5 @@
 """The moderator reviews a new category and its subtype facts before saving."""
 
-from typing import cast
 from unittest.mock import AsyncMock
 
 import squid_ui.ext.discord as sd
@@ -13,12 +12,14 @@ from squid.core.edits.application import EditRunner
 from squid_reactivity import transaction
 from squid_ui.ext.discord.testing import assert_within_limits, commit_render, payload_texts
 from tests.support.build_edit_runner import build_edit_actor
+from tests.support.discord import FakeClient
+from tests.support.services import bot_application
 
 
 def test_category_preview_keeps_old_facts_visible_and_shows_destination_facts() -> None:
     screen = BuildCategoryEditor(
         Door(id=7, width=8, door_width=3),
-        cast(EditRunner, AsyncMock()),
+        FakeClient.serving(bot_application(edits=AsyncMock(spec=EditRunner))),
         build_edit_actor,
         AsyncMock(),
     )

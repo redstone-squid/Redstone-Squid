@@ -4,7 +4,6 @@ from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from typing import Protocol
 
-from squid.core.actors import ActingContext, application_operation
 from squid.core.builds.application.queries import CreatorBuilds, CreatorCollaborator, CreatorYear
 from squid.core.builds.domain import BuildListFilters, BuildStatus
 from squid.core.catalogue.domain.titles import CatalogueName
@@ -85,8 +84,7 @@ class CatalogueStatsService:
     def __init__(self, *, uow_factory: UnitOfWorkFactory[CatalogueStatsUnitOfWork]) -> None:
         self._uow_factory = uow_factory
 
-    @application_operation
-    async def stats(self, *, context: ActingContext) -> CatalogueStats:
+    async def stats(self) -> CatalogueStats:
         async with self._uow_factory() as uow:
             return CatalogueStats(
                 builds=await uow.builds.count(statuses=frozenset({BuildStatus.APPROVED})),
@@ -94,8 +92,7 @@ class CatalogueStatsService:
                 creators=await uow.builds.count_creators(),
             )
 
-    @application_operation
-    async def creator_stats(self, filters: BuildListFilters, *, context: ActingContext) -> CreatorStats:
+    async def creator_stats(self, filters: BuildListFilters) -> CreatorStats:
         """Summarize the approved builds in a creator's catalogue listing and the records they hold."""
         async with self._uow_factory() as uow:
             builds = await uow.builds.creator_builds(filters)

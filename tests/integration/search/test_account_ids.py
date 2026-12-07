@@ -11,7 +11,6 @@ from whenever import Instant
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.domain import PRIVACY_NOTICE_VERSION, ClaimStatus, PrivacyNoticeReceipt
 from squid.core.accounts.models import AccountIdentity, CreatorAlias
-from squid.core.actors import ActingContext, AnonymousActor
 from squid.core.builds.domain import BuildListFilters, BuildStatus
 from squid.core.persistence.base import Base
 from squid.core.search.application import SearchService
@@ -19,6 +18,7 @@ from squid.core.search.domain import SearchRequest, SearchScope
 from squid.core.search.infrastructure.projection import SearchProjectionWorker
 from tests.support.build_edits import build_edit_session
 from tests.support.build_edits import transact_build_edit as transact
+from tests.support.database import TEST_WORKER
 from tests.support.public_builds import public_builds
 
 JAVA_UUID = UUID("11111111-1111-1111-1111-111111111111")
@@ -48,9 +48,7 @@ async def _credited_build(
 
 async def _project(session_factory: async_sessionmaker[AsyncSession]) -> None:
     async with session_factory.begin() as session:
-        while (
-            await SearchProjectionWorker(session).process_batch(limit=100, context=ActingContext.worker("test-worker"))
-        ) != (0, 0):
+        while (await SearchProjectionWorker(session).process_batch(limit=100)) != (0, 0):
             pass
 
 
@@ -59,18 +57,15 @@ async def _owners(uow_factory: partial[SqlAlchemyUnitOfWork], build_id: int) -> 
 
 
 async def _found(service: SearchService, query: str, scope: SearchScope = SearchScope.BUILDS) -> set[str]:
-    return {
-        hit.source_id
-        for hit in (
-            await service.search(SearchRequest(query, scope=scope), context=ActingContext.direct(AnonymousActor()))
-        ).hits
-    }
+    return {hit.source_id for hit in (await service.search(SearchRequest(query, scope=scope))).hits}
 
 
 async def test_account_ids_follow_claims_and_identity_visibility(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    uow_factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, verification_code_pepper="pepper")
+    uow_factory = partial(
+        SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER, verification_code_pepper="pepper"
+    )
     account = await transact(
         uow_factory,
         lambda uow: uow.accounts.create(
@@ -141,7 +136,9 @@ async def test_account_ids_follow_claims_and_identity_visibility(
 async def test_a_merged_accounts_old_id_still_finds_its_builds(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    uow_factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, verification_code_pepper="pepper")
+    uow_factory = partial(
+        SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER, verification_code_pepper="pepper"
+    )
     surviving = await transact(
         uow_factory,
         lambda uow: uow.accounts.create(consent=CONSENT, identities=(AccountIdentity.discord(1),)),

@@ -7,7 +7,7 @@ from uuid import UUID
 
 from whenever import Instant
 
-from squid.core.actors import ActingContext, Actor, WorkerActor, application_operation
+from squid.core.actors import Actor, WorkerActor
 from squid.core.builds.application.edit_answers import BuildAnswers
 from squid.core.builds.application.edit_values import BuildState
 from squid.core.builds.application.ports import (
@@ -41,7 +41,6 @@ from squid.core.permissions.domain.catalogue import (
 )
 from squid.core.unit_of_work import UnitOfWorkFactory
 from squid.core.voting.domain import BuildEditVoteTarget
-from squid.core.worker_context import worker_scope
 
 _edit_manifest = cache(build_edit_manifest)
 
@@ -62,7 +61,9 @@ class BuildService:
         *,
         uow_factory: UnitOfWorkFactory[BuildUnitOfWork],
         permissions: PermissionService | None = None,
+        actor: Actor,
     ) -> None:
+        self._actor = actor
         self._uow_factory = uow_factory
         self._locks = locks
         self._restrictions = restrictions
@@ -70,40 +71,39 @@ class BuildService:
         self._tags = tags
         self._permissions = permissions
 
-    @application_operation
-    async def get(self, build_id: int, *, context: ActingContext) -> Build | None:
+    async def get(self, build_id: int) -> Build | None:
         async with self._uow_factory() as uow:
             build = await uow.builds.get_by_id(build_id)
-            if build is None or not await visible_builds((build,), context, self._permissions, editing=True, uow=uow):
+            if build is None or not await visible_builds(
+                (build,), self._actor, self._permissions, editing=True, uow=uow
+            ):
                 return None
             return build
 
-    @application_operation
-    async def get_by_source_submission_draft_id(self, draft_id: UUID, *, context: ActingContext) -> Build | None:
+    async def get_by_source_submission_draft_id(self, draft_id: UUID) -> Build | None:
         """Return the build previously finalized from a synchronized draft, if any."""
         async with self._uow_factory() as uow:
             build = await uow.builds.get_by_source_submission_draft_id(draft_id)
-            if build is None or not await visible_builds((build,), context, self._permissions, editing=True, uow=uow):
+            if build is None or not await visible_builds(
+                (build,), self._actor, self._permissions, editing=True, uow=uow
+            ):
                 return None
             return build
 
-    @application_operation
-    async def next_attachment_review(self, after: int, *, context: ActingContext) -> int | None:
+    async def next_attachment_review(self, after: int) -> int | None:
         async with self._uow_factory() as uow:
             if self._permissions is None:
                 raise AuthorizationError
-            await self._permissions.require(context.effective, BUILD_SUBMISSION_EDIT, uow=uow)
+            await self._permissions.require(self._actor, BUILD_SUBMISSION_EDIT, uow=uow)
             return await uow.builds.next_attachment_review(after)
 
-    @application_operation
-    async def list_ids_for_source_message(self, message_id: int, *, context: ActingContext) -> Sequence[int]:
+    async def list_ids_for_source_message(self, message_id: int) -> Sequence[int]:
         """Return IDs of builds linked to a Discord source message, in ascending order."""
         async with self._uow_factory() as uow:
             builds = await uow.builds.list_for_source_message(message_id)
-            visible = await visible_builds(builds, context, self._permissions, editing=True, uow=uow)
+            visible = await visible_builds(builds, self._actor, self._permissions, editing=True, uow=uow)
             return tuple(build.id for build in visible)
 
-    @application_operation
     async def save(
         self,
         build: Build,
@@ -112,33 +112,28 @@ class BuildService:
         operation: HistoryOperation = "edit",
         correlation_kind: str | None = None,
         correlation_id: str | None = None,
-        context: ActingContext,
     ) -> Build:
         """Prepare and persist a build.
 
         Workers use this operation to persist a complete aggregate.
         """
-        actor = context.require_worker()
+        actor = self._actor.require_worker()
         history = BuildEditContext.from_actor(
             actor, source=source, operation=operation, correlation_kind=correlation_kind, correlation_id=correlation_id
         )
         await self._persist(build, context=history)
         return build
 
-    async def clean_stale_locks(self, *, context: ActingContext, older_than: Instant) -> None:
+    async def clean_stale_locks(self, *, older_than: Instant) -> None:
         """Ask the lock manager to reclaim expired leases."""
-        with worker_scope(context):
-            await self._locks.clean_stale(older_than=older_than)
+        self._actor.require_worker()
+        await self._locks.clean_stale(older_than=older_than)
 
-    @application_operation
-    async def sort_restrictions(
-        self, restrictions: Sequence[str], *, context: ActingContext
-    ) -> dict[RestrictionTypeLiteral, list[str]]:
+    async def sort_restrictions(self, restrictions: Sequence[str]) -> dict[RestrictionTypeLiteral, list[str]]:
         """Group restriction names by bucket without writing them onto a build."""
         definitions = await self._restrictions.fetch_all_restrictions()
         return sort_restrictions(restrictions, {definition.name: definition.type for definition in definitions})
 
-    @application_operation
     async def prepare_for_account(
         self,
         build: Build,
@@ -147,13 +142,9 @@ class BuildService:
         source_submission_draft_id: UUID,
         display_name: str | None,
         ai_generated: bool,
-        context: ActingContext,
     ) -> Build:
         """Resolve submission metadata and derived values before the caller's transaction."""
-        if (
-            not isinstance(context.effective, WorkerActor)
-            and context.effective.require_account_id() != submitter_account_id
-        ):
+        if not isinstance(self._actor, WorkerActor) and self._actor.require_account_id() != submitter_account_id:
             raise AuthorizationError
         build.submitter_account_id = submitter_account_id
         build.source_submission_draft_id = source_submission_draft_id
@@ -163,10 +154,7 @@ class BuildService:
         await self._prepare_for_persistence(build)
         return build
 
-    @application_operation
-    async def report_compatibility(
-        self, build_id: int, version: str, *, compatible: bool, context: ActingContext
-    ) -> bool:
+    async def report_compatibility(self, build_id: int, version: str, *, compatible: bool) -> bool:
         """Record that a build works or fails on a release, and return whether the result counts yet.
 
         Results from the build's maintainers and from moderators count at once. Other members may
@@ -174,7 +162,7 @@ class BuildService:
         again replaces their waiting result. A release without an edition, such as "1.21.4", is
         read in the build's edition, or Java when the build names none or both.
         """
-        actor = context.effective
+        actor = self._actor
         account_id = actor.require_account_id()
         if self._permissions is None:
             raise AuthorizationError
@@ -196,37 +184,29 @@ class BuildService:
             await uow.commit()
             return confirmed
 
-    @application_operation
-    async def pending_version_results(self, build_id: int, *, context: ActingContext) -> list[PendingVersionResults]:
+    async def pending_version_results(self, build_id: int) -> list[PendingVersionResults]:
         """Unconfirmed results on a build anyone can see. They do not change the build's releases."""
         async with self._uow_factory() as uow:
             build = await uow.builds.get_by_id(build_id)
-            if build is None or not await visible_builds((build,), context, self._permissions, uow=uow):
+            if build is None or not await visible_builds((build,), self._actor, self._permissions, uow=uow):
                 raise BuildNotFoundError(build_id)
             return await uow.builds.pending_version_results(build_id)
 
-    @application_operation
-    async def may_settle_version_results(self, build_id: int, *, context: ActingContext) -> bool:
+    async def may_settle_version_results(self, build_id: int) -> bool:
         """Whether the caller maintains or moderates the build, so may confirm members' results."""
         async with self._uow_factory() as uow:
             build = await uow.builds.get_by_id(build_id)
-            return build is not None and await self._settles_results(build, context.effective, uow)
+            return build is not None and await self._settles_results(build, self._actor, uow)
 
-    @application_operation
-    async def pending_version_result_page(
-        self, offset: int, limit: int, *, context: ActingContext
-    ) -> list[PendingVersionResults]:
+    async def pending_version_result_page(self, offset: int, limit: int) -> list[PendingVersionResults]:
         """Unconfirmed results on every build, grouped by build and release, oldest first."""
         if self._permissions is None:
             raise AuthorizationError
-        await self._permissions.require(context.effective, BUILD_SUBMISSION_EDIT)
+        await self._permissions.require(self._actor, BUILD_SUBMISSION_EDIT)
         async with self._uow_factory() as uow:
             return await uow.builds.pending_version_results(None, offset, limit)
 
-    @application_operation
-    async def settle_version_results(
-        self, build_id: int, version: str, *, compatible: bool | None, context: ActingContext
-    ) -> list[int | None]:
+    async def settle_version_results(self, build_id: int, version: str, *, compatible: bool | None) -> list[int | None]:
         """Confirm the waiting results on a release that agree with `compatible`, and reject the rest.
 
         None rejects them all. Only the build's maintainers and moderators may settle results.
@@ -235,7 +215,7 @@ class BuildService:
         Raises:
             NotFoundError: No results were waiting on that release.
         """
-        actor = context.effective
+        actor = self._actor
         reviewer_id = actor.require_account_id()
         async with self._uow_factory() as uow:
             build = await uow.builds.get_for_update(build_id)
@@ -259,7 +239,6 @@ class BuildService:
             and (await self._permissions.check(actor, BUILD_SUBMISSION_EDIT, uow=uow)).allowed
         )
 
-    @application_operation
     async def apply_edit(
         self,
         build_id: int,
@@ -268,10 +247,9 @@ class BuildService:
         extra_info: Info | None = None,
         expected_revision: int | None = None,
         source: str = "build_edit",
-        context: ActingContext,
     ) -> Build:
         """Write `spec`, and `extra_info` if given, then recheck authority and revision before saving."""
-        actor = context.effective
+        actor = self._actor
         if actor.linked_account_id is None:
             raise AccountRequiredError
         build = await self._get_required(build_id)
@@ -279,7 +257,7 @@ class BuildService:
         changes_extra_info = extra_info is not None and extra_info != build.extra_info
         if extra_info is not None:
             build.extra_info = extra_info
-        await self.prepare_edit(build, replace(BuildState.of(build), spec=spec), context=context)
+        await self.prepare_edit(build, replace(BuildState.of(build), spec=spec), actor=actor)
         await self._persist_prepared(
             build,
             actor=actor,
@@ -294,16 +272,10 @@ class BuildService:
             assert build.id is not None
             raise BuildRevisionMismatchError(build.id, expected=expected_revision, current=build.revision)
 
-    @application_operation
     async def edit_decision(
-        self,
-        build: Build,
-        fields: set[str],
-        *,
-        uow: BuildUnitOfWork | None = None,
-        context: ActingContext,
+        self, build: Build, fields: set[str], *, actor: Actor, uow: BuildUnitOfWork | None = None
     ) -> BuildEditDecision:
-        actor = context.effective
+        """Decide how `actor` may change `fields` on `build`."""
         if self._permissions is None:
             msg = "Authorized editing requires a permission service."
             raise InvalidStateError(msg)
@@ -315,31 +287,27 @@ class BuildService:
             is_moderator=is_moderator,
         )
 
-    @application_operation
-    async def authorize_edit(self, build: Build, *, uow: BuildUnitOfWork | None = None, context: ActingContext) -> None:
-        """Require direct authority for workflows that apply extracted build facts."""
-        if await self.edit_decision(build, {"recalculation"}, uow=uow, context=context) is not BuildEditDecision.DIRECT:
+    async def authorize_edit(self, build: Build, *, actor: Actor, uow: BuildUnitOfWork | None = None) -> None:
+        """Require that `actor` may directly apply extracted build facts."""
+        if await self.edit_decision(build, {"recalculation"}, actor=actor, uow=uow) is not BuildEditDecision.DIRECT:
             raise AuthorizationError
 
-    @application_operation
-    async def prepare_edit(
-        self, build: Build, state: BuildState, *, suggestion: bool = False, context: ActingContext
-    ) -> Build:
-        """Write `state` onto `build` without saving. The writer checks changed fields against the locked build."""
+    async def prepare_edit(self, build: Build, state: BuildState, *, actor: Actor, suggestion: bool = False) -> Build:
+        """Write `state` onto `build` for `actor` without saving.
+
+        The writer checks changed fields against the locked build.
+        """
         if (
             not (suggestion and build.submission_status is BuildStatus.APPROVED)
-            and await self.edit_decision(build, set(), context=context) is BuildEditDecision.DENY
+            and await self.edit_decision(build, set(), actor=actor) is BuildEditDecision.DENY
         ):
             raise AuthorizationError
         await self._apply_state(build, state)
         return build
 
-    @application_operation
-    async def apply_reviewed_edit(
-        self, target: BuildEditVoteTarget, *, author_account_id: int, vote_id: int, context: ActingContext
-    ) -> bool:
+    async def apply_reviewed_edit(self, target: BuildEditVoteTarget, *, author_account_id: int, vote_id: int) -> bool:
         """Apply the exact reviewed change once, if its base revision still exists."""
-        if context.require_worker() != "events.core.vote_session.closed":
+        if self._actor.require_worker() != "events.core.vote_session.closed":
             raise AuthorizationError
         async with self._uow_factory() as uow:
             build = await uow.builds.get_for_update(target.build_id)
@@ -370,7 +338,6 @@ class BuildService:
             await uow.commit()
             return True
 
-    @application_operation
     async def approve(
         self,
         build_id: int,
@@ -380,10 +347,9 @@ class BuildService:
         operation: HistoryOperation = "moderation",
         correlation_kind: str | None = None,
         correlation_id: str | None = None,
-        context: ActingContext,
     ) -> Build:
         """Apply a vote approval under the build lease, ignoring builds already reviewed."""
-        principal = context.effective
+        principal = self._actor
         actor = principal.worker_name if isinstance(principal, WorkerActor) else principal.require_account_id()
         history = BuildEditContext.from_actor(
             actor, source=source, operation=operation, correlation_kind=correlation_kind, correlation_id=correlation_id
@@ -405,7 +371,7 @@ class BuildService:
             else:
                 if self._permissions is None:
                     raise AuthorizationError
-                await self._permissions.require(context.effective, BUILD_SUBMISSION_APPROVE, uow=uow)
+                await self._permissions.require(self._actor, BUILD_SUBMISSION_APPROVE, uow=uow)
             build = await self._get_for_update(uow, build_id)
             if reviewed_revision is not None and build.revision != reviewed_revision:
                 return build
@@ -415,7 +381,6 @@ class BuildService:
             await uow.commit()
         return build
 
-    @application_operation
     async def reject(
         self,
         build_id: int,
@@ -425,10 +390,9 @@ class BuildService:
         operation: HistoryOperation = "moderation",
         correlation_kind: str | None = None,
         correlation_id: str | None = None,
-        context: ActingContext,
     ) -> Build:
         """Apply a vote rejection under the build lease, ignoring builds already reviewed."""
-        principal = context.effective
+        principal = self._actor
         actor = principal.worker_name if isinstance(principal, WorkerActor) else principal.require_account_id()
         history = BuildEditContext.from_actor(
             actor, source=source, operation=operation, correlation_kind=correlation_kind, correlation_id=correlation_id
@@ -450,7 +414,7 @@ class BuildService:
             else:
                 if self._permissions is None:
                     raise AuthorizationError
-                await self._permissions.require(context.effective, BUILD_SUBMISSION_REJECT, uow=uow)
+                await self._permissions.require(self._actor, BUILD_SUBMISSION_REJECT, uow=uow)
             build = await self._get_for_update(uow, build_id)
             if reviewed_revision is not None and build.revision != reviewed_revision:
                 return build
@@ -461,7 +425,7 @@ class BuildService:
         return build
 
     async def _get_required(self, build_id: int) -> Build:
-        build = await self.get(build_id, context=ActingContext.current())
+        build = await self.get(build_id)
         if build is None:
             raise BuildNotFoundError(build_id)
         return build
@@ -517,10 +481,7 @@ class BuildService:
                     fields = {name for name, _, _ in BuildState.of(current).changes_to(BuildState.of(build))}
                     if changes_extra_info:
                         fields.add("extra_info")
-                    if (
-                        await self.edit_decision(current, fields, uow=uow, context=ActingContext.for_actor(actor))
-                        is not BuildEditDecision.DIRECT
-                    ):
+                    if await self.edit_decision(current, fields, actor=actor, uow=uow) is not BuildEditDecision.DIRECT:
                         raise AuthorizationError
                 await uow.builds.save(build)
                 await uow.commit()
@@ -533,7 +494,7 @@ class BuildService:
         if state.verified:
             build.ai_generated = False
         if state.showcase_tags != showcase_tags:
-            await replace_showcase_tags(build, state.showcase_tags, self._tags, context=ActingContext.current())
+            await replace_showcase_tags(build, state.showcase_tags, self._tags)
         await self._prepare_for_persistence(build)
         problems = _edit_manifest().transition_issues(
             build.category.value.lower(), before, BuildAnswers.of(build).answers, origin=SubmissionOrigin.DISCORD
@@ -546,7 +507,7 @@ class BuildService:
         # Resolve the editable tag names into tag assignments here, at the
         # last application-owned step, so the repository persists build.tags
         # verbatim and unresolvable names are recorded before anything is saved.
-        await apply_build_tags(build, self._tags, context=ActingContext.current())
+        await apply_build_tags(build, self._tags)
 
 
 def _release_name(build: Build, version: str) -> str:

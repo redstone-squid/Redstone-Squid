@@ -11,7 +11,7 @@ from whenever import Instant
 from squid.bot.submission.ui.drafts import DraftEditorScreen
 from squid.bot.submission.ui.inference import reopen_inference
 from squid.core.accounts.domain import PrivacyNoticeReceipt
-from squid.core.actors import ActingContext, Actor, UserActor
+from squid.core.actors import Actor, UserActor
 from squid.core.builds.form import (
     CURRENT_SUBMISSION_SCHEMA,
     CURRENT_SUBMISSION_SCHEMA_REVISION,
@@ -28,41 +28,48 @@ from squid.core.submissions.application.inference_runs import SubmissionInferenc
 from squid.core.submissions.domain import DraftSnapshot, DraftStatus
 from tests.e2e.discord.environment import command_environment, displayed_text
 from tests.support.accounts import FakeAccountRepository, InMemoryAccountService
+from tests.support.acting import ActorBound, FollowsOpener
+from tests.support.database import TEST_WORKER
 from tests.support.services import bot_application
 from tests.support.submission_form import Finalization, Forms, Intake
 
 EXTENSION = "squid.bot.submission.cog"
 
 
-class DraftListing(SubmissionDraftService):
+class DraftListing(ActorBound, SubmissionDraftService):
     def __init__(self, drafts: tuple[StoredDraft, ...] = ()) -> None:
         self.drafts = drafts
         self.owners: list[int] = []
         self.staff: list[Actor] = []
 
     @override
-    async def list_active(self, *, limit: int = 10, context: ActingContext) -> tuple[StoredDraft, ...]:
-        account_id = context.effective.require_account_id()
+    async def list_active(self, *, limit: int = 10) -> tuple[StoredDraft, ...]:
+        actor = self.acting_actor()
+        account_id = actor.require_account_id()
         self.owners.append(account_id)
         return self.drafts
 
     @override
-    async def attention_inbox(
-        self, *, context: ActingContext, selector: PageSelector = FIRST_PAGE, page_size: int = 20
-    ) -> Page[StoredDraft]:
-        self.staff.append(context.effective)
+    async def attention_inbox(self, *, selector: PageSelector = FIRST_PAGE, page_size: int = 20) -> Page[StoredDraft]:
+        actor = self.acting_actor()
+        self.staff.append(actor)
         return offset_page(self.drafts, offset=selector.offset, page_size=page_size)
 
 
-class InferenceListing(SubmissionInferenceRuns):
+class InferenceListing(ActorBound, SubmissionInferenceRuns):
     def __init__(self, runs: tuple[UUID, ...] = ()) -> None:
         self.runs = runs
         self.requests: list[tuple[Actor, bool]] = []
 
     @override
-    async def list_active(self, *, context: ActingContext, inbox: bool = False) -> tuple[UUID, ...]:
-        self.requests.append((context.effective, inbox))
+    async def list_active(self, *, inbox: bool = False) -> tuple[UUID, ...]:
+        actor = self.acting_actor()
+        self.requests.append((actor, inbox))
         return self.runs
+
+
+class Drafts(FollowsOpener, SubmissionDraftService):
+    pass
 
 
 def saved_draft(identifier: int, *, account_id: int = 1, status: DraftStatus = DraftStatus.EDITING) -> StoredDraft:
@@ -151,7 +158,9 @@ async def test_staff_loses_access_to_an_inbox_draft_after_authority_is_revoked(b
     uow.submission_drafts.get.return_value = draft
     uow.submission_drafts.list_attention.return_value = Page((draft,), 1, None, None)
     permissions = PermissionService(uow_factory=lambda: uow)
-    drafts = SubmissionDraftService(CheckedInFormManifestRegistry(), permissions=permissions, uow_factory=lambda: uow)
+    drafts = Drafts(
+        CheckedInFormManifestRegistry(), permissions=permissions, uow_factory=lambda: uow, actor=TEST_WORKER.effective
+    )
     application = bot_application(
         accounts=InMemoryAccountService(accounts),
         permissions=permissions,

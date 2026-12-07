@@ -13,7 +13,6 @@ from squid.bot.routes import AppRequest, AppRoutes, ScreenUnavailable
 from squid.bot.ui import card_node, tr
 from squid.core.accounts.application import AccountService
 from squid.core.accounts.domain import PublicCreatorProfile
-from squid.core.actors import ActingContext
 from squid.core.notifications.domain import SubscriptionKind, SubscriptionTarget
 from squid.core.search.application.completion import render_value
 from squid_ui.ext.discord.target_types import ComponentsV2Target
@@ -43,7 +42,7 @@ class CreatorPage(sd.Screen[None, Any, RedstoneSquid]):
         Raises:
             ScreenUnavailable: No creator has this public ID.
         """
-        profile = await accounts.get_public_profile(public_id, context=ActingContext.current())
+        profile = await accounts.get_public_profile(public_id)
         if profile is None:
             raise ScreenUnavailable(
                 tr(t"bot-verify-that-creator-page-could-not-be-found = That creator page could not be found.")
@@ -54,7 +53,9 @@ class CreatorPage(sd.Screen[None, Any, RedstoneSquid]):
     @classmethod
     async def open(cls, request: AppRequest, public_id: UUID) -> Self:
         """Open a creator page privately for the requester."""
-        return await cls.load(request.client.services.accounts, public_id, tr(t"creator-page-fallback-name = Creator"))
+        return await cls.load(
+            request.client.current_application().accounts, public_id, tr(t"creator-page-fallback-name = Creator")
+        )
 
     @property
     def public_id(self) -> UUID:

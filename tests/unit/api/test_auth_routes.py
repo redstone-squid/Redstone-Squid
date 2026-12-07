@@ -17,12 +17,14 @@ from squid.api.dependencies import CurrentCaller
 from squid.config import OAuthClientCredentials
 from squid.core.accounts.domain import IdentityProvider, PrivacyNoticeReceipt
 from squid.core.accounts.models import Account
-from squid.core.actors import ActingContext, current_acting_context
+from squid.core.actors import current_acting_context
 from squid.core.auth.application.providers import DiscordOAuthProvider
 from squid.core.auth.application.web import WebSessionService
 from squid.core.auth.impersonation import AuthorizedImpersonation
 from squid.core.exports import Download
 from squid.core.idempotency import IdempotencyService, PendingRequest, StoredResponse, UnsafeHttpMethod
+from tests.support.acting import acting
+from tests.support.database import TEST_WORKER
 from tests.support.identity_uow import WebScope
 from tests.unit.api.fakes import TEST_CONFIG, TEST_SYNERGY_SECRET, build_app
 from tests.unit.auth.application.fakes import HOLDER_PUBLIC_ID, AccountServiceRecorder, SessionRepository
@@ -37,7 +39,6 @@ class IdempotencyRecorder(IdempotencyService):
         self,
         *,
         caller: str,
-        context: ActingContext,
         key: str,
         fingerprint: bytes,
         method: UnsafeHttpMethod,
@@ -82,8 +83,12 @@ def login() -> Iterator[BrowserLogin]:
     provider = DiscordOAuthProvider(credentials, upstream)
     sessions = SessionRepository()
     accounts = AccountServiceRecorder()
+    # One service serves every request, so each unit of work takes the request's own context.
     auth = WebSessionService(
-        {provider.slug: provider}, 336, "test-session-pepper", uow_factory=lambda: WebScope(sessions, accounts)
+        {provider.slug: provider},
+        336,
+        "test-session-pepper",
+        uow_factory=lambda: WebScope(sessions, accounts, context=acting()),
     )
     idempotency = IdempotencyRecorder()
     config = TEST_CONFIG.model_copy(
@@ -241,7 +246,7 @@ def test_impersonation_header_is_request_scoped_and_bound_to_browser_login(login
     assert login.sessions.account_id is not None
     session_id = uuid4()
     use_id = uuid4()
-    service = login.client.app.state.runtime.services.impersonation
+    service = login.client.app.state.runtime.open(TEST_WORKER).impersonation
     service.use.return_value = AuthorizedImpersonation(
         Account(id=77, consent=PrivacyNoticeReceipt.grant_current()), None, use_id
     )
@@ -264,8 +269,7 @@ def test_impersonation_header_is_request_scoped_and_bound_to_browser_login(login
     assert response.json() == 77
     assert response.headers["cache-control"] == "no-store"
     binding, handle, _ = service.use.await_args.args
-    operator = service.use.await_args.kwargs["context"].operator
-    assert (operator.account_id, binding, handle) == (login.sessions.account_id, "browser:session-id", session_id)
+    assert (binding, handle) == ("browser:session-id", session_id)
     assert login.client.get("/v1/acting-probe").json() == login.sessions.account_id
     assert (
         login.client.get("/v1/acting-probe", headers=headers | {"Authorization": TEST_SYNERGY_SECRET}).status_code
@@ -292,7 +296,7 @@ def test_account_export_delivers_the_selected_file_to_its_owner(login: BrowserLo
     endpoint = "/v1/accounts/me/export?format=csv"
     assert login.client.get(endpoint).status_code in (401, 403)
     login.sign_in()
-    exports = login.client.app.state.runtime.services.account_exports
+    exports = login.client.app.state.runtime.open(TEST_WORKER).account_exports
     exports.download.return_value = Download(b"archive bytes", "zip", "application/zip")
     response = login.client.get(endpoint)
     assert response.status_code == 200
@@ -301,4 +305,3 @@ def test_account_export_delivers_the_selected_file_to_its_owner(login: BrowserLo
     assert "no-store" in response.headers["cache-control"]
     assert response.headers["content-disposition"] == 'attachment; filename="squid-account.zip"'
     assert exports.download.await_args.args == ("csv",)
-    assert exports.download.await_args.kwargs["context"].effective.account_id is not None

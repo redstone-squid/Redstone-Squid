@@ -1,6 +1,7 @@
 """Account application service tests."""
 
 from dataclasses import replace
+from functools import partial
 from uuid import UUID
 
 import pytest
@@ -73,13 +74,11 @@ async def test_discord_login_creates_an_account_without_making_discord_primary()
 async def test_indexing_is_independent_of_old_receipts_and_shared_across_settings() -> None:
     repository = FakeAccountRepository()
     account = repository.seed_account(123, consent=CONSENT)
-    service = InMemoryAccountService(repository)
+    service = partial(InMemoryAccountService, repository)
     assert not account.discord_build_indexing_enabled
-    await service.set_discord_build_indexing(enabled=True, context=ActingContext.direct(UserActor(discord_user_id=123)))
+    await service(actor=UserActor(discord_user_id=123)).set_discord_build_indexing(enabled=True)
     assert repository.accounts[account.id].discord_build_indexing_enabled
-    await service.set_discord_build_indexing(
-        enabled=False, context=ActingContext.direct(UserActor(account_id=account.id))
-    )
+    await service(actor=UserActor(account_id=account.id)).set_discord_build_indexing(enabled=False)
     assert not repository.accounts[account.id].discord_build_indexing_enabled
 
 
@@ -87,18 +86,16 @@ async def test_link_rejects_an_invalid_or_conflicting_java_identity() -> None:
     repository = FakeAccountRepository()
     account = repository.seed_account(123, consent=CONSENT)
     assert account.id is not None
-    linked = InMemoryAccountService(repository)
+    linked = partial(InMemoryAccountService, repository)
     with pytest.raises(InvalidVerificationCodeError):
-        await linked.link_minecraft_account(
-            "bad", consent=CONSENT, context=ActingContext.direct(UserActor(discord_user_id=123, account_id=account.id))
+        await linked(actor=UserActor(discord_user_id=123, account_id=account.id)).link_minecraft_account(
+            "bad", consent=CONSENT
         )
 
     repository.link_result = VerificationLinkResult(account=account, conflicting_java_uuid=OTHER_JAVA_UUID)
     with pytest.raises(AccountAlreadyLinkedError):
-        await linked.link_minecraft_account(
-            "valid",
-            consent=CONSENT,
-            context=ActingContext.direct(UserActor(discord_user_id=123, account_id=account.id)),
+        await linked(actor=UserActor(discord_user_id=123, account_id=account.id)).link_minecraft_account(
+            "valid", consent=CONSENT
         )
 
 
@@ -120,9 +117,7 @@ async def test_a_bad_code_fails_at_reservation_before_any_prompt() -> None:
     repository = FakeAccountRepository()
 
     with pytest.raises(InvalidVerificationCodeError):
-        await InMemoryAccountService(repository).reserve_minecraft_link(
-            "bad", context=ActingContext.direct(UserActor(discord_user_id=123))
-        )
+        await InMemoryAccountService(repository, actor=UserActor(discord_user_id=123)).reserve_minecraft_link("bad")
 
     # An invalid reservation consumes a verification attempt.
     assert repository.failures[ATTEMPT] == 1
@@ -133,8 +128,8 @@ async def test_reserving_returns_the_preview_the_prompt_needs() -> None:
     credit = CreditPreview(name="Player", build_count=12)
     repository.reservable["good"] = _preview(credit=credit)
 
-    reservation = await InMemoryAccountService(repository).reserve_minecraft_link(
-        "good", context=ActingContext.direct(UserActor(discord_user_id=123))
+    reservation = await InMemoryAccountService(repository, actor=UserActor(discord_user_id=123)).reserve_minecraft_link(
+        "good"
     )
 
     assert reservation.preview.username == "Player"
@@ -151,13 +146,15 @@ async def test_a_browser_caller_is_charged_through_its_sign_in_identity() -> Non
     web = ActingContext.direct(UserActor(account_id=account.id))
     repository.reservable["good"] = _preview()
     repository.link_result = _linked(account)
-    accounts = InMemoryAccountService(repository)
+    accounts = partial(InMemoryAccountService, repository)
 
     with pytest.raises(InvalidVerificationCodeError):
-        await accounts.reserve_minecraft_link("bad", context=web)
+        await accounts(actor=web.effective).reserve_minecraft_link("bad")
     assert repository.failures[ATTEMPT] == 1
-    reservation = await accounts.reserve_minecraft_link("good", context=web)
-    await accounts.link_minecraft_account("good", consent=CONSENT, reservation_token=reservation.token, context=web)
+    reservation = await accounts(actor=web.effective).reserve_minecraft_link("good")
+    await accounts(actor=web.effective).link_minecraft_account(
+        "good", consent=CONSENT, reservation_token=reservation.token
+    )
 
     assert repository.consumed_token == reservation.token
 
@@ -168,9 +165,7 @@ async def test_reserving_a_conflicting_player_releases_the_code() -> None:
     repository.reservable["good"] = _preview()
 
     with pytest.raises(AccountAlreadyLinkedError):
-        await InMemoryAccountService(repository).reserve_minecraft_link(
-            "good", context=ActingContext.direct(UserActor(account_id=account.id))
-        )
+        await InMemoryAccountService(repository, actor=UserActor(account_id=account.id)).reserve_minecraft_link("good")
 
     assert repository.reservations == set()
 
@@ -180,10 +175,8 @@ async def test_linking_refuses_consent_to_an_outdated_notice() -> None:
     account = repository.seed_account(123, consent=CONSENT)
 
     with pytest.raises(StaleConsentNoticeError):
-        await InMemoryAccountService(repository).link_minecraft_account(
-            "valid",
-            consent=PrivacyNoticeReceipt("2000-01-01", NOW),
-            context=ActingContext.direct(UserActor(account_id=account.id)),
+        await InMemoryAccountService(repository, actor=UserActor(account_id=account.id)).link_minecraft_account(
+            "valid", consent=PrivacyNoticeReceipt("2000-01-01", NOW)
         )
 
 
@@ -191,13 +184,13 @@ async def test_reservation_lockout_is_enforced_before_reserving() -> None:
     """Reservation reveals whether a code is valid, so it needs the same attempt limit as redemption."""
     repository = FakeAccountRepository()
     repository.reservable["good"] = _preview()
-    accounts = InMemoryAccountService(repository)
+    accounts = partial(InMemoryAccountService, repository)
     for _ in range(VERIFICATION_MAX_CONSECUTIVE_FAILURES):
         with pytest.raises(InvalidVerificationCodeError):
-            await accounts.reserve_minecraft_link("bad", context=ActingContext.direct(UserActor(discord_user_id=123)))
+            await accounts(actor=UserActor(discord_user_id=123)).reserve_minecraft_link("bad")
 
     with pytest.raises(VerificationAttemptsExhaustedError):
-        await accounts.reserve_minecraft_link("good", context=ActingContext.direct(UserActor(discord_user_id=123)))
+        await accounts(actor=UserActor(discord_user_id=123)).reserve_minecraft_link("good")
 
 
 async def test_committing_a_reservation_passes_the_token_through() -> None:
@@ -206,16 +199,11 @@ async def test_committing_a_reservation_passes_the_token_through() -> None:
     assert account.id is not None
     repository.reservable["good"] = _preview()
     repository.link_result = _linked(account)
-    accounts = InMemoryAccountService(repository)
-    reservation = await accounts.reserve_minecraft_link(
-        "good", context=ActingContext.direct(UserActor(discord_user_id=123))
-    )
+    accounts = partial(InMemoryAccountService, repository)
+    reservation = await accounts(actor=UserActor(discord_user_id=123)).reserve_minecraft_link("good")
 
-    await accounts.link_minecraft_account(
-        "good",
-        consent=CONSENT,
-        reservation_token=reservation.token,
-        context=ActingContext.direct(UserActor(discord_user_id=123, account_id=account.id)),
+    await accounts(actor=UserActor(discord_user_id=123, account_id=account.id)).link_minecraft_account(
+        "good", consent=CONSENT, reservation_token=reservation.token
     )
 
     assert repository.consumed_token == reservation.token
@@ -227,20 +215,13 @@ async def test_a_lapsed_reservation_is_not_reported_as_a_bad_code() -> None:
     account = repository.seed_account(123, consent=CONSENT)
     assert account.id is not None
     repository.reservable["good"] = _preview()
-    accounts = InMemoryAccountService(repository)
-    reservation = await accounts.reserve_minecraft_link(
-        "good", context=ActingContext.direct(UserActor(discord_user_id=123))
-    )
-    await accounts.release_minecraft_link(
-        "good", reservation.token, context=ActingContext.direct(UserActor(discord_user_id=123))
-    )
+    accounts = partial(InMemoryAccountService, repository)
+    reservation = await accounts(actor=UserActor(discord_user_id=123)).reserve_minecraft_link("good")
+    await accounts(actor=UserActor(discord_user_id=123)).release_minecraft_link("good", reservation.token)
 
     with pytest.raises(LinkReservationExpiredError):
-        await accounts.link_minecraft_account(
-            "good",
-            consent=CONSENT,
-            reservation_token=reservation.token,
-            context=ActingContext.direct(UserActor(discord_user_id=123, account_id=account.id)),
+        await accounts(actor=UserActor(discord_user_id=123, account_id=account.id)).link_minecraft_account(
+            "good", consent=CONSENT, reservation_token=reservation.token
         )
 
 
@@ -250,20 +231,15 @@ async def test_committing_a_reservation_is_not_charged_again() -> None:
     account = repository.seed_account(123, consent=CONSENT)
     assert account.id is not None
     repository.reservable["good"] = _preview()
-    accounts = InMemoryAccountService(repository)
-    reservation = await accounts.reserve_minecraft_link(
-        "good", context=ActingContext.direct(UserActor(discord_user_id=123))
-    )
+    accounts = partial(InMemoryAccountService, repository)
+    reservation = await accounts(actor=UserActor(discord_user_id=123)).reserve_minecraft_link("good")
     repository.link_result = VerificationLinkResult()
 
     # The code vanished between prompt and commit, which is not a guess.
     repository.reservations.add(reservation.token)
     with pytest.raises(InvalidVerificationCodeError):
-        await accounts.link_minecraft_account(
-            "good",
-            consent=CONSENT,
-            reservation_token=reservation.token,
-            context=ActingContext.direct(UserActor(discord_user_id=123, account_id=account.id)),
+        await accounts(actor=UserActor(discord_user_id=123, account_id=account.id)).link_minecraft_account(
+            "good", consent=CONSENT, reservation_token=reservation.token
         )
 
     assert repository.failures.get(ATTEMPT, 0) == 0
@@ -273,23 +249,19 @@ async def test_consecutive_wrong_codes_lock_the_attempting_identity() -> None:
     repository = FakeAccountRepository()
     account = repository.seed_account(123, consent=CONSENT)
     assert account.id is not None
-    accounts = InMemoryAccountService(repository)
+    accounts = partial(InMemoryAccountService, repository)
 
     for _ in range(VERIFICATION_MAX_CONSECUTIVE_FAILURES):
         with pytest.raises(InvalidVerificationCodeError):
-            await accounts.link_minecraft_account(
-                "bad",
-                consent=CONSENT,
-                context=ActingContext.direct(UserActor(discord_user_id=123, account_id=account.id)),
+            await accounts(actor=UserActor(discord_user_id=123, account_id=account.id)).link_minecraft_account(
+                "bad", consent=CONSENT
             )
 
     # Lockout rejects even valid codes. Checking correctness first would still let guesses succeed.
     repository.link_result = _linked(account)
     with pytest.raises(VerificationAttemptsExhaustedError) as caught:
-        await accounts.link_minecraft_account(
-            "valid",
-            consent=CONSENT,
-            context=ActingContext.direct(UserActor(discord_user_id=123, account_id=account.id)),
+        await accounts(actor=UserActor(discord_user_id=123, account_id=account.id)).link_minecraft_account(
+            "valid", consent=CONSENT
         )
     assert caught.value.retry_after > 0
     assert caught.value.public_context == {"retry_after": caught.value.retry_after}
@@ -299,20 +271,18 @@ async def test_a_lockout_is_scoped_to_one_identity() -> None:
     repository = FakeAccountRepository()
     account = repository.seed_account(123, consent=CONSENT)
     assert account.id is not None
-    accounts = InMemoryAccountService(repository)
+    accounts = partial(InMemoryAccountService, repository)
     for _ in range(VERIFICATION_MAX_CONSECUTIVE_FAILURES):
         with pytest.raises(InvalidVerificationCodeError):
-            await accounts.link_minecraft_account(
-                "bad",
-                consent=CONSENT,
-                context=ActingContext.direct(UserActor(discord_user_id=123, account_id=account.id)),
+            await accounts(actor=UserActor(discord_user_id=123, account_id=account.id)).link_minecraft_account(
+                "bad", consent=CONSENT
             )
 
     # A different identity retains its own attempt budget, so one caller cannot lock everyone out.
     repository.link_result = _linked(account)
 
-    linked = await accounts.link_minecraft_account(
-        "valid", consent=CONSENT, context=ActingContext.direct(UserActor(discord_user_id=456, account_id=account.id))
+    linked = await accounts(actor=UserActor(discord_user_id=456, account_id=account.id)).link_minecraft_account(
+        "valid", consent=CONSENT
     )
 
     assert linked.account_id == account.id
@@ -322,18 +292,16 @@ async def test_a_success_clears_the_failure_count() -> None:
     repository = FakeAccountRepository()
     account = repository.seed_account(123, consent=CONSENT)
     assert account.id is not None
-    accounts = InMemoryAccountService(repository)
+    accounts = partial(InMemoryAccountService, repository)
     for _ in range(VERIFICATION_MAX_CONSECUTIVE_FAILURES - 1):
         with pytest.raises(InvalidVerificationCodeError):
-            await accounts.link_minecraft_account(
-                "bad",
-                consent=CONSENT,
-                context=ActingContext.direct(UserActor(discord_user_id=123, account_id=account.id)),
+            await accounts(actor=UserActor(discord_user_id=123, account_id=account.id)).link_minecraft_account(
+                "bad", consent=CONSENT
             )
 
     repository.link_result = _linked(account)
-    await accounts.link_minecraft_account(
-        "valid", consent=CONSENT, context=ActingContext.direct(UserActor(discord_user_id=123, account_id=account.id))
+    await accounts(actor=UserActor(discord_user_id=123, account_id=account.id)).link_minecraft_account(
+        "valid", consent=CONSENT
     )
     assert repository.failures.get(ATTEMPT, 0) == 0
 
@@ -341,10 +309,8 @@ async def test_a_success_clears_the_failure_count() -> None:
     repository.link_result = VerificationLinkResult()
     for _ in range(VERIFICATION_MAX_CONSECUTIVE_FAILURES - 1):
         with pytest.raises(InvalidVerificationCodeError):
-            await accounts.link_minecraft_account(
-                "bad",
-                consent=CONSENT,
-                context=ActingContext.direct(UserActor(discord_user_id=123, account_id=account.id)),
+            await accounts(actor=UserActor(discord_user_id=123, account_id=account.id)).link_minecraft_account(
+                "bad", consent=CONSENT
             )
     assert repository.lockouts == {}
 
@@ -355,14 +321,12 @@ async def test_holding_a_correct_code_is_never_charged_as_a_failure() -> None:
     account = repository.seed_account(123, consent=CONSENT)
     assert account.id is not None
     repository.link_result = VerificationLinkResult(account=account, conflicting_java_uuid=OTHER_JAVA_UUID)
-    accounts = InMemoryAccountService(repository)
+    accounts = partial(InMemoryAccountService, repository)
 
     for _ in range(VERIFICATION_MAX_CONSECUTIVE_FAILURES + 2):
         with pytest.raises(AccountAlreadyLinkedError):
-            await accounts.link_minecraft_account(
-                "valid",
-                consent=CONSENT,
-                context=ActingContext.direct(UserActor(discord_user_id=123, account_id=account.id)),
+            await accounts(actor=UserActor(discord_user_id=123, account_id=account.id)).link_minecraft_account(
+                "valid", consent=CONSENT
             )
 
     assert repository.failures == {}
@@ -375,8 +339,8 @@ async def test_alias_claim_needs_no_privacy_receipt() -> None:
     assert seeded.id is not None
     repository.aliases[1] = CreatorAlias(id=1, name="OldName")
 
-    claim = await InMemoryAccountService(repository).request_alias_claim(
-        "OldName", context=ActingContext.direct(UserActor(account_id=seeded.id))
+    claim = await InMemoryAccountService(repository, actor=UserActor(account_id=seeded.id)).request_alias_claim(
+        "OldName"
     )
     assert claim.account_id == seeded.id
 
@@ -386,104 +350,87 @@ async def test_staff_resolution_records_the_staff_account() -> None:
     account = repository.seed_account(123, consent=CONSENT)
     assert account.id is not None
     repository.aliases[1] = CreatorAlias(id=1, name="OldName")
-    claim = await InMemoryAccountService(repository).request_alias_claim(
-        "OldName", context=ActingContext.direct(UserActor(account_id=account.id))
+    claim = await InMemoryAccountService(repository, actor=UserActor(account_id=account.id)).request_alias_claim(
+        "OldName"
     )
 
     with pytest.raises(PermissionDeniedError):
-        await InMemoryAccountService(repository).approve_alias_claim(
-            claim.id, context=ActingContext.direct(UserActor(account_id=99))
-        )
+        await InMemoryAccountService(repository, actor=UserActor(account_id=99)).approve_alias_claim(claim.id)
 
-    resolved = await InMemoryAccountService(repository).approve_alias_claim(
-        claim.id, context=ActingContext.direct(UserActor(account_id=99, is_bot_owner=True))
-    )
+    resolved = await InMemoryAccountService(
+        repository, actor=UserActor(account_id=99, is_bot_owner=True)
+    ).approve_alias_claim(claim.id)
 
     assert resolved.account_id == account.id
     assert resolved.resolved_by_account_id == 99
     assert resolved.status is ClaimStatus.APPROVED
     with pytest.raises(ClaimNotFoundError):
-        await InMemoryAccountService(repository).approve_alias_claim(
-            claim.id, context=ActingContext.direct(UserActor(account_id=99, is_bot_owner=True))
+        await InMemoryAccountService(repository, actor=UserActor(account_id=99, is_bot_owner=True)).approve_alias_claim(
+            claim.id
         )
 
 
 async def test_merge_requires_recent_proof_of_two_distinct_accounts() -> None:
     repository = FakeAccountRepository()
     repository.merge_result = AccountMerge(1, 2, UUID(int=1), UUID(int=2))
-    accounts = InMemoryAccountService(repository)
+    accounts = partial(InMemoryAccountService, repository)
 
-    result = await accounts.merge_accounts(
-        RecentAccountProof(1, NOW),
-        RecentAccountProof(2, NOW),
-        now=NOW,
-        context=ActingContext.direct(UserActor(account_id=1)),
+    result = await accounts(actor=UserActor(account_id=1)).merge_accounts(
+        RecentAccountProof(1, NOW), RecentAccountProof(2, NOW), now=NOW
     )
     assert result == repository.merge_result
 
     with pytest.raises(InvalidMergeProofError):
-        await accounts.merge_accounts(
-            RecentAccountProof(1, NOW),
-            RecentAccountProof(1, NOW),
-            now=NOW,
-            context=ActingContext.direct(UserActor(account_id=1)),
+        await accounts(actor=UserActor(account_id=1)).merge_accounts(
+            RecentAccountProof(1, NOW), RecentAccountProof(1, NOW), now=NOW
         )
     with pytest.raises(InvalidMergeProofError):
-        await accounts.merge_accounts(
-            RecentAccountProof(1, NOW.subtract(minutes=11)),
-            RecentAccountProof(2, NOW),
-            now=NOW,
-            context=ActingContext.direct(UserActor(account_id=1)),
+        await accounts(actor=UserActor(account_id=1)).merge_accounts(
+            RecentAccountProof(1, NOW.subtract(minutes=11)), RecentAccountProof(2, NOW), now=NOW
         )
 
 
 async def test_deletion_requires_a_recent_sign_in_to_the_same_account() -> None:
     repository = FakeAccountRepository()
-    accounts = InMemoryAccountService(repository)
+    accounts = partial(InMemoryAccountService, repository)
     context = ActingContext.direct(UserActor(account_id=1))
 
     for stale in (RecentAccountProof(2, NOW), RecentAccountProof(1, NOW.subtract(minutes=11))):
         with pytest.raises(RecentSignInRequiredError):
-            await accounts.delete_account(stale, CreditRetention.REMOVE, now=NOW, context=context)
+            await accounts(actor=context.effective).delete_account(stale, CreditRetention.REMOVE, now=NOW)
     assert repository.deletions == []
 
-    await accounts.delete_account(RecentAccountProof(1, NOW), CreditRetention.REMOVE, now=NOW, context=context)
+    await accounts(actor=context.effective).delete_account(RecentAccountProof(1, NOW), CreditRetention.REMOVE, now=NOW)
     assert repository.deletions == [(1, CreditRetention.REMOVE)]
 
 
 async def test_code_generation_validates_java_identity() -> None:
     repository = FakeAccountRepository()
-    generated = await InMemoryAccountService(repository).generate_verification_code(
-        JAVA_UUID,
-        context=ActingContext.direct(
-            ServiceActor(service_id="verification-relay", credential_scopes=frozenset({"account.verify.relay"}))
-        ),
-    )
+    generated = await InMemoryAccountService(
+        repository,
+        actor=ServiceActor(service_id="verification-relay", credential_scopes=frozenset({"account.verify.relay"})),
+    ).generate_verification_code(JAVA_UUID)
     assert generated == 123456
     assert repository.created_code == (JAVA_UUID, "123456", "Player")
 
     with pytest.raises(MinecraftAccountNotFoundError):
-        await InMemoryAccountService(FakeAccountRepository(), username=None).generate_verification_code(
-            JAVA_UUID,
-            context=ActingContext.direct(
-                ServiceActor(service_id="verification-relay", credential_scopes=frozenset({"account.verify.relay"}))
-            ),
-        )
+        await InMemoryAccountService(
+            FakeAccountRepository(),
+            username=None,
+            actor=ServiceActor(service_id="verification-relay", credential_scopes=frozenset({"account.verify.relay"})),
+        ).generate_verification_code(JAVA_UUID)
 
 
 async def test_code_generation_retries_a_code_another_player_holds() -> None:
     repository = FakeAccountRepository()
     repository.taken_codes = {"111111"}
     codes = iter((111111, 222222))
-    accounts = InMemoryAccountService(repository, verification_codes=lambda: next(codes))
+    accounts = partial(InMemoryAccountService, repository, verification_codes=lambda: next(codes))
 
     assert (
-        await accounts.generate_verification_code(
-            JAVA_UUID,
-            context=ActingContext.direct(
-                ServiceActor(service_id="verification-relay", credential_scopes=frozenset({"account.verify.relay"}))
-            ),
-        )
+        await accounts(
+            actor=ServiceActor(service_id="verification-relay", credential_scopes=frozenset({"account.verify.relay"}))
+        ).generate_verification_code(JAVA_UUID)
         == 222222
     )
     assert repository.created_code == (JAVA_UUID, "222222", "Player")
@@ -494,9 +441,9 @@ async def test_refresh_looks_up_the_current_name_and_delegates() -> None:
     account = repository.seed_account(1, consent=CONSENT, java_uuid=JAVA_UUID)
     assert account.id is not None
 
-    refresh = await InMemoryAccountService(repository, username="RenamedPlayer").refresh_java_identity(
-        account.id, context=ActingContext.direct(UserActor(account_id=account.id))
-    )
+    refresh = await InMemoryAccountService(
+        repository, username="RenamedPlayer", actor=UserActor(account_id=account.id)
+    ).refresh_java_identity(account.id)
 
     assert repository.refreshed == (account.id, JAVA_UUID, "RenamedPlayer")
     assert refresh.renamed is True
@@ -510,8 +457,8 @@ async def test_refresh_without_a_linked_java_identity_is_rejected() -> None:
     assert account.id is not None
 
     with pytest.raises(NoLinkedMinecraftAccountError):
-        await InMemoryAccountService(repository).refresh_java_identity(
-            account.id, context=ActingContext.direct(UserActor(account_id=account.id))
+        await InMemoryAccountService(repository, actor=UserActor(account_id=account.id)).refresh_java_identity(
+            account.id
         )
 
 
@@ -521,15 +468,15 @@ async def test_refresh_of_a_uuid_mojang_no_longer_knows_is_rejected() -> None:
     assert account.id is not None
 
     with pytest.raises(MinecraftAccountNotFoundError):
-        await InMemoryAccountService(repository, username=None).refresh_java_identity(
-            account.id, context=ActingContext.direct(UserActor(account_id=account.id))
-        )
+        await InMemoryAccountService(
+            repository, username=None, actor=UserActor(account_id=account.id)
+        ).refresh_java_identity(account.id)
 
 
 async def test_refresh_of_an_unknown_account_is_rejected() -> None:
     with pytest.raises(AccountNotFoundError):
-        await InMemoryAccountService(FakeAccountRepository()).refresh_java_identity(
-            999, context=ActingContext.direct(UserActor(account_id=999))
+        await InMemoryAccountService(FakeAccountRepository(), actor=UserActor(account_id=999)).refresh_java_identity(
+            999
         )
 
 
@@ -539,8 +486,8 @@ async def test_refresh_can_name_which_java_identity_to_refresh() -> None:
     assert account.id is not None
 
     with pytest.raises(NoLinkedMinecraftAccountError):
-        await InMemoryAccountService(repository).refresh_java_identity(
-            account.id, java_uuid=OTHER_JAVA_UUID, context=ActingContext.direct(UserActor(account_id=account.id))
+        await InMemoryAccountService(repository, actor=UserActor(account_id=account.id)).refresh_java_identity(
+            account.id, java_uuid=OTHER_JAVA_UUID
         )
 
 
@@ -560,9 +507,9 @@ async def test_refresh_without_uuid_deliberately_selects_most_recent_java_identi
     )
     repository.accounts[account.id] = replace(account, identities=(*account.identities, newest))
 
-    await InMemoryAccountService(repository, username="RefreshedPlayer").refresh_java_identity(
-        account.id, context=ActingContext.direct(UserActor(account_id=account.id))
-    )
+    await InMemoryAccountService(
+        repository, username="RefreshedPlayer", actor=UserActor(account_id=account.id)
+    ).refresh_java_identity(account.id)
 
     assert repository.refreshed == (account.id, OTHER_JAVA_UUID, "RefreshedPlayer")
 
@@ -581,9 +528,9 @@ async def test_refresh_exact_uuid_ignores_a_more_recent_java_identity() -> None:
     )
     repository.accounts[account.id] = replace(account, identities=(*account.identities, newest))
 
-    await InMemoryAccountService(repository, username="RefreshedPlayer").refresh_java_identity(
-        account.id, java_uuid=JAVA_UUID, context=ActingContext.direct(UserActor(account_id=account.id))
-    )
+    await InMemoryAccountService(
+        repository, username="RefreshedPlayer", actor=UserActor(account_id=account.id)
+    ).refresh_java_identity(account.id, java_uuid=JAVA_UUID)
 
     assert repository.refreshed == (account.id, JAVA_UUID, "RefreshedPlayer")
 
@@ -595,10 +542,10 @@ async def test_an_account_without_discord_can_link_and_unlink_minecraft() -> Non
     assert account.id is not None
     assert account.identities_for(IdentityProvider.DISCORD) == ()
     repository.link_result = _linked(account)
-    accounts = InMemoryAccountService(repository)
+    accounts = partial(InMemoryAccountService, repository)
 
-    linked = await accounts.link_minecraft_account(
-        "valid", consent=CONSENT, context=ActingContext.direct(UserActor(discord_user_id=123, account_id=account.id))
+    linked = await accounts(actor=UserActor(discord_user_id=123, account_id=account.id)).link_minecraft_account(
+        "valid", consent=CONSENT
     )
 
     assert linked.current_name == "Player"
@@ -613,9 +560,9 @@ async def test_linking_against_a_missing_account_does_not_create_one() -> None:
     repository = FakeAccountRepository()
 
     with pytest.raises(AccountNotFoundError):
-        await InMemoryAccountService(repository).link_minecraft_account(
-            "valid", consent=CONSENT, context=ActingContext.direct(UserActor(discord_user_id=123, account_id=999))
-        )
+        await InMemoryAccountService(
+            repository, actor=UserActor(discord_user_id=123, account_id=999)
+        ).link_minecraft_account("valid", consent=CONSENT)
 
     assert repository.accounts == {}
 
@@ -626,12 +573,10 @@ class TestProfiles:
         account = repository.seed_account(1, consent=CONSENT)
         assert account.id is not None
         assert account.public_account_id is not None
-        accounts = InMemoryAccountService(repository)
+        accounts = partial(InMemoryAccountService, repository)
         await repository.upsert_profile(account.id, ProfileUpdate(display_name="Notch", hidden=True))
 
-        public = await accounts.get_public_profile(
-            account.public_account_id, context=ActingContext.direct(AnonymousActor())
-        )
+        public = await accounts(actor=AnonymousActor()).get_public_profile(account.public_account_id)
 
         assert public is not None
         assert public.hidden
@@ -639,8 +584,8 @@ class TestProfiles:
 
     async def test_public_profile_is_none_for_an_unknown_creator(self) -> None:
         assert (
-            await InMemoryAccountService(FakeAccountRepository()).get_public_profile(
-                UUID(int=99), context=ActingContext.direct(AnonymousActor())
+            await InMemoryAccountService(FakeAccountRepository(), actor=AnonymousActor()).get_public_profile(
+                UUID(int=99)
             )
             is None
         )
@@ -651,10 +596,10 @@ class TestIdentityManagement:
         repository = FakeAccountRepository()
         account = repository.seed_account(1, consent=CONSENT, java_uuid=JAVA_UUID)
         assert account.id is not None
-        accounts = InMemoryAccountService(repository)
+        accounts = partial(InMemoryAccountService, repository)
         await repository.set_identity_visibility(account.id, 2, is_public=False)
 
-        identities = await accounts.list_identities(context=ActingContext.direct(UserActor(account_id=account.id)))
+        identities = await accounts(actor=UserActor(account_id=account.id)).list_identities()
 
         assert len(identities) == 2
         assert not next(identity for identity in identities if identity.id == 2).is_public
@@ -670,19 +615,19 @@ class TestMergeCodes:
         assert survivor.id is not None
         assert absorbed.id is not None
         repository.merge_result = AccountMerge(survivor.id, absorbed.id, UUID(int=1), UUID(int=2))
-        accounts = InMemoryAccountService(repository)
+        accounts = partial(InMemoryAccountService, repository)
 
-        code, ticket = await accounts.create_merge_code(context=ActingContext.direct(UserActor(account_id=absorbed.id)))
-        preview = await accounts.preview_merge(
-            f"{code[:4]} {code[4:]}".lower(), context=ActingContext.direct(UserActor(account_id=survivor.id))
+        code, ticket = await accounts(actor=UserActor(account_id=absorbed.id)).create_merge_code()
+        preview = await accounts(actor=UserActor(account_id=survivor.id)).preview_merge(
+            f"{code[:4]} {code[4:]}".lower()
         )
 
         assert ticket.account_id == absorbed.id
         assert preview.absorbed_public_account_id == absorbed.public_account_id
         assert preview.identity_count == 1
 
-        merge = await accounts.complete_merge(
-            f"{code[:4]}-{code[4:]}", now=NOW, context=ActingContext.direct(UserActor(account_id=survivor.id))
+        merge = await accounts(actor=UserActor(account_id=survivor.id)).complete_merge(
+            f"{code[:4]}-{code[4:]}", now=NOW
         )
 
         assert merge.surviving_account_id == survivor.id
@@ -695,14 +640,12 @@ class TestMergeCodes:
         assert survivor.id is not None
         assert absorbed.id is not None
         repository.merge_result = AccountMerge(survivor.id, absorbed.id, UUID(int=1), UUID(int=2))
-        accounts = InMemoryAccountService(repository)
-        code, _ = await accounts.create_merge_code(context=ActingContext.direct(UserActor(account_id=absorbed.id)))
-        await accounts.complete_merge(code, now=NOW, context=ActingContext.direct(UserActor(account_id=survivor.id)))
+        accounts = partial(InMemoryAccountService, repository)
+        code, _ = await accounts(actor=UserActor(account_id=absorbed.id)).create_merge_code()
+        await accounts(actor=UserActor(account_id=survivor.id)).complete_merge(code, now=NOW)
 
         with pytest.raises(InvalidMergeCodeError):
-            await accounts.complete_merge(
-                code, now=NOW, context=ActingContext.direct(UserActor(account_id=survivor.id))
-            )
+            await accounts(actor=UserActor(account_id=survivor.id)).complete_merge(code, now=NOW)
 
     async def test_minting_replaces_the_previous_code(self) -> None:
         """Replacing a ticket must also invalidate the previously issued code."""
@@ -711,13 +654,13 @@ class TestMergeCodes:
         absorbed = repository.seed_account(2, consent=CONSENT)
         assert survivor.id is not None
         assert absorbed.id is not None
-        accounts = InMemoryAccountService(repository)
+        accounts = partial(InMemoryAccountService, repository)
 
-        first, _ = await accounts.create_merge_code(context=ActingContext.direct(UserActor(account_id=absorbed.id)))
-        await accounts.create_merge_code(context=ActingContext.direct(UserActor(account_id=absorbed.id)))
+        first, _ = await accounts(actor=UserActor(account_id=absorbed.id)).create_merge_code()
+        await accounts(actor=UserActor(account_id=absorbed.id)).create_merge_code()
 
         with pytest.raises(InvalidMergeCodeError):
-            await accounts.preview_merge(first, context=ActingContext.direct(UserActor(account_id=survivor.id)))
+            await accounts(actor=UserActor(account_id=survivor.id)).preview_merge(first)
 
     async def test_an_unknown_code_is_refused(self) -> None:
         repository = FakeAccountRepository()
@@ -725,9 +668,7 @@ class TestMergeCodes:
         assert survivor.id is not None
 
         with pytest.raises(InvalidMergeCodeError):
-            await InMemoryAccountService(repository).complete_merge(
-                "NOTACODE", context=ActingContext.direct(UserActor(account_id=survivor.id))
-            )
+            await InMemoryAccountService(repository, actor=UserActor(account_id=survivor.id)).complete_merge("NOTACODE")
 
     async def test_an_expired_ticket_is_refused(self) -> None:
         repository = FakeAccountRepository()
@@ -735,24 +676,22 @@ class TestMergeCodes:
         absorbed = repository.seed_account(2, consent=CONSENT)
         assert survivor.id is not None
         assert absorbed.id is not None
-        accounts = InMemoryAccountService(repository)
-        code, _ = await accounts.create_merge_code(context=ActingContext.direct(UserActor(account_id=absorbed.id)))
+        accounts = partial(InMemoryAccountService, repository)
+        code, _ = await accounts(actor=UserActor(account_id=absorbed.id)).create_merge_code()
         repository.expire_merge_tickets()
 
         with pytest.raises(InvalidMergeCodeError):
-            await accounts.complete_merge(
-                code, now=NOW, context=ActingContext.direct(UserActor(account_id=survivor.id))
-            )
+            await accounts(actor=UserActor(account_id=survivor.id)).complete_merge(code, now=NOW)
 
     async def test_merging_an_account_into_itself_is_refused(self) -> None:
         repository = FakeAccountRepository()
         account = repository.seed_account(1, consent=CONSENT)
         assert account.id is not None
-        accounts = InMemoryAccountService(repository)
-        code, _ = await accounts.create_merge_code(context=ActingContext.direct(UserActor(account_id=account.id)))
+        accounts = partial(InMemoryAccountService, repository)
+        code, _ = await accounts(actor=UserActor(account_id=account.id)).create_merge_code()
 
         with pytest.raises(InvalidMergeCodeError):
-            await accounts.preview_merge(code, context=ActingContext.direct(UserActor(account_id=account.id)))
+            await accounts(actor=UserActor(account_id=account.id)).preview_merge(code)
 
     async def test_the_ticket_window_matches_the_proof_window(self) -> None:
         """Keep ticket expiry aligned with the maximum age accepted for merge proof."""
@@ -769,25 +708,27 @@ class TestMergeOffers:
         stranger = repository.seed_account(3, consent=CONSENT)
         repository.merge_result = AccountMerge(survivor.id, absorbed.id, UUID(int=1), UUID(int=2))
         await repository.offer_merge(absorbed.id, survivor.id, MERGE_TICKET_TTL_SECONDS)
-        accounts = InMemoryAccountService(repository)
+        accounts = partial(InMemoryAccountService, repository)
         context = ActingContext.direct(UserActor(account_id=survivor.id))
         offered = absorbed.public_account_id
 
-        preview = await accounts.preview_merge_offer(offered, context=context)
+        preview = await accounts(actor=context.effective).preview_merge_offer(offered)
         with pytest.raises(MergeOfferNotFoundError):
-            await accounts.preview_merge_offer(offered, context=ActingContext.direct(UserActor(account_id=stranger.id)))
+            await accounts(actor=UserActor(account_id=stranger.id)).preview_merge_offer(offered)
         with pytest.raises(RecentSignInRequiredError):
-            await accounts.complete_merge_offer(
-                offered, RecentAccountProof(survivor.id, NOW.subtract(hours=1)), now=NOW, context=context
+            await accounts(actor=context.effective).complete_merge_offer(
+                offered, RecentAccountProof(survivor.id, NOW.subtract(hours=1)), now=NOW
             )
-        merge = await accounts.complete_merge_offer(
-            offered, RecentAccountProof(survivor.id, NOW), now=NOW, context=context
+        merge = await accounts(actor=context.effective).complete_merge_offer(
+            offered, RecentAccountProof(survivor.id, NOW), now=NOW
         )
 
         assert preview.absorbed_public_account_id == offered
         assert merge.absorbed_account_id == absorbed.id
         with pytest.raises(MergeOfferNotFoundError):
-            await accounts.complete_merge_offer(offered, RecentAccountProof(survivor.id, NOW), now=NOW, context=context)
+            await accounts(actor=context.effective).complete_merge_offer(
+                offered, RecentAccountProof(survivor.id, NOW), now=NOW
+            )
 
 
 async def test_an_account_can_be_created_with_its_consent_receipt_in_one_write() -> None:

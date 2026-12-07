@@ -7,7 +7,7 @@ from uuid import UUID
 import pytest
 from whenever import Instant
 
-from squid.core.actors import ActingContext, Actor, AnonymousActor, UserActor
+from squid.core.actors import ActingContext, Actor, AnonymousActor, UserActor, WorkerActor
 from squid.core.builds.form import CheckedInFormManifestRegistry, SubmissionOrigin
 from squid.core.errors import InvalidStateError, JSONValue
 from squid.core.pagination import Page, PageSelector, offset_page
@@ -238,12 +238,15 @@ def _complete_answers() -> dict[str, JSONValue]:
 @pytest.mark.asyncio
 async def test_create_pins_schema_and_enforces_renderer_capabilities() -> None:
     repository = FakeDraftRepository()
-    service = SubmissionDraftService(
-        CheckedInFormManifestRegistry(), now=lambda: NOW, uow_factory=partial(DraftScope, repository)
+    service = partial(
+        SubmissionDraftService,
+        CheckedInFormManifestRegistry(),
+        now=lambda: NOW,
+        uow_factory=partial(DraftScope, repository),
     )
 
     with pytest.raises(DraftSchemaUnsupportedError):
-        await service.create(
+        await service(actor=UserActor(account_id=7)).create(
             owner_account_id=7,
             category="door",
             origin=SubmissionOrigin.FABRIC,
@@ -251,10 +254,9 @@ async def test_create_pins_schema_and_enforces_renderer_capabilities() -> None:
             locale="en",
             now=NOW,
             draft_id=DRAFT_ID,
-            context=ActingContext.direct(UserActor(account_id=7)),
         )
 
-    draft = await service.create(
+    draft = await service(actor=UserActor(account_id=7)).create(
         owner_account_id=7,
         category="other",
         origin=SubmissionOrigin.FABRIC,
@@ -262,7 +264,6 @@ async def test_create_pins_schema_and_enforces_renderer_capabilities() -> None:
         locale="en",
         now=NOW,
         draft_id=DRAFT_ID,
-        context=ActingContext.direct(UserActor(account_id=7)),
     )
 
     assert draft.snapshot.schema_id == "build_submission.v1"
@@ -282,12 +283,15 @@ async def test_create_requires_server_derived_installation_origin_only_for_paper
     origin: SubmissionOrigin,
     source_installation_id: UUID | None,
 ) -> None:
-    service = SubmissionDraftService(
-        CheckedInFormManifestRegistry(), now=lambda: NOW, uow_factory=partial(DraftScope, FakeDraftRepository())
+    service = partial(
+        SubmissionDraftService,
+        CheckedInFormManifestRegistry(),
+        now=lambda: NOW,
+        uow_factory=partial(DraftScope, FakeDraftRepository()),
     )
 
     with pytest.raises(ValueError, match="Paper drafts require server-derived installation identity"):
-        await service.create(
+        await service(actor=UserActor(account_id=7)).create(
             owner_account_id=7,
             category="other",
             origin=origin,
@@ -296,20 +300,20 @@ async def test_create_requires_server_derived_installation_origin_only_for_paper
             source_installation_id=source_installation_id,
             now=NOW,
             draft_id=DRAFT_ID,
-            context=ActingContext.direct(UserActor(account_id=7)),
         )
 
 
 @pytest.mark.asyncio
 async def test_capacity_and_single_owner_are_enforced() -> None:
     repository = FakeDraftRepository()
-    service = SubmissionDraftService(
+    service = partial(
+        SubmissionDraftService,
         CheckedInFormManifestRegistry(),
         FixedAccountDraftCapacity(1),
         now=lambda: NOW,
         uow_factory=partial(DraftScope, repository),
     )
-    await service.create(
+    await service(actor=UserActor(account_id=7)).create(
         owner_account_id=7,
         category="other",
         origin=SubmissionOrigin.WEB,
@@ -317,33 +321,34 @@ async def test_capacity_and_single_owner_are_enforced() -> None:
         locale="en",
         now=NOW,
         draft_id=DRAFT_ID,
-        context=ActingContext.direct(UserActor(account_id=7)),
     )
 
     with pytest.raises(DraftCapacityExceededError):
-        await service.create(
+        await service(actor=UserActor(account_id=7)).create(
             owner_account_id=7,
             category="other",
             origin=SubmissionOrigin.WEB,
             client_capabilities=frozenset({"repeatable_text", "typed_credits"}),
             locale="en",
             now=NOW,
-            context=ActingContext.direct(UserActor(account_id=7)),
         )
     with pytest.raises(DraftAccessDeniedError):
-        await service.get_owned(DRAFT_ID, context=ActingContext.direct(UserActor(account_id=8)))
+        await service(actor=UserActor(account_id=8)).get_owned(DRAFT_ID)
 
     with pytest.raises(DraftAccessDeniedError):
-        await service.delete(DRAFT_ID, context=ActingContext.direct(UserActor(account_id=8)))
-    await service.delete(DRAFT_ID, context=ActingContext.direct(UserActor(account_id=7)))
+        await service(actor=UserActor(account_id=8)).delete(DRAFT_ID)
+    await service(actor=UserActor(account_id=7)).delete(DRAFT_ID)
     assert DRAFT_ID not in repository.drafts
 
 
 @pytest.mark.asyncio
 async def test_active_draft_discovery_is_bounded_owned_and_unexpired() -> None:
     repository = FakeDraftRepository()
-    service = SubmissionDraftService(
-        CheckedInFormManifestRegistry(), now=lambda: NOW, uow_factory=partial(DraftScope, repository)
+    service = partial(
+        SubmissionDraftService,
+        CheckedInFormManifestRegistry(),
+        now=lambda: NOW,
+        uow_factory=partial(DraftScope, repository),
     )
     active = StoredDraft(
         snapshot=DraftSnapshot(
@@ -382,21 +387,24 @@ async def test_active_draft_discovery_is_bounded_owned_and_unexpired() -> None:
         expires_at=NOW,
     )
 
-    discovered = await service.list_active(context=ActingContext.direct(UserActor(account_id=7)))
+    discovered = await service(actor=UserActor(account_id=7)).list_active()
 
     assert discovered == (active,)
     with pytest.raises(InvalidStateError, match="between 1 and 10"):
-        await service.list_active(limit=11, context=ActingContext.direct(UserActor(account_id=7)))
+        await service(actor=UserActor(account_id=7)).list_active(limit=11)
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("status", [DraftStatus.PROCESSING, DraftStatus.SUBMITTED, DraftStatus.EXPIRED])
 async def test_delete_rejects_every_noneditable_lifecycle_state(status: DraftStatus) -> None:
     repository = FakeDraftRepository()
-    service = SubmissionDraftService(
-        CheckedInFormManifestRegistry(), now=lambda: NOW, uow_factory=partial(DraftScope, repository)
+    service = partial(
+        SubmissionDraftService,
+        CheckedInFormManifestRegistry(),
+        now=lambda: NOW,
+        uow_factory=partial(DraftScope, repository),
     )
-    created = await service.create(
+    created = await service(actor=UserActor(account_id=7)).create(
         owner_account_id=7,
         category="other",
         origin=SubmissionOrigin.WEB,
@@ -404,12 +412,11 @@ async def test_delete_rejects_every_noneditable_lifecycle_state(status: DraftSta
         locale="en",
         now=NOW,
         draft_id=DRAFT_ID,
-        context=ActingContext.direct(UserActor(account_id=7)),
     )
     repository.drafts[DRAFT_ID] = replace(created, snapshot=replace(created.snapshot, status=status))
 
     with pytest.raises(DraftStateConflictError) as exc_info:
-        await service.delete(DRAFT_ID, context=ActingContext.direct(UserActor(account_id=7)))
+        await service(actor=UserActor(account_id=7)).delete(DRAFT_ID)
 
     operation = "access" if status is DraftStatus.EXPIRED else "delete"
     assert exc_info.value.public_context == {"status": status.value, "operation": operation}
@@ -419,10 +426,13 @@ async def test_delete_rejects_every_noneditable_lifecycle_state(status: DraftSta
 @pytest.mark.asyncio
 async def test_change_is_idempotent_even_after_revision_advances() -> None:
     repository = FakeDraftRepository()
-    service = SubmissionDraftService(
-        CheckedInFormManifestRegistry(), now=lambda: NOW, uow_factory=partial(DraftScope, repository)
+    service = partial(
+        SubmissionDraftService,
+        CheckedInFormManifestRegistry(),
+        now=lambda: NOW,
+        uow_factory=partial(DraftScope, repository),
     )
-    await service.create(
+    await service(actor=UserActor(account_id=7)).create(
         owner_account_id=7,
         category="other",
         origin=SubmissionOrigin.WEB,
@@ -430,15 +440,10 @@ async def test_change_is_idempotent_even_after_revision_advances() -> None:
         locale="en",
         now=NOW,
         draft_id=DRAFT_ID,
-        context=ActingContext.direct(UserActor(account_id=7)),
     )
 
-    first = await service.apply_change(
-        DRAFT_ID, _change(), context=ActingContext.for_actor(UserActor(account_id=7)), locale="en", now=NOW
-    )
-    replay = await service.apply_change(
-        DRAFT_ID, _change(), context=ActingContext.for_actor(UserActor(account_id=7)), locale="en", now=NOW
-    )
+    first = await service(actor=UserActor(account_id=7)).apply_change(DRAFT_ID, _change(), locale="en", now=NOW)
+    replay = await service(actor=UserActor(account_id=7)).apply_change(DRAFT_ID, _change(), locale="en", now=NOW)
 
     assert first.replayed is False
     assert replay.replayed is True
@@ -448,7 +453,8 @@ async def test_change_is_idempotent_even_after_revision_advances() -> None:
 @pytest.mark.asyncio
 async def test_expired_draft_is_inaccessible_even_to_replayed_mutations() -> None:
     repository = FakeDraftRepository()
-    service = SubmissionDraftService(
+    service = partial(
+        SubmissionDraftService,
         CheckedInFormManifestRegistry(),
         now=lambda: NOW.add(days=8, days_assumed_24h_ok=True),
         uow_factory=partial(DraftScope, repository),
@@ -470,17 +476,13 @@ async def test_expired_draft_is_inaccessible_even_to_replayed_mutations() -> Non
     repository.replays[(DRAFT_ID, "operation-0001")] = AppliedDraftChange(expired, replayed=True)
 
     with pytest.raises(DraftStateConflictError) as access_error:
-        await service.get_owned(DRAFT_ID, context=ActingContext.direct(UserActor(account_id=7)))
+        await service(actor=UserActor(account_id=7)).get_owned(DRAFT_ID)
     with pytest.raises(DraftStateConflictError):
-        await service.apply_change(
-            DRAFT_ID, _change(), context=ActingContext.for_actor(UserActor(account_id=7)), locale="en"
-        )
+        await service(actor=UserActor(account_id=7)).apply_change(DRAFT_ID, _change(), locale="en")
     with pytest.raises(DraftStateConflictError):
-        await service.validate_for_finalization(
-            DRAFT_ID, context=ActingContext.for_actor(UserActor(account_id=7)), locale="en"
-        )
+        await service(actor=UserActor(account_id=7)).validate_for_finalization(DRAFT_ID, locale="en")
     with pytest.raises(DraftStateConflictError):
-        await service.delete(DRAFT_ID, context=ActingContext.direct(UserActor(account_id=7)))
+        await service(actor=UserActor(account_id=7)).delete(DRAFT_ID)
 
     assert access_error.value.public_context == {"status": "expired", "operation": "access"}
 
@@ -489,8 +491,11 @@ async def test_expired_draft_is_inaccessible_even_to_replayed_mutations() -> Non
 async def test_expiry_batch_uses_the_service_clock_and_a_bounded_limit() -> None:
     repository = FakeDraftRepository()
     expiry_time = NOW.add(days=8, days_assumed_24h_ok=True)
-    service = SubmissionDraftService(
-        CheckedInFormManifestRegistry(), now=lambda: expiry_time, uow_factory=partial(DraftScope, repository)
+    service = partial(
+        SubmissionDraftService,
+        CheckedInFormManifestRegistry(),
+        now=lambda: expiry_time,
+        uow_factory=partial(DraftScope, repository),
     )
     for index in range(2):
         draft_id = UUID(f"00000000-0000-4000-8000-{index + 201:012d}")
@@ -508,17 +513,20 @@ async def test_expiry_batch_uses_the_service_clock_and_a_bounded_limit() -> None
             expires_at=NOW.add(days=7, days_assumed_24h_ok=True),
         )
 
-    assert await service.expire_due(limit=1, context=ActingContext.worker("test-worker")) == 1
+    assert await service(actor=WorkerActor(worker_name="test-worker")).expire_due(limit=1) == 1
     assert sum(draft.snapshot.status is DraftStatus.EXPIRED for draft in repository.drafts.values()) == 1
 
 
 @pytest.mark.asyncio
 async def test_finalization_validation_uses_complete_pinned_answers() -> None:
     repository = FakeDraftRepository()
-    service = SubmissionDraftService(
-        CheckedInFormManifestRegistry(), now=lambda: NOW, uow_factory=partial(DraftScope, repository)
+    service = partial(
+        SubmissionDraftService,
+        CheckedInFormManifestRegistry(),
+        now=lambda: NOW,
+        uow_factory=partial(DraftScope, repository),
     )
-    created = await service.create(
+    created = await service(actor=UserActor(account_id=7)).create(
         owner_account_id=7,
         category="other",
         origin=SubmissionOrigin.PAPER,
@@ -527,7 +535,6 @@ async def test_finalization_validation_uses_complete_pinned_answers() -> None:
         source_installation_id=INSTALLATION_ID,
         now=NOW,
         draft_id=DRAFT_ID,
-        context=ActingContext.direct(UserActor(account_id=7)),
     )
 
     repository.drafts[DRAFT_ID] = replace(
@@ -541,11 +548,7 @@ async def test_finalization_validation_uses_complete_pinned_answers() -> None:
             answers=_complete_answers(),
         ),
     )
-    validated = await service.validate_for_finalization(
-        DRAFT_ID,
-        context=ActingContext.for_actor(UserActor(account_id=7)),
-        locale="en",
-    )
+    validated = await service(actor=UserActor(account_id=7)).validate_for_finalization(DRAFT_ID, locale="en")
 
     assert validated.draft.snapshot.status is DraftStatus.EDITING
     assert validated.normalized_answers["ai_generated"] is False
@@ -554,10 +557,13 @@ async def test_finalization_validation_uses_complete_pinned_answers() -> None:
 @pytest.mark.asyncio
 async def test_processing_reports_field_errors_for_incomplete_web_draft() -> None:
     repository = FakeDraftRepository()
-    service = SubmissionDraftService(
-        CheckedInFormManifestRegistry(), now=lambda: NOW, uow_factory=partial(DraftScope, repository)
+    service = partial(
+        SubmissionDraftService,
+        CheckedInFormManifestRegistry(),
+        now=lambda: NOW,
+        uow_factory=partial(DraftScope, repository),
     )
-    await service.create(
+    await service(actor=UserActor(account_id=7)).create(
         owner_account_id=7,
         category="other",
         origin=SubmissionOrigin.WEB,
@@ -565,25 +571,23 @@ async def test_processing_reports_field_errors_for_incomplete_web_draft() -> Non
         locale="en",
         now=NOW,
         draft_id=DRAFT_ID,
-        context=ActingContext.direct(UserActor(account_id=7)),
     )
 
     with pytest.raises(DraftValidationError) as error:
-        await service.validate_for_finalization(
-            DRAFT_ID,
-            context=ActingContext.for_actor(UserActor(account_id=7)),
-            locale="en",
-        )
+        await service(actor=UserActor(account_id=7)).validate_for_finalization(DRAFT_ID, locale="en")
     assert error.value.field_issues
 
 
 @pytest.mark.asyncio
 async def test_manifest_upgrade_preserves_answers_and_is_idempotent_by_target_revision() -> None:
     repository = FakeDraftRepository()
-    service = SubmissionDraftService(
-        CheckedInFormManifestRegistry(), now=lambda: NOW, uow_factory=partial(DraftScope, repository)
+    service = partial(
+        SubmissionDraftService,
+        CheckedInFormManifestRegistry(),
+        now=lambda: NOW,
+        uow_factory=partial(DraftScope, repository),
     )
-    created = await service.create(
+    created = await service(actor=UserActor(account_id=7)).create(
         owner_account_id=7,
         category="other",
         origin=SubmissionOrigin.PAPER,
@@ -592,7 +596,6 @@ async def test_manifest_upgrade_preserves_answers_and_is_idempotent_by_target_re
         source_installation_id=INSTALLATION_ID,
         now=NOW,
         draft_id=DRAFT_ID,
-        context=ActingContext.direct(UserActor(account_id=7)),
     )
     repository.drafts[DRAFT_ID] = replace(
         created,
@@ -607,19 +610,11 @@ async def test_manifest_upgrade_preserves_answers_and_is_idempotent_by_target_re
         ),
     )
 
-    upgraded = await service.upgrade_manifest(
-        DRAFT_ID,
-        expected_revision=0,
-        target_revision=3,
-        locale="en",
-        context=ActingContext.direct(UserActor(account_id=7)),
+    upgraded = await service(actor=UserActor(account_id=7)).upgrade_manifest(
+        DRAFT_ID, expected_revision=0, target_revision=3, locale="en"
     )
-    replayed = await service.upgrade_manifest(
-        DRAFT_ID,
-        expected_revision=0,
-        target_revision=3,
-        locale="en",
-        context=ActingContext.direct(UserActor(account_id=7)),
+    replayed = await service(actor=UserActor(account_id=7)).upgrade_manifest(
+        DRAFT_ID, expected_revision=0, target_revision=3, locale="en"
     )
 
     assert upgraded.draft.snapshot.schema_revision == 3
@@ -636,10 +631,13 @@ async def test_manifest_upgrade_preserves_answers_and_is_idempotent_by_target_re
 
 async def test_manifest_upgrade_to_revision_nine_turns_showcase_keys_into_tags() -> None:
     repository = FakeDraftRepository()
-    service = SubmissionDraftService(
-        CheckedInFormManifestRegistry(), now=lambda: NOW, uow_factory=partial(DraftScope, repository)
+    service = partial(
+        SubmissionDraftService,
+        CheckedInFormManifestRegistry(),
+        now=lambda: NOW,
+        uow_factory=partial(DraftScope, repository),
     )
-    created = await service.create(
+    created = await service(actor=UserActor(account_id=7)).create(
         owner_account_id=7,
         category="other",
         origin=SubmissionOrigin.WEB,
@@ -647,19 +645,14 @@ async def test_manifest_upgrade_to_revision_nine_turns_showcase_keys_into_tags()
         locale="en",
         now=NOW,
         draft_id=DRAFT_ID,
-        context=ActingContext.direct(UserActor(account_id=7)),
     )
     repository.drafts[DRAFT_ID] = replace(
         created,
         snapshot=replace(created.snapshot, schema_revision=8, answers={"showcase_tags": ["compact", "tileable"]}),
     )
 
-    upgraded = await service.upgrade_manifest(
-        DRAFT_ID,
-        expected_revision=0,
-        target_revision=9,
-        locale="en",
-        context=ActingContext.direct(UserActor(account_id=7)),
+    upgraded = await service(actor=UserActor(account_id=7)).upgrade_manifest(
+        DRAFT_ID, expected_revision=0, target_revision=9, locale="en"
     )
 
     assert upgraded.draft.snapshot.answers == {"showcase_tags": [{"key": "compact"}, {"key": "tileable"}]}
@@ -668,10 +661,13 @@ async def test_manifest_upgrade_to_revision_nine_turns_showcase_keys_into_tags()
 @pytest.mark.asyncio
 async def test_manifest_upgrade_failure_does_not_touch_the_draft() -> None:
     repository = FakeDraftRepository()
-    service = SubmissionDraftService(
-        CheckedInFormManifestRegistry(), now=lambda: NOW, uow_factory=partial(DraftScope, repository)
+    service = partial(
+        SubmissionDraftService,
+        CheckedInFormManifestRegistry(),
+        now=lambda: NOW,
+        uow_factory=partial(DraftScope, repository),
     )
-    created = await service.create(
+    created = await service(actor=UserActor(account_id=7)).create(
         owner_account_id=7,
         category="other",
         origin=SubmissionOrigin.WEB,
@@ -679,7 +675,6 @@ async def test_manifest_upgrade_failure_does_not_touch_the_draft() -> None:
         locale="en",
         now=NOW,
         draft_id=DRAFT_ID,
-        context=ActingContext.direct(UserActor(account_id=7)),
     )
     before = replace(
         created,
@@ -688,12 +683,8 @@ async def test_manifest_upgrade_failure_does_not_touch_the_draft() -> None:
     repository.drafts[DRAFT_ID] = before
 
     with pytest.raises(DraftValidationError):
-        await service.upgrade_manifest(
-            DRAFT_ID,
-            expected_revision=0,
-            target_revision=3,
-            locale="en",
-            context=ActingContext.direct(UserActor(account_id=7)),
+        await service(actor=UserActor(account_id=7)).upgrade_manifest(
+            DRAFT_ID, expected_revision=0, target_revision=3, locale="en"
         )
 
     assert repository.drafts[DRAFT_ID] == before
@@ -702,10 +693,13 @@ async def test_manifest_upgrade_failure_does_not_touch_the_draft() -> None:
 @pytest.mark.asyncio
 async def test_manifest_upgrade_rejects_stale_edit_without_touching_the_draft() -> None:
     repository = FakeDraftRepository()
-    service = SubmissionDraftService(
-        CheckedInFormManifestRegistry(), now=lambda: NOW, uow_factory=partial(DraftScope, repository)
+    service = partial(
+        SubmissionDraftService,
+        CheckedInFormManifestRegistry(),
+        now=lambda: NOW,
+        uow_factory=partial(DraftScope, repository),
     )
-    created = await service.create(
+    created = await service(actor=UserActor(account_id=7)).create(
         owner_account_id=7,
         category="other",
         origin=SubmissionOrigin.WEB,
@@ -713,18 +707,13 @@ async def test_manifest_upgrade_rejects_stale_edit_without_touching_the_draft() 
         locale="en",
         now=NOW,
         draft_id=DRAFT_ID,
-        context=ActingContext.direct(UserActor(account_id=7)),
     )
     before = replace(created, snapshot=replace(created.snapshot, schema_revision=2, revision=2))
     repository.drafts[DRAFT_ID] = before
 
     with pytest.raises(DraftRevisionConflictError):
-        await service.upgrade_manifest(
-            DRAFT_ID,
-            expected_revision=1,
-            target_revision=3,
-            locale="en",
-            context=ActingContext.direct(UserActor(account_id=7)),
+        await service(actor=UserActor(account_id=7)).upgrade_manifest(
+            DRAFT_ID, expected_revision=1, target_revision=3, locale="en"
         )
 
     assert repository.drafts[DRAFT_ID] == before
@@ -733,10 +722,13 @@ async def test_manifest_upgrade_rejects_stale_edit_without_touching_the_draft() 
 @pytest.mark.asyncio
 async def test_manifest_upgrade_rejects_an_unretained_source_without_touching_the_draft() -> None:
     repository = FakeDraftRepository()
-    service = SubmissionDraftService(
-        CheckedInFormManifestRegistry(), now=lambda: NOW, uow_factory=partial(DraftScope, repository)
+    service = partial(
+        SubmissionDraftService,
+        CheckedInFormManifestRegistry(),
+        now=lambda: NOW,
+        uow_factory=partial(DraftScope, repository),
     )
-    created = await service.create(
+    created = await service(actor=UserActor(account_id=7)).create(
         owner_account_id=7,
         category="other",
         origin=SubmissionOrigin.WEB,
@@ -744,18 +736,13 @@ async def test_manifest_upgrade_rejects_an_unretained_source_without_touching_th
         locale="en",
         now=NOW,
         draft_id=DRAFT_ID,
-        context=ActingContext.direct(UserActor(account_id=7)),
     )
     before = replace(created, snapshot=replace(created.snapshot, schema_revision=999))
     repository.drafts[DRAFT_ID] = before
 
     with pytest.raises(DraftSchemaUnsupportedError):
-        await service.upgrade_manifest(
-            DRAFT_ID,
-            expected_revision=0,
-            target_revision=3,
-            locale="en",
-            context=ActingContext.direct(UserActor(account_id=7)),
+        await service(actor=UserActor(account_id=7)).upgrade_manifest(
+            DRAFT_ID, expected_revision=0, target_revision=3, locale="en"
         )
 
     assert repository.drafts[DRAFT_ID] == before
@@ -783,68 +770,64 @@ async def test_staff_correction_preserves_owner_and_rechecks_revocation() -> Non
 
     permissions = Permissions()
     repository = FakeDraftRepository()
-    service = SubmissionDraftService(
+    service = partial(
+        SubmissionDraftService,
         CheckedInFormManifestRegistry(),
         now=lambda: NOW,
         permissions=permissions,
         uow_factory=partial(DraftScope, repository),
     )
-    await service.create(
+    await service(actor=UserActor(account_id=7)).create(
         owner_account_id=7,
         category="other",
         origin=SubmissionOrigin.DISCORD,
         client_capabilities=frozenset({"repeatable_text", "typed_credits"}),
         locale="en",
         draft_id=DRAFT_ID,
-        context=ActingContext.direct(UserActor(account_id=7)),
     )
-    corrected = await service.apply_change(
-        DRAFT_ID, _change(), context=ActingContext.for_actor(UserActor(account_id=8)), locale="en"
-    )
+    corrected = await service(actor=UserActor(account_id=8)).apply_change(DRAFT_ID, _change(), locale="en")
     assert corrected.draft.snapshot.owner_account_id == 7
     assert repository.actors == [8]
     with pytest.raises(DraftAccessDeniedError) as denied:
-        await service.get_owned(DRAFT_ID, context=ActingContext.direct(UserActor(account_id=8)))
+        await service(actor=UserActor(account_id=8)).get_owned(DRAFT_ID)
     assert denied.value.public_context == {"reason": "owner_required"}
     assert denied.value.public_detail() == "Only the account that owns this draft can perform this action."
     permissions.allowed = False
     with pytest.raises(PermissionDeniedError):
-        await service.get_accessible(DRAFT_ID, context=ActingContext.for_actor(UserActor(account_id=8)))
+        await service(actor=UserActor(account_id=8)).get_accessible(DRAFT_ID)
     with pytest.raises(PermissionDeniedError):
-        await service.apply_change(
-            DRAFT_ID, _change(base_revision=1), context=ActingContext.for_actor(UserActor(account_id=8)), locale="en"
-        )
+        await service(actor=UserActor(account_id=8)).apply_change(DRAFT_ID, _change(base_revision=1), locale="en")
     with pytest.raises(PermissionDeniedError):
-        await service.attention_inbox(context=ActingContext.for_actor(UserActor(account_id=8)))
+        await service(actor=UserActor(account_id=8)).attention_inbox()
     assert repository.actors == [8]
 
 
 async def test_draft_access_requires_actor_even_when_account_owns_the_draft() -> None:
-    service = SubmissionDraftService(
-        CheckedInFormManifestRegistry(), now=lambda: NOW, uow_factory=partial(DraftScope, FakeDraftRepository())
+    service = partial(
+        SubmissionDraftService,
+        CheckedInFormManifestRegistry(),
+        now=lambda: NOW,
+        uow_factory=partial(DraftScope, FakeDraftRepository()),
     )
-    draft = await service.create(
+    draft = await service(actor=UserActor(account_id=7)).create(
         owner_account_id=7,
         category="other",
         origin=SubmissionOrigin.WEB,
         client_capabilities=frozenset({"repeatable_text", "typed_credits"}),
         locale="en",
         draft_id=DRAFT_ID,
-        context=ActingContext.direct(UserActor(account_id=7)),
     )
-    assert await service.get_accessible(DRAFT_ID, context=ActingContext.for_actor(UserActor(account_id=7))) == draft
+    assert await service(actor=UserActor(account_id=7)).get_accessible(DRAFT_ID) == draft
     # A dynamically typed caller must not restore the old implicit account-to-actor conversion.
     with pytest.raises(InvalidStateError, match="requires an Actor"):
-        await service.get_accessible(DRAFT_ID, context=ActingContext.for_actor(cast(Actor, 7)))
+        await service(actor=cast(Actor, 7)).get_accessible(DRAFT_ID)
     with pytest.raises(DraftAccessDeniedError) as missing_account:
-        await service.get_accessible(DRAFT_ID, context=ActingContext.for_actor(AnonymousActor()))
+        await service(actor=AnonymousActor()).get_accessible(DRAFT_ID)
     assert missing_account.value.public_context == {"reason": "missing_account"}
     assert missing_account.value.public_detail() == "No linked account was found for this request."
 
     with pytest.raises(DraftAccessDeniedError) as unconfigured:
-        await service.get_accessible(
-            DRAFT_ID, context=ActingContext.for_actor(UserActor(account_id=8, is_bot_owner=True))
-        )
+        await service(actor=UserActor(account_id=8, is_bot_owner=True)).get_accessible(DRAFT_ID)
     assert unconfigured.value.public_context == {"reason": "permissions_unconfigured"}
     assert unconfigured.value.public_detail() == (
         "Staff access to submission drafts is not configured for this service. Contact the service operator."
@@ -861,13 +844,14 @@ class _StaffEight:
 
 async def test_ingested_drafts_never_expire_and_staff_can_discard_them() -> None:
     repository = FakeDraftRepository()
-    service = SubmissionDraftService(
+    service = partial(
+        SubmissionDraftService,
         CheckedInFormManifestRegistry(),
         now=lambda: NOW,
         permissions=_StaffEight(),
         uow_factory=partial(DraftScope, repository),
     )
-    draft = await service.create(
+    draft = await service(actor=_as(7).effective).create(
         owner_account_id=7,
         category="other",
         origin=SubmissionOrigin.DISCORD,
@@ -876,39 +860,38 @@ async def test_ingested_drafts_never_expire_and_staff_can_discard_them() -> None
         draft_id=DRAFT_ID,
         inferred=True,
         inference_run_id=UUID("00000000-0000-4000-8000-000000000201"),
-        context=_as(7),
     )
     assert draft.expires_at is None
-    changed = await service.apply_change(DRAFT_ID, _change(), context=_as(8), locale="en")
+    changed = await service(actor=_as(8).effective).apply_change(DRAFT_ID, _change(), locale="en")
     assert changed.draft.expires_at is None
-    assert await service.expire_due(context=ActingContext.worker("test-worker")) == 0
+    assert await service(actor=WorkerActor(worker_name="test-worker")).expire_due() == 0
     assert changed.draft.viewer(8).can_discard
 
-    await service.delete(DRAFT_ID, context=_as(8))
+    await service(actor=_as(8).effective).delete(DRAFT_ID)
     assert DRAFT_ID not in repository.drafts
 
 
 async def test_staff_cannot_discard_drafts_people_started() -> None:
     repository = FakeDraftRepository()
-    service = SubmissionDraftService(
+    service = partial(
+        SubmissionDraftService,
         CheckedInFormManifestRegistry(),
         now=lambda: NOW,
         permissions=_StaffEight(),
         uow_factory=partial(DraftScope, repository),
     )
-    draft = await service.create(
+    draft = await service(actor=_as(7).effective).create(
         owner_account_id=7,
         category="other",
         origin=SubmissionOrigin.WEB,
         client_capabilities=frozenset({"repeatable_text", "typed_credits"}),
         locale="en",
         draft_id=DRAFT_ID,
-        context=_as(7),
     )
     assert draft.expires_at is not None
     assert not draft.viewer(8).can_discard
     with pytest.raises(DraftAccessDeniedError):
-        await service.delete(DRAFT_ID, context=_as(8))
+        await service(actor=_as(8).effective).delete(DRAFT_ID)
 
 
 class _NoStaff:
@@ -918,21 +901,21 @@ class _NoStaff:
         )
 
 
-async def _service_with_draft(repository: FakeDraftRepository, *, owner: int = 7) -> SubmissionDraftService:
-    service = SubmissionDraftService(
+async def _service_with_draft(repository: FakeDraftRepository, *, owner: int = 7) -> partial[SubmissionDraftService]:
+    service = partial(
+        SubmissionDraftService,
         CheckedInFormManifestRegistry(),
         now=lambda: NOW,
         permissions=_NoStaff(),
         uow_factory=partial(DraftScope, repository),
     )
-    await service.create(
+    await service(actor=UserActor(account_id=owner)).create(
         owner_account_id=owner,
         category="other",
         origin=SubmissionOrigin.WEB,
         client_capabilities=frozenset({"repeatable_text", "typed_credits"}),
         locale="en",
         draft_id=DRAFT_ID,
-        context=ActingContext.direct(UserActor(account_id=owner)),
     )
     return service
 
@@ -945,53 +928,53 @@ async def test_editors_change_answers_but_only_the_owner_submits_and_discards() 
     repository = FakeDraftRepository()
     service = await _service_with_draft(repository)
     with pytest.raises(PermissionDeniedError):
-        await service.get_accessible(DRAFT_ID, context=_as(8))
+        await service(actor=_as(8).effective).get_accessible(DRAFT_ID)
 
-    shared = await service.add_editor(DRAFT_ID, 8, context=_as(7))
+    shared = await service(actor=_as(7).effective).add_editor(DRAFT_ID, 8)
 
     assert shared.editor_account_ids == {8}
     assert shared.viewer(8) == DraftViewer(DraftRole.EDITOR, can_edit=True, can_discard=False)
-    assert [draft.snapshot.id for draft in await service.list_active(context=_as(8))] == [DRAFT_ID]
-    changed = await service.apply_change(DRAFT_ID, _change(), context=_as(8), locale="en")
+    assert [draft.snapshot.id for draft in await service(actor=_as(8).effective).list_active()] == [DRAFT_ID]
+    changed = await service(actor=_as(8).effective).apply_change(DRAFT_ID, _change(), locale="en")
     assert changed.draft.snapshot.owner_account_id == 7
     assert repository.actors == [8]
     with pytest.raises(DraftAccessDeniedError) as denied:
-        await service.get_accessible(DRAFT_ID, context=_as(8), owner_only=True)
+        await service(actor=_as(8).effective).get_accessible(DRAFT_ID, owner_only=True)
     assert denied.value.public_context == {"reason": "owner_required"}
     with pytest.raises(DraftAccessDeniedError):
-        await service.delete(DRAFT_ID, context=_as(8))
+        await service(actor=_as(8).effective).delete(DRAFT_ID)
     with pytest.raises(DraftAccessDeniedError):
-        await service.add_editor(DRAFT_ID, 9, context=_as(8))
+        await service(actor=_as(8).effective).add_editor(DRAFT_ID, 9)
 
 
 async def test_owner_manages_editors_and_editors_can_only_leave() -> None:
     repository = FakeDraftRepository()
     service = await _service_with_draft(repository)
-    await service.add_editor(DRAFT_ID, 8, context=_as(7))
-    await service.add_editor(DRAFT_ID, 9, context=_as(7))
+    await service(actor=_as(7).effective).add_editor(DRAFT_ID, 8)
+    await service(actor=_as(7).effective).add_editor(DRAFT_ID, 9)
 
-    assert (await service.add_editor(DRAFT_ID, 7, context=_as(7))).editor_account_ids == {8, 9}
+    assert (await service(actor=_as(7).effective).add_editor(DRAFT_ID, 7)).editor_account_ids == {8, 9}
     with pytest.raises(DraftAccessDeniedError):
-        await service.remove_editor(DRAFT_ID, 9, context=_as(8))
-    assert (await service.remove_editor(DRAFT_ID, 8, context=_as(8))).editor_account_ids == {9}
-    assert (await service.remove_editor(DRAFT_ID, 9, context=_as(7))).editor_account_ids == frozenset()
+        await service(actor=_as(8).effective).remove_editor(DRAFT_ID, 9)
+    assert (await service(actor=_as(8).effective).remove_editor(DRAFT_ID, 8)).editor_account_ids == {9}
+    assert (await service(actor=_as(7).effective).remove_editor(DRAFT_ID, 9)).editor_account_ids == frozenset()
     with pytest.raises(PermissionDeniedError):
-        await service.get_accessible(DRAFT_ID, context=_as(9))
+        await service(actor=_as(9).effective).get_accessible(DRAFT_ID)
 
 
 async def test_sharing_is_limited_and_excludes_build_edit_drafts() -> None:
     repository = FakeDraftRepository()
     service = await _service_with_draft(repository)
     for account_id in range(100, 100 + MAX_DRAFT_EDITORS):
-        await service.add_editor(DRAFT_ID, account_id, context=_as(7))
+        await service(actor=_as(7).effective).add_editor(DRAFT_ID, account_id)
     with pytest.raises(DraftEditorLimitError):
-        await service.add_editor(DRAFT_ID, 99, context=_as(7))
+        await service(actor=_as(7).effective).add_editor(DRAFT_ID, 99)
 
     repository.drafts[DRAFT_ID] = replace(
         repository.drafts[DRAFT_ID], edit_source=DraftEditSource(build_id=1, revision=1, answers={})
     )
     with pytest.raises(DraftNotShareableError):
-        await service.add_editor(DRAFT_ID, 99, context=_as(7))
+        await service(actor=_as(7).effective).add_editor(DRAFT_ID, 99)
 
 
 async def test_each_new_editor_is_announced_once() -> None:
@@ -1004,16 +987,17 @@ async def test_each_new_editor_is_announced_once() -> None:
 
     repository = FakeDraftRepository()
     await _service_with_draft(repository)
-    service = SubmissionDraftService(
+    service = partial(
+        SubmissionDraftService,
         CheckedInFormManifestRegistry(),
         now=lambda: NOW,
         permissions=_NoStaff(),
         uow_factory=partial(RecordingScope, repository),
     )
 
-    await service.add_editor(DRAFT_ID, 8, context=_as(7))
-    await service.add_editor(DRAFT_ID, 8, context=_as(7))
-    await service.add_editor(DRAFT_ID, 7, context=_as(7))
+    await service(actor=_as(7).effective).add_editor(DRAFT_ID, 8)
+    await service(actor=_as(7).effective).add_editor(DRAFT_ID, 8)
+    await service(actor=_as(7).effective).add_editor(DRAFT_ID, 7)
 
     assert events == [DraftEditorAdded(8, DRAFT_ID)]
 

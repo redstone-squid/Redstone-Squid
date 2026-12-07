@@ -21,7 +21,7 @@ from squid.core.catalogue_exports import CatalogueExports
 from squid.core.exports import ExportFormat
 from squid.core.notifications.domain import SubscriptionKind
 from squid.core.notifications.models import NotificationSubscription
-from squid.core.persistence.unit_of_work import export_snapshot
+from squid.core.persistence.unit_of_work import ExportSnapshots, export_snapshot
 from squid.core.records.application.read_models import ALL_RECORDS, RecordListSort
 from squid.core.search.domain import SearchRequest, SearchScope
 from squid.core.submissions.models.reviews import BuildSubmission
@@ -49,20 +49,21 @@ async def test_download_membership_and_file_formats(migrated_session_factory: as
         assert submission is not None
         submission.content = {"spec": {"description": "Submitted value"}, "private_installation": "sensitive"}
 
-    snapshots = partial(export_snapshot, sessions, SqlAlchemyUnitOfWork)
-    accounts = AccountExports(snapshots)
+    def snapshots(actor: UserActor) -> ExportSnapshots[SqlAlchemyUnitOfWork]:
+        return partial(export_snapshot, sessions, SqlAlchemyUnitOfWork, ActingContext.direct(actor))
 
-    def as_account(account_id: int) -> ActingContext:
-        return ActingContext.direct(UserActor(account_id=account_id))
+    def accounts(account_id: int) -> AccountExports:
+        actor = UserActor(account_id=account_id)
+        return AccountExports(snapshots(actor), actor=actor)
 
-    owner_json = json.loads((await accounts.download(ExportFormat.JSON, context=as_account(owner))).content)["data"]
+    owner_json = json.loads((await accounts(owner).download(ExportFormat.JSON)).content)["data"]
     assert owner_json["submissions"][0]["content"] == {"description": "Submitted value"}
     assert owner_json["credits"] == []
     (subscription,) = owner_json["notification_subscriptions"]
     assert subscription["creator_id"] == str(creator.public_account_id)
     assert subscription["record_id"] is None
-    creator_json = json.loads((await accounts.download(ExportFormat.JSON, context=as_account(creator_id))).content)
-    archive = await accounts.download(ExportFormat.CSV, context=as_account(creator_id))
+    creator_json = json.loads((await accounts(creator_id).download(ExportFormat.JSON)).content)
+    archive = await accounts(creator_id).download(ExportFormat.CSV)
     with ZipFile(BytesIO(archive.content)) as bundle:
         manifest = json.loads(bundle.read("manifest.json"))
         assert manifest["tables"] == creator_json["manifest"]["tables"]
@@ -72,9 +73,8 @@ async def test_download_membership_and_file_formats(migrated_session_factory: as
     assert [credit["name"] for credit in creator_json["data"]["credits"]] == [first.name, second.name]
     assert creator_json["data"]["submissions"] == creator_json["data"]["submitted_builds"] == []
 
-    catalogue = CatalogueExports(snapshots, Mock(), Mock())
     actor = UserActor(account_id=owner)
-    context = ActingContext(operator=actor, effective=actor)
+    catalogue = CatalogueExports(snapshots(actor), Mock(), Mock(), actor=actor)
     async with build_edit_session(sessions) as session:
         more = [
             OtherBuild(submission_status=BuildStatus.APPROVED, submitter_account_id=owner, ai_generated=False)
@@ -89,13 +89,10 @@ async def test_download_membership_and_file_formats(migrated_session_factory: as
         submitter_account_id=owner,
         filters=BuildListFilters(),
         sort=BuildListSort.ID,
-        context=context,
     )
     assert build_file.extension == "csv"
     assert [row["id"] for row in csv.DictReader(StringIO(build_file.content.decode()))] == expected_ids
-    records = await catalogue.records(ExportFormat.JSON, filters=ALL_RECORDS, sort=RecordListSort.ID, context=context)
+    records = await catalogue.records(ExportFormat.JSON, filters=ALL_RECORDS, sort=RecordListSort.ID)
     assert "records" in json.loads(records.content)["data"]
-    search = await catalogue.search(
-        ExportFormat.JSON, SearchRequest(query="absent", scope=SearchScope.ALL), context=context
-    )
+    search = await catalogue.search(ExportFormat.JSON, SearchRequest(query="absent", scope=SearchScope.ALL))
     assert json.loads(search.content)["data"]["search"] == []

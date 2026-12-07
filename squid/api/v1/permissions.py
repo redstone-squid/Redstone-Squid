@@ -111,8 +111,7 @@ class SubjectQuery:
                 ),
             )
         accounts = [
-            await application.accounts.resolve_public_id(account_id, context=caller.context())
-            for account_id in dict.fromkeys(account_ids or ())
+            await application.accounts.resolve_public_id(account_id) for account_id in dict.fromkeys(account_ids or ())
         ]
         return PermissionSubjectFilters(
             tuple(accounts), tuple(map(int, role_ids or ())), tuple(map(int, guild_ids or ()))
@@ -159,16 +158,12 @@ def _instant(value: datetime | None) -> Instant | None:
 
 async def _subject(application: Application, caller: Caller, subject: SubjectRequest) -> GrantSubject:
     if isinstance(subject, AccountSubjectRequest):
-        return AccountGrantSubject(
-            await application.accounts.resolve_public_id(subject.account_id, context=caller.context())
-        )
+        return AccountGrantSubject(await application.accounts.resolve_public_id(subject.account_id))
     return ExternalRoleGrantSubject(guild_id=int(subject.guild_id), discord_role_id=int(subject.discord_role_id))
 
 
 async def _accounts(application: Application, caller: Caller, ids: Iterable[int | None]) -> dict[int, UUID]:
-    return await application.accounts.public_ids(
-        {value for value in ids if value is not None}, context=caller.context()
-    )
+    return await application.accounts.public_ids({value for value in ids if value is not None})
 
 
 @get(
@@ -206,10 +201,7 @@ async def list_grants(
 ) -> Page[GrantDetail]:
     """List stored grants, oldest first. Grants are granted and revoked, never edited."""
     query = await SubjectQuery.filters(application, caller, account_id, discord_role_id, guild_id)
-    grants = await admin.rules_for(
-        context=caller.context(),
-        filters=query,
-    )
+    grants = await admin.rules_for(filters=query)
     page = sort.page(grants, selector=resolve_selector(offset=offset, cursor=cursor), page_size=page_size)
     accounts = await _accounts(
         application,
@@ -240,7 +232,6 @@ async def create_grant(
     subject = await _subject(application, caller, data.subject)
     scope = _int(data.scope_guild_id)
     await admin.grant(
-        context=caller.context(),
         subject=subject,
         pattern=data.pattern,
         effect=_EFFECTS[data.effect],
@@ -251,8 +242,7 @@ async def create_grant(
     stored = next(
         grant
         for grant in await admin.rules_for(
-            context=caller.context(),
-            filters=PermissionSubjectFilters.for_subject(subject.account_id, subject.discord_role_id),
+            filters=PermissionSubjectFilters.for_subject(subject.account_id, subject.discord_role_id)
         )
         if grant.pattern == data.pattern and grant.scope_guild_id == scope
     )
@@ -274,7 +264,7 @@ async def create_grant(
 async def revoke_grant(grant_id: FromPath[int], admin: PermissionAdmin, caller: CurrentCaller) -> None:
     """Revoke a grant. Removing the last direct holder of `perm.grant.global` answers 409."""
     caller.require_account_id()
-    await admin.revoke_stored(grant_id, context=caller.context())
+    await admin.revoke_stored(grant_id)
 
 
 @get(
@@ -295,7 +285,7 @@ async def list_roles(
     offset: OffsetParam = None,
 ) -> Page[RoleDetail]:
     """List global roles, and one guild's own roles when `guild_id` is given, highest rank first."""
-    roles = await admin.roles(context=caller.context(), filters=GuildListFilters(tuple(map(int, guild_id or ()))))
+    roles = await admin.roles(filters=GuildListFilters(tuple(map(int, guild_id or ()))))
     return Page[RoleDetail].from_domain(
         sort.page(roles, selector=resolve_selector(offset=offset, cursor=cursor), page_size=page_size),
         RoleDetail.of,
@@ -311,7 +301,7 @@ async def list_roles(
     guards=[requires(PERM_SUBJECT_INSPECT)],
 )
 async def get_role(role_id: FromPath[int], admin: PermissionAdmin, caller: CurrentCaller) -> RoleDetail:
-    return RoleDetail.of(await admin.role_by_id(role_id, context=caller.context()))
+    return RoleDetail.of(await admin.role_by_id(role_id))
 
 
 @post(
@@ -328,14 +318,9 @@ async def create_role(data: JSONBody[RoleCreateRequest], admin: PermissionAdmin,
     """Create an empty role below the actor's own rank; add patterns separately."""
     caller.require_account_id()
     role = await admin.create_role(
-        context=caller.context(),
-        slug=data.slug,
-        name=data.name,
-        description=data.description,
-        guild_id=_int(data.guild_id),
-        rank=data.rank,
+        slug=data.slug, name=data.name, description=data.description, guild_id=_int(data.guild_id), rank=data.rank
     )
-    return RoleDetail.of(await admin.role_by_id(role.id, context=caller.context()))
+    return RoleDetail.of(await admin.role_by_id(role.id))
 
 
 @patch(
@@ -352,8 +337,8 @@ async def set_role_rank(
 ) -> RoleDetail:
     """Change who may manage the role. Rank never changes which rule wins."""
     caller.require_account_id()
-    await admin.set_rank(await admin.role_by_id(role_id, context=caller.context()), data.rank, context=caller.context())
-    return RoleDetail.of(await admin.role_by_id(role_id, context=caller.context()))
+    await admin.set_rank(await admin.role_by_id(role_id), data.rank)
+    return RoleDetail.of(await admin.role_by_id(role_id))
 
 
 @delete(
@@ -368,7 +353,7 @@ async def set_role_rank(
 )
 async def delete_role(role_id: FromPath[int], admin: PermissionAdmin, caller: CurrentCaller) -> None:
     caller.require_account_id()
-    await admin.delete_role(await admin.role_by_id(role_id, context=caller.context()), context=caller.context())
+    await admin.delete_role(await admin.role_by_id(role_id))
 
 
 @post(
@@ -387,9 +372,9 @@ async def add_role_pattern(
     """Include or exclude a pattern. Including needs every node it reaches; excluding only narrows the role."""
     caller.require_account_id()
     mode = PatternMode.INCLUDE if data.mode == "include" else PatternMode.EXCLUDE
-    role = await admin.role_by_id(role_id, context=caller.context())
-    await admin.add_pattern(role, data.pattern, context=caller.context(), mode=mode)
-    return RoleDetail.of(await admin.role_by_id(role_id, context=caller.context()))
+    role = await admin.role_by_id(role_id)
+    await admin.add_pattern(role, data.pattern, mode=mode)
+    return RoleDetail.of(await admin.role_by_id(role_id))
 
 
 @delete(
@@ -410,10 +395,8 @@ async def remove_role_pattern(
 ) -> RoleDetail:
     """Remove an included or excluded pattern."""
     caller.require_account_id()
-    await admin.remove_pattern(
-        await admin.role_by_id(role_id, context=caller.context()), pattern, context=caller.context()
-    )
-    return RoleDetail.of(await admin.role_by_id(role_id, context=caller.context()))
+    await admin.remove_pattern(await admin.role_by_id(role_id), pattern)
+    return RoleDetail.of(await admin.role_by_id(role_id))
 
 
 @post(
@@ -431,10 +414,10 @@ async def add_role_include(
 ) -> RoleDetail:
     """Compose another role into this one. A cycle answers 409."""
     caller.require_account_id()
-    role = await admin.role_by_id(role_id, context=caller.context())
-    included = await admin.role_by_id(data.role_id, context=caller.context())
-    await admin.add_include(role, included, context=caller.context())
-    return RoleDetail.of(await admin.role_by_id(role_id, context=caller.context()))
+    role = await admin.role_by_id(role_id)
+    included = await admin.role_by_id(data.role_id)
+    await admin.add_include(role, included)
+    return RoleDetail.of(await admin.role_by_id(role_id))
 
 
 @delete(
@@ -451,10 +434,10 @@ async def remove_role_include(
     role_id: FromPath[int], included_id: FromPath[int], admin: PermissionAdmin, caller: CurrentCaller
 ) -> RoleDetail:
     caller.require_account_id()
-    role = await admin.role_by_id(role_id, context=caller.context())
-    included = await admin.role_by_id(included_id, context=caller.context())
-    await admin.remove_include(role, included, context=caller.context())
-    return RoleDetail.of(await admin.role_by_id(role_id, context=caller.context()))
+    role = await admin.role_by_id(role_id)
+    included = await admin.role_by_id(included_id)
+    await admin.remove_include(role, included)
+    return RoleDetail.of(await admin.role_by_id(role_id))
 
 
 @get(
@@ -479,10 +462,7 @@ async def list_assignments(
 ) -> Page[AssignmentDetail]:
     """List role assignments, oldest first. A `guild_id` filter keeps every account assignment."""
     query = await SubjectQuery.filters(application, caller, account_id, discord_role_id, guild_id)
-    assignments = await admin.assignments_for(
-        context=caller.context(),
-        filters=query,
-    )
+    assignments = await admin.assignments_for(filters=query)
     page = sort.page(assignments, selector=resolve_selector(offset=offset, cursor=cursor), page_size=page_size)
     accounts = await _accounts(
         application, caller, (id_ for row in page.items for id_ in (row.subject_account_id, row.granted_by_account_id))
@@ -506,21 +486,15 @@ async def create_assignment(
     """Give a role below the actor's rank, and only if the actor holds everything it confers."""
     caller.require_account_id()
     subject = await _subject(application, caller, data.subject)
-    role = await admin.role_by_id(data.role_id, context=caller.context())
+    role = await admin.role_by_id(data.role_id)
     scope = _int(data.scope_guild_id)
     await admin.assign(
-        role,
-        context=caller.context(),
-        subject=subject,
-        scope_guild_id=scope,
-        expires_at=_instant(data.expires_at),
-        reason=data.reason,
+        role, subject=subject, scope_guild_id=scope, expires_at=_instant(data.expires_at), reason=data.reason
     )
     stored = next(
         row
         for row in await admin.assignments_for(
-            context=caller.context(),
-            filters=PermissionSubjectFilters.for_subject(subject.account_id, subject.discord_role_id),
+            filters=PermissionSubjectFilters.for_subject(subject.account_id, subject.discord_role_id)
         )
         if row.role_id == role.id and row.scope_guild_id == scope
     )
@@ -542,7 +516,7 @@ async def create_assignment(
 async def delete_assignment(assignment_id: FromPath[int], admin: PermissionAdmin, caller: CurrentCaller) -> None:
     """Take a role back. The owner role cannot be unassigned."""
     caller.require_account_id()
-    await admin.unassign_stored(assignment_id, context=caller.context())
+    await admin.unassign_stored(assignment_id)
 
 
 @get(
@@ -569,9 +543,7 @@ async def explain(
     without global authority see only guild-scoped nodes.
     """
     query = await SubjectQuery.read(application, caller, account_id, discord_role_id, guild_id)
-    decisions = await admin.explain(
-        query.subject(), context=caller.context(), guild_id=query.guild_id, nodes=tuple(node or ())
-    )
+    decisions = await admin.explain(query.subject(), guild_id=query.guild_id, nodes=tuple(node or ()))
     return [DecisionDetail.of(decision) for decision in decisions]
 
 
@@ -595,7 +567,6 @@ async def list_audit(
 ) -> Page[AuditEntryDetail]:
     """List permission changes newest first. Anchors keep a reader's place while changes arrive."""
     page = await admin.audit_page(
-        context=caller.context(),
         filters=GuildListFilters(tuple(map(int, guild_id or ()))),
         selector=resolve_selector(offset=offset, cursor=cursor, sort=sort),
         page_size=page_size,

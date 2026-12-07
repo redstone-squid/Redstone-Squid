@@ -6,7 +6,7 @@ from typing import Protocol, Self, override
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 from whenever import Instant
 
-from squid.core.actors import ActingContext, Actor, UserActor
+from squid.core.actors import Actor, UserActor
 from squid.core.edits.application import EditUnitOfWork
 from squid.core.edits.domain import EditCommand, EditTarget, EditValues, Revision
 from squid.core.edits.fields import Aggregate, FieldCommand, PreparedFields
@@ -148,7 +148,7 @@ class PermissionFieldCommand[ValuesT: PermissionValues](
             return PermissionGraph(revision, admin.in_transaction(uow), await uow.permission_admin.list_roles())
 
         async def authorize(uow: PermissionEditUnitOfWork, actor: Actor, root: PermissionGraph) -> None:
-            root.actor = await root.admin.resolve_actor(context=ActingContext.for_actor(actor))
+            root.actor = await root.admin.resolve_actor()
 
         async def flush(uow: PermissionEditUnitOfWork, root: PermissionGraph, expected: Revision) -> Revision:
             return Revision(PERMISSION_GRAPH, await uow.permissions.epoch())
@@ -208,15 +208,9 @@ class PermissionGrantEdit(PermissionFieldCommand[GrantValues]):
         self, uow: PermissionEditUnitOfWork, root: PermissionGraph, before: GrantValues, after: GrantValues
     ) -> None:
         if after.effect is None:
-            await root.admin.revoke(
-                context=ActingContext.for_actor(root.current_actor),
-                pattern=after.pattern,
-                scope_guild_id=after.scope_guild_id,
-                subject=after.subject,
-            )
+            await root.admin.revoke(pattern=after.pattern, scope_guild_id=after.scope_guild_id, subject=after.subject)
         else:
             await root.admin.grant(
-                context=ActingContext.for_actor(root.current_actor),
                 pattern=after.pattern,
                 effect=after.effect,
                 scope_guild_id=after.scope_guild_id,
@@ -276,19 +270,13 @@ class PermissionAssignmentEdit(PermissionFieldCommand[AssignmentValues]):
         if after.present:
             await root.admin.assign(
                 role,
-                context=ActingContext.for_actor(root.current_actor),
                 scope_guild_id=after.scope_guild_id,
                 expires_at=after.expiry,
                 reason=after.reason,
                 subject=after.subject,
             )
         else:
-            await root.admin.unassign(
-                role,
-                context=ActingContext.for_actor(root.current_actor),
-                scope_guild_id=after.scope_guild_id,
-                subject=after.subject,
-            )
+            await root.admin.unassign(role, scope_guild_id=after.scope_guild_id, subject=after.subject)
 
 
 class AssignmentBatch(PermissionValues):
@@ -376,9 +364,7 @@ class PermissionRankEdit(PermissionFieldCommand[RankValues]):
     async def write(
         self, uow: PermissionEditUnitOfWork, root: PermissionGraph, before: RankValues, after: RankValues
     ) -> None:
-        await root.admin.set_rank(
-            root.role(after.role_id), after.rank, context=ActingContext.for_actor(root.current_actor)
-        )
+        await root.admin.set_rank(root.role(after.role_id), after.rank)
 
 
 class PermissionPatternEdit(PermissionFieldCommand[PatternValues]):
@@ -423,11 +409,9 @@ class PermissionPatternEdit(PermissionFieldCommand[PatternValues]):
     ) -> None:
         role = root.role(after.role_id)
         if after.mode is None:
-            await root.admin.remove_pattern(role, after.pattern, context=ActingContext.for_actor(root.current_actor))
+            await root.admin.remove_pattern(role, after.pattern)
         else:
-            await root.admin.add_pattern(
-                role, after.pattern, context=ActingContext.for_actor(root.current_actor), mode=after.mode
-            )
+            await root.admin.add_pattern(role, after.pattern, mode=after.mode)
 
 
 class PermissionIncludeEdit(PermissionFieldCommand[IncludeValues]):
@@ -464,9 +448,9 @@ class PermissionIncludeEdit(PermissionFieldCommand[IncludeValues]):
     ) -> None:
         role, included = root.role(after.role_id), root.role(after.included_id)
         if after.present:
-            await root.admin.add_include(role, included, context=ActingContext.for_actor(root.current_actor))
+            await root.admin.add_include(role, included)
         else:
-            await root.admin.remove_include(role, included, context=ActingContext.for_actor(root.current_actor))
+            await root.admin.remove_include(role, included)
 
 
 ROLE_CREATE = "permissions.role-create"
@@ -612,4 +596,4 @@ class PermissionRoleDeletion(PermissionFieldCommand[RoleDeletionValues]):
         before: RoleDeletionValues,
         after: RoleDeletionValues,
     ) -> None:
-        await root.admin.delete_role(root.role(after.role_id), context=ActingContext.for_actor(root.current_actor))
+        await root.admin.delete_role(root.role(after.role_id))

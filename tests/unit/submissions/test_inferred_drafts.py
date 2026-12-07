@@ -7,7 +7,6 @@ from uuid import uuid4
 import pytest
 from whenever import Instant
 
-from squid.core.actors import ActingContext, UserActor
 from squid.core.builds.domain import BuildCategory, BuildSpec, DoorSpec
 from squid.core.builds.form import SubmissionOrigin, build_submission_manifest
 from squid.core.errors import ValidationError
@@ -48,17 +47,16 @@ class Drafts:
         self.current = replace(self.current, snapshot=self.current.snapshot.apply(change))
         self.changes += 1
 
-    async def get_accessible(self, identifier: object, *, context: ActingContext) -> StoredDraft:
-        with context.scope():
-            assert self.current is not None
-            return self.current
+    async def get_accessible(self, identifier: object) -> StoredDraft:
+        assert self.current is not None
+        return self.current
 
 
 class Forms:
-    async def manifest(self, *, locale: str | None, context: ActingContext) -> object:
+    async def manifest(self, *, locale: str | None) -> object:
         return build_submission_manifest()
 
-    async def options(self, source: str, category: str, *, locale: str | None, context: ActingContext) -> FormOptionSet:
+    async def options(self, source: str, category: str, *, locale: str | None) -> FormOptionSet:
         return FormOptionSet(source, category, revision=1, options=())
 
 
@@ -76,7 +74,6 @@ async def test_materialization_reuses_identity_without_overwriting_corrections()
         candidate,
         cast(SubmissionDraftService, drafts),
         cast(SubmissionFormService, Forms()),
-        actor=UserActor(account_id=7),
     )
     assert first.snapshot.id == candidate.id
     assert first.source_messages == (source,)
@@ -88,7 +85,6 @@ async def test_materialization_reuses_identity_without_overwriting_corrections()
         candidate,
         cast(SubmissionDraftService, drafts),
         cast(SubmissionFormService, Forms()),
-        actor=UserActor(account_id=7),
     )
     assert replay == first
     assert drafts.changes == 1
@@ -102,14 +98,12 @@ async def test_unknown_category_requires_explicit_selection() -> None:
             candidate,
             cast(SubmissionDraftService, drafts),
             cast(SubmissionFormService, Forms()),
-            actor=UserActor(account_id=7),
         )
     assert drafts.current is None
     result = await materialize_candidate(
         candidate,
         cast(SubmissionDraftService, drafts),
         cast(SubmissionFormService, Forms()),
-        actor=UserActor(account_id=7),
         category=BuildCategory.EXTENDER,
     )
     assert result.snapshot.category == "extender"
@@ -125,7 +119,6 @@ async def test_expansion_survives_materialization_outside_the_form_answers() -> 
         candidate,
         cast(SubmissionDraftService, Drafts()),
         cast(SubmissionFormService, Forms()),
-        actor=UserActor(account_id=7),
     )
     assert stored.door_expansion == document
     assert "door_expansion" not in stored.snapshot.answers

@@ -8,12 +8,13 @@ from whenever import Instant
 
 from squid.bot.utils.permissions import Grants
 from squid.bot.version_tracking_cog import VersionScreen
-from squid.core.actors import ActingContext
 from squid.core.permissions.domain import PermissionNode
 from squid.core.permissions.domain.catalogue import VERSION_ENTRY_CREATE
 from squid.core.versions.application import VersionService
 from squid.core.versions.domain import Edition, MinecraftVersion, VersionEntry
 from squid_ui.testing import RecordingResponder, labels, submit, submit_event
+from tests.support.discord import FakeClient
+from tests.support.services import bot_application
 
 pytestmark = pytest.mark.usefixtures("discord_screen_context")
 
@@ -24,7 +25,7 @@ class VersionRecorder(VersionService):
         self.add_calls: list[tuple[str, Edition | None, bool]] = []
 
     @override
-    async def list_display(self, edition: Edition, *, limit: int | None = None, context: ActingContext) -> list[str]:
+    async def list_display(self, edition: Edition, *, limit: int | None = None) -> list[str]:
         self.list_calls.append((edition, limit))
         return ["1.21", "1.20"] if edition == "Java" else ["1.21.90"]
 
@@ -36,7 +37,6 @@ class VersionRecorder(VersionService):
         edition: Edition | None = None,
         released_at: Instant | None = None,
         breaks_compatibility: bool = False,
-        context: ActingContext,
     ) -> VersionEntry:
         self.add_calls.append((version_string, edition, breaks_compatibility))
         return VersionEntry(1, MinecraftVersion("Java", 1, 22, 0))
@@ -63,7 +63,10 @@ def make_screen(*, allowed: bool = True) -> ScreenHarness:
     versions = VersionRecorder()
     authorizer = Authorizer(allowed)
     return ScreenHarness(
-        VersionScreen(versions, grants=Grants(frozenset({VERSION_ENTRY_CREATE} if allowed else ()), authorizer)),
+        VersionScreen(
+            FakeClient.serving(bot_application(versions=versions)),
+            grants=Grants(frozenset({VERSION_ENTRY_CREATE} if allowed else ()), authorizer),
+        ),
         versions,
         authorizer,
     )

@@ -7,7 +7,6 @@ from typing import override
 
 import pytest
 
-from squid.core.actors import ActingContext, AnonymousActor
 from squid.core.errors import DataIntegrityError, InvalidStateError
 from squid.core.sync import (
     DiscordReconciliationService,
@@ -47,7 +46,7 @@ async def test_service_truncates_failure_and_applies_attempt_ceiling() -> None:
 
     assert (
         await DiscordReconciliationService(max_attempts=3, uow_factory=lambda: ReconciliationUnitOfWork(queue)).fail(
-            job, RuntimeError("x" * 5000), context=ActingContext.direct(AnonymousActor())
+            job, RuntimeError("x" * 5000)
         )
         is False
     )
@@ -57,9 +56,7 @@ async def test_service_truncates_failure_and_applies_attempt_ceiling() -> None:
 @pytest.mark.parametrize("limit", [0, 101])
 async def test_claim_rejects_unsafe_batch_sizes(limit: int) -> None:
     with pytest.raises(InvalidStateError, match="between 1 and 100"):
-        await DiscordReconciliationService(uow_factory=lambda: ReconciliationUnitOfWork(QueueRecorder())).claim(
-            limit, context=ActingContext.direct(AnonymousActor())
-        )
+        await DiscordReconciliationService(uow_factory=lambda: ReconciliationUnitOfWork(QueueRecorder())).claim(limit)
 
 
 class TestRowMapping:

@@ -4,6 +4,7 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from functools import partial
 
+import anyio
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from whenever import Instant
 
@@ -30,6 +31,7 @@ from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanti
 from squid.core.tags.models import TagAssignment, TagDefinition, TagTranslation
 from squid_i18n import localization_scope
 from tests.support.build_edits import build_edit_session
+from tests.support.database import TEST_WORKER
 
 
 async def test_listing_filters_sorts_and_reports_holder_facts(
@@ -70,10 +72,10 @@ async def test_listing_filters_sorts_and_reports_holder_facts(
         await session.flush()
         small_id = small.id
 
-    factory = partial(SqlAlchemyUnitOfWork, sessions)
-    await RecordComputationService(uow_factory=factory).rebuild(
-        kinds=(BuildKind.DOOR,), context=ActingContext.direct(AnonymousActor())
-    )
+    factory = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
+    await RecordComputationService(
+        uow_factory=factory, actor=AnonymousActor(), compute_limiter=anyio.CapacityLimiter(1)
+    ).rebuild(kinds=(BuildKind.DOOR,))
 
     async with factory() as uow:
         records = uow.record_queries
@@ -211,9 +213,9 @@ async def test_listing_filters_sorts_and_reports_holder_facts(
         session.add(faster)
         await session.flush()
         faster_id = faster.id
-    await RecordComputationService(uow_factory=factory).rebuild(
-        kinds=(BuildKind.DOOR,), context=ActingContext.direct(AnonymousActor())
-    )
+    await RecordComputationService(
+        uow_factory=factory, actor=AnonymousActor(), compute_limiter=anyio.CapacityLimiter(1)
+    ).rebuild(kinds=(BuildKind.DOOR,))
 
     async with factory() as uow:
         changes = await uow.record_queries.list_holder_changes(filters=all_time, limit=10)
@@ -274,10 +276,10 @@ async def test_exact_tags_and_orientation_select_one_category_per_size(
         await session.flush()
         ids = {name: build.id for name, build in builds.items()}
 
-    factory = partial(SqlAlchemyUnitOfWork, sessions)
-    await RecordComputationService(uow_factory=factory).rebuild(
-        kinds=(BuildKind.DOOR,), context=ActingContext.direct(AnonymousActor())
-    )
+    factory = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
+    await RecordComputationService(
+        uow_factory=factory, actor=AnonymousActor(), compute_limiter=anyio.CapacityLimiter(1)
+    ).rebuild(kinds=(BuildKind.DOOR,))
 
     async def categories(filters: RecordListFilters) -> set[tuple[str, tuple[int, ...]]]:
         """The inline category names, each with its smallest record's holders."""
@@ -359,10 +361,10 @@ async def test_pattern_restriction_showcase_and_creator_filters(
         await session.flush()
         ids = {name: build.id for name, build in builds.items()}
 
-    factory = partial(SqlAlchemyUnitOfWork, sessions)
-    await RecordComputationService(uow_factory=factory).rebuild(
-        kinds=(BuildKind.DOOR,), context=ActingContext.direct(AnonymousActor())
-    )
+    factory = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
+    await RecordComputationService(
+        uow_factory=factory, actor=AnonymousActor(), compute_limiter=anyio.CapacityLimiter(1)
+    ).rebuild(kinds=(BuildKind.DOOR,))
     smallest = RecordListFilters(criteria=(RecordCriterion.SMALLEST,), version_scopes=(RecordVersionShortcut.ALL_TIME,))
 
     async def holders(filters: RecordListFilters = smallest) -> list[int]:
@@ -407,8 +409,8 @@ async def test_pattern_restriction_showcase_and_creator_filters(
 async def test_reclassifying_a_holder_keeps_the_java_record_id(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
-    computation = RecordComputationService(uow_factory=factory)
+    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
+    computation = partial(RecordComputationService, uow_factory=factory, compute_limiter=anyio.CapacityLimiter(1))
     context = ActingContext.worker("test-worker")
     async with build_edit_session(migrated_session_factory) as session:
         account = Account()
@@ -431,7 +433,7 @@ async def test_reclassifying_a_holder_keeps_the_java_record_id(
         await session.flush()
         java_id, bedrock_id = (door.id for door in doors)
 
-    await computation.rebuild(kinds=(BuildKind.DOOR,), context=context)
+    await computation(actor=context.effective).rebuild(kinds=(BuildKind.DOOR,))
     java = RecordListFilters(
         edition="Java", criteria=(RecordCriterion.SMALLEST,), version_scopes=(RecordVersionShortcut.ALL_TIME,)
     )
@@ -443,7 +445,7 @@ async def test_reclassifying_a_holder_keeps_the_java_record_id(
         corrected = await session.get(Door, bedrock_id)
         assert corrected is not None
         corrected.version_spec = "Bedrock"
-    await computation.process_queue(context=context)
+    await computation(actor=context.effective).process_queue()
 
     async with factory() as uow:
         (current,) = (await uow.record_queries.list_published_records(filters=java, page_size=10)).items
@@ -492,10 +494,10 @@ async def test_series_group_sizes_under_one_heading(migrated_session_factory: as
         woven.tags.append(TagAssignment(pattern))
         session.add_all([door(3), door(2), woven])
 
-    factory = partial(SqlAlchemyUnitOfWork, sessions)
-    await RecordComputationService(uow_factory=factory).rebuild(
-        kinds=(BuildKind.DOOR,), context=ActingContext.direct(AnonymousActor())
-    )
+    factory = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
+    await RecordComputationService(
+        uow_factory=factory, actor=AnonymousActor(), compute_limiter=anyio.CapacityLimiter(1)
+    ).rebuild(kinds=(BuildKind.DOOR,))
 
     async with factory() as uow:
         smallest = RecordListFilters(

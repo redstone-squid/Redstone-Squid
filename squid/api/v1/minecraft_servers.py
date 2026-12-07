@@ -60,7 +60,7 @@ async def list_servers(
     offset: OffsetParam = None,
 ) -> Page[PublicServerSummary]:
     """List active Paper servers whose owners turned on their public profile, oldest first."""
-    servers = await installations.public_servers(context=caller.context())
+    servers = await installations.public_servers()
     page = sort.page(servers, selector=resolve_selector(offset=offset, cursor=cursor), page_size=page_size)
     return Page[PublicServerSummary].from_domain(page, PublicServerSummary.from_domain)
 

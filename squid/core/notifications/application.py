@@ -1,13 +1,13 @@
 """Notification preference, subscription, and inbox orchestration."""
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Protocol
 from uuid import UUID
 
 from whenever import Instant
 
-from squid.core.actors import ActingContext, application_operation
+from squid.core.actors import Actor
 from squid.core.builds.application.queries import ListedBuild
 from squid.core.errors import InvalidStateError
 from squid.core.events import DomainEvent
@@ -30,7 +30,6 @@ from squid.core.permissions.domain.catalogue import ACCOUNT_SELF_READ, BUILD_SUB
 from squid.core.settings.domain.runtime import RuntimeSettings
 from squid.core.unit_of_work import UnitOfWork, UnitOfWorkFactory
 from squid.core.versions.domain import Edition
-from squid.core.worker_context import WorkerOperation, worker_scope
 from squid_i18n import Text
 
 
@@ -184,8 +183,10 @@ class NotificationService:
         uow_factory: UnitOfWorkFactory[NotificationUnitOfWork],
         permissions: PermissionService,
         retention_days: int = 90,
-        runtime_settings: WorkerOperation[RuntimeSettings] | None = None,
+        runtime_settings: Callable[[], Awaitable[RuntimeSettings]] | None = None,
+        actor: Actor,
     ) -> None:
+        self._actor = actor
         if retention_days < 1:
             msg = tr(t"notifications-retention-days-positive = retention_days must be positive")
             raise InvalidStateError(msg)
@@ -194,14 +195,14 @@ class NotificationService:
         self._retention_days = retention_days
         self._runtime_settings = runtime_settings
 
-    async def _reader_account(self, context: ActingContext) -> int:
-        account_id = context.effective.require_account_id()
-        await self._permissions.require(context.effective, ACCOUNT_SELF_READ)
+    async def _reader_account(self) -> int:
+        account_id = self._actor.require_account_id()
+        await self._permissions.require(self._actor, ACCOUNT_SELF_READ)
         return account_id
 
-    async def _inbox_visibility(self, context: ActingContext) -> InboxVisibility:
+    async def _inbox_visibility(self) -> InboxVisibility:
         return InboxVisibility(
-            include_staff=(await self._permissions.check(context.effective, BUILD_SUBMISSION_VIEW_PENDING)).allowed
+            include_staff=(await self._permissions.check(self._actor, BUILD_SUBMISSION_VIEW_PENDING)).allowed
         )
 
     @staticmethod
@@ -223,9 +224,8 @@ class NotificationService:
             for label, edition in [labels.get(row.id, (None, None))]
         )
 
-    @application_operation
-    async def editor_snapshot(self, *, context: ActingContext) -> NotificationEditorSnapshot:
-        account_id = await self._reader_account(context)
+    async def editor_snapshot(self) -> NotificationEditorSnapshot:
+        account_id = await self._reader_account()
         async with self._uow_factory() as uow:
             await uow.notifications.lock_settings(account_id)
             return NotificationEditorSnapshot(
@@ -233,43 +233,32 @@ class NotificationService:
                 await self._describe(uow, await uow.notifications.list_subscriptions(account_id)),
             )
 
-    @application_operation
-    async def subscription_snapshot(
-        self, target: SubscriptionTarget, *, context: ActingContext
-    ) -> tuple[FollowedSubject | None, int]:
+    async def subscription_snapshot(self, target: SubscriptionTarget) -> tuple[FollowedSubject | None, int]:
         """Find a stable follow identity, including one disabled since a lost creation response."""
-        account_id = await self._reader_account(context)
+        account_id = await self._reader_account()
         async with self._uow_factory() as uow:
             revision = await uow.notifications.lock_settings(account_id)
             row = await uow.notifications.matching_subscription(account_id, target)
             return (None if row is None else (await self._describe(uow, (row,)))[0]), revision
 
-    @application_operation
-    async def preferences(self, *, context: ActingContext) -> NotificationPreferences:
+    async def preferences(self) -> NotificationPreferences:
         """Return preferences, including an implicit disabled profile when absent."""
-        account_id = await self._reader_account(context)
+        account_id = await self._reader_account()
         async with self._uow_factory() as uow:
             return await uow.notifications.get_preferences(account_id)
 
-    @application_operation
-    async def subscriptions(self, *, context: ActingContext) -> Sequence[NotificationSubscription]:
+    async def subscriptions(self) -> Sequence[NotificationSubscription]:
         """List the caller's enabled subscriptions."""
-        account_id = await self._reader_account(context)
+        account_id = await self._reader_account()
         async with self._uow_factory() as uow:
             return await uow.notifications.list_subscriptions(account_id)
 
-    @application_operation
     async def inbox(
-        self,
-        *,
-        context: ActingContext,
-        selector: PageSelector = FIRST_PAGE,
-        page_size: int = 20,
-        filters: InboxListFilters = ALL_INBOX_ITEMS,
+        self, *, selector: PageSelector = FIRST_PAGE, page_size: int = 20, filters: InboxListFilters = ALL_INBOX_ITEMS
     ) -> Inbox:
         """Return one page of web-visible inbox items in newest-first display order."""
-        account_id = await self._reader_account(context)
-        visibility = await self._inbox_visibility(context)
+        account_id = await self._reader_account()
+        visibility = await self._inbox_visibility()
         async with self._uow_factory() as uow:
             if not 1 <= page_size <= 100:
                 msg = tr(t"notifications-page-size = page_size must be between 1 and 100")
@@ -301,84 +290,77 @@ class NotificationService:
         )
         return Inbox(Page(entries, page.total, page.next, page.prev), unread)
 
-    @application_operation
-    async def unread_ids(self, *, context: ActingContext, through_id: int | None = None) -> Sequence[int]:
+    async def unread_ids(self, *, through_id: int | None = None) -> Sequence[int]:
         """List visible unread items, leaving out those newer than `through_id`."""
-        account_id = await self._reader_account(context)
-        visibility = await self._inbox_visibility(context)
+        account_id = await self._reader_account()
+        visibility = await self._inbox_visibility()
         async with self._uow_factory() as uow:
             return await uow.notifications.unread_ids(account_id, visibility=visibility, through_id=through_id)
 
-    async def materialize(self, event: DomainEvent, *, context: ActingContext) -> None:
+    async def materialize(self, event: DomainEvent) -> None:
         """Create eligible recipients' stored notifications and queue their DMs.
 
         Existing source keys are reused when the event is delivered again.
         """
-        with worker_scope(context):
-            async with self._uow_factory() as uow:
-                await uow.notifications.materialize(event)
-                await uow.commit()
+        self._actor.require_worker()
+        async with self._uow_factory() as uow:
+            await uow.notifications.materialize(event)
+            await uow.commit()
 
-    async def cleanup(self, *, context: ActingContext) -> int:
+    async def cleanup(self) -> int:
         """Remove expired inbox items and return their count.
 
         Source events stay: the event log is history that materialization reads.
         """
-        with worker_scope(context):
-            retention_days = (
-                (await self._runtime_settings(context=context)).notification_retention_days
-                if self._runtime_settings is not None
-                else self._retention_days
-            )
-            async with self._uow_factory() as uow:
-                result = await uow.notifications.cleanup(retention_days=retention_days)
-                await uow.commit()
-                return result
+        self._actor.require_worker()
+        retention_days = (
+            (await self._runtime_settings()).notification_retention_days
+            if self._runtime_settings is not None
+            else self._retention_days
+        )
+        async with self._uow_factory() as uow:
+            result = await uow.notifications.cleanup(retention_days=retention_days)
+            await uow.commit()
+            return result
 
-    async def claim_deliveries(
-        self, *, context: ActingContext, limit: int = 20
-    ) -> Sequence[PendingNotificationDelivery]:
+    async def claim_deliveries(self, *, limit: int = 20) -> Sequence[PendingNotificationDelivery]:
         """Reserve ready Discord DMs and commit their claim tokens before returning."""
-        with worker_scope(context):
-            async with self._uow_factory() as uow:
-                if not 1 <= limit <= 100:
-                    msg = tr(t"notifications-delivery-claim-limit = delivery claim limit must be between 1 and 100")
-                    raise InvalidStateError(msg)
-                result = await uow.notifications.claim_deliveries(limit=limit)
-                await uow.commit()
-                return result
+        self._actor.require_worker()
+        async with self._uow_factory() as uow:
+            if not 1 <= limit <= 100:
+                msg = tr(t"notifications-delivery-claim-limit = delivery claim limit must be between 1 and 100")
+                raise InvalidStateError(msg)
+            result = await uow.notifications.claim_deliveries(limit=limit)
+            await uow.commit()
+            return result
 
-    async def complete_delivery(self, delivery: PendingNotificationDelivery, *, context: ActingContext) -> bool:
+    async def complete_delivery(self, delivery: PendingNotificationDelivery) -> bool:
         """Mark a DM sent only while this claim still owns its generation."""
-        with worker_scope(context):
-            async with self._uow_factory() as uow:
-                result = await uow.notifications.complete_delivery(delivery)
-                await uow.commit()
-                return result
+        self._actor.require_worker()
+        async with self._uow_factory() as uow:
+            result = await uow.notifications.complete_delivery(delivery)
+            await uow.commit()
+            return result
 
-    async def fail_delivery(
-        self, delivery: PendingNotificationDelivery, error: Exception, *, context: ActingContext
-    ) -> bool:
+    async def fail_delivery(self, delivery: PendingNotificationDelivery, error: Exception) -> bool:
         """Retry a failed send, or stop after eight attempts; return whether it became dead.
 
         Stale claims do nothing and return False. A timeout may occur after Discord
         accepted the message, so retrying can produce a duplicate.
         """
-        with worker_scope(context):
-            async with self._uow_factory() as uow:
-                result = await uow.notifications.fail_delivery(delivery, str(error)[:4000], max_attempts=8)
-                await uow.commit()
-                return result
+        self._actor.require_worker()
+        async with self._uow_factory() as uow:
+            result = await uow.notifications.fail_delivery(delivery, str(error)[:4000], max_attempts=8)
+            await uow.commit()
+            return result
 
-    async def suspend_dm(
-        self, delivery: PendingNotificationDelivery, error: Exception, *, context: ActingContext
-    ) -> bool:
+    async def suspend_dm(self, delivery: PendingNotificationDelivery, error: Exception) -> bool:
         """Disable DMs after Discord rejects a send, returning False if its claim is stale."""
-        with worker_scope(context):
-            async with self._uow_factory() as uow:
-                result = await uow.notifications.suspend_dm(delivery, str(error)[:4000])
-                await uow.commit()
-                return result
+        self._actor.require_worker()
+        async with self._uow_factory() as uow:
+            result = await uow.notifications.suspend_dm(delivery, str(error)[:4000])
+            await uow.commit()
+            return result
 
 
 __all__ = ["FollowedSubject", "Inbox", "InboxEntry", "NotificationRepository", "NotificationService"]

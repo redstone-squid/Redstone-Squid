@@ -10,7 +10,7 @@ from squid.core.builds.application import BuildQueryService
 from squid.core.builds.application.edits import BUILD_STATUS_EDIT, BuildStatusEdit
 from squid.core.builds.domain import BuildCategory, BuildStatus
 from squid.core.builds.models import OtherBuild
-from squid.core.edits.application import EditExecutor, EditRunner
+from squid.core.edits.application import EditRunner
 from squid.core.errors import AuthenticationError, AuthorizationError, NotFoundError, ValidationError
 from squid.core.permissions.application import PermissionService
 from squid.core.records.application.queries import PublicRecordQueryService
@@ -21,13 +21,16 @@ from squid.core.records.timeline_models import TimelineTitle
 from squid.core.reports.application import CatalogueReports, HumanCheck
 from squid.core.reports.domain import ReportKind, ReportStatus
 from tests.support.build_edits import transact_build_edit as transact
+from tests.support.database import TEST_WORKER, edit_executor
 from tests.support.record_categories import stored_category
 
 
 async def test_reports_group_by_build_and_kind_until_resolved(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, verification_code_pepper="test-pepper")
+    factory = partial(
+        SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER, verification_code_pepper="test-pepper"
+    )
     async with factory() as uow:
         maintainer, member, staff = [await uow.accounts.create() for _ in range(3)]
         await uow.commit()
@@ -36,7 +39,8 @@ async def test_reports_group_by_build_and_kind_until_resolved(
     builds = create_autospec(BuildQueryService, instance=True)
     builds.get_public.return_value = build
     builds.get.return_value = build
-    reports = CatalogueReports(
+    reports = partial(
+        CatalogueReports,
         factory,
         PermissionService(uow_factory=factory),
         builds,
@@ -47,14 +51,16 @@ async def test_reports_group_by_build_and_kind_until_resolved(
     def as_(account_id: int, *, owner: bool = False) -> ActingContext:
         return ActingContext.direct(UserActor(account_id=account_id, is_bot_owner=owner))
 
-    first = await reports.submit(build.id, ReportKind.INCORRECT_DATA, note="Wrong size", context=as_(member.id))
-    again = await reports.submit(build.id, ReportKind.INCORRECT_DATA, note=" 3x3 ", context=as_(member.id))
+    first = await reports(actor=as_(member.id).effective).submit(build.id, ReportKind.INCORRECT_DATA, note="Wrong size")
+    again = await reports(actor=as_(member.id).effective).submit(build.id, ReportKind.INCORRECT_DATA, note=" 3x3 ")
     assert again == first
-    await reports.submit(build.id, ReportKind.INCORRECT_DATA, note="Slower", context=as_(staff.id))
-    await reports.submit(build.id, ReportKind.WRONG_CATEGORY, category=BuildCategory.EXTENDER, context=as_(member.id))
+    await reports(actor=as_(staff.id).effective).submit(build.id, ReportKind.INCORRECT_DATA, note="Slower")
+    await reports(actor=as_(member.id).effective).submit(
+        build.id, ReportKind.WRONG_CATEGORY, category=BuildCategory.EXTENDER
+    )
 
     builds.get_many.return_value = [build]
-    cases = await reports.open_cases(0, 10, context=as_(staff.id, owner=True))
+    cases = await reports(actor=as_(staff.id, owner=True).effective).open_cases(0, 10)
     assert [(c.group.kind, [r.note for r in c.group.reports]) for c in cases] == [
         (ReportKind.INCORRECT_DATA, ["3x3", "Slower"]),
         (ReportKind.WRONG_CATEGORY, [None]),
@@ -64,19 +70,19 @@ async def test_reports_group_by_build_and_kind_until_resolved(
 
     # Maintainers settle data reports on their builds; moving it between categories is for moderators.
     with pytest.raises(AuthorizationError):
-        await reports.resolve_build(
-            build.id, ReportKind.WRONG_CATEGORY, ReportStatus.ACTIONED, context=as_(maintainer.id)
+        await reports(actor=as_(maintainer.id).effective).resolve_build(
+            build.id, ReportKind.WRONG_CATEGORY, ReportStatus.ACTIONED
         )
-    closed = await reports.resolve_build(
-        build.id, ReportKind.INCORRECT_DATA, ReportStatus.ACTIONED, context=as_(maintainer.id)
+    closed = await reports(actor=as_(maintainer.id).effective).resolve_build(
+        build.id, ReportKind.INCORRECT_DATA, ReportStatus.ACTIONED
     )
     assert {r.reporter_id for r in closed} == {member.id, staff.id}
-    assert [r.kind for r in await reports.open_for_build(build.id, context=as_(maintainer.id))] == [
+    assert [r.kind for r in await reports(actor=as_(maintainer.id).effective).open_for_build(build.id)] == [
         ReportKind.WRONG_CATEGORY
     ]
     with pytest.raises(NotFoundError):
-        await reports.resolve_build(
-            build.id, ReportKind.INCORRECT_DATA, ReportStatus.DISMISSED, context=as_(staff.id, owner=True)
+        await reports(actor=as_(staff.id, owner=True).effective).resolve_build(
+            build.id, ReportKind.INCORRECT_DATA, ReportStatus.DISMISSED
         )
 
 
@@ -103,17 +109,18 @@ async def test_reports_need_the_details_their_kind_asks_for(
         builds,
         create_autospec(PublicRecordQueryService),
         create_autospec(EditRunner),
+        actor=UserActor(account_id=1),
     )
     with pytest.raises(ValidationError):
-        await reports.submit(
-            1, kind, note=note, category=category, context=ActingContext.direct(UserActor(account_id=1))
-        )
+        await reports.submit(1, kind, note=note, category=category)
 
 
 async def test_signed_out_visitors_report_after_the_human_check(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, verification_code_pepper="test-pepper")
+    factory = partial(
+        SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER, verification_code_pepper="test-pepper"
+    )
     async with factory() as uow:
         submitter = await uow.accounts.create()
         await uow.commit()
@@ -125,8 +132,9 @@ async def test_signed_out_visitors_report_after_the_human_check(
     human_check.passes.side_effect = lambda token: token == "person"
     signed_out = ActingContext.direct(AnonymousActor())
 
-    def reports(check: HumanCheck | None) -> CatalogueReports:
-        return CatalogueReports(
+    def reports(check: HumanCheck | None) -> partial[CatalogueReports]:
+        return partial(
+            CatalogueReports,
             factory,
             PermissionService(uow_factory=factory),
             builds,
@@ -136,25 +144,31 @@ async def test_signed_out_visitors_report_after_the_human_check(
         )
 
     with pytest.raises(AuthenticationError):
-        await reports(None).submit(build.id, ReportKind.INVALID, human_proof="person", context=signed_out)
+        await reports(None)(actor=signed_out.effective).submit(build.id, ReportKind.INVALID, human_proof="person")
     with pytest.raises(ValidationError):
-        await reports(human_check).submit(build.id, ReportKind.INVALID, human_proof="script", context=signed_out)
+        await reports(human_check)(actor=signed_out.effective).submit(
+            build.id, ReportKind.INVALID, human_proof="script"
+        )
     # Nothing ties one visitor's reports together, so each is filed anew.
-    first = await reports(human_check).submit(build.id, ReportKind.INVALID, human_proof="person", context=signed_out)
-    second = await reports(human_check).submit(build.id, ReportKind.INVALID, human_proof="person", context=signed_out)
+    first = await reports(human_check)(actor=signed_out.effective).submit(
+        build.id, ReportKind.INVALID, human_proof="person"
+    )
+    second = await reports(human_check)(actor=signed_out.effective).submit(
+        build.id, ReportKind.INVALID, human_proof="person"
+    )
     assert first != second
 
     builds.get_many.return_value = [build]
-    cases = await reports(human_check).open_cases(
-        0, 10, context=ActingContext.direct(UserActor(account_id=submitter.id, is_bot_owner=True))
-    )
+    cases = await reports(human_check)(actor=UserActor(account_id=submitter.id, is_bot_owner=True)).open_cases(0, 10)
     assert [[case.reporter(r) for r in case.group.reports] for case in cases] == [[None, None]]
 
 
 async def test_taking_a_build_down_rejects_it_and_closes_its_reports(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, verification_code_pepper="test-pepper")
+    factory = partial(
+        SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER, verification_code_pepper="test-pepper"
+    )
     async with factory() as uow:
         maintainer, member, moderator = [await uow.accounts.create() for _ in range(3)]
         await uow.commit()
@@ -163,14 +177,17 @@ async def test_taking_a_build_down_rejects_it_and_closes_its_reports(
     permissions = PermissionService(uow_factory=factory)
     builds = create_autospec(BuildQueryService, instance=True)
     builds.get_public.return_value = build
-    edits = EditExecutor(factory, {BUILD_STATUS_EDIT: BuildStatusEdit(permissions)})
-    reports = CatalogueReports(factory, permissions, builds, create_autospec(PublicRecordQueryService), edits)
-    member_context = ActingContext.direct(UserActor(account_id=member.id))
-    await reports.submit(build.id, ReportKind.INVALID, context=member_context)
-    await reports.submit(build.id, ReportKind.INCORRECT_DATA, note="Not 2x2", context=member_context)
+    edits = edit_executor(factory, {BUILD_STATUS_EDIT: BuildStatusEdit(permissions)})
 
-    moderator_context = ActingContext.direct(UserActor(account_id=moderator.id, is_bot_owner=True))
-    closed = await reports.take_down(build.id, "A meme", context=moderator_context)
+    def reports(actor: UserActor) -> CatalogueReports:
+        records = create_autospec(PublicRecordQueryService)
+        return CatalogueReports(factory, permissions, builds, records, edits(actor=actor), actor=actor)
+
+    member_actor = UserActor(account_id=member.id)
+    await reports(member_actor).submit(build.id, ReportKind.INVALID)
+    await reports(member_actor).submit(build.id, ReportKind.INCORRECT_DATA, note="Not 2x2")
+
+    closed = await reports(UserActor(account_id=moderator.id, is_bot_owner=True)).take_down(build.id, "A meme")
 
     assert {(r.kind, r.status) for r in closed} == {
         (ReportKind.INVALID, ReportStatus.ACTIONED),
@@ -185,7 +202,9 @@ async def test_taking_a_build_down_rejects_it_and_closes_its_reports(
 async def test_record_reports_name_another_build_and_only_moderators_close_them(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, verification_code_pepper="test-pepper")
+    factory = partial(
+        SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER, verification_code_pepper="test-pepper"
+    )
     async with factory() as uow:
         member, moderator = [await uow.accounts.create() for _ in range(2)]
         await uow.commit()
@@ -200,29 +219,31 @@ async def test_record_reports_name_another_build_and_only_moderators_close_them(
         session.add(title)
     records = create_autospec(PublicRecordQueryService, instance=True)
     detail = object()
-    records.get.side_effect = lambda record_id, *, context: detail if record_id == title.id else None
+    records.get.side_effect = lambda record_id: detail if record_id == title.id else None
     builds = create_autospec(BuildQueryService, instance=True)
     builds.get_many.return_value = []
-    reports = CatalogueReports(
-        factory, PermissionService(uow_factory=factory), builds, records, create_autospec(EditRunner)
+    reports = partial(
+        CatalogueReports, factory, PermissionService(uow_factory=factory), builds, records, create_autospec(EditRunner)
     )
     as_member = ActingContext.direct(UserActor(account_id=member.id))
     as_moderator = ActingContext.direct(UserActor(account_id=moderator.id, is_bot_owner=True))
 
     with pytest.raises(ValidationError):
-        await reports.submit_for_record(title.id, "  ", context=as_member)
+        await reports(actor=as_member.effective).submit_for_record(title.id, "  ")
     with pytest.raises(RecordNotFoundError):
-        await reports.submit_for_record(title.id + 1, "Mine", context=as_member)
-    first = await reports.submit_for_record(title.id, "https://example.com/door", context=as_member)
-    again = await reports.submit_for_record(title.id, "An unsubmitted 0.4s door on my server", context=as_member)
+        await reports(actor=as_member.effective).submit_for_record(title.id + 1, "Mine")
+    first = await reports(actor=as_member.effective).submit_for_record(title.id, "https://example.com/door")
+    again = await reports(actor=as_member.effective).submit_for_record(
+        title.id, "An unsubmitted 0.4s door on my server"
+    )
     assert again == first
 
-    [case] = await reports.open_cases(0, 10, context=as_moderator)
+    [case] = await reports(actor=as_moderator.effective).open_cases(0, 10)
     assert (case.build, case.record, case.group.kind) == (None, detail, ReportKind.BETTER_BUILD)
     assert [r.note for r in case.group.reports] == ["An unsubmitted 0.4s door on my server"]
 
     with pytest.raises(AuthorizationError):
-        await reports.resolve_record(title.id, ReportStatus.DISMISSED, context=as_member)
-    closed = await reports.resolve_record(title.id, ReportStatus.ACTIONED, context=as_moderator)
+        await reports(actor=as_member.effective).resolve_record(title.id, ReportStatus.DISMISSED)
+    closed = await reports(actor=as_moderator.effective).resolve_record(title.id, ReportStatus.ACTIONED)
     assert [r.id for r in closed] == [first]
-    assert await reports.open_cases(0, 10, context=as_moderator) == []
+    assert await reports(actor=as_moderator.effective).open_cases(0, 10) == []

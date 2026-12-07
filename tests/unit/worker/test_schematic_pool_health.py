@@ -6,6 +6,7 @@ from pytest_mock import MockerFixture
 from squid.config import SchematicConfig, WorkerConfig
 from squid.core.schematics.infrastructure import worker as worker_module
 from squid.core.schematics.infrastructure.worker import SchematicWorkerPool
+from tests.support.database import TEST_WORKER
 from tests.unit.worker.fakes import SupervisorRecorder, make_worker, worker_application
 
 
@@ -39,7 +40,7 @@ async def test_worker_samples_pool_health_only_when_a_pool_exists(mocker: Mocker
     health_job = supervisor.job("schematic-pool-health")
     assert health_job.interval == 11
     gauge = mocker.patch.object(worker_module, "record_gauge")
-    await health_job.operation()
+    await health_job.operation(TEST_WORKER)
     gauge.assert_any_call("squid.schematic.pool.idle_workers", 1)
 
 

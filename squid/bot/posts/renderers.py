@@ -10,7 +10,6 @@ from squid.bot._types import GuildMessageable
 from squid.bot.posts.renderer import DesiredPost, PostRenderer
 from squid.bot.submission.build_card import render_build_card
 from squid.bot.ui import render_payload, tr
-from squid.core.actors import ActingContext
 from squid.core.builds.domain import BuildStatus
 from squid.core.posts.domain import ResourceKind
 
@@ -36,7 +35,8 @@ class BuildCardRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
 
     @override
     async def desired(self, resource_key: str) -> Sequence[DesiredPost] | None:
-        build = await self.bot.services.build_queries.get(int(resource_key), context=ActingContext.current())
+        application = self.bot.current_application()
+        build = await application.build_queries.get(int(resource_key))
         if build is None:
             return None
         if build.submission_status != BuildStatus.APPROVED:
@@ -45,8 +45,8 @@ class BuildCardRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
         card = await render_build_card(
             build,
             self.bot.media_previews,
-            schematic_summaries=self.bot.services.schematic_summaries,
-            published_media=self.bot.services.published_build_media,
+            schematic_summaries=application.schematic_summaries,
+            published_media=application.published_build_media,
         )
         assert build.id is not None
         # Imported here because the catalogue imports squid.bot.app, which imports this module.
@@ -74,9 +74,7 @@ class BuildCardRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
             overflow="menu",
         )
         payload = render_payload([card, actions])
-        configured = await self.bot.services.settings.get_many(
-            (guild.id for guild in self.bot.guilds), "Builds", context=ActingContext.current()
-        )
+        configured = await application.settings.get_many((guild.id for guild in self.bot.guilds), "Builds")
         channels = (self.bot.get_channel(channel_id) for channel_id in configured.values() if channel_id is not None)
         return [
             DesiredPost(

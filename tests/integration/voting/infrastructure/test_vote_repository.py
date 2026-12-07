@@ -55,6 +55,7 @@ from squid.core.voting.models import (
     VoteSessionOption,
     VoteSessionOptionAlias,
 )
+from tests.support.database import TEST_WORKER
 from tests.support.schema import model_tables, with_foreign_key_targets
 from tests.support.unit_of_work import transact
 from tests.support.voting import (
@@ -152,7 +153,7 @@ async def referenced_rows(vote_schema: None, async_session_factory: async_sessio
 
 @pytest.fixture
 def repository(async_session_factory: async_sessionmaker[AsyncSession]) -> UnitOfWorkFactory[SqlAlchemyUnitOfWork]:
-    return partial(SqlAlchemyUnitOfWork, async_session_factory)
+    return partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
 
 
 async def seed_generic_poll(

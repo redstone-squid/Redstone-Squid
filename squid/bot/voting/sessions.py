@@ -23,9 +23,7 @@ logger = logging.getLogger(__name__)
 
 async def configured_vote_channels(bot: squid.bot.app.RedstoneSquid) -> list[GuildMessageable]:
     """Every vote channel the bot can currently see, one per guild that set one."""
-    configured = await bot.services.settings.get_many(
-        (guild.id for guild in bot.guilds), "Vote", context=ActingContext.current()
-    )
+    configured = await bot.current_application().settings.get_many((guild.id for guild in bot.guilds), "Vote")
     resolved = (bot.get_channel(channel_id) for channel_id in configured.values() if channel_id is not None)
     return list({channel.id: channel for channel in resolved if isinstance(channel, GuildMessageable)}.values())
 
@@ -64,22 +62,20 @@ async def ensure_build_review(
         )
         return None
 
-    presets = await bot.services.votes.emoji_presets(
-        tuple(sorted({channel.guild.id for channel in unique_channels})),
-        VoteKind.BUILD,
-        context=ActingContext.current(),
+    application = bot.current_application()
+    presets = await application.votes.emoji_presets(
+        tuple(sorted({channel.guild.id for channel in unique_channels})), VoteKind.BUILD
     )
     menu = VoteMenu.shared([preset.menu for preset in presets.values()])
 
-    settings = await bot.services.settings.get_runtime(context=ActingContext.current())
-    session_id = await bot.services.votes.ensure_build_submission_vote(
+    settings = await application.settings.get_runtime()
+    session_id = await application.votes.ensure_build_submission_vote(
         author_account_id=build.submitter_account_id,
         pass_threshold=settings.build_vote_pass_threshold,
         fail_threshold=settings.build_vote_fail_threshold,
         build_id=build.id,
         changes=[("submission_status", BuildStatus.PENDING, BuildStatus.APPROVED)],
         menu=menu,
-        context=ActingContext.current(),
     )
     await bot.refresh_posts("vote_session", str(session_id))
     return session_id
@@ -102,16 +98,16 @@ async def start_delete_log_vote(
         msg = "Delete-log votes require a guild message."
         raise ValueError(msg)
 
-    preset = await bot.services.votes.emoji_preset(target_message.guild.id, VoteKind.DELETE_LOG, context=context)
-    settings = await bot.services.settings.get_runtime(context=context)
-    session_id = await bot.services.votes.start_delete_log_vote(
+    application = bot.open(context)
+    preset = await application.votes.emoji_preset(target_message.guild.id, VoteKind.DELETE_LOG)
+    settings = await application.settings.get_runtime()
+    session_id = await application.votes.start_delete_log_vote(
         pass_threshold=settings.delete_vote_pass_threshold,
         fail_threshold=settings.delete_vote_fail_threshold,
         message_id=target_message.id,
         channel_id=target_message.channel.id,
         server_id=target_message.guild.id,
         menu=preset.menu,
-        context=context,
     )
     await bot.post_reconciler.adopt(published_message, "vote_session", str(session_id), "vote_card")
     await bot.refresh_posts("vote_session", str(session_id))

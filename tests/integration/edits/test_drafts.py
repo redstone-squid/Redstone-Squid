@@ -24,13 +24,14 @@ from squid.core.submissions.application.drafts import StoredDraft, SubmissionDra
 from squid.core.submissions.application.edits import DRAFT_ANSWERS, DraftAnswersEdit, change_command
 from squid.core.submissions.domain import DraftChange, DraftChangeKey, DraftSnapshot, FieldOperation, FieldOperationKind
 from squid.core.submissions.models.entities import SubmissionDraftChange
+from tests.support.database import TEST_WORKER, acting_as
 
 
 async def test_answers_undo_replay_and_external_change_conflict(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     sessions = migrated_session_factory
-    factory = partial(SqlAlchemyUnitOfWork, sessions)
+    factory = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
     async with sessions.begin() as session:
         account = Account()
         session.add(account)
@@ -54,8 +55,8 @@ async def test_answers_undo_replay_and_external_change_conflict(
     async with factory() as uow:
         await uow.submission_drafts.create(draft)
         await uow.commit()
-    service = SubmissionDraftService(CheckedInFormManifestRegistry(), uow_factory=factory)
-    executor = EditExecutor(factory, {DRAFT_ANSWERS: DraftAnswersEdit(service)})
+    service = SubmissionDraftService(CheckedInFormManifestRegistry(), uow_factory=factory, actor=actor)
+    executor = EditExecutor(acting_as(factory, ActingContext.direct(actor)), {DRAFT_ANSWERS: DraftAnswersEdit(service)})
     client_change = DraftChange(
         0,
         "web:editor",
@@ -66,19 +67,16 @@ async def test_answers_undo_replay_and_external_change_conflict(
         ),
     )
     edit = change_command(draft.snapshot.id, client_change)
-    saved = await executor.execute(edit, context=ActingContext.direct(actor))
+    saved = await executor.execute(edit)
     assert saved.receipt is not None
-    assert (
-        await executor.execute(change_command(draft.snapshot.id, client_change), context=ActingContext.direct(actor))
-    ).replayed
+    assert (await executor.execute(change_command(draft.snapshot.id, client_change))).replayed
     with pytest.raises(OperationReuseError):
         await executor.execute(
-            change_command(draft.snapshot.id, replace(client_change, client_instance_id="different-client")),
-            context=ActingContext.direct(actor),
+            change_command(draft.snapshot.id, replace(client_change, client_instance_id="different-client"))
         )
-    undone = await executor.execute(saved.receipt.undo(saved.outcome.revisions), context=ActingContext.direct(actor))
+    undone = await executor.execute(saved.receipt.undo(saved.outcome.revisions))
     assert undone.receipt is not None
-    current = await service.get_accessible(draft.snapshot.id, context=ActingContext.for_actor(actor))
+    current = await service.get_accessible(draft.snapshot.id)
     assert "display_name" not in current.snapshot.answers
     assert current.snapshot.answers["description"] is None
     await service.apply_change(
@@ -89,11 +87,10 @@ async def test_answers_undo_replay_and_external_change_conflict(
             DraftChangeKey(str(uuid4())),
             (FieldOperation(uuid4(), "description", FieldOperationKind.SET, "Another answer"),),
         ),
-        context=ActingContext.for_actor(actor),
         locale=None,
     )
     with pytest.raises(RevisionConflictError):
-        await executor.execute(saved.receipt.redo(undone.outcome.revisions), context=ActingContext.direct(actor))
+        await executor.execute(saved.receipt.redo(undone.outcome.revisions))
     async with sessions() as session:
         assert await session.scalar(select(func.count()).select_from(SubmissionDraftChange)) == 3
         first = await session.scalar(select(SubmissionDraftChange).where(SubmissionDraftChange.resulting_revision == 1))

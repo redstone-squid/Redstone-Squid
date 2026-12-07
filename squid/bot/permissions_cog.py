@@ -11,7 +11,6 @@ from squid.bot.utils.accounts import get_or_create_discord_account_id
 from squid.bot.utils.permissions import Grants, enforce, hide_unless
 from squid.core.actors import Actor
 from squid.core.errors import ValidationError
-from squid.core.permissions.application.administration import PermissionAdministrationService
 from squid.core.permissions.domain.catalogue import (
     PERM_AUDIT_VIEW,
     PERM_GRANT_GLOBAL,
@@ -43,7 +42,6 @@ class PermissionCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT], name="Permi
 
     def __init__(self, bot: BotT) -> None:
         super().__init__(bot)
-        self.admin: PermissionAdministrationService = bot.services.permission_admin
 
     @sd.command(
         name=tr(t"command-access-name = access"),
@@ -78,7 +76,9 @@ class PermissionCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT], name="Permi
         assert guild is not None
         target = user or (None if role is not None else request.user)
         account_id = (
-            await get_or_create_discord_account_id(self.bot.services.accounts, target) if target is not None else None
+            await get_or_create_discord_account_id(self.bot.current_application().accounts, target)
+            if target is not None
+            else None
         )
         role_id = role.id if role is not None else None
         label = role.name if role is not None else target.display_name if target is not None else "unknown"
@@ -87,12 +87,10 @@ class PermissionCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT], name="Permi
             return await request.client.actors.resolve(request, refresh=True)
 
         return AccessScreen(
-            self.admin,
-            self.bot.services.edits,
+            self.bot,
             guild_id=guild.id,
             guild_name=guild.name,
             target_chosen=user is not None or role is not None,
-            bot=self.bot,
             member_id=target.id if target else None,
             account_id=account_id,
             discord_role_id=role_id,

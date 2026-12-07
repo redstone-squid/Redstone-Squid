@@ -82,7 +82,7 @@ class SqlAlchemyUnitOfWork(SessionUnitOfWork):
     def __init__(
         self,
         sessions: async_sessionmaker[AsyncSession],
-        context: ActingContext | None = None,
+        context: ActingContext,
         *,
         media_base_url: str | None = None,
         verification_code_pepper: str | None = None,

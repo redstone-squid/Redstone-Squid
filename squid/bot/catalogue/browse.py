@@ -28,15 +28,13 @@ from squid.bot.submission.build_card import BuildCard, CardRenderer
 from squid.bot.submission.ui import controls as build_controls
 from squid.bot.ui import tr, truncate_display_text
 from squid.bot.utils.permissions import Grants
-from squid.core.accounts.application import AccountService
-from squid.core.actors import ActingContext, Actor
-from squid.core.builds.application import BuildListSort, BuildQueryService, BuildService
+from squid.core.actors import Actor
+from squid.core.builds.application import BuildListSort
 from squid.core.builds.application.edits import BUILD_STATUS_EDIT, build_target
 from squid.core.builds.application.queries import ListedBuild
 from squid.core.builds.domain import BuildStatus, Credit, CreditRole, EditAccess
 from squid.core.builds.models import Build
 from squid.core.catalogue.domain.baseline import display_baseline
-from squid.core.edits.application import EditRunner
 from squid.core.edits.domain import EditValues
 from squid.core.pagination import PageCursor, PageSelector
 from squid.core.permissions.domain.catalogue import (
@@ -47,11 +45,8 @@ from squid.core.permissions.domain.catalogue import (
     RECORD_ENTRY_INSPECT,
     RECORD_ENTRY_REBUILD,
 )
-from squid.core.records.application import PublicRecordQueryService
 from squid.core.records.application.read_models import PublicRecordSummary
 from squid.core.records.domain import RecordCriterion, RecordVersionShortcut
-from squid.core.schematics.application import SchematicService
-from squid.core.search.application import SearchService
 from squid.core.search.application.completion import render_value
 from squid.core.search.application.fields import DEFAULT_FIELD_REGISTRY
 from squid.core.search.application.parser import QuerySyntaxError, SearchQueryParser
@@ -89,16 +84,15 @@ class _BuildSource:
         count=sl.sources.CountPrecision.EXACT,
     )
 
-    def __init__(self, queries: BuildQueryService, statuses: frozenset[BuildStatus]) -> None:
-        self._queries = queries
+    def __init__(self, client: RedstoneSquid, statuses: frozenset[BuildStatus]) -> None:
+        self._client = client
         self._statuses = statuses
 
     async def fetch(self, position: sl.sources.Position, fetch_size: int) -> sl.sources.Batch[ListedBuild]:
-        page = await self._queries.list_entries(
+        page = await self._client.current_application().build_queries.list_entries(
             statuses=self._statuses,
             selector=PageSelector(offset=position.offset),
             page_size=fetch_size,
-            context=ActingContext.current(),
         )
         # This source exposes offset jumps; the service may return cursor links at offset zero.
         return sl.sources.Batch(
@@ -120,8 +114,8 @@ class _NeighbourBuildSource:
 
     capabilities = sl.sources.SourceCapabilities(backward=True)
 
-    def __init__(self, queries: BuildQueryService, statuses: frozenset[BuildStatus]) -> None:
-        self.queries = queries
+    def __init__(self, client: RedstoneSquid, statuses: frozenset[BuildStatus]) -> None:
+        self._client = client
         self.statuses = statuses
 
     def initial(self, build: Build) -> sl.sources.LoadedBatch[Build]:
@@ -137,19 +131,19 @@ class _NeighbourBuildSource:
     async def fetch(self, position: sl.sources.Position, fetch_size: int) -> sl.sources.Batch[Build]:
         assert position.anchor is not None
         build_id = int(position.anchor)
+        queries = self._client.current_application().build_queries
         if position.direction is sl.sources.Direction.AROUND:
-            build = await self.queries.get(build_id, context=ActingContext.current())
+            build = await queries.get(build_id)
             if build is None or build.submission_status not in self.statuses:
                 return sl.sources.Batch(sl.sources.Position(), ())
             return self.initial(build).batch
         # Under the ID sort a build's ID is its sort key, so positions can stay plain build IDs.
         backward = position.direction is sl.sources.Direction.BACKWARD
-        page = await self.queries.list_page(
+        page = await queries.list_page(
             statuses=self.statuses,
             sort=BuildListSort.ID,
             selector=PageSelector(cursor=PageCursor(BuildListSort.ID, build_id, build_id, backward=backward)),
             page_size=fetch_size,
-            context=ActingContext.current(),
         )
         prev = page.prev.cursor if page.prev is not None else None
         next_ = page.next.cursor if page.next is not None else None
@@ -184,16 +178,12 @@ class _BuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
         build: Build | int,
         *,
         changes: Topic,
-        queries: BuildQueryService,
-        builds: BuildService,
-        edits: EditRunner,
+        client: RedstoneSquid,
         actor: Callable[[], Awaitable[Actor]],
-        schematics: SchematicService,
         render_build: CardRenderer,
         grants: Grants,
         actor_account_id: int | None,
         refresh_posts: RefreshPosts,
-        accounts: AccountService | None = None,
     ) -> None:
         if isinstance(build, int):
             build_id, seed = build, None
@@ -203,15 +193,11 @@ class _BuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
         self._changes = changes
         self._build_id = build_id
         self._seed: Build | None = seed
-        self.controller = EditController(edits, actor, self._refresh_review)
-        self._queries = queries
-        self._builds = builds
-        self._edits = edits
-        self._actor = actor
-        self._schematics = schematics
+        self.controller = EditController(client, actor, self._refresh_review)
+        self._client = client
         self.schematics = SchematicTools(
             build_id,
-            schematics=schematics,
+            client=client,
             grants=grants,
             show_details=lambda: self._show_schematics,
         )
@@ -219,7 +205,6 @@ class _BuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
         self.grants = grants
         self._actor_account_id = actor_account_id
         self._refresh_posts = refresh_posts
-        self._accounts = accounts
 
     @sl.resource(pending=sl.resources.PendingMode.ATOMIC)
     async def projection(
@@ -227,20 +212,17 @@ class _BuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
     ) -> tuple[Build, sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]], bool, Mapping[int, UUID]]:
         self._changes.watch()
         build, self._seed = self._seed, None
+        application = self._client.current_application()
         if build is None:
-            build = await self._queries.get(self._build_id, context=ActingContext.current())
+            build = await application.build_queries.get(self._build_id)
         if build is None:
             message = f"build {self._build_id} no longer exists"
             raise LookupError(message)
         has_schematic = (
-            self._schematics.available
-            and await self._schematics.featured_for_build(self._build_id, context=ActingContext.current()) is not None
+            application.schematics.available
+            and await application.schematics.featured_for_build(self._build_id) is not None
         )
-        owners = (
-            await self._accounts.credit_owners(self._build_id, context=ActingContext.current())
-            if self._accounts is not None and build.credits
-            else {}
-        )
+        owners = await application.accounts.credit_owners(self._build_id) if build.credits else {}
         return build, self._render_build(build), has_schematic, owners
 
     @override
@@ -368,7 +350,7 @@ class _BuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
         if self._actor_account_id is not None:
             await apply_review(source, self._actor_account_id)
         else:
-            await with_account(source, cast(RedstoneSquid, source.context.client).services.accounts, apply_review)
+            await with_account(source, apply_review)
 
     async def _refresh_review(self) -> None:
         self.projection.invalidate()
@@ -413,11 +395,8 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
 
     def __init__(
         self,
-        queries: BuildQueryService,
-        builds: BuildService,
-        edits: EditRunner,
+        client: RedstoneSquid,
         actor: Callable[[], Awaitable[Actor]],
-        schematics: SchematicService,
         *,
         topics: TopicBus,
         initial_id: int | None,
@@ -425,36 +404,24 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
         grants: Grants,
         actor_account_id: int | None,
         refresh_posts: RefreshPosts,
-        records: PublicRecordQueryService | None = None,
         record_tools: RecordsScreen | None = None,
         initial_records: bool = False,
-        search: SearchService | None = None,
-        accounts: AccountService | None = None,
     ) -> None:
         self._build_search_help = search_help(records=False, apply_example=self._apply_search_example)
         self._record_search_help = search_help(records=True, apply_example=self._apply_search_example)
-        self._accounts = accounts
-        self._search_service = search
+        self._client = client
         self._search_fields = DEFAULT_FIELD_REGISTRY
-        self._mode = "records" if initial_records and records is not None else "builds"
+        self._mode = "records" if initial_records else "builds"
         self._query = self._record_search.query if self._mode == "records" else self._build_search.query
-        self._records = (
-            {
-                version: record_browser(records, self._open_holder, version_scope=version)
-                for version in RecordVersionShortcut
-            }
-            if records is not None
-            else {}
-        )
+        self._records = {
+            version: record_browser(client, self._open_holder, version_scope=version)
+            for version in RecordVersionShortcut
+        }
         self._record_tools = record_tools
         if record_tools is not None:
             record_tools.open_build = self._open_holder
         self._topics = topics
-        self._queries = queries
-        self._builds = builds
-        self._edits = edits
         self._actor = actor
-        self._schematics = schematics
         self._initial_id = initial_id
         self._render_build = render_build
         self.grants = grants
@@ -465,7 +432,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
             statuses.add(BuildStatus.PENDING)
         self._statuses = frozenset(statuses)
         self._browser = sp.Browser(
-            _BuildSource(queries, frozenset(statuses)),
+            _BuildSource(client, frozenset(statuses)),
             key="builds",
             identity=lambda build: str(build.id),
             label=_build_label,
@@ -498,8 +465,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
             initial_records: Start on the records instead of the build list.
         """
         subject = await request.client.actors.resolve(request)
-        prefs = await request.client.services.settings.baseline_preferences(
-            context=ActingContext.for_actor(subject),
+        prefs = await request.client.application_for(subject).settings.baseline_preferences(
             shared=request.guild is not None and request.audience != "personal",
         )
         display_baseline.set(prefs.effective)
@@ -517,45 +483,33 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
             await request.client.refresh_posts("build", str(build_id))
 
         record_tools = (
-            RecordsScreen(request.client.services.records, request.client.services.record_administration, grants=grants)
+            RecordsScreen(request.client, grants=grants)
             if request.guild is not None and (RECORD_ENTRY_INSPECT in grants or RECORD_ENTRY_REBUILD in grants)
             else None
         )
 
         screen = cls(
-            request.client.services.build_queries,
-            request.client.services.builds,
-            request.client.services.edits,
+            request.client,
             lambda: request.client.actors.resolve(request, refresh=True),
-            request.client.services.schematics,
             topics=request.client.topic_bus,
             initial_id=build_id,
-            render_build=lambda build: BuildCard(
-                build,
-                request.client.media_previews,
-                schematic_summaries=request.client.services.schematic_summaries,
-                published_media=request.client.services.published_build_media,
-            ),
+            render_build=partial(BuildCard.for_invocation, request.client),
             grants=grants,
             actor_account_id=subject.account_id,
             refresh_posts=refresh_posts,
-            records=request.client.services.public_records,
-            search=request.client.services.search,
-            accounts=request.client.services.accounts,
             record_tools=record_tools,
             initial_records=initial_records,
         )
-        screen._search_fields = await request.client.services.search.fields(context=ActingContext.current())
+        screen._search_fields = await request.client.current_application().search.fields()
         if restore_preferences and build_id is None:
             await screen._restore_preferences()
         return screen
 
     async def _restore_preferences(self) -> None:
-        if self._accounts is None or self._actor_account_id is None:
+        if self._actor_account_id is None:
             return
-        for preference in await self._accounts.catalogue_preferences(
-            context=ActingContext.for_actor(await self._actor())
-        ):
+        accounts = self._client.application_for(await self._actor()).accounts
+        for preference in await accounts.catalogue_preferences():
             scope = SearchScope(preference.scope)
             parser = SearchQueryParser(self._search_fields, scope=scope)
             try:
@@ -574,9 +528,8 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
             await self._run_search(active.query, active.sort)
 
     async def _save_preferences(self) -> None:
-        if self._accounts is not None and self._actor_account_id is not None:
-            await self._accounts.save_catalogue_preference(
-                context=ActingContext.for_actor(await self._actor()),
+        if self._actor_account_id is not None:
+            await self._client.application_for(await self._actor()).accounts.save_catalogue_preference(
                 scope=self._search_scope,
                 filters=self._query.preference_filters(self._search_parser),
                 sort=self._sort,
@@ -619,7 +572,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
     async def open_detail(cls, request: AppRequest, build_id: int) -> Self:
         """Open one build, unless it does not exist or the opener may not see it while pending."""
         screen = await cls.create(request, build_id=build_id)
-        build = await request.client.services.build_queries.get(build_id, context=ActingContext.current())
+        build = await request.client.current_application().build_queries.get(build_id)
         if build is None or (
             build.submission_status is not BuildStatus.APPROVED and BUILD_SUBMISSION_VIEW_PENDING not in screen.grants
         ):
@@ -852,16 +805,12 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
         return _BuildDetail(
             build if isinstance(build, Build) else build_id,
             changes=self._topics.topic("build", str(build_id)),
-            queries=self._queries,
-            builds=self._builds,
-            edits=self._edits,
+            client=self._client,
             actor=self._actor,
-            schematics=self._schematics,
             render_build=self._render_build,
             grants=self.grants,
             actor_account_id=self._actor_account_id,
             refresh_posts=self._refresh_posts,
-            accounts=self._accounts,
         )
 
     def _build_actions(self, build: Build | ListedBuild) -> tuple[sl.semantic.RoutedAction, ...]:
@@ -900,7 +849,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
         return tuple(actions)
 
     async def _select(self, build_id: int) -> bool:
-        build = await self._queries.get(build_id, context=ActingContext.current())
+        build = await self._client.current_application().build_queries.get(build_id)
         if build is None or (
             build.submission_status is not BuildStatus.APPROVED and BUILD_SUBMISSION_VIEW_PENDING not in self.grants
         ):
@@ -909,7 +858,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
         return True
 
     async def _show_build(self, build: Build) -> None:
-        source = _NeighbourBuildSource(self._queries, self._statuses)
+        source = _NeighbourBuildSource(self._client, self._statuses)
         session = sp.BrowseSession(
             source, identity=lambda item: str(item.id), fetch_size=1, initial=source.initial(build)
         )
@@ -949,14 +898,12 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
         self._open_search_editor()
 
     def _open_search_editor(self) -> None:
-        assert self._search_service is not None
-
         async def selected(selection: SearchSelection) -> None:
             await self._run_search(selection.query, selection.sort)
             await self._save_preferences()
 
         self._guided = GuidedSearch(
-            self._search_service,
+            self._client,
             scope=self._search_scope,
             query=self._query,
             sort=self._sort,
@@ -1005,9 +952,6 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
         await self._save_preferences()
 
     async def _run_search(self, query: CatalogueQuery, sort: str) -> None:
-        if self._search_service is None:
-            message = "The catalogue search service is not configured"
-            raise RuntimeError(message)
         expression = query.parsed.expression
         focus = self._search_focus() if sort != self._sort and expression == self._query.parsed.expression else None
         if (
@@ -1033,13 +977,13 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
             parsed_query=query.effective_query(self._search_parser),
             anchor=focus.anchor if focus is not None else None,
         )
-        page = await self._search_service.search(request, context=ActingContext.current())
+        page = await self._client.current_application().search.search(request)
         self._creator_names = await self._load_creator_names(expression)
         results = SearchScreen(
-            self._search_service,
+            self._client,
             request,
             page,
-            load_build=self._queries.get,
+            load_build=lambda build_id: self._client.current_application().build_queries.get(build_id),
             render_build=self._render_build,
             build_detail=self._detail,
             open_holder=self._open_holder,
@@ -1052,7 +996,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
 
     async def _load_creator_names(self, expression: QueryExpression | None) -> dict[str, str]:
         """Name each creator a query filters by ID, so its summary does not show the ID."""
-        if self._accounts is None or expression is None:
+        if expression is None:
             return {}
         names: dict[str, str] = {}
         for _, leaf in query_leaves(expression):
@@ -1062,7 +1006,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
             storage, value = clause.stored()
             if storage != ACCOUNT_ID_STORAGE or str(value) in names:
                 continue
-            profile = await self._accounts.get_public_profile(UUID(str(value)), context=ActingContext.current())
+            profile = await self._client.current_application().accounts.get_public_profile(UUID(str(value)))
             if profile is not None and profile.name is not None:
                 names[str(value)] = profile.name
         return names
@@ -1113,12 +1057,10 @@ class BuildCreatorsScreen(sd.Screen[None, Any, RedstoneSquid]):
     @classmethod
     async def open(cls, request: AppRequest, build_id: int) -> Self:
         """Open the creators of an approved build that credits anyone."""
-        build = await request.client.services.build_queries.get(build_id, context=ActingContext.current())
+        build = await request.client.current_application().build_queries.get(build_id)
         if build is None or build.submission_status is not BuildStatus.APPROVED or not build.credits:
             raise ScreenUnavailable(tr(t"navigation-build-unavailable = That build is unavailable."))
-        return cls(
-            build, await request.client.services.accounts.credit_owners(build_id, context=ActingContext.current())
-        )
+        return cls(build, await request.client.current_application().accounts.credit_owners(build_id))
 
     @override
     def render(self) -> tuple[sl.LayoutNode[ComponentsV2Target, AppRequest], ...]:

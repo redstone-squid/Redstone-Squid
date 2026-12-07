@@ -11,7 +11,7 @@ from whenever import Instant
 import squid_ui as sl
 from squid.bot.catalogue.schematics.tools import SchematicTools
 from squid.bot.utils.permissions import Grants
-from squid.core.actors import ActingContext, AnonymousActor, UserActor
+from squid.core.actors import ActingContext, AnonymousActor, UserActor, current_acting_context
 from squid.core.permissions.domain import PermissionNode
 from squid.core.permissions.domain.catalogue import BUILD_SCHEMATIC_DOWNLOAD_PRIVATE, BUILD_SCHEMATIC_VIEW_PRIVATE
 from squid.core.schematics.application import SchematicPublication, SchematicService, StoredSchematic
@@ -20,7 +20,8 @@ from squid.core.schematics.domain.models import SchematicFormat
 from squid.core.suggestions.domain import Suggestion
 from squid_reactivity import transaction
 from squid_ui.testing import press_event, submit_event
-from tests.support.discord import make_layout_bot
+from tests.support.discord import FakeClient, make_layout_bot
+from tests.support.services import bot_application
 from tests.unit.schematics.fakes import make_analysis
 
 UPLOADER_ID = 11
@@ -71,7 +72,7 @@ class FeaturedSchematics(SchematicService):
         return True
 
     @override
-    async def featured_for_build(self, build_id: int, *, context: ActingContext) -> StoredSchematic | None:
+    async def featured_for_build(self, build_id: int) -> StoredSchematic | None:
         assert build_id == 7
         return self.stored
 
@@ -82,14 +83,14 @@ def _detail(stored: StoredSchematic | None, *, held: set[str]) -> SchematicTools
 
     return SchematicTools(
         7,
-        schematics=FeaturedSchematics(stored),
+        client=FakeClient.serving(bot_application(schematics=FeaturedSchematics(stored))),
         grants=Grants(frozenset(), authorize),
     )
 
 
 @pytest.mark.parametrize("node", [BUILD_SCHEMATIC_DOWNLOAD_PRIVATE, BUILD_SCHEMATIC_VIEW_PRIVATE])
 async def test_public_schematics_are_open_to_everyone(node: PermissionNode) -> None:
-    with ActingContext.direct(AnonymousActor()).scope():
+    with current_acting_context.set(ActingContext.direct(AnonymousActor())):
         event = _Event()
 
         assert await _detail(PUBLIC, held=set())._primary(cast(Any, event), node) is PUBLIC  # pyright: ignore[reportPrivateUsage]
@@ -98,7 +99,7 @@ async def test_public_schematics_are_open_to_everyone(node: PermissionNode) -> N
 
 @pytest.mark.parametrize("stored", [PRIVATE, WITHDRAWN])
 async def test_non_public_schematics_are_refused_without_a_grant(stored: StoredSchematic) -> None:
-    with ActingContext.direct(UserActor(account_id=OTHER_ID)).scope():
+    with current_acting_context.set(ActingContext.direct(UserActor(account_id=OTHER_ID))):
         event = _Event()
 
         result = await _detail(stored, held=set())._primary(  # pyright: ignore[reportPrivateUsage]
@@ -110,7 +111,7 @@ async def test_non_public_schematics_are_refused_without_a_grant(stored: StoredS
 
 
 async def test_the_uploader_may_use_their_own_non_public_schematic() -> None:
-    with ActingContext.direct(UserActor(account_id=UPLOADER_ID)).scope():
+    with current_acting_context.set(ActingContext.direct(UserActor(account_id=UPLOADER_ID))):
         result = await _detail(PRIVATE, held=set())._primary(  # pyright: ignore[reportPrivateUsage]
             cast(Any, _Event()), BUILD_SCHEMATIC_DOWNLOAD_PRIVATE
         )
@@ -119,7 +120,7 @@ async def test_the_uploader_may_use_their_own_non_public_schematic() -> None:
 
 
 async def test_each_private_access_node_covers_only_its_own_actions() -> None:
-    with ActingContext.direct(UserActor(account_id=OTHER_ID)).scope():
+    with current_acting_context.set(ActingContext.direct(UserActor(account_id=OTHER_ID))):
         detail = _detail(PRIVATE, held={BUILD_SCHEMATIC_VIEW_PRIVATE.name})
 
         viewed = await detail._primary(cast(Any, _Event()), BUILD_SCHEMATIC_VIEW_PRIVATE)  # pyright: ignore[reportPrivateUsage]
@@ -130,7 +131,7 @@ async def test_each_private_access_node_covers_only_its_own_actions() -> None:
 
 
 async def test_an_anonymous_actor_never_matches_a_legacy_row_without_an_uploader() -> None:
-    with ActingContext.direct(AnonymousActor()).scope():
+    with current_acting_context.set(ActingContext.direct(AnonymousActor())):
         legacy = replace(PRIVATE, uploaded_by_account_id=None)
 
         result = await _detail(legacy, held=set())._primary(  # pyright: ignore[reportPrivateUsage]
@@ -141,10 +142,14 @@ async def test_an_anonymous_actor_never_matches_a_legacy_row_without_an_uploader
 
 
 async def test_schematic_actions_publish_their_results_inside_a_transaction(monkeypatch: pytest.MonkeyPatch) -> None:
-    with ActingContext.direct(AnonymousActor()).scope():
+    with current_acting_context.set(ActingContext.direct(AnonymousActor())):
         detail = _detail(PUBLIC, held=set())
-        monkeypatch.setattr(detail._schematics, "explain_render_skip", AsyncMock(return_value=None))
-        monkeypatch.setattr(detail._schematics, "convert", AsyncMock(return_value=(b"schematic", ())))
+        monkeypatch.setattr(
+            detail._client.current_application().schematics, "explain_render_skip", AsyncMock(return_value=None)
+        )
+        monkeypatch.setattr(
+            detail._client.current_application().schematics, "convert", AsyncMock(return_value=(b"schematic", ()))
+        )
 
         with transaction():
             await detail._schematic_info(press_event())
@@ -159,10 +164,14 @@ async def test_schematic_actions_publish_their_results_inside_a_transaction(monk
 
 
 async def test_a_failed_schematic_action_discards_its_results(monkeypatch: pytest.MonkeyPatch) -> None:
-    with ActingContext.direct(AnonymousActor()).scope():
+    with current_acting_context.set(ActingContext.direct(AnonymousActor())):
         detail = _detail(PUBLIC, held=set())
-        monkeypatch.setattr(detail._schematics, "explain_render_skip", AsyncMock(return_value=None))
-        monkeypatch.setattr(detail._schematics, "convert", AsyncMock(return_value=(b"schematic", ())))
+        monkeypatch.setattr(
+            detail._client.current_application().schematics, "explain_render_skip", AsyncMock(return_value=None)
+        )
+        monkeypatch.setattr(
+            detail._client.current_application().schematics, "convert", AsyncMock(return_value=(b"schematic", ()))
+        )
 
         async def download_then_fail() -> None:
             await detail._schematic_info(press_event())
@@ -185,10 +194,10 @@ async def test_conversion_paths_keep_access_checks_and_separate_version_inputs(
     numeric: bool,
     public: bool,
 ) -> None:
-    with ActingContext.direct(UserActor(account_id=OTHER_ID)).scope():
+    with current_acting_context.set(ActingContext.direct(UserActor(account_id=OTHER_ID))):
         detail = _detail(PUBLIC if public else PRIVATE, held=set())
         convert = AsyncMock(return_value=(b"schematic", ()))
-        monkeypatch.setattr(detail._schematics, "convert", convert)
+        monkeypatch.setattr(detail._client.current_application().schematics, "convert", convert)
         event = submit_event({"format": SchematicFormat.LITEMATIC, "data_version": 3953})
         event = replace(event, context=SimpleNamespace(client=make_layout_bot(), user=SimpleNamespace(id=1)))
         with transaction():

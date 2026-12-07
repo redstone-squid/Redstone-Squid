@@ -15,15 +15,23 @@ from squid.core.suggestions.application import SuggestionSource as RegisteredSou
 from squid.core.suggestions.domain import SourceKind, Suggestion, SuggestionRequest
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.ext.discord.testing import StagedUI, stage
+from tests.support.database import TEST_WORKER
+from tests.support.discord import FakeClient
+from tests.support.services import bot_application
 from tests.unit.suggestions.test_services import AllowingAuthorizer, RecordingProvider
 
 
 async def test_enumerable_picker_reaches_items_after_discords_first_25() -> None:
     provider = RecordingProvider(tuple(Candidate.create(str(i), f"Tag {i}") for i in range(60)))
     service = SuggestionService(
-        SuggestionRegistry.of((RegisteredSource("tags", provider, kind=SourceKind.ENUMERABLE),))
+        SuggestionRegistry.of((RegisteredSource("tags", provider, kind=SourceKind.ENUMERABLE),)),
+        actor=TEST_WORKER.effective,
     )
-    source = SuggestionSource(service, SuggestionRequest("tags"), AllowingAuthorizer(allowed=True))
+    source = SuggestionSource(
+        FakeClient.serving(bot_application(suggestions=service)),
+        SuggestionRequest("tags"),
+        AllowingAuthorizer(allowed=True),
+    )
     first = await source.fetch(sl.sources.ORIGIN, 25)
     assert first.next is not None
     second = await source.fetch(first.next, 25)
@@ -34,8 +42,14 @@ async def test_enumerable_picker_reaches_items_after_discords_first_25() -> None
 
 async def test_queried_picker_preserves_matches_found_through_secondary_terms() -> None:
     provider = RecordingProvider((Candidate.create("stable-uuid", "Record", terms=("subtitle",)),))
-    service = SuggestionService(SuggestionRegistry.of((RegisteredSource("records", provider),)))
-    source = SuggestionSource(service, SuggestionRequest("records", query="subtitle"), AllowingAuthorizer(allowed=True))
+    service = SuggestionService(
+        SuggestionRegistry.of((RegisteredSource("records", provider),)), actor=TEST_WORKER.effective
+    )
+    source = SuggestionSource(
+        FakeClient.serving(bot_application(suggestions=service)),
+        SuggestionRequest("records", query="subtitle"),
+        AllowingAuthorizer(allowed=True),
+    )
     batch = await source.fetch(sl.sources.ORIGIN, 25)
     assert [item.value for item in batch.items] == ["stable-uuid"]
     assert batch.next is None
@@ -51,8 +65,14 @@ async def test_failed_fetch_is_retried_instead_of_cached_as_empty() -> None:
                 raise RuntimeError("temporarily unavailable")
             return (Candidate.create("7", "Recovered"),)
 
-    service = SuggestionService(SuggestionRegistry.of((RegisteredSource("tags", FlakyProvider()),)))
-    source = SuggestionSource(service, SuggestionRequest("tags"), AllowingAuthorizer(allowed=True))
+    service = SuggestionService(
+        SuggestionRegistry.of((RegisteredSource("tags", FlakyProvider()),)), actor=TEST_WORKER.effective
+    )
+    source = SuggestionSource(
+        FakeClient.serving(bot_application(suggestions=service)),
+        SuggestionRequest("tags"),
+        AllowingAuthorizer(allowed=True),
+    )
     with pytest.raises(RuntimeError, match="temporarily unavailable"):
         await source.fetch(sl.sources.ORIGIN, 25)
     assert (await source.fetch(sl.sources.ORIGIN, 25)).items[0].label == "Recovered"
@@ -64,7 +84,9 @@ async def test_failed_fetch_is_retried_instead_of_cached_as_empty() -> None:
 )
 async def test_lookup_returns_the_selected_identity_only_after_confirmation(kind: SourceKind, confirm: bool) -> None:
     provider = RecordingProvider((Candidate.create("first", "Same name"), Candidate.create("second", "Same name")))
-    service = SuggestionService(SuggestionRegistry.of((RegisteredSource("creators", provider, kind=kind),)))
+    service = SuggestionService(
+        SuggestionRegistry.of((RegisteredSource("creators", provider, kind=kind),)), actor=TEST_WORKER.effective
+    )
 
     class Parent(sd.Screen):
         policy = sd.ResponseSpec(session=sd.SessionSpec("lookup-test"))
@@ -77,7 +99,11 @@ async def test_lookup_returns_the_selected_identity_only_after_confirmation(kind
 
         async def open(self, event: sd.PressEvent) -> None:
             child = LookupScreen(
-                "Creator", service, SuggestionRequest("creators"), AllowingAuthorizer(allowed=True), confirm="Follow"
+                "Creator",
+                FakeClient.serving(bot_application(suggestions=service)),
+                SuggestionRequest("creators"),
+                AllowingAuthorizer(allowed=True),
+                confirm="Follow",
             )
             result = await self.open_child(event, child, on_result=self.accept)
             assert isinstance(result, sd.Presented), result
@@ -106,13 +132,15 @@ async def test_lookup_returns_the_selected_identity_only_after_confirmation(kind
 
 async def test_pick_opens_child_with_the_event_request() -> None:
     provider = RecordingProvider((Candidate.create("creator-id", "Creator"),))
-    service = SuggestionService(SuggestionRegistry.of((RegisteredSource("creators", provider),)))
+    service = SuggestionService(
+        SuggestionRegistry.of((RegisteredSource("creators", provider),)), actor=TEST_WORKER.effective
+    )
     parent = Mock(spec=sd.Screen)
     parent.open_child = AsyncMock()
     resolve = AsyncMock(return_value=None)
     request = SimpleNamespace(
         root=SimpleNamespace(component=parent),
-        client=SimpleNamespace(actors=SimpleNamespace(resolve=resolve), services=SimpleNamespace(suggestions=service)),
+        client=FakeClient(actors=SimpleNamespace(resolve=resolve), application=SimpleNamespace(suggestions=service)),
         guild=SimpleNamespace(id=123),
     )
     event = Mock(context=request, locale="en-US")

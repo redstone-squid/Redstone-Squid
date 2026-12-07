@@ -12,6 +12,7 @@ from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.actors import ActingContext
 from squid.worker import queue_health
 from squid.worker.queue_health import QUEUE_HEALTH_STATEMENT, PostgresQueueHealthMonitor
+from tests.support.database import TEST_WORKER
 from tests.support.unit_of_work import transact
 
 EXPECTED_QUEUES = {
@@ -54,7 +55,7 @@ async def test_a_claim_moves_a_queue_from_ready_to_in_flight(
     assert (before.ready, before.in_flight) == (1, 0)
 
     await transact(
-        partial(SqlAlchemyUnitOfWork, migrated_session_factory),
+        partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER),
         lambda uow: uow.reconciliation.claim(limit=10),
         commit=True,
     )
@@ -69,7 +70,7 @@ async def test_a_backed_off_row_is_neither_ready_nor_in_flight(
     """A retry waiting for its availability deadline is neither ready, in flight, nor dead-lettered."""
     async with migrated_session_factory.begin() as session:
         await session.execute(text("INSERT INTO discord_sync_queue (resource_kind, source_key) VALUES ('build', '1')"))
-    queue = partial(SqlAlchemyUnitOfWork, migrated_session_factory)
+    queue = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     (job,) = await transact(queue, lambda uow: uow.reconciliation.claim(limit=10), commit=True)
     await transact(queue, lambda uow: uow.reconciliation.fail(job, "boom", max_attempts=8), commit=True)
 
@@ -95,8 +96,8 @@ async def test_record_recompute_monitor_warns_during_backoff(
     context = ActingContext.worker("queue-health")
 
     with caplog.at_level(WARNING, logger=queue_health.__name__):
-        await monitor.record(context=context)
-        await monitor.record(context=context)
+        await monitor.record()
+        await monitor.record()
 
     gauge.assert_any_call("squid.records.pending_recompute_max_attempts", 3)
     assert sum("Record refresh queue is stalled" in message for message in caplog.messages) == 1

@@ -1,7 +1,9 @@
-"""Process service bundles define the application operations available to entry points."""
+"""Services act for the actor their application was opened with; only units of work hold the context."""
 
+import ast
 from functools import cached_property
-from inspect import Parameter, getmembers, isclass, isroutine, signature
+from inspect import getmembers, isclass, isroutine
+from pathlib import Path
 from types import UnionType
 from typing import get_args, get_origin, get_type_hints
 
@@ -9,103 +11,55 @@ from squid.bootstrap.submissions import SubmissionServices
 from squid.core.actors import ActingContext
 from squid.runtime import ApiApplication, BotApplication, WorkerApplication
 
-# These calls establish identity before an invocation or look up other principals.
-IDENTITY_RESOLUTION = {
-    "AccountService": {"get_account_by_id", "get_account_by_identity", "get_accounts", "get_or_create_identity"},
-    "ApiKeyService": {"authenticate"},
-    "WebSessionService": {"authenticate"},
-    "CliAuthorizationService": {
-        "authenticate",
-        "exchange_enrollment",
-        "exchange_session_challenge",
-        "start_enrollment",
-        "start_session_challenge",
-    },
-    "InstallationCredentialService": {"authenticate", "authenticate_headers"},
-    "PlayerAuthorizationService": {
-        "authenticate_fabric_player",
-        "authenticate_paper_player",
-        "exchange_fabric",
-        "exchange_paper",
-        "start_fabric_challenge",
-        "start_paper_challenge",
-    },
-    "InteractiveVoteActorResolver": {"member", "resolve"},
-}
+CORE = Path(__file__).parents[2] / "squid" / "core"
 
-# Policy calculations can evaluate a voter, grantee, or proposed role independently of the caller.
-POLICY_QUERIES = {
-    "PermissionService": {"check", "require"},
-    "PermissionAdministrationService": {"check_assignment", "check_include", "check_revoke", "check_unassignment"},
-}
-
-# Resource lifecycle, storage and Discord I/O are process dependencies.
-INFRASTRUCTURE = {
-    "CheckedInFormManifestRegistry": {"get", "current", "edit"},  # Immutable schemas shared across readers.
-    "PermissionEpochWatcher": {"listen", "refresh"},
-    "SchematicService": {"aclose"},
-    "VoteCardReactions": {"add_own", "read", "remove"},
-    "ArtifactStore": {"aclose", "delete", "get", "get_path", "put", "put_path", "stat"},
-    "BallotRecounter": {"count_cards"},  # Recount callback uses the enclosing operation's invocation.
-    "DomainEventWakeListener": {"run"},
-    "MediaProcessingJobService": {"download"},  # Copies an artifact the caller already authorized.
-}
+# Core modules that may touch the ambient context: its definition, the worker invocation that
+# binds it, and log capture, which attributes records to whatever invocation emitted them.
+AMBIENT_CONTEXT_MODULES = {"actors.py", "worker_context.py", "diagnostics/log_capture.py"}
 
 
-# Synchronous calculations and process wiring do not perform work for an actor.
-CONTEXT_FREE_OPERATIONS = {
-    "ApiKeyService": {"hash_secret"},
-    "ErrorReportService": {"normalize"},
-    "PermissionAdministrationService": {
-        "check_grant",
-        "check_pattern",
-        "check_rank",
-        "check_role_creation",
-        "resolved_leaves",
-        "unmanageable_patterns",
-        "in_transaction",
-    },
-    "RecordComputationService": {
-        "compute_snapshot",
-        "format_record_titles",
-        "preview",  # Compares detached snapshots on a worker thread.
-    },
-    "SchematicService": {"render_recipe"},
-    "SubmissionAttachmentIntake": {"max_file_bytes"},
-    "SubmissionDraftService": {"progress"},  # Counts answers on a draft the caller already loaded.
-    "VoteService": {"set_actor_resolver"},  # Wire the process's Discord or worker resolver.
-    "WebSessionService": {"hash_token"},
-}
+def _members(hint: object) -> tuple[object, ...]:
+    return get_args(hint) if get_origin(hint) is UnionType else (hint,)
 
 
-def test_process_application_operations_require_context() -> None:
-    exemptions = IDENTITY_RESOLUTION | POLICY_QUERIES | INFRASTRUCTURE
-    application = set()
+def _application_services() -> set[type]:
+    services = set()
     for bundle in (ApiApplication, BotApplication, WorkerApplication, SubmissionServices):
-        types = list(get_type_hints(bundle).values())
-        types.extend(
+        hints = list(get_type_hints(bundle).values())
+        hints.extend(
             get_type_hints(prop.func)["return"] for prop in vars(bundle).values() if isinstance(prop, cached_property)
         )
-        for hint in types:
-            for service in get_args(hint) if get_origin(hint) is UnionType else (hint,):
-                if isclass(service) and service.__module__.startswith("squid."):
-                    application.add(service)
+        services.update(
+            service
+            for hint in hints
+            for service in _members(hint)
+            if isclass(service) and service.__module__.startswith("squid.")
+        )
+    # Each application holds the context it was opened for, to give its units of work.
+    return services - {ActingContext}
+
+
+def test_services_never_take_an_acting_context() -> None:
     failures = []
-    for service in application:
-        for name, operation in getmembers(service, isroutine):
-            if (
-                name.startswith("_")
-                or name.endswith("_in")
-                or name in exemptions.get(service.__name__, ())
-                or name in CONTEXT_FREE_OPERATIONS.get(service.__name__, ())
-            ):
+    for service in _application_services():
+        operations = [("__init__", service.__init__)]
+        operations.extend((name, member) for name, member in getmembers(service, isroutine) if not name.startswith("_"))
+        for name, operation in operations:
+            try:
+                hints = get_type_hints(operation)
+            except NameError, TypeError:
                 continue
-            parameter = signature(operation).parameters.get("context")
-            if (
-                parameter is None
-                or parameter.kind != Parameter.KEYWORD_ONLY
-                or parameter.default is not Parameter.empty
-                or get_type_hints(operation).get("context") is not ActingContext
-            ):
+            if any(ActingContext in _members(hint) for hint in hints.values()):
                 failures.append(f"{service.__name__}.{name}")
     assert not failures, sorted(failures)
+
+
+def test_core_does_not_read_the_ambient_acting_context() -> None:
+    readers = []
+    for path in CORE.rglob("*.py"):
+        if path.relative_to(CORE).as_posix() in AMBIENT_CONTEXT_MODULES:
+            continue
+        tree = ast.parse(path.read_text(), str(path))
+        if any(isinstance(node, ast.Name) and node.id == "current_acting_context" for node in ast.walk(tree)):
+            readers.append(path.relative_to(CORE).as_posix())
+    assert not readers, sorted(readers)

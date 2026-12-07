@@ -9,8 +9,7 @@ import squid_ui.ext.discord as sd
 import squid_ui_widgets as sp
 from squid.bot.ui import tr
 from squid.bot.utils.permissions import allows
-from squid.core.actors import ActingContext
-from squid.core.suggestions.application import Candidate, SuggestionService, rank
+from squid.core.suggestions.application import Candidate, rank
 from squid.core.suggestions.application.ports import SuggestionAuthorizer
 from squid.core.suggestions.domain import SourceKind, Suggestion, SuggestionRequest
 from squid_ui.ext.discord.target_types import ComponentsV2Target
@@ -37,24 +36,22 @@ class SuggestionSource:
 
     def __init__(
         self,
-        service: SuggestionService,
+        client: RedstoneSquid,
         request: SuggestionRequest,
         authorizer: SuggestionAuthorizer,
     ) -> None:
-        self.service = service
+        self.client = client
         self.request = request
         self.authorizer = authorizer
-        self.enumerable = service.registry.resolve(request.source).kind is SourceKind.ENUMERABLE
+        registry = client.current_application().suggestions.registry
+        self.enumerable = registry.resolve(request.source).kind is SourceKind.ENUMERABLE
         self._items: tuple[Suggestion, ...] | None = None
 
     async def fetch(self, position: sl.sources.Position, fetch_size: int) -> sl.sources.Batch[Suggestion]:
         if self._items is None:
             request = replace(self.request, limit=0, query="") if self.enumerable else self.request
-            result = await self.service.suggest(
-                request,
-                authorizer=self.authorizer,
-                raise_on_failure=True,
-                context=ActingContext.for_actor(request.viewer),
+            result = await self.client.application_for(request.viewer).suggestions.suggest(
+                request, authorizer=self.authorizer, raise_on_failure=True
             )
             self._items = (
                 rank(self.request.query, (Candidate(item) for item in result.items), limit=len(result.items))
@@ -70,7 +67,7 @@ class LookupScreen(sd.Screen[Suggestion]):
     def __init__(
         self,
         title: sl.TextLike,
-        service: SuggestionService,
+        client: RedstoneSquid,
         request: SuggestionRequest,
         authorizer: SuggestionAuthorizer,
         *,
@@ -78,10 +75,11 @@ class LookupScreen(sd.Screen[Suggestion]):
     ) -> None:
         self.title = title
         self.confirm = confirm
-        self.bounded = service.registry.resolve(request.source).kind is not SourceKind.ENUMERABLE
+        registry = client.current_application().suggestions.registry
+        self.bounded = registry.resolve(request.source).kind is not SourceKind.ENUMERABLE
 
         def search(query: str) -> SuggestionSource:
-            return SuggestionSource(service, replace(request, query=query), authorizer)
+            return SuggestionSource(client, replace(request, query=query), authorizer)
 
         self.picker = sp.SearchPicker(
             search,
@@ -148,7 +146,7 @@ async def pick(
         source_context["guild_id"] = str(request.guild.id)
     child = LookupScreen(
         title,
-        request.client.services.suggestions,
+        request.client,
         SuggestionRequest(source, context=source_context, viewer=viewer, locale=str(event.locale)),
         RequestAuthorizer(request),
         confirm=confirm or tr(t"lookup-use-selection = Use selection"),

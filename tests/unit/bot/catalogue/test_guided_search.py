@@ -1,7 +1,7 @@
 """Query text and builder controls edit the same expression."""
 
 from types import SimpleNamespace
-from typing import cast
+from typing import Any, cast
 from unittest.mock import AsyncMock
 
 import anyio
@@ -10,7 +10,7 @@ import pytest
 from squid.bot.catalogue.search.clauses import CatalogueQuery
 from squid.bot.catalogue.search.filters import GuidedSearch, SearchSelection
 from squid.bot.catalogue.search.labels import filter_label
-from squid.core.actors import UserActor
+from squid.core.actors import AnonymousActor, UserActor
 from squid.core.search.application.fields import DEFAULT_FIELD_REGISTRY
 from squid.core.search.application.parser import SearchQueryParser
 from squid.core.search.domain.query import BooleanExpression, BooleanOperator, ComparisonOperator, FieldExpression
@@ -20,16 +20,17 @@ from squid.core.suggestions.application import SuggestionSource as RegisteredSou
 from squid.core.suggestions.domain import SourceKind
 from squid_i18n import Text
 from squid_ui.ext.discord.testing import StagedUI, iter_component_payloads, stage
+from tests.support.discord import FakeClient, serve
 from tests.unit.suggestions.test_services import RecordingProvider
 
 pytestmark = pytest.mark.usefixtures("discord_screen_context")
 
 
 def editor(query: str = "") -> GuidedSearch:
-    service = AsyncMock()
-    service.fields.return_value = DEFAULT_FIELD_REGISTRY
+    search = AsyncMock()
+    search.fields.return_value = DEFAULT_FIELD_REGISTRY
     return GuidedSearch(
-        service,
+        cast(Any, FakeClient.serving(cast(Any, SimpleNamespace(search=search)))),
         scope=SearchScope.BUILDS,
         query=CatalogueQuery.from_text(SearchQueryParser(scope=SearchScope.BUILDS), query),
         sort="",
@@ -105,7 +106,8 @@ def _suggestions(*sources: tuple[str, tuple[Candidate, ...]]) -> SuggestionServi
                 kind=SourceKind.ENUMERABLE if name in {"search_fields", "search_sorts"} else SourceKind.QUERIED,
             )
             for name, items in sources
-        )
+        ),
+        actor=AnonymousActor(),
     )
 
 
@@ -116,7 +118,12 @@ def _install(ui: StagedUI[GuidedSearch], monkeypatch: pytest.MonkeyPatch, servic
         SimpleNamespace(resolve=AsyncMock(return_value=UserActor(discord_user_id=1))),
         raising=False,
     )
-    monkeypatch.setattr(ui._client, "services", SimpleNamespace(suggestions=service), raising=False)
+    serve(
+        ui._client,
+        SimpleNamespace(
+            search=cast(GuidedSearch, ui.root.component)._client.current_application().search, suggestions=service
+        ),
+    )
 
 
 async def _choose(ui: StagedUI[GuidedSearch], picker: str, *values: str) -> None:

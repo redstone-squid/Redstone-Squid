@@ -103,7 +103,7 @@ async def _choices(
     *,
     multi: bool,
 ) -> list[SuggestionChoice]:
-    service = interaction.client.services.suggestions
+    service = interaction.client.current_application().suggestions
     source = service.registry.get(source_id)
     if source is None:
         logger.error("Command references an unregistered suggestion source", extra={"source": source_id})
@@ -111,7 +111,8 @@ async def _choices(
 
     separator = source.multi_value if multi else None
     prefix, query = _split(current, separator)
-    result = await service.suggest(
+    viewer = interaction.client.open(ActingContext.direct(await _viewer(interaction, source)))
+    result = await viewer.suggestions.suggest(
         SuggestionRequest(
             source=source_id,
             query=query,
@@ -122,7 +123,6 @@ async def _choices(
             cursor=None,
         ),
         authorizer=_InteractionAuthorizer(interaction),
-        context=ActingContext.direct(await _viewer(interaction, source)),
     )
     if result.replacement is not None:
         # A choice replaces the whole option value, so a source that completes part of the input
@@ -153,7 +153,7 @@ async def _viewer(
     if source.visibility is not Visibility.VIEWER_SCOPED:
         return UserActor(discord_user_id=interaction.user.id, guild_id=interaction.guild_id)
     bot = interaction.client
-    account_id = await bot.account_ids.resolve(bot.services.accounts, interaction.user.id)
+    account_id = await bot.account_ids.resolve(bot.current_application().accounts, interaction.user.id)
     return UserActor(account_id=account_id, discord_user_id=interaction.user.id, guild_id=interaction.guild_id)
 
 

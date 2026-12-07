@@ -19,10 +19,6 @@ if TYPE_CHECKING:
 class SettingsCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT], name="Settings"):
     """Open one capability-aware settings workspace per administrator and guild."""
 
-    def __init__(self, bot: BotT):
-        super().__init__(bot)
-        self.settings_service = bot.services.settings
-
     @sd.command(
         name=to_locale_str(tr(t"command-settings-name = settings")),
         description=to_locale_str(tr(t"command-settings-help = Configure this server")),
@@ -46,8 +42,7 @@ class SettingsCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT], name="Setting
             return await request.client.actors.resolve(request, refresh=True)
 
         return SettingsPanel(
-            settings=self.settings_service,
-            edits=self.bot.services.edits,
+            client=self.bot,
             actor=actor,
             guild=guild,
             grants=grants,

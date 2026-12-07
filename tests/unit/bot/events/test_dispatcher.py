@@ -35,24 +35,24 @@ class EventServiceRecorder(DomainEventService):
     rejected: list[tuple[DomainEventDelivery, Exception]] = field(default_factory=list)
 
     @override
-    async def claim(self, consumer: str, limit: int = 20, *, context: ActingContext) -> tuple[DomainEventDelivery, ...]:
+    async def claim(self, consumer: str, limit: int = 20) -> tuple[DomainEventDelivery, ...]:
         assert consumer == CONSUMER
         deliveries = tuple(self.pending[:limit])
         del self.pending[:limit]
         return deliveries
 
     @override
-    async def complete(self, delivery: DomainEventDelivery, *, context: ActingContext) -> bool:
+    async def complete(self, delivery: DomainEventDelivery) -> bool:
         self.completed.append(delivery)
         return True
 
     @override
-    async def fail(self, delivery: DomainEventDelivery, error: Exception, *, context: ActingContext) -> bool:
+    async def fail(self, delivery: DomainEventDelivery, error: Exception) -> bool:
         self.failed.append((delivery, error))
         return False
 
     @override
-    async def reject(self, delivery: DomainEventDelivery, error: Exception, *, context: ActingContext) -> bool:
+    async def reject(self, delivery: DomainEventDelivery, error: Exception) -> bool:
         self.rejected.append((delivery, error))
         return True
 
@@ -62,7 +62,7 @@ class HandlerRecorder:
     error: Exception | None = None
     events: list[DomainEvent] = field(default_factory=list)
 
-    async def handle(self, event: DomainEvent) -> None:
+    async def handle(self, event: DomainEvent, context: ActingContext) -> None:
         self.events.append(event)
         if self.error is not None:
             raise self.error
@@ -71,7 +71,7 @@ class HandlerRecorder:
 def _runner(*handlers: HandlerRecorder) -> tuple[DomainEventRunner, EventServiceRecorder]:
     events = EventServiceRecorder()
     registry = {"build.confirmed": tuple(handler.handle for handler in handlers)}
-    return DomainEventRunner(events, CONSUMER, registry, required=DELIVERY_REQUIRED_EVENTS), events
+    return DomainEventRunner(lambda _context: events, CONSUMER, registry, required=DELIVERY_REQUIRED_EVENTS), events
 
 
 async def test_a_handled_event_is_acknowledged() -> None:
@@ -79,7 +79,7 @@ async def test_a_handled_event_is_acknowledged() -> None:
     runner, events = _runner(handler)
     delivery = _delivery()
 
-    await runner.process(delivery, context=ActingContext.worker("test-worker"))
+    await runner.process(delivery)
 
     assert handler.events == [delivery.event]
     assert events.completed == [delivery]
@@ -91,7 +91,7 @@ async def test_an_unhandled_event_type_is_acknowledged_rather_than_retried() -> 
     runner, events = _runner()
     delivery = _delivery("vote_session.closed")
 
-    await runner.process(delivery, context=ActingContext.worker("test-worker"))
+    await runner.process(delivery)
 
     assert events.completed == [delivery]
     assert events.failed == []
@@ -101,7 +101,7 @@ async def test_missing_submission_delivery_handler_is_not_acknowledged() -> None
     runner, events = _runner()
     delivery = _delivery("build.submitted")
 
-    await runner.process(delivery, context=ActingContext.worker("test-worker"))
+    await runner.process(delivery)
 
     assert len(events.failed) == 1
     assert events.failed[0][0] == delivery
@@ -113,7 +113,7 @@ async def test_a_failing_handler_is_retried_and_not_acknowledged() -> None:
     runner, events = _runner(handler)
     delivery = _delivery()
 
-    await runner.process(delivery, context=ActingContext.worker("test-worker"))
+    await runner.process(delivery)
 
     assert len(events.failed) == 1
     assert events.completed == []
@@ -124,7 +124,7 @@ async def test_an_unsupported_event_version_is_rejected() -> None:
     runner, events = _runner(handler)
     delivery = _delivery(schema_version=99)
 
-    await runner.process(delivery, context=ActingContext.worker("test-worker"))
+    await runner.process(delivery)
 
     assert len(events.rejected) == 1
     assert events.failed == []
@@ -136,7 +136,7 @@ async def test_every_handler_for_one_event_type_runs() -> None:
     runner, events = _runner(first, second)
     delivery = _delivery()
 
-    await runner.process(delivery, context=ActingContext.worker("test-worker"))
+    await runner.process(delivery)
 
     assert first.events == [delivery.event]
     assert second.events == [delivery.event]
@@ -148,7 +148,7 @@ async def test_a_failing_handler_stops_the_ones_after_it_and_retries_the_deliver
     failing, later = HandlerRecorder(RuntimeError("boom")), HandlerRecorder()
     runner, events = _runner(failing, later)
 
-    await runner.process(_delivery(), context=ActingContext.worker("test-worker"))
+    await runner.process(_delivery())
 
     assert later.events == []
     assert len(events.failed) == 1
@@ -160,7 +160,7 @@ async def test_detaching_a_subscription_leaves_other_registrations_active() -> N
         pass
 
     events = EventServiceRecorder()
-    bot: RedstoneSquid = make_layout_bot(services=bot_application(domain_events=events), wait_until_ready=ready)
+    bot: RedstoneSquid = make_layout_bot(application=bot_application(domain_events=events), wait_until_ready=ready)
     cog = DomainEventCog(bot)
     handler = HandlerRecorder()
     delivery = _delivery("vote_session.closed")
@@ -169,16 +169,16 @@ async def test_detaching_a_subscription_leaves_other_registrations_active() -> N
     detach_second = cog.subscribe(handlers)
 
     events.pending.append(delivery)
-    await cog.process_domain_events()
+    await cog.process_domain_events(ActingContext.worker("events"))
     assert handler.events == [delivery.event, delivery.event]
 
     await detach_first()
     events.pending.append(delivery)
-    await cog.process_domain_events()
+    await cog.process_domain_events(ActingContext.worker("events"))
     assert handler.events == [delivery.event] * 3
 
     await detach_second()
     events.pending.append(delivery)
-    await cog.process_domain_events()
+    await cog.process_domain_events(ActingContext.worker("events"))
     assert handler.events == [delivery.event] * 3
     assert events.completed == [delivery] * 3

@@ -155,7 +155,7 @@ def requires(node: PermissionNode | str) -> Callable[[ASGIConnection, BaseRouteH
 
     async def check(connection: ASGIConnection, _handler: BaseRouteHandler) -> None:
         caller = await current_caller(Request(connection.scope))
-        permissions = connection.app.state.runtime.services.permissions
+        permissions = connection.app.state.runtime.open(caller.context()).permissions
         await caller.require(permissions, required)
 
     return check
@@ -180,10 +180,9 @@ async def current_caller(request: Request) -> Caller:
         operation = getattr(request.scope.get("route_handler"), "operation_id", None) or request.method
         resource_ids = [f"{key}={value}" for key, value in request.path_params.items() if isinstance(value, int | UUID)]
         operation = " ".join((operation, *resource_ids))
-        with caller.context().scope():
-            resolved = await request.app.state.runtime.services.impersonation.use(
-                binding, session_id, operation, context=caller.context()
-            )
+        resolved = await request.app.state.runtime.open(caller.context()).impersonation.use(
+            binding, session_id, operation
+        )
         target = resolved.target
         effective = replace(operator, account_id=target.id, audit_use_id=resolved.use_id)
         caller = replace(
@@ -215,10 +214,12 @@ async def _authenticate_caller(request: Request) -> Caller:
     CSRF cookie and header values. Invalid supplied credentials raise
     AuthenticationError rather than falling back to another credential.
     """
+    # Credentials are checked before anyone is known to act, so they are checked anonymously.
+    authenticating = request.app.state.runtime.open(ANONYMOUS.context())
     authorization = request.headers.get("Authorization")
     if authorization is None:
         session_token = request.cookies.get("__Host-squid_session")
-        web_auth = request.app.state.runtime.services.web_auth
+        web_auth = authenticating.web_auth
         if session_token is None or web_auth is None:
             return ANONYMOUS
         identity = await web_auth.authenticate(session_token)
@@ -258,7 +259,7 @@ async def _authenticate_caller(request: Request) -> Caller:
         )
     token = authorization.removeprefix("Bearer ")
     if token.startswith(f"{CLI_SESSION_TOKEN_PREFIX}_"):
-        cli_authorization = request.app.state.runtime.services.cli_authorization
+        cli_authorization = authenticating.cli_authorization
         if cli_authorization is None:
             raise AuthenticationError
         try:
@@ -274,8 +275,8 @@ async def _authenticate_caller(request: Request) -> Caller:
             cli_session_id=identity.session_id,
         )
     if token.startswith(f"{PLAYER_TOKEN_PREFIX}_"):
-        players = request.app.state.runtime.services.minecraft_player_authorization
-        installations = request.app.state.runtime.services.minecraft_installations
+        players = authenticating.minecraft_player_authorization
+        installations = authenticating.minecraft_installations
         if players is None:
             raise AuthenticationError
         try:
@@ -300,7 +301,7 @@ async def _authenticate_caller(request: Request) -> Caller:
             installation_id=context.installation_id,
             grant_id=context.grant_id,
         )
-    api_keys = request.app.state.runtime.services.api_keys
+    api_keys = authenticating.api_keys
     if api_keys is None:
         raise AuthenticationError
     used_ip = request.client.host if request.client is not None else None

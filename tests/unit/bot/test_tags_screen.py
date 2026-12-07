@@ -7,7 +7,7 @@ from unittest.mock import AsyncMock
 import squid_ui as sl
 from squid.bot.admin_cog import Admin
 from squid.bot.tags_view import TagsScreen
-from squid.core.actors import ActingContext, UserActor
+from squid.core.actors import UserActor
 from squid.core.builds.application.restrictions import RestrictionService
 from squid.core.edits.application import EditRunner
 from squid.core.edits.domain import (
@@ -37,8 +37,11 @@ from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanti
 from squid.core.tags.models import TagDefinition
 from squid_reactivity import transaction
 from squid_ui.testing import RecordingResponder, labels, submit_event
+from tests.support.acting import ActorBound
+from tests.support.discord import FakeClient
 from tests.support.edits import bound_revisions
 from tests.support.grants import grants
+from tests.support.services import bot_application
 
 
 def tag(tag_id: int, name: str, *, pending: bool = False) -> TagDefinition:
@@ -63,33 +66,28 @@ class FakeTagService(TagService):
 
     @override
     async def public_definitions(
-        self,
-        *,
-        kind: TagSemanticKind | None = None,
-        authority: TagAuthority | None = None,
-        q: str = "",
-        context: ActingContext,
+        self, *, kind: TagSemanticKind | None = None, authority: TagAuthority | None = None, q: str = ""
     ) -> Sequence[TagDefinition]:
         self.public_reads += 1
         return (self.published,)
 
     @override
-    async def pending(self, *, context: ActingContext) -> Sequence[TagDefinition]:
+    async def pending(self) -> Sequence[TagDefinition]:
         return (self.proposal,)
 
     @override
-    async def reserve_identity(self, *, context: ActingContext) -> int:
+    async def reserve_identity(self) -> int:
         return self.proposal.id
 
 
-class TagEditRecorder(EditRunner):
+class TagEditRecorder(ActorBound, EditRunner):
     def __init__(self, tags: FakeTagService, restrictions: FakeRestrictionService) -> None:
         self.tags = tags
         self.restrictions = restrictions
 
     @override
-    async def execute(self, command: EditCommand, *, context: ActingContext) -> EditResult:
-        actor = context.effective
+    async def execute(self, command: EditCommand) -> EditResult:
+        actor = self.acting_actor()
         if command.kind == ALIAS_EDIT:
             values = AliasValues.model_validate_json(command.values.encoded)
             item = ("locational", values.alias)
@@ -144,7 +142,7 @@ class FakeRestrictionService(RestrictionService):
         self.revision = 1
 
     @override
-    async def alias_revision(self, restriction: str, *, context: ActingContext) -> Revision:
+    async def alias_revision(self, restriction: str) -> Revision:
         return Revision(tag_target(1), self.revision)
 
 
@@ -175,9 +173,9 @@ def make_screen(
     restrictions = FakeRestrictionService()
     return (
         TagsScreen(
-            tags,
-            restrictions,
-            TagEditRecorder(tags, restrictions),
+            FakeClient.serving(
+                bot_application(tags=tags, restrictions=restrictions, edits=TagEditRecorder(tags, restrictions))
+            ),
             AsyncMock(return_value=UserActor(account_id=account_id)),
             actor_account_id=account_id,
             grants=grants(*capabilities, current=allowed),

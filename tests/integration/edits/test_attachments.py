@@ -35,6 +35,7 @@ from squid.core.submissions.domain.schematics import DraftSchematic, DraftSchema
 from squid.core.submissions.models.entities import SubmissionDraft
 from squid.core.submissions.models.schematics import DraftSchematicSource
 from tests.integration.submissions.test_schematics import create_draft, reload
+from tests.support.database import TEST_WORKER, acting_as
 from tests.support.submission_targets import seed_account_and_version
 from tests.unit.schematics.fakes import make_analysis
 
@@ -48,9 +49,11 @@ async def test_schematic_removal_restores_analysis_and_primary_until_the_draft_e
     owner = await seed_account_and_version(sessions)
     actor = UserActor(account_id=owner)
     draft = await create_draft(sessions, owner)
-    factory = partial(SqlAlchemyUnitOfWork, sessions)
-    service = SubmissionDraftService(CheckedInFormManifestRegistry(), uow_factory=factory)
-    executor = EditExecutor(factory, {DRAFT_ATTACHMENTS: DraftAttachmentsEdit(service)})
+    factory = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
+    service = SubmissionDraftService(CheckedInFormManifestRegistry(), uow_factory=factory, actor=TEST_WORKER.effective)
+    executor = EditExecutor(
+        acting_as(factory, ActingContext.direct(actor)), {DRAFT_ATTACHMENTS: DraftAttachmentsEdit(service)}
+    )
     first = DraftSchematic(uuid4(), "first.schem", "a" * 64, 3, DraftSchematicState.UPLOADING)
     second = DraftSchematic(uuid4(), "second.schem", "b" * 64, 3, DraftSchematicState.UPLOADING)
     for source in (first, second):
@@ -73,16 +76,14 @@ async def test_schematic_removal_restores_analysis_and_primary_until_the_draft_e
                 else Revision(draft_target(draft.snapshot.id), draft.snapshot.revision),
             ),
             AttachmentValues(primary=first.id, select_primary=True).edit_values(),
-        ),
-        context=ActingContext.direct(actor),
+        )
     )
     removed = await executor.execute(
         EditCommand(
             DRAFT_ATTACHMENTS,
             selected.outcome.revisions,
             AttachmentValues(files=(FileMembership(source_id=first.id, present=False),)).edit_values(),
-        ),
-        context=ActingContext.direct(actor),
+        )
     )
     assert removed.receipt is not None
     async with factory() as uow:
@@ -93,9 +94,7 @@ async def test_schematic_removal_restores_analysis_and_primary_until_the_draft_e
         await session.execute(update(DraftSchematicSource).values(updated_at=Instant.now().subtract(hours=1)))
     async with factory() as uow:
         assert await uow.draft_schematics.cleanup_candidates(limit=10) == ()
-    undone = await executor.execute(
-        removed.receipt.undo(removed.outcome.revisions), context=ActingContext.direct(actor)
-    )
+    undone = await executor.execute(removed.receipt.undo(removed.outcome.revisions))
     assert undone.receipt is not None
     async with factory() as uow:
         restored = next(item for item in await uow.draft_schematics.list(draft.snapshot.id) if item.id == first.id)
@@ -103,8 +102,8 @@ async def test_schematic_removal_restores_analysis_and_primary_until_the_draft_e
         assert restored.primary
         assert not restored.discarded
     with pytest.raises(RevisionConflictError):
-        await executor.execute(removed.receipt.undo(removed.outcome.revisions), context=ActingContext.direct(actor))
-    redone = await executor.execute(removed.receipt.redo(undone.outcome.revisions), context=ActingContext.direct(actor))
+        await executor.execute(removed.receipt.undo(removed.outcome.revisions))
+    redone = await executor.execute(removed.receipt.redo(undone.outcome.revisions))
     assert redone.receipt is not None
     async with sessions.begin() as session:
         await session.execute(update(SubmissionDraft).values(status=DraftStatus.SUBMITTED))
@@ -112,7 +111,7 @@ async def test_schematic_removal_restores_analysis_and_primary_until_the_draft_e
         assert await uow.draft_schematics.cleanup_candidates(limit=10) == (first.id,)
         await uow.commit()
     with pytest.raises(ConflictError):
-        await executor.execute(redone.receipt.undo(redone.outcome.revisions), context=ActingContext.direct(actor))
+        await executor.execute(redone.receipt.undo(redone.outcome.revisions))
 
 
 async def test_media_removal_preserves_job_and_hidden_intake_completion(
@@ -122,9 +121,11 @@ async def test_media_removal_preserves_job_and_hidden_intake_completion(
     owner = await seed_account_and_version(sessions)
     actor = UserActor(account_id=owner)
     draft = await create_draft(sessions, owner)
-    factory = partial(SqlAlchemyUnitOfWork, sessions)
-    service = SubmissionDraftService(CheckedInFormManifestRegistry(), uow_factory=factory)
-    executor = EditExecutor(factory, {DRAFT_ATTACHMENTS: DraftAttachmentsEdit(service)})
+    factory = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
+    service = SubmissionDraftService(CheckedInFormManifestRegistry(), uow_factory=factory, actor=TEST_WORKER.effective)
+    executor = EditExecutor(
+        acting_as(factory, ActingContext.direct(actor)), {DRAFT_ATTACHMENTS: DraftAttachmentsEdit(service)}
+    )
     source = uuid4()
     async with factory() as uow:
         await uow.attachment_intake.reserve(
@@ -143,22 +144,19 @@ async def test_media_removal_preserves_job_and_hidden_intake_completion(
             DRAFT_ATTACHMENTS,
             (Revision(draft_target(draft.snapshot.id), draft.snapshot.revision),),
             AttachmentValues(files=(FileMembership(source_id=source, present=False),)).edit_values(),
-        ),
-        context=ActingContext.direct(actor),
+        )
     )
     assert removed.receipt is not None
     async with factory() as uow:
         await uow.attachment_intake.set_status(draft.snapshot.id, source, IntakeStatus.READY)
         assert await uow.media_jobs.terminal_sources(limit=10) == ()
         await uow.commit()
-    undone = await executor.execute(
-        removed.receipt.undo(removed.outcome.revisions), context=ActingContext.direct(actor)
-    )
+    undone = await executor.execute(removed.receipt.undo(removed.outcome.revisions))
     assert undone.receipt is not None
     async with factory() as uow:
         assert (await uow.attachment_intake.list(draft.snapshot.id))[0].status is IntakeStatus.READY
         assert (await uow.media_jobs.list_for_draft(draft.snapshot.id))[0].status is MediaJobStatus.PENDING
-    redone = await executor.execute(removed.receipt.redo(undone.outcome.revisions), context=ActingContext.direct(actor))
+    redone = await executor.execute(removed.receipt.redo(undone.outcome.revisions))
     assert redone.receipt is not None
     async with sessions.begin() as session:
         await session.execute(update(SubmissionDraft).values(status=DraftStatus.SUBMITTED))
@@ -173,7 +171,7 @@ async def test_media_removal_preserves_job_and_hidden_intake_completion(
             is MediaJobStatus.DISCARDED
         )
     with pytest.raises(ConflictError):
-        await executor.execute(redone.receipt.undo(redone.outcome.revisions), context=ActingContext.direct(actor))
+        await executor.execute(redone.receipt.undo(redone.outcome.revisions))
 
 
 async def test_staged_replacement_commits_once_and_redo_reuses_sources(
@@ -183,19 +181,19 @@ async def test_staged_replacement_commits_once_and_redo_reuses_sources(
     owner = await seed_account_and_version(sessions)
     actor = UserActor(account_id=owner)
     draft = await create_draft(sessions, owner)
-    factory = partial(SqlAlchemyUnitOfWork, sessions)
-    service = SubmissionDraftService(CheckedInFormManifestRegistry(), uow_factory=factory)
-    uploads = DraftAttachmentUploads(service, factory)
-    executor = EditExecutor(factory, {DRAFT_ATTACHMENTS: DraftAttachmentsEdit(service)})
+    factory = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
+    service = SubmissionDraftService(CheckedInFormManifestRegistry(), uow_factory=factory, actor=TEST_WORKER.effective)
+    uploads = DraftAttachmentUploads(service, factory, actor=actor)
+    executor = EditExecutor(
+        acting_as(factory, ActingContext.direct(actor)), {DRAFT_ATTACHMENTS: DraftAttachmentsEdit(service)}
+    )
     original = DraftSchematic(uuid4(), "old.schem", "a" * 64, 3, DraftSchematicState.UPLOADING)
     async with factory() as uow:
         await uow.draft_schematics.register(draft, original, owner)
         await uow.commit()
     draft = await reload(sessions, draft)
     replacement = FileMembership(source_id=uuid4(), present=True, filename="new.schem", kind="schematic")
-    await uploads.stage(
-        draft.snapshot.id, draft.snapshot.revision, (replacement,), context=ActingContext.for_actor(actor)
-    )
+    await uploads.stage(draft.snapshot.id, draft.snapshot.revision, (replacement,))
     source = DraftSchematic(replacement.source_id, "new.schem", "b" * 64, 3, DraftSchematicState.UPLOADING)
     async with factory() as uow:
         hidden = await uow.draft_schematics.register(draft, source, owner)
@@ -211,18 +209,17 @@ async def test_staged_replacement_commits_once_and_redo_reuses_sources(
             DRAFT_ATTACHMENTS,
             (Revision(draft_target(draft.snapshot.id), draft.snapshot.revision),),
             values.edit_values(),
-        ),
-        context=ActingContext.direct(actor),
+        )
     )
     assert result.receipt is not None
     assert result.outcome.revisions[0].value == draft.snapshot.revision + 1
-    undone = await executor.execute(result.receipt.undo(result.outcome.revisions), context=ActingContext.direct(actor))
+    undone = await executor.execute(result.receipt.undo(result.outcome.revisions))
     assert undone.receipt is not None
     async with factory() as uow:
         sources = await uow.draft_schematics.list(draft.snapshot.id)
         assert next(item for item in sources if item.id == original.id).primary
         assert next(item for item in sources if item.id == replacement.source_id).discarded
-    await executor.execute(result.receipt.redo(undone.outcome.revisions), context=ActingContext.direct(actor))
+    await executor.execute(result.receipt.redo(undone.outcome.revisions))
     async with factory() as uow:
         restored = next(
             item for item in await uow.draft_schematics.list(draft.snapshot.id) if item.id == replacement.source_id
@@ -239,13 +236,11 @@ async def test_staged_files_stay_hidden_until_a_membership_edit_accepts_them(
     owner = await seed_account_and_version(sessions)
     actor = UserActor(account_id=owner)
     draft = await create_draft(sessions, owner)
-    factory = partial(SqlAlchemyUnitOfWork, sessions)
-    service = SubmissionDraftService(CheckedInFormManifestRegistry(), uow_factory=factory)
-    uploads = DraftAttachmentUploads(service, factory)
+    factory = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
+    service = SubmissionDraftService(CheckedInFormManifestRegistry(), uow_factory=factory, actor=TEST_WORKER.effective)
+    uploads = DraftAttachmentUploads(service, factory, actor=actor)
     replacement = FileMembership(source_id=uuid4(), present=True, filename="failed.png", kind="image")
-    await uploads.stage(
-        draft.snapshot.id, draft.snapshot.revision, (replacement,), context=ActingContext.for_actor(actor)
-    )
+    await uploads.stage(draft.snapshot.id, draft.snapshot.revision, (replacement,))
     assert (await reload(sessions, draft)).snapshot.revision == draft.snapshot.revision
     async with factory() as uow:
         assert (await uow.attachment_intake.list(draft.snapshot.id))[0].status is IntakeStatus.DISCARDED
@@ -257,7 +252,7 @@ async def test_media_writers_without_intake_still_advance_the_draft_revision(
     sessions = migrated_session_factory
     owner = await seed_account_and_version(sessions)
     draft = await create_draft(sessions, owner)
-    factory = partial(SqlAlchemyUnitOfWork, sessions)
+    factory = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
     source = uuid4()
     async with factory() as uow:
         await uow.media_jobs.enqueue(

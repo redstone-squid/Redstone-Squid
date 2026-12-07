@@ -12,7 +12,7 @@ from whenever import Instant
 import squid_ui.ext.discord as sd
 from squid.bot._types import GuildMessageable
 from squid.bot.accounts.identity import ensure_account
-from squid.bot.actors import has_manage_server
+from squid.bot.actors import has_manage_server, invocation_context
 from squid.bot.events.spec import DomainEventSubscriptions
 from squid.bot.events.spec import extension as domain_events_extension
 from squid.bot.ui import error_node, info_node, text_node
@@ -32,7 +32,6 @@ from squid.bot.voting.publisher import DiscordPollPublisher
 from squid.bot.voting.reactions import VoteReactionHandler
 from squid.bot.voting.sessions import start_delete_log_vote
 from squid.bot.voting.spec import VotingExports, extension
-from squid.core.actors import ActingContext
 from squid.core.i18n import tr
 from squid.core.permissions.domain.catalogue import (
     VOTE_NETWORK_CLOSE_ANY,
@@ -57,7 +56,6 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
         super().__init__(bot)
         self._domain_events = domain_events
         self._detach_domain_events: Callable[[], Awaitable[None]] | None = None
-        self.vote_service = bot.services.votes
         self.publisher = DiscordPollPublisher(bot)
         self.members = VoterMemberSync(bot)
         self.reactions = VoteReactionHandler(bot, self.members)
@@ -100,10 +98,10 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
     @sd.Cog.listener()
     async def on_member_ban(self, guild: discord.Guild, user: discord.User | discord.Member) -> None:
         """Void the banned member's ballots in the sessions this guild weighs."""
-        account_id = await self.bot.account_ids.resolve(self.bot.services.accounts, user.id)
+        account_id = await self.bot.account_ids.resolve(self.bot.current_application().accounts, user.id)
         voters = [Voter.discord(user.id)] if account_id is None else [Voter.account(account_id), Voter.discord(user.id)]
         for voter in voters:
-            for session in await self.vote_service.void_ballots(voter, guild.id, context=ActingContext.current()):
+            for session in await self.bot.current_application().votes.void_ballots(voter, guild.id):
                 await self.bot.refresh_posts("vote_session", str(session.id))
 
     @sd.command(
@@ -154,7 +152,7 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
     ) -> sd.CommandResult:
         """Publish supplied poll content, or open an editor with the supplied defaults."""
         actor = request.user
-        account_id = await ensure_account(request, self.bot.services.accounts)
+        account_id = await ensure_account(request)
         allow_network = isinstance(actor, discord.Member) and await self.publisher.may_create_network(actor)
         guild = request.guild
         channel = request.channel
@@ -172,7 +170,7 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
                     tr(t"poll-account-changed = Your account changed. Open the poll again.")
                 )
             if draft.scope is PollScope.NETWORK:
-                if not (await self.bot.services.permissions.check(subject, VOTE_NETWORK_CREATE)).allowed:
+                if not (await self.bot.current_application().permissions.check(subject, VOTE_NETWORK_CREATE)).allowed:
                     raise InvalidVoteConfigurationError(
                         tr(
                             t"bot-voting-vote-you-may-no-longer-publish-a-poll = You may no longer publish a poll "
@@ -181,7 +179,7 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
                     )
                 subject = replace(subject, capabilities=subject.capabilities | {VOTE_NETWORK_CREATE.name})
             publication = await self.publisher.create_and_publish(
-                context=ActingContext.for_actor(subject),
+                actor=subject,
                 channel=cast(GuildMessageable, channel),
                 question=draft.question,
                 visibility=draft.visibility,
@@ -265,7 +263,7 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
     ) -> sd.CommandResult:
         if not isinstance(request.user, discord.Member):
             return text_node("Use this command in the poll's server.")
-        account = await self.bot.account_ids.resolve(self.bot.services.accounts, request.user.id)
+        account = await self.bot.account_ids.resolve(self.bot.current_application().accounts, request.user.id)
         actor = await resolve_actor(self.bot, request.user, account_id=account or 0)
         if poll_id is None:
             if (
@@ -277,10 +275,10 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
                 )
             ):
                 return text_node("Poll review permission in this server is required.")
-            pending = await self.vote_service.pending_reviews(actor.guild_id, context=ActingContext.current())
+            pending = await self.bot.current_application().votes.pending_reviews(actor.guild_id)
             ids = ", ".join(map(str, pending)) or "none"
             return text_node(f"Polls awaiting review: {ids}")
-        snapshot = await self.vote_service.get_session(poll_id, context=ActingContext.current())
+        snapshot = await self.bot.current_application().votes.get_session(poll_id)
         if (
             not account
             or snapshot is None
@@ -314,13 +312,12 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
             )
         try:
             deadline = Instant.now().add(seconds=parse_poll_duration(duration)) if action == "reopen" else None
-            result = await self.vote_service.review_poll(
+            result = await self.bot.application_for(actor).votes.review_poll(
                 snapshot,
                 action,
                 reason=reason,
                 deadline=deadline,
                 recount=self.reactions.count_cards,
-                context=ActingContext.for_actor(actor),
             )
         except InvalidVoteConfigurationError as error:
             return text_node(error.message)
@@ -340,7 +337,7 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
                 tr(t"vote-message-guild-mismatch = The message is not from this guild."),
             )
 
-        author_account_id = await ensure_account(request, self.bot.services.accounts)
+        author_account_id = await ensure_account(request)
 
         # The card is a public artifact of a public decision, so it goes in the channel rather
         # than into the ephemeral reply the right-click opened. The placeholder is adopted by the
@@ -358,11 +355,10 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
             detail = "a public vote needs the delivered Discord message"
             raise RuntimeError(detail)
         try:
+            author = replace(invocation_context().effective.require_user(), account_id=author_account_id)
             await start_delete_log_vote(
                 self.bot,
-                context=ActingContext.current().with_actor(
-                    replace(ActingContext.current().effective.require_user(), account_id=author_account_id)
-                ),
+                context=invocation_context().with_actor(author),
                 target_message=message,
                 published_message=published,
             )

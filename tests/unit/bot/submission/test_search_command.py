@@ -13,14 +13,13 @@ from squid.bot.catalogue.browse import BuildBrowseScreen
 from squid.bot.catalogue.search.entry import SearchTarget
 from squid.bot.catalogue.search.results import SearchScreen, _highlighted, _result_description, _result_label
 from squid.bot.submission.cog import BuildCommands, SearchModeChoice
-from squid.core.actors import ActingContext, AnonymousActor
 from squid.core.builds.application import BuildQueryService
 from squid.core.builds.application.queries import PublicBuildCreator
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import Build, Door
 from squid.core.errors import ValidationError
 from squid.core.pagination import PageAnchor
-from squid.core.records.application import RecordService
+from squid.core.records.application import PublicRecordQueryService
 from squid.core.records.application.metrics import MetricUnit, RecordHolderSummary, RecordMetric
 from squid.core.records.domain import RecordCriterion
 from squid.core.search.application import SearchService
@@ -40,6 +39,7 @@ from squid.runtime import BotApplication
 from squid_i18n import source_text
 from squid_ui.ext.discord.testing import stage
 from tests.support.catalogue import catalogue_name
+from tests.support.discord import FakeClient, serve
 from tests.support.services import bot_application
 from tests.support.settings import RuntimeSettingsStub
 from tests.unit.bot.catalogue.test_build_browse_state import _screen, submit_search
@@ -55,11 +55,11 @@ class RecordingSearch(SearchService):
         self.registry = registry
 
     @override
-    async def fields(self, *, context: ActingContext) -> FieldRegistry:
+    async def fields(self) -> FieldRegistry:
         return self.registry
 
     @override
-    async def search(self, request: SearchRequest, *, context: ActingContext) -> SearchPage:
+    async def search(self, request: SearchRequest) -> SearchPage:
         self.requests.append(request)
         return SearchPage(hits=(), total=0, next=None, prev=None)
 
@@ -69,19 +69,22 @@ class BuildQueryRecorder(BuildQueryService):
         pass
 
     @override
-    async def get(self, build_id: int, *, context: ActingContext) -> Build | None:
+    async def get(self, build_id: int) -> Build | None:
         return None
 
 
 class SettingsRecorder(RuntimeSettingsStub):
     @override
-    async def get_locale(self, server_id: int, *, context: ActingContext) -> str | None:
+    async def get_locale(self, server_id: int) -> str | None:
         return None
 
 
-@dataclass(frozen=True)
+@dataclass
 class CogBot:
-    services: BotApplication
+    application: BotApplication
+
+    def __post_init__(self) -> None:
+        serve(self, self.application)
 
 
 def _cog(search: RecordingSearch) -> BuildCommands[Any]:
@@ -89,7 +92,7 @@ def _cog(search: RecordingSearch) -> BuildCommands[Any]:
     cog.bot = cast(
         Any,
         CogBot(
-            services=bot_application(settings=SettingsRecorder(), build_queries=BuildQueryRecorder(), search=search)
+            application=bot_application(settings=SettingsRecorder(), build_queries=BuildQueryRecorder(), search=search)
         ),
     )
     return cog
@@ -100,9 +103,13 @@ async def _run(cog: BuildCommands[Any], **kwargs: Any) -> BuildBrowseScreen | Se
         request: Any, *, initial_records: bool = False, restore_preferences: bool = True
     ) -> BuildBrowseScreen:
         assert not restore_preferences
-        screen = _screen(initial_id=None, records=AsyncMock(spec=RecordService), initial_records=initial_records)
-        screen._search_service = cog.bot.services.search
-        screen._search_fields = await cog.bot.services.search.fields(context=ActingContext.current())
+        screen = _screen(
+            initial_id=None,
+            records=AsyncMock(spec=PublicRecordQueryService),
+            initial_records=initial_records,
+            search=cog.bot.application.search,
+        )
+        screen._search_fields = await cog.bot.application.search.fields()
         return screen
 
     with patch.object(BuildBrowseScreen, "create", side_effect=create):
@@ -306,7 +313,7 @@ async def test_registered_fields_survive_opening_the_catalogue(scope: SearchTarg
 async def test_search_jump_form_preserves_the_query_and_fetches_the_requested_page() -> None:
     class PagedSearch(RecordingSearch):
         @override
-        async def search(self, request: SearchRequest, *, context: ActingContext) -> SearchPage:
+        async def search(self, request: SearchRequest) -> SearchPage:
             self.requests.append(request)
             return SearchPage(
                 hits=tuple(
@@ -320,9 +327,7 @@ async def test_search_jump_form_preserves_the_query_and_fetches_the_requested_pa
 
     service = PagedSearch()
     request = SearchRequest("door width:2", page_size=5)
-    screen = SearchScreen(
-        service, request, await service.search(request, context=ActingContext.direct(AnonymousActor()))
-    )
+    screen = SearchScreen(FakeClient.serving(bot_application(search=service)), request, await service.search(request))
     async with stage(screen, owner=object()) as ui:
         form = await ui.press_for_form("search.seek.jump")
         await form.submit({"page": "37"})
@@ -343,7 +348,7 @@ async def test_long_search_titles_fit_picker_controls_and_timeout(count: int) ->
         next=None,
         prev=None,
     )
-    screen = SearchScreen(RecordingSearch(), SearchRequest("door"), page)
+    screen = SearchScreen(FakeClient.serving(bot_application(search=RecordingSearch())), SearchRequest("door"), page)
     async with stage(screen, owner=object()) as ui:
         assert any(title in text for text in ui.texts())
         ui.assert_within_limits()
@@ -512,7 +517,7 @@ async def test_grouped_record_and_holder_navigation_preserves_the_search_page() 
     page = SearchPage((hit,), total=11, next=None, prev=PageAnchor(offset=5))
     loaded: list[int] = []
 
-    async def load(build_id: int, *, context: ActingContext) -> Build:
+    async def load(build_id: int) -> Build:
         loaded.append(build_id)
         return Door(id=build_id, submission_status=BuildStatus.APPROVED)
 
@@ -520,7 +525,7 @@ async def test_grouped_record_and_holder_navigation_preserves_the_search_page() 
         return sl.paragraph(f"Build card #{build.id}")
 
     screen = SearchScreen(
-        RecordingSearch(),
+        FakeClient.serving(bot_application(search=RecordingSearch())),
         SearchRequest("2x2", offset=10, group_by_build=True),
         page,
         load_build=load,
@@ -545,7 +550,7 @@ async def test_grouped_record_and_holder_navigation_preserves_the_search_page() 
 async def test_a_build_card_that_fails_to_load_offers_a_retry_in_its_place() -> None:
     failures = [ConnectionError("database unavailable")]
 
-    async def load(build_id: int, *, context: ActingContext) -> Build:
+    async def load(build_id: int) -> Build:
         if failures:
             raise failures.pop()
         return Door(id=build_id, submission_status=BuildStatus.APPROVED)
@@ -555,7 +560,7 @@ async def test_a_build_card_that_fails_to_load_offers_a_retry_in_its_place() -> 
 
     hit = grouped_build()
     screen = SearchScreen(
-        RecordingSearch(),
+        FakeClient.serving(bot_application(search=RecordingSearch())),
         SearchRequest("2x2", group_by_build=True),
         SearchPage((hit,), total=1, next=None, prev=None),
         load_build=load,
@@ -584,7 +589,7 @@ async def test_many_grouped_records_and_ties_remain_browsable_within_discord_lim
         ),
     )
     screen = SearchScreen(
-        RecordingSearch(),
+        FakeClient.serving(bot_application(search=RecordingSearch())),
         SearchRequest("door", scope=SearchScope.ALL, group_by_build=True),
         SearchPage((hit,), total=1, next=None, prev=None),
     )

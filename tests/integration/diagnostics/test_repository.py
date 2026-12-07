@@ -14,6 +14,7 @@ from squid.core.diagnostics.models import ErrorReport
 from squid.core.errors import ErrorCode
 from squid.core.pagination import FIRST_PAGE, PageSelector
 from squid.core.persistence.base import Base
+from tests.support.database import TEST_WORKER
 
 _TABLES = [Base.metadata.tables["error_reports"]]
 
@@ -36,7 +37,7 @@ async def repository(
     error_report_tables: None,
     async_session_factory: async_sessionmaker[AsyncSession],
 ) -> AsyncGenerator[PostgresErrorReportRepository]:
-    async with SqlAlchemyUnitOfWork(async_session_factory) as uow:
+    async with SqlAlchemyUnitOfWork(async_session_factory, TEST_WORKER) as uow:
         yield uow.error_reports
 
 
@@ -70,10 +71,10 @@ async def test_round_trips_every_field(
 ) -> None:
     stored = make_report(correlation_id="a" * 32)
 
-    async with SqlAlchemyUnitOfWork(async_session_factory) as uow:
+    async with SqlAlchemyUnitOfWork(async_session_factory, TEST_WORKER) as uow:
         await uow.error_reports.save(stored)
         await uow.commit()
-    async with SqlAlchemyUnitOfWork(async_session_factory) as uow:
+    async with SqlAlchemyUnitOfWork(async_session_factory, TEST_WORKER) as uow:
         found = await uow.error_reports.find("a" * 12, now=NOW)
 
     assert found is not None

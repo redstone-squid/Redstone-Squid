@@ -11,7 +11,6 @@ import pytest
 from squid.bot.posts.renderers import BuildCardRenderer
 from squid.bot.posts.vote_renderer import VoteSessionRenderer
 from squid.bot.utils.web import MediaPreviewClient
-from squid.core.actors import ActingContext
 from squid.core.builds.application import BuildQueryService
 from squid.core.builds.domain import BuildStatus, Credit
 from squid.core.builds.models import Build, OtherBuild
@@ -34,7 +33,7 @@ class BuildQueries(BuildQueryService):
         self.build = build
 
     @override
-    async def get(self, build_id: int, *, context: ActingContext) -> Build | None:
+    async def get(self, build_id: int) -> Build | None:
         assert build_id == 7
         return self.build
 
@@ -44,9 +43,7 @@ class Settings(SettingsService):
         self.requested: list[Setting] = []
 
     @override
-    async def get_many(
-        self, server_ids: Iterable[int], setting: Setting, *, context: ActingContext
-    ) -> Mapping[int, int | None]:
+    async def get_many(self, server_ids: Iterable[int], setting: Setting) -> Mapping[int, int | None]:
         assert list(server_ids) == [10, 20, 30]
         self.requested.append(setting)
         # One configured channel is absent from the Discord cache; another is unset.
@@ -75,7 +72,7 @@ async def test_review_destinations_follow_the_session(
         guilds=[Guild(10), Guild(20), Guild(30)],
         get_channel=channels.get,
         media_previews=MediaPreviewClient(),
-        services=bot_application(
+        application=bot_application(
             build_queries=BuildQueries(build),
             settings=settings,
             votes=VoteRecorder(snapshot),
@@ -106,7 +103,7 @@ async def test_only_confirmed_builds_reach_build_channels(status: BuildStatus | 
         guilds=[Guild(10), Guild(20), Guild(30)],
         get_channel=channels.get,
         media_previews=MediaPreviewClient(),
-        services=bot_application(build_queries=BuildQueries(build), settings=settings),
+        application=bot_application(build_queries=BuildQueries(build), settings=settings),
     )
 
     posts = await BuildCardRenderer(cast(Any, bot)).desired("7")
@@ -130,7 +127,7 @@ async def test_a_credited_build_post_links_to_its_creators(credited: bool) -> No
         guilds=[Guild(10), Guild(20), Guild(30)],
         get_channel=channels.get,
         media_previews=MediaPreviewClient(),
-        services=bot_application(build_queries=BuildQueries(build), settings=Settings()),
+        application=bot_application(build_queries=BuildQueries(build), settings=Settings()),
     )
 
     posts = await BuildCardRenderer(cast(Any, bot)).desired("7")

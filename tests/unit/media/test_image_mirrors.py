@@ -98,7 +98,7 @@ async def test_build_media_worker_generates_both_preview_sizes_for_links_and_upl
     async def fetch(claim: MirrorClaim, path: Path) -> None:
         path.write_bytes(claim.url.encode())
 
-    async def process(request: MediaProcessingRequest, *, context: ActingContext) -> Mock:
+    async def process(request: MediaProcessingRequest) -> Mock:
         request.output_path.write_bytes(request.source_path.read_bytes() + b"!")
         return Mock(report=Mock(output=Mock(content_type="image/webp")))
 
@@ -119,10 +119,10 @@ async def test_build_media_worker_generates_both_preview_sizes_for_links_and_upl
     )
     context = ActingContext.worker("image-mirrors")
 
-    await worker.process_links(context=context)
-    await worker.process_links(context=context)
-    await worker.process_retained(context=context)
-    await worker.process_retained(context=context)
+    await worker.process_links()
+    await worker.process_links()
+    await worker.process_retained()
+    await worker.process_retained()
 
     assert mirrors.stored == [
         (claim, b"https://example.org/a.png!", "image/webp", f"https://cdn.test/v1/builds/7/images/{claim.id}")

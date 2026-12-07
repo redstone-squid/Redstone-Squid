@@ -6,7 +6,6 @@ from uuid import UUID
 
 from whenever import Instant
 
-from squid.core.actors import ActingContext
 from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.form import (
     CURRENT_SUBMISSION_SCHEMA,
@@ -30,6 +29,7 @@ from squid.core.submissions.application.intake import SubmissionAttachmentIntake
 from squid.core.submissions.domain import DraftChange, DraftSnapshot
 from squid.core.submissions.domain.build_edit import DraftEditSource
 from squid.core.submissions.domain.source_files import SubmissionSourceFile
+from tests.support.acting import ActorBound
 
 
 class Schematics(SchematicService):
@@ -47,21 +47,19 @@ class Forms(SubmissionFormService):
         pass
 
     @override
-    async def manifest(self, *, locale: str | None, context: ActingContext) -> FormManifest:
+    async def manifest(self, *, locale: str | None) -> FormManifest:
         return build_submission_manifest()
 
     @override
-    async def manifest_revision(
-        self, schema_id: str, revision: int, *, locale: str | None, context: ActingContext
-    ) -> FormManifest | None:
+    async def manifest_revision(self, schema_id: str, revision: int, *, locale: str | None) -> FormManifest | None:
         return build_submission_manifest(revision=revision)
 
     @override
-    async def options(self, source: str, category: str, *, locale: str | None, context: ActingContext) -> FormOptionSet:
+    async def options(self, source: str, category: str, *, locale: str | None) -> FormOptionSet:
         return FormOptionSet(source, category, 1, ())
 
 
-class Drafts(SubmissionDraftService):
+class Drafts(ActorBound, SubmissionDraftService):
     def __init__(self) -> None:
         self.current: StoredDraft | None = None
 
@@ -84,7 +82,6 @@ class Drafts(SubmissionDraftService):
         source_files: tuple[SubmissionSourceFile, ...] = (),
         source_issues: tuple[str, ...] = (),
         inference_run_id: UUID | None = None,
-        context: ActingContext,
     ) -> StoredDraft:
         assert draft_id is not None
         created = Instant.now()
@@ -105,26 +102,21 @@ class Drafts(SubmissionDraftService):
 
     @override
     async def apply_change(
-        self,
-        draft_id: UUID,
-        change: DraftChange,
-        *,
-        context: ActingContext,
-        locale: str | None,
-        now: Instant | None = None,
+        self, draft_id: UUID, change: DraftChange, *, locale: str | None, now: Instant | None = None
     ) -> AppliedDraftChange:
         assert self.current is not None
         self.current = replace(self.current, snapshot=self.current.snapshot.apply(change))
         return AppliedDraftChange(self.current)
 
     @override
-    async def get_accessible(self, draft_id: UUID, *, context: ActingContext, owner_only: bool = False) -> StoredDraft:
+    async def get_accessible(self, draft_id: UUID, *, owner_only: bool = False) -> StoredDraft:
         assert self.current is not None
         return self.current
 
     @override
-    async def list_active(self, *, limit: int = 10, context: ActingContext) -> tuple[StoredDraft, ...]:
-        account_id = context.effective.require_account_id()
+    async def list_active(self, *, limit: int = 10) -> tuple[StoredDraft, ...]:
+        actor = self.acting_actor()
+        account_id = actor.require_account_id()
         if self.current and self.current.snapshot.owner_account_id == account_id:
             return (self.current,)
         return ()
@@ -135,7 +127,7 @@ class Finalization(SubmissionFinalizationService):
         pass
 
     @override
-    async def status(self, draft_id: UUID, *, context: ActingContext) -> SubmissionRequestResult | None:
+    async def status(self, draft_id: UUID) -> SubmissionRequestResult | None:
         return None
 
 
@@ -144,5 +136,5 @@ class Intake(SubmissionAttachmentIntake):
         pass
 
     @override
-    async def list(self, draft_id: UUID, *, context: ActingContext) -> tuple[SuppliedAttachment, ...]:
+    async def list(self, draft_id: UUID) -> tuple[SuppliedAttachment, ...]:
         return ()

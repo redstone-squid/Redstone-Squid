@@ -51,7 +51,8 @@ from squid_ui.ext.discord.testing import (
 from squid_ui.selectors import index_tree, query, scope, select
 from tests.support.build_edit_runner import BuildEditRecorder, build_edit_actor, edit_workspace
 from tests.support.catalogue import catalogue_name
-from tests.support.discord import make_layout_bot
+from tests.support.discord import FakeClient, make_layout_bot
+from tests.support.services import bot_application
 from tests.support.tags import assign_tags, official_tag
 
 
@@ -60,7 +61,7 @@ class SearchRecorder(SearchService):
         self.calls: list[SearchRequest] = []
 
     @override
-    async def search(self, request: SearchRequest, *, context: ActingContext) -> SearchPage:
+    async def search(self, request: SearchRequest) -> SearchPage:
         self.calls.append(request)
         raise AssertionError("the seeded first page must not be fetched again")
 
@@ -78,7 +79,7 @@ class EditRecorder(BuildService):
         )
 
     @override
-    async def get(self, build_id: int, *, context: ActingContext) -> Build:
+    async def get(self, build_id: int) -> Build:
         assert build_id == self.runner.build.id
         return self.runner.build
 
@@ -224,7 +225,7 @@ async def test_build_card_displays_retained_media_only_on_approved_builds(
         media.gallery.assert_not_awaited()
         assert images[0] not in str(render_payload([card]).layout.to_components())
     else:
-        media.gallery.assert_awaited_once_with(display_build, context=discord_screen_context)
+        media.gallery.assert_awaited_once_with(display_build)
         assert [item.media.url for item in components if isinstance(item, discord.ui.Thumbnail)] == images[:1]
         gallery_urls = [
             entry.media.url for item in components if isinstance(item, discord.ui.MediaGallery) for entry in item.items
@@ -361,9 +362,8 @@ def test_missing_or_unknown_build_status_is_neutral_and_reported(
 async def test_build_editor_shows_the_edit_form_sections(display_build: Build) -> None:
     component = BuildEditScreen(
         display_build,
-        BuildRecorder(),
+        FakeClient.serving(bot_application(builds=BuildRecorder(), edits=BuildEditRecorder())),
         edit_workspace(display_build),
-        edits=BuildEditRecorder(),
         actor=build_edit_actor,
         authorize=AsyncCallRecorder(result=True),
         render_build=MagicMock(return_value=None),
@@ -395,9 +395,8 @@ def test_build_editor_declares_keyed_topic_following_policy() -> None:
 async def test_expired_build_editor_retains_only_the_fresh_recovery_route(display_build: Build) -> None:
     component = BuildEditScreen(
         display_build,
-        BuildRecorder(),
+        FakeClient.serving(bot_application(builds=BuildRecorder(), edits=BuildEditRecorder())),
         edit_workspace(display_build),
-        edits=BuildEditRecorder(),
         actor=build_edit_actor,
         authorize=AsyncCallRecorder(result=True),
         render_build=MagicMock(return_value=sl.status("card")),
@@ -433,9 +432,8 @@ async def test_build_editor_commits_against_the_revision_it_presented(
     assert workspace.prefill({"version_compatibility": "1.21+"}) is None
     component = BuildEditScreen(
         display_build,
-        builds,
+        FakeClient.serving(bot_application(builds=builds, edits=builds.runner)),
         workspace,
-        edits=builds.runner,
         actor=build_edit_actor,
         authorize=AsyncCallRecorder(result=True),
         render_build=MagicMock(return_value=sl.status("updated")),
@@ -459,9 +457,8 @@ async def test_closing_build_editor_cancels_without_saving(display_build: Build)
     builds = EditRecorder(display_build)
     component = BuildEditScreen(
         display_build,
-        builds,
+        FakeClient.serving(bot_application(builds=builds, edits=builds.runner)),
         edit_workspace(display_build),
-        edits=builds.runner,
         actor=build_edit_actor,
         authorize=AsyncCallRecorder(result=True),
         render_build=MagicMock(return_value=sl.status("card")),
@@ -485,9 +482,8 @@ async def test_build_editor_turns_a_revision_conflict_into_a_reload_choice(
     assert workspace.prefill({"version_compatibility": "1.21+"}) is None
     component = BuildEditScreen(
         display_build,
-        builds,
+        FakeClient.serving(bot_application(builds=builds, edits=builds.runner)),
         workspace,
-        edits=builds.runner,
         actor=build_edit_actor,
         authorize=AsyncCallRecorder(result=True),
         render_build=MagicMock(return_value=None),
@@ -644,7 +640,7 @@ def test_search_results_use_named_selection_and_direct_build_action() -> None:
         next=None,
         prev=None,
     )
-    view = SearchScreen(SearchRecorder(), SearchRequest("door"), page)
+    view = SearchScreen(FakeClient.serving(bot_application(search=SearchRecorder())), SearchRequest("door"), page)
 
     bot = make_layout_bot()
     message_root = bot.ui.mount(view, access=sd.Owner(123), timeout=180)
@@ -663,7 +659,7 @@ def test_search_results_preserve_page_warnings_without_refetching_the_initial_pa
         prev=None,
         warnings=("Semantic fallback used",),
     )
-    view = SearchScreen(service, SearchRequest("door"), page)
+    view = SearchScreen(FakeClient.serving(bot_application(search=service)), SearchRequest("door"), page)
 
     bot = make_layout_bot()
     payload = commit_render(bot.ui.mount(view, access=sd.Owner(123), timeout=180)).to_components()
@@ -675,7 +671,7 @@ def test_search_results_preserve_page_warnings_without_refetching_the_initial_pa
 @pytest.mark.asyncio
 async def test_search_timeout_disables_bound_controls() -> None:
     page = SearchPage((BuildSearchHit("8", catalogue_name("Fast door"), "confirmed"),), total=1, next=None, prev=None)
-    view = SearchScreen(SearchRecorder(), SearchRequest("door"), page)
+    view = SearchScreen(FakeClient.serving(bot_application(search=SearchRecorder())), SearchRequest("door"), page)
     bot = make_layout_bot()
     message_root = bot.ui.mount(view, access=sd.Owner(123), timeout=180)
     message = message_harness()
@@ -701,9 +697,8 @@ async def test_build_history_survives_a_failed_card_refresh(display_build: Build
 
     component = BuildEditScreen(
         display_build,
-        builds,
+        FakeClient.serving(bot_application(builds=builds, edits=builds.runner)),
         workspace,
-        edits=builds.runner,
         actor=build_edit_actor,
         authorize=AsyncCallRecorder(result=True),
         render_build=unavailable_card,
@@ -745,7 +740,7 @@ class SchematicSummaryReader:
         self.fail = fail
         self.calls: list[int] = []
 
-    async def summary_for(self, build_id: int, *, context: ActingContext) -> BuildSchematicSummary | None:
+    async def summary_for(self, build_id: int) -> BuildSchematicSummary | None:
         self.calls.append(build_id)
         if self.fail:
             raise OSError("database unavailable")

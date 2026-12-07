@@ -13,7 +13,7 @@ from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from whenever import Instant
 
-from squid.core.actors import ActingContext, application_operation
+from squid.core.actors import Actor
 from squid.core.cli_auth.domain import CliIdentity, IssuedCliEnrollment, IssuedCliSession, IssuedCliSessionChallenge
 from squid.core.cli_auth.errors import (
     CliAuthorizationPendingError,
@@ -129,7 +129,9 @@ class CliAuthorizationService:
         session_challenge_lifetime_seconds: int = SESSION_CHALLENGE_LIFETIME_SECONDS,
         session_lifetime_seconds: int = SESSION_LIFETIME_SECONDS,
         max_active_authorizations: int = MAX_ACTIVE_AUTHORIZATIONS,
+        actor: Actor,
     ) -> None:
+        self._actor = actor
         if (
             min(
                 enrollment_lifetime_seconds,
@@ -184,29 +186,27 @@ class CliAuthorizationService:
             await uow.commit()
             return result
 
-    @application_operation
-    async def preview_enrollment(self, user_code: str, *, context: ActingContext) -> CliDeviceEnrollment:
+    async def preview_enrollment(self, user_code: str) -> CliDeviceEnrollment:
         """Return enrollment metadata to the signed-in account reviewing it."""
-        context.effective.require_account_id()
+        self._actor.require_account_id()
         async with self._uow_factory() as uow:
             enrollment = await self._enrollment_for_user_code(uow, user_code)
             self._ensure_approvable(enrollment, self._now())
             return enrollment
 
-    async def approve_enrollment(self, *, context: ActingContext, user_code: str) -> CliDeviceEnrollment:
+    async def approve_enrollment(self, *, user_code: str) -> CliDeviceEnrollment:
         """Bind one still-live enrollment to the approving browser account."""
-        account_id = context.effective.require_account_id()
-        with context.scope():
-            async with self._uow_factory() as uow:
-                enrollment = await self._enrollment_for_user_code(uow, user_code)
-                self._ensure_approvable(enrollment, self._now(), account_id=account_id)
-                result = await uow.cli_authorization.approve_enrollment(
-                    enrollment_id=enrollment.id,
-                    account_id=account_id,
-                    approved_at=self._now(),
-                )
-                await uow.commit()
-                return result
+        account_id = self._actor.require_account_id()
+        async with self._uow_factory() as uow:
+            enrollment = await self._enrollment_for_user_code(uow, user_code)
+            self._ensure_approvable(enrollment, self._now(), account_id=account_id)
+            result = await uow.cli_authorization.approve_enrollment(
+                enrollment_id=enrollment.id,
+                account_id=account_id,
+                approved_at=self._now(),
+            )
+            await uow.commit()
+            return result
 
     async def exchange_enrollment(self, *, device_code: str, signature: bytes) -> IssuedCliSession:
         """Prove the enrolled private key and exchange browser approval for a session."""
@@ -322,30 +322,27 @@ class CliAuthorizationService:
                 session_id=session.id,
             )
 
-    async def list_devices(self, *, context: ActingContext) -> tuple[CliDevice, ...]:
+    async def list_devices(self) -> tuple[CliDevice, ...]:
         """Return all devices for the account, including revoked devices, newest first."""
-        account_id = context.effective.require_account_id()
-        with context.scope():
-            async with self._uow_factory() as uow:
-                return await uow.cli_authorization.list_devices(account_id)
+        account_id = self._actor.require_account_id()
+        async with self._uow_factory() as uow:
+            return await uow.cli_authorization.list_devices(account_id)
 
-    async def revoke_device(self, *, context: ActingContext, device_id: UUID) -> bool:
+    async def revoke_device(self, *, device_id: UUID) -> bool:
         """Revoke a device and its sessions; return False if the account does not own it."""
-        account_id = context.effective.require_account_id()
-        with context.scope():
-            async with self._uow_factory() as uow:
-                result = await uow.cli_authorization.revoke_device(
-                    device_id=device_id, account_id=account_id, revoked_at=self._now()
-                )
-                await uow.commit()
-                return result
+        account_id = self._actor.require_account_id()
+        async with self._uow_factory() as uow:
+            result = await uow.cli_authorization.revoke_device(
+                device_id=device_id, account_id=account_id, revoked_at=self._now()
+            )
+            await uow.commit()
+            return result
 
-    @application_operation
-    async def revoke_current_session(self, identity: CliIdentity, *, context: ActingContext) -> bool:
+    async def revoke_current_session(self, identity: CliIdentity) -> bool:
         """Revoke the exact session represented by a CLI caller."""
         if (
-            context.effective.linked_account_id != identity.account_id
-            or context.effective.credential_reference != f"cli-session:{identity.session_id}"
+            self._actor.linked_account_id != identity.account_id
+            or self._actor.credential_reference != f"cli-session:{identity.session_id}"
         ):
             raise InvalidCliSessionError
         async with self._uow_factory() as uow:

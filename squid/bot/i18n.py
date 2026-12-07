@@ -1,6 +1,6 @@
 """Discord-facing locale resolution and translation helpers."""
 
-from typing import Any, cast, override
+from typing import TYPE_CHECKING, Any, cast, override
 
 import discord
 from discord import app_commands
@@ -9,16 +9,18 @@ from discord.ext import commands
 from squid.bot.chrome import CHROME
 from squid.core.actors import ActingContext, UserActor, current_acting_context
 from squid.core.i18n import DEFAULT_LOCALE, localization_for, negotiate_locale
-from squid.core.settings.application import SettingsService
 from squid_i18n import Localization, Text, localization_scope
 from squid_ui.ext.discord.commands import to_locale_str as to_locale_str
 from squid_ui.ext.discord.contracts import RequestSource
 from squid_ui.ext.discord.runtime import DiscordUIRuntime
 
+if TYPE_CHECKING:
+    from squid.bot.app import RedstoneSquid
+
 
 async def resolve_locale(
     target: discord.Interaction[Any] | commands.Context[Any] | discord.Message,
-    settings_service: SettingsService,
+    client: RedstoneSquid,
 ) -> str:
     """Resolve the locale to respond in for an interaction, command, or message.
 
@@ -35,7 +37,7 @@ async def resolve_locale(
             # Discord resolves localization while constructing requests, before action middleware.
             user = target.author if hasattr(target, "author") else cast(discord.Interaction[Any], target).user
             context = ActingContext.direct(UserActor(discord_user_id=user.id, guild_id=guild.id))
-        override = await settings_service.get_locale(guild.id, context=context)
+        override = await client.open(context).settings.get_locale(guild.id)
         if override is not None:
             return negotiate_locale(override)
 
@@ -56,7 +58,7 @@ async def localization_resolver(source: RequestSource) -> Localization:
     """Resolve one installed bot invocation into its render-time localization."""
     client = cast(Any, DiscordUIRuntime.of(source).client)
     target = cast(discord.Interaction[Any] | commands.Context[Any] | discord.Message, source)
-    locale = await resolve_locale(target, client.services.settings)
+    locale = await resolve_locale(target, client)
     return localization_for(locale)
 
 
