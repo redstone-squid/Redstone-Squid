@@ -305,7 +305,9 @@
       {#each parameterization?.parameters ?? [] as parameter (parameter.name)}
         {#if parameter.meaning}<Text size="sm">{parameter.name} = {parameter.meaning}</Text>{/if}
       {/each}
-      {#if build.description}<Text>{build.description}</Text>{/if}
+      {#if build.description}
+        <Text class="whitespace-pre-line">{build.description}</Text>
+      {/if}
       {#if build.tags.length > 0}
         <Layout as="ul" pattern="cluster" gap="xs" aria-label={m.buildTags()}>
           {#each build.tags as tag (tag.key)}
