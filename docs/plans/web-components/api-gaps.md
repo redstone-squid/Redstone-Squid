@@ -15,6 +15,10 @@ Unfinished items come first, then finished ones, each grouped by area. Numbers a
 
 94. **Build size and speed (P7).** Ranges on the current holder build's width, height, depth and volume, and on its timings: opening and closing for doors and entrances, extension and retraction for extenders. P7 shows these controls disabled until the API takes them.
 
+### Builds filters
+
+102. **Build tag choices (P4).** `/v1/builds` offers no tag choices, so the builds bar's Tags pill lists only the tags already chosen and disappears with them. Add choices like `/v1/records/choices`: patterns, restrictions and showcase tags, each ignoring its own filter, marking options the other filters rule out with `available` rather than counting builds, since counts were dropped for performance. The builds bar can then keep its pills in place as the records bar does: muted when empty, short lists disabled rather than hidden.
+
 ### Submissions and review
 
 78. **Correction evidence (M3).** Correction proposals return the source message text and link, and the builds linked to that message for the match picker. Only `source_message_id` is returned today.

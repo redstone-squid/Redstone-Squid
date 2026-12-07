@@ -13,8 +13,7 @@
   /**
    * The builds page's filters, as on the records page: the door opening on a row of its own,
    * and the tags a tag page sent the visitor with. The tags pill shows only those tags, so it
-   * appears only when some are chosen; the other filters wait for the API to offer choices
-   * (api-gaps item 82).
+   * appears only when some are chosen, until the API offers tag choices (api-gaps item 102).
    */
   type Props = {
     url: URL;
