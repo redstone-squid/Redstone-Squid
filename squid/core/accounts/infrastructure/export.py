@@ -199,6 +199,175 @@ SECTIONS = (
         "SELECT id, kind, creator_id, record_id, filter, enabled FROM notification_subscriptions "
         "WHERE account_id = :account ORDER BY id",
     ),
+    Section(
+        "notifications",
+        {
+            "id": "id",
+            "kind": "string",
+            "payload": "json",
+            "web_visible": "boolean",
+            "created_at": "timestamp",
+            "read_at": "timestamp?",
+        },
+        "SELECT id, kind, payload, web_visible, created_at, read_at FROM notifications "
+        "WHERE account_id = :account AND kind <> 'staff_build_submitted' ORDER BY id",
+    ),
+    Section(
+        "catalogue_reports",
+        {
+            "id": "id",
+            "build_id": "id?",
+            "record_id": "id?",
+            "kind": "string",
+            "category": "string?",
+            "note": "string?",
+            "status": "string",
+            "created_at": "timestamp",
+            "resolved_at": "timestamp?",
+        },
+        "SELECT id, build_id, record_id, kind, category, note, status, created_at, resolved_at "
+        "FROM catalogue_reports WHERE reporter_id = :account ORDER BY id",
+    ),
+    Section(
+        "votes",
+        {
+            "id": "id",
+            "vote_session_id": "id",
+            "option_identifier": "string",
+            "guild_id": "id?",
+            "emoji": "string?",
+            "weight": "number",
+        },
+        "SELECT id, vote_session_id, option_identifier, guild_id, emoji, weight FROM votes "
+        "WHERE account_id = :account ORDER BY id",
+    ),
+    Section(
+        "vote_ballot_events",
+        {
+            "id": "id",
+            "vote_session_id": "id",
+            "change": "string",
+            "option_identifier": "string?",
+            "guild_id": "id?",
+            "emoji": "string?",
+            "weight": "number?",
+            "recorded_at": "timestamp",
+        },
+        "SELECT id, vote_session_id, change, option_identifier, guild_id, emoji, weight, recorded_at "
+        "FROM vote_ballot_events WHERE account_id = :account ORDER BY id",
+    ),
+    Section(
+        "authored_vote_sessions",
+        {
+            "id": "id",
+            "kind": "string",
+            "status": "string",
+            "result": "string",
+            "created_at": "timestamp",
+            "question": "string?",
+            "visibility": "string?",
+            "scope": "string?",
+            "guild_id": "id?",
+        },
+        "SELECT v.id, v.kind, v.status, v.result, v.created_at, p.question, p.visibility, p.scope, p.guild_id "
+        "FROM vote_sessions v LEFT JOIN generic_vote_sessions p ON p.vote_session_id = v.id "
+        "WHERE v.author_account_id = :account ORDER BY v.id",
+    ),
+    Section(
+        "authored_vote_options",
+        {
+            "vote_session_id": "id",
+            "identifier": "string",
+            "choice": "string",
+            "label": "string?",
+            "position": "integer",
+            "multiplier": "number",
+        },
+        "SELECT o.vote_session_id, o.identifier, o.choice, o.label, o.position, o.multiplier "
+        "FROM vote_session_options o JOIN vote_sessions v ON v.id = o.vote_session_id "
+        "WHERE v.author_account_id = :account ORDER BY o.vote_session_id, o.position, o.identifier",
+    ),
+    Section(
+        "shared_draft_access",
+        {"draft_id": "id", "added_at": "timestamp"},
+        "SELECT draft_id, added_at FROM submission_draft_editors WHERE account_id = :account ORDER BY draft_id",
+    ),
+    Section(
+        "draft_changes",
+        {
+            "id": "id",
+            "draft_id": "id",
+            "base_revision": "integer",
+            "resulting_revision": "integer",
+            "operations": "json",
+            "applied_at": "timestamp",
+        },
+        "SELECT id, draft_id, base_revision, resulting_revision, operations, applied_at FROM submission_draft_changes "
+        "WHERE actor_account_id = :account ORDER BY id",
+    ),
+    Section(
+        "browser_sessions",
+        {
+            "id": "id",
+            "user_agent": "string?",
+            "created_at": "timestamp",
+            "last_seen_at": "timestamp",
+            "expires_at": "timestamp",
+            "revoked_at": "timestamp?",
+        },
+        "SELECT id, user_agent, created_at, last_seen_at, expires_at, revoked_at FROM web_sessions "
+        "WHERE account_id = :account ORDER BY id",
+    ),
+    Section(
+        "cli_devices",
+        {
+            "id": "id",
+            "label": "string",
+            "created_at": "timestamp",
+            "last_used_at": "timestamp",
+            "revoked_at": "timestamp?",
+        },
+        "SELECT id, label, created_at, last_used_at, revoked_at FROM cli_devices WHERE account_id = :account ORDER BY id",
+    ),
+    Section(
+        "minecraft_grants",
+        {
+            "id": "id",
+            "java_uuid": "id",
+            "origin": "string",
+            "installation_id": "id?",
+            "issued_at": "timestamp",
+            "expires_at": "timestamp",
+            "revoked_at": "timestamp?",
+        },
+        "SELECT id, java_uuid, origin, installation_id, issued_at, expires_at, revoked_at "
+        "FROM minecraft_player_grants WHERE account_id = :account ORDER BY id",
+    ),
+    Section(
+        "permission_grants",
+        {
+            "id": "id",
+            "pattern": "string",
+            "effect": "integer",
+            "scope_guild_id": "id?",
+            "granted_at": "timestamp",
+            "expires_at": "timestamp?",
+        },
+        "SELECT id, pattern, effect, scope_guild_id, granted_at, expires_at FROM permission_grants "
+        "WHERE subject_account_id = :account ORDER BY id",
+    ),
+    Section(
+        "permission_role_assignments",
+        {
+            "id": "id",
+            "role": "string",
+            "scope_guild_id": "id?",
+            "granted_at": "timestamp",
+            "expires_at": "timestamp?",
+        },
+        "SELECT a.id, r.slug AS role, a.scope_guild_id, a.granted_at, a.expires_at FROM permission_role_assignments a "
+        "JOIN permission_roles r ON r.id = a.role_id WHERE a.subject_account_id = :account ORDER BY a.id",
+    ),
 )
 
 
@@ -229,7 +398,7 @@ class AccountExports:
         self.snapshots = snapshots
 
     async def download(self, file_format: ExportFormat) -> Download:
-        """Export everything the acting account owns or is credited with."""
+        """Export the acting account's records and activity."""
         account_id = self._actor.require_account_id()
         async with self.snapshots() as snapshot:
             session = snapshot.session
