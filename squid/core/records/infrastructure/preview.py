@@ -38,8 +38,10 @@ from squid.core.submissions.application.build_target import preview_build
 from squid.core.submissions.application.drafts import StoredDraft
 from squid.core.submissions.application.reviews import SubmissionDetail
 from squid.core.tags.domain import TagModerationStatus
+from squid.core.tags.domain.official import Trait
 from squid.core.tags.infrastructure.loading import definition_display_options
 from squid.core.tags.models import TagAssignment, TagDefinition
+from squid.core.tags.official import OFFICIAL_TAGS
 from squid.core.versions.errors import InvalidVersionError
 from squid.core.versions.models import Version
 
@@ -151,6 +153,8 @@ class PostgresPreviewReader:
         for assignment in build.tags:
             assignment.tag_id = assignment.definition.id
         name = build.catalogue_name
+        if any(OFFICIAL_TAGS.has(tag.definition.stable_key, Trait.EXCLUDED_FROM_RECORDS) for tag in build.tags):
+            return RecordPreview(revision, at, (), (), name)
         bedrock = frozenset(id for name, id in versions.items() if name.startswith("Bedrock "))
         missing = []
         if build.extra_info.get("unknown_patterns"):

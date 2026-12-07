@@ -993,5 +993,15 @@ OFFICIAL_TAGS = OfficialTags(
             rules_anchor="/rules#2.1-piston-doors",
             translations=(("zh-CN", "平墙布局"),),
         ),
+        OfficialTag(
+            key="shitpost",
+            name="Shitpost",
+            kind=TagSemanticKind.SHOWCASE,
+            traits=frozenset({Trait.EXCLUDED_FROM_RECORDS}),
+            applies_to=("Door", "Entrance", "Extender", "Other", "Utility"),
+            description="A joke build. It can be approved and listed, but never holds a record.",
+            aliases=("joke",),
+            translations=(("zh-CN", "整活"),),
+        ),
     )
 )
