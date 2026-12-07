@@ -531,6 +531,25 @@ def test_persistence_imports_no_feature_package() -> None:
     )
 
 
+def test_migration_revisions_only_import_frozen_sql_entities() -> None:
+    registry = "squid.core.persistence.alembic_entities"
+    violations: list[str] = []
+    for path in sorted(Path("squid/core/persistence/migrations/versions").glob("*.py")):
+        for node in ast.walk(source_tree(path)):
+            if isinstance(node, ast.ImportFrom) and node.module == registry:
+                forbidden = [alias.name for alias in node.names if alias.name != "alembic_util_entities"]
+            elif isinstance(node, ast.Import):
+                forbidden = [alias.name for alias in node.names if alias.name == registry]
+            elif isinstance(node, ast.ImportFrom) and node.module == "squid.core.persistence":
+                forbidden = [alias.name for alias in node.names if alias.name == "alembic_entities"]
+            else:
+                continue
+            if forbidden:
+                violations.append(f"{path}:{node.lineno}: {', '.join(forbidden)}")
+
+    assert not violations, "Embed SQL in the revision instead of importing the live registry:\n" + "\n".join(violations)
+
+
 def test_exception_model_imports_no_transport() -> None:
     (
         archrule("application exceptions stay independent from transport adapters")
