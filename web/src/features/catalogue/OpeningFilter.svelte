@@ -16,7 +16,7 @@
   type Props = {
     /** The expression in the URL; empty for any opening. */
     opening: string;
-    /** Suggested openings; undefined while they load, which keeps the row with only "Any". */
+    /** Suggested openings; undefined while they load. */
     choices: (OpeningChoice | string)[] | undefined;
     /** Why the API rejected `opening`, shown under the field. */
     error?: string;
@@ -59,8 +59,7 @@
       clearLabel={m.doorOpeningClear()}
       {error}
     />
-    {#if choices === undefined || choices.length > 0}
-      <SegmentedControl label={m.doorOpeningSuggestions()} items={picks} />
-    {/if}
+    <!-- Kept with only "Any" when nothing is suggested, so the bar doesn't jump. -->
+    <SegmentedControl label={m.doorOpeningSuggestions()} items={picks} />
   </Layout>
 </div>
