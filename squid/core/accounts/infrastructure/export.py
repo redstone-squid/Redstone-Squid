@@ -172,9 +172,70 @@ SECTIONS = (
         "JOIN submission_drafts d ON d.id = l.draft_id WHERE d.owner_account_id = :account ORDER BY l.draft_id,l.source_id",
     ),
     Section(
+        "draft_source_files",
+        {
+            "draft_id": "id",
+            "id": "id",
+            "filename": "string",
+            "content_type": "string?",
+            "size": "integer",
+            "source_message_id": "id?",
+        },
+        "SELECT d.id AS draft_id, f.id, f.filename, f.content_type, f.size, f.source_message_id "
+        "FROM submission_drafts d CROSS JOIN LATERAL jsonb_to_recordset(d.source_files) "
+        "AS f(id text, filename text, content_type text, size bigint, source_message_id text) "
+        "WHERE d.owner_account_id = :account ORDER BY d.id, f.id",
+    ),
+    Section(
+        "media_uploads",
+        {
+            "id": "id",
+            "draft_id": "id",
+            "kind": "string",
+            "source_content_type": "string",
+            "source_byte_size": "integer",
+            "source_sha256": "string",
+            "created_at": "timestamp",
+            "raw_deleted_at": "timestamp?",
+        },
+        "SELECT u.id, u.draft_id, u.kind, u.source_content_type, u.source_byte_size, u.source_sha256, "
+        "u.created_at, u.raw_deleted_at FROM media_uploads u JOIN submission_drafts d ON d.id = u.draft_id "
+        "WHERE d.owner_account_id = :account ORDER BY u.id",
+    ),
+    Section(
+        "draft_media_artifacts",
+        {
+            "draft_id": "id",
+            "upload_id": "id",
+            "role": "string",
+            "content_type": "string",
+            "byte_size": "integer",
+            "sha256": "string",
+            "download_path": "string",
+        },
+        "SELECT r.draft_id, a.upload_id, a.role, a.content_type, a.byte_size, a.sha256, "
+        "format('/v1/submissions/drafts/%s/media/%s/artifacts/%s', r.draft_id, a.upload_id, a.role) AS download_path "
+        "FROM media_draft_references r JOIN submission_drafts d ON d.id = r.draft_id "
+        "JOIN media_normalization_jobs j ON j.upload_id = r.upload_id "
+        "JOIN media_artifacts a ON a.upload_id = r.upload_id "
+        "JOIN media_artifact_objects o ON o.object_key = a.object_key "
+        "WHERE d.owner_account_id = :account AND NOT r.discarded AND j.status = 'completed' "
+        "AND o.deleted_at IS NULL AND a.role IN ('output', 'video_thumbnail') "
+        "ORDER BY r.draft_id, a.upload_id, a.role",
+    ),
+    Section(
         "schematics",
-        {"id": "id", "filename": "string", "byte_size": "integer?", "sha256": "string?"},
-        "SELECT id, filename, byte_size, sha256 FROM submission_schematic_sources WHERE owner_account_id = :account ORDER BY id",
+        {
+            "id": "id",
+            "filename": "string",
+            "byte_size": "integer?",
+            "sha256": "string?",
+            "state": "string",
+            "created_at": "timestamp",
+            "updated_at": "timestamp",
+        },
+        "SELECT id, filename, byte_size, sha256, state, created_at, updated_at FROM submission_schematic_sources "
+        "WHERE owner_account_id = :account OR uploaded_by_account_id = :account ORDER BY id",
     ),
     Section(
         "catalogue_preferences",

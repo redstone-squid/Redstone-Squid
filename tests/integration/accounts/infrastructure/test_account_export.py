@@ -5,26 +5,53 @@ import json
 from functools import partial
 from io import StringIO
 from unittest.mock import Mock
+from uuid import uuid4
 from zipfile import ZipFile
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from whenever import Instant
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.infrastructure.export import AccountExports
 from squid.core.accounts.models import Account
 from squid.core.actors import ActingContext, UserActor
+from squid.core.auth.models.sessions import WebSession
 from squid.core.builds.application.queries import BuildListSort
 from squid.core.builds.domain import BuildListFilters, BuildStatus
+from squid.core.builds.form.fields import SubmissionOrigin
 from squid.core.builds.models import Build, OtherBuild
 from squid.core.catalogue_exports import CatalogueExports
+from squid.core.events.models import DomainEvent
 from squid.core.exports import ExportFormat
-from squid.core.notifications.domain import SubscriptionKind
-from squid.core.notifications.models import NotificationSubscription
+from squid.core.media.domain import MediaKind
+from squid.core.media.domain.jobs import MediaArtifactRole, MediaJobStatus
+from squid.core.media.models import (
+    MediaArtifactObjectRecord,
+    MediaArtifactRecord,
+    MediaDraftReference,
+    MediaProcessingJobRecord,
+    MediaUploadRecord,
+)
+from squid.core.notifications.domain import NotificationKind, SubscriptionKind
+from squid.core.notifications.models import InboxNotification, NotificationSubscription
 from squid.core.persistence.unit_of_work import ExportSnapshots, export_snapshot
 from squid.core.records.application.read_models import ALL_RECORDS, RecordListSort
+from squid.core.reports.domain import ReportKind
+from squid.core.reports.models import CatalogueReport
 from squid.core.search.domain import SearchRequest, SearchScope
+from squid.core.submissions.models.entities import SubmissionDraft, SubmissionDraftChange, SubmissionDraftEditor
 from squid.core.submissions.models.reviews import BuildSubmission
+from squid.core.voting.domain.models import (
+    BallotChange,
+    PollScope,
+    VoteChoice,
+    VoteKind,
+    VoteSessionResult,
+    VoteStatus,
+    VoteVisibility,
+)
+from squid.core.voting.models import GenericVoteSession, Vote, VoteBallotEvent, VoteSession, VoteSessionOption
 from tests.support.build_edits import build_edit_session
 from tests.support.creator_credits import publish_credits
 
@@ -48,6 +75,130 @@ async def test_download_membership_and_file_formats(migrated_session_factory: as
         submission = await session.scalar(select(BuildSubmission).where(BuildSubmission.build_id == first.build_id))
         assert submission is not None
         submission.content = {"spec": {"description": "Submitted value"}, "private_installation": "sensitive"}
+        now = Instant.now()
+        source_id = uuid4()
+        draft = SubmissionDraft(
+            owner_account_id=creator_id,
+            origin=SubmissionOrigin.WEB,
+            category="door",
+            schema_id="test",
+            schema_revision=1,
+            source_files=[
+                {"id": str(source_id), "filename": "door.png", "size": 20, "url": "https://example.test/private"}
+            ],
+        )
+        poll = VoteSession(
+            author_account_id=creator_id,
+            kind=VoteKind.GENERIC,
+            status=VoteStatus.OPEN,
+            result=VoteSessionResult.PENDING,
+            pass_threshold=None,
+            fail_threshold=None,
+        )
+        event = DomainEvent(event_type="test", aggregate_kind="account", aggregate_id=owner)
+        session.add_all((draft, poll, event))
+        await session.flush()
+        draft_id = str(draft.id)
+        upload_id = uuid4()
+        digest = "a" * 64
+        upload = MediaUploadRecord(
+            id=upload_id,
+            draft_id=draft.id,
+            kind=MediaKind.IMAGE,
+            source_content_type="image/png",
+            source_byte_size=20,
+            source_sha256=digest,
+            source_object_key="private/raw",
+            raw_deleted_at=now,
+        )
+        artifact_object = MediaArtifactObjectRecord(
+            object_key="private/processed",
+            sha256=digest,
+            byte_size=18,
+            first_upload_id=upload_id,
+            last_upload_id=upload_id,
+        )
+        session.add_all((upload, artifact_object))
+        await session.flush()
+        session.add_all(
+            (
+                MediaProcessingJobRecord(upload_id=upload_id, status=MediaJobStatus.COMPLETED, completed_at=now),
+                MediaDraftReference(draft_id=draft.id, upload_id=upload_id),
+                MediaArtifactRecord(
+                    upload_id=upload_id,
+                    role=MediaArtifactRole.OUTPUT,
+                    object_key=artifact_object.object_key,
+                    content_type="image/png",
+                    byte_size=18,
+                    sha256=digest,
+                    width=1,
+                    height=1,
+                ),
+            )
+        )
+        option = VoteSessionOption(
+            vote_session_id=poll.id, vote_session=poll, identifier="yes", choice=VoteChoice.GENERIC, position=0
+        )
+        session.add_all(
+            (
+                option,
+                GenericVoteSession(
+                    vote_session_id=poll.id,
+                    guild_id=None,
+                    question="Keep the door?",
+                    visibility=VoteVisibility.ANONYMOUS_HIDDEN,
+                    scope=PollScope.NETWORK,
+                    deadline=now.add(hours=1),
+                ),
+            )
+        )
+        await session.flush()
+        session.add_all(
+            (
+                SubmissionDraftEditor(draft_id=draft.id, account_id=owner),
+                SubmissionDraftChange(
+                    draft_id=draft.id,
+                    actor_account_id=owner,
+                    base_revision=0,
+                    resulting_revision=1,
+                    client_instance_id="private-client-id",
+                    idempotency_key="private-retry-key",
+                    operations=[{"op": "set", "field": "display_name", "value": "Door"}],
+                ),
+                Vote(vote_session_id=poll.id, account_id=owner, option_identifier="yes", weight=1),
+                VoteBallotEvent(
+                    vote_session_id=poll.id,
+                    account_id=owner,
+                    change=BallotChange.CAST,
+                    option_identifier="yes",
+                    weight=1,
+                    guild_id=None,
+                    emoji=None,
+                    discord_user_id=None,
+                ),
+                CatalogueReport(
+                    build_id=first.build_id, kind=ReportKind.INCORRECT_DATA, reporter_id=owner, note="Fix size"
+                ),
+                WebSession(
+                    account_id=owner, token_hash=b"private-browser-hash", expires_at=now, user_agent="Test browser"
+                ),
+                InboxNotification(
+                    account_id=owner,
+                    event_id=event.id,
+                    source_key="personal",
+                    kind=NotificationKind.DRAFT_SHARED,
+                    payload={"draft_id": draft_id},
+                    read_at=now,
+                ),
+                InboxNotification(
+                    account_id=owner,
+                    event_id=event.id,
+                    source_key="staff",
+                    kind=NotificationKind.STAFF_BUILD_SUBMITTED,
+                    payload={"internal": "staff-only content"},
+                ),
+            )
+        )
 
     def snapshots(actor: UserActor) -> ExportSnapshots[SqlAlchemyUnitOfWork]:
         return partial(export_snapshot, sessions, SqlAlchemyUnitOfWork, ActingContext.direct(actor))
@@ -60,11 +211,43 @@ async def test_download_membership_and_file_formats(migrated_session_factory: as
         owner_json = json.load(file)["data"]
     assert owner_json["submissions"][0]["content"] == {"description": "Submitted value"}
     assert owner_json["credits"] == []
+    assert owner_json["drafts"] == owner_json["draft_source_files"] == []
+    assert owner_json["media_uploads"] == owner_json["draft_media_artifacts"] == []
+    assert [row["draft_id"] for row in owner_json["shared_draft_access"]] == [draft_id]
+    (change,) = owner_json["draft_changes"]
+    assert change["operations"] == [{"op": "set", "field": "display_name", "value": "Door"}]
+    assert "idempotency_key" not in change
+    assert "client_instance_id" not in change
+    assert [row["option_identifier"] for row in owner_json["votes"]] == ["yes"]
+    assert [row["change"] for row in owner_json["vote_ballot_events"]] == ["cast"]
+    assert owner_json["authored_vote_options"] == []
+    assert [row["note"] for row in owner_json["catalogue_reports"]] == ["Fix size"]
+    (notification,) = owner_json["notifications"]
+    assert notification["payload"] == {"draft_id": draft_id}
+    assert notification["read_at"]
+    (browser_session,) = owner_json["browser_sessions"]
+    assert browser_session["user_agent"] == "Test browser"
+    assert "token_hash" not in browser_session
+
     (subscription,) = owner_json["notification_subscriptions"]
     assert subscription["creator_id"] == str(creator.public_account_id)
     assert subscription["record_id"] is None
     with (await accounts(creator_id).download(ExportFormat.JSON)).file as file:
         creator_json = json.load(file)
+    (source,) = creator_json["data"]["draft_source_files"]
+    assert source["id"] == str(source_id)
+    assert source["filename"] == "door.png"
+    assert "url" not in source
+    (upload_data,) = creator_json["data"]["media_uploads"]
+    assert upload_data["raw_deleted_at"]
+    assert "source_object_key" not in upload_data
+    (artifact,) = creator_json["data"]["draft_media_artifacts"]
+    assert artifact["download_path"] == f"/v1/submissions/drafts/{draft_id}/media/{upload_id}/artifacts/output"
+    assert "object_key" not in artifact
+    assert [row["question"] for row in creator_json["data"]["authored_vote_sessions"]] == ["Keep the door?"]
+    assert [row["identifier"] for row in creator_json["data"]["authored_vote_options"]] == ["yes"]
+    for name in ("browser_sessions", "notifications", "catalogue_reports", "votes", "draft_changes"):
+        assert creator_json["data"][name] == []
     archive = await accounts(creator_id).download(ExportFormat.CSV)
     with archive.file, ZipFile(archive.file) as bundle:
         manifest = json.loads(bundle.read("manifest.json"))

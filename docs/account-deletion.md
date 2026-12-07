@@ -20,6 +20,13 @@ a new account, because the identities are erased.
 
 ## Before deleting
 
+While signed in, download your account records from `GET /v1/accounts/me/export`. The
+download includes your activity, drafts, and account-access history. Add `?format=csv`
+for a ZIP of CSV tables. It lists attachment metadata and includes signed-in download
+paths for available processed draft media. Save any media you need before deleting
+the account. The archive has a 16 MiB limit.
+
+
 - **Recent sign-in.** The browser session must be under ten minutes old, the
   same window a merge uses. CLI devices, API keys, and impersonation cannot delete.
 - **Settled reviews.** Deletion is refused while the account has a pending build,
