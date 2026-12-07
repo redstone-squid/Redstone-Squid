@@ -667,6 +667,12 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
         preview = ws.render_card is not None and sl.action(
             tr(t"draft-editor-preview = Preview"), self._preview, key="preview"
         )
+        site_url = ws.client.notification_site_url
+        web_link = site_url is not None and sl.link(
+            tr(t"draft-editor-web = Continue draft on web"),
+            f"{site_url}/drafts/{ws.draft.snapshot.id}",
+            key="continue-web",
+        )
         if phase is Phase.WAITING_FOR_FILES:
             children.extend(
                 (
@@ -674,6 +680,7 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
                     sl.actions(
                         preview,
                         sl.action(tr(t"draft-editor-refresh = Refresh"), self._refresh, key="refresh"),
+                        web_link,
                         key="draft-waiting-actions",
                         overflow="menu",
                     ),
@@ -711,6 +718,7 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
                         tone=sl.Tone.SUCCESS,
                         available=missing == 0,
                     ),
+                    web_link,
                     key="draft-submit-actions",
                     overflow="menu",
                 ),

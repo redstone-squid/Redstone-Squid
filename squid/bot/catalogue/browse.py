@@ -4,6 +4,7 @@ from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from functools import partial
 from typing import Any, Literal, Self, cast, override
+from urllib.parse import urlencode
 from uuid import UUID
 
 import squid_ui as sl
@@ -253,7 +254,15 @@ class _BuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
     def _detail_actions(
         self, build: Build, *, has_schematic: bool
     ) -> sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]] | None:
-        actions: list[sl.semantic.Action] = []
+        actions: list[sl.semantic.Action | sl.semantic.Link] = []
+        if self._client.notification_site_url and build.submission_status is BuildStatus.APPROVED:
+            actions.append(
+                sl.link(
+                    tr(t"build-browse-view-web = View build on web"),
+                    f"{self._client.notification_site_url}/builds/{build.id}",
+                    key="view-web",
+                )
+            )
         if has_schematic:
             actions.append(
                 sl.action(
@@ -622,6 +631,13 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
         return self._records.get(version)
 
     def _workspace_controls(self) -> sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]:
+        browse_url = None
+        if self._client.notification_site_url and self._mode == "builds" and self._selected is None:
+            path = "/builds"
+            if self._query.text:
+                query = urlencode({"scope": "builds", "q": self._query.text})
+                path = f"/search?{query}"
+            browse_url = self._client.notification_site_url + path
         return sl.actions(
             sl.action(
                 tr(t"build-browse-all-builds = Builds"),
@@ -652,6 +668,9 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
                 key="open-id",
                 on_submit=self._open_id,
             ),
+            browse_url is not None
+            and len(browse_url) <= 512
+            and sl.link(tr(t"build-browse-web = Browse on web"), browse_url, key="browse-web"),
             key="catalogue-views",
             overflow=sl.semantic.ControlOverflow.WRAP,
         )

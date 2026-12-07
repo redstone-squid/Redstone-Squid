@@ -347,6 +347,8 @@ class FakeClient:
     The UI runtime keeps weak references to clients, which a SimpleNamespace cannot support.
     """
 
+    notification_site_url: str | None = None
+
     def __init__(self, **attributes: Any) -> None:
         self.__dict__.update(attributes)
 
