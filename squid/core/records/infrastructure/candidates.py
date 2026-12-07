@@ -6,6 +6,7 @@ from dataclasses import replace
 from decimal import Decimal
 
 from sqlalchemy import (
+    ColumnElement,
     and_,
     func,
     or_,
@@ -29,15 +30,10 @@ from squid.core.records.domain import (
     TimingVariant,
 )
 from squid.core.records.models import RecordTagRole
-from squid.core.tags.domain.keys import (
-    EXPANDABLE,
-    EXPANSION_TAGS,
-    FINITELY_EXPANDABLE,
-    INFINITELY_EXPANDABLE,
-    TILEABLE_TAGS,
-)
+from squid.core.tags.domain.official import Expansion, Trait
 from squid.core.tags.infrastructure.loading import assignment_display_options, definition_display_options
 from squid.core.tags.models import TagAssignment, TagDefinition, display_conversion_scale
+from squid.core.tags.official import OFFICIAL_TAGS
 from squid.core.versions.domain import Edition
 from squid.core.versions.models import Version
 
@@ -83,8 +79,7 @@ class PostgresRecordCandidateRepository:
         statement = (
             select(Door)
             .where(
-                Door.submission_status == BuildStatus.APPROVED,
-                Door.extra_info["unknown_patterns"][0].is_(None),
+                _competes(Door),
                 Door.orientation == orientation,
                 or_(Door.parameterization.is_not(None), fixed_domain),
             )
@@ -118,8 +113,7 @@ class PostgresRecordCandidateRepository:
         statement = (
             select(Door)
             .where(
-                Door.submission_status == BuildStatus.APPROVED,
-                Door.extra_info["unknown_patterns"][0].is_(None),
+                _competes(Door),
                 or_(
                     Door.parameterization.is_not(None),
                     and_(Door.door_width.is_not(None), Door.door_height.is_not(None)),
@@ -146,7 +140,7 @@ class PostgresRecordCandidateRepository:
     async def _expansion_tags(self, session: AsyncSession) -> dict[str, TagDefinition]:
         statement = (
             select(TagDefinition)
-            .where(TagDefinition.stable_key.in_(EXPANSION_TAGS), ~TagDefinition.withdrawn)
+            .where(TagDefinition.stable_key.in_(OFFICIAL_TAGS.expansion_keys), ~TagDefinition.withdrawn)
             .options(*definition_display_options())
         )
         return {tag.stable_key: tag for tag in await session.scalars(statement) if _is_record_tag(tag, "restriction")}
@@ -155,8 +149,7 @@ class PostgresRecordCandidateRepository:
         statement = (
             select(Extender)
             .where(
-                Extender.submission_status == BuildStatus.APPROVED,
-                Extender.extra_info["unknown_patterns"][0].is_(None),
+                _competes(Extender),
             )
             .options(defer(Extender.embedding), selectinload(Extender.tags).options(*assignment_display_options()))
         )
@@ -210,6 +203,11 @@ def _with_build_volume(candidate: Candidate, build: Build) -> Candidate:
     return candidate
 
 
+def _competes(model: type[Door] | type[Extender]) -> ColumnElement[bool]:
+    """Match approved builds whose patterns all resolved."""
+    return and_(model.submission_status == BuildStatus.APPROVED, model.extra_info["unknown_patterns"][0].is_(None))
+
+
 def door_candidate(
     door: Door,
     *,
@@ -233,7 +231,9 @@ def door_candidate(
     )
     restrictions = _restriction_tags(door.tags)
     patterns = _pattern_tags(door.tags)
-    has_expansion_tag = any(tag.stable_key in EXPANSION_TAGS and tag.edition is None for tag in restrictions)
+    has_expansion_tag = any(
+        tag.stable_key in OFFICIAL_TAGS.expansion_keys and tag.edition is None for tag in restrictions
+    )
     if expansion_tags:
         restrictions = _with_expansion_restrictions(door, restrictions, expansion_tags)
     candidate = Candidate(
@@ -269,15 +269,20 @@ def door_candidate(
 def _with_expansion_restrictions(
     door: Door, restrictions: tuple[CandidateTag, ...], definitions: Mapping[str, TagDefinition]
 ) -> tuple[CandidateTag, ...]:
-    assigned = {tag.stable_key: tag for tag in restrictions if tag.stable_key in EXPANSION_TAGS}
+    assigned = {tag.stable_key: tag for tag in restrictions if tag.stable_key in OFFICIAL_TAGS.expansion_keys}
+    expandable = OFFICIAL_TAGS.expansion(Expansion.EXPANDABLE).key
     implied: list[tuple[str, Edition | None]] = []
-    specific = assigned.get(INFINITELY_EXPANDABLE) or assigned.get(FINITELY_EXPANDABLE)
+    specific = assigned.get(OFFICIAL_TAGS.expansion(Expansion.INFINITE).key) or assigned.get(
+        OFFICIAL_TAGS.expansion(Expansion.FINITE).key
+    )
     if specific is not None:
-        implied.append((EXPANDABLE, specific.edition))
-    elif door.parameterization is not None and not any(tag.stable_key in TILEABLE_TAGS for tag in restrictions):
-        implied.append((EXPANDABLE, None))
+        implied.append((expandable, specific.edition))
+    elif door.parameterization is not None and not any(
+        OFFICIAL_TAGS.has(tag.stable_key, Trait.TILEABLE) for tag in restrictions
+    ):
+        implied.append((expandable, None))
         if NormalizedExpansion.from_source(door.parameterization).proves_unbounded_opening():
-            implied.append((INFINITELY_EXPANDABLE, None))
+            implied.append((OFFICIAL_TAGS.expansion(Expansion.INFINITE).key, None))
     for key, edition in implied:
         definition = definitions.get(key)
         if (

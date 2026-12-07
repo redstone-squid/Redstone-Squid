@@ -10,7 +10,8 @@ from squid.core.catalogue.domain.titles import TitleTag
 from squid.core.records.domain import BuildKind, Candidate, DoorCategory, ExtenderCategory
 from squid.core.records.domain.door_evidence import LiveDoorConfiguration
 from squid.core.records.domain.models import RecordTagRole
-from squid.core.tags.domain.keys import EXPANDABLE, EXPANSION_TAGS
+from squid.core.tags.domain.official import Expansion
+from squid.core.tags.official import OFFICIAL_TAGS
 from squid.core.versions.domain import Edition
 
 
@@ -128,7 +129,11 @@ class CandidateBuild:
         restrictions = tuple(tag for tag in self.restrictions if tag.edition in (None, edition))
         types = tuple(tag for tag in self.types if tag.edition in (None, edition))
         candidate = self.candidate
-        expansion_keys = EXPANSION_TAGS if self.kind is BuildKind.DOOR else {EXPANDABLE}
+        expansion_keys = (
+            OFFICIAL_TAGS.expansion_keys
+            if self.kind is BuildKind.DOOR
+            else {OFFICIAL_TAGS.expansion(Expansion.EXPANDABLE).key}
+        )
         if any(tag.stable_key in expansion_keys and tag.edition == edition for tag in restrictions):
             candidate = replace(candidate, fixed_volume=None, minimum_volume=None)
         if types == self.types and restrictions == self.restrictions and candidate == self.candidate:

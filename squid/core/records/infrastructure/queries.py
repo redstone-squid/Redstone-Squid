@@ -86,8 +86,9 @@ from squid.core.records.timeline_models import (
     TimelineTitle,
 )
 from squid.core.tags.domain import TagModerationStatus, TagSemanticKind
-from squid.core.tags.domain.keys import EXPANDABLE, EXPANSION_TAGS
+from squid.core.tags.domain.official import Expansion
 from squid.core.tags.models import TagAssignment, TagDefinition, TagRelation, TagSlug
+from squid.core.tags.official import OFFICIAL_TAGS
 from squid.core.versions.domain import Edition
 from squid.core.versions.models import Version
 
@@ -424,9 +425,10 @@ class PostgresRecordQueries:
             )
         )
         tags = (await session.scalars(select(TagDefinition).where(~TagDefinition.withdrawn))).all()
-        subtypes = {tag.id for tag in tags if tag.stable_key in EXPANSION_TAGS - {EXPANDABLE}}
+        expandable = OFFICIAL_TAGS.expansion(Expansion.EXPANDABLE).key
+        subtypes = {tag.id for tag in tags if tag.stable_key in OFFICIAL_TAGS.expansion_keys - {expandable}}
         if door_restrictions & subtypes:
-            restrictions |= {tag.id for tag in tags if tag.stable_key == EXPANDABLE}
+            restrictions |= {tag.id for tag in tags if tag.stable_key == expandable}
 
         def options(role: TagSemanticKind, available: set[int]) -> tuple[RecordFilterOption, ...]:
             return tuple(
@@ -600,7 +602,9 @@ class PostgresRecordQueries:
             select(TagDefinition.id)
             .where(
                 TagDefinition.id == any_(category.restriction_ids),
-                TagDefinition.stable_key.in_(EXPANSION_TAGS - {EXPANDABLE}),
+                TagDefinition.stable_key.in_(
+                    OFFICIAL_TAGS.expansion_keys - {OFFICIAL_TAGS.expansion(Expansion.EXPANDABLE).key}
+                ),
                 ~TagDefinition.withdrawn,
             )
             .correlate(category)
@@ -611,7 +615,11 @@ class PostgresRecordQueries:
             if not filters.exact_tags:
                 generic_expansion = (
                     select(TagDefinition.id)
-                    .where(TagDefinition.id == tag_id, TagDefinition.stable_key == EXPANDABLE, ~TagDefinition.withdrawn)
+                    .where(
+                        TagDefinition.id == tag_id,
+                        TagDefinition.stable_key == OFFICIAL_TAGS.expansion(Expansion.EXPANDABLE).key,
+                        ~TagDefinition.withdrawn,
+                    )
                     .exists()
                 )
                 matches = or_(

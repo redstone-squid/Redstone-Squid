@@ -5,7 +5,6 @@ from squid.core.builds.domain.expansion import DoorParameterization, ExpansionBr
 from squid.core.builds.domain.titles import format_build_category
 from squid.core.builds.models import Door
 from squid.core.catalogue.domain.titles import DoorCategory, FormattedTitle, RulesTitleFormatter, TitleTag
-from squid.core.tags.domain.keys import EXPANDABLE
 
 
 @pytest.mark.parametrize(
@@ -50,7 +49,7 @@ def test_record_title_groups_expansion_with_miscellaneous_eligibility() -> None:
     formatter = RulesTitleFormatter()
     category = formatter.format_door(
         DoorCategory(
-            (TitleTag("Expandable", 1, EXPANDABLE),),
+            (TitleTag("Expandable", 1, "expandable"),),
             (),
             "4x4",
             (),

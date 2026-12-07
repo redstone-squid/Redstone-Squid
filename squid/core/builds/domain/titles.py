@@ -9,7 +9,8 @@ from squid.core.builds.models import Build, Door, Entrance, Extender, OtherBuild
 from squid.core.catalogue.domain import DoorCategory, ExtenderCategory, FormattedTitle, RulesTitleFormatter, TitleTag
 from squid.core.catalogue.domain.titles import OPENING_FORMULAS_NOTE, TitleTerm
 from squid.core.tags.domain import TagSemanticKind
-from squid.core.tags.domain.keys import EXPANDABLE, FINITELY_EXPANDABLE, INFINITELY_EXPANDABLE, TILEABLE_TAGS
+from squid.core.tags.domain.official import Expansion, Trait
+from squid.core.tags.official import OFFICIAL_TAGS
 
 from .tags import RESTRICTION_FIELD_BY_TYPE, UnresolvedTags
 
@@ -55,15 +56,18 @@ def format_build_category(build: Build) -> FormattedTitle:
     formatter = RulesTitleFormatter()
     match build:
         case Door():
-            keys = {term.key for term in wiring if isinstance(term, TitleTag)}
+            declared = [tag for term in wiring if isinstance(term, TitleTag) and (tag := OFFICIAL_TAGS.get(term.key))]
+            kinds = {tag.expansion for tag in declared}
+            # The most specific assigned expansion names the door.
             expansion = next(
-                (key for key in (INFINITELY_EXPANDABLE, FINITELY_EXPANDABLE, EXPANDABLE) if key in keys), None
+                (kind for kind in (Expansion.INFINITE, Expansion.FINITE, Expansion.EXPANDABLE) if kind in kinds), None
             )
-            if build.parameterization is not None and not keys & TILEABLE_TAGS and expansion in (None, EXPANDABLE):
+            tileable = any(tag.has(Trait.TILEABLE) for tag in declared)
+            if build.parameterization is not None and not tileable and expansion in (None, Expansion.EXPANDABLE):
                 expansion = (
-                    INFINITELY_EXPANDABLE
+                    Expansion.INFINITE
                     if NormalizedExpansion.from_source(build.parameterization).proves_unbounded_opening()
-                    else EXPANDABLE
+                    else Expansion.EXPANDABLE
                 )
             opening = (
                 OpeningTitle.from_expansion(

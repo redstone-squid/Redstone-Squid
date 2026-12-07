@@ -9,7 +9,7 @@ from itertools import combinations, product
 from squid.core.errors import DataIntegrityError
 from squid.core.i18n import tr
 from squid.core.records.application.candidates import CandidateBuild, CandidateTag
-from squid.core.tags.domain.keys import EXPANSION_TAGS
+from squid.core.tags.official import OFFICIAL_TAGS
 
 
 def observed_thresholds(
@@ -56,7 +56,7 @@ def restriction_combinations(
     yield ()
     for size in range(1, min(max_size, len(groups)) + 1):
         for selected_groups in combinations(groups, size):
-            if sum(group[0].stable_key in EXPANSION_TAGS for group in selected_groups) <= 1:
+            if sum(group[0].stable_key in OFFICIAL_TAGS.expansion_keys for group in selected_groups) <= 1:
                 yield from product(*selected_groups)
 
 

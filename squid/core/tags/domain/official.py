@@ -139,6 +139,19 @@ class OfficialTags:
     def get(self, key: str | None) -> OfficialTag | None:
         return None if key is None else self._tags.get(key)
 
+    def named(self, name: str) -> OfficialTag | None:
+        """Find a current tag by name or declared alias, ignoring case, spacing and hyphens."""
+        return self._names.get(_name_key(name))
+
+    @cached_property
+    def _names(self) -> dict[str, OfficialTag]:
+        names: dict[str, OfficialTag] = {}
+        for tag in self._tags.values():
+            if not tag.archived:
+                for name in (tag.name, *tag.aliases):
+                    names.setdefault(_name_key(name), tag)
+        return names
+
     def with_trait(self, trait: Trait) -> frozenset[str]:
         """Return the keys of the tags that have this trait."""
         return frozenset(tag.key for tag in self._tags.values() if tag.has(trait))
@@ -164,3 +177,7 @@ class OfficialTags:
             default=lambda value: sorted(value) if isinstance(value, frozenset) else str(value),
         )
         return hashlib.sha256(state.encode()).hexdigest()
+
+
+def _name_key(name: str) -> str:
+    return " ".join(name.casefold().replace("-", " ").split())

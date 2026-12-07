@@ -2322,7 +2322,7 @@ catalogue-command-private = Only show the results to you, using your title prefe
 # squid/bot/submission/cog.py:166, squid/bot/submission/cog.py:87
 catalogue-command-private-name = private
 
-# squid/core/catalogue/domain/titles.py:374
+# squid/core/catalogue/domain/titles.py:366
 catalogue-piston-extender-length = Piston extender length must be positive.
 
 # squid/bot/catalogue/browse.py:780, squid/bot/catalogue/search/help.py:225
@@ -2331,448 +2331,163 @@ catalogue-search-help = Search help
 # squid/bot/catalogue/browse.py:598
 catalogue-search-help-close = Close help
 
-# squid/core/catalogue/domain/title_terms.py:10
-catalogue-term-always-on-lamp = Always On Lamp
-
-# squid/core/catalogue/domain/title_terms.py:11
-catalogue-term-asdjke = Asdjke
-
-# squid/core/catalogue/domain/title_terms.py:12
-catalogue-term-banana = Banana
-
-# squid/core/catalogue/domain/title_terms.py:13
-catalogue-term-bar = Bar
-
-# squid/core/catalogue/domain/title_terms.py:14
-catalogue-term-carpet = Carpet
-
-# squid/core/catalogue/domain/title_terms.py:15
-catalogue-term-cave = Cave
-
-# squid/core/catalogue/domain/title_terms.py:67
+# squid/core/catalogue/domain/title_terms.py:26
 catalogue-term-ceiling-trapdoor = Ceiling Trapdoor
 
-# squid/core/catalogue/domain/title_terms.py:16
-catalogue-term-center-glass = Center Glass
-
-# squid/core/catalogue/domain/title_terms.py:17
-catalogue-term-checkerboard = Checkerboard
-
-# squid/core/catalogue/domain/title_terms.py:18
-catalogue-term-circle = Circle
-
-# squid/core/catalogue/domain/title_terms.py:114
+# squid/core/catalogue/domain/title_terms.py:46
 catalogue-term-clean = Clean
 
-# squid/core/catalogue/domain/title_terms.py:125
+# squid/core/catalogue/domain/title_terms.py:57
 catalogue-term-contained = Contained
 
-# squid/core/catalogue/domain/title_terms.py:126
+# squid/core/catalogue/domain/title_terms.py:58
 catalogue-term-contained-honey = Contained Honey
 
-# squid/core/catalogue/domain/title_terms.py:127
-catalogue-term-contained-honey-blocks = Contained Honey Blocks
-
-# squid/core/catalogue/domain/title_terms.py:128
+# squid/core/catalogue/domain/title_terms.py:59
 catalogue-term-contained-slime = Contained Slime
 
-# squid/core/catalogue/domain/title_terms.py:129
-catalogue-term-contained-slime-blocks = Contained Slime Blocks
-
-# squid/core/catalogue/domain/title_terms.py:19
-catalogue-term-corner = Corner
-
-# squid/core/catalogue/domain/title_terms.py:81
-catalogue-term-deluxe = Deluxe
-
-# squid/core/catalogue/domain/title_terms.py:82
-catalogue-term-dentless = Dentless
-
-# squid/core/catalogue/domain/title_terms.py:20
-catalogue-term-diamond = Diamond
-
-# squid/core/catalogue/domain/title_terms.py:154
-catalogue-term-directional = Directional
-
-# squid/core/catalogue/domain/title_terms.py:155
-catalogue-term-directional-with-fixes = Directional With Fixes
-
-# squid/core/catalogue/domain/title_terms.py:68
+# squid/core/catalogue/domain/title_terms.py:27
 catalogue-term-door-unspecified = Door*
 
-# squid/core/catalogue/domain/title_terms.py:69
+# squid/core/catalogue/domain/title_terms.py:28
 catalogue-term-downward = Downward
 
-# squid/core/catalogue/domain/title_terms.py:21
-catalogue-term-dual = Dual
-
-# squid/core/catalogue/domain/title_terms.py:22
-catalogue-term-dual-cave-corner = Dual Cave Corner
-
-# squid/core/catalogue/domain/title_terms.py:23
-catalogue-term-dual-funnel = Dual Funnel
-
-# squid/core/catalogue/domain/title_terms.py:24
-catalogue-term-dual-rail = Dual Rail
-
-# squid/core/catalogue/domain/title_terms.py:83
-catalogue-term-expandable = Expandable
-
-# squid/core/catalogue/domain/title_terms.py:84
-catalogue-term-finitely-expandable = Finitely Expandable
-
-# squid/core/catalogue/domain/title_terms.py:70
+# squid/core/catalogue/domain/title_terms.py:29
 catalogue-term-floor-trapdoor = Floor Trapdoor
 
-# squid/core/catalogue/domain/title_terms.py:85
-catalogue-term-flush = Flush
-
-# squid/core/catalogue/domain/title_terms.py:86
-catalogue-term-flush-layout = Flush Layout
-
-# squid/core/catalogue/domain/title_terms.py:87
-catalogue-term-full-ceiling-hipster = Full Ceiling Hipster
-
-# squid/core/catalogue/domain/title_terms.py:25
+# squid/core/catalogue/domain/title_terms.py:12
 catalogue-term-full-checkerboard = Full Checkerboard
 
-# squid/core/catalogue/domain/title_terms.py:88
+# squid/core/catalogue/domain/title_terms.py:40
 catalogue-term-full-deluxe = Full Deluxe
 
-# squid/core/catalogue/domain/title_terms.py:89
-catalogue-term-full-floor-hipster = Full Floor Hipster
-
-# squid/core/catalogue/domain/title_terms.py:90
-catalogue-term-full-flush = Full Flush
-
-# squid/core/catalogue/domain/title_terms.py:26
-catalogue-term-full-lamp = Full Lamp
-
-# squid/core/catalogue/domain/title_terms.py:91
-catalogue-term-full-seamless = Full Seamless
-
-# squid/core/catalogue/domain/title_terms.py:27
+# squid/core/catalogue/domain/title_terms.py:13
 catalogue-term-full-stargate = Full Stargate
 
-# squid/core/catalogue/domain/title_terms.py:115
+# squid/core/catalogue/domain/title_terms.py:47
 catalogue-term-full-symmetrical = Full Symmetrical
 
-# squid/core/catalogue/domain/title_terms.py:116
+# squid/core/catalogue/domain/title_terms.py:48
 catalogue-term-full-sync = Full Sync
 
-# squid/core/catalogue/domain/title_terms.py:92
-catalogue-term-full-tileable = Full Tileable
-
-# squid/core/catalogue/domain/title_terms.py:28
-catalogue-term-full-tnt = Full Tnt
-
-# squid/core/catalogue/domain/title_terms.py:93
-catalogue-term-full-trapdoor = Full Trapdoor
-
-# squid/core/catalogue/domain/title_terms.py:94
-catalogue-term-full-wall-hipster = Full Wall Hipster
-
-# squid/core/catalogue/domain/title_terms.py:29
-catalogue-term-funnel = Funnel
-
-# squid/core/catalogue/domain/title_terms.py:30
+# squid/core/catalogue/domain/title_terms.py:14
 catalogue-term-glass = Glass
 
-# squid/core/catalogue/domain/title_terms.py:31
-catalogue-term-glass-stripe = Glass Stripe
-
-# squid/core/catalogue/domain/title_terms.py:32
-catalogue-term-gold-play-button = Gold Play Button
-
-# squid/core/catalogue/domain/title_terms.py:33
-catalogue-term-hidden-lamp = Hidden Lamp
-
-# squid/core/catalogue/domain/title_terms.py:34
+# squid/core/catalogue/domain/title_terms.py:15
 catalogue-term-hidden-sand = Hidden Sand
 
-# squid/core/catalogue/domain/title_terms.py:6
+# squid/core/catalogue/domain/title_terms.py:31
 catalogue-term-hipster = Hipster
 
-# squid/core/catalogue/domain/title_terms.py:71
+# squid/core/catalogue/domain/title_terms.py:30
 catalogue-term-horizontal = Horizontal
 
-# squid/core/catalogue/domain/title_terms.py:96
-catalogue-term-infinitely-expandable = Infinitely Expandable
-
-# squid/core/catalogue/domain/title_terms.py:35
-catalogue-term-inverted = Inverted
-
-# squid/core/catalogue/domain/title_terms.py:36
+# squid/core/catalogue/domain/title_terms.py:16
 catalogue-term-inverted-funnel = Inverted Funnel
 
-# squid/core/catalogue/domain/title_terms.py:37
-catalogue-term-iris = Iris
-
-# squid/core/catalogue/domain/title_terms.py:38
-catalogue-term-lamp = Lamp
-
-# squid/core/catalogue/domain/title_terms.py:156
-catalogue-term-locational = Locational
-
-# squid/core/catalogue/domain/title_terms.py:157
-catalogue-term-locational-with-fixes = Locational With Fixes
-
-# squid/core/catalogue/domain/title_terms.py:97
+# squid/core/catalogue/domain/title_terms.py:41
 catalogue-term-minor-dents-only = Minor Dents Only
 
-# squid/core/catalogue/domain/title_terms.py:130
-catalogue-term-no-clocks = No Clocks
-
-# squid/core/catalogue/domain/title_terms.py:131
-catalogue-term-no-entities = No Entities
-
-# squid/core/catalogue/domain/title_terms.py:132
-catalogue-term-no-flying-machines = No Flying Machines
-
-# squid/core/catalogue/domain/title_terms.py:133
-catalogue-term-no-gravity-blocks = No Gravity Blocks
-
-# squid/core/catalogue/domain/title_terms.py:134
+# squid/core/catalogue/domain/title_terms.py:60
 catalogue-term-no-honey = No Honey
 
-# squid/core/catalogue/domain/title_terms.py:135
-catalogue-term-no-honey-blocks = No Honey Blocks
-
-# squid/core/catalogue/domain/title_terms.py:136
-catalogue-term-no-note-blocks = No Note Blocks
-
-# squid/core/catalogue/domain/title_terms.py:137
-catalogue-term-no-observers = No Observers
-
-# squid/core/catalogue/domain/title_terms.py:138
-catalogue-term-no-slime = No Slime
-
-# squid/core/catalogue/domain/title_terms.py:139
-catalogue-term-no-slime-blocks = No Slime Blocks
-
-# squid/core/catalogue/domain/title_terms.py:140
-catalogue-term-no-sticky-pistons = No Sticky Pistons
-
-# squid/core/catalogue/domain/title_terms.py:158
-catalogue-term-not-directional = Not Directional
-
-# squid/core/catalogue/domain/title_terms.py:159
-catalogue-term-not-locational = Not Locational
-
-# squid/core/catalogue/domain/title_terms.py:141
-catalogue-term-observerless = Observerless
-
-# squid/core/catalogue/domain/title_terms.py:39
-catalogue-term-onion = Onion
-
-# squid/core/catalogue/domain/title_terms.py:142
-catalogue-term-only-wiring-gravity-blocks = Only Wiring Gravity Blocks
-
-# squid/core/catalogue/domain/title_terms.py:143
+# squid/core/catalogue/domain/title_terms.py:61
 catalogue-term-only-wiring-honey = Only Wiring Honey
 
-# squid/core/catalogue/domain/title_terms.py:144
-catalogue-term-only-wiring-honey-blocks = Only Wiring Honey Blocks
-
-# squid/core/catalogue/domain/title_terms.py:145
+# squid/core/catalogue/domain/title_terms.py:62
 catalogue-term-only-wiring-slime = Only Wiring Slime
 
-# squid/core/catalogue/domain/title_terms.py:146
-catalogue-term-only-wiring-slime-blocks = Only Wiring Slime Blocks
-
-# squid/core/catalogue/domain/title_terms.py:40
-catalogue-term-pitch = Pitch
-
-# squid/core/catalogue/domain/title_terms.py:98
-catalogue-term-quart-seamless = Quart Seamless
-
-# squid/core/catalogue/domain/title_terms.py:41
-catalogue-term-rail = Rail
-
-# squid/core/catalogue/domain/title_terms.py:42
-catalogue-term-redstone-block-center = Redstone Block Center
-
-# squid/core/catalogue/domain/title_terms.py:147
-catalogue-term-redstone-block-only = Redstone Block Only
-
-# squid/core/catalogue/domain/title_terms.py:43
-catalogue-term-regular = Regular
-
-# squid/core/catalogue/domain/title_terms.py:44
-catalogue-term-reversed = Reversed
-
-# squid/core/catalogue/domain/title_terms.py:45
+# squid/core/catalogue/domain/title_terms.py:17
 catalogue-term-reversed-pitch = Reversed Pitch
 
-# squid/core/catalogue/domain/title_terms.py:46
-catalogue-term-right-triangle = Right Triangle
-
-# squid/core/catalogue/domain/title_terms.py:47
-catalogue-term-sand = Sand
-
-# squid/core/catalogue/domain/title_terms.py:117
+# squid/core/catalogue/domain/title_terms.py:49
 catalogue-term-scissor = Scissor
 
-# squid/core/catalogue/domain/title_terms.py:99
-catalogue-term-seamless = Seamless
-
-# squid/core/catalogue/domain/title_terms.py:100
-catalogue-term-semi-ceiling-hipster = Semi Ceiling Hipster
-
-# squid/core/catalogue/domain/title_terms.py:101
-catalogue-term-semi-deluxe = Semi Deluxe
-
-# squid/core/catalogue/domain/title_terms.py:102
-catalogue-term-semi-floor-hipster = Semi Floor Hipster
-
-# squid/core/catalogue/domain/title_terms.py:103
-catalogue-term-semi-flush = Semi Flush
-
-# squid/core/catalogue/domain/title_terms.py:73
+# squid/core/catalogue/domain/title_terms.py:32
 catalogue-term-semi-hipster = Semi Hipster
 
-# squid/core/catalogue/domain/title_terms.py:104
-catalogue-term-semi-seamless = Semi Seamless
-
-# squid/core/catalogue/domain/title_terms.py:118
+# squid/core/catalogue/domain/title_terms.py:50
 catalogue-term-semi-sync = Semi Sync
 
-# squid/core/catalogue/domain/title_terms.py:105
-catalogue-term-semi-tileable = Semi Tileable
-
-# squid/core/catalogue/domain/title_terms.py:48
-catalogue-term-semi-tnt = Semi Tnt
-
-# squid/core/catalogue/domain/title_terms.py:106
-catalogue-term-semi-wall-hipster = Semi Wall Hipster
-
-# squid/core/catalogue/domain/title_terms.py:119
+# squid/core/catalogue/domain/title_terms.py:51
 catalogue-term-shutter = Shutter
 
-# squid/core/catalogue/domain/title_terms.py:49
-catalogue-term-sissy-bar = Sissy Bar
-
-# squid/core/catalogue/domain/title_terms.py:74
+# squid/core/catalogue/domain/title_terms.py:33
 catalogue-term-skydoor = Skydoor
 
-# squid/core/catalogue/domain/title_terms.py:50
-catalogue-term-slab-shifted = Slab Shifted
-
-# squid/core/catalogue/domain/title_terms.py:107
+# squid/core/catalogue/domain/title_terms.py:42
 catalogue-term-slimeful = Slimeful
 
-# squid/core/catalogue/domain/title_terms.py:148
-catalogue-term-slimeless = Slimeless
-
-# squid/core/catalogue/domain/title_terms.py:120
+# squid/core/catalogue/domain/title_terms.py:52
 catalogue-term-spiral = Spiral
 
-# squid/core/catalogue/domain/title_terms.py:51
-catalogue-term-staircase = Staircase
-
-# squid/core/catalogue/domain/title_terms.py:52
-catalogue-term-stargate = Stargate
-
-# squid/core/catalogue/domain/title_terms.py:108
-catalogue-term-super-seamless = Super Seamless
-
-# squid/core/catalogue/domain/title_terms.py:121
+# squid/core/catalogue/domain/title_terms.py:53
 catalogue-term-super-sync = Super Sync
 
-# squid/core/catalogue/domain/title_terms.py:122
+# squid/core/catalogue/domain/title_terms.py:54
 catalogue-term-symmetrical = Symmetrical
 
-# squid/core/catalogue/domain/title_terms.py:109
-catalogue-term-tileable = Tileable
-
-# squid/core/catalogue/domain/title_terms.py:149
-catalogue-term-torch-and-dust-only = Torch And Dust Only
-
-# squid/core/catalogue/domain/title_terms.py:110, squid/core/catalogue/domain/title_terms.py:75
+# squid/core/catalogue/domain/title_terms.py:34
 catalogue-term-trapdoor = Trapdoor
 
-# squid/core/catalogue/domain/title_terms.py:53
-catalogue-term-triangle = Triangle
-
-# squid/core/catalogue/domain/title_terms.py:76
+# squid/core/catalogue/domain/title_terms.py:35
 catalogue-term-unknown-direction = Unknown Direction
 
-# squid/core/catalogue/domain/title_terms.py:160
+# squid/core/catalogue/domain/title_terms.py:65
 catalogue-term-up-to-date = Up To Date
 
-# squid/core/catalogue/domain/title_terms.py:77
+# squid/core/catalogue/domain/title_terms.py:36
 catalogue-term-upward = Upward
 
-# squid/core/catalogue/domain/title_terms.py:64
+# squid/core/catalogue/domain/title_terms.py:23
 catalogue-term-variable = Variable
 
-# squid/core/catalogue/domain/title_terms.py:54
-catalogue-term-vault = Vault
-
-# squid/core/catalogue/domain/title_terms.py:55
-catalogue-term-vertical = Vertical
-
-# squid/core/catalogue/domain/title_terms.py:56
+# squid/core/catalogue/domain/title_terms.py:18
 catalogue-term-vertical-bar = Vertical Bar
 
-# squid/core/catalogue/domain/title_terms.py:57
+# squid/core/catalogue/domain/title_terms.py:19
 catalogue-term-vertical-glass-stripe = Vertical Glass Stripe
 
-# squid/core/catalogue/domain/title_terms.py:58
+# squid/core/catalogue/domain/title_terms.py:20
 catalogue-term-vertical-pitch = Vertical Pitch
 
-# squid/core/catalogue/domain/title_terms.py:59
-catalogue-term-vortex = Vortex
-
-# squid/core/catalogue/domain/title_terms.py:78
+# squid/core/catalogue/domain/title_terms.py:37
 catalogue-term-wall-trapdoor = Wall Trapdoor
 
-# squid/core/catalogue/domain/title_terms.py:111
+# squid/core/catalogue/domain/title_terms.py:43
 catalogue-term-weatherproof = Weatherproof
 
-# squid/core/catalogue/domain/title_terms.py:60
-catalogue-term-windows = Windows
-
-# squid/core/catalogue/domain/title_terms.py:61
-catalogue-term-yaw = Yaw
-
-# squid/core/catalogue/domain/title_terms.py:150
-catalogue-term-zomba = Zomba
-
-# squid/core/catalogue/domain/title_terms.py:151
-catalogue-term-zombi = Zombi
-
-# squid/core/catalogue/domain/titles.py:120
+# squid/core/catalogue/domain/titles.py:110
 catalogue-title-even = { $parameter } even
 
-# squid/core/catalogue/domain/titles.py:264
+# squid/core/catalogue/domain/titles.py:257
 catalogue-title-formal = { $wiring } { $animated } { $size } { $expansion } { $orientation_prefix } { $length } { $pattern } { $noun }
 
-# squid/core/catalogue/domain/titles.py:111
+# squid/core/catalogue/domain/titles.py:104
 catalogue-title-high = { $number } high
 
-# squid/core/catalogue/domain/titles.py:280
+# squid/core/catalogue/domain/titles.py:273
 catalogue-title-inline = { $criterion } { $opposite } { $components } { $category } { $notes }
 
-# squid/core/catalogue/domain/titles.py:250
+# squid/core/catalogue/domain/titles.py:243
 catalogue-title-join = { $left } { $right }
 
-# squid/core/catalogue/domain/titles.py:276
+# squid/core/catalogue/domain/titles.py:269
 catalogue-title-notes = ({ $misc })
 
-# squid/core/catalogue/domain/titles.py:117
+# squid/core/catalogue/domain/titles.py:107
 catalogue-title-opening-formulas = see opening formulas
 
-# squid/core/catalogue/domain/titles.py:248, squid/core/catalogue/domain/titles.py:275
+# squid/core/catalogue/domain/titles.py:241, squid/core/catalogue/domain/titles.py:268
 catalogue-title-qualifier-join = { $left }; { $right }
 
-# squid/core/catalogue/domain/titles.py:285
+# squid/core/catalogue/domain/titles.py:278
 catalogue-title-subtitle = { $components } { $misc }
 
-# squid/core/catalogue/domain/titles.py:83
+# squid/core/catalogue/domain/titles.py:76
 catalogue-title-token-blank = A title token cannot be blank.
 
-# squid/core/catalogue/domain/titles.py:110
+# squid/core/catalogue/domain/titles.py:103
 catalogue-title-wide = { $number } wide
 
 # squid/bot/accounts/claims.py:216
