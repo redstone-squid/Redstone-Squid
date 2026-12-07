@@ -219,9 +219,16 @@
       {:else}
         <EmptyState icon={Trophy} title={m.recordsNoMatch()}>
           {#snippet actions()}
-            {#if filtered}
-              <Button href={go({ ...NO_FILTERS, criterion: null })}
-                >{m.recordsClearFilters()}</Button
+            {#if url.searchParams.has("q")}
+              <Button href={go({ q: null })}>{m.navClearSearch()}</Button>
+            {/if}
+            {#if filtered || (url.searchParams.has("q") && state.view === "series")}
+              <Button
+                href={go({
+                  ...NO_FILTERS,
+                  criterion: null,
+                  view: url.searchParams.has("q") ? "grid" : undefined,
+                })}>{m.recordsClearFilters()}</Button
               >
             {/if}
           {/snippet}

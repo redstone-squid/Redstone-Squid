@@ -55,7 +55,8 @@ describe("records page", () => {
       unrestricted: false,
       restrictions: [],
       tags: ["flush"],
-      creator: null,
+      creators: [],
+      creatorMatch: "any",
     });
   });
 

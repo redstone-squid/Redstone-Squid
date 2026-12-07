@@ -18,6 +18,7 @@
   import FilterBar from "@/ui/patterns/FilterBar.svelte";
   import FilterButton from "@/ui/patterns/FilterButton.svelte";
   import FilterPanel from "@/ui/patterns/FilterPanel.svelte";
+  import SearchBox from "@/ui/patterns/SearchBox.svelte";
   import OpeningFilter from "./OpeningFilter.svelte";
   import {
     DOOR_TYPES,
@@ -46,6 +47,8 @@
     apiBaseUrl: string;
     /** Why the API rejected the opening expression; the listing then ignores it. */
     openingError?: string;
+    searchable?: boolean;
+    queryError?: string;
   };
   let props: Props = $props();
   type NameOptions = { match?: "any" | "all"; name?: (value: string) => string };
@@ -59,6 +62,8 @@
   let query = $state(recordsFilterQuery(props.state));
   // svelte-ignore state_referenced_locally
   let openingError = $state(props.openingError);
+  // svelte-ignore state_referenced_locally
+  let queryError = $state(props.queryError);
   const filters = $derived(readRecordsState(props.state.edition, url.searchParams));
 
   // svelte-ignore state_referenced_locally
@@ -294,13 +299,26 @@
 
 <FilterBar
   name="records"
-  data={{ query, openingError }}
+  data={{ query, openingError, queryError }}
   onswap={(next, data) => {
     url = next;
     query = data.query;
     openingError = data.openingError;
+    queryError = data.queryError;
   }}
 >
+  {#if props.searchable}
+    <SearchBox
+      {...form(["q"])}
+      class="basis-full"
+      live
+      label={m.navSearch()}
+      value={url.searchParams.get("q") ?? ""}
+      submitLabel={m.navSearch()}
+      clearLabel={m.navClearSearch()}
+      error={queryError}
+    />
+  {/if}
   {#if shown.opening}
     <OpeningFilter
       opening={filters.opening}

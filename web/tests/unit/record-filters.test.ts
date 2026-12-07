@@ -1,7 +1,7 @@
-import { render, screen } from "@testing-library/svelte";
+import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
 import { delay, http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
-import { afterAll, afterEach, beforeAll, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
 import RecordFilters from "@/features/catalogue/RecordFilters.svelte";
 import { readRecordsState, recordsFilterQuery } from "@/features/catalogue/records-route";
 import type { RecordCategoryChoices } from "@/generated/types.gen";
@@ -43,6 +43,29 @@ function renderFilters(search: string, answer: RecordCategoryChoices = choices) 
   const url = new URL(`https://catalogue.test/records/java?${search}`);
   render(RecordFilters, { url, state: readRecordsState("Java", url.searchParams), apiBaseUrl });
 }
+
+it("submits the latest typed query with the active filters and starts on page one", async () => {
+  server.use(http.get(`${apiBaseUrl}/v1/records/choices`, () => HttpResponse.json(choices)));
+  const url = new URL("https://catalogue.test/records/java?view=grid&tag=silent&page=2");
+  render(RecordFilters, {
+    url,
+    state: readRecordsState("Java", url.searchParams),
+    apiBaseUrl,
+    searchable: true,
+  });
+  const input = screen.getByRole<HTMLInputElement>("searchbox", { name: m.navSearch() });
+  const form = input.form;
+  if (!form) throw new Error("Missing records search form");
+  const submit = vi.spyOn(form, "requestSubmit").mockImplementation(() => undefined);
+  await fireEvent.input(input, { target: { value: "sli" } });
+  await fireEvent.input(input, { target: { value: "slime criterion:smallest" } });
+  await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+  expect(Object.fromEntries(new FormData(form))).toEqual({
+    view: "grid",
+    tag: "silent",
+    q: "slime criterion:smallest",
+  });
+});
 
 it("asks the API for any chosen pattern unless the visitor wants all of them", () => {
   expect(query("pattern=regular&pattern=funnel")).toMatchObject({

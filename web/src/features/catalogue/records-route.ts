@@ -172,6 +172,7 @@ export function hasFilters(state: RecordsState): boolean {
 const listing = defineDynamicRoute(
   "/records/:edition",
   {
+    q: trimmedText,
     kind: oneOf(RECORD_KINDS),
     scope: scalar(readRecordScope),
     view: oneOf(RECORD_VIEWS),

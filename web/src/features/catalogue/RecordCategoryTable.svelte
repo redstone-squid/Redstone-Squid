@@ -82,6 +82,7 @@
         <Layout pattern="stack" gap="2xs">
           <Link
             href={recordHref({ ...record, edition: category.edition }, recordScope)}
+            class={record.search_match ? "bg-surface-muted ring-2 ring-current" : undefined}
             variant="standalone"
             >{#if shown !== null && typeof shown === "object"}<Timestamp
                 {...shown}

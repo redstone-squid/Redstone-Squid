@@ -31,6 +31,7 @@
     error?: string;
     suggestions?: SuggestionSource;
     compact?: boolean;
+    live?: boolean;
     "aria-label"?: string;
     class?: string;
   };
@@ -47,6 +48,7 @@
     error,
     suggestions,
     compact = false,
+    live = false,
     "aria-label": landmarkLabel,
     class: className,
   }: Props = $props();
@@ -67,7 +69,12 @@
 {/snippet}
 
 <search aria-label={landmarkLabel} class={cn("block min-w-0", className)}>
-  <form method="get" {action} class="flex min-w-0 items-end gap-2">
+  <form
+    data-live-search={live || undefined}
+    method="get"
+    {action}
+    class="flex min-w-0 items-end gap-2"
+  >
     {#each hidden as [key, hiddenValue], index (index)}
       <input type="hidden" name={key} value={hiddenValue} />
     {/each}
@@ -90,6 +97,7 @@
     {:else}
       <TextField
         class="min-w-0 flex-1"
+        maxlength={live ? 1000 : undefined}
         type="search"
         enterkeyhint="search"
         autocapitalize="none"

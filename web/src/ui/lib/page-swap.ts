@@ -16,6 +16,11 @@ export type PageSwapDetail = { url: URL; document: Document };
 let pending: AbortController | undefined;
 let shown: string | undefined;
 
+/** Discard an in-flight response when the user has already edited the next query. */
+export function cancelPageSwap(): void {
+  pending?.abort();
+}
+
 /** Swap the current page for `url`; `mode` is how history records it, or `none` to leave it. */
 export async function swapPage(url: URL, mode: "push" | "replace" | "none"): Promise<void> {
   pending?.abort();
