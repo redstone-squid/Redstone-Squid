@@ -281,10 +281,13 @@ class TagModerationEdit(FieldCommand[TagEditUnitOfWork, TagDefinition, Moderatio
         if node is None:
             raise ValidationError
         await self._permissions.require(actor, node, uow=uow)
+        # Official tags are retired in git (`squid.core.tags.official`), so only user tags move here.
+        if root.authority is not TagAuthority.USER:
+            raise ConflictError
         if after.status is TagModerationStatus.ARCHIVED:
             if before.status is not TagModerationStatus.APPROVED:
                 raise ConflictError
-        elif before.status is not TagModerationStatus.PENDING or root.authority is not TagAuthority.USER:
+        elif before.status is not TagModerationStatus.PENDING:
             raise ConflictError
         return after
 

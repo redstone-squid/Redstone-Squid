@@ -36,7 +36,7 @@ services:
       args:
         WITH_OBSERVABILITY: ${WITH_OBSERVABILITY:-1}
     container_name: redstone-squid-migrate
-    command: ["alembic", "upgrade", "head"]
+    command: ["sh", "-c", "alembic upgrade head && python -m squid.core.tags.infrastructure.official sync"]
     restart: "no"
     env_file:
       - ${SQUID_ENV_FILE:-.env}

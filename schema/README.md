@@ -13,6 +13,6 @@ tables that have them; use `schema_dump.sql` or the migrations to build a databa
 The split files are produced by our fork of [pg_split_dump](https://github.com/Glinte/pg_split_dump); see
 `scripts/export_schema.sh`.
 
-`seed.sql` is written by hand. It inserts example server settings, the official door tags, and a fixed
-Minecraft version list into a migrated database. The inserts are not upserts, so run it once against empty
-tables.
+`seed.sql` is written by hand. It inserts example server settings and a fixed Minecraft version list into
+a migrated database. The inserts are not upserts, so run it once against empty tables. Official tags are
+not seeded: `just db-upgrade` syncs them from `squid/core/tags/official.py`.

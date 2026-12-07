@@ -1,0 +1,166 @@
+"""The official tags, as git declares them.
+
+Official tags are the shared vocabulary of door patterns and restrictions. Titles and records give
+some of them meaning, so their definitions live in `squid.core.tags.official` rather than being
+edited at runtime. A deploy syncs that module into `tag_definitions`
+(`squid.core.tags.infrastructure.official`). The database still owns what does not change
+behaviour: row ids, slugs and assignments, plus aliases added by staff.
+
+Code finds tags with a meaning by asking `OfficialTags`, by trait or expansion kind, never by
+display name or a hard-coded key.
+"""
+
+import hashlib
+import json
+from collections.abc import Iterable, Iterator
+from dataclasses import asdict, dataclass, field
+from decimal import Decimal
+from enum import StrEnum
+from functools import cached_property
+
+from squid.core.tags.domain.models import RecordOperator, TagSemanticKind, TagValueType
+from squid.core.versions.domain import Edition
+
+TITLE_GRAMMAR_REVISION = 1
+"""Bump when a change to the title rules should rebuild stored titles on the next sync."""
+
+
+class Trait(StrEnum):
+    """A behaviour that code attaches to an official tag."""
+
+    IMPLICIT = "implicit"
+    """The default pattern, which titles leave unsaid."""
+    TRAPDOOR = "trapdoor"
+    """Makes a door a trapdoor; an explicit trapdoor placement replaces the tag in titles."""
+    TILEABLE = "tileable"
+    """Rules out inferring that a parameterized door is expandable."""
+    EXCLUDED_FROM_RECORDS = "excluded_from_records"
+    """The build can be approved and listed, but never competes for a record."""
+
+
+class Expansion(StrEnum):
+    """How far a door expands. Each kind names exactly one official tag."""
+
+    EXPANDABLE = "expandable"
+    """Expandable, without saying whether finitely or infinitely."""
+    INFINITE = "infinite"
+    FINITE = "finite"
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class OfficialTag:
+    """One official tag definition.
+
+    Attributes:
+        key: The stable key code and the database refer to the tag by.
+        restriction: The restriction type, such as "wiring-placement". Patterns have none.
+        rank: Precedence within the tag's title section; lower comes first. Unranked tags
+            follow ranked ones alphabetically.
+        applies_to: The build kinds the tag may be used on.
+        edition: The only edition the tag applies to, or None for both.
+        opposite: Names for the absence of the tag, preferred title wording first.
+        aliases: Alternate names that resolve to the tag. Staff may add more at runtime.
+        is_a: Keys of the broader tags this one is a kind of.
+        orientation: Replaces a "Door" orientation in titles, as "Hipster" does for a floor
+            hipster door.
+        archived: A retired tag. Its row stays so builds and links keep resolving.
+    """
+
+    key: str
+    name: str
+    kind: TagSemanticKind
+    restriction: str | None = None
+    rank: int | None = None
+    record: RecordOperator | None = None
+    value_type: TagValueType = TagValueType.NONE
+    render_template: str = "{name}"
+    query_name: str | None = None
+    canonical_unit: str | None = None
+    display_unit: str | None = None
+    numeric_step: Decimal | None = None
+    applies_to: tuple[str, ...] = ()
+    edition: Edition | None = None
+    description: str | None = None
+    rules_anchor: str | None = None
+    opposite: tuple[str, ...] = ()
+    aliases: tuple[str, ...] = ()
+    translations: tuple[tuple[str, str], ...] = ()
+    is_a: tuple[str, ...] = ()
+    implies: tuple[str, ...] = ()
+    incompatible: tuple[str, ...] = ()
+    traits: frozenset[Trait] = field(default_factory=frozenset)
+    expansion: Expansion | None = None
+    orientation: str | None = None
+    archived: bool = False
+
+    def __post_init__(self) -> None:
+        if (self.kind is TagSemanticKind.RESTRICTION) != (self.restriction is not None):
+            msg = f"Official tag {self.key!r} must have a restriction type exactly when it is a restriction."
+            raise ValueError(msg)
+
+    @property
+    def normalized_name(self) -> str:
+        return " ".join(self.name.casefold().split())
+
+    def has(self, trait: Trait) -> bool:
+        return trait in self.traits
+
+
+class OfficialTags:
+    """The full set of official tags, checked for consistency when built."""
+
+    def __init__(self, tags: Iterable[OfficialTag]) -> None:
+        self._tags = {tag.key: tag for tag in tags}
+        self._expansions: dict[Expansion, str] = {}
+        names: dict[str, str] = {}
+        for tag in self._tags.values():
+            for target in (*tag.is_a, *tag.implies, *tag.incompatible):
+                if target not in self._tags:
+                    msg = f"Official tag {tag.key!r} relates to unknown tag {target!r}."
+                    raise ValueError(msg)
+            if tag.archived:
+                continue
+            if (other := names.setdefault(f"{tag.kind}:{tag.normalized_name}", tag.key)) != tag.key:
+                msg = f"Official tags {other!r} and {tag.key!r} share a name."
+                raise ValueError(msg)
+            if tag.expansion is not None and self._expansions.setdefault(tag.expansion, tag.key) != tag.key:
+                msg = f"More than one official tag is {tag.expansion} expansion."
+                raise ValueError(msg)
+        if missing := set(Expansion) - set(self._expansions):
+            msg = f"No official tag declares expansion {sorted(missing)}."
+            raise ValueError(msg)
+
+    def __iter__(self) -> Iterator[OfficialTag]:
+        return iter(self._tags.values())
+
+    def __len__(self) -> int:
+        return len(self._tags)
+
+    def get(self, key: str | None) -> OfficialTag | None:
+        return None if key is None else self._tags.get(key)
+
+    def with_trait(self, trait: Trait) -> frozenset[str]:
+        """Return the keys of the tags that have this trait."""
+        return frozenset(tag.key for tag in self._tags.values() if tag.has(trait))
+
+    def has(self, key: str | None, trait: Trait) -> bool:
+        return (tag := self.get(key)) is not None and tag.has(trait)
+
+    def expansion(self, kind: Expansion) -> OfficialTag:
+        return self._tags[self._expansions[kind]]
+
+    @cached_property
+    def expansion_keys(self) -> frozenset[str]:
+        """Keys of every expansion tag."""
+        return frozenset(self._expansions.values())
+
+    @cached_property
+    def revision(self) -> str:
+        """Fingerprint of these definitions and the title rules, which the sync stores."""
+        tags = [asdict(self._tags[key]) for key in sorted(self._tags)]
+        # Sets are sorted because string hashing, and so set order, differs between processes.
+        state = json.dumps(
+            [TITLE_GRAMMAR_REVISION, tags],
+            default=lambda value: sorted(value) if isinstance(value, frozenset) else str(value),
+        )
+        return hashlib.sha256(state.encode()).hexdigest()

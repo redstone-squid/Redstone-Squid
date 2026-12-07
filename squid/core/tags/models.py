@@ -498,6 +498,14 @@ class TagRecordThreshold(Base, kw_only=True):
     display_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
 
 
+class OfficialTagSync(CreatedAtMixin, Base, kw_only=True):
+    """A revision of the official tag definitions that a deploy applied, newest by `created_at`."""
+
+    __tablename__ = "official_tag_syncs"
+
+    revision: Mapped[str] = mapped_column(Text, primary_key=True)
+
+
 def convert_display_value(
     value: TagValue, canonical: UnitDefinition | None, display: UnitDefinition | None
 ) -> TagValue:

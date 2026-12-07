@@ -36,7 +36,7 @@ from squid.core.tags.application.edits import (
     ProposalValues,
     tag_target,
 )
-from squid.core.tags.domain import TagModerationStatus, TagValueType
+from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagValueType
 from squid.core.tags.models import TagDefinition
 from squid.core.versions.domain import Edition
 from squid_i18n import md_tr
@@ -232,7 +232,7 @@ class TagsScreen(sd.Screen[None, Any, RedstoneSquid]):
         )
 
     def _tag_detail(self, tag: TagDefinition) -> sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]:
-        if TAG_PROPOSAL_ARCHIVE in self.grants:
+        if TAG_PROPOSAL_ARCHIVE in self.grants and tag.authority is TagAuthority.USER:
             return _ModerationActions(tag, ("archive",), self._request_moderation)
         return _tag_fields(tag)
 

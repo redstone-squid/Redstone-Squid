@@ -88,6 +88,7 @@ visualize-dependencies output="docs/dependencies.svg":
 
 db-upgrade:
     uv run alembic upgrade head
+    uv run python -m squid.core.tags.infrastructure.official sync
 
 db-current:
     uv run alembic current
