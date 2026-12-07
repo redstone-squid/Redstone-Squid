@@ -670,7 +670,7 @@ async def test_typed_credits_survive_durable_payload_and_build_preparation() -> 
 
 async def test_external_links_survive_payload_and_build_preparation_without_becoming_uploads() -> None:
     links = (
-        MediaLink("https://imgur.com/a/example", "image"),
+        MediaLink("https://files.catbox.moe/example.png", "image"),
         MediaLink("https://youtu.be/example", "video"),
         MediaLink("https://example.test/world.zip", "world-download"),
     )

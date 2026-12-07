@@ -1,11 +1,43 @@
 import hashlib
 import json
 from pathlib import Path
+from unittest.mock import Mock
 from uuid import uuid4
 
 import pytest
 
-from squid.bot.submission.ui.attachment_review import retained_bytes, warn_if_attachment_archive_unavailable
+from squid.bot.submission.ui.attachment_review import (
+    AttachmentReview,
+    retained_bytes,
+    warn_if_attachment_archive_unavailable,
+)
+from squid.core.builds.domain import BuildStatus
+from squid.core.builds.models import Door
+from squid_ui.ext.discord.testing import stage
+
+
+async def test_review_renders_preview_and_exclusion_controls() -> None:
+    screen = AttachmentReview(Mock())
+    screen.build = Door(
+        id=7,
+        submission_status=BuildStatus.APPROVED,
+        extra_info={
+            "attachment_failures": [
+                {
+                    "attachment_id": str(uuid4()),
+                    "filename": "door.webm",
+                    "stage": "download",
+                    "detail": "Original unavailable",
+                }
+            ]
+        },
+    )
+
+    async with stage(screen, owner=object()) as ui:
+        ui.control("preview")
+        ui.control("exclude")
+        ui.control("candidate")
+        ui.control("next")
 
 
 def test_startup_warns_when_archive_mount_is_missing(

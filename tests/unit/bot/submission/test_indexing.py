@@ -106,7 +106,6 @@ class InferenceBot:
         self.community_config = CommunityConfig(build_log_channel_ids={BUILD_LOG_CHANNEL})
         self.inference_model = "gpt-5.6-luna"
         self.inference_reasoning_effort = "low"
-        self.catbox = object()
 
     async def refresh_posts(self, resource_kind: str, resource_key: str) -> None:
         assert resource_kind == "inference_run"

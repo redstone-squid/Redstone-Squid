@@ -616,14 +616,6 @@ class WorkerConfig(_FrozenModel):
     _validate_log_file = field_validator("log_file")(_validate_relative_log_file)
 
 
-class CatboxConfig(_FrozenModel):
-    """Optional Catbox account configuration."""
-
-    user_hash: SecretStr | None = None
-
-    _empty_user_hash = field_validator("user_hash", mode="before")(_empty_to_none)
-
-
 class GoogleConfig(_FrozenModel):
     """Optional Google service-account credential configuration."""
 
@@ -1141,7 +1133,6 @@ class BotProcessConfig(_ProcessSettings):
 
     discord: DiscordConfig
     bot: BotConfig = BotConfig()
-    catbox: CatboxConfig = CatboxConfig()
     google: GoogleConfig = GoogleConfig()
     build: BuildConfig = BuildConfig()
 
@@ -1500,7 +1491,6 @@ __all__ = [
     "BotIdentityConfig",
     "BotProcessConfig",
     "BuildConfig",
-    "CatboxConfig",
     "DatabaseConfig",
     "DiagnosticsConfig",
     "EmbeddingConfig",

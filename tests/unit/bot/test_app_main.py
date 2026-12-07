@@ -259,14 +259,12 @@ async def test_ui_cleanup_failure_still_closes_application_resources(mocker: Moc
     )
     bot.background_tasks = cast(Any, ClosingResource())
     bot.topic_bridge = None
-    bot.catbox = cast(Any, ClosingResource())
     bot.media_previews = cast(Any, ClosingResource())
     close_gateway = mocker.patch.object(Bot, "close", new=AsyncCallRecorder())
 
     await bot.close()
 
     bot.background_tasks.close.assert_awaited_once()
-    bot.catbox.aclose.assert_awaited_once()
     bot.media_previews.aclose.assert_awaited_once()
     close_gateway.assert_awaited_once()
 

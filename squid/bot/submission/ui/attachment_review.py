@@ -5,11 +5,10 @@ import hashlib
 import io
 import json
 import logging
-import mimetypes
 import os
 from dataclasses import replace
 from functools import partial
-from typing import Self, override
+from typing import Literal, Self, override
 from uuid import UUID
 
 import discord
@@ -21,7 +20,7 @@ from squid.bot.routes import AppRequest, AppRoutes, ScreenUnavailable
 from squid.bot.submission.attachment_display import attachment_issue_line
 from squid.bot.utils.permissions import allows
 from squid.config import attachment_review_archive_root
-from squid.core.builds.domain import BuildStatus, MediaLink
+from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import Build
 from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_EDIT
 from squid_ui.ext.discord.target_types import ComponentsV2Target
@@ -42,7 +41,7 @@ def warn_if_attachment_archive_unavailable() -> None:
     except OSError as error:
         logger.warning(
             "Attachment review archive unavailable at %s: %s. "
-            "Preview and publish require the archive. Set ATTACHMENT_REVIEW_ARCHIVE "
+            "Preview requires the archive. Set ATTACHMENT_REVIEW_ARCHIVE "
             "and include deploy/compose.attachment-review.yml when deploying with Compose.",
             root,
             error,
@@ -123,11 +122,6 @@ class AttachmentReview(sd.Screen[None]):
                     sl.action(
                         "Preview original", partial(self._review, build, self.index, "preview", ""), key="preview"
                     ),
-                    sl.action(
-                        "Publish to Catbox and attach",
-                        partial(self._review, build, self.index, "assign", ""),
-                        key="assign",
-                    ),
                     sl.form_trigger(
                         "Exclude from this build", ExcludeAttachment(self, build, self.index), key="exclude"
                     ),
@@ -191,7 +185,12 @@ class AttachmentReview(sd.Screen[None]):
         self.index = 0
 
     async def _review(
-        self, shown: Build, index: int, action: str, reason: str, event: sl.ActionEvent[sd.Request]
+        self,
+        shown: Build,
+        index: int,
+        action: Literal["preview", "exclude", "reopen"],
+        reason: str,
+        event: sl.ActionEvent[sd.Request],
     ) -> None:
         request = self.request
         if not await allows(request, BUILD_SUBMISSION_EDIT):
@@ -204,9 +203,29 @@ class AttachmentReview(sd.Screen[None]):
             await event.notice("This build changed. Reopen attachment review.")
             return
         failures = build.extra_info.get("attachment_failures", [])
+        if action == "preview":
+            item = failures[index]
+            try:
+                data = await asyncio.to_thread(retained_bytes, item["attachment_id"], item["filename"])
+            except (OSError, ValueError, KeyError, TypeError) as error:
+                logger.warning(
+                    "Attachment preview failed for build %s, attachment %s: %s",
+                    build.id,
+                    item["attachment_id"],
+                    error,
+                )
+                await event.notice("The verified original is unavailable. Check the source messages or review archive.")
+                return
+            interaction = event.context.interaction
+            if interaction is not None:
+                await event.acknowledge()
+                await interaction.followup.send(
+                    file=discord.File(io.BytesIO(data), filename=item["filename"]), ephemeral=True
+                )
+            return
+
         info = build.extra_info.copy()
         decisions = list(info.get("attachment_resolutions", []))
-        url = None
         spec = build.spec()
         if action == "reopen":
             last = decisions.pop()
@@ -222,49 +241,7 @@ class AttachmentReview(sd.Screen[None]):
                 )
         else:
             info["attachment_failures"] = failures[:index] + failures[index + 1 :]
-        if action in {"assign", "preview"}:
-            item = failures[index]
-            try:
-                data = await asyncio.to_thread(retained_bytes, item["attachment_id"], item["filename"])
-            except (OSError, ValueError, KeyError, TypeError) as error:
-                logger.warning(
-                    "Attachment review %s failed for build %s, attachment %s: %s",
-                    action,
-                    build.id,
-                    item["attachment_id"],
-                    error,
-                )
-                await event.notice("The verified original is unavailable. Check the source messages or review archive.")
-                return
-            if action == "preview":
-                interaction = event.context.interaction
-                if interaction is not None:
-                    await event.acknowledge()
-                    await interaction.followup.send(
-                        file=discord.File(io.BytesIO(data), filename=item["filename"]), ephemeral=True
-                    )
-                return
-            mime = mimetypes.guess_type(item["filename"])[0] or ""
-            if mime not in {
-                "image/jpeg",
-                "image/png",
-                "image/webp",
-                "image/gif",
-                "video/webm",
-                "video/mp4",
-                "video/quicktime",
-            }:
-                await event.notice("Only supported images and videos can be published as build media.")
-                return
-            url = await request.client.catbox.upload(item["filename"], data, mime)
-            if mime.startswith("image/") and url not in build.image_urls:
-                spec = replace(spec, links=(*spec.links, MediaLink(url, "image")))
-            elif mime.startswith("video/") and url not in build.video_urls:
-                spec = replace(spec, links=(*spec.links, MediaLink(url, "video")))
-            else:
-                url = None
-        if action != "reopen":
-            decisions.append({"issue": failures[index], "reason": reason or "Assigned to this build", "added_url": url})
+            decisions.append({"issue": failures[index], "reason": reason, "added_url": None})
         info["attachment_resolutions"] = decisions
         actor = await request.client.actors.resolve(request, refresh=True)
         self.build = await request.client.application_for(actor).builds.apply_edit(

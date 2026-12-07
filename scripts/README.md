@@ -107,10 +107,9 @@ Rust extensions. The wrapper also supplies Nucleation's feature and CMake settin
 
 Staff with build edit permission can open `/build issues` or **Review attachments**
 on a confirmed build card. Preview the original and check the source messages. Use
-**Other candidate** to inspect another build that shares the attachment. Publishing
-uploads the selected image or video to Catbox and saves its URL on the selected build.
-Excluding requires a reason. Reopening the last decision restores its warning and
-removes the link added by that decision.
+**Other candidate** to inspect another build that shares the attachment. Excluding
+requires a reason. Reopening the last decision restores its warning and removes any
+link added by that decision.
 
 For historical files, set `ATTACHMENT_REVIEW_ARCHIVE` to the directory containing
 `retained-files.jsonl` and `retained-files/`. With Docker Compose, include

@@ -35,14 +35,12 @@ from squid.bot.recount.spec import extension as recount_extension
 from squid.bot.routes import AppRequest
 from squid.bot.starboard.spec import extension as starboard_extension
 from squid.bot.ui import HOST_DEFAULTS
-from squid.bot.utils.uploads import CatboxClient
 from squid.bot.utils.web import MediaPreviewClient
 from squid.bot.voting.spec import extension as voting_extension
 from squid.config import (
     BotIdentityConfig,
     BotProcessConfig,
     BuildConfig,
-    CatboxConfig,
     NotificationConfig,
     load_bot_process_config,
     load_or_exit,
@@ -72,7 +70,6 @@ from squid_ui.routing import MountedRouter
 logger = logging.getLogger(__name__)
 type MaybeAwaitableFunc[**P, T] = Callable[P, T | Awaitable[T]]
 DEFAULT_BOT_IDENTITY = BotIdentityConfig()
-DEFAULT_CATBOX_CONFIG = CatboxConfig()
 DEFAULT_BUILD_CONFIG = BuildConfig()
 DEFAULT_NOTIFICATION_CONFIG = NotificationConfig()
 CRITICAL_BOT_JOBS = frozenset({"discord-domain-events", "discord-reconciliation", "notification-deliveries"})
@@ -132,7 +129,6 @@ class RedstoneSquid(Bot):
         open_application: Callable[[ActingContext], BotApplication],
         config: BotIdentityConfig = DEFAULT_BOT_IDENTITY,
         *,
-        catbox_config: CatboxConfig = DEFAULT_CATBOX_CONFIG,
         build_config: BuildConfig = DEFAULT_BUILD_CONFIG,
         notification_config: NotificationConfig = DEFAULT_NOTIFICATION_CONFIG,
         inference_model: str = "gpt-5.6-luna",
@@ -180,7 +176,6 @@ class RedstoneSquid(Bot):
                 SubmissionStatusRenderer(self),
             ],
         )
-        self.catbox = CatboxClient(catbox_config)
         self.media_previews = MediaPreviewClient()
         # Permission checks resolve a Discord id to an account on every command,
         # and must never create one, so the lookup is cached rather than avoided.
@@ -418,7 +413,6 @@ class RedstoneSquid(Bot):
             with anyio.move_on_after(3.0):
                 await self.topic_bridge.pool.close()
             self.topic_bridge.pool.terminate()
-        await self.catbox.aclose()
         await self.media_previews.aclose()
         await super().close()
 
@@ -543,7 +537,6 @@ async def _run_bot(
         bot = RedstoneSquid(
             runtime.open,
             config=identity_config,
-            catbox_config=config.catbox,
             build_config=config.build,
             notification_config=config.notification,
             inference_model=config.openai.chat_model,
