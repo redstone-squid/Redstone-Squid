@@ -1,7 +1,7 @@
 # Settings
 
-The account area of the website. It replaces the single `/settings` page and screens A2–A4 and
-A7–A9 in [screens.md](screens.md).
+The account area of the website, covering screens A2–A4 and A7–A9 in [screens.md](screens.md).
+Every page below is built on its API; the open work is in [API gaps](#api-gaps).
 
 ## Why redesign
 
@@ -35,8 +35,8 @@ reorganizing what already exists.
 | Group    | Page             | Route                     | Holds                                                                                                     |
 | -------- | ---------------- | ------------------------- | --------------------------------------------------------------------------------------------------------- |
 | Profile  | Profile          | `/settings/profile`       | Display name, pronouns, bio, links, avatar, "Hide my profile", and a link to the public page.             |
-|          | Credits          | `/settings/credits`       | Credit claims and their status. Later, the creator names linked to the account and contested names.      |
-| Site     | Preferences      | `/settings/preferences`   | Title convention. Later: language, theme, and contrast ("On this device"), and the default record scope.  |
+|          | Credits          | `/settings/credits`       | Credited builds, and credit claims with their status. Later, contested names.                            |
+| Site     | Preferences      | `/settings/preferences`   | Title convention; language, theme, and contrast "On this device". Later, the default record scope.       |
 |          | Notifications    | `/settings/notifications` | Delivery channels (inbox and Discord DMs, later email and push), and what the user follows.               |
 | Access   | Connections      | `/settings/connections`   | Discord, Java, and Bedrock identities, including visibility, linking, unlinking, and merges. Discord indexing. |
 |          | Sign-ins         | `/settings/security`      | Browser sessions. Later: sign-in providers, passkeys, and a security activity log.                        |
@@ -91,22 +91,26 @@ predicate to its entry. Do not add one before then.
 A page is a stack of `Section`s. Each section saves on its own using one of four patterns.
 Choose the pattern by what the change does:
 
-| Pattern       | Use for                                                       | Without JS                     | With JS                                              |
-| ------------- | ------------------------------------------------------------- | ------------------------------ | ---------------------------------------------------- |
-| Instant       | Independent switches, such as DMs, identity visibility, or indexing | Form with a Save button        | `SettingsList` + `Switch`, saved per row with `SaveStatus` |
-| Form          | Related fields that make sense together, such as a profile    | Form with a Save button        | Same form, plus a dirty-state guard and inline errors |
-| Confirm       | Revoking, unlinking, rotating, or deleting                    | A `?confirm=<id>` page state   | `ConfirmDialog`, with typed text when the change cannot be undone |
-| One-time secret | New server secrets                                          | The POST response renders it   | `OneTimeSecret`                                      |
+| Pattern         | Use for                                                    | Without JS                   | With JS                                            |
+| --------------- | ---------------------------------------------------------- | ---------------------------- | -------------------------------------------------- |
+| Instant         | Independent switches: DMs, identity visibility, indexing   | Form with a Save button      | `SettingSwitch` saves in place and shows `SaveStatus` |
+| Form            | Related fields that make sense together, such as a profile | Form with a Save button      | Same form, plus a dirty-state guard                |
+| Confirm         | Revoking, unlinking, rotating, signing out others           | A `?confirm=<key>` page state | `ConfirmAction` opens a `ConfirmDialog`           |
+| One-time secret | Server keys and merge codes                                | The POST response renders it | `OneTimeSecret`                                    |
 
-Each form posts an `intent` field that names its action. The page handles the POST and then
-redirects to `<page>#<section>`.
+Deleting and merging can't be undone, so they ask for a typed word on the page instead of a
+dialog, and need a sign-in within ten minutes (`SessionSnapshot.signed_in_at`). Otherwise the
+page links to `/sign-in?reauth=1&redirect_to=<page>`.
 
-Every write sends the resource's ETag as `If-Match`. On a 412, the page reloads the current
-values and shows a notice that the setting changed somewhere else.
+Each form posts an `intent` naming its action, and `handleSettingsPost` in
+`src/server/settings.ts` dispatches it. A success redirects (303) to
+`<page>?done=<notice>#<section>`, and `SettingsLayout` shows the notice. A failure re-renders
+the page with the error status, the message beside the form, and field errors on their
+fields. Islands post the same forms with `Accept: application/json` and get a 204 or
+`{ message }` back. Secrets never go in a URL.
 
-Actions that need a recent sign-in send the user to `/sign-in?reauth=1&redirect_to=<page>`.
-These actions are merging, deleting, and unlinking the last identity of a provider.
-`SessionSnapshot.signed_in_at` lets the page show the warning before the user starts.
+Only the profile has an ETag. Its form sends `If-Match`, and on a 412 the page reloads the
+current values with a notice that they changed somewhere else.
 
 ## Admin
 
@@ -116,23 +120,10 @@ groups. It does not share the user's sidebar: one person's preferences and the s
 configuration are different audiences. When the session has an `admin.*` permission, the
 settings sidebar ends with a link to it.
 
-## Phases
-
-1. **Shell.** Registry, layout, and palette entries. The existing settings move to
-   their pages: the title convention to Preferences, indexing to Connections, and claims to
-   Credits. The other pages render the rebuilding placeholder inside the shell.
-2. **Read-only lists.** Connections, Sign-ins, and Apps and devices, all of whose APIs exist,
-   with their revoke and sign-out confirmations.
-3. **Profile and Notifications.** The profile form with ETags, and the notification
-   preferences and follows.
-4. **Servers and Account.** Installations with one-time secrets; then export, merge, and
-   deletion, with re-authentication.
-5. **Linking flows.** Linking another Discord account or a Java account from Connections, with the
-   merge preview when the identity belongs to another account.
-
 ## API gaps
 
 - Notification preferences are only `web_enabled` and `dm_enabled`. Per-event choices need a
   matrix of kinds and channels.
+- The account has no notice for after deletion; the visitor lands on the home page signed out.
 - Language, theme, and contrast exist only as cookies. Saving them on the account would make them
   follow the user between devices.
