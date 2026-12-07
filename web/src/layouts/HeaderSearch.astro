@@ -16,7 +16,7 @@ const label = m.navSearchBuilds();
   {label}
   variant="quiet"
   size="sm"
-  class="@5xl:hidden"
+  class="@max-4xl:hidden @5xl:hidden"
 />
 <SearchBox
   {action}
@@ -27,5 +27,5 @@ const label = m.navSearchBuilds();
   clearLabel={m.navClearSearch()}
   {hidden}
   compact
-  class="hidden w-56 @5xl:block"
+  class="w-full @4xl:hidden @5xl:block @5xl:w-56"
 />

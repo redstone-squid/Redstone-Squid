@@ -36,16 +36,16 @@ test.describe("native header search", () => {
     await expect(page).toHaveURL("/search?scope=builds&q=door");
   });
 
-  test("narrow header links directly to the build search page", async ({ page }) => {
+  test("narrow header menu holds the build search field", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 800 });
     await page.goto("/about");
     await openHeader(page, "en");
-    await page
+    const query = page
       .getByRole("banner")
-      .getByRole("link", { name: m.navSearchBuilds("en") })
-      .click();
-    await expect(page).toHaveURL("/search?scope=builds");
-    await expect(page.getByRole("main").getByRole("searchbox")).toBeVisible();
+      .getByRole("searchbox", { name: m.navSearchBuilds("en") });
+    await query.fill("door");
+    await query.press("Enter");
+    await expect(page).toHaveURL("/search?scope=builds&q=door");
   });
 });
 

@@ -15,7 +15,8 @@
    * collapse behind a button named `menuLabel`. The list is a native popover in that layout
    * and plain inline links otherwise, so it is one navigation landmark that works without
    * JavaScript; links stay in the Tab order, with no menu roles or arrow keys. On the
-   * narrowest bars the button shows only its icon.
+   * narrowest bars the button shows only its icon. In the menu, the actions wrap below the
+   * links and the last one, usually the account, sits at the end of its row.
    */
   type Props = {
     home: { label: string; href: string; logo?: string };
@@ -70,19 +71,20 @@
         data-align="end"
         class={cn(
           floatingPanelClass,
-          "dropdown-end max-h-[70dvh] min-w-56 overflow-auto p-1 @max-4xl:not-open:opacity-0",
+          "dropdown-end max-h-[80dvh] w-72 overflow-auto p-1.5 @max-4xl:not-open:opacity-0",
           "@4xl:popover-inline @4xl:flex @4xl:min-w-0 @4xl:items-center @4xl:justify-between @4xl:gap-1 @4xl:motion-safe:transition-none",
         )}
       >
-        <ul class="@4xl:flex @4xl:items-center @4xl:gap-1">
+        <ul class="grid gap-0.5 @4xl:flex @4xl:items-center @4xl:gap-1">
           {#each links as link (link.href)}
             <li>
               <a
                 href={link.href}
                 aria-current={link.current === true ? "page" : undefined}
                 class={cn(
-                  "flex min-h-control-sm items-center rounded-xs px-3 py-2 text-base text-fg-muted no-underline hover:bg-surface-muted hover:text-fg active:shadow-pressed @4xl:px-2 pointer-coarse:min-h-control",
-                  "current:forced-highlight current:font-semibold current:text-fg current:underline",
+                  "flex min-h-control-sm items-center rounded-xs px-3 py-2 text-base no-underline hover:bg-surface-muted hover:text-fg active:shadow-pressed @4xl:px-2 @4xl:text-fg-muted pointer-coarse:min-h-control",
+                  // The open menu marks the current page with a filled row; the bar underlines it.
+                  "current:forced-highlight current:font-semibold current:text-fg @max-4xl:current:bg-accent-soft @4xl:current:underline",
                 )}>{link.label}</a
               >
             </li>
@@ -90,7 +92,7 @@
         </ul>
         {#if actions}
           <div
-            class="flex flex-wrap items-center gap-2 @max-4xl:max-w-64 @max-4xl:border-t @max-4xl:border-line @max-4xl:p-2 @4xl:gap-1.5"
+            class="flex flex-wrap items-center gap-2 @max-4xl:mt-1.5 @max-4xl:border-t @max-4xl:border-line @max-4xl:pt-2 @max-4xl:*:last:ms-auto @4xl:gap-1.5"
           >
             {@render actions()}
           </div>
