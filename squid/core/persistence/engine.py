@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from squid import PROJECT_ROOT
 from squid.config import DatabaseConfig
 from squid.core.errors import DataIntegrityError
+from squid.core.observability import active_telemetry
 
 
 class DatabaseEngine:
@@ -39,6 +40,8 @@ class DatabaseEngine:
         self.async_session: async_sessionmaker[AsyncSession] = async_sessionmaker(
             self.async_engine, expire_on_commit=False
         )
+        if (telemetry := active_telemetry()) is not None:
+            telemetry.instrument_database(self.async_engine.sync_engine)
 
     async def close(self) -> None:
         """Release the database connection pool."""

@@ -83,6 +83,8 @@ request traces. Astro sends them to the same collector, using the `-web`
 service name suffix and the configured sampling ratio. Start the collector
 with the `observability` profile. To check propagation, open an API-backed
 catalogue page and look for the same trace ID in the web and API spans.
+Queue workers trace each claimed job, not each poll, and database or HTTP calls
+outside a request or job are not traced.
 The bundled collector logs received telemetry. Configure a trace exporter
 in [the collector configuration](../deploy/otel-collector.yaml) for persistent
 storage and search.

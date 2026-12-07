@@ -22,6 +22,8 @@ from enum import StrEnum
 from typing import Protocol, override
 from uuid import uuid4
 
+from sqlalchemy import Engine
+
 type SpanAttribute = str | bool | int | float
 
 
@@ -101,6 +103,8 @@ class Telemetry:
     propagator: _Propagator
     current_span: Callable[[], Span]
     error_status: Callable[[], object]
+    instrument_database: Callable[[Engine], None]
+    """Trace one engine's queries; only the first engine in a process is instrumented."""
 
     def activate(self) -> None:
         """Register these providers for work in this process."""

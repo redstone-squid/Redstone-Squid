@@ -282,19 +282,18 @@ class DatabaseWorker:
             with trace_span("squid.worker.domain_events", {"squid.surface": TraceSurface.BACKGROUND_LOOP}):
                 await self._events.process_batch(context)
 
+    # Sub-second queue polls have no span of their own: worker_execution traces each claimed job,
+    # so a poll that finds nothing leaves no trace.
     async def _process_schematic_jobs(self, context: ActingContext) -> None:
-        with trace_span("squid.worker.schematic_jobs", {"squid.surface": TraceSurface.BACKGROUND_LOOP}):
-            await self._schematic_jobs(context).process_batch()
+        await self._schematic_jobs(context).process_batch()
 
     async def _process_schematic_renders(self, context: ActingContext) -> None:
-        with trace_span("squid.worker.schematic_renders", {"squid.surface": TraceSurface.BACKGROUND_LOOP}):
-            await self._schematic_renders(context).process_batch()
+        await self._schematic_renders(context).process_batch()
 
     async def _process_media_jobs(self, context: ActingContext) -> None:
         runner = self._open(context).media_runner
         assert runner is not None  # The job is only registered when media processing is configured.
-        with trace_span("squid.worker.media_processing", {"squid.surface": TraceSurface.BACKGROUND_LOOP}):
-            await runner.process_batch(limit=self._config.media_job_concurrency)
+        await runner.process_batch(limit=self._config.media_job_concurrency)
 
     async def _mirror_build_images(self, context: ActingContext) -> None:
         mirror = self._open(context).mirror_build_image
@@ -324,8 +323,7 @@ class DatabaseWorker:
             await self._open(context).media_cleanup.process_batch()
 
     async def _process_submission_finalization(self, context: ActingContext) -> None:
-        with trace_span("squid.worker.submission_finalization", {"squid.surface": TraceSurface.BACKGROUND_LOOP}):
-            await self._open(context).submission_finalization.process_batch()
+        await self._open(context).submission_finalization.process_batch()
 
     async def _refresh_search(self, context: ActingContext) -> None:
         with trace_span("squid.worker.search_projection", {"squid.surface": TraceSurface.BACKGROUND_LOOP}):

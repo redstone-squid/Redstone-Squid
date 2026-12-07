@@ -227,6 +227,7 @@ def _fake_telemetry(mocker: MockerFixture, *, pid: int | None = None) -> Any:
         propagator=mocker.Mock(),
         current_span=mocker.Mock(),
         error_status=mocker.Mock(),
+        instrument_database=mocker.Mock(),
     )
 
 

@@ -3,8 +3,10 @@
 The live SDK connects HTTP and SQL spans, correlation IDs in logs, and trace headers passed
 to schematic workers. These tests also read exported worker metrics without an external collector."""
 
+import io
 import logging
 from typing import Any, cast
+from uuid import uuid4
 
 import pytest
 from litestar import Litestar, get
@@ -14,10 +16,19 @@ from sqlalchemy.pool import StaticPool
 
 pytest.importorskip("opentelemetry.sdk")
 
-from opentelemetry import propagate, trace  # pyright: ignore[reportMissingImports]
+from opentelemetry import metrics, propagate, trace  # pyright: ignore[reportMissingImports]
+from opentelemetry.exporter.otlp.proto.http import (  # pyright: ignore[reportMissingImports]
+    metric_exporter,
+    trace_exporter,
+)
+from opentelemetry.instrumentation.aiohttp_client import (  # pyright: ignore[reportMissingImports]
+    AioHttpClientInstrumentor,
+)
+from opentelemetry.instrumentation.httpx import HTTPXClientInstrumentor  # pyright: ignore[reportMissingImports]
 from opentelemetry.instrumentation.sqlalchemy import SQLAlchemyInstrumentor  # pyright: ignore[reportMissingImports]
 from opentelemetry.sdk.metrics import MeterProvider  # pyright: ignore[reportMissingImports]
 from opentelemetry.sdk.metrics.export import (  # pyright: ignore[reportMissingImports]
+    ConsoleMetricExporter,
     HistogramDataPoint,
     InMemoryMetricReader,
     NumberDataPoint,
@@ -28,7 +39,9 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import (  # pyright:
     InMemorySpanExporter,
 )
 from opentelemetry.trace.status import Status, StatusCode  # pyright: ignore[reportMissingImports]
+from pytest_mock import MockerFixture
 
+from squid import observability as startup
 from squid.api.observability import instrument_api_app
 from squid.config import ObservabilityConfig
 from squid.core import observability
@@ -39,6 +52,7 @@ from squid.core.observability import (
     trace_context_headers,
     trace_span,
 )
+from squid.core.worker_context import worker_execution
 
 
 def test_squid_telemetry_composes_with_a_live_sdk() -> None:
@@ -125,6 +139,46 @@ def test_squid_telemetry_composes_with_a_live_sdk() -> None:
     assert worker_span.parent.span_id == supervisor_span.context.span_id
 
 
+def test_configured_process_traces_claimed_jobs_and_their_queries_only(mocker: MockerFixture) -> None:
+    """Empty polls, unowned queries, and pool checkouts leave no spans."""
+    exporter = InMemorySpanExporter()
+    mocker.patch.object(trace_exporter, "OTLPSpanExporter", return_value=exporter)
+    mocker.patch.object(metric_exporter, "OTLPMetricExporter", return_value=ConsoleMetricExporter(out=io.StringIO()))
+    mocker.patch.object(trace, "set_tracer_provider")
+    mocker.patch.object(metrics, "set_meter_provider")
+    config = ObservabilityConfig.model_validate({"enabled": True, "endpoint": "http://collector:4318"})
+    handle = startup._configure_otel(config, service_name="test")  # pyright: ignore[reportPrivateUsage]
+    engine = create_engine("sqlite://", poolclass=StaticPool)
+    try:
+        telemetry = observability.active_telemetry()
+        assert telemetry is not None
+        telemetry.instrument_database(engine)
+
+        def query() -> None:
+            with engine.connect() as connection:
+                connection.execute(text("select 1"))
+
+        query()
+        with worker_execution("test-poll"):
+            query()
+        with worker_execution("test-queue", uuid4()):
+            query()
+    finally:
+        handle.shutdown()
+        SQLAlchemyInstrumentor().uninstrument()
+        AioHttpClientInstrumentor().uninstrument()
+        HTTPXClientInstrumentor().uninstrument()
+        engine.dispose()
+
+    spans = exporter.get_finished_spans()
+    assert len(spans) == 2
+    job_span = next(span for span in spans if span.name == "squid.job test-queue")
+    query_span = next(span for span in spans if span.name.upper().startswith("SELECT"))
+    assert query_span.parent is not None
+    assert job_span.context is not None
+    assert query_span.parent.span_id == job_span.context.span_id
+
+
 def test_worker_without_trace_header_starts_a_root_span() -> None:
     exporter = InMemorySpanExporter()
     provider = TracerProvider()
@@ -204,4 +258,5 @@ def _live_telemetry(
         propagator=cast(Any, propagate),
         current_span=cast(Any, trace.get_current_span),
         error_status=lambda: Status(StatusCode.ERROR),
+        instrument_database=lambda _engine: None,
     )

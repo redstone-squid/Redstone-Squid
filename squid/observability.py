@@ -4,8 +4,10 @@ import logging
 import os
 import threading
 from collections.abc import Callable
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, cast, override
 from urllib.parse import urlsplit, urlunsplit
+
+from sqlalchemy import Engine
 
 from squid.core.observability import Meter, Span, Telemetry, Tracer, install_trace_context_log_filter
 
@@ -81,6 +83,7 @@ def configure_observability(config: ObservabilityConfig, *, service_name: str) -
 def _configure_otel(config: ObservabilityConfig, *, service_name: str) -> ObservabilityHandle:
     """Build the SDK pipeline after the caller has established process ownership."""
     from opentelemetry import metrics, propagate, trace  # pyright: ignore[reportMissingImports]
+    from opentelemetry.context import Context  # pyright: ignore[reportMissingImports]
     from opentelemetry.exporter.otlp.proto.http.metric_exporter import (  # pyright: ignore[reportMissingImports]
         OTLPMetricExporter,
     )
@@ -94,13 +97,50 @@ def _configure_otel(config: ObservabilityConfig, *, service_name: str) -> Observ
     from opentelemetry.instrumentation.sqlalchemy import (  # pyright: ignore[reportMissingImports]
         SQLAlchemyInstrumentor,
     )
+    from opentelemetry.instrumentation.utils import unwrap  # pyright: ignore[reportMissingImports]
     from opentelemetry.sdk.metrics import MeterProvider  # pyright: ignore[reportMissingImports]
     from opentelemetry.sdk.metrics.export import PeriodicExportingMetricReader  # pyright: ignore[reportMissingImports]
     from opentelemetry.sdk.resources import Resource  # pyright: ignore[reportMissingImports]
     from opentelemetry.sdk.trace import TracerProvider  # pyright: ignore[reportMissingImports]
     from opentelemetry.sdk.trace.export import BatchSpanProcessor  # pyright: ignore[reportMissingImports]
-    from opentelemetry.sdk.trace.sampling import ParentBasedTraceIdRatio  # pyright: ignore[reportMissingImports]
+    from opentelemetry.sdk.trace.sampling import (  # pyright: ignore[reportMissingImports]
+        Decision,
+        ParentBased,
+        Sampler,
+        SamplingResult,
+        TraceIdRatioBased,
+    )
+    from opentelemetry.trace import SpanKind  # pyright: ignore[reportMissingImports]
     from opentelemetry.trace.status import Status, StatusCode  # pyright: ignore[reportMissingImports]
+
+    class OperationRootSampler(Sampler):
+        """Sample root spans by ratio, but drop client calls that belong to no operation.
+
+        Queue polls and other unowned database or HTTP calls would otherwise each
+        start a one-span trace.
+        """
+
+        def __init__(self, ratio: float) -> None:
+            self._ratio = TraceIdRatioBased(ratio)
+
+        @override
+        def should_sample(
+            self,
+            parent_context: Context | None,
+            trace_id: int,
+            name: str,
+            kind: SpanKind | None = None,
+            attributes=None,
+            links=None,
+            trace_state=None,
+        ) -> SamplingResult:
+            if kind is SpanKind.CLIENT:
+                return SamplingResult(Decision.DROP)
+            return self._ratio.should_sample(parent_context, trace_id, name, kind, attributes, links, trace_state)
+
+        @override
+        def get_description(self) -> str:
+            return f"OperationRootSampler{{{self._ratio.get_description()}}}"
 
     component = service_name.strip()
     if not component:
@@ -109,7 +149,7 @@ def _configure_otel(config: ObservabilityConfig, *, service_name: str) -> Observ
     resource = Resource.create(_resource_attributes(config, component))
     provider = TracerProvider(
         resource=resource,
-        sampler=ParentBasedTraceIdRatio(config.sample_ratio),
+        sampler=ParentBased(OperationRootSampler(config.sample_ratio)),
         shutdown_on_exit=False,
     )
     exporter = OTLPSpanExporter(
@@ -129,17 +169,25 @@ def _configure_otel(config: ObservabilityConfig, *, service_name: str) -> Observ
     )
     metrics.set_meter_provider(metric_provider)
 
+    def instrument_database(engine: Engine) -> None:
+        # The instrumentor's version bound excludes 2.1; the live-SDK integration test covers our usage.
+        SQLAlchemyInstrumentor().instrument(
+            engine=engine, tracer_provider=provider, meter_provider=metric_provider, skip_dep_check=True
+        )
+        # instrument() also traces every Engine.connect. Those spans only time pool checkout and
+        # outnumbered the query spans several times over, so drop them.
+        unwrap(Engine, "connect")
+
     active = Telemetry(
         pid=os.getpid(),
-        tracer=cast(Tracer, trace.get_tracer("squid")),
-        worker_tracer=cast(Tracer, trace.get_tracer("squid.worker")),
+        tracer=cast(Tracer, provider.get_tracer("squid")),
+        worker_tracer=cast(Tracer, provider.get_tracer("squid.worker")),
         meter=cast(Meter, metric_provider.get_meter("squid")),
         propagator=propagate,
         current_span=cast(Callable[[], Span], trace.get_current_span),
         error_status=lambda: Status(StatusCode.ERROR),
+        instrument_database=instrument_database,
     )
-    # The instrumentor's version bound excludes 2.1; the live-SDK integration test covers our usage.
-    SQLAlchemyInstrumentor().instrument(skip_dep_check=True)
     AioHttpClientInstrumentor().instrument()
     HTTPXClientInstrumentor().instrument()
     install_trace_context_log_filter()
