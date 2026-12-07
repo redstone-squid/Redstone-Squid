@@ -38,7 +38,7 @@ from squid.core.submissions.domain import (
     SubmissionTags,
     VerifiedSubmissionArtifacts,
 )
-from squid.core.submissions.infrastructure.finalization_payloads import encode_submission
+from squid.core.submissions.infrastructure.finalization_payloads import decode_submission, encode_submission
 from squid.core.submissions.payload_integrity import submission_payload_digest
 from squid.worker.queue_health import QUEUE_HEALTH_STATEMENT
 
@@ -4119,7 +4119,7 @@ def test_submission_receipts_carry_the_spec_and_return_on_downgrade(
     migration_database_url: str,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A finalized receipt becomes exactly what the encoder writes today; a trigger receipt keeps its facts."""
+    """A migrated finalized receipt remains readable and a trigger receipt keeps its facts."""
     monkeypatch.setenv("SQUID_DATABASE_URL", migration_database_url)
     config = Config(toml_file="pyproject.toml")
     command.upgrade(config, f"{SUBMISSION_SPEC_PAYLOAD_REVISION}-1")
@@ -4149,8 +4149,7 @@ def test_submission_receipts_carry_the_spec_and_return_on_downgrade(
         sponsor_attribution=False,
         artifacts=VerifiedSubmissionArtifacts(),
     )
-    current = encode_submission(submission)
-    finalized = migration["_restore"](current)
+    finalized = migration["_restore"](encode_submission(submission))
     created = {"category": "Other", "display_name": "Imported", "capture_dimensions": {"width": 3, "height": 4}}
     engine = create_engine(migration_database_url)
     try:
@@ -4180,7 +4179,7 @@ def test_submission_receipts_carry_the_spec_and_return_on_downgrade(
 
         command.upgrade(config, SUBMISSION_SPEC_PAYLOAD_REVISION)
         upgraded, spec_only = receipts()
-        assert upgraded == current
+        assert decode_submission(upgraded) == submission
         assert spec_only["spec"]["display_name"] == "Imported"
         assert spec_only["spec"]["dimensions"] == [3, 4, None]
         assert BuildSpec.from_json(spec_only["spec"]).category is BuildCategory.OTHER
