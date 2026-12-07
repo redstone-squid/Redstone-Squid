@@ -4,9 +4,11 @@ import type { Page } from "@playwright/test";
  * Finds rows whose controls start at different heights, such as a labelled field beside one
  * whose label wraps, or a submit button that sits level with a field's label instead of its
  * box. A row is the children of one flex or grid container that share a line. Only children
- * holding a field (input, select, textarea, combobox) or a single button are compared, so a
- * card's corner tools beside its fields pass. Workbench specimens (`data-specimen`) and
- * sidebars (`aside`), such as a form's submit panel, are independent and never compared.
+ * holding a field (input, select, textarea, combobox) or a single button are compared. A
+ * card's corner tools, buttons at the top of a bordered container's content such as a list
+ * row's remove button, belong to the card and are not compared with its fields. Workbench
+ * specimens (`data-specimen`) and sidebars (`aside`), such as a form's submit panel, are
+ * independent and never compared.
  *
  * Returns one line per misaligned row, naming its container and each child's offset.
  */
@@ -28,10 +30,19 @@ export async function misalignedRows(page: Page): Promise<string[]> {
       }
       return top;
     };
-    const controlTop = (item: Element): number | undefined => {
+    const contentTop = (container: Element) => {
+      const style = getComputedStyle(container);
+      const border = Number.parseFloat(style.borderTopWidth);
+      return border > 0
+        ? container.getBoundingClientRect().top + border + Number.parseFloat(style.paddingTop)
+        : undefined;
+    };
+    const controlTop = (item: Element, cardTop: number | undefined): number | undefined => {
       if (item.matches("[data-specimen], aside")) return undefined;
       const field = [...item.querySelectorAll(FIELD)].find(visible);
       if (field) return boxTop(field, item);
+      if (cardTop !== undefined && Math.abs(item.getBoundingClientRect().top - cardTop) <= 1.5)
+        return undefined;
       const buttons = item.matches("button, a[href]")
         ? [item]
         : [...item.querySelectorAll("button")].filter(visible);
@@ -55,8 +66,11 @@ export async function misalignedRows(page: Page): Promise<string[]> {
         const top = Math.round(child.getBoundingClientRect().top / 4);
         lines.set(top, [...(lines.get(top) ?? []), child]);
       }
+      const cardTop = contentTop(container);
       for (const line of lines.values()) {
-        const tops = line.map((item) => controlTop(item)).filter((top) => top !== undefined);
+        const tops = line
+          .map((item) => controlTop(item, cardTop))
+          .filter((top) => top !== undefined);
         const hasField = line.some(
           (item) => !item.matches("[data-specimen]") && item.querySelector(FIELD) !== null,
         );
