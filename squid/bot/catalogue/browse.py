@@ -632,10 +632,13 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
 
     def _workspace_controls(self) -> sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]:
         browse_url = None
-        if self._client.notification_site_url and self._mode == "builds" and self._selected is None:
+        if self._client.notification_site_url and self._mode != "tools" and self._selected is None:
             path = "/builds"
-            if self._query.text:
-                query = urlencode({"scope": "builds", "q": self._query.text})
+            query_text = self._query.text
+            if self._mode == "records":
+                query_text = self._query.effective_query(self._search_parser).normalized
+            if query_text:
+                query = urlencode({"scope": self._mode, "q": query_text})
                 path = f"/search?{query}"
             browse_url = self._client.notification_site_url + path
         return sl.actions(

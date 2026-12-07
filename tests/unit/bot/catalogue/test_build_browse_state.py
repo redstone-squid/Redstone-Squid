@@ -760,6 +760,17 @@ async def test_all_types_preserves_literal_keywords() -> None:
         assert ui.control("all-criteria").payload["style"] == 3
 
 
+async def test_records_web_link_preserves_active_filters() -> None:
+    records = AsyncMock(spec=PublicRecordQueryService)
+    records.list_page.return_value = Page(items=(), total=0, next=None, prev=None)
+    screen = _screen(initial_id=None, records=records, initial_records=True)
+    screen._client.notification_site_url = "https://catalogue.example"
+    async with stage(screen, owner=object()) as ui:
+        await ui.press("smallest")
+        url = "https://catalogue.example/search?scope=records&q=criterion%3Asmallest+AND+version_scope%3Aall_time"
+        assert ui.query(f'Button[url="{url}"]').exists()
+
+
 async def test_all_types_clears_title_filters_and_preserves_other_filters() -> None:
     records = AsyncMock(spec=PublicRecordQueryService)
     records.list_page.return_value = Page(items=(), total=0, next=None, prev=None)
