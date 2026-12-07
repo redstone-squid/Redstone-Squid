@@ -8,7 +8,7 @@ from dataclasses import asdict, replace
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import Select, func, select
+from sqlalchemy import Select, and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from whenever import Instant
 
@@ -127,16 +127,15 @@ class PostgresRecalculationProposals:
 
 def _filtered[S: Select[Any]](statement: S, filters: RecalculationProposalFilters, now: Instant) -> S:
     proposal = SubmissionRecalculationProposal
-    for build_id in filters.build_ids:
-        statement = statement.where(proposal.build_id == build_id)
-    for status in filters.statuses:
-        match status:
-            case RecalculationProposalStatus.PENDING:
-                statement = statement.where(proposal.applied_revision.is_(None), proposal.expires_at > now)
-            case RecalculationProposalStatus.APPLIED:
-                statement = statement.where(proposal.applied_revision.is_not(None))
-            case RecalculationProposalStatus.EXPIRED:
-                statement = statement.where(proposal.applied_revision.is_(None), proposal.expires_at <= now)
+    if filters.build_ids:
+        statement = statement.where(proposal.build_id.in_(filters.build_ids))
+    if filters.statuses:
+        conditions = {
+            RecalculationProposalStatus.PENDING: and_(proposal.applied_revision.is_(None), proposal.expires_at > now),
+            RecalculationProposalStatus.APPLIED: proposal.applied_revision.is_not(None),
+            RecalculationProposalStatus.EXPIRED: and_(proposal.applied_revision.is_(None), proposal.expires_at <= now),
+        }
+        statement = statement.where(or_(*(conditions[status] for status in filters.statuses)))
     return statement
 
 

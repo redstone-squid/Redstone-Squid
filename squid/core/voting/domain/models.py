@@ -87,12 +87,11 @@ class ReviewFilters:
     kinds: frozenset[ReviewKind] = frozenset()
     statuses: tuple[VoteStatus, ...] = ()
 
-    required_kinds: frozenset[ReviewKind] = frozenset()
     not_voted_by: int | None = None
 
     @property
     def vote_kinds(self) -> frozenset[VoteKind]:
-        return frozenset(kind.vote_kind for kind in (self.kinds or ReviewKind) if self.required_kinds.issubset({kind}))
+        return frozenset(kind.vote_kind for kind in (self.kinds or ReviewKind))
 
 
 class VoteSessionResult(StrEnum):

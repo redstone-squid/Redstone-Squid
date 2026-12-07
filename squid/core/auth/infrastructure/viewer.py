@@ -103,8 +103,8 @@ class PostgresViewerRepository:
     ) -> Page[SubmissionSummary]:
         session = self._session()
         where = BuildSubmission.submitter_account_id == account_id if account_id is not None else true()
-        for status in filters.statuses:
-            where = where & (BuildSubmission.decision == status)
+        if filters.statuses:
+            where = where & BuildSubmission.decision.in_(filters.statuses)
         total = await session.scalar(select(func.count()).select_from(BuildSubmission).where(where))
         query = (
             select(BuildSubmission, Build.display_name, Build.submission_status)

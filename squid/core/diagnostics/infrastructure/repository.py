@@ -101,10 +101,10 @@ def _matches(reference: str, *, prefix: bool):
 def _unexpired[S: Select[Any]](statement: S, now: Instant, filters: ErrorReportFilters) -> S:
     """Keep reports still retained at `now` that match every supplied filter."""
     statement = statement.where(ErrorReport.expires_at > now)
-    for surface in filters.surfaces:
-        statement = statement.where(ErrorReport.surface == surface)
-    for error_code in filters.error_codes:
-        statement = statement.where(ErrorReport.error_code == error_code)
+    if filters.surfaces:
+        statement = statement.where(ErrorReport.surface.in_(filters.surfaces))
+    if filters.error_codes:
+        statement = statement.where(ErrorReport.error_code.in_(filters.error_codes))
     if filters.occurred_after is not None:
         statement = statement.where(ErrorReport.occurred_at >= filters.occurred_after)
     if filters.occurred_before is not None:

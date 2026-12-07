@@ -284,7 +284,7 @@ async def list_roles(
     cursor: CursorParam = None,
     offset: OffsetParam = None,
 ) -> Page[RoleDetail]:
-    """List global roles, and one guild's own roles when `guild_id` is given, highest rank first."""
+    """List roles, highest rank first. Selecting guilds includes their roles and all global roles."""
     roles = await admin.roles(filters=GuildListFilters(tuple(map(int, guild_id or ()))))
     return Page[RoleDetail].from_domain(
         sort.page(roles, selector=resolve_selector(offset=offset, cursor=cursor), page_size=page_size),

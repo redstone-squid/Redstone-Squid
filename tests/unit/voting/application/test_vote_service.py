@@ -198,7 +198,7 @@ class FakeVoteRepository:
         visible = (
             session is not None
             and session.kind in filters.vote_kinds
-            and all(s is session.status for s in filters.statuses)
+            and (not filters.statuses or session.status in filters.statuses)
         )
         return offset_page([session] if visible and session else [], offset=selector.offset, page_size=page_size)
 

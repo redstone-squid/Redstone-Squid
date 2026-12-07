@@ -198,7 +198,7 @@ export async function loadReviewQueue(context: Context) {
               query: {
                 ...query,
                 status: ["open"],
-                kind_any: ["build", "build_edit"],
+                kind: ["build", "build_edit"],
                 not_voted_by_me: unvoted || undefined,
               },
             }),

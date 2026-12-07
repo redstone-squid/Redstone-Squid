@@ -314,6 +314,11 @@ async def test_staff_list_filters_by_status_and_build_and_pages_oldest_first(
     )
     assert [row.id for row in applied.items] == [variants["applied"].id]
     assert [row.id for row in expired.items] == [variants["expired"].id]
+    finished = await service(actor=context.effective).list_page(
+        RecalculationProposalFilters((RecalculationProposalStatus.APPLIED, RecalculationProposalStatus.EXPIRED))
+    )
+    assert {row.id for row in finished.items} == {variants["applied"].id, variants["expired"].id}
+
     assert (
         await service(actor=context.effective).list_page(RecalculationProposalFilters(build_ids=(build.id,)))
     ).total == 4

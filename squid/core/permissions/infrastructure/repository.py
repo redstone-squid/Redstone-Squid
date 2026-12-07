@@ -253,15 +253,15 @@ class PostgresPermissionAdminRepository:
         filters: PermissionSubjectFilters = ALL_SUBJECTS,
     ) -> tuple[PermissionGrant, ...]:
         statement = select(PermissionGrant)
-        for subject_account_id in filters.account_ids:
-            statement = statement.where(PermissionGrant.subject_account_id == subject_account_id)
-        for subject_role_id in filters.discord_role_ids:
-            statement = statement.where(PermissionGrant.subject_role_id == subject_role_id)
-        for guild_id in filters.guild_ids:
+        if filters.account_ids:
+            statement = statement.where(PermissionGrant.subject_account_id.in_(filters.account_ids))
+        if filters.discord_role_ids:
+            statement = statement.where(PermissionGrant.subject_role_id.in_(filters.discord_role_ids))
+        if filters.guild_ids:
             statement = statement.where(
                 or_(
-                    PermissionGrant.subject_guild_id == guild_id,
-                    PermissionGrant.scope_guild_id == guild_id,
+                    PermissionGrant.subject_guild_id.in_(filters.guild_ids),
+                    PermissionGrant.scope_guild_id.in_(filters.guild_ids),
                 )
             )
         session = self._session()
@@ -281,15 +281,15 @@ class PostgresPermissionAdminRepository:
         statement = select(PermissionRoleAssignment, PermissionRole.slug).join(
             PermissionRole, PermissionRole.id == PermissionRoleAssignment.role_id
         )
-        for subject_account_id in filters.account_ids:
-            statement = statement.where(PermissionRoleAssignment.subject_account_id == subject_account_id)
-        for subject_role_id in filters.discord_role_ids:
-            statement = statement.where(PermissionRoleAssignment.subject_role_id == subject_role_id)
-        for guild_id in filters.guild_ids:
+        if filters.account_ids:
+            statement = statement.where(PermissionRoleAssignment.subject_account_id.in_(filters.account_ids))
+        if filters.discord_role_ids:
+            statement = statement.where(PermissionRoleAssignment.subject_role_id.in_(filters.discord_role_ids))
+        if filters.guild_ids:
             statement = statement.where(
                 or_(
-                    PermissionRoleAssignment.subject_guild_id == guild_id,
-                    PermissionRoleAssignment.scope_guild_id == guild_id,
+                    PermissionRoleAssignment.subject_guild_id.in_(filters.guild_ids),
+                    PermissionRoleAssignment.scope_guild_id.in_(filters.guild_ids),
                     PermissionRoleAssignment.subject_account_id.is_not(None),
                 )
             )
@@ -301,8 +301,10 @@ class PostgresPermissionAdminRepository:
 
     async def list_roles(self, *, filters: GuildListFilters = ALL_GUILDS) -> tuple[PermissionRole, ...]:
         statement = _ROLE_DEFINITIONS
-        for guild_id in filters.guild_ids:
-            statement = statement.where(or_(PermissionRole.guild_id.is_(None), PermissionRole.guild_id == guild_id))
+        if filters.guild_ids:
+            statement = statement.where(
+                or_(PermissionRole.guild_id.is_(None), PermissionRole.guild_id.in_(filters.guild_ids))
+            )
         session = self._session()
         return _role_records((await session.execute(statement)).all())
 
@@ -546,10 +548,13 @@ class PostgresPermissionAdminRepository:
 
 
 def _audit_in[S: Select[Any]](statement: S, filters: GuildListFilters) -> S:
-    """Keep entries about `guild_id`, or every entry when it is None."""
-    for guild_id in filters.guild_ids:
+    """Keep entries about any selected guild."""
+    if filters.guild_ids:
         statement = statement.where(
-            or_(PermissionAuditEntry.subject_guild_id == guild_id, PermissionAuditEntry.scope_guild_id == guild_id)
+            or_(
+                PermissionAuditEntry.subject_guild_id.in_(filters.guild_ids),
+                PermissionAuditEntry.scope_guild_id.in_(filters.guild_ids),
+            )
         )
     return statement
 

@@ -1086,7 +1086,12 @@ async def test_review_listing_pages_build_votes_in_creation_order_without_other_
     )
     newest = await transact(
         repository,
-        lambda uow: uow.votes.list_reviews(ReviewFilters(), sort=ReviewSort.NEWEST, selector=FIRST_PAGE, page_size=5),
+        lambda uow: uow.votes.list_reviews(
+            ReviewFilters(statuses=(VoteStatus.OPEN, VoteStatus.CLOSED)),
+            sort=ReviewSort.NEWEST,
+            selector=FIRST_PAGE,
+            page_size=5,
+        ),
     )
     edits = await transact(
         repository,
