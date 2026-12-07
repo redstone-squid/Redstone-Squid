@@ -21,6 +21,8 @@ from squid.api.v1.records import (
     list_record_categories,
     list_records,
     lookup_record,
+    record_category_filters,
+    record_filters,
 )
 from squid.api.v1.schemas.builds import door_opening_filter
 from squid.core.builds.application import PublicBuildDimensions, PublicBuildPreview, PublicBuildSummary, PublicBuildTag
@@ -36,6 +38,7 @@ from squid.core.door_ranges.application.analysis import (
 from squid.core.door_ranges.application.ports import RangeListFilters
 from squid.core.door_ranges.application.publication import RangePublicationService
 from squid.core.door_ranges.application.snapshots import RangeAttempt, RangePublication, RangeRegistration
+from squid.core.filters import MatchMode
 from squid.core.pagination import Page, PageAnchor, PageCursor, PageSelector
 from squid.core.records.application import PublicRecordQueryService
 from squid.core.records.application.metrics import MetricUnit, RecordMetric
@@ -66,6 +69,8 @@ from tests.unit.api.fakes import build_application
 
 _DEPENDENCIES = {
     "caller": Provide(lambda: ANONYMOUS, sync_to_thread=False),
+    "category_filters": Provide(record_category_filters, sync_to_thread=False),
+    "filters": Provide(record_filters, sync_to_thread=False),
     "door_opening": Provide(door_opening_filter, sync_to_thread=False),
 }
 
@@ -162,7 +167,7 @@ async def test_record_choices_serialize_options_and_pass_filters() -> None:
         any_pattern_slugs=("full", "funnel"),
         unrestricted=True,
         creator_name_ids=(7, 8),
-        all_creators=True,
+        creator_match=MatchMode.ALL,
     )
 
 
@@ -201,7 +206,9 @@ async def test_holder_changes_serialize_both_sides_and_pass_filters() -> None:
     assert item["previous_metrics"]["opening_time"]["display"] == "10 gt"
     kwargs = records.holder_changes.call_args.kwargs
     assert kwargs["version_scope"] is RecordVersionShortcut.UP_TO_DATE
-    assert kwargs["filters"] == RecordListFilters(build_kinds=(BuildKind.DOOR,))
+    assert kwargs["filters"] == RecordListFilters(
+        build_kinds=(BuildKind.DOOR,), version_scope=RecordVersionShortcut.UP_TO_DATE
+    )
     assert too_many.status_code == 400
 
 
@@ -372,6 +379,14 @@ async def test_record_detail_serializes_the_application_read_model() -> None:
                 "closing_time": None,
                 "created_at": "2026-08-01T09:30:00Z",
                 "updated_at": None,
+                "dimensions_approximate": False,
+                "reported_volume": None,
+                "reported_volume_approximate": False,
+                "volume": None,
+                "volume_approximate": False,
+                "volume_conflict": False,
+                "opening_time_approximate": False,
+                "closing_time_approximate": False,
                 "details_need_verification": True,
             }
         ],

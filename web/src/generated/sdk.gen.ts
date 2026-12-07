@@ -855,7 +855,7 @@ export const buildsOpenings = <ThrowOnError extends boolean = false>(options?: O
  *
  * List builds in a named order, approved ones unless another status is selected.
  *
- * Every tag_id and tag_slug must match. An opening keeps only doors. account_id and creator_name_id select builds with a
+ * Tag selections default to all, creator and version selections to any. An opening keeps only doors. account_id and creator_name_id select builds with a
  * matching credit in any role; together, both must match the same credit. unattributed keeps only
  * credits under creator_name_id that no public profile owns. With submitted_by=me the caller sees their own builds in every status;
  * other unpublished listings require build.submission.view_pending permission. Text search
@@ -2204,8 +2204,8 @@ export const recordsGet = <ThrowOnError extends boolean = false>(options: Option
  *
  * List current record results with their visible holders.
  *
- * Every tag_id and tag_slug must be one of the record's patterns or restrictions, or a showcase
- * tag on a current holder's build; with exact_tags, the record must also have no other pattern or
+ * By default every selected tag must match. With tag_match=any, one suffices. Tags match patterns and restrictions
+ * on the record and showcase tags on current holders' builds. With exact_tags, the record must have no other pattern or
  * restriction. any_pattern_slug keeps records with at least one of those patterns, unrestricted
  * those without restrictions, and creator_name_id those whose current holders credit any of the
  * names, or every name with creator_match=all.

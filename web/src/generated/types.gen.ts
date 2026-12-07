@@ -2374,6 +2374,11 @@ export type LiveDoorRecord = {
 export type LiveRecordLookup = DoorPointQuery | DoorRangeQuery;
 
 /**
+ * MatchMode
+ */
+export type MatchMode = 'any' | 'all';
+
+/**
  * MediaKind
  *
  * A hosted media type accepted by a submission.
@@ -3712,6 +3717,7 @@ export type RecordFilterInput = {
      * Door openings, as `GET /v1/records/categories` names them.
      */
     door_sizes?: Array<string>;
+    tag_match?: MatchMode;
     tags?: Array<TagPredicateInput>;
 };
 
@@ -7645,13 +7651,17 @@ export type BuildsExportData = {
          * Door openings as an expression, such as 3x3, 3+x3+, nx(n+1) or wide, with any limits after commas, as in nxn, n>=3. Skydoors and trapdoors also match the opening flipped.
          */
         opening?: string | null;
-        status?: Array<BuildStatusFilter> | null;
         category?: Array<BuildCategory> | null;
         version_id?: Array<number> | null;
         tag_id?: Array<number> | null;
         tag_slug?: Array<string> | null;
         account_id?: Array<string> | null;
         creator_name_id?: Array<number> | null;
+        account_match?: MatchMode;
+        creator_match?: MatchMode;
+        version_match?: MatchMode;
+        tag_match?: MatchMode;
+        status?: Array<BuildStatusFilter> | null;
         unattributed?: boolean;
         submitted_by?: Array<'me'> | null;
         /**
@@ -8092,6 +8102,10 @@ export type BuildsOpeningsData = {
         tag_slug?: Array<string> | null;
         account_id?: Array<string> | null;
         creator_name_id?: Array<number> | null;
+        account_match?: MatchMode;
+        creator_match?: MatchMode;
+        version_match?: MatchMode;
+        tag_match?: MatchMode;
     };
     url: '/v1/builds/openings';
 };
@@ -8137,13 +8151,17 @@ export type BuildsListData = {
          * Door openings as an expression, such as 3x3, 3+x3+, nx(n+1) or wide, with any limits after commas, as in nxn, n>=3. Skydoors and trapdoors also match the opening flipped.
          */
         opening?: string | null;
-        status?: Array<BuildStatusFilter> | null;
         category?: Array<BuildCategory> | null;
         version_id?: Array<number> | null;
         tag_id?: Array<number> | null;
         tag_slug?: Array<string> | null;
         account_id?: Array<string> | null;
         creator_name_id?: Array<number> | null;
+        account_match?: MatchMode;
+        creator_match?: MatchMode;
+        version_match?: MatchMode;
+        tag_match?: MatchMode;
+        status?: Array<BuildStatusFilter> | null;
         unattributed?: boolean;
         submitted_by?: Array<'me'> | null;
         /**
@@ -11902,11 +11920,12 @@ export type RecordsExportData = {
          * Door openings as an expression, such as 3x3, 3+x3+, nx(n+1) or wide, with any limits after commas, as in nxn, n>=3. Skydoors and trapdoors also match the opening flipped.
          */
         opening?: string | null;
+        /**
+         * Built-in version selectors used by catalogue shortcuts.
+         */
+        version_scope?: RecordVersionShortcut;
         build_kind?: Array<BuildKind> | null;
-        criterion?: Array<RecordCriterion> | null;
         edition?: 'Java' | 'Bedrock' | null;
-        version_scope?: Array<RecordVersionShortcut> | null;
-        status?: Array<RecordStatus> | null;
         tag_id?: Array<number> | null;
         tag_slug?: Array<string> | null;
         door_orientation?: Array<'Door' | 'Skydoor' | 'Trapdoor'> | null;
@@ -11914,8 +11933,11 @@ export type RecordsExportData = {
         any_pattern_slug?: Array<string> | null;
         unrestricted?: boolean;
         creator_name_id?: Array<number> | null;
-        creator_match?: 'any' | 'all';
+        creator_match?: MatchMode;
         version?: string | null;
+        tag_match?: MatchMode;
+        criterion?: Array<RecordCriterion> | null;
+        status?: Array<RecordStatus> | null;
         /**
          * A named display order for record listings.
          *
@@ -12034,11 +12056,12 @@ export type RecordsListData = {
          * Door openings as an expression, such as 3x3, 3+x3+, nx(n+1) or wide, with any limits after commas, as in nxn, n>=3. Skydoors and trapdoors also match the opening flipped.
          */
         opening?: string | null;
+        /**
+         * Built-in version selectors used by catalogue shortcuts.
+         */
+        version_scope?: RecordVersionShortcut;
         build_kind?: Array<BuildKind> | null;
-        criterion?: Array<RecordCriterion> | null;
         edition?: 'Java' | 'Bedrock' | null;
-        version_scope?: Array<RecordVersionShortcut> | null;
-        status?: Array<RecordStatus> | null;
         tag_id?: Array<number> | null;
         tag_slug?: Array<string> | null;
         door_orientation?: Array<'Door' | 'Skydoor' | 'Trapdoor'> | null;
@@ -12046,8 +12069,11 @@ export type RecordsListData = {
         any_pattern_slug?: Array<string> | null;
         unrestricted?: boolean;
         creator_name_id?: Array<number> | null;
-        creator_match?: 'any' | 'all';
+        creator_match?: MatchMode;
         version?: string | null;
+        tag_match?: MatchMode;
+        criterion?: Array<RecordCriterion> | null;
+        status?: Array<RecordStatus> | null;
         /**
          * A named display order for record listings.
          *
@@ -12117,17 +12143,19 @@ export type RecordsCategoriesData = {
          * Built-in version selectors used by catalogue shortcuts.
          */
         version_scope?: RecordVersionShortcut;
-        edition?: 'Java' | 'Bedrock' | null;
         build_kind?: Array<BuildKind> | null;
-        criterion?: Array<RecordCriterion> | null;
+        edition?: 'Java' | 'Bedrock' | null;
+        tag_id?: Array<number> | null;
         tag_slug?: Array<string> | null;
         door_orientation?: Array<'Door' | 'Skydoor' | 'Trapdoor'> | null;
         exact_tags?: boolean;
         any_pattern_slug?: Array<string> | null;
         unrestricted?: boolean;
         creator_name_id?: Array<number> | null;
-        creator_match?: 'any' | 'all';
+        creator_match?: MatchMode;
         version?: string | null;
+        tag_match?: MatchMode;
+        criterion?: Array<RecordCriterion> | null;
         /**
          * Display orders for record categories.
          *
@@ -12190,17 +12218,19 @@ export type RecordsChoicesData = {
          * Built-in version selectors used by catalogue shortcuts.
          */
         version_scope?: RecordVersionShortcut;
-        edition?: 'Java' | 'Bedrock' | null;
         build_kind?: Array<BuildKind> | null;
-        criterion?: Array<RecordCriterion> | null;
+        edition?: 'Java' | 'Bedrock' | null;
+        tag_id?: Array<number> | null;
         tag_slug?: Array<string> | null;
         door_orientation?: Array<'Door' | 'Skydoor' | 'Trapdoor'> | null;
         exact_tags?: boolean;
         any_pattern_slug?: Array<string> | null;
         unrestricted?: boolean;
         creator_name_id?: Array<number> | null;
-        creator_match?: 'any' | 'all';
+        creator_match?: MatchMode;
         version?: string | null;
+        tag_match?: MatchMode;
+        criterion?: Array<RecordCriterion> | null;
     };
     url: '/v1/records/choices';
 };
@@ -12250,20 +12280,22 @@ export type RecordsSeriesData = {
          * Built-in version selectors used by catalogue shortcuts.
          */
         version_scope?: RecordVersionShortcut;
-        /**
-         * A metric by which records are classified.
-         */
-        criterion?: RecordCriterion;
-        edition?: 'Java' | 'Bedrock' | null;
         build_kind?: Array<BuildKind> | null;
+        edition?: 'Java' | 'Bedrock' | null;
+        tag_id?: Array<number> | null;
         tag_slug?: Array<string> | null;
         door_orientation?: Array<'Door' | 'Skydoor' | 'Trapdoor'> | null;
         exact_tags?: boolean;
         any_pattern_slug?: Array<string> | null;
         unrestricted?: boolean;
         creator_name_id?: Array<number> | null;
-        creator_match?: 'any' | 'all';
+        creator_match?: MatchMode;
         version?: string | null;
+        tag_match?: MatchMode;
+        /**
+         * A metric by which records are classified.
+         */
+        criterion?: RecordCriterion;
         /**
          * Display orders for record categories.
          *
@@ -12326,17 +12358,19 @@ export type RecordsChangesData = {
          * Built-in version selectors used by catalogue shortcuts.
          */
         version_scope?: RecordVersionShortcut;
-        edition?: 'Java' | 'Bedrock' | null;
         build_kind?: Array<BuildKind> | null;
-        criterion?: Array<RecordCriterion> | null;
+        edition?: 'Java' | 'Bedrock' | null;
+        tag_id?: Array<number> | null;
         tag_slug?: Array<string> | null;
         door_orientation?: Array<'Door' | 'Skydoor' | 'Trapdoor'> | null;
         exact_tags?: boolean;
         any_pattern_slug?: Array<string> | null;
         unrestricted?: boolean;
         creator_name_id?: Array<number> | null;
-        creator_match?: 'any' | 'all';
+        creator_match?: MatchMode;
         version?: string | null;
+        tag_match?: MatchMode;
+        criterion?: Array<RecordCriterion> | null;
         /**
          * Maximum number of changes to return.
          */

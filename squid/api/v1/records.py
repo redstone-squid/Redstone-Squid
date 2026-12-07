@@ -1,14 +1,14 @@
 """Computed record read routes."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated
 
 from litestar import Response, Router, get, post, put
-from litestar.di import Provide
+from litestar.di import NamedDependency, Provide
 from litestar.params import FromPath, FromQuery, JSONBody, PathParameter, QueryParameter
 from msgspec import Meta
-from pydantic import RootModel
+from pydantic import RootModel, SkipValidation
 
 from squid.api.contract import ANONYMOUS, DEVICE, SERVICE, WEB, WEB_WRITE, contract, transport_only
 from squid.api.dependencies import (
@@ -38,13 +38,14 @@ from squid.api.pagination import (
 from squid.api.security import requires
 from squid.api.v1.browser_views import BrowserViews, RecordView
 from squid.api.v1.schemas.builds import DoorOpening, door_opening_filter
-from squid.core.builds.domain import DoorOpeningFilter, DoorOrientationLiteral
+from squid.core.builds.domain import DoorOrientationLiteral
 from squid.core.door_ranges.application.analysis import DoorRangeQuery, DoorRangeResult
 from squid.core.door_ranges.application.points import PublishedDoorPoint
 from squid.core.door_ranges.application.ports import RangeListFilters
 from squid.core.door_ranges.application.snapshots import RangePublication, RangeRegistration
 from squid.core.errors import ValidationError
 from squid.core.exports import ExportFormat
+from squid.core.filters import MatchMode
 from squid.core.pagination import ChronologicalSort, PageSelector
 from squid.core.permissions.domain.catalogue import RECORD_ENTRY_INSPECT, RECORD_ENTRY_REBUILD
 from squid.core.records.application.doors.live import DoorRecordQuery
@@ -71,8 +72,7 @@ from squid.core.records.domain import BuildKind, RecordCriterion, RecordVersionS
 from squid.core.records.errors import RecordNotFoundError
 from squid.core.versions.domain import Edition
 
-CreatorMatch = Literal["any", "all"]
-"""Whether creator_name_id keeps records crediting any of the names or every one."""
+RecordFilters = NamedDependency[SkipValidation[RecordListFilters]]
 
 
 @dataclass
@@ -98,28 +98,24 @@ class RecordSeriesPage:
 
 
 def record_filters(
-    door_opening: DoorOpeningFilter,
+    door_opening: DoorOpening,
+    version_scope: FromQuery[RecordVersionShortcut] = RecordVersionShortcut.ALL_TIME,
     build_kind: FromQuery[list[BuildKind] | None] = None,
-    criterion: FromQuery[list[RecordCriterion] | None] = None,
     edition: FromQuery[Edition | None] = None,
-    version_scope: FromQuery[list[RecordVersionShortcut] | None] = None,
-    status: FromQuery[list[RecordStatus] | None] = None,
     tag_id: FromQuery[list[int] | None] = None,
     tag_slug: FromQuery[list[str] | None] = None,
     door_orientation: FromQuery[list[DoorOrientationLiteral] | None] = None,
     exact_tags: FromQuery[bool] = False,
+    any_pattern_slug: FromQuery[list[str] | None] = None,
+    unrestricted: FromQuery[bool] = False,
+    creator_name_id: FromQuery[list[Annotated[int, Meta(ge=1)]] | None] = None,
+    creator_match: FromQuery[MatchMode] = MatchMode.ANY,
     version: FromQuery[str | None] = None,
-    *,
-    any_pattern_slug: list[str] | None = None,
-    unrestricted: bool = False,
-    creator_name_id: list[int] | None = None,
-    creator_match: CreatorMatch = "any",
+    tag_match: FromQuery[MatchMode] = MatchMode.ALL,
 ) -> RecordListFilters:
     return RecordListFilters(
-        tuple(dict.fromkeys(build_kind or ())),
-        tuple(dict.fromkeys(criterion or ())),
-        tuple(dict.fromkeys(version_scope or ())),
-        tuple(dict.fromkeys(status or ())),
+        version_scope=version_scope,
+        build_kinds=tuple(dict.fromkeys(build_kind or ())),
         edition=edition,
         tag_ids=tuple(dict.fromkeys(tag_id or ())),
         tag_slugs=tuple(dict.fromkeys(tag_slug or ())),
@@ -129,9 +125,17 @@ def record_filters(
         any_pattern_slugs=tuple(dict.fromkeys(any_pattern_slug or ())),
         unrestricted=unrestricted,
         creator_name_ids=tuple(dict.fromkeys(creator_name_id or ())),
-        all_creators=creator_match == "all",
+        creator_match=creator_match,
+        tag_match=tag_match,
         version=version,
     )
+
+
+def record_category_filters(
+    filters: RecordFilters,
+    criterion: FromQuery[list[RecordCriterion] | None] = None,
+) -> RecordListFilters:
+    return replace(filters, criteria=tuple(dict.fromkeys(criterion or ())))
 
 
 @get(
@@ -145,44 +149,15 @@ def record_filters(
 async def export_records(
     application: Application,
     caller: CurrentCaller,
-    door_opening: DoorOpening,
-    build_kind: FromQuery[list[BuildKind] | None] = None,
-    criterion: FromQuery[list[RecordCriterion] | None] = None,
-    edition: FromQuery[Edition | None] = None,
-    version_scope: FromQuery[list[RecordVersionShortcut] | None] = None,
+    category_filters: RecordFilters,
     status: FromQuery[list[RecordStatus] | None] = None,
-    tag_id: FromQuery[list[int] | None] = None,
-    tag_slug: FromQuery[list[str] | None] = None,
-    door_orientation: FromQuery[list[DoorOrientationLiteral] | None] = None,
-    exact_tags: FromQuery[bool] = False,
-    any_pattern_slug: FromQuery[list[str] | None] = None,
-    unrestricted: FromQuery[bool] = False,
-    creator_name_id: FromQuery[list[Annotated[int, Meta(ge=1)]] | None] = None,
-    creator_match: FromQuery[CreatorMatch] = "any",
-    version: FromQuery[str | None] = None,
     sort: FromQuery[RecordListSort] = RecordListSort.ID,
     file_format: FormatParam = ExportFormat.JSON,
 ) -> Response[bytes]:
     """Download all matching records results in display order."""
     download = await application.catalogue_exports.records(
         file_format,
-        filters=record_filters(
-            door_opening,
-            build_kind,
-            criterion,
-            edition,
-            version_scope,
-            status,
-            tag_id,
-            tag_slug,
-            door_orientation,
-            exact_tags,
-            version,
-            any_pattern_slug=any_pattern_slug,
-            unrestricted=unrestricted,
-            creator_name_id=creator_name_id,
-            creator_match=creator_match,
-        ),
+        filters=replace(category_filters, statuses=tuple(dict.fromkeys(status or ()))),
         sort=sort,
     )
     return export_response("records", download)
@@ -230,21 +205,8 @@ async def get_record(
 async def list_records(
     records: PublicRecords,
     caller: CurrentCaller,
-    door_opening: DoorOpening,
-    build_kind: FromQuery[list[BuildKind] | None] = None,
-    criterion: FromQuery[list[RecordCriterion] | None] = None,
-    edition: FromQuery[Edition | None] = None,
-    version_scope: FromQuery[list[RecordVersionShortcut] | None] = None,
+    category_filters: RecordFilters,
     status: FromQuery[list[RecordStatus] | None] = None,
-    tag_id: FromQuery[list[int] | None] = None,
-    tag_slug: FromQuery[list[str] | None] = None,
-    door_orientation: FromQuery[list[DoorOrientationLiteral] | None] = None,
-    exact_tags: FromQuery[bool] = False,
-    any_pattern_slug: FromQuery[list[str] | None] = None,
-    unrestricted: FromQuery[bool] = False,
-    creator_name_id: FromQuery[list[Annotated[int, Meta(ge=1)]] | None] = None,
-    creator_match: FromQuery[CreatorMatch] = "any",
-    version: FromQuery[str | None] = None,
     sort: FromQuery[RecordListSort] = RecordListSort.ID,
     page_size: PageSizeParam = 20,
     offset: OffsetParam = None,
@@ -252,8 +214,8 @@ async def list_records(
 ) -> Page[PublicRecordSummary]:
     """List current record results with their visible holders.
 
-    Every tag_id and tag_slug must be one of the record's patterns or restrictions, or a showcase
-    tag on a current holder's build; with exact_tags, the record must also have no other pattern or
+    By default every selected tag must match. With tag_match=any, one suffices. Tags match patterns and restrictions
+    on the record and showcase tags on current holders' builds. With exact_tags, the record must have no other pattern or
     restriction. any_pattern_slug keeps records with at least one of those patterns, unrestricted
     those without restrictions, and creator_name_id those whose current holders credit any of the
     names, or every name with creator_match=all.
@@ -264,23 +226,7 @@ async def list_records(
     page = await records.list_page(
         selector=resolve_selector(offset=offset, cursor=cursor),
         sort=sort,
-        filters=record_filters(
-            door_opening,
-            build_kind,
-            criterion,
-            edition,
-            version_scope,
-            status,
-            tag_id,
-            tag_slug,
-            door_orientation,
-            exact_tags,
-            version,
-            any_pattern_slug=any_pattern_slug,
-            unrestricted=unrestricted,
-            creator_name_id=creator_name_id,
-            creator_match=creator_match,
-        ),
+        filters=replace(category_filters, statuses=tuple(dict.fromkeys(status or ()))),
         page_size=page_size,
     )
     return Page[PublicRecordSummary].from_domain(page)
@@ -298,19 +244,7 @@ async def list_records(
 async def list_record_categories(
     records: PublicRecords,
     caller: CurrentCaller,
-    door_opening: DoorOpening,
-    version_scope: FromQuery[RecordVersionShortcut] = RecordVersionShortcut.ALL_TIME,
-    edition: FromQuery[Edition | None] = None,
-    build_kind: FromQuery[list[BuildKind] | None] = None,
-    criterion: FromQuery[list[RecordCriterion] | None] = None,
-    tag_slug: FromQuery[list[str] | None] = None,
-    door_orientation: FromQuery[list[DoorOrientationLiteral] | None] = None,
-    exact_tags: FromQuery[bool] = False,
-    any_pattern_slug: FromQuery[list[str] | None] = None,
-    unrestricted: FromQuery[bool] = False,
-    creator_name_id: FromQuery[list[Annotated[int, Meta(ge=1)]] | None] = None,
-    creator_match: FromQuery[CreatorMatch] = "any",
-    version: FromQuery[str | None] = None,
+    category_filters: RecordFilters,
     sort: FromQuery[RecordCategorySort] = RecordCategorySort.CATALOGUE,
     page_size: PageSizeParam = 20,
     offset: OffsetParam = None,
@@ -320,25 +254,11 @@ async def list_record_categories(
     `criteria` lists every criterion the listing could show, ignoring the criterion filter.
     `/choices` lists everything else it could be narrowed to.
     """
-    filters = RecordListFilters(
-        edition=edition,
-        build_kinds=tuple(dict.fromkeys(build_kind or ())),
-        criteria=tuple(dict.fromkeys(criterion or ())),
-        tag_slugs=tuple(dict.fromkeys(tag_slug or ())),
-        door_opening=door_opening,
-        door_orientations=tuple(dict.fromkeys(door_orientation or ())),
-        exact_tags=exact_tags,
-        any_pattern_slugs=tuple(dict.fromkeys(any_pattern_slug or ())),
-        unrestricted=unrestricted,
-        creator_name_ids=tuple(dict.fromkeys(creator_name_id or ())),
-        all_creators=creator_match == "all",
-        version=version,
-    )
     page, criteria = await records.list_categories(
-        version_scope=version_scope,
+        version_scope=category_filters.version_scope,
         selector=PageSelector(offset=offset),
         sort=sort,
-        filters=filters,
+        filters=category_filters,
         page_size=page_size,
     )
     listing = Page[RecordCategorySummary].from_domain(page)
@@ -356,43 +276,14 @@ async def list_record_categories(
 async def get_record_choices(
     records: PublicRecords,
     caller: CurrentCaller,
-    door_opening: DoorOpening,
-    version_scope: FromQuery[RecordVersionShortcut] = RecordVersionShortcut.ALL_TIME,
-    edition: FromQuery[Edition | None] = None,
-    build_kind: FromQuery[list[BuildKind] | None] = None,
-    criterion: FromQuery[list[RecordCriterion] | None] = None,
-    tag_slug: FromQuery[list[str] | None] = None,
-    door_orientation: FromQuery[list[DoorOrientationLiteral] | None] = None,
-    exact_tags: FromQuery[bool] = False,
-    any_pattern_slug: FromQuery[list[str] | None] = None,
-    unrestricted: FromQuery[bool] = False,
-    creator_name_id: FromQuery[list[Annotated[int, Meta(ge=1)]] | None] = None,
-    creator_match: FromQuery[CreatorMatch] = "any",
-    version: FromQuery[str | None] = None,
+    category_filters: RecordFilters,
 ) -> RecordCategoryChoices:
     """List what `/categories` or `/series` with the same filters could be narrowed to.
 
     Each list ignores its own filter, so picking one option keeps the others offered.
     For series, pass the series criterion as `criterion`.
     """
-    filters = record_filters(
-        door_opening,
-        build_kind,
-        criterion,
-        edition,
-        None,
-        None,
-        None,
-        tag_slug,
-        door_orientation,
-        exact_tags,
-        version,
-        any_pattern_slug=any_pattern_slug,
-        unrestricted=unrestricted,
-        creator_name_id=creator_name_id,
-        creator_match=creator_match,
-    )
-    return await records.choices(version_scope=version_scope, filters=filters)
+    return await records.choices(version_scope=category_filters.version_scope, filters=category_filters)
 
 
 @get(
@@ -407,19 +298,8 @@ async def get_record_choices(
 async def list_record_series(
     records: PublicRecords,
     caller: CurrentCaller,
-    door_opening: DoorOpening,
-    version_scope: FromQuery[RecordVersionShortcut] = RecordVersionShortcut.ALL_TIME,
+    filters: RecordFilters,
     criterion: FromQuery[RecordCriterion] = RecordCriterion.SMALLEST,
-    edition: FromQuery[Edition | None] = None,
-    build_kind: FromQuery[list[BuildKind] | None] = None,
-    tag_slug: FromQuery[list[str] | None] = None,
-    door_orientation: FromQuery[list[DoorOrientationLiteral] | None] = None,
-    exact_tags: FromQuery[bool] = False,
-    any_pattern_slug: FromQuery[list[str] | None] = None,
-    unrestricted: FromQuery[bool] = False,
-    creator_name_id: FromQuery[list[Annotated[int, Meta(ge=1)]] | None] = None,
-    creator_match: FromQuery[CreatorMatch] = "any",
-    version: FromQuery[str | None] = None,
     sort: FromQuery[RecordCategorySort] = RecordCategorySort.CATALOGUE,
     page_size: PageSizeParam = 10,
     offset: OffsetParam = None,
@@ -429,21 +309,8 @@ async def list_record_series(
     A series heading names the pattern and restrictions its records share. Pages count series,
     so a series never splits across pages. Filters and `criteria` work as on `/categories`.
     """
-    filters = RecordListFilters(
-        edition=edition,
-        build_kinds=tuple(dict.fromkeys(build_kind or ())),
-        tag_slugs=tuple(dict.fromkeys(tag_slug or ())),
-        door_opening=door_opening,
-        door_orientations=tuple(dict.fromkeys(door_orientation or ())),
-        exact_tags=exact_tags,
-        any_pattern_slugs=tuple(dict.fromkeys(any_pattern_slug or ())),
-        unrestricted=unrestricted,
-        creator_name_ids=tuple(dict.fromkeys(creator_name_id or ())),
-        all_creators=creator_match == "all",
-        version=version,
-    )
     page, criteria = await records.list_series(
-        version_scope=version_scope,
+        version_scope=filters.version_scope,
         criterion=criterion,
         selector=PageSelector(offset=offset),
         sort=sort,
@@ -465,19 +332,7 @@ async def list_record_series(
 async def list_holder_changes(
     records: PublicRecords,
     caller: CurrentCaller,
-    door_opening: DoorOpening,
-    version_scope: FromQuery[RecordVersionShortcut] = RecordVersionShortcut.ALL_TIME,
-    edition: FromQuery[Edition | None] = None,
-    build_kind: FromQuery[list[BuildKind] | None] = None,
-    criterion: FromQuery[list[RecordCriterion] | None] = None,
-    tag_slug: FromQuery[list[str] | None] = None,
-    door_orientation: FromQuery[list[DoorOrientationLiteral] | None] = None,
-    exact_tags: FromQuery[bool] = False,
-    any_pattern_slug: FromQuery[list[str] | None] = None,
-    unrestricted: FromQuery[bool] = False,
-    creator_name_id: FromQuery[list[Annotated[int, Meta(ge=1)]] | None] = None,
-    creator_match: FromQuery[CreatorMatch] = "any",
-    version: FromQuery[str | None] = None,
+    category_filters: RecordFilters,
     limit: Annotated[int, QueryParameter(ge=1, le=20, description="Maximum number of changes to return.")] = 5,
 ) -> list[RecordHolderChange]:
     """List the latest changes of live records' holders in one release or across all releases, newest first.
@@ -487,21 +342,11 @@ async def list_holder_changes(
     record has no previous side. Holders that are no longer public are left out of the
     summaries but keep their IDs.
     """
-    filters = RecordListFilters(
-        edition=edition,
-        build_kinds=tuple(dict.fromkeys(build_kind or ())),
-        criteria=tuple(dict.fromkeys(criterion or ())),
-        tag_slugs=tuple(dict.fromkeys(tag_slug or ())),
-        door_opening=door_opening,
-        door_orientations=tuple(dict.fromkeys(door_orientation or ())),
-        exact_tags=exact_tags,
-        any_pattern_slugs=tuple(dict.fromkeys(any_pattern_slug or ())),
-        unrestricted=unrestricted,
-        creator_name_ids=tuple(dict.fromkeys(creator_name_id or ())),
-        all_creators=creator_match == "all",
-        version=version,
+    return list(
+        await records.holder_changes(
+            version_scope=category_filters.version_scope, filters=category_filters, limit=limit
+        )
     )
-    return list(await records.holder_changes(version_scope=version_scope, filters=filters, limit=limit))
 
 
 @get(
@@ -826,6 +671,8 @@ async def list_drift(
 router = Router(
     dependencies={
         "records": Provide(get_records, sync_to_thread=False),
+        "category_filters": Provide(record_category_filters, sync_to_thread=False),
+        "filters": Provide(record_filters, sync_to_thread=False),
         "door_opening": Provide(door_opening_filter, sync_to_thread=False),
     },
     path="/records",

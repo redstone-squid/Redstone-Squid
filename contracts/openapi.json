@@ -6236,27 +6236,6 @@
             }
           },
           {
-            "name": "status",
-            "in": "query",
-            "schema": {
-              "oneOf": [
-                {
-                  "items": {
-                    "$ref": "#/components/schemas/BuildStatusFilter"
-                  },
-                  "type": "array"
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            },
-            "required": false,
-            "deprecated": false,
-            "allowEmptyValue": false,
-            "allowReserved": false
-          },
-          {
             "name": "category",
             "in": "query",
             "schema": {
@@ -6370,6 +6349,71 @@
                 {
                   "items": {
                     "type": "integer"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "account_match",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/MatchMode"
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "creator_match",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/MatchMode"
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "version_match",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/MatchMode"
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "tag_match",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/MatchMode"
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "items": {
+                    "$ref": "#/components/schemas/BuildStatusFilter"
                   },
                   "type": "array"
                 },
@@ -7922,6 +7966,50 @@
             "deprecated": false,
             "allowEmptyValue": false,
             "allowReserved": false
+          },
+          {
+            "name": "account_match",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/MatchMode"
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "creator_match",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/MatchMode"
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "version_match",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/MatchMode"
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "tag_match",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/MatchMode"
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
           }
         ],
         "responses": {
@@ -8028,7 +8116,7 @@
           "builds"
         ],
         "summary": "ListBuilds",
-        "description": "List builds in a named order, approved ones unless another status is selected.\n\nEvery tag_id and tag_slug must match. An opening keeps only doors. account_id and creator_name_id select builds with a\nmatching credit in any role; together, both must match the same credit. unattributed keeps only\ncredits under creator_name_id that no public profile owns. With submitted_by=me the caller sees their own builds in every status;\nother unpublished listings require build.submission.view_pending permission. Text search\nlives at /v1/search.",
+        "description": "List builds in a named order, approved ones unless another status is selected.\n\nTag selections default to all, creator and version selections to any. An opening keeps only doors. account_id and creator_name_id select builds with a\nmatching credit in any role; together, both must match the same credit. unattributed keeps only\ncredits under creator_name_id that no public profile owns. With submitted_by=me the caller sees their own builds in every status;\nother unpublished listings require build.submission.view_pending permission. Text search\nlives at /v1/search.",
         "operationId": "builds_list",
         "parameters": [
           {
@@ -8062,27 +8150,6 @@
                 "value": "nx(n+1), n>=3"
               }
             }
-          },
-          {
-            "name": "status",
-            "in": "query",
-            "schema": {
-              "oneOf": [
-                {
-                  "items": {
-                    "$ref": "#/components/schemas/BuildStatusFilter"
-                  },
-                  "type": "array"
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            },
-            "required": false,
-            "deprecated": false,
-            "allowEmptyValue": false,
-            "allowReserved": false
           },
           {
             "name": "category",
@@ -8198,6 +8265,71 @@
                 {
                   "items": {
                     "type": "integer"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "account_match",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/MatchMode"
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "creator_match",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/MatchMode"
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "version_match",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/MatchMode"
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "tag_match",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/MatchMode"
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "items": {
+                    "$ref": "#/components/schemas/BuildStatusFilter"
                   },
                   "type": "array"
                 },
@@ -20645,6 +20777,18 @@
             }
           },
           {
+            "name": "version_scope",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/RecordVersionShortcut"
+            },
+            "description": "Built-in version selectors used by catalogue shortcuts.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
             "name": "build_kind",
             "in": "query",
             "schema": {
@@ -20652,27 +20796,6 @@
                 {
                   "items": {
                     "$ref": "#/components/schemas/BuildKind"
-                  },
-                  "type": "array"
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            },
-            "required": false,
-            "deprecated": false,
-            "allowEmptyValue": false,
-            "allowReserved": false
-          },
-          {
-            "name": "criterion",
-            "in": "query",
-            "schema": {
-              "oneOf": [
-                {
-                  "items": {
-                    "$ref": "#/components/schemas/RecordCriterion"
                   },
                   "type": "array"
                 },
@@ -20698,48 +20821,6 @@
                 "Java",
                 "Bedrock",
                 null
-              ]
-            },
-            "required": false,
-            "deprecated": false,
-            "allowEmptyValue": false,
-            "allowReserved": false
-          },
-          {
-            "name": "version_scope",
-            "in": "query",
-            "schema": {
-              "oneOf": [
-                {
-                  "items": {
-                    "$ref": "#/components/schemas/RecordVersionShortcut"
-                  },
-                  "type": "array"
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            },
-            "required": false,
-            "deprecated": false,
-            "allowEmptyValue": false,
-            "allowReserved": false
-          },
-          {
-            "name": "status",
-            "in": "query",
-            "schema": {
-              "oneOf": [
-                {
-                  "items": {
-                    "$ref": "#/components/schemas/RecordStatus"
-                  },
-                  "type": "array"
-                },
-                {
-                  "type": "null"
-                }
               ]
             },
             "required": false,
@@ -20885,12 +20966,7 @@
             "name": "creator_match",
             "in": "query",
             "schema": {
-              "type": "string",
-              "enum": [
-                "any",
-                "all"
-              ],
-              "default": "any"
+              "$ref": "#/components/schemas/MatchMode"
             },
             "required": false,
             "deprecated": false,
@@ -20904,6 +20980,59 @@
               "oneOf": [
                 {
                   "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "tag_match",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/MatchMode"
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "criterion",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "items": {
+                    "$ref": "#/components/schemas/RecordCriterion"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "items": {
+                    "$ref": "#/components/schemas/RecordStatus"
+                  },
+                  "type": "array"
                 },
                 {
                   "type": "null"
@@ -21264,7 +21393,7 @@
           "records"
         ],
         "summary": "ListRecords",
-        "description": "List current record results with their visible holders.\n\nEvery tag_id and tag_slug must be one of the record's patterns or restrictions, or a showcase\ntag on a current holder's build; with exact_tags, the record must also have no other pattern or\nrestriction. any_pattern_slug keeps records with at least one of those patterns, unrestricted\nthose without restrictions, and creator_name_id those whose current holders credit any of the\nnames, or every name with creator_match=all.\nAn opening or door orientation keeps only door records.\nRetired records are not listed; search finds them with `record_state:retired`.\nDoor evidence is left out, so it is always null here; read it from the record.",
+        "description": "List current record results with their visible holders.\n\nBy default every selected tag must match. With tag_match=any, one suffices. Tags match patterns and restrictions\non the record and showcase tags on current holders' builds. With exact_tags, the record must have no other pattern or\nrestriction. any_pattern_slug keeps records with at least one of those patterns, unrestricted\nthose without restrictions, and creator_name_id those whose current holders credit any of the\nnames, or every name with creator_match=all.\nAn opening or door orientation keeps only door records.\nRetired records are not listed; search finds them with `record_state:retired`.\nDoor evidence is left out, so it is always null here; read it from the record.",
         "operationId": "records_list",
         "parameters": [
           {
@@ -21300,6 +21429,18 @@
             }
           },
           {
+            "name": "version_scope",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/RecordVersionShortcut"
+            },
+            "description": "Built-in version selectors used by catalogue shortcuts.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
             "name": "build_kind",
             "in": "query",
             "schema": {
@@ -21307,27 +21448,6 @@
                 {
                   "items": {
                     "$ref": "#/components/schemas/BuildKind"
-                  },
-                  "type": "array"
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            },
-            "required": false,
-            "deprecated": false,
-            "allowEmptyValue": false,
-            "allowReserved": false
-          },
-          {
-            "name": "criterion",
-            "in": "query",
-            "schema": {
-              "oneOf": [
-                {
-                  "items": {
-                    "$ref": "#/components/schemas/RecordCriterion"
                   },
                   "type": "array"
                 },
@@ -21353,48 +21473,6 @@
                 "Java",
                 "Bedrock",
                 null
-              ]
-            },
-            "required": false,
-            "deprecated": false,
-            "allowEmptyValue": false,
-            "allowReserved": false
-          },
-          {
-            "name": "version_scope",
-            "in": "query",
-            "schema": {
-              "oneOf": [
-                {
-                  "items": {
-                    "$ref": "#/components/schemas/RecordVersionShortcut"
-                  },
-                  "type": "array"
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            },
-            "required": false,
-            "deprecated": false,
-            "allowEmptyValue": false,
-            "allowReserved": false
-          },
-          {
-            "name": "status",
-            "in": "query",
-            "schema": {
-              "oneOf": [
-                {
-                  "items": {
-                    "$ref": "#/components/schemas/RecordStatus"
-                  },
-                  "type": "array"
-                },
-                {
-                  "type": "null"
-                }
               ]
             },
             "required": false,
@@ -21540,12 +21618,7 @@
             "name": "creator_match",
             "in": "query",
             "schema": {
-              "type": "string",
-              "enum": [
-                "any",
-                "all"
-              ],
-              "default": "any"
+              "$ref": "#/components/schemas/MatchMode"
             },
             "required": false,
             "deprecated": false,
@@ -21559,6 +21632,59 @@
               "oneOf": [
                 {
                   "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "tag_match",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/MatchMode"
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "criterion",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "items": {
+                    "$ref": "#/components/schemas/RecordCriterion"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "items": {
+                    "$ref": "#/components/schemas/RecordStatus"
+                  },
+                  "type": "array"
                 },
                 {
                   "type": "null"
@@ -21802,25 +21928,6 @@
             "allowReserved": false
           },
           {
-            "name": "edition",
-            "in": "query",
-            "schema": {
-              "type": [
-                "null",
-                "string"
-              ],
-              "enum": [
-                "Java",
-                "Bedrock",
-                null
-              ]
-            },
-            "required": false,
-            "deprecated": false,
-            "allowEmptyValue": false,
-            "allowReserved": false
-          },
-          {
             "name": "build_kind",
             "in": "query",
             "schema": {
@@ -21842,13 +21949,32 @@
             "allowReserved": false
           },
           {
-            "name": "criterion",
+            "name": "edition",
+            "in": "query",
+            "schema": {
+              "type": [
+                "null",
+                "string"
+              ],
+              "enum": [
+                "Java",
+                "Bedrock",
+                null
+              ]
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "tag_id",
             "in": "query",
             "schema": {
               "oneOf": [
                 {
                   "items": {
-                    "$ref": "#/components/schemas/RecordCriterion"
+                    "type": "integer"
                   },
                   "type": "array"
                 },
@@ -21979,12 +22105,7 @@
             "name": "creator_match",
             "in": "query",
             "schema": {
-              "type": "string",
-              "enum": [
-                "any",
-                "all"
-              ],
-              "default": "any"
+              "$ref": "#/components/schemas/MatchMode"
             },
             "required": false,
             "deprecated": false,
@@ -21998,6 +22119,38 @@
               "oneOf": [
                 {
                   "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "tag_match",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/MatchMode"
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "criterion",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "items": {
+                    "$ref": "#/components/schemas/RecordCriterion"
+                  },
+                  "type": "array"
                 },
                 {
                   "type": "null"
@@ -22221,25 +22374,6 @@
             "allowReserved": false
           },
           {
-            "name": "edition",
-            "in": "query",
-            "schema": {
-              "type": [
-                "null",
-                "string"
-              ],
-              "enum": [
-                "Java",
-                "Bedrock",
-                null
-              ]
-            },
-            "required": false,
-            "deprecated": false,
-            "allowEmptyValue": false,
-            "allowReserved": false
-          },
-          {
             "name": "build_kind",
             "in": "query",
             "schema": {
@@ -22261,13 +22395,32 @@
             "allowReserved": false
           },
           {
-            "name": "criterion",
+            "name": "edition",
+            "in": "query",
+            "schema": {
+              "type": [
+                "null",
+                "string"
+              ],
+              "enum": [
+                "Java",
+                "Bedrock",
+                null
+              ]
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "tag_id",
             "in": "query",
             "schema": {
               "oneOf": [
                 {
                   "items": {
-                    "$ref": "#/components/schemas/RecordCriterion"
+                    "type": "integer"
                   },
                   "type": "array"
                 },
@@ -22398,12 +22551,7 @@
             "name": "creator_match",
             "in": "query",
             "schema": {
-              "type": "string",
-              "enum": [
-                "any",
-                "all"
-              ],
-              "default": "any"
+              "$ref": "#/components/schemas/MatchMode"
             },
             "required": false,
             "deprecated": false,
@@ -22417,6 +22565,38 @@
               "oneOf": [
                 {
                   "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "tag_match",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/MatchMode"
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "criterion",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "items": {
+                    "$ref": "#/components/schemas/RecordCriterion"
+                  },
+                  "type": "array"
                 },
                 {
                   "type": "null"
@@ -22569,12 +22749,21 @@
             "allowReserved": false
           },
           {
-            "name": "criterion",
+            "name": "build_kind",
             "in": "query",
             "schema": {
-              "$ref": "#/components/schemas/RecordCriterion"
+              "oneOf": [
+                {
+                  "items": {
+                    "$ref": "#/components/schemas/BuildKind"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
-            "description": "A metric by which records are classified.",
             "required": false,
             "deprecated": false,
             "allowEmptyValue": false,
@@ -22600,13 +22789,13 @@
             "allowReserved": false
           },
           {
-            "name": "build_kind",
+            "name": "tag_id",
             "in": "query",
             "schema": {
               "oneOf": [
                 {
                   "items": {
-                    "$ref": "#/components/schemas/BuildKind"
+                    "type": "integer"
                   },
                   "type": "array"
                 },
@@ -22737,12 +22926,7 @@
             "name": "creator_match",
             "in": "query",
             "schema": {
-              "type": "string",
-              "enum": [
-                "any",
-                "all"
-              ],
-              "default": "any"
+              "$ref": "#/components/schemas/MatchMode"
             },
             "required": false,
             "deprecated": false,
@@ -22762,6 +22946,29 @@
                 }
               ]
             },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "tag_match",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/MatchMode"
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "criterion",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/RecordCriterion"
+            },
+            "description": "A metric by which records are classified.",
             "required": false,
             "deprecated": false,
             "allowEmptyValue": false,
@@ -22979,25 +23186,6 @@
             "allowReserved": false
           },
           {
-            "name": "edition",
-            "in": "query",
-            "schema": {
-              "type": [
-                "null",
-                "string"
-              ],
-              "enum": [
-                "Java",
-                "Bedrock",
-                null
-              ]
-            },
-            "required": false,
-            "deprecated": false,
-            "allowEmptyValue": false,
-            "allowReserved": false
-          },
-          {
             "name": "build_kind",
             "in": "query",
             "schema": {
@@ -23019,13 +23207,32 @@
             "allowReserved": false
           },
           {
-            "name": "criterion",
+            "name": "edition",
+            "in": "query",
+            "schema": {
+              "type": [
+                "null",
+                "string"
+              ],
+              "enum": [
+                "Java",
+                "Bedrock",
+                null
+              ]
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "tag_id",
             "in": "query",
             "schema": {
               "oneOf": [
                 {
                   "items": {
-                    "$ref": "#/components/schemas/RecordCriterion"
+                    "type": "integer"
                   },
                   "type": "array"
                 },
@@ -23156,12 +23363,7 @@
             "name": "creator_match",
             "in": "query",
             "schema": {
-              "type": "string",
-              "enum": [
-                "any",
-                "all"
-              ],
-              "default": "any"
+              "$ref": "#/components/schemas/MatchMode"
             },
             "required": false,
             "deprecated": false,
@@ -23175,6 +23377,38 @@
               "oneOf": [
                 {
                   "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "tag_match",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/MatchMode"
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "criterion",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "items": {
+                    "$ref": "#/components/schemas/RecordCriterion"
+                  },
+                  "type": "array"
                 },
                 {
                   "type": "null"
@@ -49544,6 +49778,15 @@
           }
         ]
       },
+      "MatchMode": {
+        "type": "string",
+        "enum": [
+          "any",
+          "all"
+        ],
+        "title": "MatchMode",
+        "default": "any"
+      },
       "MediaKind": {
         "type": "string",
         "enum": [
@@ -54494,6 +54737,9 @@
             "maxItems": 16,
             "uniqueItems": true,
             "description": "Door openings, as `GET /v1/records/categories` names them."
+          },
+          "tag_match": {
+            "$ref": "#/components/schemas/MatchMode"
           },
           "tags": {
             "items": {

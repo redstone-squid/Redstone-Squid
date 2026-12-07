@@ -1,6 +1,7 @@
 """Build read and write routes."""
 
 import re
+from dataclasses import replace
 from pathlib import Path
 from typing import Annotated, Literal
 from uuid import UUID
@@ -13,6 +14,7 @@ from litestar.openapi.datastructures import ResponseSpec
 from litestar.params import FromPath, FromQuery, HeaderParameter, JSONBody
 from litestar.response import File
 from msgspec import Meta
+from pydantic import SkipValidation
 
 from squid.api.contract import ANONYMOUS, DEVICE, SERVICE, WEB, WEB_WRITE, browser_only, contract, transport_only
 from squid.api.dependencies import (
@@ -67,6 +69,7 @@ from squid.core.builds.history import PublicBuildRevision
 from squid.core.builds.models import Build
 from squid.core.edits.domain import EditCommand, EditValues, LatestRevision, Revision
 from squid.core.exports import ExportFormat
+from squid.core.filters import MatchMode
 from squid.core.pagination import ChronologicalSort
 from squid.core.permissions.application import PermissionService
 from squid.core.permissions.domain.catalogue import (
@@ -129,28 +132,51 @@ async def edit_build(
     return Response(detail, headers=headers)
 
 
-async def build_listing(
-    permissions: Permissions,
-    caller: CurrentCaller,
-    door_opening: DoorOpeningFilter,
-    status: FromQuery[list[BuildStatusFilter] | None] = None,
+BuildFilters = NamedDependency[SkipValidation[BuildListFilters]]
+
+
+def build_filters(
     category: FromQuery[list[BuildCategory] | None] = None,
     version_id: FromQuery[list[Annotated[int, Meta(ge=1)]] | None] = None,
     tag_id: FromQuery[list[int] | None] = None,
     tag_slug: FromQuery[list[str] | None] = None,
     account_id: FromQuery[list[UUID] | None] = None,
     creator_name_id: FromQuery[list[Annotated[int, Meta(ge=1)]] | None] = None,
+    account_match: FromQuery[MatchMode] = MatchMode.ANY,
+    creator_match: FromQuery[MatchMode] = MatchMode.ANY,
+    version_match: FromQuery[MatchMode] = MatchMode.ANY,
+    tag_match: FromQuery[MatchMode] = MatchMode.ALL,
+) -> BuildListFilters:
+    return BuildListFilters(
+        tuple(dict.fromkeys(category or ())),
+        tuple(dict.fromkeys(version_id or ())),
+        tag_ids=tuple(dict.fromkeys(tag_id or ())),
+        tag_slugs=tuple(dict.fromkeys(tag_slug or ())),
+        public_account_ids=tuple(dict.fromkeys(account_id or ())),
+        creator_name_ids=tuple(dict.fromkeys(creator_name_id or ())),
+        account_match=account_match,
+        creator_match=creator_match,
+        version_match=version_match,
+        tag_match=tag_match,
+    )
+
+
+async def build_listing(
+    permissions: Permissions,
+    caller: CurrentCaller,
+    door_opening: DoorOpeningFilter,
+    filters: BuildFilters,
+    status: FromQuery[list[BuildStatusFilter] | None] = None,
     submitted_by: FromQuery[list[Literal["me"]] | None] = None,
     *,
     unattributed: bool = False,
 ) -> tuple[frozenset[BuildStatus], int | None, BuildListFilters]:
-    if unattributed and not creator_name_id:
+    if unattributed and not filters.creator_name_ids:
         detail = "unattributed needs creator_name_id."
         raise ValidationException(detail)
     submitter_id = caller.require_account_id() if submitted_by is not None else None
     if status:
-        requested = frozenset(item.to_domain() for item in status)
-        statuses = requested if len(requested) == 1 else frozenset()
+        statuses = frozenset(item.to_domain() for item in status)
     else:
         statuses = frozenset(BuildStatus) if submitter_id is not None else frozenset({BuildStatus.APPROVED})
     if statuses != {BuildStatus.APPROVED} and submitter_id is None:
@@ -158,16 +184,7 @@ async def build_listing(
     return (
         statuses,
         submitter_id,
-        BuildListFilters(
-            tuple(dict.fromkeys(category or ())),
-            tuple(dict.fromkeys(version_id or ())),
-            tag_ids=tuple(dict.fromkeys(tag_id or ())),
-            tag_slugs=tuple(dict.fromkeys(tag_slug or ())),
-            public_account_ids=tuple(dict.fromkeys(account_id or ())),
-            creator_name_ids=tuple(dict.fromkeys(creator_name_id or ())),
-            unattributed=unattributed,
-            door_opening=door_opening,
-        ),
+        replace(filters, unattributed=unattributed, door_opening=door_opening),
     )
 
 
@@ -184,13 +201,8 @@ async def export_builds(
     caller: CurrentCaller,
     permissions: Permissions,
     door_opening: DoorOpening,
+    filters: BuildFilters,
     status: FromQuery[list[BuildStatusFilter] | None] = None,
-    category: FromQuery[list[BuildCategory] | None] = None,
-    version_id: FromQuery[list[Annotated[int, Meta(ge=1)]] | None] = None,
-    tag_id: FromQuery[list[int] | None] = None,
-    tag_slug: FromQuery[list[str] | None] = None,
-    account_id: FromQuery[list[UUID] | None] = None,
-    creator_name_id: FromQuery[list[Annotated[int, Meta(ge=1)]] | None] = None,
     unattributed: FromQuery[bool] = False,
     submitted_by: FromQuery[list[Literal["me"]] | None] = None,
     sort: FromQuery[BuildListSort] = BuildListSort.ID,
@@ -201,13 +213,8 @@ async def export_builds(
         permissions,
         caller,
         door_opening,
+        filters,
         status,
-        category,
-        version_id,
-        tag_id,
-        tag_slug,
-        account_id,
-        creator_name_id,
         submitted_by,
         unattributed=unattributed,
     )
@@ -422,12 +429,7 @@ async def get_build_media(
 async def list_build_openings(
     build_queries: BuildQueries,
     caller: CurrentCaller,
-    category: FromQuery[list[BuildCategory] | None] = None,
-    version_id: FromQuery[list[Annotated[int, Meta(ge=1)]] | None] = None,
-    tag_id: FromQuery[list[int] | None] = None,
-    tag_slug: FromQuery[list[str] | None] = None,
-    account_id: FromQuery[list[UUID] | None] = None,
-    creator_name_id: FromQuery[list[Annotated[int, Meta(ge=1)]] | None] = None,
+    filters: BuildFilters,
 ) -> list[OpeningChoice]:
     """Suggest door openings for the approved builds these filters list, each with its build count.
 
@@ -435,14 +437,6 @@ async def list_build_openings(
     suggestion's expression as opening to /v1/builds to list it. Suggestions without builds are
     left out.
     """
-    filters = BuildListFilters(
-        tuple(dict.fromkeys(category or ())),
-        tuple(dict.fromkeys(version_id or ())),
-        tag_ids=tuple(dict.fromkeys(tag_id or ())),
-        tag_slugs=tuple(dict.fromkeys(tag_slug or ())),
-        public_account_ids=tuple(dict.fromkeys(account_id or ())),
-        creator_name_ids=tuple(dict.fromkeys(creator_name_id or ())),
-    )
     return list(await build_queries.opening_choices(filters))
 
 
@@ -459,13 +453,8 @@ async def list_builds(
     permissions: Permissions,
     caller: CurrentCaller,
     door_opening: DoorOpening,
+    filters: BuildFilters,
     status: FromQuery[list[BuildStatusFilter] | None] = None,
-    category: FromQuery[list[BuildCategory] | None] = None,
-    version_id: FromQuery[list[Annotated[int, Meta(ge=1)]] | None] = None,
-    tag_id: FromQuery[list[int] | None] = None,
-    tag_slug: FromQuery[list[str] | None] = None,
-    account_id: FromQuery[list[UUID] | None] = None,
-    creator_name_id: FromQuery[list[Annotated[int, Meta(ge=1)]] | None] = None,
     unattributed: FromQuery[bool] = False,
     submitted_by: FromQuery[list[Literal["me"]] | None] = None,
     sort: FromQuery[BuildListSort] = BuildListSort.ID,
@@ -475,7 +464,7 @@ async def list_builds(
 ) -> Response[Page[PublicBuildSummary]]:
     """List builds in a named order, approved ones unless another status is selected.
 
-    Every tag_id and tag_slug must match. An opening keeps only doors. account_id and creator_name_id select builds with a
+    Tag selections default to all, creator and version selections to any. An opening keeps only doors. account_id and creator_name_id select builds with a
     matching credit in any role; together, both must match the same credit. unattributed keeps only
     credits under creator_name_id that no public profile owns. With submitted_by=me the caller sees their own builds in every status;
     other unpublished listings require build.submission.view_pending permission. Text search
@@ -485,13 +474,8 @@ async def list_builds(
         permissions,
         caller,
         door_opening,
+        filters,
         status,
-        category,
-        version_id,
-        tag_id,
-        tag_slug,
-        account_id,
-        creator_name_id,
         submitted_by,
         unattributed=unattributed,
     )
@@ -598,6 +582,7 @@ router = Router(
     dependencies={
         "build_queries": Provide(get_build_queries, sync_to_thread=False),
         "permissions": Provide(get_permissions, sync_to_thread=False),
+        "filters": Provide(build_filters, sync_to_thread=False),
         "door_opening": Provide(door_opening_filter, sync_to_thread=False),
     },
     path="/builds",

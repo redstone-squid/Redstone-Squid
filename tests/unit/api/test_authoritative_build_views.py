@@ -127,6 +127,7 @@ async def test_anonymous_status_filter_defaults_to_approved_only() -> None:
         graph.permissions,
         ANONYMOUS,
         ANY_DOOR_OPENING,
+        EMPTY_BUILD_FILTERS,
     )
 
     assert graph.build_queries.calls[-1].statuses == frozenset({BuildStatus.APPROVED})
@@ -142,6 +143,7 @@ async def test_pending_view_requires_an_authenticated_human() -> None:
             graph.permissions,
             ANONYMOUS,
             ANY_DOOR_OPENING,
+            EMPTY_BUILD_FILTERS,
             status=[BuildStatusFilter.PENDING],
         )
 
@@ -159,6 +161,7 @@ async def test_a_service_key_without_the_node_cannot_read_unreviewed_submissions
             graph.permissions,
             SERVICE,
             ANY_DOOR_OPENING,
+            EMPTY_BUILD_FILTERS,
             status=[BuildStatusFilter.REJECTED],
         )
 
@@ -177,6 +180,7 @@ async def test_a_key_carrying_the_node_is_still_bounded_by_its_owner() -> None:
             graph.permissions,
             owned,
             ANY_DOOR_OPENING,
+            EMPTY_BUILD_FILTERS,
             status=[BuildStatusFilter.REJECTED],
         )
 
@@ -193,6 +197,7 @@ async def test_non_administrator_user_cannot_read_unreviewed_submissions() -> No
             graph.permissions,
             ACCOUNT,
             ANY_DOOR_OPENING,
+            EMPTY_BUILD_FILTERS,
             status=[BuildStatusFilter.PENDING],
         )
 
@@ -206,6 +211,7 @@ async def test_administrator_reads_the_pending_queue() -> None:
         graph.permissions,
         ACCOUNT,
         ANY_DOOR_OPENING,
+        EMPTY_BUILD_FILTERS,
         status=[BuildStatusFilter.PENDING],
     )
 
@@ -225,6 +231,7 @@ async def test_id_anchors_address_the_pages_on_either_side() -> None:
             graph.permissions,
             ACCOUNT,
             ANY_DOOR_OPENING,
+            EMPTY_BUILD_FILTERS,
             page_size=1,
         )
     ).content
@@ -234,7 +241,9 @@ async def test_id_anchors_address_the_pages_on_either_side() -> None:
     assert first.prev is None
     assert (
         "Cache-Control"
-        not in (await list_builds.fn(graph.build_queries, graph.permissions, ACCOUNT, ANY_DOOR_OPENING)).headers
+        not in (
+            await list_builds.fn(graph.build_queries, graph.permissions, ACCOUNT, ANY_DOOR_OPENING, EMPTY_BUILD_FILTERS)
+        ).headers
     )
 
     back = (
@@ -243,6 +252,7 @@ async def test_id_anchors_address_the_pages_on_either_side() -> None:
             graph.permissions,
             ACCOUNT,
             ANY_DOOR_OPENING,
+            EMPTY_BUILD_FILTERS,
             page_size=1,
             cursor=PageCursor("id", 8, 8, backward=True).encode(),
         )
@@ -263,6 +273,7 @@ async def test_pagination_parameters_are_mutually_exclusive() -> None:
             graph.permissions,
             ACCOUNT,
             ANY_DOOR_OPENING,
+            EMPTY_BUILD_FILTERS,
             offset=20,
             cursor=PageCursor("id", 9, 9).encode(),
         )
@@ -280,6 +291,7 @@ async def test_a_cursor_pages_a_named_sort() -> None:
         graph.permissions,
         ACCOUNT,
         ANY_DOOR_OPENING,
+        EMPTY_BUILD_FILTERS,
         sort=BuildListSort.NEWEST,
         cursor=cursor.encode(),
     )
@@ -299,6 +311,7 @@ async def test_a_time_sorted_listing_pages_by_offset() -> None:
             graph.permissions,
             ACCOUNT,
             ANY_DOOR_OPENING,
+            EMPTY_BUILD_FILTERS,
             sort=BuildListSort.OLDEST,
             page_size=1,
             offset=20,
@@ -316,7 +329,9 @@ async def test_submitters_see_their_own_builds_in_every_status() -> None:
     graph = fakes(builds=[persisted_build(5), persisted_build(4, BuildStatus.REJECTED)])
 
     page = (
-        await list_builds.fn(graph.build_queries, graph.permissions, ACCOUNT, ANY_DOOR_OPENING, submitted_by=["me"])
+        await list_builds.fn(
+            graph.build_queries, graph.permissions, ACCOUNT, ANY_DOOR_OPENING, EMPTY_BUILD_FILTERS, submitted_by=["me"]
+        )
     ).content
 
     call = graph.build_queries.calls[-1]
@@ -333,7 +348,12 @@ async def test_an_account_submitter_can_list_builds_without_discord() -> None:
 
     page = (
         await list_builds.fn(
-            graph.build_queries, graph.permissions, minecraft_only, ANY_DOOR_OPENING, submitted_by=["me"]
+            graph.build_queries,
+            graph.permissions,
+            minecraft_only,
+            ANY_DOOR_OPENING,
+            EMPTY_BUILD_FILTERS,
+            submitted_by=["me"],
         )
     ).content
 
@@ -355,6 +375,7 @@ async def test_own_build_anchors_stay_scoped_to_the_submitter() -> None:
         graph.permissions,
         other,
         ANY_DOOR_OPENING,
+        EMPTY_BUILD_FILTERS,
         submitted_by=["me"],
         cursor=PageCursor("id", 9, 9).encode(),
     )
@@ -368,4 +389,6 @@ async def test_own_build_anchors_stay_scoped_to_the_submitter() -> None:
 async def test_own_builds_reject_a_service_credential() -> None:
     graph = fakes()
     with pytest.raises(AuthenticationError):
-        await list_builds.fn(graph.build_queries, graph.permissions, SERVICE, ANY_DOOR_OPENING, submitted_by=["me"])
+        await list_builds.fn(
+            graph.build_queries, graph.permissions, SERVICE, ANY_DOOR_OPENING, EMPTY_BUILD_FILTERS, submitted_by=["me"]
+        )
