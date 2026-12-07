@@ -4,23 +4,6 @@ The `admin records-lookup` unmatched-category report (`b03322f1d85e`) was fixed 
 systemic structured-error migration in `docs/plans/completed/structured-errors.md`; the application/domain
 architecture rule now rejects new bare builtin raises.
 
-## `mention_fallback_search`'s own guard clause is unreachable
-
-`SearchCog.mention_fallback_search` (`squid/bot/submission/search.py:318-353`) is an
-`on_command_error` listener meant to fall back to a search when a mention isn't a real command. It
-asserts `ctx.command is None` at line 328 to scope itself to non-commands, then *later* (line 341)
-checks `ctx.invoked_parents or ctx.invoked_subcommand` and logs "A CommandNotFound is being raised
-despite a subcommand being invoked" before returning cleanly — the author's own comment above it
-says "this should never happen, but just in case." It does happen: discord.py raises
-`CommandNotFound` with `ctx.command` set to the parent group when a mention names a real group but
-an unknown subcommand, and that hits the assert first, so the guard clause below it is dead code.
-The assert then blows up inside `on_command_error` itself, so the original `CommandNotFound` is
-never actually handled — discord.py just logs "Ignoring exception in on_command_error" instead.
-Confirmed still present in the current tree; caught 4 times in production error reports on
-2026-08-17 between 04:36 and 06:35 UTC (references `c6f9a82d6436`, `29887f2aef04`, `31f47752a5c2`,
-`b573f90c414b`). Move the assert after the `invoked_parents`/`invoked_subcommand` check, or drop
-it — the check it guards against is already handled two lines below.
-
 ## `on_message` build inference has no error boundary
 
 `BuildCommands.infer_build_from_message` (`squid/bot/submission/cog.py`) is a raw
@@ -36,34 +19,8 @@ channel using mixed Java/Bedrock language. The same gap swallows any other excep
 version resolution, not just this one; `infer_build_from_message` needs the same kind of error
 boundary the app-command surfaces already have.
 
-Still firing: five more in the 2026-08-18 error reports, between 04:10 and 11:09 UTC (references
-`d9b016be8c19`, `c0b62ea509e8`, `5887677059b6`, `d8c413752442`, `c5e9d013946d`), and two more
-on 2026-08-18 20:13 UTC and 2026-08-19 11:34 UTC (`23c7639b6fe5`, `b7f54dc478c8`). All seven came
-through the bare-`ValueError` hole below rather than `_edition_from_spec`, which makes that the
-dominant trigger in practice — but the missing boundary is what turns any of them into a silent
-drop, so it is still the fix that matters.
-
-## `VersionService.resolve_spec` leaks bare `ValueError` on non-numeric version text
-
-`resolve_spec` parses version numbers with `tuple(map(int, value.split(".")))` at three sites —
-inline at `squid/core/versions/application/services.py:56`, and in `_parse_version_numbers` (line 85)
-and `_parse_range_end` (line 99). None of them validate first, so any token that is not an integer
-escapes as a raw `ValueError` from `int()`. Each of those functions raises `InvalidVersionError`
-two lines later for the *wrong arity* case, so the module already knows what the right error is;
-it just never reaches it, because `int()` throws before the length check runs.
-
-This is the most frequent error in the store: 5 of 40 reports, all from AI-inferred `version_spec`
-strings that carry prose the parser was never meant to see — `'Edition'` (from a spec like
-`Bedrock Edition 1.21`, where the `Bedrock`-stripping at line 41 leaves the word `Edition`
-behind), `'16+'`, `'16+ (shown as 1'`, and `'MCBE 1'` twice. The last two are the interesting
-ones: `MCBE` is not one of the two literals line 41 strips, so a Bedrock spec written the way
-players actually write it is resolved against the *Java* catalogue and then dies on the prefix.
-
-Being a builtin rather than a domain error, it also bypasses the structured-error handling the
-rest of the stack relies on — the `except InvalidVersionError` a caller would reasonably write
-does not catch it. Validate before `int()` in all three sites and raise `InvalidVersionError` with
-the offending text in `context`, and consider widening line 41's edition stripping to the aliases
-inference actually emits.
+Seven further reports on August 18–19 came from malformed numeric specs. The parser now raises
+`InvalidVersionError` for those inputs. The listener still needs to handle that error.
 
 ## `on_message_version_add` has no error boundary either
 

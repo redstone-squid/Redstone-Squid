@@ -140,7 +140,7 @@ class VersionService:
         Results follow selection order and catalog order within each selection.
         Overlapping selections can produce duplicates; unknown versions contribute
         no entries. An edition alone selects no particular release. Malformed
-        numeric input can raise ValueError.
+        version numbers raise InvalidVersionError.
         """
         edition = self._edition_from_spec(version_spec)
         normalized_spec = version_spec.replace("Java", "").replace("Bedrock", "").strip()
@@ -157,19 +157,19 @@ class VersionService:
             part = part.removeprefix("!").strip()
             if "-" in part:
                 start_text, end_text = self._range_bounds(part)
-                start = self._parse_version_numbers(start_text)
+                start = self._parse_range_start(start_text)
                 end = self._parse_range_end(end_text, available)
                 destination.extend(version for version in available if start <= version <= end)
             elif part.endswith("+"):
-                start = self._parse_version_numbers(part[:-1].strip())
+                start = self._parse_range_start(part[:-1].strip())
                 destination.extend(version for version in available if version >= start)
             else:
-                numbers = tuple(map(int, part.split(".")))
+                numbers = self._parse_version_numbers(part)
                 if len(numbers) == 2:
                     destination.extend(
                         version for version in available if version[0] == numbers[0] and version[1] == numbers[1]
                     )
-                elif len(numbers) == 3 and numbers in available:
+                elif numbers in available:
                     destination.append(numbers)
 
         exclusions = set(excluded)
@@ -197,14 +197,22 @@ class VersionService:
         return bounds
 
     @staticmethod
-    def _parse_version_numbers(value: str) -> tuple[int, int, int]:
-        numbers = tuple(map(int, value.split(".")))
+    def _parse_version_numbers(value: str) -> tuple[int, int] | tuple[int, int, int]:
+        msg = f"Invalid version number: {value!r}."
+        try:
+            numbers = tuple(map(int, value.split(".")))
+        except ValueError as exc:
+            raise InvalidVersionError(msg, context={"version": value}) from exc
+        if len(numbers) == 2 or len(numbers) == 3:
+            return numbers
+        raise InvalidVersionError(msg, context={"version": value})
+
+    @classmethod
+    def _parse_range_start(cls, value: str) -> tuple[int, int, int]:
+        numbers = cls._parse_version_numbers(value)
         if len(numbers) == 2:
             return numbers[0], numbers[1], 0
-        if len(numbers) == 3:
-            return numbers
-        msg = f"Invalid version number: {value!r}."
-        raise InvalidVersionError(msg, context={"version": value})
+        return numbers
 
     @classmethod
     def _parse_range_end(
@@ -212,12 +220,9 @@ class VersionService:
         value: str,
         available: list[tuple[int, int, int]],
     ) -> tuple[int, int, int]:
-        numbers = tuple(map(int, value.split(".")))
+        numbers = cls._parse_version_numbers(value)
         if len(numbers) == 3:
             return numbers
-        if len(numbers) != 2:
-            msg = f"Invalid version number: {value!r}."
-            raise InvalidVersionError(msg, context={"version": value})
         major, minor = numbers
         patches = [
             patch

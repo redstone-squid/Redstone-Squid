@@ -10,7 +10,7 @@ from squid.core.actors import ActingContext, AnonymousActor, UserActor, WorkerAc
 from squid.core.errors import AuthorizationError
 from squid.core.versions.application.services import VersionService
 from squid.core.versions.domain import Edition, MinecraftVersion, VersionCorrection, VersionEntry
-from squid.core.versions.errors import VersionCatalogUnavailableError, VersionNotFoundError
+from squid.core.versions.errors import InvalidVersionError, VersionCatalogUnavailableError, VersionNotFoundError
 from tests.support.unit_of_work import CommittedState, FakeUnitOfWork
 from tests.unit.api.fakes import EmptyPermissionStore
 
@@ -127,6 +127,26 @@ async def test_version_service_resolves_ranges_and_newest_version() -> None:
         "Java 1.20.0",
         "Java 1.21.0",
     ]
+
+
+@pytest.mark.parametrize(
+    ("spec", "invalid_version"),
+    [
+        ("Bedrock Edition 1.21", "Edition 1.21"),
+        ("1.21.0.1", "1.21.0.1"),
+        ("1.19 - 1.latest", "1.latest"),
+        ("1.first - 1.21", "1.first"),
+        ("1.latest+", "1.latest"),
+    ],
+)
+async def test_resolve_spec_reports_invalid_version_numbers(spec: str, invalid_version: str) -> None:
+    committed = CommittedState(FakeVersionRepository())
+    service = VersionService(uow_factory=partial(FakeVersionUnitOfWork, committed), actor=AnonymousActor())
+
+    with pytest.raises(InvalidVersionError) as exc_info:
+        await service.resolve_spec(spec)
+
+    assert exc_info.value.context == {"version": invalid_version}
 
 
 async def test_version_service_reports_an_empty_catalog_as_infrastructure_failure() -> None:
