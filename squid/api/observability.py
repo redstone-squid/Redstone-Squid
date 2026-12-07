@@ -29,4 +29,8 @@ def instrument_api_app(app: Litestar, config: ObservabilityConfig) -> None:
         return
 
     # OpenTelemetry types ASGI scopes as mappings; Litestar uses the equivalent TypedDicts.
-    app.asgi_handler = OpenTelemetryMiddleware(app.asgi_handler)  # type: ignore[bad-assignment]
+    # Per-message send and receive spans outnumbered the request spans without adding timing we use.
+    app.asgi_handler = OpenTelemetryMiddleware(  # type: ignore[bad-assignment]
+        app.asgi_handler,
+        exclude_spans=["send", "receive"],
+    )
