@@ -33,8 +33,8 @@ def filter_build_listing[S: Select[*tuple[Any, ...]]](
     statement = statement.where(Build.submission_status.in_(statuses))
     if submitter_account_id is not None:
         statement = statement.where(Build.submitter_account_id == submitter_account_id)
-    for category in filters.categories:
-        statement = statement.where(Build.category == category)
+    if filters.categories:
+        statement = statement.where(Build.category.in_(filters.categories))
     for version_id in filters.version_ids:
         statement = statement.where(
             select(BuildCompatibleVersion.build_id)
