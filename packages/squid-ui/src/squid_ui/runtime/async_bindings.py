@@ -9,7 +9,7 @@ also determines whether the UI can present pending status or must first settle.
 from dataclasses import dataclass
 
 from squid_reactivity.operations import OperationExecution
-from squid_reactivity.resources import AsyncBinding, PendingMode, Resource
+from squid_reactivity.resources import AsyncBinding, AtomicResource, PendingMode
 
 
 @dataclass(frozen=True, slots=True)
@@ -34,6 +34,6 @@ def async_render_policy(binding: AsyncBinding[object]) -> AsyncRenderPolicy:
     """
     if isinstance(binding, OperationExecution):
         return _OPERATION
-    if isinstance(binding, Resource) and binding.pending_mode is PendingMode.ATOMIC:
+    if isinstance(binding, AtomicResource):
         return _ATOMIC_RESOURCE
     return _RESOURCE

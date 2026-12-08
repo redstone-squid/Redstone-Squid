@@ -7,7 +7,7 @@ from typing import Any, Protocol, overload
 from squid_reactivity._access import ReactiveStateOwner, read_only
 from squid_reactivity._core import _Computed
 from squid_reactivity._errors import _AtomicResourcePending
-from squid_reactivity.resources import Failed, PendingMode, _AtomicResourceDescriptor
+from squid_reactivity.resources import Failed, _AtomicResourceDescriptor
 
 
 class _AsyncComputed:
@@ -17,7 +17,7 @@ class _AsyncComputed:
                 return await function(owner)
 
         load.__name__ = function.__name__
-        self.binding = _AtomicResourceDescriptor(load, pending_mode=PendingMode.ATOMIC)
+        self.binding = _AtomicResourceDescriptor(load)
 
     def __set_name__(self, owner: type, name: str) -> None:
         self.binding.__set_name__(owner, name)

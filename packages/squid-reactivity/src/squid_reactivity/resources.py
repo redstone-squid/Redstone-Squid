@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import StrEnum
 from types import TracebackType
-from typing import Any, Literal, Protocol, overload, override
+from typing import Any, Literal, Protocol, cast, overload, override
 
 from squid_reactivity._access import ReactiveStateOwner
 from squid_reactivity._addresses import CellAddress, SubscriberRegistry, SubscriptionSource, publish
@@ -191,12 +191,10 @@ class Resource[ValueT](AsyncBinding[ResourceStatus[ValueT]], _ReactiveSource, Su
         loader: Callable[[], Awaitable[ValueT]],
         *,
         name: str,
-        pending_mode: PendingMode,
         address: CellAddress | None = None,
     ) -> None:
         self._loader = loader
         self._label = name
-        self.pending_mode = pending_mode
         self._reactive_subscribers: SubscriberRegistry = {}
         self._address = address if address is not None else CellAddress(self, "status")
         self._status: ResourceStatus[ValueT] = Pending()
@@ -555,15 +553,10 @@ class _ResourceDescriptor[OwnerT: ReactiveStateOwner, ValueT]:
     """Bind a loader to a separate resource on each model instance."""
 
     _reactive_resource_descriptor = True
+    _kind: type[Resource[Any]] = Resource
 
-    def __init__(
-        self,
-        loader: Callable[[OwnerT], Awaitable[ValueT]],
-        *,
-        pending_mode: PendingMode,
-    ) -> None:
+    def __init__(self, loader: Callable[[OwnerT], Awaitable[ValueT]]) -> None:
         self.loader = loader
-        self.pending_mode = pending_mode
         self.public_name = loader.__name__
         self._name = ""
 
@@ -584,11 +577,10 @@ class _ResourceDescriptor[OwnerT: ReactiveStateOwner, ValueT]:
             return self
         bound = instance.__dict__.get(self._name)
         if bound is None:
-            bound = Resource(
+            bound = self._kind(
                 instance,
                 lambda: self.loader(instance),
                 name=f"{type(instance).__name__}.{self.public_name}",
-                pending_mode=self.pending_mode,
                 address=CellAddress(instance, self.public_name),
             )
             instance.__dict__[self._name] = bound
@@ -597,7 +589,9 @@ class _ResourceDescriptor[OwnerT: ReactiveStateOwner, ValueT]:
 
 
 class _AtomicResourceDescriptor[OwnerT: ReactiveStateOwner, ValueT](_ResourceDescriptor[OwnerT, ValueT]):
-    """Bind an atomic resource while preserving its narrowed descriptor type."""
+    """Bind an atomic resource. Overrides __get__ only to narrow its type."""
+
+    _kind = AtomicResource
 
     @overload
     def __get__(self, instance: None, owner: type | None = None) -> _AtomicResourceDescriptor[OwnerT, ValueT]: ...
@@ -611,18 +605,7 @@ class _AtomicResourceDescriptor[OwnerT: ReactiveStateOwner, ValueT](_ResourceDes
     ) -> _AtomicResourceDescriptor[OwnerT, ValueT] | AtomicResource[ValueT]:
         if instance is None:
             return self
-        bound = instance.__dict__.get(self._name)
-        if bound is None:
-            bound = AtomicResource(
-                instance,
-                lambda: self.loader(instance),
-                name=f"{type(instance).__name__}.{self.public_name}",
-                pending_mode=self.pending_mode,
-                address=CellAddress(instance, self.public_name),
-            )
-            instance.__dict__[self._name] = bound
-        _observe(bound)
-        return bound
+        return cast(AtomicResource[ValueT], super().__get__(instance, owner))
 
 
 @overload
@@ -679,7 +662,7 @@ def resource(
         function: Callable[[Any], Awaitable[Any]],
     ) -> _ResourceDescriptor[ReactiveStateOwner, Any] | _AtomicResourceDescriptor[ReactiveStateOwner, Any]:
         descriptor = _AtomicResourceDescriptor if pending is PendingMode.ATOMIC else _ResourceDescriptor
-        return descriptor(function, pending_mode=pending)
+        return descriptor(function)
 
     return decorate if loader is None else decorate(loader)
 

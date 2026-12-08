@@ -15,7 +15,7 @@ from squid_reactivity import (
     watch,
 )
 from squid_reactivity.diagnostics import ResourceEventSnapshot
-from squid_reactivity.resources import Pending, PendingMode, Ready, Resource, abandon_superseded_loads, resource
+from squid_reactivity.resources import Pending, Ready, Resource, abandon_superseded_loads, resource
 from squid_reactivity.transactions import TransactionContext
 from squid_reactivity.transactions._context import causal_scope
 
@@ -290,7 +290,7 @@ async def test_standalone_resource_notifies_readers_without_an_owner_callback() 
     async def load() -> str:
         return source.key
 
-    value = Resource(source, load, name="standalone", pending_mode=PendingMode.EXPLICIT)
+    value = Resource(source, load, name="standalone")
     with observe_reads() as observation:
         assert value.status == Pending()
     seen = []
