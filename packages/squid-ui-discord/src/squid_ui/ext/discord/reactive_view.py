@@ -23,34 +23,60 @@ class ReactiveView(discord.ui.View, Reactive):
         Await this in the command. Button callbacks own their interaction responses.
         Cancellation or a delivery failure stops the view and releases subscriptions.
         """
-        if self._mounted or self.is_finished() or self.is_dispatching():
-            msg = "mount requires a fresh view"
-            raise RuntimeError(msg)
-        self._mounted = True
-        dirty = asyncio.Event()
-        subscriptions = Subscriptions(lambda _: dirty.set())
+        await _mount(self, interaction, ephemeral)
 
-        def content() -> str:
-            dirty.clear()
-            with observe_reads() as reads:
-                result = self.render()
-            subscriptions.stage(reads.addresses())
-            subscriptions.commit()
-            return result
 
-        async def refresh() -> None:
-            while True:
-                await dirty.wait()
-                if self.is_finished():
-                    return
-                await interaction.edit_original_response(content=content(), view=self)
+class ReactiveLayoutView(discord.ui.LayoutView, Reactive):
+    """Render a Components V2 message using native layout items."""
 
-        try:
-            await interaction.response.send_message(content(), view=self, ephemeral=ephemeral)
-            async with anyio.create_task_group() as tasks:
-                tasks.start_soon(refresh)
-                await self.wait()
-                tasks.cancel_scope.cancel()
-        finally:
-            subscriptions.close()
-            self.stop()
+    _mounted: bool = False
+
+    def render(self) -> None:
+        """Update the view's items from tracked state."""
+        raise NotImplementedError
+
+    async def mount(self, interaction: discord.Interaction, *, ephemeral: bool = False) -> None:
+        """Send the layout and refresh it until the view finishes."""
+        await _mount(self, interaction, ephemeral)
+
+
+async def _mount(view: ReactiveView | ReactiveLayoutView, interaction: discord.Interaction, ephemeral: bool) -> None:
+    if view._mounted or view.is_finished() or view.is_dispatching():
+        msg = "mount requires a fresh view"
+        raise RuntimeError(msg)
+    view._mounted = True
+    dirty = asyncio.Event()
+    subscriptions = Subscriptions(lambda _: dirty.set())
+
+    def content() -> str | None:
+        dirty.clear()
+        with observe_reads() as reads:
+            result = view.render()
+        subscriptions.stage(reads.addresses())
+        subscriptions.commit()
+        return result
+
+    async def refresh() -> None:
+        while True:
+            await dirty.wait()
+            if view.is_finished():
+                return
+            text = content()
+            if isinstance(view, ReactiveLayoutView):
+                await interaction.edit_original_response(view=view)
+            else:
+                await interaction.edit_original_response(content=text, view=view)
+
+    try:
+        text = content()
+        if isinstance(view, ReactiveLayoutView):
+            await interaction.response.send_message(view=view, ephemeral=ephemeral)
+        else:
+            await interaction.response.send_message(text, view=view, ephemeral=ephemeral)
+        async with anyio.create_task_group() as tasks:
+            tasks.start_soon(refresh)
+            await view.wait()
+            tasks.cancel_scope.cancel()
+    finally:
+        subscriptions.close()
+        view.stop()
