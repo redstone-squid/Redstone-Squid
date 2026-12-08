@@ -8,12 +8,12 @@ action: submitting a draft, or reviewing and saving changes to a saved build.
 from collections.abc import Sequence
 from dataclasses import dataclass
 from functools import partial
-from typing import Any
 
 import squid_ui as sl
 import squid_ui.ext.discord as sd
 from squid.bot.submission.ui.sections import AnswerWorkspace, SectionEditorScreen, modal_chunks, present_chunk_form
 from squid.core.i18n import tr
+from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 
 @dataclass(frozen=True)
@@ -29,9 +29,20 @@ class BuildEditorScreen[ResultT, WorkspaceT: AnswerWorkspace](sd.Screen[ResultT]
 
     workspace: WorkspaceT
 
-    def section_overview(self, sections: Sequence[EditorSection]) -> list[Any]:
-        return [
-            sl.cluster(
+    def __init__(self, workspace: WorkspaceT) -> None:
+        self.workspace = workspace
+        self._section_rows: dict[str, tuple[EditorSection, sl.LayoutNode[ComponentsV2Target, sd.Request]]] = {}
+
+    def section_overview(
+        self, sections: Sequence[EditorSection]
+    ) -> list[sl.LayoutNode[ComponentsV2Target, sd.Request]]:
+        rows: dict[str, tuple[EditorSection, sl.LayoutNode[ComponentsV2Target, sd.Request]]] = {}
+        for section in sections:
+            previous = self._section_rows.get(section.key)
+            if previous is not None and previous[0] == section:
+                rows[section.key] = previous
+                continue
+            row = sl.cluster(
                 sl.paragraph(section.text),
                 sl.action_row(
                     sl.action(
@@ -42,8 +53,9 @@ class BuildEditorScreen[ResultT, WorkspaceT: AnswerWorkspace](sd.Screen[ResultT]
                 ),
                 key=section.key,
             ).unbreakable()
-            for section in sections
-        ]
+            rows[section.key] = section, row
+        self._section_rows = rows
+        return [row for _, row in rows.values()]
 
     async def _edit_section(self, section_id: str, event: sd.PressEvent) -> None:
         """Open the section's modal, or its own editor message if a modal cannot hold it."""

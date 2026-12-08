@@ -46,13 +46,13 @@ from squid.bot.submission.ui.editor import BuildEditorScreen, EditorSection
 from squid.bot.submission.ui.sections import (
     DETAIL_SESSION,
     DIMENSION_GROUPS,
+    SectionAnswers,
     closed_detail,
     dimension_groups,
     done_row,
     form_sections,
     is_empty,
     problem_text,
-    section_text,
 )
 from squid.bot.utils.accounts import get_or_create_discord_account_id
 from squid.core.accounts.domain import IdentityProvider
@@ -523,7 +523,7 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
 
     def __init__(self, workspace: DraftWorkspace) -> None:
         self.session_id: UUID | None = None
-        self.workspace = workspace
+        super().__init__(workspace)
 
     @classmethod
     async def load(
@@ -627,9 +627,8 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
     def _overview(self, phase: Phase) -> list[Any]:
         """Page through draft sections while keeping submission actions visible."""
         ws = self.workspace
-        sections = self.section_overview(
-            [EditorSection(section.id, section_text(ws, section)) for section in ws.sections]
-        )
+        answers = SectionAnswers(ws)
+        sections = self.section_overview([EditorSection(section.id, answers.text(section)) for section in ws.sections])
         files: list[Any] = [
             sl.cluster(
                 sl.paragraph(_files_text(ws)),
@@ -638,6 +637,7 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
                     if ws.attachments
                     else sl.action(tr(t"draft-editor-add-files = Add files"), self._add_files, key="add_files")
                 ),
+                key="draft-files",
             ).unbreakable()
         ]
         if any(file.kind == "schematic" for file in ws.attachments):
@@ -729,7 +729,8 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
     def _summary(self, phase: Phase) -> list[Any]:
         """Read-only answers for phases where the draft can no longer be edited."""
         ws = self.workspace
-        children: list[Any] = [sl.paragraph(section_text(ws, section)).truncate() for section in ws.sections]
+        answers = SectionAnswers(ws)
+        children: list[Any] = [sl.paragraph(answers.text(section)).truncate() for section in ws.sections]
         children.append(sl.paragraph(_files_text(ws)).truncate())
         if phase is Phase.CREATING:
             children.extend(

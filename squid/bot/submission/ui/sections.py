@@ -17,7 +17,7 @@ opening_depth; editors show and edit each triple as one "5 x 7 x 4" value (see D
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
-from functools import partial
+from functools import cached_property, partial
 from typing import Any, Protocol, cast, override
 
 import squid_ui as sl
@@ -203,7 +203,8 @@ class SectionEditorScreen(sd.Screen[None]):
             return closed
         if section is None:
             return (sl.status(tr(t"draft-editor-section-gone = This section is no longer part of the form.")),)
-        answers = ws.answers
+        section_answers = SectionAnswers(ws)
+        answers = section_answers.answers
         children: list[Any] = [sl.heading(md(t"{section.title}"))]
         if ws.notice:
             children.append(sl.paragraph(t"⚠️ {ws.notice}"))
@@ -217,7 +218,7 @@ class SectionEditorScreen(sd.Screen[None]):
             elif (chunk := chunks.get(field.id)) is not None:
                 children.append(
                     sl.cluster(
-                        sl.paragraph(Text.join("\n", _answer_lines(ws, chunk.fields, answers, show_empty=True))),
+                        sl.paragraph(Text.join("\n", section_answers.lines(chunk.fields, show_empty=True))),
                         sl.action_row(
                             sl.action(
                                 tr(t"draft-editor-edit = Edit"),
@@ -225,6 +226,7 @@ class SectionEditorScreen(sd.Screen[None]):
                                 key=f"form_{chunk.id}",
                             )
                         ),
+                        key=f"chunk_{chunk.id}",
                     ).unbreakable()
                 )
         children.extend((sl.divider().keep_with_next(), done_row(self._done)))
@@ -398,53 +400,52 @@ def form_sections(manifest: FormManifest, category: str, fields: Iterable[FormFi
     return tuple(section for section in sections if section.fields)
 
 
-def section_text(ws: AnswerWorkspace, section: FormSection, *, show_empty: bool = False) -> Text:
-    """The section title followed by one line per answer or missing required field.
+class SectionAnswers:
+    """Format sections from one set of answers and their form-wide validation result."""
 
-    With show_empty, empty optional fields get a "Not set" line too, as when reviewing a cleared value.
-    """
-    lines = _answer_lines(ws, section.fields, ws.answers, show_empty=show_empty)
-    if not lines:
-        lines = [md_tr(t"draft-editor-section-empty = *Optional. Nothing added yet.*")]
-    return Text.join("\n", (md(t"**{section.title}**"), *lines))
+    def __init__(self, workspace: AnswerWorkspace) -> None:
+        self.workspace = workspace
+        self.answers = workspace.answers
 
+    @cached_property
+    def errors(self) -> Mapping[str, str]:
+        ws = self.workspace
+        return ws.manifest.validate_answers(ws.category, self.answers, origin=ws.origin)
 
-def _answer_lines(
-    ws: AnswerWorkspace, fields: Sequence[FormField], answers: Mapping[str, JSONValue], *, show_empty: bool
-) -> list[TextLike]:
-    """Format "Label: value" lines, flagging missing required fields and invalid values.
+    def text(self, section: FormSection, *, show_empty: bool = False) -> Text:
+        lines = self.lines(section.fields, show_empty=show_empty)
+        if not lines:
+            lines = [md_tr(t"draft-editor-section-empty = *Optional. Nothing added yet.*")]
+        return Text.join("\n", (md(t"**{section.title}**"), *lines))
 
-    Empty optional fields are skipped unless show_empty is set, as in a section's own editor
-    where the submitter needs to see every field they can fill in.
-    """
-    errors = ws.manifest.validate_answers(ws.category, answers, origin=ws.origin)
-    groups = dimension_groups(fields)
-    grouped = {field_id for group in groups for field_id in group.field_ids}
-    lines: list[TextLike] = []
-    for field in fields:
-        group = next((group for group in groups if group.field_ids[0] == field.id), None)
-        if group is not None:
-            if (line := _dimensions_line(group, answers, errors, show_empty=show_empty)) is not None:
-                lines.append(line)
-            continue
-        if field.id in grouped:
-            continue
-        value = answers.get(field.id)
-        if field.id.endswith("_approximate") and field.id not in errors:
-            continue
-        label = Text(t"{field.label}: ")
-        if is_empty(value):
-            if field.required:
-                lines.append(label + md_tr(t"draft-editor-required = ⚠️ *Required*"))
-            elif show_empty:
-                lines.append(label + md_tr(t"draft-editor-not-set = *Not set*"))
-            continue
-        approximate = answers.get(f"{field.id}_approximate") is True
-        line = label + ("≈" if approximate else "") + _value_text(ws, field, value)
-        if (reason := errors.get(field.id)) is not None:
-            line = Text(t"{line} — ⚠️ {problem_text(reason)}")
-        lines.append(line)
-    return lines
+    def lines(self, fields: Sequence[FormField], *, show_empty: bool) -> list[TextLike]:
+        groups = dimension_groups(fields)
+        grouped = {field_id for group in groups for field_id in group.field_ids}
+        lines: list[TextLike] = []
+        for field in fields:
+            group = next((group for group in groups if group.field_ids[0] == field.id), None)
+            if group is not None:
+                if (line := _dimensions_line(group, self.answers, self.errors, show_empty=show_empty)) is not None:
+                    lines.append(line)
+                continue
+            if field.id in grouped:
+                continue
+            value = self.answers.get(field.id)
+            if field.id.endswith("_approximate") and field.id not in self.errors:
+                continue
+            label = Text(t"{field.label}: ")
+            if is_empty(value):
+                if field.required:
+                    lines.append(label + md_tr(t"draft-editor-required = ⚠️ *Required*"))
+                elif show_empty:
+                    lines.append(label + md_tr(t"draft-editor-not-set = *Not set*"))
+                continue
+            approximate = self.answers.get(f"{field.id}_approximate") is True
+            line = label + ("≈" if approximate else "") + _value_text(self.workspace, field, value)
+            if (reason := self.errors.get(field.id)) is not None:
+                line = Text(t"{line} — ⚠️ {problem_text(reason)}")
+            lines.append(line)
+        return lines
 
 
 def _dimensions_line(

@@ -30,7 +30,7 @@ from squid.bot.edit_history import history_controls
 from squid.bot.submission.build_card import CardRenderer
 from squid.bot.submission.ui.editor import BuildEditorScreen, EditorSection
 from squid.bot.submission.ui.expandable_size import DoorSizeEditor
-from squid.bot.submission.ui.sections import form_sections, problem_text, section_text
+from squid.bot.submission.ui.sections import SectionAnswers, form_sections, problem_text
 from squid.bot.ui import tr
 from squid.core.actors import Actor
 from squid.core.builds.application.edit_answers import BuildAnswers
@@ -312,7 +312,7 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
         self._changes = changes
         self._build_id: int = build.id
         self._base_revision = build.revision
-        self.workspace = workspace
+        super().__init__(workspace)
         self._authorize = authorize
         self.controller = EditController(client, actor, self._refresh_saved)
         self._render_build = render_build
@@ -445,9 +445,10 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
 
     def _sections(self) -> list[EditorSection]:
         ws = self.workspace
+        answers = SectionAnswers(ws)
         sections: list[EditorSection] = []
         for section in ws.sections:
-            text = section_text(ws, section)
+            text = answers.text(section)
             if (editor := self.section_editors.get(section.id)) is not None:
                 text = Text.join("\n", (text, editor.summary(ws)))
             field_ids = {field.id for field in section.fields}
@@ -466,13 +467,14 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
         ws = self.workspace
         changed = ws.changed_fields()
         removed = ws.removed_names()
+        answers = SectionAnswers(ws)
         sections: list[EditorSection] = []
         for section in ws.sections:
             fields = tuple(field for field in section.fields if field.id in changed)
             field_ids = {field.id for field in section.fields}
             lines: list[TextLike] = []
             if fields:
-                lines.append(section_text(ws, FormSection(section.id, section.title, fields), show_empty=True))
+                lines.append(answers.text(FormSection(section.id, section.title, fields), show_empty=True))
             if (editor := self.section_editors.get(section.id)) is not None and (
                 review := editor.review(ws)
             ) is not None:
