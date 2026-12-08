@@ -123,6 +123,7 @@ def _key(value: object) -> str | None:
     match value:
         case (
             sem.Group()
+            | sem.Cluster()
             | sem.Stack()
             | sem.Section()
             | sem.Paragraph()

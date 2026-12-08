@@ -234,6 +234,7 @@ class Stack[RenderTargetT = RenderTarget, ContextT = object](Container[RenderTar
 @dataclass(frozen=True, slots=True)
 class Cluster[RenderTargetT = RenderTarget, ContextT = object](Container[RenderTargetT, ContextT]):
     children: tuple[LayoutNode[RenderTargetT, ContextT], ...]
+    key: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

@@ -40,6 +40,7 @@ class BuildEditorScreen[ResultT, WorkspaceT: AnswerWorkspace](sd.Screen[ResultT]
                         key=f"edit_{section.key}",
                     )
                 ),
+                key=section.key,
             ).unbreakable()
             for section in sections
         ]

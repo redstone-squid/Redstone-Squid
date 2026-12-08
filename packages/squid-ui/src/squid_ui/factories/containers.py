@@ -43,9 +43,10 @@ def stack[RenderTargetT = RenderTarget, ContextT = object](
 
 def cluster[RenderTargetT = RenderTarget, ContextT = object](
     *children: ChildLike[RenderTargetT, ContextT],
+    key: str | None = None,
 ) -> Cluster[RenderTargetT, ContextT]:
     """Show related peers, such as tags, that can sit side by side or wrap."""
-    return Cluster(_children(children, "sl.cluster()"))
+    return Cluster(_children(children, "sl.cluster()"), key=key)
 
 
 def themed[RenderTargetT = RenderTarget, ContextT = object](
