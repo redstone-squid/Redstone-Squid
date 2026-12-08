@@ -2114,20 +2114,15 @@ def test_hardening_constraints(
                 connection.close()
 
         with engine.begin() as connection:
-            insert_version = text(
-                "INSERT INTO versions (edition, major_version, minor_version, patch_number) VALUES ('Java', 99, 0, 0)"
-            )
+            insert_version = text("INSERT INTO versions (edition, label, sort_order) VALUES ('Java', '99.0.0', 990000)")
             connection.execute(insert_version)
             with pytest.raises(DBAPIError), connection.begin_nested():
                 connection.execute(insert_version)
             for edition, major in (("Lego", 1), ("Java", -1)):
                 with pytest.raises(DBAPIError), connection.begin_nested():
                     connection.execute(
-                        text(
-                            "INSERT INTO versions (edition, major_version, minor_version, patch_number) "
-                            "VALUES (:edition, :major, 0, 0)"
-                        ),
-                        {"edition": edition, "major": major},
+                        text("INSERT INTO versions (edition, label, sort_order) VALUES (:edition, :label, 1)"),
+                        {"edition": edition, "label": f"{major}.0.0"},
                     )
 
             insert_code = text(
@@ -4247,5 +4242,45 @@ def test_door_timings_move_from_variants_onto_the_build(
             )
         with pytest.raises(DBAPIError, match="Measured timing variants exist"):
             command.upgrade(config, "98cd9e9d4982")
+    finally:
+        engine.dispose()
+
+
+def test_version_catalogue_preserves_numbered_releases_on_round_trip(
+    migration_database_url: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("SQUID_DATABASE_URL", migration_database_url)
+    config = Config(toml_file="pyproject.toml")
+    command.upgrade(config, "a84d2e0637bc")
+    engine = create_engine(migration_database_url)
+    try:
+        with engine.begin() as connection:
+            ids = (
+                connection.execute(
+                    text("""
+                INSERT INTO versions (edition, major_version, minor_version, patch_number, data_version)
+                VALUES ('Java', 42, 10, 0, 100), ('Java', 42, 2, 0, 99) RETURNING id
+            """)
+                )
+                .scalars()
+                .all()
+            )
+        command.upgrade(config, "c14a3062ef59")
+        with engine.begin() as connection:
+            rows = connection.execute(
+                text("""
+                SELECT id, label, release_kind, data_version FROM versions
+                WHERE label LIKE '42.%' ORDER BY sort_order
+            """)
+            ).all()
+            assert rows == [(ids[1], "42.2.0", "release", 99), (ids[0], "42.10.0", "release", 100)]
+        command.downgrade(config, "a84d2e0637bc")
+        with engine.begin() as connection:
+            assert connection.execute(
+                text("""
+                SELECT id, minor_version FROM versions WHERE major_version = 42 ORDER BY minor_version
+            """)
+            ).all() == [(ids[1], 2), (ids[0], 10)]
     finally:
         engine.dispose()

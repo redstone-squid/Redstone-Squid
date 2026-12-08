@@ -12,7 +12,7 @@ from squid.core.errors import ConflictError
 from squid.core.i18n import tr
 from squid.core.records.infrastructure.reads import RecordVersionAlias
 from squid.core.search.models import SearchDocument
-from squid.core.versions.domain import Edition, MinecraftVersion, VersionEntry, parse_version_string
+from squid.core.versions.domain import Edition, MinecraftVersion, VersionEntry
 from squid.core.versions.errors import InvalidVersionError, VersionExistsError, VersionInUseError
 from squid.core.versions.models import Version
 
@@ -33,16 +33,16 @@ class VersionRepository:
 
         Raises VersionExistsError when the catalogue already has the release.
         """
-        row = Version(
-            edition=version.edition,
-            major_version=version.major,
-            minor_version=version.minor,
-            patch_number=version.patch,
-            released_at=released_at,
-            breaks_compatibility=breaks_compatibility,
-        )
         await self._session().execute(
             select(func.pg_advisory_xact_lock(func.hashtextextended("build compatibility", 0)))
+        )
+        row = Version(
+            edition=version.edition,
+            label=version.number,
+            release_kind=version.release_kind,
+            sort_order=await self._position(version),
+            released_at=released_at,
+            breaks_compatibility=breaks_compatibility,
         )
         self._session().add(row)
         await self._flush(version)
@@ -74,10 +74,11 @@ class VersionRepository:
                 .where(RecordVersionAlias.version_id == row.id, RecordVersionAlias.name == "up_to_date")
                 .values(version_id=None)
             )
+        position = await self._position(entry.version, exclude=row.id)
         row.edition = entry.version.edition
-        row.major_version = entry.version.major
-        row.minor_version = entry.version.minor
-        row.patch_number = entry.version.patch
+        row.label = entry.version.number
+        row.release_kind = entry.version.release_kind
+        row.sort_order = position
         row.data_version = entry.data_version
         row.released_at = entry.released_at
         row.breaks_compatibility = entry.breaks_compatibility
@@ -127,12 +128,28 @@ class VersionRepository:
         return True
 
     async def list(self, edition: Edition) -> builtins.list[VersionEntry]:
-        statement = (
-            select(Version)
-            .where(Version.edition == edition)
-            .order_by(Version.major_version, Version.minor_version, Version.patch_number)
-        )
+        statement = select(Version).where(Version.edition == edition).order_by(Version.sort_order)
         return [self._to_entry(row) for row in (await self._session().scalars(statement)).all()]
+
+    async def _position(self, version: MinecraftVersion, *, exclude: int | None = None) -> int:
+        if version.position is not None:
+            return version.position
+        entries = await self.list(version.edition)
+        prior = None
+        for entry in entries:
+            if entry.id == exclude:
+                continue
+            following = entry.version.position
+            assert following is not None
+            if entry.version.number_key >= version.number_key:
+                if prior is None:
+                    return following - 1024
+                if following - prior < 2:
+                    msg = "Choose a catalogue position for this release."
+                    raise ConflictError(msg)
+                return (prior + following) // 2
+            prior = following
+        return (prior or 0) + 1024
 
     async def _flush(self, version: MinecraftVersion) -> None:
         try:
@@ -155,15 +172,13 @@ class VersionRepository:
     async def data_version_for(self, version_label: str) -> int | None:
         """Return the data version, or None for an invalid label, unknown release, or missing value."""
         try:
-            edition, major, minor, patch = parse_version_string(version_label)
+            version = MinecraftVersion.parse(version_label)
         except InvalidVersionError:
             return None
 
         statement = select(Version.data_version).where(
-            Version.edition == edition,
-            Version.major_version == major,
-            Version.minor_version == minor,
-            Version.patch_number == patch,
+            Version.edition == version.edition,
+            func.lower(Version.label) == version.number.lower(),
         )
         session = self._session()
         return await session.scalar(statement)
@@ -171,14 +186,9 @@ class VersionRepository:
     async def label_for_data_version(self, data_version: int) -> str | None:
         """Return the earliest matching catalogue release, or None if no release matches.
 
-        Order matches by major, minor, and patch version because multiple releases can share a data version.
+        Multiple releases can share a data version. Catalogue order breaks the tie.
         """
-        statement = (
-            select(Version)
-            .where(Version.data_version == data_version)
-            .order_by(Version.major_version, Version.minor_version, Version.patch_number)
-            .limit(1)
-        )
+        statement = select(Version).where(Version.data_version == data_version).order_by(Version.sort_order).limit(1)
         session = self._session()
         version = await session.scalar(statement)
         if version is None:

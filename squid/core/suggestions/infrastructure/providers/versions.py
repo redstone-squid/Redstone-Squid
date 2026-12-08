@@ -31,8 +31,11 @@ class VersionProvider:
     async def _load(self) -> tuple[Candidate, ...]:
         # Newest first, because an empty query should offer the versions people actually submit
         # against rather than the oldest ones the catalogue happens to start with.
-        names = sorted({str(version) for version in await self._versions.list_all()}, key=_sort_key)
-        return tuple(Candidate.create(name, kind="version") for name in names)
+        names = sorted(
+            await self._versions.list_all(),
+            key=VersionEntry.newest_first_key,
+        )
+        return tuple(Candidate.create(str(entry), kind="version") for entry in names)
 
 
 class VersionIdReader(Protocol):
@@ -57,12 +60,6 @@ class VersionIdProvider:
             Candidate.create(str(version_id), label=name, kind="version", terms=(name, str(version_id)))
             for version_id, name in await self._reader.version_ids()
         )
-
-
-def _sort_key(value: str) -> tuple[bool, tuple[int, ...]]:
-    """Order Java before Bedrock, and newer releases before older ones."""
-    edition, _, version = value.partition(" ")
-    return edition != "Java", tuple(-int(part) for part in version.split(".") if part.isdigit())
 
 
 class ConversionVersionReader(Protocol):

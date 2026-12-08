@@ -305,7 +305,7 @@ async def release_runs(session: AsyncSession, title_id: int) -> tuple[ReleaseRun
         )
         .outerjoin(TimelineOutcome, TimelineOutcome.id == TimelineCurrent.outcome_id)
         .where(Version.edition == title.edition)
-        .order_by(Version.major_version.desc(), Version.minor_version.desc(), Version.patch_number.desc())
+        .order_by(Version.sort_order.desc())
     )
     # Each run is its releases, newest first, and the holders and measurements they share.
     runs: list[tuple[list[Version], ReleaseRunHolding]] = []
@@ -327,7 +327,7 @@ async def release_runs(session: AsyncSession, title_id: int) -> tuple[ReleaseRun
         continues = True
     return tuple(
         ReleaseRun(
-            tuple(RecordRelease(release.id, *release.number) for release in releases),
+            tuple(RecordRelease.from_version(release.id, release.release) for release in releases),
             ReleaseRange(releases[-1].release, releases[0].release, releases[0].id == newest_id),
             *holding,
         )
@@ -513,9 +513,7 @@ async def build_titles(session: AsyncSession, build_ids: Collection[int]) -> dic
                 since=since,
                 until=until,
                 retired=not title.fingerprint,
-                release=None
-                if newest is None
-                else RecordRelease(newest, releases[newest].major, releases[newest].minor, releases[newest].patch),
+                release=None if newest is None else RecordRelease.from_version(newest, releases[newest]),
             )
         )
     return {
@@ -651,7 +649,7 @@ def _standing(title: TimelineTitle, outcome: StandingOutcome, release: Version |
         RecordCriterion(title.base_title),
         outcome,
         metrics=holder_metrics(title.build_kind, first.measurement) if first is not None else {},
-        release=RecordRelease(release.id, *release.number) if release is not None else None,
+        release=RecordRelease.from_version(release.id, release.release) if release is not None else None,
     )
 
 

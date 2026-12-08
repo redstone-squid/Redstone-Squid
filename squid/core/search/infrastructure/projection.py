@@ -386,7 +386,7 @@ class SearchProjectionLoader:
                     select(Version)
                     .join(BuildCompatibleVersion, BuildCompatibleVersion.version_id == Version.id)
                     .where(BuildCompatibleVersion.build_id == build_id)
-                    .order_by(Version.edition, Version.major_version, Version.minor_version, Version.patch_number)
+                    .order_by(Version.edition, Version.sort_order)
                 )
             ).all()
         )

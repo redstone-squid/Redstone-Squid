@@ -198,7 +198,7 @@ class BuildLoader:
                 (AccountProfile.account_id == BuildVersionReport.account_id) & AccountProfile.hidden.is_not(True),
             )
             .where(BuildCompatibleVersion.build_id.in_(build_ids))
-            .order_by(Version.edition, Version.major_version, Version.minor_version, Version.patch_number)
+            .order_by(Version.edition, Version.sort_order)
         ):
             compatibility[build_id].append(
                 VersionCompatibility(
@@ -228,7 +228,7 @@ class BuildLoader:
                 BuildVersionReport.id.in_(latest),
                 (BuildVersionReport.outcome == "incompatible") | BuildVersionReport.server_only,
             )
-            .order_by(Version.edition, Version.major_version, Version.minor_version, Version.patch_number)
+            .order_by(Version.edition, Version.sort_order)
         ):
             compatibility[report.build_id].append(
                 VersionCompatibility(

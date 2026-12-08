@@ -8,7 +8,7 @@ from typing import override
 
 from squid.core.errors import ValidationError
 from squid.core.i18n import tr
-from squid.core.versions.domain import Edition
+from squid.core.versions.domain import Edition, MinecraftVersion
 
 
 class RecordCriterion(StrEnum):
@@ -59,8 +59,16 @@ class RecordRelease:
     minor: int
     patch: int
 
+    label: str | None = None
+
+    @classmethod
+    def from_version(cls, version_id: int, version: MinecraftVersion) -> RecordRelease:
+        return cls(version_id, version.major, version.minor, version.patch, version.label)
+
     def name(self, edition: Edition) -> str:
         """The release's catalogue name, such as `Java 1.21.5`."""
+        if self.label:
+            return f"{edition} {self.label}"
         return f"{edition} {self.major}.{self.minor}.{self.patch}"
 
 

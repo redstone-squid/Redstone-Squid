@@ -37,6 +37,7 @@ class VersionRecorder(VersionService):
         edition: Edition | None = None,
         released_at: Instant | None = None,
         breaks_compatibility: bool = False,
+        sort_order: int | None = None,
     ) -> VersionEntry:
         self.add_calls.append((version_string, edition, breaks_compatibility))
         return VersionEntry(1, MinecraftVersion("Java", 1, 22, 0))

@@ -2,7 +2,7 @@
 
 import re
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from typing import Literal, override
 
@@ -18,27 +18,55 @@ VERSION_PATTERN = re.compile(r"^\W*(Java|Bedrock)? ?(\d+)\.(\d+)(?:\.(\d+))?\W*$
 
 @dataclass(frozen=True, slots=True)
 class MinecraftVersion:
-    """A Minecraft edition and three release-number components."""
+    """A numbered release, with its historical Beta label and stored catalogue position when applicable."""
 
     edition: Edition
     major: int
     minor: int
     patch: int
 
+    label: str | None = None
+    position: int | None = field(default=None, compare=False)
+
+    @classmethod
+    def parse(cls, value: str, edition: Edition | None = None) -> MinecraftVersion:
+        beta = re.fullmatch(r"(?:(Java|Bedrock)\s+)?Beta\s+(\d+)[.](\d+)(?:[.](\d+))?(_\d+)?", value.strip(), re.I)
+        if beta:
+            prefix, major, minor, patch, suffix = beta.groups()
+            if (edition or (prefix or "Java").title()) != "Java":
+                msg = "Historical Beta releases belong to Java."
+                raise InvalidVersionError(msg)
+            label = f"Beta {major}.{minor}" + (f".{patch}" if patch else "") + (suffix or "")
+            return cls("Java", int(major), int(minor), int(patch or 0), label)
+        parsed, major, minor, patch = parse_version_string(value)
+        return cls(edition or parsed, major, minor, patch)
+
+    @property
+    def release_kind(self) -> str:
+        return "beta" if self.label else "release"
+
+    @property
+    def number_key(self) -> tuple[bool, int, int, int, int]:
+        revision = self.label.partition("_")[2] if self.label else ""
+        return self.label is None, self.major, self.minor, self.patch, int(revision or 0)
+
     def __post_init__(self) -> None:
-        if min(self.major, self.minor, self.patch) < 0:
-            msg = "Release numbers cannot be negative."
+        if self.label and self.edition != "Java":
+            msg = "Historical Beta releases belong to Java."
+            raise InvalidVersionError(msg)
+        if max(self.major, self.minor, self.patch) > 32767 or min(self.major, self.minor, self.patch) < 0:
+            msg = "Release numbers must be between 0 and 32767."
             raise InvalidVersionError(msg, context={"version": str(self)})
 
     @property
     def number(self) -> str:
         """The release number without its edition, e.g. "1.21.5"."""
-        return f"{self.major}.{self.minor}.{self.patch}"
+        return self.label or f"{self.major}.{self.minor}.{self.patch}"
 
     @property
-    def sort_key(self) -> tuple[bool, int, int, int]:
+    def sort_key(self) -> tuple[bool, int, bool, int, int, int, int]:
         """Release order, with Java before Bedrock."""
-        return self.edition == "Bedrock", self.major, self.minor, self.patch
+        return (self.edition == "Bedrock", self.position or 0, *self.number_key)
 
     @override
     def __str__(self) -> str:
@@ -78,7 +106,7 @@ class ReleaseCatalogue:
     def __init__(self, releases: Iterable[MinecraftVersion] = ()) -> None:
         ordered = sorted(releases, key=lambda release: release.sort_key)
         self._releases = {str(release): (position, release) for position, release in enumerate(ordered)}
-        self._newest = {release.edition: release for release in ordered}
+        self._newest = {(release.edition, release.release_kind): release for release in ordered}
 
     def ranges(self, names: Iterable[str]) -> tuple[ReleaseRange, ...]:
         """Collapse release names such as "Java 1.21.5" into ranges, Java first.
@@ -89,12 +117,19 @@ class ReleaseCatalogue:
         runs: list[list[MinecraftVersion]] = []
         previous = -2
         for position, release in known:
-            if runs and position == previous + 1 and runs[-1][-1].edition == release.edition:
+            if (
+                runs
+                and position == previous + 1
+                and (runs[-1][-1].edition, runs[-1][-1].release_kind) == (release.edition, release.release_kind)
+            ):
                 runs[-1].append(release)
             else:
                 runs.append([release])
             previous = position
-        return tuple(ReleaseRange(run[0], run[-1], run[-1] == self._newest[run[-1].edition]) for run in runs)
+        return tuple(
+            ReleaseRange(run[0], run[-1], run[-1] == self._newest[run[-1].edition, run[-1].release_kind])
+            for run in runs
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -106,6 +141,11 @@ class VersionEntry:
     data_version: int | None = None
     released_at: Instant | None = None
     breaks_compatibility: bool = False
+
+    def newest_first_key(self) -> tuple[bool, tuple[int, ...]]:
+        """List Java first, newest to oldest within each edition."""
+        edition, *chronology = self.version.sort_key
+        return edition, tuple(-value for value in chronology)
 
     @override
     def __str__(self) -> str:
@@ -119,6 +159,8 @@ type Patch[T] = T | UNSET
 class VersionCorrection:
     """Fields to change on a catalogue entry. Clearing `data_version` and omitting it differ."""
 
+    label: Patch[str] = UNSET
+    sort_order: Patch[int] = UNSET
     edition: Patch[Edition] = UNSET
     major: Patch[int] = UNSET
     minor: Patch[int] = UNSET
@@ -134,10 +176,20 @@ class VersionCorrection:
             for name in ("edition", "major", "minor", "patch")
             if (value := getattr(self, name)) is not UNSET
         }
+        version = entry.version
+        if self.label is not UNSET:
+            version = MinecraftVersion.parse(self.label, changes.pop("edition", version.edition))
+        if version.label and changes.keys() & {"major", "minor", "patch"}:
+            msg = "Correct a Beta version using its label."
+            raise InvalidVersionError(msg)
+        if changes:
+            version = replace(version, position=None, **changes)
+        if self.sort_order is not UNSET:
+            version = replace(version, position=self.sort_order)
         data_version = entry.data_version if self.data_version is UNSET else self.data_version
         return replace(
             entry,
-            version=replace(entry.version, **changes),
+            version=version,
             data_version=data_version,
             released_at=entry.released_at if self.released_at is UNSET else self.released_at,
             breaks_compatibility=(
@@ -176,5 +228,5 @@ class VersionListSort(StrEnum):
             sort=self,
             identifier=lambda row: row.id,
             display_key=lambda row: tuple(map(int, row.version.sort_key)),
-            key_types=(int, int, int, int),
+            key_types=(int,) * 7,
         )

@@ -54,6 +54,7 @@ async def create_version(
     entry = await versions_service.add(
         data.version,
         edition=data.edition,
+        sort_order=data.sort_order,
         released_at=Instant(data.released_at) if data.released_at is not None else None,
         breaks_compatibility=data.breaks_compatibility,
     )

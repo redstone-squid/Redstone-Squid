@@ -50819,6 +50819,26 @@
           },
           "patch": {
             "type": "integer"
+          },
+          "label": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "position": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -55896,6 +55916,16 @@
           },
           "patch": {
             "type": "integer"
+          },
+          "label": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -61156,6 +61186,30 @@
       },
       "VersionCorrectionRequest": {
         "properties": {
+          "label": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "maxLength": 100,
+            "minLength": 1
+          },
+          "sort_order": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "maximum": 2147483647,
+            "minimum": -2147483648
+          },
           "edition": {
             "type": [
               "null",
@@ -61240,6 +61294,18 @@
       },
       "VersionCreateRequest": {
         "properties": {
+          "sort_order": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "maximum": 2147483647,
+            "minimum": -2147483648
+          },
           "version": {
             "type": "string",
             "maxLength": 100,
@@ -61300,6 +61366,22 @@
           "patch": {
             "type": "integer"
           },
+          "label": {
+            "type": "string"
+          },
+          "release_kind": {
+            "type": "string"
+          },
+          "sort_order": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "display_name": {
             "type": "string"
           },
@@ -61336,9 +61418,12 @@
           "display_name",
           "edition",
           "id",
+          "label",
           "major",
           "minor",
-          "patch"
+          "patch",
+          "release_kind",
+          "sort_order"
         ],
         "title": "VersionDetail"
       },

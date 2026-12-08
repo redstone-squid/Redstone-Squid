@@ -72,7 +72,9 @@ def document_hit(document: SearchDocument, score: float | None, *, holder_id: in
             metrics=holder_metrics(_string(data, "build_kind", ""), cast(dict[str, object], metrics)),
             matched_holder_id=holder_id,
             retired=document.status == "retired",
-            release=RecordRelease(**cast(dict[str, int], release))
+            release=RecordRelease(
+                release["version_id"], release["major"], release["minor"], release["patch"], release.get("label")
+            )
             if isinstance(release := data.get("release"), dict)
             else None,
             edition="Bedrock" if data.get("edition") == "Bedrock" else "Java",

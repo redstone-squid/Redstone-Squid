@@ -43,7 +43,7 @@ async def _seed(session_factory: async_sessionmaker[AsyncSession], count: int) -
                 subject="123456789",
             )
         )
-        session.add(Version(edition="Java", major_version=1, minor_version=21, patch_number=0, data_version=3953))
+        session.add(Version(edition="Java", label="1.21.0", sort_order=102100, data_version=3953))
         session.add_all(CreatorAlias(name=f"Builder {index}") for index in range(count))
         account_id = account.id
 

@@ -14,7 +14,7 @@ from squid.core.versions.models import Version
 # every process (and every test database) stays correct without an invalidation channel.
 _FINGERPRINT = text("""
     SELECT md5(coalesce(string_agg(
-        concat_ws(',', id, edition, major_version, minor_version, patch_number), ';' ORDER BY id
+        concat_ws(',', id, edition, label, release_kind, sort_order), ';' ORDER BY id
     ), ''))
     FROM versions
 """)

@@ -1564,3 +1564,28 @@ async def test_compatibility_tracks_attestations_failures_and_breaking_releases(
         assert loaded is not None
         assert loaded.effective_version_names == [starting_version, "Java 1.21.3"]
         assert await uow.builds.pending_version_results(saved.id) == []
+
+
+async def test_beta_compatibility_stops_at_exclusions_and_the_release_boundary(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    account = await seed_account_and_version(migrated_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
+    async with repository() as uow:
+        for label in ("Beta 1.7", "Beta 1.7.2", "Beta 1.7.3", "Beta 1.8"):
+            await uow.versions.add(MinecraftVersion.parse(label))
+        await uow.commit()
+
+    for spec, expected in (
+        ("Java Beta 1.7+", ["Java Beta 1.7", "Java Beta 1.7.2", "Java Beta 1.7.3", "Java Beta 1.8"]),
+        ("Java Beta 1.7+, !Beta 1.7.3", ["Java Beta 1.7", "Java Beta 1.7.2"]),
+    ):
+        build = submission_build(BuildCategory.DOOR, account)
+        build.versions = ["Java Beta 1.7"]
+        build.version_spec = spec
+        saved = build.copy_for_edit()
+        await transact(repository, lambda uow, saved=saved: uow.builds.save(saved), commit=True)
+        async with repository() as uow:
+            loaded = await uow.builds.get_by_id(saved.id)
+            assert loaded is not None
+            assert loaded.effective_version_names == expected

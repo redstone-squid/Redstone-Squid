@@ -3,7 +3,6 @@
 from functools import partial
 
 import pytest
-from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
@@ -14,7 +13,7 @@ from squid.core.builds.models import BuildVersion, Door
 from squid.core.errors import InvalidStateError
 from squid.core.versions.application.services import VersionService
 from squid.core.versions.domain import MinecraftVersion, VersionCorrection
-from squid.core.versions.errors import VersionExistsError, VersionInUseError, VersionNotFoundError
+from squid.core.versions.errors import InvalidVersionError, VersionExistsError, VersionInUseError, VersionNotFoundError
 from squid.core.versions.models import Version
 from tests.support.build_edits import build_edit_session
 from tests.support.database import TEST_WORKER
@@ -39,9 +38,7 @@ async def test_version_service_commits_and_lists_versions_in_numeric_order(
         "Java 99.10.0",
     ]
 
-    # The schema stores version components as small integers; commit must fail
-    # before the service returns a value that was never persisted.
-    with pytest.raises(DBAPIError):
+    with pytest.raises(InvalidVersionError):
         await service(actor=UserActor(account_id=1, is_bot_owner=True)).add("40000.0.0")
     assert await service(actor=AnonymousActor()).newest("Java") == "Java 99.10.0"
 
@@ -68,9 +65,9 @@ async def test_data_version_lookups_use_shared_catalogue(
     async with migrated_session_factory() as session:
         session.add_all(
             [
-                Version(edition="Java", major_version=99, minor_version=2, patch_number=0, data_version=99002),
-                Version(edition="Java", major_version=99, minor_version=1, patch_number=0, data_version=99002),
-                Version(edition="Bedrock", major_version=99, minor_version=1, patch_number=0),
+                Version(edition="Java", label="99.2.0", sort_order=9900200, data_version=99002),
+                Version(edition="Java", label="99.1.0", sort_order=9900100, data_version=99002),
+                Version(edition="Bedrock", label="99.1.0", sort_order=9900100),
             ]
         )
         await session.commit()
@@ -142,3 +139,20 @@ async def test_an_unused_entry_can_be_deleted_once(
     await service.add("99.31.0")
     with pytest.raises(VersionExistsError):
         await service.add("99.31.0")
+
+
+async def test_beta_releases_have_their_own_names_order_and_ranges(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    service = VersionService(
+        uow_factory=partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER),
+        actor=UserActor(account_id=1, is_bot_owner=True),
+    )
+    release = await service.add("1.7.3")
+    beta = await service.add("java beta 1.7.3")
+    early = await service.add("Beta 1.6.6")
+    assert beta.id != release.id
+    assert await service.resolve_spec("Java Beta 1.6.6+") == [str(early), str(beta)]
+    assert await service.resolve_spec("Java 1.7.3") == [str(release)]
+    assert await service.resolve_spec("Java Beta 1.6.6+, !Beta 1.7.3") == [str(early)]
+    assert await service.data_version_for("Java Beta 1.7.3") is None

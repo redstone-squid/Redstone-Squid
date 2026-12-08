@@ -51,7 +51,7 @@ from tests.support.record_categories import stored_category
 
 async def test_release_timeline_lookup_and_replacement(migrated_session_factory: async_sessionmaker[AsyncSession]):
     async with migrated_session_factory.begin() as session:
-        versions = [Version(edition="Java", major_version=42, minor_version=0, patch_number=i) for i in range(3)]
+        versions = [Version(edition="Java", label=f"42.0.{i}", sort_order=420000 + i) for i in range(3)]
         session.add_all(versions)
         await session.flush()
         first, middle, last = (version.id for version in versions)
@@ -153,7 +153,7 @@ async def test_release_publication_keeps_the_old_outcome_and_records_retirement(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     async with migrated_session_factory.begin() as session:
-        version = Version(edition="Java", major_version=42, minor_version=0, patch_number=0)
+        version = Version(edition="Java", label="42.0.0", sort_order=4200000)
         rules = RulesRevision(rules_source_digest="archive", ranking_version="1", title_format_version="1")
         session.add_all((version, rules))
         await session.flush()
@@ -203,7 +203,7 @@ async def test_all_time_standing_shares_the_title_without_covering_releases(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     async with migrated_session_factory.begin() as session:
-        version = Version(edition="Java", major_version=42, minor_version=0, patch_number=0)
+        version = Version(edition="Java", label="42.0.0", sort_order=4200000)
         session.add(version)
         await session.flush()
         release = ReleasePeriod(
@@ -246,7 +246,7 @@ async def test_build_titles_list_each_title_once_with_its_scopes(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     async with migrated_session_factory.begin() as session:
-        versions = [Version(edition="Java", major_version=42, minor_version=0, patch_number=i) for i in range(4)]
+        versions = [Version(edition="Java", label=f"42.0.{i}", sort_order=420000 + i) for i in range(4)]
         rules = RulesRevision(rules_source_digest="build", ranking_version="1", title_format_version="1")
         session.add_all((*versions, rules))
         await session.flush()
@@ -341,7 +341,7 @@ async def test_changes_group_releases_and_compare_new_releases_with_their_neighb
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     async with migrated_session_factory.begin() as session:
-        versions = [Version(edition="Java", major_version=43, minor_version=0, patch_number=i) for i in range(4)]
+        versions = [Version(edition="Java", label=f"43.0.{i}", sort_order=430000 + i) for i in range(4)]
         rules = RulesRevision(rules_source_digest="changes", ranking_version="1", title_format_version="1")
         session.add_all((*versions, rules))
         await session.flush()
@@ -390,7 +390,7 @@ async def test_changes_group_releases_and_compare_new_releases_with_their_neighb
 async def test_record_follows_hear_only_their_scope(migrated_session_factory: async_sessionmaker[AsyncSession]) -> None:
     sessions = migrated_session_factory
     async with sessions.begin() as session:
-        older, newer = (Version(edition="Java", major_version=44, minor_version=0, patch_number=i) for i in range(2))
+        older, newer = (Version(edition="Java", label=f"44.0.{i}", sort_order=440000 + i) for i in range(2))
         rules = RulesRevision(rules_source_digest="follow", ranking_version="1", title_format_version="1")
         accounts = [Account() for _ in range(4)]
         session.add_all((older, newer, rules, *accounts))
@@ -471,7 +471,7 @@ async def test_release_runs_merge_releases_that_differ_only_by_ties(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ):
     async with migrated_session_factory.begin() as session:
-        versions = [Version(edition="Java", major_version=43, minor_version=0, patch_number=i) for i in range(3)]
+        versions = [Version(edition="Java", label=f"43.0.{i}", sort_order=430000 + i) for i in range(3)]
         session.add_all(versions)
         await session.flush()
         first, middle, last = (version.id for version in versions)

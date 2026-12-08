@@ -1,6 +1,8 @@
 """SQLAlchemy Minecraft version models."""
 
-from sqlalchemy import CheckConstraint, Integer, SmallInteger, Text, UniqueConstraint
+from dataclasses import replace
+
+from sqlalchemy import CheckConstraint, Index, Integer, SmallInteger, Text, UniqueConstraint, text
 from sqlalchemy.orm import Mapped, mapped_column
 from whenever import Instant
 
@@ -16,17 +18,19 @@ class Version(Base):
     __tablename__ = "versions"
     __table_args__ = (
         UniqueConstraint("edition", "id", name="versions_edition_id_key"),
-        UniqueConstraint("edition", "major_version", "minor_version", "patch_number", name="versions_number_key"),
+        UniqueConstraint("edition", "sort_order", name="versions_sort_order_key"),
+        Index("versions_label_key", "edition", text("lower(label)"), unique=True),
         CheckConstraint("edition IN ('Java', 'Bedrock')", name="versions_edition_check"),
         CheckConstraint(
-            "major_version >= 0 AND minor_version >= 0 AND patch_number >= 0", name="versions_number_check"
+            "(release_kind = 'release' AND label ~ '^[0-9]+[.][0-9]+[.][0-9]+$') OR (release_kind = 'beta' AND edition = 'Java' AND label ~ '^Beta [0-9]+[.][0-9]+([.][0-9]+)?(_[0-9]+)?$')",
+            name="versions_kind_check",
         ),
     )
     id: Mapped[int] = mapped_column(SmallInteger, primary_key=True, init=False)
-    edition: Mapped[str] = mapped_column(Text, nullable=False)
-    major_version: Mapped[int] = mapped_column(SmallInteger, nullable=False)
-    minor_version: Mapped[int] = mapped_column(SmallInteger, nullable=False)
-    patch_number: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    edition: Mapped[str] = mapped_column(Text)
+    label: Mapped[str] = mapped_column(Text)
+    sort_order: Mapped[int] = mapped_column(Integer)
+    release_kind: Mapped[str] = mapped_column(Text, default="release", server_default="release")
     data_version: Mapped[int | None] = mapped_column(Integer, default=None)
     """Minecraft's world-format number, used when retargeting schematics.
 
@@ -38,18 +42,13 @@ class Version(Base):
     breaks_compatibility: Mapped[bool] = mapped_column(default=False, server_default="false")
 
     @property
-    def number(self) -> tuple[int, int, int]:
-        """The release number, which orders releases of one edition."""
-        return self.major_version, self.minor_version, self.patch_number
-
-    @property
     def release(self) -> MinecraftVersion:
         if self.edition != "Java" and self.edition != "Bedrock":
             msg = f"Unsupported Minecraft edition in database: {self.edition!r}"
             raise DataIntegrityError(msg, context={"edition": self.edition})
-        return MinecraftVersion(self.edition, *self.number)
+        return replace(MinecraftVersion.parse(self.label, self.edition), position=self.sort_order)
 
     @property
     def name(self) -> str:
         """The release as users write it, e.g. "Java 1.21.5"."""
-        return f"{self.edition} {self.major_version}.{self.minor_version}.{self.patch_number}"
+        return f"{self.edition} {self.label}"

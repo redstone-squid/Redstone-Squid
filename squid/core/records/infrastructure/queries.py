@@ -126,18 +126,16 @@ class PostgresRecordQueries:
         ).all()
         covered = await self._covered_release_ids()
         releases = await session.scalars(
-            select(Version)
-            .where(Version.id.in_(covered))
-            .order_by(Version.major_version.desc(), Version.minor_version.desc(), Version.patch_number.desc())
+            select(Version).where(Version.id.in_(covered)).order_by(Version.sort_order.desc())
         )
         by_edition: dict[str, list[RecordRelease]] = defaultdict(list)
         for release in releases:
-            by_edition[release.edition].append(RecordRelease(release.id, *release.number))
+            by_edition[release.edition].append(RecordRelease.from_version(release.id, release.release))
         return tuple(
             RecordEditionReleases(
                 edition,
                 tuple(
-                    RecordReleaseAlias(name, RecordRelease(release.id, *release.number))
+                    RecordReleaseAlias(name, RecordRelease.from_version(release.id, release.release))
                     for name, release in aliases
                     if release.edition == edition
                 ),

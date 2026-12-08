@@ -104,7 +104,7 @@ class PostgresRecordSettings:
         if changed is not None:
             for kind in RECORD_KINDS:
                 await self._queue.enqueue(kind, RecomputeTarget.KIND, "record_version_alias_changed")
-        return RecordReleaseAlias(name, RecordRelease(release.id, *release.number))
+        return RecordReleaseAlias(name, RecordRelease.from_version(release.id, release.release))
 
     async def active_current_version_id(self, edition: Edition = "Java") -> int | None:
         return await self._session().scalar(
@@ -119,9 +119,7 @@ class PostgresRecordSettings:
         releases = (
             select(Version.id, Version.edition)
             .distinct(Version.edition)
-            .order_by(
-                Version.edition, Version.major_version.desc(), Version.minor_version.desc(), Version.patch_number.desc()
-            )
+            .order_by(Version.edition, Version.sort_order.desc())
             .subquery()
         )
         changed = await session.scalars(

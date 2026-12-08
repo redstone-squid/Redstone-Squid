@@ -145,32 +145,24 @@ class PostgresSuggestionRepository:
         statement = select(
             Version.id,
             Version.edition,
-            Version.major_version,
-            Version.minor_version,
-            Version.patch_number,
+            Version.label,
         ).order_by(
             Version.edition,
-            Version.major_version.desc(),
-            Version.minor_version.desc(),
-            Version.patch_number.desc(),
+            Version.sort_order.desc(),
         )
         session = self._session()
         rows = (await session.execute(statement)).all()
-        return [(row.id, f"{row.edition} {row.major_version}.{row.minor_version}.{row.patch_number}") for row in rows]
+        return [(row.id, f"{row.edition} {row.label}") for row in rows]
 
     async def conversion_versions(self) -> Sequence[tuple[int, str]]:
         """Return Java releases with a known world-format version."""
         statement = (
             select(Version)
             .where(Version.edition == "Java", Version.data_version.is_not(None))
-            .order_by(Version.major_version.desc(), Version.minor_version.desc(), Version.patch_number.desc())
+            .order_by(Version.sort_order.desc())
         )
         rows = (await self._session().scalars(statement)).all()
-        return [
-            (version.data_version, f"Java {version.major_version}.{version.minor_version}.{version.patch_number}")
-            for version in rows
-            if version.data_version is not None
-        ]
+        return [(version.data_version, f"Java {version.label}") for version in rows if version.data_version is not None]
 
     async def accounts(self, query: str, *, limit: int) -> Sequence[tuple[UUID, str]]:
         """Match a public account ID, profile name or linked handle for a staff picker."""

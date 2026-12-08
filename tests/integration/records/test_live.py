@@ -173,7 +173,7 @@ async def test_width_lookup_reads_stored_families_and_fixed_exceptions_without_w
     sessions = migrated_session_factory
     async with build_edit_session(sessions) as session:
         account = Account()
-        version = Version(edition="Java", major_version=1, minor_version=21, patch_number=0)
+        version = Version(edition="Java", label="1.21.0", sort_order=102100)
         session.add_all([account, version])
         await session.flush()
         family = Door(

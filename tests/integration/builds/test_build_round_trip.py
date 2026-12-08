@@ -102,9 +102,8 @@ async def _seed_catalogue(session_factory: async_sessionmaker[AsyncSession]) -> 
         session.add(
             Version(
                 edition="Java",
-                major_version=1,
-                minor_version=21,
-                patch_number=0,
+                label="1.21.0",
+                sort_order=102100,
                 data_version=3953,
             )
         )

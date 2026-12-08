@@ -46,9 +46,9 @@ async def test_pin_invalidates_both_kinds_and_is_not_changed_by_fixed_publicatio
     sessions = migrated_session_factory
     factory = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
     async with sessions.begin() as session:
-        current = Version(edition="Java", major_version=1, minor_version=21, patch_number=0)
-        other = Version(edition="Java", major_version=1, minor_version=20, patch_number=0)
-        session.add_all((current, other, Version(edition="Bedrock", major_version=30, minor_version=0, patch_number=0)))
+        current = Version(edition="Java", label="1.21.0", sort_order=102100)
+        other = Version(edition="Java", label="1.20.0", sort_order=102000)
+        session.add_all((current, other, Version(edition="Bedrock", label="30.0.0", sort_order=3000000)))
         await session.flush()
         current_id, other_id = current.id, other.id
 
@@ -94,8 +94,8 @@ async def test_current_ranges_follow_the_pin_without_changing_fixed_queries(
     sessions = migrated_session_factory
     factory = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
     async with sessions.begin() as session:
-        first = Version(edition="Java", major_version=1, minor_version=21, patch_number=0)
-        second = Version(edition="Java", major_version=1, minor_version=22, patch_number=0)
+        first = Version(edition="Java", label="1.21.0", sort_order=102100)
+        second = Version(edition="Java", label="1.22.0", sort_order=102200)
         session.add(first)
         await session.flush()
         first_id = first.id
@@ -181,8 +181,8 @@ async def test_moving_a_server_alias_keeps_the_original_release_standing(
     async with build_edit_session(sessions) as session:
         account = Account()
         session.add(account)
-        older = Version(edition="Java", major_version=42, minor_version=0, patch_number=0)
-        newer = Version(edition="Java", major_version=42, minor_version=1, patch_number=0, breaks_compatibility=True)
+        older = Version(edition="Java", label="42.0.0", sort_order=4200000)
+        newer = Version(edition="Java", label="42.1.0", sort_order=4200100, breaks_compatibility=True)
         session.add_all((older, newer))
         await session.flush()
         for release, depth in ((older, 2), (newer, 3)):

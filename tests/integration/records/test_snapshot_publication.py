@@ -105,8 +105,8 @@ async def test_older_snapshot_cannot_replace_a_newer_publication(
     build_id = await seed_door(sessions)
     completed = datetime(2021, 1, 1, tzinfo=UTC)
     async with build_edit_session(sessions) as session:
-        release = Version(edition="Java", major_version=1, minor_version=20, patch_number=0)
-        latest = Version(edition="Java", major_version=1, minor_version=21, patch_number=0, breaks_compatibility=True)
+        release = Version(edition="Java", label="1.20.0", sort_order=102000)
+        latest = Version(edition="Java", label="1.21.0", sort_order=102100, breaks_compatibility=True)
         session.add_all((release, latest))
         await session.flush()
         door = await session.get(Door, build_id)

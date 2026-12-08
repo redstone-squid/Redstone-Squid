@@ -125,8 +125,8 @@ const editionLabels = {
 export const editionLabel = (edition: Edition): string => editionLabels[edition]();
 
 /** A release's number without its edition, such as 1.21.5. */
-export const releaseNumber = ({ major, minor, patch }: Omit<MinecraftVersion, "edition">): string =>
-  `${major}.${minor}.${patch}`;
+export const releaseNumber = (release: Omit<MinecraftVersion, "edition">): string =>
+  release.label ?? `${release.major}.${release.minor}.${release.patch}`;
 
 /** The scopes a build holds a title in, such as "All time · Current version · 1.19.0–1.21.4". */
 export const titleScopesText = (title: {

@@ -201,7 +201,7 @@ class PostgresPreviewReader:
         )
         ranked = [version for version in snapshot.version_ids if version is not None]
         releases = {
-            release.id: RecordRelease(release.id, *release.number)
+            release.id: RecordRelease.from_version(release.id, release.release)
             for release in await session.scalars(select(Version).where(Version.id.in_(ranked)))
         }
         return PreviewInputs(revision, snapshot, candidate, releases, name)
@@ -250,7 +250,12 @@ def _historical_build(history: dict[str, Any], definitions: dict[int, TagDefinit
         Instant(datetime.fromisoformat(common["completion_at"])) if common.get("completion_at") else None
     )
     build.versions = [
-        f"{v['edition']} {v['major_version']}.{v['minor_version']}.{v['patch_number']}" for v in history["versions"]
+        (
+            f"{v['edition']} {v['label']}"
+            if "label" in v
+            else f"{v['edition']} {v['major_version']}.{v['minor_version']}.{v['patch_number']}"
+        )
+        for v in history["versions"]
     ]
     for tag in history["tags"]:
         definition = definitions.get(tag["tag_id"])

@@ -2522,6 +2522,8 @@ export type MinecraftVersion = {
     major: number;
     minor: number;
     patch: number;
+    label?: string | null;
+    position?: number | null;
 };
 
 /**
@@ -3879,6 +3881,7 @@ export type RecordRelease = {
     major: number;
     minor: number;
     patch: number;
+    label?: string | null;
 };
 
 /**
@@ -5420,6 +5423,8 @@ export type ValueType = 'string' | 'integer';
  * VersionCorrectionRequest
  */
 export type VersionCorrectionRequest = {
+    label?: string | null;
+    sort_order?: number | null;
     edition?: 'Java' | 'Bedrock' | null;
     major?: number | null;
     minor?: number | null;
@@ -5433,6 +5438,7 @@ export type VersionCorrectionRequest = {
  * VersionCreateRequest
  */
 export type VersionCreateRequest = {
+    sort_order?: number | null;
     version: string;
     edition?: 'Java' | 'Bedrock' | null;
     released_at?: string | null;
@@ -5448,6 +5454,9 @@ export type VersionDetail = {
     major: number;
     minor: number;
     patch: number;
+    label: string;
+    release_kind: string;
+    sort_order: number | null;
     display_name: string;
     data_version: number | null;
     released_at?: string | null;

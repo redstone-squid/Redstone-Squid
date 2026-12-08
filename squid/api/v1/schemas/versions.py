@@ -19,6 +19,9 @@ class VersionDetail(BaseModel):
     major: int
     minor: int
     patch: int
+    label: str
+    release_kind: str
+    sort_order: int | None
     display_name: str
     data_version: int | None
     """The world-format number this release writes, or null when none is recorded."""
@@ -35,6 +38,9 @@ class VersionDetail(BaseModel):
             major=version.major,
             minor=version.minor,
             patch=version.patch,
+            label=version.number,
+            release_kind=version.release_kind,
+            sort_order=version.position,
             display_name=str(version),
             data_version=entry.data_version,
             released_at=entry.released_at.to_stdlib() if entry.released_at is not None else None,
@@ -47,6 +53,7 @@ class VersionCreateRequest(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
+    sort_order: int | None = Field(default=None, ge=-2147483648, le=2147483647)
     version: str = Field(min_length=1, max_length=100)
     edition: Edition | None = None
     """Overrides the edition named in `version`, which defaults to Java."""
@@ -59,6 +66,8 @@ class VersionCorrectionRequest(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
+    label: str | None = Field(default=None, min_length=1, max_length=100)
+    sort_order: int | None = Field(default=None, ge=-2147483648, le=2147483647)
     edition: Edition | None = None
     major: int | None = Field(default=None, ge=0, le=32767)
     minor: int | None = Field(default=None, ge=0, le=32767)
@@ -72,6 +81,8 @@ class VersionCorrectionRequest(BaseModel):
         present = self.model_fields_set
         return VersionCorrection(
             edition=self.edition if "edition" in present and self.edition is not None else UNSET,
+            label=self.label if self.label is not None else UNSET,
+            sort_order=self.sort_order if self.sort_order is not None else UNSET,
             major=self.major if "major" in present and self.major is not None else UNSET,
             minor=self.minor if "minor" in present and self.minor is not None else UNSET,
             patch=self.patch if "patch" in present and self.patch is not None else UNSET,

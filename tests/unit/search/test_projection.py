@@ -49,7 +49,7 @@ def test_a_release_document_names_its_release() -> None:
     projection = build_record_projection(_record_source(release=RecordRelease(7, 1, 21, 7)))
 
     assert projection.source_key == f"record:{_RECORD_ID}@7"
-    assert projection.document_data["release"] == {"version_id": 7, "major": 1, "minor": 21, "patch": 7}
+    assert projection.document_data["release"] == {"version_id": 7, "major": 1, "minor": 21, "patch": 7, "label": None}
     assert FieldValue("record_version", "7") in projection.values
     assert not any(value.field == "version_scope" for value in projection.values)
     assert parse_projection_key("record", "record:not-a-number") is None

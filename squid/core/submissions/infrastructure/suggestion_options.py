@@ -20,7 +20,7 @@ from squid.core.option_revision import content_revision
 from squid.core.submissions.application import FormOptionCatalog, FormOptionSet
 from squid.core.suggestions.application import SuggestionService, UnknownSuggestionSourceError
 from squid.core.suggestions.domain import SourceKind
-from squid.core.versions.domain import MinecraftVersion, parse_version_string
+from squid.core.versions.domain import MinecraftVersion
 from squid.core.versions.errors import InvalidVersionError
 
 
@@ -93,9 +93,9 @@ class SuggestionFormOptionCatalog(FormOptionCatalog):
                 server = await JavaServer.async_lookup(address, timeout=2)
                 status = await server.async_status(tries=1)
             name = status.version.name.strip()
-            if re.fullmatch(r"(?:Java )?\d{1,5}\.\d{1,5}(?:\.\d{1,5})?", name) is None:
+            if re.fullmatch(r"(?:Java )?(?:Beta )?\d{1,5}\.\d{1,5}(?:\.\d{1,5})?(?:_\d+)?", name) is None:
                 return None
-            release = MinecraftVersion(*parse_version_string(name))
+            release = MinecraftVersion.parse(name)
         except OSError, EOFError, ValueError, InvalidVersionError:
             return None
         return str(release) if release.edition == "Java" else None

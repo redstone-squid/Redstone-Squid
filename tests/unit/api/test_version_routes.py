@@ -46,6 +46,9 @@ def test_a_correction_clears_data_version_only_when_null_is_sent() -> None:
     assert kept.json() | {"display_name": None} == {
         "id": 3,
         "edition": "Bedrock",
+        "label": "1.21.4",
+        "release_kind": "release",
+        "sort_order": None,
         "major": 1,
         "minor": 21,
         "patch": 4,

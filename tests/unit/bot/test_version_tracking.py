@@ -31,6 +31,7 @@ class VersionRecorder(VersionService):
         edition: Edition | None = None,
         released_at: Instant | None = None,
         breaks_compatibility: bool = False,
+        sort_order: int | None = None,
     ) -> VersionEntry:
         self.calls.append(version_string)
         if self.failure is not None:

@@ -72,8 +72,8 @@ async def held(migrated_session_factory: async_sessionmaker[AsyncSession]) -> He
     factory = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
     async with build_edit_session(sessions) as session:
         account = Account()
-        older = Version(edition="Java", major_version=42, minor_version=0, patch_number=0)
-        newer = Version(edition="Java", major_version=42, minor_version=1, patch_number=0)
+        older = Version(edition="Java", label="42.0.0", sort_order=4200000)
+        newer = Version(edition="Java", label="42.1.0", sort_order=4200100)
         session.add_all([account, older, newer])
         await session.flush()
         door = Door(

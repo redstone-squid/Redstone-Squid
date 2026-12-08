@@ -2,6 +2,7 @@
 
 import re
 from contextlib import AbstractAsyncContextManager
+from dataclasses import replace
 
 from whenever import Instant
 
@@ -15,7 +16,6 @@ from squid.core.versions.domain import (
     MinecraftVersion,
     VersionCorrection,
     VersionEntry,
-    parse_version_string,
 )
 from squid.core.versions.errors import InvalidVersionError, VersionCatalogUnavailableError, VersionNotFoundError
 
@@ -35,13 +35,13 @@ class VersionService:
         edition: Edition | None = None,
         released_at: Instant | None = None,
         breaks_compatibility: bool = False,
+        sort_order: int | None = None,
     ) -> VersionEntry:
         """Parse and store a version, using `edition` to override the parsed edition.
 
         Raises VersionExistsError when the catalogue already has the release.
         """
-        parsed_edition, major, minor, patch = parse_version_string(version_string)
-        version = MinecraftVersion(edition or parsed_edition, major, minor, patch)
+        version = replace(MinecraftVersion.parse(version_string, edition), position=sort_order)
         async with self._uow_factory() as uow:
             if not (isinstance(self._actor, WorkerActor) and self._actor.worker_name == "discord.version-announcement"):
                 await self._permissions.require(self._actor, VERSION_ENTRY_CREATE, uow=uow)
@@ -148,36 +148,49 @@ class VersionService:
             return []
         normalized_spec = re.sub(r"(?<=\d)\s*[~\uff5e\u2013\u2014]\s*(?=\d)", " - ", normalized_spec)
         versions = await self.list_versions(edition)
-        available = [(entry.version.major, entry.version.minor, entry.version.patch) for entry in versions]
-        resolved: list[tuple[int, int, int]] = []
-        excluded: list[tuple[int, int, int]] = []
+        available = [
+            (entry.version.major, entry.version.minor, entry.version.patch)
+            for entry in versions
+            if entry.version.release_kind == "release"
+        ]
+        resolved: list[str] = []
+        excluded: list[str] = []
 
+        beta = {entry.version.number.casefold(): entry.version for entry in versions if entry.version.label}
         for part in (part.strip() for part in normalized_spec.split(",")):
             destination = excluded if part.startswith("!") else resolved
             part = part.removeprefix("!").strip()
+            if part.casefold().startswith("beta "):
+                bounds = re.split(r"\s*[-~\u2013\u2014\uff5e]\s*", part.removesuffix("+"))
+                first = beta.get(bounds[0].strip().casefold())
+                last = beta.get(bounds[-1].strip().casefold())
+                if len(bounds) > 2:
+                    msg = "Invalid Beta release range."
+                    raise InvalidVersionError(msg)
+                if first and last:
+                    destination.extend(
+                        str(v)
+                        for v in beta.values()
+                        if first.sort_key <= v.sort_key and (part.endswith("+") or v.sort_key <= last.sort_key)
+                    )
+                continue
             if "-" in part:
                 start_text, end_text = self._range_bounds(part)
                 start = self._parse_range_start(start_text)
                 end = self._parse_range_end(end_text, available)
-                destination.extend(version for version in available if start <= version <= end)
+                destination.extend(f"{edition} {a}.{b}.{c}" for a, b, c in available if start <= (a, b, c) <= end)
             elif part.endswith("+"):
                 start = self._parse_range_start(part[:-1].strip())
-                destination.extend(version for version in available if version >= start)
+                destination.extend(f"{edition} {a}.{b}.{c}" for a, b, c in available if (a, b, c) >= start)
             else:
                 numbers = self._parse_version_numbers(part)
                 if len(numbers) == 2:
-                    destination.extend(
-                        version for version in available if version[0] == numbers[0] and version[1] == numbers[1]
-                    )
+                    destination.extend(f"{edition} {a}.{b}.{c}" for a, b, c in available if (a, b) == numbers)
                 elif numbers in available:
-                    destination.append(numbers)
+                    destination.append(f"{edition} {numbers[0]}.{numbers[1]}.{numbers[2]}")
 
         exclusions = set(excluded)
-        return [
-            f"{edition} {major}.{minor}.{patch}"
-            for major, minor, patch in resolved
-            if (major, minor, patch) not in exclusions
-        ]
+        return [name for name in resolved if name not in exclusions]
 
     @staticmethod
     def _edition_from_spec(version_spec: str) -> Edition:

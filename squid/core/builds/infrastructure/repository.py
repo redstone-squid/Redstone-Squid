@@ -354,13 +354,11 @@ class BuildRepository:
                 creator_accounts[credit.build_id].add(linked_account)
 
         versions: dict[int, list[str]] = defaultdict(list)
-        for build_id, edition, major, minor, patch in await session.execute(
+        for build_id, edition, label in await session.execute(
             select(
                 BuildCompatibleVersion.build_id,
                 Version.edition,
-                Version.major_version,
-                Version.minor_version,
-                Version.patch_number,
+                Version.label,
             )
             .join(Version, Version.id == BuildCompatibleVersion.version_id)
             .where(BuildCompatibleVersion.build_id.in_(found_ids))
@@ -368,12 +366,10 @@ class BuildRepository:
             .order_by(
                 BuildCompatibleVersion.build_id,
                 Version.edition,
-                Version.major_version,
-                Version.minor_version,
-                Version.patch_number,
+                Version.sort_order,
             )
         ):
-            versions[build_id].append(f"{edition} {major}.{minor}.{patch}")
+            versions[build_id].append(f"{edition} {label}")
 
         links: dict[int, list[BuildLink]] = defaultdict(list)
         for build_id, url, media_type, mirrored_url, thumbnail_url, medium_url in await session.execute(

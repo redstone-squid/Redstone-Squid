@@ -47,10 +47,10 @@ class ApprovedSubmissionOptionCatalog(FormOptionCatalog):
         del locale
         if source == "approved_source_versions":
             choices = tuple(
-                ChoiceOption(value, value)
+                ChoiceOption(str(value), str(value))
                 for value in sorted(
-                    {str(version) for version in await self._versions.list_all()},
-                    key=_version_sort_key,
+                    await self._versions.list_all(),
+                    key=VersionEntry.newest_first_key,
                 )
             )
             return FormOptionSet(source, category, content_revision(choices), choices)
@@ -74,8 +74,3 @@ class ApprovedSubmissionOptionCatalog(FormOptionCatalog):
             for definition in sorted(definitions, key=lambda item: (item.display_name.casefold(), item.stable_key))
         )
         return FormOptionSet(source, category, content_revision(choices), choices)
-
-
-def _version_sort_key(value: str) -> tuple[bool, tuple[int, ...]]:
-    edition, version = value.split(" ", maxsplit=1)
-    return edition != "Java", tuple(-int(part) for part in version.split("."))
