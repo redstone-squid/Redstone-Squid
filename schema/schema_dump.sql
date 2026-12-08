@@ -105,8 +105,8 @@ BEGIN
         SELECT id, released_at, lead(released_at) OVER release_order AS next_release,
                lead(id) OVER release_order AS next_id
         FROM public.versions
-        WHERE edition = target_edition
-        WINDOW release_order AS (ORDER BY major_version, minor_version, patch_number)
+        WHERE edition = target_edition AND release_kind = 'release'
+        WINDOW release_order AS (ORDER BY sort_order)
     ), candidates AS (
         SELECT b.id, b.submission_time
         FROM public.builds b
@@ -227,7 +227,7 @@ SELECT jsonb_build_object(
     'extenders', (SELECT jsonb_build_object('orientation', d.orientation, 'extension_length', d.extension_length, 'extender_type', d.extender_type, 'extension_time', d.extension_time, 'retraction_time', d.retraction_time, 'extension_reset_time', d.extension_reset_time, 'retraction_reset_time', d.retraction_reset_time) FROM public.extenders d WHERE d.build_id = b.id),
     'creators', COALESCE((SELECT jsonb_agg(jsonb_build_object('alias_id', a.id, 'name', a.name, 'account_id', c.account_id) ORDER BY a.id) FROM public.build_credits c JOIN public.creator_aliases a ON a.id = c.alias_id WHERE c.build_id = b.id), '[]'::jsonb),
     'credits', COALESCE((SELECT jsonb_agg(jsonb_build_object('credit_id', c.id, 'account_id', c.account_id, 'account_source', c.account_source, 'proposed_account_id', c.proposed_account_id, 'kind', c.kind, 'name', c.name, 'username', c.username, 'subject', c.subject, 'role', c.role, 'attribution', c.attribution, 'source_message_id', c.source_message_id, 'alias_id', c.alias_id) ORDER BY c.position) FROM public.build_credits c WHERE c.build_id = b.id), '[]'::jsonb),
-    'versions', COALESCE((SELECT jsonb_agg(jsonb_build_object('id', v.id, 'edition', v.edition, 'major_version', v.major_version, 'minor_version', v.minor_version, 'patch_number', v.patch_number, 'data_version', v.data_version) ORDER BY v.id) FROM public.build_versions bv JOIN public.versions v ON v.id = bv.version_id WHERE bv.build_id = b.id), '[]'::jsonb),
+    'versions', COALESCE((SELECT jsonb_agg(jsonb_build_object('id', v.id, 'edition', v.edition, 'label', v.label, 'data_version', v.data_version) ORDER BY v.id) FROM public.build_versions bv JOIN public.versions v ON v.id = bv.version_id WHERE bv.build_id = b.id), '[]'::jsonb),
     'tags', COALESCE((SELECT jsonb_agg(jsonb_build_object('tag_id', r.tag_id, 'value_type', r.value_type, 'numeric_value', r.numeric_value::text, 'text_value', r.text_value, 'boolean_value', r.boolean_value, 'display_unit_key', r.display_unit_key, 'display_order', r.display_order, 'evidence', r.evidence, 'origin', r.origin, 'created_by_account_id', r.created_by_account_id) ORDER BY r.tag_id) FROM public.build_tag_assignments r  WHERE r.build_id = b.id), '[]'::jsonb),
     'links', COALESCE((SELECT jsonb_agg(jsonb_build_object('url', r.url, 'media_type', r.media_type) ORDER BY r.media_type, r.url) FROM public.build_links r  WHERE r.build_id = b.id), '[]'::jsonb),
     'source_messages', COALESCE((SELECT jsonb_agg(jsonb_build_object('message_id', r.message_id) ORDER BY r.position, r.message_id) FROM public.build_source_messages r  WHERE r.build_id = b.id), '[]'::jsonb),
@@ -1206,10 +1206,7 @@ BEGIN
     RETURN QUERY
     SELECT
         v.id,
-        v.edition || ' ' ||
-        v.major_version || '.' ||
-        v.minor_version || '.' ||
-        v.patch_number AS quantified_name
+        v.edition || ' ' || v.label AS quantified_name
     FROM
         versions v;
 END;
@@ -1505,7 +1502,7 @@ $$;
 
 CREATE FUNCTION public.refresh_build_compatibility(target_build_id bigint) RETURNS void
     LANGUAGE sql
-    AS $$
+    AS $_$
     WITH latest_reports AS (
         SELECT DISTINCT ON (build_id, version_id)
             build_id, version_id, id AS report_id, outcome
@@ -1524,27 +1521,35 @@ CREATE FUNCTION public.refresh_build_compatibility(target_build_id bigint) RETUR
               WHERE r.build_id = declared.build_id AND r.version_id = declared.version_id
           )
     ), starts AS (
-        SELECT DISTINCT ON (c.build_id, v.edition) c.build_id, v.edition,
-            v.major_version, v.minor_version, v.patch_number
+        SELECT DISTINCT ON (c.build_id, v.edition, v.release_kind) c.build_id, v.edition,
+            v.release_kind, v.sort_order
         FROM claims c
         JOIN public.versions v ON v.id = c.version_id
         WHERE c.outcome <> 'incompatible'
-        ORDER BY c.build_id, v.edition, v.major_version, v.minor_version, v.patch_number
+        ORDER BY c.build_id, v.edition, v.release_kind, v.sort_order
     ), releases AS (
-        SELECT s.build_id, v.id AS version_id, v.edition, v.major_version, v.minor_version, v.patch_number,
+        SELECT s.build_id, v.id AS version_id, v.edition, v.release_kind, v.sort_order,
                c.report_id, c.outcome,
                c.outcome IS NOT NULL OR v.breaks_compatibility OR
-                   public.minecraft_spec_excludes(
-                       b.version_spec, v.edition, ARRAY[v.major_version, v.minor_version, v.patch_number]::integer[]
-                   ) AS boundary
+                   CASE WHEN v.release_kind = 'release' THEN public.minecraft_spec_excludes(
+                       b.version_spec, v.edition, string_to_array(v.label, '.')::integer[]
+                   ) ELSE EXISTS (
+                       SELECT FROM regexp_split_to_table(b.version_spec, ',') AS part
+                       CROSS JOIN LATERAL regexp_match(part,
+                           '^\s*(?:Java\s+)?!\s*(?:Java\s+)?(Beta\s+[0-9._]+)\s*(?:(\+)|[-~–—～]\s*(Beta\s+[0-9._]+))?\s*$', 'i') AS bounds
+                       JOIN versions lo ON lo.edition = v.edition AND lower(lo.label) = lower(bounds[1])
+                       LEFT JOIN versions hi ON hi.edition = v.edition AND lower(hi.label) = lower(bounds[3])
+                       WHERE v.sort_order >= lo.sort_order AND
+                           (bounds[2] IS NOT NULL OR v.sort_order <= CASE WHEN bounds[3] IS NULL THEN lo.sort_order ELSE hi.sort_order END)
+                   ) END AS boundary
         FROM starts s
         JOIN public.builds b ON b.id = s.build_id
         JOIN public.versions v ON v.edition = s.edition AND
-            (v.major_version, v.minor_version, v.patch_number) >= (s.major_version, s.minor_version, s.patch_number)
+            v.release_kind = s.release_kind AND v.sort_order >= s.sort_order
         LEFT JOIN claims c ON c.build_id = s.build_id AND c.version_id = v.id
     ), segments AS (
         SELECT *, count(*) FILTER (WHERE boundary) OVER (
-            PARTITION BY build_id, edition ORDER BY major_version, minor_version, patch_number
+            PARTITION BY build_id, edition, release_kind ORDER BY sort_order
         ) AS segment
         FROM releases
     ), compatibility AS MATERIALIZED (
@@ -1553,7 +1558,7 @@ CREATE FUNCTION public.refresh_build_compatibility(target_build_id bigint) RETUR
             first_value(report_id) OVER basis AS report_id,
             first_value(outcome) OVER basis AS basis_origin
         FROM segments
-        WINDOW basis AS (PARTITION BY build_id, edition, segment ORDER BY major_version, minor_version, patch_number)
+        WINDOW basis AS (PARTITION BY build_id, edition, release_kind, segment ORDER BY sort_order)
     ), removed AS (
         DELETE FROM public.build_compatible_versions old
         WHERE (target_build_id IS NULL OR old.build_id = target_build_id)
@@ -1572,7 +1577,7 @@ CREATE FUNCTION public.refresh_build_compatibility(target_build_id bigint) RETUR
         basis_version_id = excluded.basis_version_id, report_id = excluded.report_id, origin = excluded.origin
     WHERE (build_compatible_versions.basis_version_id, build_compatible_versions.report_id, build_compatible_versions.origin)
         IS DISTINCT FROM (excluded.basis_version_id, excluded.report_id, excluded.origin);
-    $$;
+    $_$;
 
 
 --
@@ -7509,14 +7514,14 @@ ALTER SEQUENCE public.verification_codes_id_seq OWNED BY public.verification_cod
 CREATE TABLE public.versions (
     id smallint NOT NULL,
     edition text NOT NULL,
-    major_version smallint NOT NULL,
-    minor_version smallint NOT NULL,
-    patch_number smallint NOT NULL,
     data_version integer,
     released_at timestamp with time zone,
     breaks_compatibility boolean DEFAULT false NOT NULL,
+    label text NOT NULL,
+    release_kind text DEFAULT 'release'::text NOT NULL,
+    sort_order integer NOT NULL,
     CONSTRAINT versions_edition_check CHECK ((edition = ANY (ARRAY['Java'::text, 'Bedrock'::text]))),
-    CONSTRAINT versions_number_check CHECK (((major_version >= 0) AND (minor_version >= 0) AND (patch_number >= 0)))
+    CONSTRAINT versions_kind_check CHECK ((((release_kind = 'release'::text) AND (label ~ '^[0-9]+[.][0-9]+[.][0-9]+$'::text)) OR ((release_kind = 'beta'::text) AND (edition = 'Java'::text) AND (label ~ '^Beta [0-9]+[.][0-9]+([.][0-9]+)?(_[0-9]+)?$'::text))))
 );
 
 
@@ -9596,19 +9601,19 @@ ALTER TABLE ONLY public.versions
 
 
 --
--- Name: versions versions_number_key; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.versions
-    ADD CONSTRAINT versions_number_key UNIQUE (edition, major_version, minor_version, patch_number);
-
-
---
 -- Name: versions versions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.versions
     ADD CONSTRAINT versions_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: versions versions_sort_order_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.versions
+    ADD CONSTRAINT versions_sort_order_key UNIQUE (edition, sort_order);
 
 
 --
@@ -11083,6 +11088,13 @@ CREATE INDEX title_definitions_title_idx ON public.title_definitions USING btree
 --
 
 CREATE UNIQUE INDEX verification_codes_valid_code_key ON public.verification_codes USING btree (code) WHERE valid;
+
+
+--
+-- Name: versions_label_key; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX versions_label_key ON public.versions USING btree (edition, lower(label));
 
 
 --

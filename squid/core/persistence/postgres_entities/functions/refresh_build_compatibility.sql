@@ -19,27 +19,35 @@ CREATE FUNCTION public.refresh_build_compatibility(target_build_id bigint) RETUR
               WHERE r.build_id = declared.build_id AND r.version_id = declared.version_id
           )
     ), starts AS (
-        SELECT DISTINCT ON (c.build_id, v.edition) c.build_id, v.edition,
-            v.major_version, v.minor_version, v.patch_number
+        SELECT DISTINCT ON (c.build_id, v.edition, v.release_kind) c.build_id, v.edition,
+            v.release_kind, v.sort_order
         FROM claims c
         JOIN public.versions v ON v.id = c.version_id
         WHERE c.outcome <> 'incompatible'
-        ORDER BY c.build_id, v.edition, v.major_version, v.minor_version, v.patch_number
+        ORDER BY c.build_id, v.edition, v.release_kind, v.sort_order
     ), releases AS (
-        SELECT s.build_id, v.id AS version_id, v.edition, v.major_version, v.minor_version, v.patch_number,
+        SELECT s.build_id, v.id AS version_id, v.edition, v.release_kind, v.sort_order,
                c.report_id, c.outcome,
                c.outcome IS NOT NULL OR v.breaks_compatibility OR
-                   public.minecraft_spec_excludes(
-                       b.version_spec, v.edition, ARRAY[v.major_version, v.minor_version, v.patch_number]::integer[]
-                   ) AS boundary
+                   CASE WHEN v.release_kind = 'release' THEN public.minecraft_spec_excludes(
+                       b.version_spec, v.edition, string_to_array(v.label, '.')::integer[]
+                   ) ELSE EXISTS (
+                       SELECT FROM regexp_split_to_table(b.version_spec, ',') AS part
+                       CROSS JOIN LATERAL regexp_match(part,
+                           '^\s*(?:Java\s+)?!\s*(?:Java\s+)?(Beta\s+[0-9._]+)\s*(?:(\+)|[-~–—～]\s*(Beta\s+[0-9._]+))?\s*$', 'i') AS bounds
+                       JOIN versions lo ON lo.edition = v.edition AND lower(lo.label) = lower(bounds[1])
+                       LEFT JOIN versions hi ON hi.edition = v.edition AND lower(hi.label) = lower(bounds[3])
+                       WHERE v.sort_order >= lo.sort_order AND
+                           (bounds[2] IS NOT NULL OR v.sort_order <= CASE WHEN bounds[3] IS NULL THEN lo.sort_order ELSE hi.sort_order END)
+                   ) END AS boundary
         FROM starts s
         JOIN public.builds b ON b.id = s.build_id
         JOIN public.versions v ON v.edition = s.edition AND
-            (v.major_version, v.minor_version, v.patch_number) >= (s.major_version, s.minor_version, s.patch_number)
+            v.release_kind = s.release_kind AND v.sort_order >= s.sort_order
         LEFT JOIN claims c ON c.build_id = s.build_id AND c.version_id = v.id
     ), segments AS (
         SELECT *, count(*) FILTER (WHERE boundary) OVER (
-            PARTITION BY build_id, edition ORDER BY major_version, minor_version, patch_number
+            PARTITION BY build_id, edition, release_kind ORDER BY sort_order
         ) AS segment
         FROM releases
     ), compatibility AS MATERIALIZED (
@@ -48,7 +56,7 @@ CREATE FUNCTION public.refresh_build_compatibility(target_build_id bigint) RETUR
             first_value(report_id) OVER basis AS report_id,
             first_value(outcome) OVER basis AS basis_origin
         FROM segments
-        WINDOW basis AS (PARTITION BY build_id, edition, segment ORDER BY major_version, minor_version, patch_number)
+        WINDOW basis AS (PARTITION BY build_id, edition, release_kind, segment ORDER BY sort_order)
     ), removed AS (
         DELETE FROM public.build_compatible_versions old
         WHERE (target_build_id IS NULL OR old.build_id = target_build_id)

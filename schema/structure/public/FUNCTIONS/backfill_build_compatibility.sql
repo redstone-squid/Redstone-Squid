@@ -10,8 +10,8 @@ BEGIN
         SELECT id, released_at, lead(released_at) OVER release_order AS next_release,
                lead(id) OVER release_order AS next_id
         FROM public.versions
-        WHERE edition = target_edition
-        WINDOW release_order AS (ORDER BY major_version, minor_version, patch_number)
+        WHERE edition = target_edition AND release_kind = 'release'
+        WINDOW release_order AS (ORDER BY sort_order)
     ), candidates AS (
         SELECT b.id, b.submission_time
         FROM public.builds b
