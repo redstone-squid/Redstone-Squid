@@ -1,10 +1,10 @@
 from uuid import UUID, uuid4
 
-from sqlalchemy import CheckConstraint, ForeignKey, Text, UniqueConstraint
+from sqlalchemy import CheckConstraint, ForeignKey, Index, Text, UniqueConstraint, desc
 from sqlalchemy.orm import Mapped, mapped_column
 
 from squid.core.persistence.base import Base
-from squid.core.persistence.mixins import AuditTimestampsMixin
+from squid.core.persistence.mixins import AuditTimestampsMixin, CreatedAtMixin
 
 
 class Collection(AuditTimestampsMixin, Base, kw_only=True):
@@ -45,3 +45,13 @@ class CollectionEntry(Base, kw_only=True):
     tag_id: Mapped[int | None] = mapped_column(
         ForeignKey("tag_definitions.id", ondelete="CASCADE"), default=None, index=True
     )
+
+
+class BuildFavourite(CreatedAtMixin, Base, kw_only=True):
+    """A private build bookmark owned by an account."""
+
+    __tablename__ = "build_favourites"
+    __table_args__ = (Index("ix_build_favourites_newest", "account_id", desc("created_at"), desc("build_id")),)
+
+    account_id: Mapped[int] = mapped_column(ForeignKey("accounts.id", ondelete="CASCADE"), primary_key=True)
+    build_id: Mapped[int] = mapped_column(ForeignKey("builds.id", ondelete="CASCADE"), primary_key=True, index=True)

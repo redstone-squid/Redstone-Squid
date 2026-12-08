@@ -46,6 +46,11 @@ class Section:
 
 SECTIONS = (
     Section(
+        "build_favourites",
+        {"build_id": "id", "created_at": "timestamp"},
+        "SELECT build_id, created_at FROM build_favourites WHERE account_id = :account ORDER BY created_at DESC, build_id DESC",
+    ),
+    Section(
         "collections",
         {"id": "id", "title": "string", "public": "boolean", "created_at": "timestamp", "updated_at": "timestamp"},
         "SELECT id, title, public, created_at, updated_at FROM collections WHERE owner_account_id = :account ORDER BY id",

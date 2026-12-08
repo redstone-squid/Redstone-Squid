@@ -125,6 +125,15 @@ async def merge_accounts(session: AsyncSession, context: AccountMergeContext) ->
         """),
         context.parameters,
     )
+    await session.execute(
+        text("""
+            INSERT INTO build_favourites (account_id, build_id, created_at)
+            SELECT :survivor, build_id, created_at FROM build_favourites WHERE account_id = :absorbed
+            ON CONFLICT (account_id, build_id) DO UPDATE
+            SET created_at = least(build_favourites.created_at, excluded.created_at)
+        """),
+        context.parameters,
+    )
     await merge_submissions(session, context)
     await move_account_references(session, IDENTITY_PROFILE_REFERENCES, context)
     await _merge_creator_credit(session, context)

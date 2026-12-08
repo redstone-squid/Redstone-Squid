@@ -28,6 +28,7 @@ from squid.core.submissions.infrastructure.account_deletion import (
 from squid.core.voting.infrastructure.account_deletion import count_open_vote_sessions
 
 ERASED_REFERENCES = (
+    AccountReference("build_favourites", "account_id"),
     AccountReference("collections", "owner_account_id"),
     AccountReference("account_profiles", "account_id"),
     AccountReference("account_identities", "account_id"),
