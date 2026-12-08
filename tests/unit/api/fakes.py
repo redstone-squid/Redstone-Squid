@@ -39,6 +39,7 @@ from squid.core.cli_auth.application import CliAuthorizationService
 from squid.core.cli_auth.domain import CliIdentity, IssuedCliEnrollment, IssuedCliSession, IssuedCliSessionChallenge
 from squid.core.cli_auth.errors import InvalidCliEnrollmentError
 from squid.core.cli_auth.models import CliDevice, CliDeviceEnrollment
+from squid.core.collections.favourites import FavouriteService
 from squid.core.collections.service import CollectionService
 from squid.core.diagnostics.application import ErrorReportService
 from squid.core.door_ranges.application.publication import RangePublicationService
@@ -871,6 +872,7 @@ def build_application(
     rejects unknown sources. Other services use the transport fakes above.
     """
     return ApiApplication(
+        favourites=create_autospec(FavouriteService, instance=True),
         collections=create_autospec(CollectionService, instance=True),
         catalogue_reports=create_autospec(CatalogueReports, instance=True),
         catalogue_exports=create_autospec(CatalogueExports, instance=True),

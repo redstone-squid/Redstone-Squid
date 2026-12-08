@@ -40,6 +40,7 @@ from squid.core.builds.application.ports import BuildSchematicSummaryProvider
 from squid.core.catalogue.application import CatalogueStatsService
 from squid.core.catalogue_exports import CatalogueExports
 from squid.core.cli_auth import CliAuthorizationService
+from squid.core.collections.favourites import FavouriteService
 from squid.core.collections.service import CollectionService
 from squid.core.community.application import WelcomeRelayService
 from squid.core.diagnostics.application import ErrorReportService
@@ -129,6 +130,7 @@ PERMISSION_EPOCH_JOB = RuntimeJob.PERMISSION_EPOCH
 class ApiApplication:
     """Capabilities of the HTTP API process, acting for one invocation."""
 
+    favourites: FavouriteService
     collections: CollectionService
     catalogue_reports: CatalogueReports
     catalogue_exports: CatalogueExports

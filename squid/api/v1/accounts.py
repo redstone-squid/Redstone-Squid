@@ -12,10 +12,12 @@ from litestar.params import (
     HeaderParameter,
     JSONBody,
     PathParameter,
+    QueryParameter,
     SkipValidation,
 )
 from litestar.response import Stream
 from litestar.typing import FieldDefinition
+from msgspec import Meta
 from whenever import Instant
 
 from squid.api.contract import (
@@ -75,6 +77,7 @@ from squid.core.accounts.domain import (
     PublicCreatorProfile,
 )
 from squid.core.accounts.errors import AccountIdentityNotFoundError, AccountNotFoundError
+from squid.core.builds.application.queries import PublicBuildSummary
 from squid.core.builds.domain import BuildListFilters
 from squid.core.catalogue.application import CreatorStats
 from squid.core.edits.domain import EditCommand, EditValues, Revision
@@ -807,6 +810,80 @@ async def credited_builds(
     )
 
 
+@put(
+    "/me/favourites/{build_id:int}",
+    operation_id="account_save_favourite",
+    status_code=204,
+    security=[WEB_WRITE],
+    opt=contract(cli=browser_only()),
+    responses=responses(401, 403, 404, 422, 503),
+    dependencies={"_reservation": Provide(reserve_idempotent_request)},
+    guards=[requires(ACCOUNT_SELF_MANAGE)],
+)
+async def save_favourite(
+    application: Application,
+    caller: CurrentCaller,
+    _reservation: NamedDependency[SkipValidation[None]],
+    build_id: Annotated[int, PathParameter(ge=1, le=2**63 - 1)],
+) -> None:
+    """Save a published build to the caller's favourites."""
+    await application.favourites.save(build_id)
+
+
+@delete(
+    "/me/favourites/{build_id:int}",
+    operation_id="account_remove_favourite",
+    status_code=204,
+    security=[WEB_WRITE],
+    opt=contract(cli=browser_only()),
+    responses=responses(401, 403, 422, 503),
+    dependencies={"_reservation": Provide(reserve_idempotent_request)},
+    guards=[requires(ACCOUNT_SELF_MANAGE)],
+)
+async def remove_favourite(
+    application: Application,
+    caller: CurrentCaller,
+    _reservation: NamedDependency[SkipValidation[None]],
+    build_id: Annotated[int, PathParameter(ge=1, le=2**63 - 1)],
+) -> None:
+    """Remove a build from the caller's favourites."""
+    await application.favourites.remove(build_id)
+
+
+@get(
+    "/me/favourites",
+    operation_id="account_list_favourites",
+    status_code=200,
+    security=[WEB],
+    opt=contract(cli=browser_only()),
+    responses=responses(401, 403, 422, 503),
+    guards=[requires(ACCOUNT_SELF_READ)],
+)
+async def list_favourites(
+    application: Application, caller: CurrentCaller, cursor: CursorParam = None, page_size: PageSizeParam = 20
+) -> Page[PublicBuildSummary]:
+    """List the caller's visible favourites, newest save first."""
+    return Page.from_domain(await application.favourites.page(resolve_selector(offset=None, cursor=cursor), page_size))
+
+
+@get(
+    "/me/favourites/matching",
+    operation_id="account_matching_favourites",
+    status_code=200,
+    security=[WEB],
+    opt=contract(cli=browser_only()),
+    responses=responses(401, 403, 422, 503),
+    guards=[requires(ACCOUNT_SELF_READ)],
+)
+async def matching_favourites(
+    application: Application,
+    caller: CurrentCaller,
+    build_ids: Annotated[list[Annotated[int, Meta(ge=1, le=2**63 - 1)]], QueryParameter(min_items=1, max_items=100)],
+) -> tuple[int, ...]:
+    """Return the visible builds in this batch that the caller has saved."""
+    return await application.favourites.matching(build_ids)
+
+
 router = Router(
     opt={"x-squid-private-response": True},
     dependencies={
@@ -816,6 +893,10 @@ router = Router(
     path="/accounts",
     tags=["accounts"],
     route_handlers=[
+        save_favourite,
+        remove_favourite,
+        list_favourites,
+        matching_favourites,
         credited_builds,
         get_me,
         delete_me,

@@ -5882,6 +5882,205 @@ export type VerificationCreateCompatibilityResponses = {
 
 export type VerificationCreateCompatibilityResponse = VerificationCreateCompatibilityResponses[keyof VerificationCreateCompatibilityResponses];
 
+export type AccountRemoveFavouriteData = {
+    body?: never;
+    headers?: {
+        /**
+         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path: {
+        build_id: number;
+    };
+    query?: never;
+    url: '/v1/accounts/me/favourites/{build_id}';
+};
+
+export type AccountRemoveFavouriteErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetail;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type AccountRemoveFavouriteError = AccountRemoveFavouriteErrors[keyof AccountRemoveFavouriteErrors];
+
+export type AccountRemoveFavouriteResponses = {
+    /**
+     * Request fulfilled, nothing follows
+     */
+    204: void;
+};
+
+export type AccountRemoveFavouriteResponse = AccountRemoveFavouriteResponses[keyof AccountRemoveFavouriteResponses];
+
+export type AccountSaveFavouriteData = {
+    body?: never;
+    headers?: {
+        /**
+         * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path: {
+        build_id: number;
+    };
+    query?: never;
+    url: '/v1/accounts/me/favourites/{build_id}';
+};
+
+export type AccountSaveFavouriteErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetail;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetail;
+    /**
+     * Not Found
+     */
+    404: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type AccountSaveFavouriteError = AccountSaveFavouriteErrors[keyof AccountSaveFavouriteErrors];
+
+export type AccountSaveFavouriteResponses = {
+    /**
+     * Request fulfilled, nothing follows
+     */
+    204: void;
+};
+
+export type AccountSaveFavouriteResponse = AccountSaveFavouriteResponses[keyof AccountSaveFavouriteResponses];
+
+export type AccountListFavouritesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * An opaque cursor from a page's `next` or `prev`. Send it with the same sort. Excludes offset.
+         */
+        cursor?: string | null;
+        /**
+         * Maximum number of items to return.
+         */
+        page_size?: number;
+    };
+    url: '/v1/accounts/me/favourites';
+};
+
+export type AccountListFavouritesErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetail;
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetail;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type AccountListFavouritesError = AccountListFavouritesErrors[keyof AccountListFavouritesErrors];
+
+export type AccountListFavouritesResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: PageSquidCoreBuildsApplicationQueriesPublicBuildSummary;
+};
+
+export type AccountListFavouritesResponse = AccountListFavouritesResponses[keyof AccountListFavouritesResponses];
+
+export type AccountMatchingFavouritesData = {
+    body?: never;
+    path?: never;
+    query: {
+        build_ids: Array<number>;
+    };
+    url: '/v1/accounts/me/favourites/matching';
+};
+
+export type AccountMatchingFavouritesErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetail;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type AccountMatchingFavouritesError = AccountMatchingFavouritesErrors[keyof AccountMatchingFavouritesErrors];
+
+export type AccountMatchingFavouritesResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: Array<number>;
+};
+
+export type AccountMatchingFavouritesResponse = AccountMatchingFavouritesResponses[keyof AccountMatchingFavouritesResponses];
+
 export type AccountCreditedBuildsData = {
     body?: never;
     path?: never;
