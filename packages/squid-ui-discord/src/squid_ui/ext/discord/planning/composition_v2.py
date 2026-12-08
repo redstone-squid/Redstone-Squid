@@ -8,7 +8,7 @@ from squid_ui.authoring import semantic as sem
 from squid_ui.authoring.presentations import FidelityEffect, SemanticRef
 from squid_ui.content.assets import Asset
 from squid_ui.content.temporal import ZonedDateTime
-from squid_ui.content.text import Markup
+from squid_ui.content.text import Markup, Text, TextLike, resolve_text
 from squid_ui.errors import DrawInvariantError
 from squid_ui.ext.discord import scene
 from squid_ui.ext.discord.capabilities import DiscordCapability
@@ -18,6 +18,7 @@ from squid_ui.ext.discord.planning.composition_discord import (
     constrain_offers,
     discord_text,
     discord_time_prefix,
+    escape_text,
     resolve_button,
     resolve_select,
     select_violations,
@@ -38,6 +39,7 @@ from squid_ui.ext.discord.planning.realizations import (
 )
 from squid_ui.ext.discord.primitives import nodes as primitive
 from squid_ui.interactions.ownership import Uncontrolled
+from squid_ui.planning import controls
 from squid_ui.planning.composition import (
     CandidateComposition,
     CandidateViolation,
@@ -58,7 +60,8 @@ from squid_ui.planning.composition import (
 )
 from squid_ui.planning.offers import semantic_offers
 from squid_ui.planning.offers.content import paragraph_offers
-from squid_ui.planning.offers.interactions import action_control_offers
+from squid_ui.planning.offers.interactions import action_binding, action_display
+from squid_ui.planning.offers.navigation import control_key
 from squid_ui.planning.offers.policy import OfferScope
 from squid_ui.planning.realizations import (
     ActionsRealization,
@@ -100,31 +103,62 @@ class _PreparedSection(ClusterRealization):
     text_cost: ResourceCost
 
     @classmethod
-    def prepare(
+    def discover(
         cls,
-        key: tuple[str, ...],
-        content: str,
-        label: TextRealization,
-        control: ControlRealization,
-        context: PlanningContext,
-    ) -> _PreparedSection:
-        cache = context.prepared_fragments
-        slot = (cls, key)
-        previous = cache.get(slot) if cache is not None else None
+        scope: OfferScope,
+        paragraph_node: sem.Paragraph,
+        action_node: sem.Action,
+        button_id: OccurrenceId,
+        key: str,
+        limits: V2Limits,
+        previous: _PreparedSection | None,
+    ) -> _PreparedSection | None:
+        paragraph = OfferDiscovery.of(paragraph_offers(scope, paragraph_node))
+        if len(paragraph.offers) != 1 or paragraph.completion != DiscoveryCompletion.COMPLETE:
+            return None
+        (text_offer,) = paragraph.offers
+        label = text_offer.payload
+        if text_offer.fragments or text_offer.effects or text_offer.rejections or type(label) is not TextRealization:
+            return None
+        control = action_display(key, action_node, resolve_text(action_node.label, scope.context.localization).plain())
         if (
-            isinstance(previous, cls)
+            limits.section_texts < 1
+            or button_violations(control, limits.components, button_id)
+            or not (content := discord_text(label, scope.context.escape_text))
+        ):
+            return None
+        if (
+            previous is not None
             and previous.section.texts[0].content == content
-            and previous.control == control
             and previous.label == label
+            and previous.control == control
         ):
             return previous
         section = scene.Section((scene.Text(content, Markup.DISCORD_MARKDOWN),), resolve_button(control))
-        prepared = cls(section, label, control, ResourceCost({Axis.COMPONENTS: 1, Axis.DISPLAY_TEXT: len(content)}))
-        if cache is not None:
-            if slot not in cache and len(cache) >= 128:
-                del cache[next(iter(cache))]
-            cache[slot] = prepared
-        return prepared
+        return cls(section, label, control, ResourceCost({Axis.COMPONENTS: 1, Axis.DISPLAY_TEXT: len(content)}))
+
+
+@dataclass(frozen=True, slots=True)
+class _CachedSection:
+    prepared: _PreparedSection
+    content: TextLike | None
+    caption: TextLike | None
+    environment: tuple[object, ...]
+
+    @staticmethod
+    def source(value: TextLike) -> TextLike | None:
+        if type(value) is str or (type(value) is Text and value.has_comparable_bindings()):
+            return value
+        return None
+
+    def matches(self, content: TextLike, caption: TextLike, environment: tuple[object, ...]) -> bool:
+        return (
+            self.content is not None
+            and self.caption is not None
+            and self.environment == environment
+            and (self.content is content or self.content == self.source(content))
+            and (self.caption is caption or self.caption == self.source(caption))
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -238,32 +272,57 @@ class V2CompositionRules[RenderTargetT]:
         text, row = children(occurrence)
         (button,) = children(row)
         scope = OfferScope.for_occurrence(text, context, self.policy)
-        paragraph = OfferDiscovery.of(paragraph_offers(scope, paragraph_node))
-        action = OfferDiscovery.of(action_control_offers(button, context, action_node))
-        if len(paragraph.offers) != 1 or len(action.offers) != 1:
+        if scope.keep is not None and scope.text_capacity is not None:
             return None
-        (text_offer,) = paragraph.offers
-        (button_offer,) = action.offers
+        key = control_key(button, consume=context.work.consume)
+        cache = context.prepared_fragments
+        path = occurrence.reference.keys
+        entry = cache.get(_CachedSection, path) if cache is not None else None
+        environment = (
+            context.localization,
+            scope.text_capacity,
+            self.limits,
+            context.escape_text is escape_text,
+            key,
+            action_node.mode,
+            controls.button_style(action_node.tone, action_node.emphasis),
+            action_node.available,
+        )
+        standard_escape = context.escape_text is None or context.escape_text is escape_text
         if (
-            paragraph.completion != DiscoveryCompletion.COMPLETE
-            or action.completion != DiscoveryCompletion.COMPLETE
-            or text_offer.fragments
-            or text_offer.effects
-            or text_offer.rejections
-            or button_offer.rejections
+            entry is not None
+            and standard_escape
+            and entry.matches(paragraph_node.content, action_node.label, environment)
         ):
-            return None
-        label = text_offer.payload
-        control = button_offer.payload
-        if (
-            type(label) is not TextRealization
-            or not isinstance(control, ControlRealization)
-            or self.limits.section_texts < 1
-            or button_violations(control, self.limits.components, button.identity)
-            or not (content := discord_text(label, context.escape_text))
-        ):
-            return None
-        prepared = _PreparedSection.prepare(occurrence.reference.keys, content, label, control, context)
+            prepared = entry.prepared
+        else:
+            prepared = _PreparedSection.discover(
+                scope, paragraph_node, action_node, button.identity, key, self.limits, entry.prepared if entry else None
+            )
+            if prepared is None:
+                return None
+            if cache is not None:
+                cache.put(
+                    path,
+                    _CachedSection(
+                        prepared,
+                        _CachedSection.source(paragraph_node.content) if standard_escape else None,
+                        _CachedSection.source(action_node.label) if standard_escape else None,
+                        environment,
+                    ),
+                )
+
+        text_choice = RealizationOffer[RenderTargetT, Realization](
+            text, "text", prepared.label, minimum_cost=_COMPONENT_COSTS[1]
+        )
+        button_choice = RealizationOffer[RenderTargetT, Realization](
+            button,
+            "button",
+            prepared.control,
+            interaction=True,
+            binding=action_binding(key, action_node),
+            minimum_cost=_COMPONENT_COSTS[1],
+        )
         row_offer = RealizationOffer[RenderTargetT, Realization](
             row, "container", RowRealization(), (button,), minimum_cost=_COMPONENT_COSTS[1]
         )
@@ -272,11 +331,7 @@ class V2CompositionRules[RenderTargetT]:
         )
         return OfferDiscovery(
             (cluster,),
-            fixed_descendants=(
-                replace(text_offer, minimum_cost=_COMPONENT_COSTS[1]),
-                row_offer,
-                replace(button_offer, minimum_cost=_COMPONENT_COSTS[1]),
-            ),
+            fixed_descendants=(text_choice, row_offer, button_choice),
         )
 
     def _ordinary_offers(

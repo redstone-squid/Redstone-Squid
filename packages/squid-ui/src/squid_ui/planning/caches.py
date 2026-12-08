@@ -29,6 +29,31 @@ class ExactPlanCacheStats:
     last_miss: str | None
 
 
+class PreparedFragmentCache:
+    """One mounted planner's most recently used callback-free subtree preparations."""
+
+    def __init__(self) -> None:
+        self._entries: OrderedDict[tuple[type, tuple[str, ...]], object] = OrderedDict()
+
+    def get[T](self, kind: type[T], path: tuple[str, ...]) -> T | None:
+        slot = kind, path
+        entry = self._entries.get(slot)
+        if isinstance(entry, kind):
+            self._entries.move_to_end(slot)
+            return entry
+        return None
+
+    def put(self, path: tuple[str, ...], entry: object) -> None:
+        slot = type(entry), path
+        self._entries[slot] = entry
+        self._entries.move_to_end(slot)
+        if len(self._entries) > 128:
+            self._entries.popitem(last=False)
+
+    def clear(self) -> None:
+        self._entries.clear()
+
+
 class ExactPlanCache[BodyT: scene.Body = Any]:
     """Coordinate exact reuse without confusing computed output with delivered output.
 
@@ -45,7 +70,7 @@ class ExactPlanCache[BodyT: scene.Body = Any]:
         self._hits = self._misses = 0
         self._last_miss: str | None = None
         self.fingerprints = FingerprintCache()
-        self.prepared_fragments: dict[object, object] = {}
+        self.prepared_fragments = PreparedFragmentCache()
         self._pending: _Generation[BodyT] | None = None
         self._committed: _Generation[BodyT] | None = None
 

@@ -516,3 +516,73 @@ def test_prepared_section_matches_ordinary_planning_across_locales(in_panel, mon
         assert actual.report.selected_offers == expected.report.selected_offers
         assert actual.report.regions == expected.report.regions
         assert actual.metrics.generated_states < expected.metrics.generated_states
+
+
+def test_equivalent_sections_skip_discovery_and_bind_the_current_action(monkeypatch) -> None:
+    cache = ExactPlanCache()
+
+    def document(notice, handler, *, available=True):
+        return (
+            sl.paragraph(notice),
+            sl.cluster(
+                sl.paragraph(md(t"**Profile**")),
+                sl.action_row(sl.action(tr(t"Edit", key="edit"), handler, key="edit", available=available)),
+                key="profile",
+            ),
+        )
+
+    first = plan(document("Before", _first), target=DISCORD_V2_DPY27, snapshot=cache)
+    with monkeypatch.context() as patch:
+
+        def unexpected(*args):
+            pytest.fail("unchanged section rediscovered its paragraph")
+
+        patch.setattr("squid_ui.ext.discord.planning.composition_v2.paragraph_offers", unexpected)
+        second = plan(document("After", _second), target=DISCORD_V2_DPY27, snapshot=cache)
+    assert (
+        first.scene.expect_body(discord_scene.ComponentsV2).children[-1]
+        is second.scene.expect_body(discord_scene.ComponentsV2).children[-1]
+    )
+    assert second.bindings["edit"].handler is _second
+
+    disabled = document("After", _second, available=False)
+    assert (
+        plan(disabled, target=DISCORD_V2_DPY27, snapshot=cache).scene == plan(disabled, target=DISCORD_V2_DPY27).scene
+    )
+
+
+def test_section_with_live_translation_binding_matches_fresh_plan() -> None:
+    class Name:
+        current = "First"
+
+        def as_text(self):
+            return DeferredText(self.current)
+
+    name = Name()
+    greeting = tr(t"Hello {name}", key="greeting")
+    row = sl.cluster(sl.paragraph(greeting), sl.action_row(sl.action("Edit", _first, key="edit")), key="profile")
+    cache = ExactPlanCache()
+    original = plan((sl.paragraph("Before"), row), target=DISCORD_V2_DPY27, snapshot=cache)
+    name.current = "Second"
+    doc = (sl.paragraph("After"), row)
+    updated = plan(doc, target=DISCORD_V2_DPY27, snapshot=cache)
+    assert (
+        original.scene.expect_body(discord_scene.ComponentsV2).children[-1]
+        != updated.scene.expect_body(discord_scene.ComponentsV2).children[-1]
+    )
+    assert updated.scene == plan(doc, target=DISCORD_V2_DPY27).scene
+
+
+def test_reused_section_rechecks_control_ownership_and_text_constraints() -> None:
+    cache = ExactPlanCache()
+    paragraph = sl.paragraph("A paragraph with enough text to allow shortening.")
+    row = sl.cluster(paragraph, sl.action_row(sl.action("Open", _first, key="open")), key="profile")
+    initial = plan(row, target=DISCORD_V2_DPY27, snapshot=cache)
+    assert "open" in initial.bindings
+    other = sl.actions(sl.action("Open another", _second, key="open"), key="other", overflow="menu")
+    for doc in ((row, other), (row.truncate(),), (row.budget(prefer=60, stretch=60),)):
+        warm = plan(doc, target=DISCORD_V2_DPY27, snapshot=cache)
+        cold = plan(doc, target=DISCORD_V2_DPY27)
+        assert warm.scene == cold.scene
+        assert warm.bindings == cold.bindings
+        assert warm.report.selected_offers == cold.report.selected_offers

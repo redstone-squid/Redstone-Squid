@@ -196,6 +196,41 @@ class Text:
         """
         return self._parts
 
+    def has_comparable_bindings(self) -> bool:
+        """Whether equality of two such texts implies equal resolution in the same catalog.
+
+        Translations can defer conversion of live values. Booleans and floats also compare
+        equal to some integers despite having distinct Fluent representations.
+        """
+
+        def stable(value: object) -> bool:
+            return type(value) in (str, int, type(None)) or (type(value) is Text and value.has_comparable_bindings())
+
+        for part in self._parts:
+            match part:
+                case _Translation():
+                    if not all(stable(value) for value in part.bindings.values()):
+                        return False
+                case _Markdown():
+                    if not all(stable(value) for value in part.parts):
+                        return False
+                case _Style(child=child) | _Code(child=child):
+                    if not stable(child):
+                        return False
+                case _Link(label=child, destination=url):
+                    if not stable(child) or type(url) is not str:
+                        return False
+                case str() if type(part) is str:
+                    pass
+                case _Mention(identifier=identifier) | _Emoji(identifier=identifier) if type(identifier) is int:
+                    pass
+                case _DiscordMarkup(content=content) if type(content) is str:
+                    pass
+                case _:
+                    # In particular a timestamp's user-defined tzinfo can change its offset.
+                    return False
+        return True
+
     def __bool__(self) -> bool:
         """Empty literal text is false; structured text stays unevaluated."""
         return any(self._parts)

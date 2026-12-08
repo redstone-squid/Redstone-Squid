@@ -16,6 +16,7 @@ from squid_ui.ext.discord.capabilities import DiscordAdapterCapability
 from squid_ui.ext.discord.form_planning import DiscordFormPlan, plan_form
 from squid_ui.ext.discord.inspection import _walk, audit_items, cost
 from squid_ui.ext.discord.limits import V2Limits
+from squid_ui.ext.discord.planning.composition_discord import escape_text
 from squid_ui.ext.discord.planning.native_extensions import NativeComposition, NativePlacement
 from squid_ui.ext.discord.primitives.nodes import RawItem
 from squid_ui.ext.discord.target_types import DiscordPy27Adapter, DiscordPyAdapter
@@ -131,13 +132,6 @@ def _plan_form(
 ) -> DiscordFormPlan:
     require_discord_py_target(target, DiscordAdapterCapability.MODAL_FORMS, "plan a modal form")
     return plan_form(spec, localization=localization, limits=target.limits.components, strict=strict)
-
-
-def escape_text(value: str) -> str:
-    """Use discord.py for Markdown escaping; channel references also stay literal."""
-    return discord.utils.escape_markdown(discord.utils.escape_mentions(value), ignore_links=False).replace(
-        "<#", "<\u200b#"
-    )
 
 
 DISCORD_PY_27_ADAPTER: AdapterProfile[DiscordPy27Adapter] = AdapterProfile(

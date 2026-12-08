@@ -593,6 +593,27 @@ def _choices_offers[RenderTargetT](
     return (offer,)
 
 
+def action_display(key: str, action: sem.Action[Any], label: str) -> ControlRealization:
+    return ControlRealization(
+        label,
+        controls.Action(key, action.mode),
+        style=controls.button_style(action.tone, action.emphasis),
+        disabled=not action.available,
+    )
+
+
+def action_binding(key: str, action: sem.Action[Any]) -> ActionBinding:
+    return ActionBinding(
+        key,
+        action.on_trigger,
+        action.mode,
+        guard=action.guard,
+        busy=action.busy,
+        label=action.label,
+        record=action.record,
+    )
+
+
 def action_control_offers[RenderTargetT](
     occurrence: SemanticOccurrence[RenderTargetT],
     context: PlanningContext,
@@ -618,21 +639,8 @@ def action_control_offers[RenderTargetT](
             )
             binding = ActionBinding(key, FlipToggle(value, on), ActionMode.EXCLUSIVE, label=label)
         case sem.Action():
-            payload = ControlRealization(
-                label,
-                controls.Action(key, value.mode),
-                style=controls.button_style(value.tone, value.emphasis),
-                disabled=not value.available,
-            )
-            binding = ActionBinding(
-                key,
-                value.on_trigger,
-                value.mode,
-                guard=value.guard,
-                busy=value.busy,
-                label=value.label,
-                record=value.record,
-            )
+            payload = action_display(key, value, label)
+            binding = action_binding(key, value)
         case sem.FormTrigger():
             if not {Capability.FORMS_MODAL, Capability.FORMS_INLINE}.intersection(context.capabilities):
                 return ()

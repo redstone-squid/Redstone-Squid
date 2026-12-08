@@ -33,6 +33,7 @@ from squid_ui.target_types import Axis
 
 if TYPE_CHECKING:
     from squid_ui.layout import LayoutContext
+    from squid_ui.planning.caches import PreparedFragmentCache
     from squid_ui.planning.target import ExtensionAdapter
 
 
@@ -420,7 +421,7 @@ class PlanningContext:
     preserve_content: bool = False
     """Reject omissions and shortenings while still allowing other fidelity effects."""
 
-    prepared_fragments: dict[object, object] | None = field(default=None, compare=False, repr=False, kw_only=True)
+    prepared_fragments: PreparedFragmentCache | None = field(default=None, compare=False, repr=False, kw_only=True)
 
     def forbids(self, effects: Iterable[FidelityEffect]) -> bool:
         """Whether a realization with these fidelity effects is out of bounds for this plan."""

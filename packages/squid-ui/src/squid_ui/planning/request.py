@@ -3,7 +3,7 @@
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from types import MappingProxyType
-from typing import Any, TypedDict, override
+from typing import TYPE_CHECKING, Any, TypedDict, override
 
 from squid_ui import scene
 from squid_ui.chrome import DEFAULT_CHROME, Chrome
@@ -17,6 +17,9 @@ from squid_ui.planning.pagination.navigation import PlannedNav
 from squid_ui.planning.resources import EMPTY_COST, ResourceCost
 from squid_ui.planning.target import PlanningTarget
 from squid_ui.presentation_state import PresentationState
+
+if TYPE_CHECKING:
+    from squid_ui.planning.caches import PreparedFragmentCache
 
 DEFAULT_SEARCH_BUDGET = 512
 
@@ -159,7 +162,7 @@ class PlanRequest[BodyT: scene.Body, RenderTargetT, AdapterT]:
     inspect_layout: bool = False
     certificate_scope: CertificateScope = CertificateScope.FAMILY
     fingerprints: FingerprintCache | None = field(default=None, compare=False, repr=False)
-    prepared_fragments: dict[object, object] | None = field(default=None, compare=False, repr=False, kw_only=True)
+    prepared_fragments: PreparedFragmentCache | None = field(default=None, compare=False, repr=False, kw_only=True)
 
     presentation: PresentationState = field(init=False, compare=False, repr=False)
     """`session`, or the empty state standing in for it -- resolved once, so that a request

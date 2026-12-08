@@ -4,6 +4,7 @@ from collections.abc import Callable
 from dataclasses import replace
 from datetime import datetime
 
+import discord
 from squid_i18n import tree
 from squid_ui.content.entity import ConversationType
 from squid_ui.ext.discord import scene
@@ -28,6 +29,13 @@ from squid_ui.planning.realizations import (
     TextRealization,
     TimeRealization,
 )
+
+
+def escape_text(value: str) -> str:
+    """Use discord.py for Markdown escaping; channel references also stay literal."""
+    return discord.utils.escape_markdown(discord.utils.escape_mentions(value), ignore_links=False).replace(
+        "<#", "<\u200b#"
+    )
 
 
 def select_violations(
