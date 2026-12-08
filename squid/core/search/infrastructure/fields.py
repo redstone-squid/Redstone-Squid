@@ -37,7 +37,11 @@ class PostgresFieldRegistryProvider:
                 )
             ).all()
         )
-        units = {unit.key: unit for unit in (await session.scalars(select(UnitDefinition))).all()}
+        if not definitions:
+            return DEFAULT_FIELD_REGISTRY
+        units = {}
+        if any(definition.canonical_unit is not None for definition in definitions):
+            units = {unit.key: unit for unit in await session.scalars(select(UnitDefinition))}
         dynamic = tuple(_field_definition(definition, units) for definition in definitions)
         return DEFAULT_FIELD_REGISTRY.extended(dynamic)
 
