@@ -29,8 +29,10 @@ from squid_ui.ext.discord.facade import Scope
 from squid_ui.ext.discord.lifetime import CloseReason, DiscordUIRuntimeMissing, Lifetime
 from squid_ui.ext.discord.messages.contracts import MessageRootBehaviorOptions
 from squid_ui.ext.discord.messages.defaults import MessageRootDefaults
+from squid_ui.ext.discord.messages.presenter import _acknowledge
 from squid_ui.ext.discord.messages.root import MessageRoot
 from squid_ui.ext.discord.messages.scheduler import MessageRootScheduler
+from squid_ui.ext.discord.messages.wiring import _MOUNTED_DISPATCH
 from squid_ui.ext.discord.request import Request, request
 from squid_ui.ext.discord.response import Presented, ResponseSpec, Sent
 from squid_ui.ext.discord.sessions import SessionManager
@@ -109,6 +111,20 @@ class DiscordUIRuntime[ClientT: discord.Client]:
         hook and the challenge presenter all arrive with it.
         """
         return self.defaults.mount(component, access=access, **overrides)
+
+    @staticmethod
+    async def acknowledge_unmatched_control(interaction: discord.Interaction) -> None:
+        """Acknowledge a click whose mounted view was replaced before discord.py could route it."""
+        if interaction.type is not discord.InteractionType.component or _MOUNTED_DISPATCH in interaction.extras:
+            return
+        data = interaction.data
+        custom_id = data.get("custom_id") if data else None
+        if isinstance(custom_id, str) and re.fullmatch(r"ctl:[A-Za-z0-9_-]{8}:[0-9]+:.+", custom_id):
+            try:
+                await _acknowledge(interaction)
+            except discord.NotFound as error:
+                if error.code != 10062:  # Discord already expired the click.
+                    raise
 
     @asynccontextmanager
     async def running(self) -> AsyncGenerator[None]:

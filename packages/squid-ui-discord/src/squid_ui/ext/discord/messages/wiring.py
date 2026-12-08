@@ -5,6 +5,7 @@ forwards clicks to :meth:`MessageRoot.dispatch`. The generation identifies the v
 the actor clicked, allowing the root to reject or rebind an outdated action.
 """
 
+import asyncio
 import hashlib
 from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
@@ -15,6 +16,7 @@ import discord
 # `discord.ui.select` names the decorator, so the submodule holding `BaseSelect` is only
 # reachable by importing from it directly.
 from discord.ui.select import BaseSelect
+from discord.ui.view import BaseView
 from squid_ui.content.entity import ConversationType, EntityKind, EntityRef, EntityType
 from squid_ui.errors import DrawInvariantError
 from squid_ui.ext.discord import scene
@@ -25,7 +27,10 @@ if TYPE_CHECKING:
     from squid_ui.ext.discord.messages.root import AnyMessageRoot
 
 
-class _MountedBehaviour:
+_MOUNTED_DISPATCH = object()
+
+
+class _MountedBehaviour(BaseView):
     """What a mounted view does, independently of which components it holds.
 
     A mixin over discord.py's `BaseView`, which both `View` and `LayoutView` derive from, so
@@ -37,9 +42,19 @@ class _MountedBehaviour:
     _root: AnyMessageRoot
 
     def __init__(self, message_root: AnyMessageRoot, timeout: float | None) -> None:
-        super().__init__(timeout=timeout)  # type: ignore[call-arg]
+        super().__init__(timeout=timeout)
         self._root = message_root
 
+    @override
+    def _dispatch_item(self, item: discord.ui.Item[Any], interaction: discord.Interaction) -> asyncio.Task[None] | None:
+        task = super()._dispatch_item(item, interaction)
+        if task is not None:
+            # The gateway emits on_interaction immediately after this synchronous lookup.
+            # Claim even a slow callback before the unmatched-control fallback can run.
+            interaction.extras[_MOUNTED_DISPATCH] = True
+        return task
+
+    @override
     async def on_timeout(self) -> None:
         try:
             await self._root.handle_timeout()
@@ -49,12 +64,14 @@ class _MountedBehaviour:
             if error is not self._root._shutdown.error:
                 raise
 
+    @override
     def is_dispatchable(self) -> bool:
         # A mount wants storing even when it draws nothing dispatchable, because
         # `store_view` is gated on this and `add_view` is what starts the timeout task.
         # A document of nothing but routed controls would otherwise never time out.
         return True
 
+    @override
     async def on_error(self, interaction: discord.Interaction, error: Exception, item: discord.ui.Item[Any]) -> None:
         await self._root.handle_error(interaction, error, f"item:{type(item).__name__}")
 

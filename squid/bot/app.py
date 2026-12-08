@@ -289,6 +289,7 @@ class RedstoneSquid(Bot):
 
     async def on_interaction(self, interaction: discord.Interaction) -> None:
         self.interaction_metrics.observe(interaction)
+        await self.ui.acknowledge_unmatched_control(interaction)
 
     async def on_raw_reaction_add(self, payload: discord.RawReactionActionEvent) -> None:
         await self.reactions.dispatch_add(payload)

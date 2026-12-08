@@ -19,6 +19,7 @@ from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.ext.discord.modal import LabelSpec, ModalSpec, TextInputSpec, build_modal
 from squid_ui.ext.discord.planning import components_v2_target
 from squid_ui.ext.discord.primitives import Button, Code, Heading, Lines, Row
+from squid_ui.ext.discord.runtime import DiscordUIRuntime
 from squid_ui.ext.discord.target_types import ComponentsV2Target, DiscordAdapter
 from squid_ui.ext.discord.testing import assert_within_limits, commit_render, interaction_harness, query
 from squid_ui.pages import PagePosition, resolve_page_position
@@ -251,6 +252,46 @@ class TestMountPagination:
 
         next_button = next(button for button in self._nav_buttons(second) if button.label == "Next")
         assert (next_button.type.value, next_button.custom_id) in store._views[message_id]
+
+    async def test_burst_of_clicks_across_a_replaced_view(self, monkeypatch):
+        root = MessageRoot(Browser(), access=Everyone(), timeout=None)
+        store = ViewStore(object.__new__(ConnectionState))
+        tasks = []
+        monkeypatch.setattr(store, "add_task", tasks.append)
+        view = commit_render(root)
+        store.add_view(view, 42)
+        next_button = next(button for button in self._nav_buttons(view) if button.label == "Next")
+
+        async def click(custom_id):
+            interaction = interaction_harness(message_id=42)
+            interaction.type = discord.InteractionType.component
+            interaction.data = {"custom_id": custom_id, "component_type": 2}
+            store.dispatch_view(2, custom_id, interaction)
+            # Exercise the gateway event even before a matched callback gets CPU time.
+            await DiscordUIRuntime.acknowledge_unmatched_control(interaction)
+            return interaction
+
+        live = await click(next_button.custom_id)
+        assert not live.response.is_done()
+        await tasks.pop()
+        assert live.response.is_done()
+        assert root.presentation.cursor("entries").position.page == 1
+
+        replacement = live.response.edit_message.await_args.kwargs["view"]
+        store.add_view(replacement, 42)
+        for _ in range(10):
+            stale = await click(next_button.custom_id)
+            assert stale.response.defer.await_count == 1
+        assert not tasks
+        assert root.presentation.cursor("entries").position.page == 1
+
+        current = next(button for button in self._nav_buttons(replacement) if button.label == "Previous")
+        back = await click(current.custom_id)
+        assert not back.response.is_done()
+        await tasks.pop()
+        assert root.presentation.cursor("entries").position.page == 0
+        unrelated = await click("another:button")
+        assert not unrelated.response.is_done()
 
     async def test_a_custom_nav_factory_replaces_the_stock_controls(self):
         def nav(context):
