@@ -127,6 +127,10 @@ class FakeAccountRepository:
     ) -> Account:
         return self._store(identities, consent)
 
+    async def account_id_for_identity(self, provider: IdentityProvider, subject: str) -> int | None:
+        account = await self.get_by_identity(provider, subject)
+        return account.id if account is not None else None
+
     async def get_by_identity(self, provider: IdentityProvider, subject: str) -> Account | None:
         return next(
             (account for account in self.accounts.values() if account.identity_for(provider, subject) is not None),

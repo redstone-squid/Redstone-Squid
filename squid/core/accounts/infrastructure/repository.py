@@ -177,6 +177,13 @@ class AccountRepository:
         ).all()
         return await self._load_accounts(session, models)
 
+    async def account_id_for_identity(self, provider: IdentityProvider, subject: str) -> int | None:
+        return await self._session().scalar(
+            select(AccountIdentity.account_id).where(
+                AccountIdentity.provider == provider, AccountIdentity.subject == subject
+            )
+        )
+
     async def get_by_identity(self, provider: IdentityProvider, subject: str) -> Account | None:
         """Return the account holding one canonical provider subject."""
         session = self._session()

@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from whenever import Instant
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
-from squid.core.accounts.domain import PRIVACY_NOTICE_VERSION, ClaimStatus, PrivacyNoticeReceipt
+from squid.core.accounts.domain import PRIVACY_NOTICE_VERSION, ClaimStatus, IdentityProvider, PrivacyNoticeReceipt
 from squid.core.accounts.models import AccountIdentity as AccountIdentityValue
 from squid.core.pagination import FIRST_PAGE
 from squid.core.persistence.base import Base
@@ -68,6 +68,20 @@ async def test_create_does_not_scale_with_identity_count(
         )
 
     assert len(_selects(statements)) == 0, _selects(statements)
+
+
+async def test_identity_lookup_reads_only_the_account_id(
+    repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork],
+    async_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    account = await account_transaction(
+        repository, lambda uow: uow.accounts.create(identities=(AccountIdentityValue.discord(123),)), commit=True
+    )
+    async with repository() as uow:
+        with record_queries(async_session_factory) as statements:
+            assert await uow.accounts.account_id_for_identity(IdentityProvider.DISCORD, "123") == account.id
+        assert len(_selects(statements)) == 1
+        assert await uow.accounts.account_id_for_identity(IdentityProvider.DISCORD, "456") is None
 
 
 async def test_get_many_costs_two_queries_regardless_of_account_count(
