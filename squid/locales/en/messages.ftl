@@ -1319,7 +1319,7 @@ bot-submission-schematics-tick-gt-after-input = tick { $tick } ({ $duration } gt
 # squid/bot/submission/cog.py:170
 bot-submission-search-open-this-build-directly = Open this build directly.
 
-# squid/bot/catalogue/search/results.py:798
+# squid/bot/catalogue/search/results.py:797
 bot-submission-search-view-build-base-title =
     { "*" }*Build**
     { $build_title } ({ $build_id })
@@ -1329,12 +1329,12 @@ bot-submission-search-view-build-base-title =
 # squid/bot/catalogue/search/results.py:625
 bot-submission-search-view-creator = Creator
 
-# squid/bot/catalogue/search/results.py:832
+# squid/bot/catalogue/search/results.py:831
 bot-submission-search-view-kind =
     { "*" }*Kind**
     { $kind }
 
-# squid/bot/catalogue/search/results.py:809
+# squid/bot/catalogue/search/results.py:808
 bot-submission-search-view-metrics =
     { $fields }
     { "*" }*Metrics**
@@ -1355,7 +1355,7 @@ bot-submission-search-view-search-results = Search results
 # squid/bot/catalogue/search/results.py:623
 bot-submission-search-view-showcase-tag = Showcase tag
 
-# squid/bot/catalogue/search/results.py:821
+# squid/bot/catalogue/search/results.py:820
 bot-submission-search-view-status =
     { "*" }*Status**
     { $status }
@@ -1363,13 +1363,13 @@ bot-submission-search-view-status =
 # squid/bot/catalogue/search/results.py:629
 bot-submission-search-view-tag = Tag
 
-# squid/bot/catalogue/search/results.py:841
+# squid/bot/catalogue/search/results.py:840
 bot-submission-search-view-tags =
     { $fields }
     { "*" }*Tags**
     { $tags }
 
-# squid/bot/catalogue/search/results.py:849
+# squid/bot/catalogue/search/results.py:848
 bot-submission-search-view-value =
     { $description }
     { $fields }
@@ -5631,49 +5631,49 @@ recalculation-reviewed = Build #{ $build_id }, reviewed revision { $revision }.
 # squid/bot/submission/ui/recalculation.py:72
 recalculation-target = Build #{ $target }
 
-# squid/bot/catalogue/record_browser.py:80
+# squid/bot/catalogue/record_browser.py:81
 record-browse-changed = Changed { $changed_at }
 
-# squid/bot/catalogue/record_browser.py:114
+# squid/bot/catalogue/record_browser.py:115
 record-browse-empty = No published records are available.
 
-# squid/bot/catalogue/record_display.py:38
+# squid/bot/catalogue/record_display.py:37
 record-browse-frontier-count = { $count } builds on the frontier
 
-# squid/bot/catalogue/record_display.py:49, squid/bot/catalogue/record_display.py:90
+# squid/bot/catalogue/record_display.py:48, squid/bot/catalogue/record_display.py:89
 record-browse-no-holders = No record holders yet.
 
-# squid/bot/catalogue/record_display.py:79
+# squid/bot/catalogue/record_display.py:78
 record-browse-open-holder = Open build #{ $build_id }
 
-# squid/bot/catalogue/record_browser.py:82
+# squid/bot/catalogue/record_browser.py:83
 record-browse-pending = Newer inputs are waiting to be checked.
 
-# squid/bot/catalogue/record_display.py:40
+# squid/bot/catalogue/record_display.py:39
 record-browse-tie-count = { $count } tied builds
 
-# squid/bot/catalogue/record_browser.py:113, squid/bot/catalogue/search/results.py:434
+# squid/bot/catalogue/record_browser.py:114, squid/bot/catalogue/search/results.py:434
 record-browse-title = Records
 
 # squid/bot/catalogue/browse.py:811
 record-browser-all = All criteria
 
-# squid/bot/catalogue/record_display.py:106
+# squid/bot/catalogue/record_display.py:105
 record-rule-fastest = Fastest worst-case timing; earliest completion breaks a tie.
 
-# squid/bot/catalogue/record_display.py:108
+# squid/bot/catalogue/record_display.py:107
 record-rule-fastest-smallest = Lowest volume, then fastest timing, then earliest completion.
 
-# squid/bot/catalogue/record_display.py:102
+# squid/bot/catalogue/record_display.py:101
 record-rule-first = Earliest known completion date.
 
-# squid/bot/catalogue/record_display.py:98
+# squid/bot/catalogue/record_display.py:97
 record-rule-frontier = The frontier shows the best speed-size trade-offs, including the smallest and fastest endpoints when their other measurement is unknown.
 
-# squid/bot/catalogue/record_display.py:104
+# squid/bot/catalogue/record_display.py:103
 record-rule-smallest = Lowest volume; earliest completion breaks a tie.
 
-# squid/bot/catalogue/record_display.py:110
+# squid/bot/catalogue/record_display.py:109
 record-rule-smallest-fastest = Fastest timing, then lowest volume, then earliest completion.
 
 # squid/bot/submission/cog.py:190
@@ -6302,7 +6302,7 @@ search-grouped-records = Records
 # squid/bot/catalogue/search/results.py:583
 search-grouped-result-count = { $total } results
 
-# squid/bot/catalogue/record_display.py:73
+# squid/bot/catalogue/record_display.py:72
 search-grouped-tied-holders = Tied holders
 
 # squid/core/search/application/ranking.py:73
