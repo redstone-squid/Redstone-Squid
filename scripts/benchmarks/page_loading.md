@@ -62,30 +62,33 @@ pools. Warm opens repeat the same command immediately. Both share PostgreSQL
 buffers. One warmup pair per command was discarded, then eight pairs per
 command were measured in alternating command order.
 
-| Command | App cache | Acknowledgement | Usable results | SQL execution | Python GC |
-| --- | --- | ---: | ---: | ---: | ---: |
-| `/records` | Cold | 59 ms | 1,019 ms | 923 ms | 7 ms |
-| `/records` | Warm | 15 ms | 876 ms | 805 ms | 8 ms |
-| `/search 5x5` | Cold | 20 ms | 628 ms | 303 ms | 44 ms |
-| `/search 5x5` | Warm | 0.2 ms | 895 ms | 221 ms | 452 ms |
+| Command | App cache | Acknowledgement after | Usable results, before → after |
+| --- | --- | ---: | ---: |
+| `/records` | Cold | 58 ms | 1,019 → 467 ms |
+| `/records` | Warm | 13 ms | 876 → 373 ms |
+| `/search 5x5` | Cold | 19 ms | 628 → 368 ms |
+| `/search 5x5` | Warm | 0.2 ms | 895 → 240 ms |
 
 Each column is a median. Acknowledgement is the initial loading message for
-records and a defer for search. SQL measures cursor execution through result
-buffering. GC measures wall time inside Python collections and can overlap SQL.
+records and a defer for search. Repeating each command 12 times on one
+long-lived client gave 892 → 402 ms for records and 523 → 240 ms for search.
+Use the long-lived comparison for steady state. Python GC took 452 ms in the
+original paired warm search sample and 35 ms in the original long-lived one.
 
-Repeating each command 12 more times on one long-lived client per command
-gave warm medians of 892 ms for records and 523 ms for search. Search GC fell
-to 35 ms with this sampling pattern. The paired search result is sensitive to
-collection timing, so use the long-lived sample for steady-state comparisons.
+The records listing now pages title and outcome IDs before hydrating standings.
+Name-based sorts resolve the latest wording for eligible titles in bulk. The
+original plan made 60,928 latest-definition probes across 30,463 standings.
+The resulting pages and links matched for all four sorts across first, next,
+backward and offset pages in both all-time and Java up-to-date scopes.
 
-For records, the warm page-selection query alone took 748 ms. Its PostgreSQL
-plan processed 30,463 current standings and executed the latest-definition
-subquery 60,928 times before returning 16 rows (15 plus the pagination
-lookahead). The first candidate is to make the effective listing order cheap
-to retrieve and load the full standing only for the selected IDs.
+The grouped build search previously hydrated 168 related records for 15 build
+hits. The bot requests two previews per build and a remaining count. Opening
+the records control fetches the complete group if needed. The REST API still
+returns every related record. Both consumers read fewer columns for results
+and match evidence after ranking.
 
-For search, service instrumentation counted 168 related records for the 15
-builds on this page. The grouped result description shows at most two records
-per build and a count. A candidate is to load those previews and counts for
-the list and fetch the remaining records and their match evidence when the
-user opens the group.
+Alternating the old and new full search service on the same database for
+`5x5` with `group_by_build=true` and 20 hits gave 585 → 341 ms in build
+scope and 2,295 → 1,123 ms across all scopes (four samples after warmup).
+Full results compared equal. These service timings exclude HTTP serialization
+and the REST handler’s additional build hydration.
