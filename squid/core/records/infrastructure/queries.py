@@ -27,7 +27,7 @@ from sqlalchemy import (
 from sqlalchemy import cast as sql_cast
 from sqlalchemy.dialects.postgresql import JSONPATH
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import aliased
+from sqlalchemy.orm import aliased, selectinload
 from sqlalchemy.sql.selectable import ScalarSelect
 from whenever import Instant
 
@@ -209,14 +209,47 @@ class PostgresRecordQueries:
     ) -> Page[TitleStanding]:
         """List one page of current standings in display order; ties fall back to the title ID."""
         session = self._session()
-        definition = aliased(RecordDefinition)
-        listing = (await self._standings(filters)).outerjoin(
-            definition, definition.id == RecordDefinition.latest_id(TimelineTitle.id)
+        scope = await self._scope(filters)
+        current = await self._filtered(current_rows(scope), filters)
+        total = await session.scalar(select(func.count()).select_from(current.subquery())) or 0
+        listing = current.with_only_columns(TimelineCurrent.title_id, TimelineCurrent.outcome_id, Version)
+        title_id = TimelineCurrent.title_id
+        match sort:
+            case RecordListSort.CATEGORY | RecordListSort.TITLE:
+                # Read only the ordering columns from the wording history.
+                eligible = current.with_only_columns(title_id)
+                latest = (
+                    select(RecordDefinition.record_id, func.max(RecordDefinition.id).label("id"))
+                    .where(RecordDefinition.record_id.in_(eligible.correlate(None)))
+                    .group_by(RecordDefinition.record_id)
+                    .subquery()
+                )
+                listing = listing.outerjoin(latest, latest.c.record_id == title_id).outerjoin(
+                    RecordDefinition, RecordDefinition.id == latest.c.id
+                )
+                name = func.lower(RecordDefinition.inline_name, type_=String)
+                key = RecordCategory.catalogue_order + name if sort is RecordListSort.CATEGORY else name
+            case RecordListSort.RECENTLY_CHANGED:
+                key = _changed_at()
+            case RecordListSort.ID:
+                key = title_id
+        order = KeysetOrder(
+            sort, key, title_id, descending=sort in {RecordListSort.ID, RecordListSort.RECENTLY_CHANGED}
         )
-        page = await _title_order(sort, definition).page(
-            session, listing, selector, page_size=page_size, total=await self.count_published_records(filters=filters)
+        page = await order.page(session, listing, selector, page_size=page_size, total=total)
+        if not page.items:
+            return page
+        # A publication may change the current outcome between reads. Hydrate the
+        # title/outcome pairs selected by the page, including its original release.
+        pairs = [(title, outcome) for title, outcome, _ in page.items]
+        rows = await session.execute(
+            select(TimelineTitle, TimelineOutcome)
+            .join(TimelineOutcome, tuple_(TimelineTitle.id, TimelineOutcome.id).in_(pairs))
+            .options(selectinload(TimelineTitle.category))
         )
-        return replace(page, items=await describe_standings(session, page.items))
+        by_pair = {(title.id, outcome.id): (title, outcome.payload) for title, outcome in rows}
+        standings = [(*by_pair[title, outcome], version) for title, outcome, version in page.items]
+        return replace(page, items=await describe_standings(session, standings))
 
     async def count_published_records(self, *, filters: RecordListFilters = ALL_RECORDS) -> int:
         """Count current standings."""
@@ -777,21 +810,6 @@ def _changed_at() -> ScalarSelect[Instant]:
         .correlate(TimelineCurrent)
         .scalar_subquery()
     )
-
-
-def _title_order(sort: RecordListSort, definition: type[RecordDefinition]) -> KeysetOrder:
-    """Return the keyset order a standing listing displays in, given the titles' latest definition."""
-    match sort:
-        case RecordListSort.CATEGORY:
-            key = RecordCategory.catalogue_order + func.lower(definition.inline_name)
-            return KeysetOrder(sort, key, TimelineTitle.id, descending=False)
-        case RecordListSort.ID:
-            return KeysetOrder(sort, TimelineTitle.id, TimelineTitle.id, descending=True)
-        case RecordListSort.RECENTLY_CHANGED:
-            return KeysetOrder(sort, _changed_at(), TimelineTitle.id, descending=True)
-        case RecordListSort.TITLE:
-            title = func.lower(definition.inline_name, type_=String)
-            return KeysetOrder(sort, title, TimelineTitle.id, descending=False)
 
 
 def _as_datetime(value: Instant | None) -> datetime | None:
