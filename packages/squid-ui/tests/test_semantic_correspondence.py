@@ -71,6 +71,20 @@ def test_combined_and_split_presentations_declare_correspondence() -> None:
     assert set(check_alternative(split_group, split).coverage.values()) == {frozenset({ref("width")})}
 
 
+def test_atomic_coverage_respects_path_segments_and_empty_groups() -> None:
+    graph = semantic_graph(
+        sl.stack(
+            sl.stack(sl.paragraph("One", key="item"), key="a"),
+            sl.stack(sl.paragraph("Two", key="item"), key="ab"),
+            sl.stack(key="empty"),
+            key="root",
+        )
+    )
+    assert graph.atoms(ref("a")) == frozenset({ref("root", "a", "item")})
+    assert graph.atoms(ref("empty")) == frozenset()
+    assert graph.atoms(ref("root")) == graph.leaves
+
+
 def test_ambiguous_short_reference_requires_its_scope() -> None:
     source = sl.stack(
         sl.stack(sl.paragraph("3", key="size"), key="left"),

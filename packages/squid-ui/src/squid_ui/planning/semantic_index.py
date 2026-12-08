@@ -1,7 +1,11 @@
 """Index authored semantic units and their source identities."""
 
+from bisect import bisect_left
+from collections import Counter
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from functools import cached_property
+from operator import attrgetter
 from types import MappingProxyType
 from typing import Any, Literal, Protocol, cast
 
@@ -92,10 +96,22 @@ class SemanticUnit[RenderTargetT, ContextT]:
     atomic: bool
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True)
 class SemanticGraph[RenderTargetT, ContextT]:
     units: Mapping[SemanticRef, SemanticUnit[RenderTargetT, ContextT]]
     children: Mapping[SemanticRef, tuple[SemanticRef, ...]]
+
+    @cached_property
+    def _atom_sets(self) -> dict[SemanticRef, frozenset[SemanticRef]]:
+        return {}
+
+    @cached_property
+    def name_counts(self) -> Mapping[str, int]:
+        return MappingProxyType(Counter(ref.keys[-1] for ref in self.units))
+
+    @cached_property
+    def _atomic_paths(self) -> tuple[SemanticRef, ...]:
+        return tuple(sorted((ref for ref, unit in self.units.items() if unit.atomic), key=attrgetter("keys")))
 
     def resolve(self, reference: SemanticRef) -> SemanticRef:
         if reference in self.units:
@@ -108,9 +124,17 @@ class SemanticGraph[RenderTargetT, ContextT]:
 
     def atoms(self, reference: SemanticRef) -> frozenset[SemanticRef]:
         root = self.resolve(reference)
-        return frozenset(
-            key for key, unit in self.units.items() if unit.atomic and key.keys[: len(root.keys)] == root.keys
-        )
+        if (cached := self._atom_sets.get(root)) is not None:
+            return cached
+        # Native nodes can publish several atoms beneath one semantic path.
+        atoms = self._atomic_paths
+        start = bisect_left(atoms, root.keys, key=attrgetter("keys"))
+        end = start
+        while end < len(atoms) and atoms[end].keys[: len(root.keys)] == root.keys:
+            end += 1
+        result = frozenset(atoms[start:end])
+        self._atom_sets[root] = result
+        return result
 
     @property
     def leaves(self) -> frozenset[SemanticRef]:

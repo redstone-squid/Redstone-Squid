@@ -302,8 +302,13 @@ def control_key[RenderTargetT](
             key += ".focus"
         if consume is not None:
             consume(len(occurrence.graph.units))
-        if not key.startswith("@") and sum(ref.keys[-1] in (source_key, key) for ref in occurrence.graph.units) == 1:
-            return key
+        if not key.startswith("@"):
+            names = occurrence.graph.name_counts
+            matches = names.get(source_key, 0)
+            if source_key != key:
+                matches += names.get(key, 0)
+            if matches == 1:
+                return key
     return grouped_control_key(occurrence)
 
 
