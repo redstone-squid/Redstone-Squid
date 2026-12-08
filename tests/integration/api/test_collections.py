@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from squid.api import security
 from squid.api.security import UNBOUNDED, Caller
+from squid.api.v1.accounts import router as accounts_router
 from squid.api.v1.collections import router
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.models import Account, AccountProfile
@@ -60,7 +61,7 @@ async def test_mixed_collection_through_rest(
         record = (await uow.record_queries.list_published_records(page_size=1)).items[0]
 
     def client_for(caller: Caller) -> httpx.AsyncClient:
-        app = route_app([router], overrides={}, caller=caller)
+        app = route_app([router, accounts_router], overrides={}, caller=caller)
         app.state.runtime = SimpleNamespace(
             open=lambda context: replace(
                 build_application(), collections=CollectionService(factory, actor=context.effective)
@@ -72,7 +73,9 @@ async def test_mixed_collection_through_rest(
     async with client_for(owner_caller) as client, client_for(security.ANONYMOUS) as visitor:
         created = await client.post("/collections", json={"title": "Examples"})
         assert created.status_code == 201, created.text
+        assert created.json()["visibility"] == "private"
         path = f"/collections/{created.json()['id']}"
+        discovery_path = f"/accounts/{owner.public_account_id}/collections"
         assert (await client.get("/collections")).json()[0]["id"] == created.json()["id"]
         targets = [
             ("build", door.id),
@@ -94,9 +97,30 @@ async def test_mixed_collection_through_rest(
         )
         assert stale.status_code == 412
         assert (await visitor.get(path)).status_code == 404
-        assert (await client.put(path, json={"title": "Examples", "public": True})).status_code == 200
+        assert (await visitor.get(discovery_path)).json() == []
+
+        unlisted = await client.put(path, json={"title": "Examples", "visibility": "unlisted"})
+        assert unlisted.status_code == 200, unlisted.text
+        assert (await visitor.get(path)).json()["visibility"] == "unlisted"
+        assert (await visitor.get(discovery_path)).json() == []
+
+        published = await client.put(path, json={"title": "Examples", "visibility": "public"})
+        assert published.status_code == 200, published.text
+        listing = await visitor.get(discovery_path)
+        assert listing.status_code == 200, listing.text
+        assert listing.json() == [{key: published.json()[key] for key in ("id", "title", "visibility", "revision")}]
+        assert (await visitor.get(discovery_path, params={"offset": 1})).json() == []
+
+        unshared = await client.put(path, json={"title": "Examples", "visibility": "private"})
+        assert unshared.status_code == 200, unshared.text
+        assert (await visitor.get(path)).status_code == 404
+        assert (await visitor.get(discovery_path)).json() == []
+
+        published = await client.put(path, json={"title": "Examples", "visibility": "public"})
+        assert published.status_code == 200, published.text
         async with sessions.begin() as session:
             session.add(AccountProfile(account_id=owner.id, hidden=True))
+        assert (await visitor.get(discovery_path)).json() == []
         shared = (await visitor.get(path)).json()["entries"]
         assert shared[-1]["target"] is None
         assert shared[-1]["title"] is None

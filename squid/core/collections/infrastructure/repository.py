@@ -4,7 +4,7 @@ from collections import defaultdict
 from collections.abc import Callable, Sequence
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import Select, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from squid.core.accounts.infrastructure.attribution import public_account_ids
@@ -12,7 +12,7 @@ from squid.core.accounts.models import Account, AccountProfile
 from squid.core.builds.domain.models import BuildStatus
 from squid.core.builds.infrastructure.repository import BuildRepository
 from squid.core.builds.models import Build
-from squid.core.collections.models import Collection, CollectionEntry
+from squid.core.collections.models import Collection, CollectionEntry, CollectionVisibility
 from squid.core.collections.service import (
     CatalogueTarget,
     CollectionItem,
@@ -110,14 +110,29 @@ class PostgresCollectionRepository:
         await self._session().delete(row)
 
     async def list_owned(self, owner: int, offset: int, limit: int) -> tuple[CollectionSummary, ...]:
-        rows = await self._session().scalars(
+        return await self._list(select(Collection).where(Collection.owner_account_id == owner), offset, limit)
+
+    async def list_public(self, owner: UUID, offset: int, limit: int) -> tuple[CollectionSummary, ...]:
+        ids = public_account_ids()
+        statement = (
             select(Collection)
-            .where(Collection.owner_account_id == owner)
-            .order_by(Collection.created_at.desc(), Collection.id)
-            .offset(offset)
-            .limit(limit)
+            .join(Account, Account.id == Collection.owner_account_id)
+            .join(ids, ids.c.account_id == Account.id)
+            .outerjoin(AccountProfile, AccountProfile.account_id == Account.id)
+            .where(
+                ids.c.public_id == owner,
+                Account.deleted_at.is_(None),
+                AccountProfile.hidden.is_not(True),
+                Collection.visibility == CollectionVisibility.PUBLIC,
+            )
         )
-        return tuple(CollectionSummary(row.id, row.title, row.public, row.revision) for row in rows)
+        return await self._list(statement, offset, limit)
+
+    async def _list(self, statement: Select[Collection], offset: int, limit: int) -> tuple[CollectionSummary, ...]:
+        rows = await self._session().scalars(
+            statement.order_by(Collection.created_at.desc(), Collection.id).offset(offset).limit(limit)
+        )
+        return tuple(CollectionSummary(row.id, row.title, row.visibility, row.revision) for row in rows)
 
     async def get(self, collection_id: UUID, *, editing: bool) -> Collection | None:
         return await self._session().get(Collection, collection_id, with_for_update={"read": not editing})

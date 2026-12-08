@@ -80,6 +80,7 @@ from squid.core.accounts.errors import AccountIdentityNotFoundError, AccountNotF
 from squid.core.builds.application.queries import PublicBuildSummary
 from squid.core.builds.domain import BuildListFilters
 from squid.core.catalogue.application import CreatorStats
+from squid.core.collections.service import CollectionSummary
 from squid.core.edits.domain import EditCommand, EditValues, Revision
 from squid.core.errors import AuthenticationError
 from squid.core.exports import ExportFormat
@@ -650,6 +651,23 @@ async def get_public_account(
     return await BrowserViews(application, caller).creator(profile)
 
 
+@get(
+    "/{account_id:uuid}/collections",
+    operation_id="account_public_collections",
+    security=[ANONYMOUS, WEB, DEVICE],
+    opt=contract(cli=transport_only()),
+    responses=responses(422, 503),
+)
+async def public_collections(
+    account_id: FromPath[UUID],
+    application: Application,
+    offset: Annotated[int, QueryParameter(ge=0)] = 0,
+    limit: Annotated[int, QueryParameter(ge=1, le=100)] = 50,
+) -> tuple[CollectionSummary, ...]:
+    """List an account's public collections, newest first. Hidden profiles return an empty list."""
+    return await application.collections.list_public(account_id, offset, limit)
+
+
 @post(
     "/{account_id:str}/minecraft/refresh",
     responses=responses(400, 401, 403, 404, 409, 503),
@@ -898,6 +916,7 @@ router = Router(
         list_favourites,
         matching_favourites,
         credited_builds,
+        public_collections,
         get_me,
         delete_me,
         export_me,

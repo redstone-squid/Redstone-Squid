@@ -1263,6 +1263,134 @@
         }
       }
     },
+    "/v1/accounts/{account_id}/collections": {
+      "get": {
+        "tags": [
+          "accounts"
+        ],
+        "summary": "PublicCollections",
+        "description": "List an account's public collections, newest first. Hidden profiles return an empty list.",
+        "operationId": "account_public_collections",
+        "parameters": [
+          {
+            "name": "account_id",
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "deprecated": false
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0.0,
+              "default": 0
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "maximum": 100.0,
+              "minimum": 1.0,
+              "default": 50
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Request fulfilled, document follows",
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CollectionSummary"
+                  },
+                  "type": "array"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          }
+        },
+        "deprecated": false,
+        "security": [
+          {},
+          {
+            "WebSession": []
+          },
+          {
+            "DeviceSession": []
+          }
+        ],
+        "x-squid-private-response": true,
+        "x-squid-cli": {
+          "classification": "transport-only"
+        }
+      }
+    },
     "/v1/accounts/me": {
       "get": {
         "tags": [
@@ -11528,7 +11656,7 @@
           "collections"
         ],
         "summary": "GetCollection",
-        "description": "Read a public collection or one owned by the caller.",
+        "description": "Read a shared collection or one owned by the caller.",
         "operationId": "collections_get",
         "parameters": [
           {
@@ -44550,8 +44678,8 @@
           "title": {
             "type": "string"
           },
-          "public": {
-            "type": "boolean"
+          "visibility": {
+            "$ref": "#/components/schemas/CollectionVisibility"
           },
           "revision": {
             "type": "integer"
@@ -44567,9 +44695,9 @@
         "required": [
           "entries",
           "id",
-          "public",
           "revision",
-          "title"
+          "title",
+          "visibility"
         ],
         "title": "CollectionDetail"
       },
@@ -44676,9 +44804,8 @@
             "maxLength": 160,
             "minLength": 1
           },
-          "public": {
-            "type": "boolean",
-            "default": false
+          "visibility": {
+            "$ref": "#/components/schemas/CollectionVisibility"
           }
         },
         "type": "object",
@@ -44696,8 +44823,8 @@
           "title": {
             "type": "string"
           },
-          "public": {
-            "type": "boolean"
+          "visibility": {
+            "$ref": "#/components/schemas/CollectionVisibility"
           },
           "revision": {
             "type": "integer"
@@ -44706,11 +44833,21 @@
         "type": "object",
         "required": [
           "id",
-          "public",
           "revision",
-          "title"
+          "title",
+          "visibility"
         ],
         "title": "CollectionSummary"
+      },
+      "CollectionVisibility": {
+        "type": "string",
+        "enum": [
+          "private",
+          "unlisted",
+          "public"
+        ],
+        "title": "CollectionVisibility",
+        "default": "private"
       },
       "ComparisonOperator": {
         "type": "string",

@@ -769,7 +769,7 @@ export type CliSessionExchangeRequest = {
 export type CollectionDetail = {
     id: string;
     title: string;
-    public: boolean;
+    visibility: CollectionVisibility;
     revision: number;
     entries: Array<CollectionItem>;
 };
@@ -804,7 +804,7 @@ export type CollectionItem = {
  */
 export type CollectionSettings = {
     title: string;
-    public?: boolean;
+    visibility?: CollectionVisibility;
 };
 
 /**
@@ -813,9 +813,14 @@ export type CollectionSettings = {
 export type CollectionSummary = {
     id: string;
     title: string;
-    public: boolean;
+    visibility: CollectionVisibility;
     revision: number;
 };
+
+/**
+ * CollectionVisibility
+ */
+export type CollectionVisibility = 'private' | 'unlisted' | 'public';
 
 /**
  * ComparisonOperator
@@ -6165,6 +6170,44 @@ export type AccountCreditedBuildsResponses = {
 };
 
 export type AccountCreditedBuildsResponse = AccountCreditedBuildsResponses[keyof AccountCreditedBuildsResponses];
+
+export type AccountPublicCollectionsData = {
+    body?: never;
+    path: {
+        account_id: string;
+    };
+    query?: {
+        offset?: number;
+        limit?: number;
+    };
+    url: '/v1/accounts/{account_id}/collections';
+};
+
+export type AccountPublicCollectionsErrors = {
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type AccountPublicCollectionsError = AccountPublicCollectionsErrors[keyof AccountPublicCollectionsErrors];
+
+export type AccountPublicCollectionsResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: Array<CollectionSummary>;
+};
+
+export type AccountPublicCollectionsResponse = AccountPublicCollectionsResponses[keyof AccountPublicCollectionsResponses];
 
 export type AccountDeleteData = {
     body?: never;

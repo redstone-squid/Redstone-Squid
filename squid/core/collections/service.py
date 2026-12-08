@@ -5,11 +5,11 @@ from dataclasses import dataclass
 from typing import Annotated, Literal, Protocol
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from whenever import Instant
 
 from squid.core.actors import Actor
-from squid.core.collections.models import Collection, CollectionEntry
+from squid.core.collections.models import Collection, CollectionEntry, CollectionVisibility
 from squid.core.errors import NotFoundError, StaleRevisionError, ValidationError
 from squid.core.unit_of_work import UnitOfWork, UnitOfWorkFactory
 
@@ -28,8 +28,10 @@ type CollectionTarget = Annotated[CatalogueTarget | CreatorTarget, Field(discrim
 
 
 class CollectionSettings(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     title: Annotated[str, Field(min_length=1, max_length=160)]
-    public: bool = False
+    visibility: CollectionVisibility = CollectionVisibility.PRIVATE
 
 
 class AddEntry(BaseModel):
@@ -58,7 +60,7 @@ class RemoveEntry:
 class CollectionSummary:
     id: UUID
     title: str
-    public: bool
+    visibility: CollectionVisibility
     revision: int
 
 
@@ -88,6 +90,7 @@ class CollectionRepository(Protocol):
     def add(self, collection: Collection) -> None: ...
     async def delete(self, row: Collection | CollectionEntry) -> None: ...
     async def list_owned(self, owner: int, offset: int, limit: int) -> tuple[CollectionSummary, ...]: ...
+    async def list_public(self, owner: UUID, offset: int, limit: int) -> tuple[CollectionSummary, ...]: ...
     async def get(self, collection_id: UUID, *, editing: bool) -> Collection | None: ...
     async def entries(self, collection_id: UUID) -> list[CollectionEntry]: ...
     async def resolve(self, entries: Sequence[CollectionEntry]) -> tuple[CollectionItem, ...]: ...
@@ -111,25 +114,32 @@ class CollectionService:
             row = Collection(
                 owner_account_id=self._actor.require_account_id(),
                 title=collection_title(settings),
-                public=settings.public,
+                visibility=settings.visibility,
             )
             uow.collections.add(row)
             await uow.commit()
-            return CollectionSummary(row.id, row.title, row.public, row.revision)
+            return CollectionSummary(row.id, row.title, row.visibility, row.revision)
 
     async def list_owned(self, offset: int, limit: int) -> tuple[CollectionSummary, ...]:
         async with self._uow_factory() as uow:
             return await uow.collections.list_owned(self._actor.require_account_id(), offset, limit)
 
+    async def list_public(self, owner: UUID, offset: int, limit: int) -> tuple[CollectionSummary, ...]:
+        async with self._uow_factory() as uow:
+            return await uow.collections.list_public(owner, offset, limit)
+
     async def get(self, collection_id: UUID, *, include_private: bool) -> CollectionDetail:
         async with self._uow_factory() as uow:
             row = await uow.collections.get(collection_id, editing=False)
             if row is None or (
-                not row.public and (not include_private or row.owner_account_id != self._actor.linked_account_id)
+                row.visibility == CollectionVisibility.PRIVATE
+                and (not include_private or row.owner_account_id != self._actor.linked_account_id)
             ):
                 raise NotFoundError
             entries = await uow.collections.entries(collection_id)
-            return CollectionDetail(row.id, row.title, row.public, row.revision, await uow.collections.resolve(entries))
+            return CollectionDetail(
+                row.id, row.title, row.visibility, row.revision, await uow.collections.resolve(entries)
+            )
 
     @staticmethod
     async def _owned(repo: CollectionRepository, collection_id: UUID, owner: int, expected: int | None) -> Collection:
@@ -160,7 +170,7 @@ class CollectionService:
             match change:
                 case CollectionSettings():
                     row.title = collection_title(change)
-                    row.public = change.public
+                    row.visibility = change.visibility
                 case AddEntry():
                     position = entries[-1].position + 1 if entries else 0
                     entry = await uow.collections.append(collection_id, position, change.target, change.note)
@@ -188,7 +198,7 @@ class CollectionService:
             row.revision += 1
             row.updated_at = Instant.now()
             result = CollectionDetail(
-                row.id, row.title, row.public, row.revision, await uow.collections.resolve(entries)
+                row.id, row.title, row.visibility, row.revision, await uow.collections.resolve(entries)
             )
             await uow.commit()
             return result

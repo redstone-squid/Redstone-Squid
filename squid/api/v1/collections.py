@@ -75,7 +75,7 @@ async def list_collections(
 async def get_collection(
     collection_id: FromPath[UUID], application: Application, caller: CurrentCaller
 ) -> Response[CollectionDetail]:
-    """Read a public collection or one owned by the caller."""
+    """Read a shared collection or one owned by the caller."""
     include_private = caller.account_id is not None and await caller.allows(application.permissions, ACCOUNT_SELF_READ)
     return collection_response(await application.collections.get(collection_id, include_private=include_private))
 

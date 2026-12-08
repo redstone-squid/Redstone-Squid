@@ -3473,11 +3473,12 @@ CREATE TABLE public.collections (
     id uuid NOT NULL,
     owner_account_id integer NOT NULL,
     title text NOT NULL,
-    public boolean NOT NULL,
+    visibility character varying(8) NOT NULL,
     revision integer NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT collections_title_length CHECK (((length(btrim(title)) >= 1) AND (length(btrim(title)) <= 160)))
+    CONSTRAINT collections_title_length CHECK (((length(btrim(title)) >= 1) AND (length(btrim(title)) <= 160))),
+    CONSTRAINT collections_visibility_check CHECK (((visibility)::text = ANY ((ARRAY['private'::character varying, 'unlisted'::character varying, 'public'::character varying])::text[])))
 );
 
 
