@@ -294,6 +294,7 @@ async def test_credited_creator_proposes_published_changes_and_vote_applies_the_
         views = PostgresViewerRepository(lambda: session)
         detail = await views.submission(submission.id, creator.id)
         assert detail is not None
+        assert detail.comment == "Remeasured in game"
         assert detail.submission.status == "approved"
         assert detail.submission.decided_revision == updated.revision
         assert detail.base_revision == current.revision
@@ -850,7 +851,7 @@ async def test_finalize_edit_draft_once_or_retain_it_on_revision_conflict(
         ),
     )
     await drafts(actor=actor).apply_change(draft.snapshot.id, change, locale="en")
-    result = await editor(actor=actor).finish(draft.snapshot.id, "en")
+    result = await editor(actor=actor).finish(draft.snapshot.id, "en", comment="Confirmed with the builder")
     assert await editor(actor=actor).finish(draft.snapshot.id, "en") == result
     saved = await builds(actor=actor).get(build.id)
     assert saved is not None
@@ -861,6 +862,7 @@ async def test_finalize_edit_draft_once_or_retain_it_on_revision_conflict(
         vote = await VoteService(uow_factory=factory, actor=actor).get_session(result.review_vote_id)
         assert vote is not None
         assert isinstance(vote.target, BuildEditVoteTarget)
+        assert vote.target.comment == "Confirmed with the builder"
         assert actor.account_id is not None
         assert await builds(actor=WorkerActor(worker_name="events.core.vote_session.closed")).apply_reviewed_edit(
             vote.target, author_account_id=actor.account_id, vote_id=vote.id

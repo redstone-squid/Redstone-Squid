@@ -260,6 +260,7 @@ export type BuildCategory = 'Door' | 'Extender' | 'Utility' | 'Entrance' | 'Othe
  * BuildChanges
  */
 export type BuildChanges = {
+    comment?: string | null;
     details_verified?: boolean;
     display_name?: string | null;
     description?: string | null;
@@ -1623,6 +1624,13 @@ export type DraftSourceMessageResponse = {
  * Lifecycle state of a server-side submission draft.
  */
 export type DraftStatus = 'editing' | 'processing' | 'needs_attention' | 'submitted' | 'expired';
+
+/**
+ * DraftSubmitRequest
+ */
+export type DraftSubmitRequest = {
+    comment?: string | null;
+};
 
 /**
  * DraftSummaryResponse
@@ -3316,6 +3324,7 @@ export type PublicBuildRevision = {
     actor: HistoryActor | null;
     kind: 'baseline' | 'create' | 'edit' | 'moderation' | 'recalculation' | 'schematic' | 'account_merge' | 'delete';
     changes: Array<HistoryChange>;
+    comment?: string | null;
 };
 
 /**
@@ -4918,6 +4927,7 @@ export type SubmissionDetail = {
     feedback?: string | null;
     can_approve?: boolean;
     can_reject?: boolean;
+    comment?: string | null;
 };
 
 /**
@@ -4967,6 +4977,7 @@ export type SubmissionView = {
     feedback?: string | null;
     can_approve?: boolean;
     can_reject?: boolean;
+    comment?: string | null;
     build?: BuildDetail | null;
 };
 
@@ -15414,7 +15425,7 @@ export type SubmissionAttemptsListResponses = {
 export type SubmissionAttemptsListResponse = SubmissionAttemptsListResponses[keyof SubmissionAttemptsListResponses];
 
 export type SubmissionFinalizationStartData = {
-    body?: never;
+    body?: DraftSubmitRequest | null;
     headers?: {
         /**
          * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.

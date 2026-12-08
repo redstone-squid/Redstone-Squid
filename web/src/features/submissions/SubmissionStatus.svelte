@@ -28,6 +28,10 @@
   tone={row.published ? "success" : statusTone(row.status)}
   title={row.published ? m.submissionPublished() : statusLabel(row.status)}
 >
+  {#if detail.comment}
+    <Text>{m.submissionEditComment()}</Text>
+    <Text>{detail.comment}</Text>
+  {/if}
   {#if detail.feedback}
     <Text weight="semibold">{m.submissionFeedbackTitle()}</Text>
     <Text>{detail.feedback}</Text>

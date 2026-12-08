@@ -108,6 +108,7 @@ class VoteSessionRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
             card = sl.section(
                 sl.heading(tr(t"build-edit-vote-title = Proposed build edit")),
                 sl.paragraph(sl.md(t"{build_label(build)}")),
+                *((sl.paragraph(sl.md(t"{target.comment}")),) if target.comment else ()),
                 sl.paragraph(Text.join("\n", lines[:6])).truncate(),
                 sl.download(
                     sl.file(

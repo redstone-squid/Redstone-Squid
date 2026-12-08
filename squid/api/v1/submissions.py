@@ -61,6 +61,7 @@ from squid.api.v1.schemas.submissions import (
     DraftManifestUpgradeResponse,
     DraftPreparationResponse,
     DraftRebaseRequest,
+    DraftSubmitRequest,
     DraftSummaryResponse,
     FormManifestResponse,
     FormOptionSetResponse,
@@ -147,7 +148,9 @@ class SubmissionFinalizationCommands(Protocol):
     @property
     def editor(self) -> DraftEditor | None: ...
 
-    async def submit(self, draft_id: UUID, *, locale: str | None) -> SubmissionRequestResult | DraftEditResult: ...
+    async def submit(
+        self, draft_id: UUID, *, locale: str | None, comment: str | None = None
+    ) -> SubmissionRequestResult | DraftEditResult: ...
 
     async def status(self, draft_id: UUID) -> SubmissionRequestResult | DraftEditResult | None: ...
 
@@ -656,13 +659,16 @@ async def submit_draft(
     context: SubmissionContext,
     *,
     _reservation: NamedDependency[SkipValidation[None]],
+    data: JSONBody[DraftSubmitRequest | None] = None,
 ) -> SubmissionAttemptResponse | DraftPreparationResponse | DraftEditResult:
     """Validate a draft and request finalization.
 
     If files are still processing or fields need correction, return preparation
     state. Otherwise return the durable attempt that performs finalization.
     """
-    snapshot = await finalization.submit(draft_id, locale=locale_for_request(request))
+    snapshot = await finalization.submit(
+        draft_id, locale=locale_for_request(request), comment=data.comment if data else None
+    )
     if isinstance(snapshot, DraftEditResult):
         return snapshot
     if isinstance(snapshot, DraftPreparationSnapshot):

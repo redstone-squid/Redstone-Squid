@@ -1951,6 +1951,9 @@ build-duration-game-ticks = { NUMBER($ticks) } gt
 # squid/core/builds/application/durations.py:31
 build-duration-seconds = { NUMBER($seconds, maximumFractionDigits: 2) } s
 
+# squid/bot/submission/ui/build_edit.py:417
+build-edit-comment = Public edit comment (optional)
+
 # squid/core/builds/form/manifest.py:485
 build-edit-form-about = About this build
 

@@ -74,7 +74,7 @@ class FinalizationRecorder(ActorBound, SubmissionFinalizationService):
 
     @override
     async def submit(
-        self, draft_id: UUID, *, locale: str | None, now: Instant | None = None
+        self, draft_id: UUID, *, locale: str | None, now: Instant | None = None, comment: str | None = None
     ) -> FinalizationJobSnapshot:
         actor = self.acting_actor()
         await self.submit_calls(draft_id, actor, locale=locale)

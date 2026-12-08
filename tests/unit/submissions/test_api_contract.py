@@ -224,13 +224,15 @@ class FakeFinalization(ActorBound, SubmissionFinalizationCommands):
             attention_at=NOW,
             issues=(SubmissionAttentionIssue("schematic", SubmissionAttentionReason.SCHEMATIC_PROCESSING),),
         )
-        self.submit_calls: list[tuple[UUID, Actor, str | None]] = []
+        self.submit_calls: list[tuple[UUID, Actor, str | None, str | None]] = []
         self.status_calls: list[tuple[UUID, Actor]] = []
 
     @override
-    async def submit(self, draft_id: UUID, *, locale: str | None) -> FinalizationJobSnapshot:
+    async def submit(
+        self, draft_id: UUID, *, locale: str | None, comment: str | None = None
+    ) -> FinalizationJobSnapshot:
         actor = self.acting_actor()
-        self.submit_calls.append((draft_id, actor, locale))
+        self.submit_calls.append((draft_id, actor, locale, comment))
         return self.snapshot
 
     @override
@@ -419,6 +421,8 @@ async def test_submission_routes_map_forms_and_owned_draft_operations() -> None:
         list_response = await client.get("/submissions/drafts")
         get_response = await client.get(f"/submissions/drafts/{draft_id}")
         submit_response = await client.post(f"/submissions/drafts/{draft_id}/attempts")
+        commented = await client.post(f"/submissions/drafts/{draft_id}/attempts", json={"comment": "Measured again"})
+        assert commented.status_code == 202
         submission_response = await client.get(f"/submissions/drafts/{draft_id}/status")
         conditional = await client.get(
             f"/submissions/drafts/{draft_id}/status",
@@ -504,7 +508,9 @@ async def test_submission_routes_map_forms_and_owned_draft_operations() -> None:
     assert detail_response.json() == submit_response.json()
     assert empty_history.json()["items"] == []
     assert invalid_limit.status_code == 422
-    assert finalization.submit_calls == [(UUID(draft_id), caller.to_actor(), "en")]
+    assert finalization.submit_calls == [
+        (UUID(draft_id), caller.to_actor(), "en", note) for note in (None, "Measured again")
+    ]
     assert finalization.status_calls == [(UUID(draft_id), caller.to_actor())] * 3
     assert delete_response.status_code == 204
     assert drafts.deleted == (UUID(draft_id), ACCOUNT_ID)

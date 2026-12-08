@@ -176,6 +176,9 @@ def _install_validation_errors(document: dict[str, Any]) -> None:
         for method, operation in path_item.items():
             if method not in _HTTP_METHODS:
                 continue
+            if operation.get("operationId") == "submission_finalization_start":
+                # Litestar marks every request body required, including this optional edit comment.
+                operation["requestBody"]["required"] = False
             responses = operation["responses"]
             default = responses.get("400", {})
             schema = default.get("content", {}).get("application/json", {}).get("schema", {})

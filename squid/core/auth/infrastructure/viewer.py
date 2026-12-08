@@ -183,6 +183,7 @@ class PostgresViewerRepository:
             cast(dict[str, JsonValue], facts),
             review_revision,
             reviewed_facts,
+            comment=vote.comment if vote is not None else None,
             feedback=row.feedback if row.decision == "rejected" else None,
         )
 

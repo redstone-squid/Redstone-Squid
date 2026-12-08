@@ -16048,6 +16048,30 @@ export function draftChangesTitle(locale: Locale = getLocale()): string {
   }
 }
 
+/** Edit comment */
+export function submissionEditComment(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Edit comment";
+    case "zh-CN":
+      return "编辑说明";
+    case "en-XA":
+      return "[" + "Éđîţ çöɱɱéñţ" + "·····]";
+  }
+}
+
+/** Public edit comment (optional) */
+export function draftEditComment(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Public edit comment (optional)";
+    case "zh-CN":
+      return "公开编辑说明（选填）";
+    case "en-XA":
+      return "[" + "Þûƀļîç éđîţ çöɱɱéñţ (öþţîöñåļ)" + "············]";
+  }
+}
+
 /** Changes to { $build } */
 export function draftChangesCaption(
   args: { build: string | number },

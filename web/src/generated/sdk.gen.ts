@@ -3573,7 +3573,11 @@ export const submissionFinalizationStart = <ThrowOnError extends boolean = false
         }
     ],
     url: '/v1/submissions/drafts/{draft_id}/attempts',
-    ...options
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
 });
 
 /**

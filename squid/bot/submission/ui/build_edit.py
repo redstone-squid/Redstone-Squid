@@ -283,6 +283,7 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
     section_editors: ClassVar[Mapping[str, type[DoorSizeEditor]]] = {DoorSizeEditor.section_id_key: DoorSizeEditor}
 
     _base_revision: int = sl.state(0)
+    comment: str = sl.state("")
     confirming: bool = sl.state(False)
     needs_vote: bool = sl.state(False)
     saved: bool = sl.state(False)
@@ -410,6 +411,25 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
                     key="remove_unlisted",
                     placeholder=tr(t"build-editor-remove-unlisted = Remove names not in the catalogue…"),
                     maximum=min(len(set(names)), _MAX_SELECT_OPTIONS),
+                )
+            )
+        if self.confirming:
+            label = tr(t"build-edit-comment = Public edit comment (optional)")
+            if self.comment:
+                children.append(sl.paragraph(md(t"{self.comment}")))
+            children.append(
+                sl.form_trigger(
+                    label,
+                    sl.forms.FormSpec[sd.Request](
+                        label,
+                        (
+                            sl.forms.TextAreaField(
+                                key="comment", label=label, required=False, maximum=1000, default=self.comment
+                            ),
+                        ),
+                    ),
+                    key="comment",
+                    on_submit=self._set_comment,
                 )
             )
         children.extend(
@@ -611,12 +631,17 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
     async def _unconfirm(self, event: sl.ActionEventView) -> None:
         self.confirming = False
 
+    async def _set_comment(self, event: sd.SubmitEvent) -> None:
+        self.comment = str(event.values.get("comment") or "").strip()
+
     async def _apply(self, event: sd.PressEvent) -> None:
         if not await self._may_event(event):
             return
         changes = self.workspace.changes()
         if not changes:
             return
+        if self.comment:
+            changes["comment"] = self.comment
         await event.acknowledge()
         try:
             result = await self.controller.bind(BUILD_EDIT, build_target(self._build_id), self._base_revision).save(
@@ -647,6 +672,7 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
             await self.projection.reload()
             return
         self.workspace.reset(current)
+        self.comment = ""
         self.confirming = False
         self.conflict = False
         self._base_revision = current.revision

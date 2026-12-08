@@ -37,6 +37,7 @@
   import SaveStatus from "@/ui/feedback/SaveStatus.svelte";
   import type { SaveState } from "@/ui/feedback/save-state";
   import ErrorSummary from "@/ui/forms/ErrorSummary.svelte";
+  import TextareaField from "@/ui/forms/TextareaField.svelte";
   import FormActions from "@/ui/forms/FormActions.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import { swapRegion } from "@/ui/lib/page-swap";
@@ -292,6 +293,8 @@
     !touched && snapshot.status === "saved" ? "idle" : saveStates[snapshot.status],
   );
 
+  let comment = $state("");
+
   async function submit(): Promise<void> {
     attempted = true;
     failure = null;
@@ -309,6 +312,7 @@
       const { data } = await api.mutate(
         (headers) =>
           submissionFinalizationStart({
+            ...(edit && comment.trim() ? { body: { comment: comment.trim() } } : {}),
             client: api.client,
             headers,
             path: { draft_id: draft.id },
@@ -597,6 +601,14 @@
             />
           {:else}
             <Text tone="muted">{m.draftNoChanges()}</Text>
+          {/if}
+          {#if owner && draft.viewer.can_edit}
+            <TextareaField
+              label={m.draftEditComment()}
+              bind:value={comment}
+              maxlength={1000}
+              disabled={readonly}
+            />
           {/if}
         </Section>
       {/if}

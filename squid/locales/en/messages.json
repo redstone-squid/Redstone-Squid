@@ -6432,6 +6432,15 @@
       "squid/core/builds/application/durations.py:31"
     ]
   },
+  "build-edit-comment": {
+    "fingerprint": "0b7d21f3e9d47891c590857a62dac5ab799a5fd98a12d99912f66ed1f994e6cc",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/bot/submission/ui/build_edit.py:417"
+    ]
+  },
   "build-edit-form-about": {
     "fingerprint": "10b73ee3f81599fb0ec9bd58457891ce7f57fa7f5c713ad9b8a21502af1fe4dc",
     "attributes": [],

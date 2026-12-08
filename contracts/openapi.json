@@ -33286,6 +33286,23 @@
             "deprecated": false
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/DraftSubmitRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          "required": false
+        },
         "responses": {
           "202": {
             "description": "Request accepted, processing continues off-line",
@@ -41928,6 +41945,17 @@
       },
       "BuildChanges": {
         "properties": {
+          "comment": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "maxLength": 1000
+          },
           "details_verified": {
             "type": "boolean",
             "default": false
@@ -46751,6 +46779,24 @@
         ],
         "title": "DraftStatus",
         "description": "Lifecycle state of a server-side submission draft."
+      },
+      "DraftSubmitRequest": {
+        "properties": {
+          "comment": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "maxLength": 1000
+          }
+        },
+        "type": "object",
+        "required": [],
+        "title": "DraftSubmitRequest"
       },
       "DraftSummaryResponse": {
         "properties": {
@@ -53180,6 +53226,16 @@
               "$ref": "#/components/schemas/HistoryChange"
             },
             "type": "array"
+          },
+          "comment": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -59089,6 +59145,16 @@
           "can_reject": {
             "type": "boolean",
             "default": false
+          },
+          "comment": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -59297,6 +59363,16 @@
           "can_reject": {
             "type": "boolean",
             "default": false
+          },
+          "comment": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "build": {
             "oneOf": [

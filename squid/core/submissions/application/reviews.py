@@ -43,6 +43,7 @@ class SubmissionDetail:
     feedback: str | None = None
     can_approve: bool = False
     can_reject: bool = False
+    comment: str | None = None
 
 
 @dataclass(frozen=True)

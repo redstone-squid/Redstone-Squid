@@ -211,7 +211,7 @@ class DraftEditor(Protocol):
     async def create(
         self, build_id: int, category: str, capabilities: frozenset[str], locale: str | None
     ) -> StoredDraft: ...
-    async def finish(self, draft_id: UUID, locale: str | None) -> DraftEditResult: ...
+    async def finish(self, draft_id: UUID, locale: str | None, *, comment: str | None = None) -> DraftEditResult: ...
     async def rebase(self, draft_id: UUID, expected_revision: int) -> StoredDraft: ...
 
 
@@ -247,7 +247,7 @@ class SubmissionFinalizationService:
         self._retention_days = retention_days
 
     async def submit(
-        self, draft_id: UUID, *, locale: str | None, now: Instant | None = None
+        self, draft_id: UUID, *, locale: str | None, now: Instant | None = None, comment: str | None = None
     ) -> SubmissionRequestResult | DraftEditResult:
         """Queue a validated draft or retain the issues that prevent finalization.
 
@@ -260,7 +260,7 @@ class SubmissionFinalizationService:
         if current.edit_source is not None:
             if self.editor is None:
                 raise InvalidStateError
-            return await self.editor.finish(draft_id, locale)
+            return await self.editor.finish(draft_id, locale, comment=comment)
         return await self._submit(current, actor, locale=locale, now=now or Instant.now(), refresh_retention=True)
 
     async def _submit(

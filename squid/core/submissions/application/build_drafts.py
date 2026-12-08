@@ -140,7 +140,7 @@ class BuildDraftEditor:
             await uow.commit()
             return rebased
 
-    async def finish(self, draft_id: UUID, locale: str | None) -> DraftEditResult:
+    async def finish(self, draft_id: UUID, locale: str | None, *, comment: str | None = None) -> DraftEditResult:
         actor = self._actor
         async with self.factory() as uow:
             current = await uow.submission_drafts.lock_edit(draft_id)
@@ -188,7 +188,10 @@ class BuildDraftEditor:
                     raise ValidationError(message)
             state = BuildState.of(build)
             edited = saved.edited(state, answers, saved.unresolved, options)
-            command = EditCommand(BUILD_EDIT, (expected,), EditValues.of(state.diff(edited)), draft_id)
+            changeset = state.diff(edited)
+            if comment:
+                changeset["comment"] = comment
+            command = EditCommand(BUILD_EDIT, (expected,), EditValues.of(changeset), draft_id)
             prepared = await self.handler.prepare(uow, actor, command, draft_owner_id=current.snapshot.owner_account_id)
             revisions = (
                 await self.handler.apply(uow, actor, command, prepared) if prepared.changed else prepared.revisions

@@ -542,6 +542,10 @@ class DraftManifestUpgradeRequest(StrictSchema):
     target_revision: int = Field(ge=2)
 
 
+class DraftSubmitRequest(StrictSchema):
+    comment: str | None = Field(default=None, max_length=1000)
+
+
 class DraftRebaseRequest(StrictSchema):
     """Move an edit draft onto its build's latest revision."""
 
