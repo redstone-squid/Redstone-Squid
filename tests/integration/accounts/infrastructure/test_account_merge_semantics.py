@@ -13,7 +13,10 @@ from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.domain import PRIVACY_NOTICE_VERSION, ClaimStatus, IdentityProvider
 from squid.core.accounts.errors import AccountNotFoundError
 from squid.core.accounts.models import Account, AccountIdentity, AliasClaim, CreatorAlias
+from squid.core.builds.domain import BuildStatus
 from squid.core.builds.form import SubmissionOrigin
+from squid.core.builds.models import Utility
+from squid.core.collections.models import BuildFavourite
 from squid.core.errors import DataIntegrityError
 from squid.core.events.models import DomainEvent
 from squid.core.notifications.domain import (
@@ -550,3 +553,35 @@ async def test_runtime_settings_audit_follows_the_surviving_account(
         audit = (await session.scalars(select(RuntimeSettingChange))).one()
         assert audit.actor_account_id == survivor.id
         assert audit.after == {"welcome_enabled": False}
+
+
+async def test_merge_unions_favourites_at_their_earliest_save_time(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    accounts = partial(
+        SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER, verification_code_pepper="test-pepper"
+    )
+    survivor = await transact(accounts, lambda uow: uow.accounts.create(), commit=True)
+    absorbed = await transact(accounts, lambda uow: uow.accounts.create(), commit=True)
+    first = Instant.parse_iso("2026-01-01T00:00:00Z")
+    later = Instant.parse_iso("2026-02-01T00:00:00Z")
+    async with build_edit_session(migrated_session_factory) as session:
+        shared, moved = [
+            Utility(submitter_account_id=survivor.id, submission_status=BuildStatus.APPROVED) for _ in range(2)
+        ]
+        session.add_all((shared, moved))
+        await session.flush()
+        session.add_all(
+            (
+                BuildFavourite(account_id=survivor.id, build_id=shared.id, created_at=later),
+                BuildFavourite(account_id=absorbed.id, build_id=shared.id, created_at=first),
+                BuildFavourite(account_id=absorbed.id, build_id=moved.id, created_at=later),
+            )
+        )
+    await transact(accounts, lambda uow: uow.accounts.merge(survivor.id, absorbed.id), commit=True)
+    async with migrated_session_factory() as session:
+        rows = await session.scalars(select(BuildFavourite))
+        assert {(row.account_id, row.build_id, row.created_at) for row in rows} == {
+            (survivor.id, shared.id, first),
+            (survivor.id, moved.id, later),
+        }

@@ -11,6 +11,7 @@ CREATE TABLE public.build_edit_history (
     correlation_id text,
     before_state_id bigint,
     after_state_id bigint,
+    comment text,
     CONSTRAINT build_history_account_positive CHECK (((actor_account_id IS NULL) OR (actor_account_id > 0))),
     CONSTRAINT build_history_actor_check CHECK ((num_nonnulls(actor_account_id, actor_system) = 1)),
     CONSTRAINT build_history_correlation_check CHECK (((correlation_kind IS NULL) = (correlation_id IS NULL))),

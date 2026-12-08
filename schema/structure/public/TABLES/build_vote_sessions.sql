@@ -7,6 +7,7 @@ CREATE TABLE public.build_vote_sessions (
     public_suggestion boolean DEFAULT false NOT NULL,
     reviewed_revision bigint,
     submission_id uuid,
+    comment text,
     CONSTRAINT build_vote_sessions_proposal_check CHECK ((((proposal_revision IS NULL) AND (proposal_patch IS NULL)) OR ((proposal_revision IS NOT NULL) AND (proposal_revision > 0) AND (proposal_patch IS NOT NULL) AND (jsonb_typeof(proposal_patch) = 'object'::text))))
 );
 

@@ -40,10 +40,10 @@ BEGIN
         action := CASE WHEN before_id IS NULL THEN 'create' WHEN after_id IS NULL THEN 'delete'
                        ELSE pending.context->>'operation' END;
         INSERT INTO public.build_edit_history(build_id, operation_id, operation, source,
-            actor_account_id, actor_system, correlation_kind, correlation_id, before_state_id, after_state_id)
+            actor_account_id, actor_system, correlation_kind, correlation_id, before_state_id, after_state_id, comment)
         VALUES (pending.build_id, (pending.context->>'operation_id')::uuid, action, pending.context->>'source',
             (pending.context->>'actor_account_id')::integer, pending.context->>'actor_system',
-            pending.context->>'correlation_kind', pending.context->>'correlation_id', before_id, after_id);
+            pending.context->>'correlation_kind', pending.context->>'correlation_id', before_id, after_id, pending.context->>'comment');
     END IF;
     DELETE FROM public.build_edit_pending WHERE transaction_id = pending.transaction_id AND build_id = pending.build_id;
     RETURN NULL;

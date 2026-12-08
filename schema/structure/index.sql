@@ -75,6 +75,7 @@ SELECT pg_catalog.set_config('search_path', '', false);
 \ir public/TABLES/build_edit_history.sql
 \ir public/SEQUENCES/build_edit_history_id_seq.sql
 \ir public/TABLES/build_edit_pending.sql
+\ir public/TABLES/build_favourites.sql
 \ir public/TABLES/build_history_states.sql
 \ir public/SEQUENCES/build_history_states_id_seq.sql
 \ir public/TABLES/build_image_mirrors.sql

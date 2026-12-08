@@ -1184,10 +1184,10 @@ BEGIN
         action := CASE WHEN before_id IS NULL THEN 'create' WHEN after_id IS NULL THEN 'delete'
                        ELSE pending.context->>'operation' END;
         INSERT INTO public.build_edit_history(build_id, operation_id, operation, source,
-            actor_account_id, actor_system, correlation_kind, correlation_id, before_state_id, after_state_id)
+            actor_account_id, actor_system, correlation_kind, correlation_id, before_state_id, after_state_id, comment)
         VALUES (pending.build_id, (pending.context->>'operation_id')::uuid, action, pending.context->>'source',
             (pending.context->>'actor_account_id')::integer, pending.context->>'actor_system',
-            pending.context->>'correlation_kind', pending.context->>'correlation_id', before_id, after_id);
+            pending.context->>'correlation_kind', pending.context->>'correlation_id', before_id, after_id, pending.context->>'comment');
     END IF;
     DELETE FROM public.build_edit_pending WHERE transaction_id = pending.transaction_id AND build_id = pending.build_id;
     RETURN NULL;
@@ -2355,6 +2355,7 @@ CREATE TABLE public.build_edit_history (
     correlation_id text,
     before_state_id bigint,
     after_state_id bigint,
+    comment text,
     CONSTRAINT build_history_account_positive CHECK (((actor_account_id IS NULL) OR (actor_account_id > 0))),
     CONSTRAINT build_history_actor_check CHECK ((num_nonnulls(actor_account_id, actor_system) = 1)),
     CONSTRAINT build_history_correlation_check CHECK (((correlation_kind IS NULL) = (correlation_id IS NULL))),
@@ -2403,6 +2404,24 @@ CREATE TABLE public.build_edit_pending (
 --
 
 COMMENT ON TABLE public.build_edit_pending IS 'Transaction-local work removed by the deferred history trigger before commit.';
+
+
+--
+-- Name: build_favourites; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.build_favourites (
+    account_id integer NOT NULL,
+    build_id bigint NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: TABLE build_favourites; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.build_favourites IS 'A private build bookmark owned by an account.';
 
 
 --
@@ -3216,6 +3235,7 @@ CREATE TABLE public.build_vote_sessions (
     public_suggestion boolean DEFAULT false NOT NULL,
     reviewed_revision bigint,
     submission_id uuid,
+    comment text,
     CONSTRAINT build_vote_sessions_proposal_check CHECK ((((proposal_revision IS NULL) AND (proposal_patch IS NULL)) OR ((proposal_revision IS NOT NULL) AND (proposal_revision > 0) AND (proposal_patch IS NOT NULL) AND (jsonb_typeof(proposal_patch) = 'object'::text))))
 );
 
@@ -8048,6 +8068,14 @@ ALTER TABLE ONLY public.build_edit_pending
 
 
 --
+-- Name: build_favourites build_favourites_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.build_favourites
+    ADD CONSTRAINT build_favourites_pkey PRIMARY KEY (account_id, build_id);
+
+
+--
 -- Name: build_history_states build_history_states_build_id_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -10134,6 +10162,20 @@ CREATE INDEX ix_build_credits_proposed_account_id ON public.build_credits USING 
 
 
 --
+-- Name: ix_build_favourites_build_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_build_favourites_build_id ON public.build_favourites USING btree (build_id);
+
+
+--
+-- Name: ix_build_favourites_newest; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_build_favourites_newest ON public.build_favourites USING btree (account_id, created_at DESC, build_id DESC);
+
+
+--
 -- Name: ix_collection_entries_build_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -12065,6 +12107,22 @@ ALTER TABLE ONLY public.build_credits
 
 ALTER TABLE ONLY public.build_credits
     ADD CONSTRAINT build_credits_source_message_id_fkey FOREIGN KEY (source_message_id) REFERENCES public.messages(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: build_favourites build_favourites_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.build_favourites
+    ADD CONSTRAINT build_favourites_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+
+
+--
+-- Name: build_favourites build_favourites_build_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.build_favourites
+    ADD CONSTRAINT build_favourites_build_id_fkey FOREIGN KEY (build_id) REFERENCES public.builds(id) ON DELETE CASCADE;
 
 
 --

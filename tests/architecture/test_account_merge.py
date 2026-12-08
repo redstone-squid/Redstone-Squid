@@ -22,6 +22,7 @@ def test_every_account_foreign_key_has_an_explicit_merge_disposition() -> None:
         AccountReference("runtime_setting_changes", "actor_account_id"),
     )
     coalesced = (
+        AccountReference("build_favourites", "account_id"),
         AccountReference("creator_alias_claims", "account_id"),
         AccountReference("votes", "account_id"),
         AccountReference("notification_profiles", "account_id"),

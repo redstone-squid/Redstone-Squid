@@ -38,7 +38,7 @@ the account. The archive has a 16 MiB limit.
 
 - **Erased.** Profile, identities, sessions, CLI devices, API keys they own,
   Minecraft server installations and grants, notification state, catalogue
-  preferences, alias claims, permissions granted to them, editor seats on
+  preferences, build favourites, alias claims, permissions granted to them, editor seats on
   others' drafts, and their unsubmitted drafts, even shared ones.
 - **Kept on the tombstone.** Builds they submitted, review history, drafts
   behind submitted builds, votes they opened, ballots (still counted), and staff
