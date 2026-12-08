@@ -83,6 +83,7 @@ class _SearchSource:
     def __init__(self, client: RedstoneSquid, request: SearchRequest, initial: SearchPage) -> None:
         self._client = client
         self.base_request = request
+        self._query = request.parsed_query or initial.query
         self._initial: SearchPage | None = initial
         self._metadata: dict[tuple[int, str], SearchPage] = {}
 
@@ -116,6 +117,11 @@ class _SearchSource:
         request = replace(self.base_request, offset=position.offset, page_size=fetch_size)
         page = await self._client.current_application().search.search(request)
         return self._loaded(page, position.offset).batch
+
+    async def build_records(self, hit: BuildSearchHit) -> tuple[RecordSearchHit, ...]:
+        return await self._client.current_application().search.build_records(
+            hit.source_id, self.base_request, self._query
+        )
 
     def page_for(self, loaded: sl.sources.LoadedBatch[SearchHit]) -> SearchPage:
         page = self._metadata.get((loaded.position.offset, loaded.fingerprint))
@@ -235,6 +241,8 @@ def _build_card_failed(
 
 
 class _GroupedBuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]):
+    _records: sp.Browser[RecordSearchHit, ComponentsV2Target, sd.Request[Any, RedstoneSquid]] = sl.state(opaque=True)
+    _expanded_hits: tuple[RecordSearchHit, ...] | None = sl.state(None, opaque=True)
     _show_records: bool = sl.state(False)
     _holder_id: int | None = sl.state(None)
     _holder_build: sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]] | None = sl.state(
@@ -248,6 +256,7 @@ class _GroupedBuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, Redst
         *,
         load_build: BuildLoader | None,
         render_build: CardRenderer | None,
+        load_records: Callable[[], Awaitable[tuple[RecordSearchHit, ...]]],
         build_detail: BuildDetailFactory | None = None,
     ) -> None:
         self.hit = hit
@@ -260,8 +269,14 @@ class _GroupedBuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, Redst
             if scope is SearchScope.RECORDS
             else tr(t"search-grouped-records = Records")
         )
-        self._records = sp.Browser(
-            sl.sources.list_source(hit.records),
+        self._load_records = load_records if hit.remaining_records else None
+        self._records = self._record_browser(hit.records)
+
+    def _record_browser(
+        self, records: tuple[RecordSearchHit, ...]
+    ) -> sp.Browser[RecordSearchHit, ComponentsV2Target, sd.Request[Any, RedstoneSquid]]:
+        return sp.Browser(
+            sl.sources.list_source(records),
             key="search-records",
             identity=lambda record: record.source_id,
             label=lambda record: truncate_display_text(record.catalogue_name.inline, 80),
@@ -270,6 +285,12 @@ class _GroupedBuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, Redst
             fetch_size=5,
             title=self._records_label,
         )
+
+    async def _expand_records(self) -> None:
+        if self._load_records is not None and self._expanded_hits is None:
+            records = await self._load_records()
+            self._records = self._record_browser(records)
+            self._expanded_hits = records
 
     @property
     def focus(self) -> SearchFocus:
@@ -281,9 +302,10 @@ class _GroupedBuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, Redst
         )
 
     async def restore_focus(self, focus: SearchFocus) -> None:
+        await self._expand_records()
         record_id = focus.record_id
         if record_id is not None:
-            for index, record in enumerate(self.hit.records):
+            for index, record in enumerate(self.hit.records if self._expanded_hits is None else self._expanded_hits):
                 if record.source_id == record_id:
                     session = self._records.session
                     offset = index // session.fetch_size * session.fetch_size
@@ -374,6 +396,7 @@ class _GroupedBuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, Redst
         self._holder_build = self._build_view(build_id)
 
     async def _back_to_records(self, _event: sl.ActionEvent[Any]) -> None:
+        await self._expand_records()
         self._holder_id = None
         self._holder_build = None
         self._show_records = True
@@ -535,6 +558,7 @@ class SearchScreen(sd.Screen[None, Any, RedstoneSquid]):
                 return _GroupedBuildDetail(
                     hit,
                     self._source.base_request.scope,
+                    load_records=lambda: self._source.build_records(hit),
                     load_build=self._load_build,
                     render_build=self._render_build,
                     build_detail=self._build_detail,
@@ -752,8 +776,8 @@ def _result_description(
         if note is not None:
             lines.append(note)
         lines.extend(_record_line(record) for record in others[:2])
-        if len(others) > 2:
-            count = len(others) - 2
+        if len(others) + hit.remaining_records > 2:
+            count = len(others) + hit.remaining_records - 2
             lines.append(tr(t"search-grouped-more-records = +{count} more records"))
         return Text.join("\n", lines)
     note = _match_note(hit, shared_filters)

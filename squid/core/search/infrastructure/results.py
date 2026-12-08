@@ -233,17 +233,22 @@ class ResultPager:
     ) -> tuple[SearchHit, ...]:
         """Load build and metadata hits with the documents that matched and the builds' records."""
         contributions: dict[int, list[SearchDocument]] = defaultdict(list)
-        rows = (
-            await self.session.execute(
-                select(matches.c.unit_id, SearchDocument)
-                .join(SearchDocument, SearchDocument.id == matches.c.document_id)
-                .where(matches.c.unit_id.in_(unit_ids))
-                .distinct()
-            )
-        ).all()
-        for unit_id, document in rows:
-            contributions[unit_id].append(document)
-        records = await self._records(documents, compile_query(self.query, self.expansion), ranked)
+        if self.request.scope is SearchScope.BUILDS:
+            for unit_id, document in documents.items():
+                contributions[unit_id].append(document)
+        else:
+            rows = (
+                await self.session.execute(
+                    select(matches.c.unit_id, SearchDocument)
+                    .join(SearchDocument, SearchDocument.id == matches.c.document_id)
+                    .where(matches.c.unit_id.in_(unit_ids))
+                    .distinct()
+                )
+            ).all()
+            for unit_id, document in rows:
+                contributions[unit_id].append(document)
+        titles = {doc.source_key: doc.title for doc in documents.values() if doc.resource_kind == "build"}
+        records, remaining = await self.related_records(titles, ranked)
         evidence = await self._evidence(documents.values())
         hits: list[SearchHit] = []
         for unit_id in unit_ids:
@@ -257,6 +262,7 @@ class ResultPager:
                     replace(
                         hit,
                         records=records.get(hit.source_id, ()),
+                        remaining_records=remaining.get(hit.source_id, 0),
                         matches=sources,
                         evidence=evidence[unit_id],
                     )
@@ -268,6 +274,8 @@ class ResultPager:
     async def _evidence(self, documents: Iterable[SearchDocument]) -> dict[int, SearchEvidence]:
         """Explain each document with its indexed values; a document that matched only as a holder has none."""
         kinds = {document.id: document.resource_kind for document in documents}
+        if not kinds:
+            return {}
         values: dict[int, list[FieldValue]] = {document_id: [] for document_id in kinds}
         rows = await self.session.scalars(
             select(SearchValue)
@@ -313,7 +321,7 @@ class ResultPager:
             document.id.label("document_id"),
             document.normalized_title.label("unit_title"),
         ).where(predicate)
-        if not self.request.group_by_build:
+        if not self.request.group_by_build or self.request.scope is SearchScope.BUILDS:
             return own.cte("matches")
         build = aliased(SearchDocument)
         holder = SearchValue
@@ -343,33 +351,48 @@ class ResultPager:
             held = held.where(compile_holder_query(self.query, holder.holder_build_id, self.expansion))
         return union_all(own.where(document.resource_kind != "record"), held).cte("matches")
 
-    async def _records(
-        self,
-        documents: Mapping[int, SearchDocument],
-        predicate: ColumnElement[bool],
-        ranked: Mapping[int, RankedCandidate],
-    ) -> dict[str, tuple[RecordSearchHit, ...]]:
-        build_keys = [document.source_key for document in documents.values() if document.resource_kind == "build"]
-        build_titles = {
-            document.source_key: document.title for document in documents.values() if document.resource_kind == "build"
-        }
-        if not build_keys:
-            return {}
+    async def related_records(
+        self, build_titles: Mapping[str, str], ranked: Mapping[int, RankedCandidate]
+    ) -> tuple[dict[str, tuple[RecordSearchHit, ...]], dict[str, int]]:
+        if not build_titles:
+            return {}, {}
         holder = SearchValue
-        if self.holder_filters:
-            predicate = compile_holder_query(self.query, holder.holder_build_id, self.expansion)
-        statement = (
-            select(SearchDocument, holder.text_value, predicate.label("matched"))
-            .join(
-                holder,
-                (holder.document_id == SearchDocument.id) & (holder.field_name == "holder"),
-            )
-            .where(SearchDocument.resource_kind == "record", holder.text_value.in_(build_keys))
+        membership = (
+            select(SearchDocument.id, holder.text_value.label("build_key"), holder.holder_build_id)
+            .join(holder, (holder.document_id == SearchDocument.id) & (holder.field_name == "holder"))
+            .where(SearchDocument.resource_kind == "record", holder.text_value.in_(build_titles))
         )
+        remaining: dict[str, int] = {}
+        limit = self.request.related_record_limit
+        if limit is None:
+            statement = membership.with_only_columns(SearchDocument, holder.text_value, literal(0))
+            holder_id = holder.holder_build_id
+        else:
+            # Only builds rank in build scope. Break ties between their related
+            # records by public key, in the same order as the full result.
+            position = func.row_number().over(
+                partition_by=holder.text_value, order_by=SearchDocument.source_key.collate("C")
+            )
+            size = func.count().over(partition_by=holder.text_value)
+            numbered = membership.add_columns(position.label("position"), size.label("size")).subquery()
+            statement = (
+                select(SearchDocument, numbered.c.build_key, numbered.c.size)
+                .join(numbered, numbered.c.id == SearchDocument.id)
+                .where(numbered.c.position <= limit)
+            )
+            holder_id = numbered.c.holder_build_id
+        predicate = (
+            compile_holder_query(self.query, holder_id, self.expansion)
+            if self.holder_filters
+            else compile_query(self.query, self.expansion)
+        )
+        evaluated = statement.add_columns(predicate.label("matched"))
         if self.request.scope is SearchScope.RECORDS:
-            statement = statement.where(predicate)
-        rows = (await self.session.execute(statement)).all()
+            evaluated = evaluated.where(predicate)
+        rows = (await self.session.execute(evaluated)).all()
         record_ids = {row[0].id for row in rows}
+        if not record_ids:
+            return {}, {}
         visible_holders: dict[int, list[int]] = defaultdict(list)
         ties = (
             await self.session.execute(
@@ -389,8 +412,10 @@ class ResultPager:
         for document_id, source_key in ties:
             visible_holders[document_id].append(int(source_key))
         records: dict[str, list[RecordSearchHit]] = defaultdict(list)
-        evidence = await self._evidence(row[0] for row in rows)
-        for document, build_key, matched in rows:
+        evidence = await self._evidence(row[0] for row in rows if row.matched)
+        for document, build_key, size, matched in rows:
+            if limit is not None:
+                remaining[build_key] = max(0, size - limit)
             assert build_key is not None  # The query restricted these rows to the selected builds.
             candidate = ranked.get(document.id)
             hit = document_hit(document, candidate.score if candidate is not None else None, holder_id=int(build_key))
@@ -418,7 +443,7 @@ class ResultPager:
                 )
             )
             for key, values in records.items()
-        }
+        }, remaining
 
     @staticmethod
     def _match(document: SearchDocument, candidate: RankedCandidate | None) -> SearchMatch:

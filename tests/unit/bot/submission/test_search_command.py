@@ -609,16 +609,21 @@ async def test_many_grouped_records_and_ties_remain_browsable_within_discord_lim
             for index in range(12)
         ),
     )
-    screen = SearchScreen(
-        FakeClient.serving(bot_application(search=RecordingSearch())),
-        SearchRequest("door", scope=SearchScope.ALL, group_by_build=True),
-        SearchPage((hit,), total=1, next=None, prev=None),
-    )
-    async with stage(screen, owner=object()) as ui:
-        assert any("+10 more records" in text for text in ui.texts())
-        await ui.select("search.open", ["build:42"])
-        await ui.press("search-show-records")
-        await ui.select("search-records.open", ["result:0"])
-        assert any("Lowest volume" in text for text in ui.texts())
-        assert any("Tied holders" in text for text in ui.texts())
-        ui.assert_within_limits()
+    service = RecordingSearch()
+    load = AsyncMock(return_value=hit.records)
+    with patch.object(service, "build_records", load):
+        screen = SearchScreen(
+            FakeClient.serving(bot_application(search=service)),
+            SearchRequest("door", scope=SearchScope.BUILDS, group_by_build=True, related_record_limit=2),
+            SearchPage((replace(hit, records=hit.records[:2], remaining_records=10),), total=1, next=None, prev=None),
+        )
+        async with stage(screen, owner=object()) as ui:
+            assert any("+10 more records" in text for text in ui.texts())
+            await ui.select("search.open", ["build:42"])
+            load.assert_not_awaited()
+            await ui.press("search-show-records")
+            load.assert_awaited_once()
+            await ui.select("search-records.open", ["result:3"])
+            assert any("Lowest volume" in text for text in ui.texts())
+            assert any("Tied holders" in text for text in ui.texts())
+            ui.assert_within_limits()

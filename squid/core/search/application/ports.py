@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from typing import Protocol
 
-from squid.core.search.application.results import SearchHit
+from squid.core.search.application.results import RecordSearchHit, SearchHit
 from squid.core.search.domain import FieldDefinition, SearchQuery, SearchRequest
 
 
@@ -39,6 +39,12 @@ class SearchBackend(Protocol):
         `query` and `sort_field` are `request.query` and `request.sort` after the
         service has parsed and resolved them against the field registry.
         """
+        ...
+
+    async def build_records(
+        self, build_key: str, request: SearchRequest, query: SearchQuery
+    ) -> tuple[RecordSearchHit, ...]:
+        """Expand one build-scope group's records using the listing's query and visibility."""
         ...
 
     async def histogram(self, request: SearchRequest, query: SearchQuery, field: str) -> list[tuple[int, int, int]]:

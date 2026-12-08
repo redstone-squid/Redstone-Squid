@@ -145,6 +145,14 @@ class SearchService:
             query=input_query,
         )
 
+    async def build_records(
+        self, build_key: str, request: SearchRequest, query: SearchQuery
+    ) -> tuple[RecordSearchHit, ...]:
+        """Load a previewed build's complete record list when its group is opened."""
+        async with self._uow_factory() as uow:
+            records = await uow.search.build_records(build_key, request, query)
+        return tuple(record for record in await self._with_holders(records) if isinstance(record, RecordSearchHit))
+
     async def _with_holders(self, hits: tuple[SearchHit, ...]) -> tuple[SearchHit, ...]:
         records = [
             record

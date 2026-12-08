@@ -92,6 +92,7 @@ class BuildSearchHit:
     """Width, height, and depth in blocks; None marks an unknown dimension."""
     ai_generated: bool = False
     author_name: str | None = None
+    remaining_records: int = 0
     resource_kind: Literal["build"] = field(default="build", init=False)
 
 

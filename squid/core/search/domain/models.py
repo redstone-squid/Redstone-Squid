@@ -99,8 +99,15 @@ class SearchRequest:
     anchor: SearchResultAnchor | None = None
     ranges: tuple[SearchRange, ...] = ()
     include_record_index_health: bool = False
+    related_record_limit: int | None = None
+    """Number of related records to hydrate per grouped build in build scope."""
 
     def __post_init__(self) -> None:
+        if self.related_record_limit is not None and (
+            self.related_record_limit < 1 or self.scope is not SearchScope.BUILDS or not self.group_by_build
+        ):
+            msg = "A related record limit requires grouped build search and must be positive."
+            raise ValidationError(msg)
         if self.parsed_query is not None and self.parsed_query.scope is not self.scope:
             msg = "parsed query scope must match the search request"
             raise ValidationError(msg, code=ErrorCode.INVALID_QUERY)

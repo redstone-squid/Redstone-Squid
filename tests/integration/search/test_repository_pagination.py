@@ -5,6 +5,7 @@ each document once.
 """
 
 from collections.abc import AsyncGenerator
+from dataclasses import replace
 from decimal import Decimal
 from functools import partial
 
@@ -130,6 +131,29 @@ async def seed_grouped_records(session_factory: async_sessionmaker[AsyncSession]
                 ),
             )
         await _index(session, "pattern", "tag:1", "Door pattern")
+
+
+async def test_grouped_build_preview_expands_to_the_full_search_result(
+    search_tables: None, async_session_factory: async_sessionmaker[AsyncSession]
+) -> None:
+    await seed_grouped_records(async_session_factory)
+    backend = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
+    request = SearchRequest("door", scope=SearchScope.BUILDS, group_by_build=True, related_record_limit=1)
+    complete = await search(backend, replace(request, related_record_limit=None))
+    preview = await search(backend, request)
+    assert preview.total == complete.total
+    assert any(isinstance(hit, BuildSearchHit) and hit.remaining_records for hit in preview.hits)
+    for partial_hit, full in zip(preview.hits, complete.hits, strict=True):
+        assert isinstance(partial_hit, BuildSearchHit)
+        assert isinstance(full, BuildSearchHit)
+        assert partial_hit == replace(full, records=full.records[:1], remaining_records=max(0, len(full.records) - 1))
+        expanded = await transact(
+            backend,
+            lambda uow, key=full.source_id: uow.search.build_records(
+                key, request, SearchQueryParser().parse(request.query)
+            ),
+        )
+        assert expanded == full.records
 
 
 @pytest.mark.parametrize("query", ["", "door"])

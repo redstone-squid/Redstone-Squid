@@ -1017,6 +1017,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
             visible_statuses=frozenset(status.name.lower() for status in self._statuses),
             group_by_build=self._search_scope is SearchScope.BUILDS,
             include_record_index_health=self._search_scope is SearchScope.RECORDS,
+            related_record_limit=2 if self._search_scope is SearchScope.BUILDS and focus is None else None,
             parsed_query=query.effective_query(self._search_parser),
             anchor=focus.anchor if focus is not None else None,
         )

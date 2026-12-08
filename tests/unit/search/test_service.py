@@ -64,6 +64,12 @@ class FakeSearchBackend:
         hit = BuildSearchHit("1", catalogue_name("Door"), "approved", score=0.5)
         return SearchSlice((hit,), self.total, warnings=("degraded",))
 
+    async def build_records(
+        self, build_key: str, request: SearchRequest, query: SearchQuery
+    ) -> tuple[RecordSearchHit, ...]:
+        assert self.active_scopes == 1
+        return ()
+
     async def histogram(self, request: SearchRequest, query: SearchQuery, field: str) -> list[tuple[int, int, int]]:
         self.calls.append((request, query, None))
         return [(1, 2, 3)]
