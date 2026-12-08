@@ -1571,14 +1571,19 @@ async def test_beta_compatibility_stops_at_exclusions_and_the_release_boundary(
 ) -> None:
     account = await seed_account_and_version(migrated_session_factory)
     repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
-    async with repository() as uow:
-        for label in ("Beta 1.7", "Beta 1.7.2", "Beta 1.7.3", "Beta 1.8"):
-            await uow.versions.add(MinecraftVersion.parse(label))
-        await uow.commit()
-
     for spec, expected in (
-        ("Java Beta 1.7+", ["Java Beta 1.7", "Java Beta 1.7.2", "Java Beta 1.7.3", "Java Beta 1.8"]),
-        ("Java Beta 1.7+, !Beta 1.7.3", ["Java Beta 1.7", "Java Beta 1.7.2"]),
+        (
+            "Java Beta 1.7+",
+            [
+                "Java Beta 1.7",
+                "Java Beta 1.7_01",
+                "Java Beta 1.7.2",
+                "Java Beta 1.7.3",
+                "Java Beta 1.8",
+                "Java Beta 1.8.1",
+            ],
+        ),
+        ("Java Beta 1.7+, !Beta 1.7.3", ["Java Beta 1.7", "Java Beta 1.7_01", "Java Beta 1.7.2"]),
     ):
         build = submission_build(BuildCategory.DOOR, account)
         build.versions = ["Java Beta 1.7"]
