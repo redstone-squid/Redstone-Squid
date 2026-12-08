@@ -58,6 +58,7 @@ class Reactive(ReactiveStateOwner):
 
     _state_names: ClassVar[frozenset[str]] = frozenset()
     _state_descriptors: ClassVar[dict[str, _State[Any]]] = {}
+    _single_field_changes: ClassVar[dict[str, frozenset[str]]] = {}
     _opaque_state: ClassVar[tuple[tuple[str, _State[Any]], ...]] = ()
     _computed_descriptors: ClassVar[dict[str, _Computed]] = {}
     _reactive_internal_attributes: ClassVar[frozenset[str]] = frozenset()
@@ -77,6 +78,7 @@ class Reactive(ReactiveStateOwner):
         declared = dict(_descriptors(cls, _State))
         cls._state_names = frozenset(declared)
         cls._state_descriptors = declared
+        cls._single_field_changes = {desc._name: frozenset((desc.public_name,)) for desc in declared.values()}
         cls._opaque_state = tuple((name, descriptor) for name, descriptor in declared.items() if descriptor.opaque)
         cls._computed_descriptors = dict(_descriptors(cls, _Computed))
         required = tuple((name, descriptor) for name, descriptor in declared.items() if not descriptor.has_initial)
@@ -126,6 +128,11 @@ class Reactive(ReactiveStateOwner):
     def _state_changed(self, names: frozenset[str]) -> None:
         # Transactions identify a write by its storage key (`__state_<field>`). Subscribers and
         # `on_state_commit` are addressed by the field name the author declared.
+        if len(names) == 1 and not self._reactive_subscribers:
+            changed_names = type(self)._single_field_changes.get(next(iter(names)))
+            if changed_names is not None:
+                self.on_state_commit(changed_names)
+                return
         changed = [
             descriptor.public_name for descriptor in type(self)._state_descriptors.values() if descriptor._name in names
         ]
@@ -478,9 +485,13 @@ class _ComputedMemo:
             return self.current(node)
         if cache.epoch == _runtime.epoch:
             return cache
-        if cache.settled and all(source.validated_version() == seen for source, seen in cache.sources.items()):
-            cache.epoch = _runtime.epoch
-            return cache
+        if cache.settled:
+            for source, seen in cache.sources.items():
+                if source.validated_version() != seen:
+                    break
+            else:
+                cache.epoch = _runtime.epoch
+                return cache
         # Cleared before the run, not after: a body that raises must leave the node asking to
         # be recomputed rather than holding a value nothing verified.
         cache.settled = False
