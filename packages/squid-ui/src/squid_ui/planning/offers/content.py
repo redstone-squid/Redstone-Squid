@@ -703,7 +703,7 @@ def line_offers[RenderTargetT](
     return tuple(offers)
 
 
-def _paragraph_offers[RenderTargetT](scope: OfferScope[RenderTargetT], value: sem.Paragraph) -> Offers[RenderTargetT]:
+def paragraph_offers[RenderTargetT](scope: OfferScope[RenderTargetT], value: sem.Paragraph) -> Offers[RenderTargetT]:
     occurrence = scope.occurrence
     context = scope.context
     payload = TextRealization(resolve_text(value.content, context.localization).nodes)

@@ -45,6 +45,7 @@ class ExactPlanCache[BodyT: scene.Body = Any]:
         self._hits = self._misses = 0
         self._last_miss: str | None = None
         self.fingerprints = FingerprintCache()
+        self.prepared_fragments: dict[object, object] = {}
         self._pending: _Generation[BodyT] | None = None
         self._committed: _Generation[BodyT] | None = None
 
@@ -93,6 +94,7 @@ class ExactPlanCache[BodyT: scene.Body = Any]:
     def clear(self) -> None:
         self._pending = self._committed = None
         self.fingerprints.clear()
+        self.prepared_fragments.clear()
 
 
 class PartitionHintCache:

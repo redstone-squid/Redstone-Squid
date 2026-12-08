@@ -43,6 +43,7 @@ from squid_ui.planning.composition import (
     CandidateViolation,
     CapacityExceeded,
     ConstraintViolation,
+    DiscoveryCompletion,
     Evaluation,
     LocalCapacityExceeded,
     OccurrenceId,
@@ -56,6 +57,9 @@ from squid_ui.planning.composition import (
     UnsupportedCapability,
 )
 from squid_ui.planning.offers import semantic_offers
+from squid_ui.planning.offers.content import paragraph_offers
+from squid_ui.planning.offers.interactions import action_control_offers
+from squid_ui.planning.offers.policy import OfferScope
 from squid_ui.planning.realizations import (
     ActionsRealization,
     ClusterRealization,
@@ -87,8 +91,58 @@ _COMPONENT_COSTS = (EMPTY_COST, *(ResourceCost({Axis.COMPONENTS: count}) for cou
 
 
 @dataclass(frozen=True, slots=True)
+class _PreparedSection(ClusterRealization):
+    """The callback-free display and text cost of a keyed paragraph and button."""
+
+    section: scene.Section
+    label: TextRealization
+    control: ControlRealization
+    text_cost: ResourceCost
+
+    @classmethod
+    def prepare(
+        cls,
+        key: tuple[str, ...],
+        content: str,
+        label: TextRealization,
+        control: ControlRealization,
+        context: PlanningContext,
+    ) -> _PreparedSection:
+        cache = context.prepared_fragments
+        slot = (cls, key)
+        previous = cache.get(slot) if cache is not None else None
+        if (
+            isinstance(previous, cls)
+            and previous.section.texts[0].content == content
+            and previous.control == control
+            and previous.label == label
+        ):
+            return previous
+        section = scene.Section((scene.Text(content, Markup.DISCORD_MARKDOWN),), resolve_button(control))
+        prepared = cls(section, label, control, ResourceCost({Axis.COMPONENTS: 1, Axis.DISPLAY_TEXT: len(content)}))
+        if cache is not None:
+            if slot not in cache and len(cache) >= 128:
+                del cache[next(iter(cache))]
+            cache[slot] = prepared
+        return prepared
+
+
+@dataclass(frozen=True, slots=True)
 class V2CompositionRules[RenderTargetT]:
     limits: V2Limits = V2Limits()
+
+    @property
+    def policy(self) -> DiscordOfferPolicy:
+        return DiscordOfferPolicy(
+            table_forms=(TableForm.RECORDS, TableForm.MATRIX),
+            panels=True,
+            nested_panels=False,
+            character_budgets=True,
+            native_controls=True,
+            native_v2=True,
+            row_controls=self.limits.components.row_buttons,
+            select_options_per_page=self.limits.components.select_options or None,
+        )
 
     def independent_page_parts(
         self, root: CandidateComposition[RenderTargetT, Realization], context: PlanningContext
@@ -141,6 +195,94 @@ class V2CompositionRules[RenderTargetT]:
         self, occurrence: SemanticOccurrence[RenderTargetT], context: PlanningContext
     ) -> OfferDiscovery[RenderTargetT, Realization]:
         value = occurrence.graph.units[occurrence.reference].value
+        if isinstance(value, sem.Cluster) and value.key is not None and occurrence.fragment is None:
+            fixed = self._action_section(occurrence, context)
+            if fixed is not None:
+                return fixed
+        return self._ordinary_offers(occurrence, context)
+
+    def _action_section(
+        self,
+        occurrence: SemanticOccurrence[RenderTargetT],
+        context: PlanningContext,
+    ) -> OfferDiscovery[RenderTargetT, Realization] | None:
+        """Prepare the fixed containers together, retaining the ordinary text and action domains."""
+
+        def children(parent: SemanticOccurrence[RenderTargetT]) -> tuple[SemanticOccurrence[RenderTargetT], ...]:
+            refs = parent.graph.children[parent.reference]
+            context.work.consume(len(refs))
+            return tuple(
+                replace(
+                    parent,
+                    reference=ref,
+                    identity=OccurrenceId((*parent.identity.path, ref.keys[-1])),
+                    palette=context.palette,
+                )
+                for ref in refs
+            )
+
+        graph = occurrence.graph
+        match graph.children.get(occurrence.reference, ()):
+            case (text_ref, row_ref):
+                paragraph_node = graph.units[text_ref].value
+                row_node = graph.units[row_ref].value
+            case _:
+                return None
+        if not isinstance(paragraph_node, sem.Paragraph) or not isinstance(row_node, sem.ActionRow):
+            return None
+        match row_node.controls:
+            case (sem.Action() as action_node,):
+                pass
+            case _:
+                return None
+        text, row = children(occurrence)
+        (button,) = children(row)
+        scope = OfferScope.for_occurrence(text, context, self.policy)
+        paragraph = OfferDiscovery.of(paragraph_offers(scope, paragraph_node))
+        action = OfferDiscovery.of(action_control_offers(button, context, action_node))
+        if len(paragraph.offers) != 1 or len(action.offers) != 1:
+            return None
+        (text_offer,) = paragraph.offers
+        (button_offer,) = action.offers
+        if (
+            paragraph.completion != DiscoveryCompletion.COMPLETE
+            or action.completion != DiscoveryCompletion.COMPLETE
+            or text_offer.fragments
+            or text_offer.effects
+            or text_offer.rejections
+            or button_offer.rejections
+        ):
+            return None
+        label = text_offer.payload
+        control = button_offer.payload
+        if (
+            type(label) is not TextRealization
+            or not isinstance(control, ControlRealization)
+            or self.limits.section_texts < 1
+            or button_violations(control, self.limits.components, button.identity)
+            or not (content := discord_text(label, context.escape_text))
+        ):
+            return None
+        prepared = _PreparedSection.prepare(occurrence.reference.keys, content, label, control, context)
+        row_offer = RealizationOffer[RenderTargetT, Realization](
+            row, "container", RowRealization(), (button,), minimum_cost=_COMPONENT_COSTS[1]
+        )
+        cluster = RealizationOffer[RenderTargetT, Realization](
+            occurrence, "container", prepared, (text, row), flow=True, minimum_cost=EMPTY_COST
+        )
+        return OfferDiscovery(
+            (cluster,),
+            fixed_descendants=(
+                replace(text_offer, minimum_cost=_COMPONENT_COSTS[1]),
+                row_offer,
+                replace(button_offer, minimum_cost=_COMPONENT_COSTS[1]),
+            ),
+        )
+
+    def _ordinary_offers(
+        self, occurrence: SemanticOccurrence[RenderTargetT], context: PlanningContext
+    ) -> OfferDiscovery[RenderTargetT, Realization]:
+        value = occurrence.graph.units[occurrence.reference].value
         if isinstance(value, primitive.Section) and not 1 <= len(value.texts) <= self.limits.section_texts:
             context.work.consume()
             return OfferDiscovery(())
@@ -150,16 +292,7 @@ class V2CompositionRules[RenderTargetT]:
             else semantic_offers(
                 occurrence,
                 context,
-                DiscordOfferPolicy(
-                    table_forms=(TableForm.RECORDS, TableForm.MATRIX),
-                    panels=True,
-                    nested_panels=False,
-                    character_budgets=True,
-                    native_controls=True,
-                    native_v2=True,
-                    row_controls=self.limits.components.row_buttons,
-                    select_options_per_page=self.limits.components.select_options or None,
-                ),
+                self.policy,
             )
         )
 
@@ -222,7 +355,7 @@ class V2CompositionRules[RenderTargetT]:
                 )
             case TextRealization() as payload:
                 count = int(bool(discord_text(payload, context.escape_text)))
-            case FlowRealization() | FieldsRealization() | TextSequenceRealization():
+            case FlowRealization() | TextSequenceRealization():
                 count = 0
             case _:
                 return offer
@@ -629,27 +762,32 @@ class V2CompositionRules[RenderTargetT]:
                         *(node for child in part.children for node in visit(child, in_panel=in_panel)),
                         *text(notice),
                     )
-                case ClusterRealization() if len(part.children) > 1:
-                    *body, tail = part.children
-                    children = tuple(node for child in body for node in visit(child, in_panel=in_panel))
-                    section_texts = tuple(node for node in children if isinstance(node, scene.Text))
-                    if len(section_texts) != len(children) or not 1 <= len(children) <= self.limits.section_texts:
-                        return (*children, *visit(tail, in_panel=in_panel))
-                    match tail.offer.payload, tail.children:
-                        case (RowRealization(), (button,)) if isinstance(button.offer.payload, ControlRealization):
-                            pass
-                        case (FigureRealization(caption=False), (image,)) if (
-                            isinstance(image.offer.payload, ImageRealization)
-                            and isinstance(image.offer.payload.source, str)
-                            and not image.offer.payload.source.startswith("attachment://")
+                case _PreparedSection() as prepared if len(part.children) == 2:
+                    label, row = part.children
+                    # A partition can select a fragment of the originally prepared subtree.
+                    if (
+                        label.offer.payload == prepared.label
+                        and isinstance(row.offer.payload, RowRealization)
+                        and len(row.children) == 1
+                        and (button := row.children[0]).offer.payload == prepared.control
+                    ):
+                        content = prepared.section.texts[0].content
+                        context.work.consume(3)
+                        components += 3
+                        text_chars += len(content)
+                        texts.append(content)
+                        interactions.update(button.offer.occurrence.sources)
+                        for child, cost in (
+                            (label, prepared.text_cost),
+                            (row, _COMPONENT_COSTS[1]),
+                            (button, _COMPONENT_COSTS[1]),
                         ):
-                            pass
-                        case _:
-                            return (*children, *visit(tail, in_panel=in_panel))
-                    (accessory,) = visit(tail, in_panel=in_panel, in_accessory=True)
-                    assert isinstance(accessory, scene.Button | scene.RoutedButton | scene.Link | scene.Thumbnail)
-                    components += 1
-                    return (scene.Section(section_texts, accessory),)
+                            scopes[child.offer.occurrence.identity] = cost
+                            scoped_resources[child.offer.occurrence.identity] = frozenset()
+                        return (prepared.section,)
+                    return cluster_nodes(part, in_panel)
+                case ClusterRealization() if len(part.children) > 1:
+                    return cluster_nodes(part, in_panel)
                 case FigureRealization() if in_accessory:
                     return tuple(
                         node for child in part.children for node in visit(child, in_panel=in_panel, in_accessory=True)
@@ -671,6 +809,31 @@ class V2CompositionRules[RenderTargetT]:
                         )
                     )
                     return ()
+
+        def cluster_nodes(
+            part: CandidateComposition[RenderTargetT, Realization], in_panel: bool
+        ) -> tuple[scene.Node, ...]:
+            nonlocal components
+            *body, tail = part.children
+            children = tuple(node for child in body for node in visit(child, in_panel=in_panel))
+            section_texts = tuple(node for node in children if isinstance(node, scene.Text))
+            if len(section_texts) != len(children) or not 1 <= len(children) <= self.limits.section_texts:
+                return (*children, *visit(tail, in_panel=in_panel))
+            match tail.offer.payload, tail.children:
+                case (RowRealization(), (button,)) if isinstance(button.offer.payload, ControlRealization):
+                    pass
+                case (FigureRealization(caption=False), (image,)) if (
+                    isinstance(image.offer.payload, ImageRealization)
+                    and isinstance(image.offer.payload.source, str)
+                    and not image.offer.payload.source.startswith("attachment://")
+                ):
+                    pass
+                case _:
+                    return (*children, *visit(tail, in_panel=in_panel))
+            (accessory,) = visit(tail, in_panel=in_panel, in_accessory=True)
+            assert isinstance(accessory, scene.Button | scene.RoutedButton | scene.Link | scene.Thumbnail)
+            components += 1
+            return (scene.Section(section_texts, accessory),)
 
         def visit(
             part: CandidateComposition[RenderTargetT, Realization],

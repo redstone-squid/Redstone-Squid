@@ -136,7 +136,11 @@ def plan_request[RenderTargetT, AdapterT, BodyT: scene.Body](
     """
     reuse = snapshot is None or snapshot.reuse
     if snapshot is not None:
-        request = replace(request, fingerprints=snapshot.fingerprints if reuse else None)
+        request = replace(
+            request,
+            fingerprints=snapshot.fingerprints if reuse else None,
+            prepared_fragments=snapshot.prepared_fragments if reuse else None,
+        )
         # Dynamic inputs are never staged, so exact replay needs no tree traversal.
         exact = snapshot.replay(rendered, request.exact_key(), request.presentation)
         if exact is not None:
@@ -240,6 +244,7 @@ def _context[BodyT: scene.Body, RenderTargetT, AdapterT](
         page_overrides=options.pages,
         positions=request.positions or {},
         preserve_content=request.preserve_content,
+        prepared_fragments=request.prepared_fragments,
     )
 
 

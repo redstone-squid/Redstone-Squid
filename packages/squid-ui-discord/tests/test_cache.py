@@ -9,6 +9,7 @@ from time import perf_counter
 
 import pytest
 
+import squid_ui as sl
 from squid_i18n import Text as DeferredText
 from squid_i18n import md, tr
 from squid_ui import Palette, Role, Tone, fallback, form_trigger
@@ -30,6 +31,7 @@ from squid_ui.content.text import Localization, Markup
 from squid_ui.ext.discord import DISCORD_V1_DPY27, DISCORD_V2_DPY27, render_message
 from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.ext.discord import testing as sd
+from squid_ui.ext.discord.planning.composition_v2 import V2CompositionRules
 from squid_ui.ext.discord.primitives import Button, Code, Panel, Row, Text, Variant, Variants
 from squid_ui.ext.html.target_types import HtmlAdapterCapability
 from squid_ui.interactions.forms import FormSpec, TextField
@@ -37,6 +39,7 @@ from squid_ui.interactions.ownership import Controlled
 from squid_ui.pages import PageEvent
 from squid_ui.planning import CompositionOptions, ExactPlanCache, PartitionHintCache, plan
 from squid_ui.planning.composition import CertificateScope
+from squid_ui.planning.composition_search import CompositionInfeasibleError
 from squid_ui.planning.interaction_handlers import SelectDestination
 from squid_ui.planning.pagination.navigation import TurnPage, default_nav
 from squid_ui.planning.result import PlanReuse
@@ -463,3 +466,53 @@ def test_custom_role_overrides_and_markers_invalidate_cached_plans() -> None:
     after = plan(Status("Pending", tone=replace(role, marker="")), target=DISCORD_V2_DPY27, cache=cache)
     assert not after.metrics.cache_hit
     assert before.scene != after.scene
+
+
+def test_keyed_action_sections_reorder_rebind_and_recover_from_overflow() -> None:
+    cache = ExactPlanCache()
+    session = PresentationState()
+
+    def row(key, text, handler):
+        return sl.cluster(
+            sl.paragraph(text), sl.action_row(sl.action("Edit", handler, key=f"edit_{key}")), key=key
+        ).unbreakable()
+
+    def render(*rows):
+        return plan(rows, target=DISCORD_V2_DPY27, session=session, snapshot=cache)
+
+    first = render(row("a", "One", _first), row("b", "Two", _first))
+    cache.commit(first, session)
+    a, b = first.scene.expect_body(discord_scene.ComponentsV2).children
+    with pytest.raises(CompositionInfeasibleError):
+        render(row("b", "x" * 6500, _second), row("a", "One", _second))
+    current = render(row("b", "Changed", _second), row("a", "One", _second))
+    new_b, new_a = current.scene.expect_body(discord_scene.ComponentsV2).children
+    assert new_a is a
+    assert new_b != b
+    assert current.bindings["edit_a"].handler is _second
+    assert current.bindings["edit_b"].handler is _second
+    assert cache.committed is first
+
+
+@pytest.mark.parametrize("in_panel", [False, True])
+def test_prepared_section_matches_ordinary_planning_across_locales(in_panel, monkeypatch) -> None:
+    cache = ExactPlanCache()
+    name = "Alex"
+    greeting = tr(t"Hello {name}", key="greeting")
+    row = sl.cluster(sl.paragraph(greeting), sl.action_row(sl.action("Edit", _first, key="edit")), key="profile")
+    document = sl.section(row) if in_panel else row
+    translations = [
+        Localization(language, (f"greeting = {word} {{ $name }}",))
+        for language, word in (("fr", "Bonjour"), ("de", "Hallo"))
+    ]
+    for localization in translations:
+        actual = plan(document, target=DISCORD_V2_DPY27, localization=localization, snapshot=cache)
+        with monkeypatch.context() as patch:
+            patch.setattr(V2CompositionRules, "offers", V2CompositionRules._ordinary_offers)
+            expected = plan(document, target=DISCORD_V2_DPY27, localization=localization)
+        assert actual.scene == expected.scene
+        assert actual.bindings == expected.bindings
+        assert actual.cost == expected.cost
+        assert actual.report.selected_offers == expected.report.selected_offers
+        assert actual.report.regions == expected.report.regions
+        assert actual.metrics.generated_states < expected.metrics.generated_states

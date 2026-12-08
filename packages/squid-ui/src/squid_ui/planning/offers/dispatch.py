@@ -29,7 +29,6 @@ from squid_ui.planning.offers.content import (
     _media_item_offers,
     _metric_offers,
     _optional_content_offers,
-    _paragraph_offers,
     _progress_bar_offers,
     _status_offers,
     _table_offers,
@@ -38,9 +37,9 @@ from squid_ui.planning.offers.content import (
     _timestamp_offers,
     container_offers,
     line_offers,
+    paragraph_offers,
 )
 from squid_ui.planning.offers.interactions import (
-    _action_control_offers,
     _choice_rows_offers,
     _choices_offers,
     _details_offers,
@@ -52,6 +51,7 @@ from squid_ui.planning.offers.interactions import (
     _items_offers,
     _navigation_choice_offers,
     _navigation_offers,
+    action_control_offers,
 )
 from squid_ui.planning.offers.policy import OfferPolicy, Offers, OfferScope
 from squid_ui.planning.realizations import (
@@ -153,7 +153,7 @@ def _dispatch[RenderTargetT](
         case sem.Choices() | sem.RoutedChoices():
             return _choices_offers(scope, value)
         case sem.Action() | sem.RoutedAction() | sem.Link() | sem.FormTrigger() | sem.Toggle():
-            return _action_control_offers(scope, value)
+            return action_control_offers(occurrence, context, value)
         case sem.Metric():
             return _metric_offers(scope, value)
         case sem.Timestamp() | sem.ZonedTimestamp():
@@ -177,7 +177,7 @@ def _dispatch[RenderTargetT](
             )
             return line_offers(scope, items, value.separator)
         case sem.Paragraph():
-            return _paragraph_offers(scope, value)
+            return paragraph_offers(scope, value)
         case (
             sem.Group()
             | sem.Stack()

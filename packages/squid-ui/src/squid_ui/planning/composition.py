@@ -304,6 +304,9 @@ class OfferDiscovery[RenderTargetT, PayloadT]:
     completion: DiscoveryCompletion = DiscoveryCompletion.COMPLETE
     limitation: str | None = None
 
+    fixed_descendants: tuple[RealizationOffer[RenderTargetT, PayloadT], ...] = ()
+    """Complete, single-offer child domains prepared with this occurrence, in preorder."""
+
     @classmethod
     def of(
         cls,
@@ -416,6 +419,8 @@ class PlanningContext:
     positions: Mapping[str, PagePosition] = field(default_factory=dict)
     preserve_content: bool = False
     """Reject omissions and shortenings while still allowing other fidelity effects."""
+
+    prepared_fragments: dict[object, object] | None = field(default=None, compare=False, repr=False, kw_only=True)
 
     def forbids(self, effects: Iterable[FidelityEffect]) -> bool:
         """Whether a realization with these fidelity effects is out of bounds for this plan."""

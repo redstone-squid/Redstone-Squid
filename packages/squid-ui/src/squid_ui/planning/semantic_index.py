@@ -121,6 +121,8 @@ def _key(value: object) -> str | None:
     if isinstance(value, NativeValue):
         return value.semantics.traits(value).key
     match value:
+        case adaptations.Unbreakable(node=sem.Cluster(key=str() as key)):
+            return f"@unbreakable:{key}"
         case (
             sem.Group()
             | sem.Cluster()

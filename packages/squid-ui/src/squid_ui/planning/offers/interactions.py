@@ -19,6 +19,7 @@ from squid_ui.planning.composition import (
     FragmentContract,
     OccurrenceId,
     Placement,
+    PlanningContext,
     RealizationOffer,
     RegionContract,
     SemanticOccurrence,
@@ -592,12 +593,11 @@ def _choices_offers[RenderTargetT](
     return (offer,)
 
 
-def _action_control_offers[RenderTargetT](
-    scope: OfferScope[RenderTargetT],
+def action_control_offers[RenderTargetT](
+    occurrence: SemanticOccurrence[RenderTargetT],
+    context: PlanningContext,
     value: sem.Action[Any] | sem.RoutedAction | sem.Link | sem.FormTrigger[Any] | sem.Toggle[Any],
 ) -> Offers[RenderTargetT]:
-    occurrence = scope.occurrence
-    context = scope.context
     # Wire IDs follow semantic ownership, independently of presentation keys.
     key = control_key(occurrence, consume=context.work.consume)
     label = "".join(tree.plain(node) for node in resolve_text(value.label, context.localization).nodes)

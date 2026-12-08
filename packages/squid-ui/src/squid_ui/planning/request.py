@@ -159,6 +159,8 @@ class PlanRequest[BodyT: scene.Body, RenderTargetT, AdapterT]:
     inspect_layout: bool = False
     certificate_scope: CertificateScope = CertificateScope.FAMILY
     fingerprints: FingerprintCache | None = field(default=None, compare=False, repr=False)
+    prepared_fragments: dict[object, object] | None = field(default=None, compare=False, repr=False, kw_only=True)
+
     presentation: PresentationState = field(init=False, compare=False, repr=False)
     """`session`, or the empty state standing in for it -- resolved once, so that a request
     without a session still has one stable presentation identity for exact replay."""

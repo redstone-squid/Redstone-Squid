@@ -111,6 +111,10 @@ class OfferExplorer[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT]:
                 occurrence,
                 replace(self.context, palette=occurrence.palette) if occurrence.palette is not None else self.context,
             )
+            for fixed in discovery.fixed_descendants:
+                child = fixed.occurrence
+                self.discoveries[id(child)] = OfferDiscovery((fixed,))
+                self.discovery_owners[id(child)] = child
             if not speculative or discovery.completion != DiscoveryCompletion.EXHAUSTED:
                 self.discoveries[id(occurrence)] = discovery
                 self.discovery_owners[id(occurrence)] = occurrence
@@ -277,10 +281,32 @@ class OfferExplorer[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT]:
                             self.bound_rejections.add(rejection)
                             self.violations.append(rejection)
                     continue
+            history = task.history.push_front((offer, rank))
+            selected = task.selected.insert(occurrence.identity, offer.key)
+            if (
+                discovery.fixed_descendants
+                and len(offers) == 1
+                and not (self.selected or self.excluded or task.probe or self.minimums)
+            ):
+                # These complete domains have no alternatives or regions. Keep their
+                # choices visible to certification, diagnostics and overflow repair.
+                for child in discovery.fixed_descendants:
+                    identity = child.occurrence.identity
+                    if identity in selected:
+                        message = "cyclic or duplicate occurrence in fixed offer structure"
+                        raise LayoutInvariantError(message)
+                    self.seen_occurrences.add(identity)
+                    self.choice_counts[identity] = 1
+                    history = history.push_front((child, 0))
+                    selected = selected.insert(identity, child.key)
+                    if bound and child.minimum_cost is not None:
+                        minimum += child.minimum_cost
+                self.context.work.consume(len(discovery.fixed_descendants))
+                pending = rest
             yield AssignmentTask(
                 pending,
-                task.history.push_front((offer, rank)),
-                task.selected.insert(occurrence.identity, offer.key),
+                history,
+                selected,
                 ranks_key,
                 probe=task.probe,
                 fraction=task.fraction,
