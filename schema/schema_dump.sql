@@ -1213,6 +1213,82 @@ END;
 $$;
 
 
+SET default_tablespace = '';
+
+SET default_table_access_method = heap;
+
+--
+-- Name: versions; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.versions (
+    id smallint NOT NULL,
+    edition text NOT NULL,
+    data_version integer,
+    released_at timestamp with time zone,
+    breaks_compatibility boolean DEFAULT false NOT NULL,
+    label text NOT NULL,
+    release_kind text DEFAULT 'release'::text NOT NULL,
+    sort_order integer NOT NULL,
+    CONSTRAINT versions_edition_check CHECK ((edition = ANY (ARRAY['Java'::text, 'Bedrock'::text]))),
+    CONSTRAINT versions_kind_check CHECK ((((release_kind = 'release'::text) AND (label ~ '^[0-9]+[.][0-9]+[.][0-9]+$'::text)) OR ((release_kind = 'beta'::text) AND (edition = 'Java'::text) AND (label ~ '^Beta [0-9]+[.][0-9]+([.][0-9]+)?(_[0-9]+)?$'::text))))
+);
+
+
+--
+-- Name: TABLE versions; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.versions IS 'A version of Minecraft that a build is compatible with.';
+
+
+--
+-- Name: COLUMN versions.data_version; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.versions.data_version IS 'Minecraft''s world-format number, used when retargeting schematics.
+
+None means no data version is recorded. Bedrock and early Java releases do not
+have one.';
+
+
+--
+-- Name: minecraft_spec_excludes(text, public.versions); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.minecraft_spec_excludes(spec text, v public.versions) RETURNS boolean
+    LANGUAGE sql STABLE
+    AS $_$
+    SELECT CASE WHEN v.release_kind = 'beta' THEN EXISTS (
+        SELECT FROM regexp_split_to_table(spec, ',') AS part
+        CROSS JOIN LATERAL regexp_match(part,
+            '^\s*(?:Java\s+)?!\s*(?:Java\s+)?(Beta\s+[0-9._]+)\s*(?:(\+)|[-~–—～]\s*(Beta\s+[0-9._]+))?\s*$', 'i') AS bounds
+        JOIN public.versions lo ON lo.edition = v.edition AND lower(lo.label) = lower(bounds[1])
+        LEFT JOIN public.versions hi ON hi.edition = v.edition AND lower(hi.label) = lower(bounds[3])
+        WHERE v.sort_order >= lo.sort_order AND
+            (bounds[2] IS NOT NULL OR v.sort_order <= CASE WHEN bounds[3] IS NULL THEN lo.sort_order ELSE hi.sort_order END)
+    ) WHEN spec IS NULL OR v.edition <> CASE
+        WHEN strpos(spec, 'Bedrock') > 0 THEN 'Bedrock' ELSE 'Java' END THEN false ELSE EXISTS (
+        SELECT 1
+        FROM regexp_split_to_table(translate(replace(replace(spec, 'Java', ''), 'Bedrock', ''), (chr(8211) || chr(8212) || '~' || chr(65374)), '----'), ',') AS part
+        CROSS JOIN LATERAL regexp_match(
+            part, '^\s*!\s*(\d{1,5}\.\d{1,5}(?:\.\d{1,5})?)\s*(?:(\+)|-\s*(\d{1,5}\.\d{1,5}(?:\.\d{1,5})?))?\s*$'
+        ) AS matched
+        CROSS JOIN LATERAL (
+            SELECT string_to_array(matched[1], '.')::integer[] AS low,
+                   string_to_array(matched[3], '.')::integer[] AS high,
+                   string_to_array(v.label, '.')::integer[] AS release
+        ) AS bounds
+        WHERE CASE
+            WHEN matched[2] IS NOT NULL THEN release >= low
+            WHEN high IS NOT NULL THEN release >= low AND release <= CASE
+                WHEN cardinality(high) = 2 THEN high || 32767 ELSE high END
+            WHEN cardinality(low) = 2 THEN release[1:2] = low
+            ELSE release = low
+        END
+    ) END;
+    $_$;
+
 
 --
 -- Name: notify_worker_jobs(); Type: FUNCTION; Schema: public; Owner: -
@@ -1474,7 +1550,7 @@ $$;
 
 CREATE FUNCTION public.refresh_build_compatibility(target_build_id bigint) RETURNS void
     LANGUAGE sql
-    AS $_$
+    AS $$
     WITH latest_reports AS (
         SELECT DISTINCT ON (build_id, version_id)
             build_id, version_id, id AS report_id, outcome
@@ -1539,7 +1615,7 @@ CREATE FUNCTION public.refresh_build_compatibility(target_build_id bigint) RETUR
         basis_version_id = excluded.basis_version_id, report_id = excluded.report_id, origin = excluded.origin
     WHERE (build_compatible_versions.basis_version_id, build_compatible_versions.report_id, build_compatible_versions.origin)
         IS DISTINCT FROM (excluded.basis_version_id, excluded.report_id, excluded.origin);
-    $_$;
+    $$;
 
 
 --
@@ -1676,10 +1752,6 @@ BEGIN
 END
 $$;
 
-
-SET default_tablespace = '';
-
-SET default_table_access_method = heap;
 
 --
 -- Name: work_activity; Type: TABLE; Schema: public; Owner: -
@@ -7474,80 +7546,6 @@ CREATE SEQUENCE public.verification_codes_id_seq
 --
 
 ALTER SEQUENCE public.verification_codes_id_seq OWNED BY public.verification_codes.id;
-
-
---
--- Name: versions; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.versions (
-    id smallint NOT NULL,
-    edition text NOT NULL,
-    data_version integer,
-    released_at timestamp with time zone,
-    breaks_compatibility boolean DEFAULT false NOT NULL,
-    label text NOT NULL,
-    release_kind text DEFAULT 'release'::text NOT NULL,
-    sort_order integer NOT NULL,
-    CONSTRAINT versions_edition_check CHECK ((edition = ANY (ARRAY['Java'::text, 'Bedrock'::text]))),
-    CONSTRAINT versions_kind_check CHECK ((((release_kind = 'release'::text) AND (label ~ '^[0-9]+[.][0-9]+[.][0-9]+$'::text)) OR ((release_kind = 'beta'::text) AND (edition = 'Java'::text) AND (label ~ '^Beta [0-9]+[.][0-9]+([.][0-9]+)?(_[0-9]+)?$'::text))))
-);
-
---
--- Name: minecraft_spec_excludes(text, public.versions); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.minecraft_spec_excludes(spec text, v public.versions) RETURNS boolean
-    LANGUAGE sql STABLE
-    AS $_$
-    SELECT CASE WHEN v.release_kind = 'beta' THEN EXISTS (
-        SELECT FROM regexp_split_to_table(spec, ',') AS part
-        CROSS JOIN LATERAL regexp_match(part,
-            '^\s*(?:Java\s+)?!\s*(?:Java\s+)?(Beta\s+[0-9._]+)\s*(?:(\+)|[-~–—～]\s*(Beta\s+[0-9._]+))?\s*$', 'i') AS bounds
-        JOIN public.versions lo ON lo.edition = v.edition AND lower(lo.label) = lower(bounds[1])
-        LEFT JOIN public.versions hi ON hi.edition = v.edition AND lower(hi.label) = lower(bounds[3])
-        WHERE v.sort_order >= lo.sort_order AND
-            (bounds[2] IS NOT NULL OR v.sort_order <= CASE WHEN bounds[3] IS NULL THEN lo.sort_order ELSE hi.sort_order END)
-    ) WHEN spec IS NULL OR v.edition <> CASE
-        WHEN strpos(spec, 'Bedrock') > 0 THEN 'Bedrock' ELSE 'Java' END THEN false ELSE EXISTS (
-        SELECT 1
-        FROM regexp_split_to_table(translate(replace(replace(spec, 'Java', ''), 'Bedrock', ''), (chr(8211) || chr(8212) || '~' || chr(65374)), '----'), ',') AS part
-        CROSS JOIN LATERAL regexp_match(
-            part, '^\s*!\s*(\d{1,5}\.\d{1,5}(?:\.\d{1,5})?)\s*(?:(\+)|-\s*(\d{1,5}\.\d{1,5}(?:\.\d{1,5})?))?\s*$'
-        ) AS matched
-        CROSS JOIN LATERAL (
-            SELECT string_to_array(matched[1], '.')::integer[] AS low,
-                   string_to_array(matched[3], '.')::integer[] AS high,
-                   string_to_array(v.label, '.')::integer[] AS release
-        ) AS bounds
-        WHERE CASE
-            WHEN matched[2] IS NOT NULL THEN release >= low
-            WHEN high IS NOT NULL THEN release >= low AND release <= CASE
-                WHEN cardinality(high) = 2 THEN high || 32767 ELSE high END
-            WHEN cardinality(low) = 2 THEN release[1:2] = low
-            ELSE release = low
-        END
-    ) END;
-    $_$;
-
-
-
-
---
--- Name: TABLE versions; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON TABLE public.versions IS 'A version of Minecraft that a build is compatible with.';
-
-
---
--- Name: COLUMN versions.data_version; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.versions.data_version IS 'Minecraft''s world-format number, used when retargeting schematics.
-
-None means no data version is recorded. Bedrock and early Java releases do not
-have one.';
 
 
 --

@@ -1,6 +1,6 @@
 CREATE FUNCTION public.refresh_build_compatibility(target_build_id bigint) RETURNS void
     LANGUAGE sql
-    AS $_$
+    AS $$
     WITH latest_reports AS (
         SELECT DISTINCT ON (build_id, version_id)
             build_id, version_id, id AS report_id, outcome
@@ -65,5 +65,5 @@ CREATE FUNCTION public.refresh_build_compatibility(target_build_id bigint) RETUR
         basis_version_id = excluded.basis_version_id, report_id = excluded.report_id, origin = excluded.origin
     WHERE (build_compatible_versions.basis_version_id, build_compatible_versions.report_id, build_compatible_versions.origin)
         IS DISTINCT FROM (excluded.basis_version_id, excluded.report_id, excluded.origin);
-    $_$;
+    $$;
 
