@@ -153,7 +153,7 @@ async def _viewer(
     if source.visibility is not Visibility.VIEWER_SCOPED:
         return UserActor(discord_user_id=interaction.user.id, guild_id=interaction.guild_id)
     bot = interaction.client
-    account_id = await bot.account_ids.resolve(bot.current_application().accounts, interaction.user.id)
+    account_id = await bot.account_ids.resolve(lambda: bot.current_application().accounts, interaction.user.id)
     return UserActor(account_id=account_id, discord_user_id=interaction.user.id, guild_id=interaction.guild_id)
 
 

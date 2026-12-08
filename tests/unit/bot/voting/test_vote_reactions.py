@@ -155,6 +155,10 @@ class Accounts(AccountService):
     )
 
     @override
+    async def account_id_for_identity(self, provider: IdentityProvider, subject: str) -> int | None:
+        return self.account.id if self.account.identity_for(provider, subject) else None
+
+    @override
     async def get_account_by_identity(self, provider: IdentityProvider, subject: str) -> Account | None:
         return self.account if self.account.identity_for(provider, subject) else None
 

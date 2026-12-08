@@ -1,5 +1,6 @@
 """Small typed harnesses shared by Discord boundary tests."""
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
@@ -200,7 +201,7 @@ class _AutocompleteAccounts(AccountService):
 class _AccountIds:
     account_id: int
 
-    async def resolve(self, accounts: AccountService, discord_id: int) -> int:
+    async def resolve(self, accounts: Callable[[], AccountService], discord_id: int) -> int:
         del accounts, discord_id
         return self.account_id
 

@@ -190,7 +190,9 @@ class VoteReactionHandler:
             if snapshot is None or snapshot.is_anonymous:
                 return
             # Removing a reaction must never create an account.
-            account_id = await self.bot.account_ids.resolve(self.bot.current_application().accounts, payload.user_id)
+            account_id = await self.bot.account_ids.resolve(
+                lambda: self.bot.current_application().accounts, payload.user_id
+            )
             if account_id is not None and snapshot.selection_for(Voter.account(account_id)) is None:
                 account_id = await self._voters().voter_account_id(payload.user_id)
             member = await event.member(humans_only=True)

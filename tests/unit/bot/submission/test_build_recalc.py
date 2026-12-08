@@ -1,5 +1,6 @@
 """The "Scan Build Message" context menu: who may run it, and on what."""
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, Literal, cast, override
 from unittest.mock import MagicMock
@@ -72,6 +73,10 @@ class AccountRecorder(AccountService):
         self.account = account
 
     @override
+    async def account_id_for_identity(self, provider: IdentityProvider, subject: str) -> int | None:
+        return self.account.id if self.account is not None else None
+
+    @override
     async def get_account_by_identity(self, provider: IdentityProvider, subject: str) -> Account | None:
         return self.account
 
@@ -97,7 +102,7 @@ class SettingsRecorder(SettingsService):
 
 
 class AccountIdResolver:
-    async def resolve(self, accounts: AccountService, discord_id: int) -> int | None:
+    async def resolve(self, accounts: Callable[[], AccountService], discord_id: int) -> int | None:
         return 1
 
 

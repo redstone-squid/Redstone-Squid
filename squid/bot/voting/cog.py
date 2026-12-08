@@ -98,7 +98,7 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
     @sd.Cog.listener()
     async def on_member_ban(self, guild: discord.Guild, user: discord.User | discord.Member) -> None:
         """Void the banned member's ballots in the sessions this guild weighs."""
-        account_id = await self.bot.account_ids.resolve(self.bot.current_application().accounts, user.id)
+        account_id = await self.bot.account_ids.resolve(lambda: self.bot.current_application().accounts, user.id)
         voters = [Voter.discord(user.id)] if account_id is None else [Voter.account(account_id), Voter.discord(user.id)]
         for voter in voters:
             for session in await self.bot.current_application().votes.void_ballots(voter, guild.id):
@@ -263,7 +263,7 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
     ) -> sd.CommandResult:
         if not isinstance(request.user, discord.Member):
             return text_node("Use this command in the poll's server.")
-        account = await self.bot.account_ids.resolve(self.bot.current_application().accounts, request.user.id)
+        account = await self.bot.account_ids.resolve(lambda: self.bot.current_application().accounts, request.user.id)
         actor = await resolve_actor(self.bot, request.user, account_id=account or 0)
         if poll_id is None:
             if (

@@ -24,7 +24,7 @@ def bot() -> Mock:
     application = Mock()
     client.open.return_value = application
     client.current_application.return_value = application
-    application.accounts.get_account_by_identity = AsyncMock(return_value=Account(id=42))
+    application.accounts.account_id_for_identity = AsyncMock(return_value=42)
     client.account_ids = AccountIdCache()
     client.is_owner = AsyncMock(return_value=True)
     client.actors = DiscordActorResolver(cast(RedstoneSquid, client))
@@ -62,6 +62,15 @@ async def test_sources_share_actor_construction(bot: Mock, member: Mock, kind: s
     bot.is_owner.assert_awaited_once_with(member)
 
 
+@pytest.mark.parametrize("account_id", [42, None])
+async def test_cached_identity_skips_opening_the_application(bot: Mock, member: Mock, account_id: int | None) -> None:
+    bot.open.return_value.accounts.account_id_for_identity.return_value = account_id
+    for _ in range(2):
+        actor = await bot.actors.resolve(Mock(spec=sd.Request, user=member, guild=member.guild))
+        assert actor.account_id == account_id
+    bot.open.assert_called_once()
+
+
 async def test_refresh_replaces_membership_and_account_but_preserves_owner(bot: Mock, member: Mock) -> None:
     request = Mock(spec=sd.Request, user=member, guild=member.guild)
     previous = await bot.actors.resolve(request)
@@ -69,7 +78,7 @@ async def test_refresh_replaces_membership_and_account_but_preserves_owner(bot: 
     current.roles = []
     current.guild_permissions = discord.Permissions.none()
     member.guild.fetch_member.return_value = current
-    bot.current_application().accounts.get_account_by_identity.return_value = Account(id=77)
+    bot.current_application().accounts.account_id_for_identity.return_value = 77
 
     refreshed = await bot.actors.resolve(request, refresh=True)
 
@@ -80,21 +89,21 @@ async def test_refresh_replaces_membership_and_account_but_preserves_owner(bot: 
     assert refreshed.is_bot_owner
     assert refreshed.discord_user_id == 7
     member.guild.fetch_member.assert_awaited_once_with(7)
-    assert bot.current_application().accounts.get_account_by_identity.await_count == 2
+    assert bot.current_application().accounts.account_id_for_identity.await_count == 2
 
 
 async def test_refresh_bypasses_command_memo_without_replacing_it(bot: Mock, member: Mock) -> None:
     context = Mock(spec=Context, author=member, guild=member.guild)
     first = await bot.actors.resolve(context)
     assert await bot.actors.resolve(context) is first
-    bot.current_application().accounts.get_account_by_identity.return_value = None
+    bot.current_application().accounts.account_id_for_identity.return_value = None
 
     refreshed = await bot.actors.resolve(context, refresh=True)
 
     assert refreshed.account_id is None
     assert await bot.actors.resolve(context) is first
     assert bot.is_owner.await_count == 2
-    assert bot.current_application().accounts.get_account_by_identity.await_count == 2
+    assert bot.current_application().accounts.account_id_for_identity.await_count == 2
 
 
 @pytest.mark.parametrize("failure", [discord.NotFound, discord.Forbidden, discord.HTTPException])
@@ -109,13 +118,13 @@ async def test_failed_refresh_never_falls_back_to_cached_membership(
     expected = AuthorizationError if failure is discord.NotFound else failure
     with pytest.raises(expected):
         await bot.actors.resolve(request, refresh=True)
-    assert bot.current_application().accounts.get_account_by_identity.await_count == 1
+    assert bot.current_application().accounts.account_id_for_identity.await_count == 1
 
 
 async def test_refresh_in_a_dm_preserves_owner_and_unlinked_identity(bot: Mock) -> None:
     user = Mock(spec=discord.User, id=7)
     request = Mock(spec=sd.Request, user=user, guild=None)
-    bot.current_application().accounts.get_account_by_identity.return_value = None
+    bot.current_application().accounts.account_id_for_identity.return_value = None
 
     actor = await bot.actors.resolve(request, refresh=True)
 
@@ -136,7 +145,7 @@ async def test_foreign_guild_membership_is_rejected(bot: Mock, member: Mock, kin
     )
     with pytest.raises(AuthorizationError):
         await bot.actors.resolve(source)
-    bot.current_application().accounts.get_account_by_identity.assert_not_awaited()
+    bot.current_application().accounts.account_id_for_identity.assert_not_awaited()
 
 
 async def test_dm_discards_carried_membership_but_preserves_owner(bot: Mock, member: Mock) -> None:

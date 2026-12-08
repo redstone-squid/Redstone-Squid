@@ -169,7 +169,7 @@ async def _authorize(
         await _refuse(request, VoteRejection.NOT_FOUND)
         return None
 
-    account_id = await bot.account_ids.resolve(bot.current_application().accounts, interaction.user.id)
+    account_id = await bot.account_ids.resolve(lambda: bot.current_application().accounts, interaction.user.id)
     actor = await resolve_actor(bot, interaction.user, account_id=account_id or 0)
     rejection = snapshot.can_close(actor)
     if rejection is not None:
@@ -207,7 +207,7 @@ async def _ballot(request: AppRequest, snapshot: VoteSessionSnapshot) -> tuple[U
         await _refuse(request, VoteRejection.WRONG_GUILD)
         return None
     bot = request.client
-    account_id = await bot.account_ids.resolve(bot.current_application().accounts, member.id)
+    account_id = await bot.account_ids.resolve(lambda: bot.current_application().accounts, member.id)
     actor = await resolve_actor(bot, member, account_id=account_id)
     selection = snapshot.selection_for(Voter.of(actor))
     if selection is None and account_id is not None:

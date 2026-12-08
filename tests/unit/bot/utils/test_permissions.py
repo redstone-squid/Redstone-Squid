@@ -7,7 +7,6 @@ from unittest.mock import AsyncMock, Mock
 import discord
 import pytest
 from discord.ext.commands import Context
-from whenever import Instant
 
 import squid_ui as sl
 import squid_ui.ext.discord as sd
@@ -21,7 +20,6 @@ from squid.bot.utils.permissions import (
 )
 from squid.core.accounts.application import AccountService
 from squid.core.accounts.domain import IdentityProvider
-from squid.core.accounts.models import Account
 from squid.core.permissions.application import PermissionService
 from squid.core.permissions.application.ports import PermissionSubject, SubjectRecords
 from squid.core.permissions.domain import BUILTIN_ROLES_BY_KEY, Effect
@@ -46,10 +44,10 @@ class FakeAccountService(AccountService):
         self.lookups = 0
 
     @override
-    async def get_account_by_identity(self, provider: IdentityProvider, subject: str) -> Account:
+    async def account_id_for_identity(self, provider: IdentityProvider, subject: str) -> int:
         assert provider is IdentityProvider.DISCORD
         self.lookups += 1
-        return Account(id=int(subject), created_at=Instant.from_utc(2026, 8, 29))
+        return int(subject)
 
 
 class FakePermissionStore:
@@ -230,17 +228,17 @@ class TestAccountIdCache:
         accounts = FakeAccountService()
         cache = AccountIdCache()
 
-        assert await cache.resolve(accounts, 5) == 5
-        assert await cache.resolve(accounts, 5) == 5
+        assert await cache.resolve(lambda: accounts, 5) == 5
+        assert await cache.resolve(lambda: accounts, 5) == 5
         assert accounts.lookups == 1
 
     async def test_forgetting_an_entry_forces_a_reread(self) -> None:
         accounts = FakeAccountService()
         cache = AccountIdCache()
 
-        await cache.resolve(accounts, 5)
+        await cache.resolve(lambda: accounts, 5)
         cache.forget(5)
-        await cache.resolve(accounts, 5)
+        await cache.resolve(lambda: accounts, 5)
 
         assert accounts.lookups == 2
 
@@ -257,7 +255,7 @@ async def test_editor_actor_refreshes_discord_roles_and_bypasses_identity_cache(
     request.client = bot
     request.guild = live_guild
     request.user = old_member
-    await bot.account_ids.resolve(bot.current_application().accounts, 8)
+    await bot.account_ids.resolve(lambda: bot.current_application().accounts, 8)
     first = await bot.actors.resolve(request, refresh=True)
     second = await bot.actors.resolve(request, refresh=True)
     assert first.discord_role_ids == frozenset()

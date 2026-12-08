@@ -1,5 +1,6 @@
 """Resolve Discord identities and membership into application actors."""
 
+from collections.abc import Callable
 from dataclasses import replace
 from typing import TYPE_CHECKING, Any, override
 from uuid import UUID
@@ -37,15 +38,14 @@ class AccountIdCache:
         self._miss_ttl_seconds = miss_ttl_seconds
         self._max_entries = max_entries
 
-    async def resolve(self, accounts: AccountService, discord_id: int) -> int | None:
+    async def resolve(self, accounts: Callable[[], AccountService], discord_id: int) -> int | None:
         """The account id behind a Discord id, or None when there is no account."""
         now = Instant.now()
         cached = self._entries.get(discord_id)
         if cached is not None and cached[1] > now:
             return cached[0]
 
-        account = await accounts.get_account_by_identity(IdentityProvider.DISCORD, str(discord_id))
-        account_id = account.id if account is not None else None
+        account_id = await accounts().account_id_for_identity(IdentityProvider.DISCORD, str(discord_id))
         ttl = self._ttl_seconds if account_id is not None else self._miss_ttl_seconds
         if len(self._entries) >= self._max_entries:
             self._entries.clear()
@@ -189,10 +189,9 @@ class DiscordActorResolver:
                     member = await guild.fetch_member(user.id)
                 except discord.NotFound as error:
                     raise AuthorizationError from error
-            account = await self._accounts().get_account_by_identity(IdentityProvider.DISCORD, str(user.id))
-            account_id = None if account is None else account.id
+            account_id = await self._accounts().account_id_for_identity(IdentityProvider.DISCORD, str(user.id))
         elif account_id is None:
-            account_id = await self._bot.account_ids.resolve(self._accounts(), user.id)
+            account_id = await self._bot.account_ids.resolve(self._accounts, user.id)
 
         actor = UserActor(
             discord_user_id=user.id,
