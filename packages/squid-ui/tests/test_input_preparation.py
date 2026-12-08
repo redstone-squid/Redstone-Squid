@@ -6,8 +6,10 @@ from typing import Any, override
 from squid_ui.authoring import adaptations
 from squid_ui.authoring import semantic as sem
 from squid_ui.content.text import NEUTRAL, plain
+from squid_ui.ext.discord import DISCORD_V2_DPY27
 from squid_ui.ext.discord.primitives import nodes as primitive
-from squid_ui.planning.composition_input import InputPreparation
+from squid_ui.planning.composition_input import InputPreparation, prepare_composition
+from squid_ui.planning.request import PlanRequest
 from squid_ui.planning.target import InputPolicy, NativeInput
 from squid_ui.target_types import ExtensionKind, Renderable
 
@@ -43,3 +45,12 @@ def test_target_without_native_visitor_checks_the_extension_fallback() -> None:
     preparation = InputPreparation(InputPolicy(), NEUTRAL, frozenset(), {})
     assert preparation.visit(node) is node
     assert preparation.variant_index == 1
+
+
+def test_inspecting_nested_wrappers_preserves_the_document_and_counts_choices() -> None:
+    paragraph = sem.Paragraph(plain("example"))
+    document = sem.Document((sem.Stack((paragraph.truncate().unbreakable(),)),))
+    prepared = prepare_composition(document, PlanRequest(target=DISCORD_V2_DPY27))
+
+    assert prepared.document is document
+    assert prepared.combinations == len("example")

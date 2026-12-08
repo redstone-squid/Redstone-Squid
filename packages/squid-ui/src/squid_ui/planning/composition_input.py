@@ -51,6 +51,10 @@ class InputPreparation:
     def __post_init__(self) -> None:
         self.native = self.policy.native(self) if self.policy.native is not None else None
 
+    def _visit_wrapper(self, wrapper: adaptations.Wrapper[Any]) -> Renderable[Any]:
+        child = self.visit(wrapper.node)
+        return wrapper if child is wrapper.node else replace(wrapper, node=child)
+
     def visit(self, node: Renderable[Any]) -> Renderable[Any]:
         match node:
             case adaptations.Paged() | sem.List() | sem.Navigation():
@@ -59,14 +63,14 @@ class InputPreparation:
                         msg = "Paged requires one shared character axis; use regions with this target's resource limits"
                         raise UnsupportedSemanticError(msg)
                     if node.page_size is None:
-                        return replace(node, node=self.visit(node.node))
+                        return self._visit_wrapper(node)
                     # The child's own estimate stands in for its unit count, such as a
                     # Lines node's entries, so fixed-size pages multiply the search.
                     outer, self.combinations = self.combinations, 1
                     child = self.visit(node.node)
                     pages = max(1, (self.combinations + node.page_size - 1) // node.page_size)
                     self.combinations = outer * pages
-                    return replace(node, node=child)
+                    return node if child is node.node else replace(node, node=child)
                 if isinstance(node, sem.List) and node.page_size is not None:
                     self.combinations *= max(1, (len(node.items) + node.page_size - 1) // node.page_size)
                 if isinstance(node, sem.List) and (steps := sum(len(item.fallbacks) for item in node.items)):
@@ -78,23 +82,18 @@ class InputPreparation:
             case sem.Lines():
                 self.combinations = max(self.combinations, len(node.children))
                 return node
-            case sem.Items():
-                return replace(
-                    node,
-                    items=tuple(replace(item, children=tuple(map(self.visit, item.children))) for item in node.items),
-                )
-            case sem.Container() | sem.Details() | adaptations.OptionalContent() | sem.FallbackContent():
+            case sem.Items() | sem.Container() | sem.Details() | adaptations.OptionalContent() | sem.FallbackContent():
                 return map_layout_children(node, "$", lambda child, _path: (self.visit(child),))
             case adaptations.Truncated() | adaptations.Spilled() | adaptations.BestEffort():
                 self.shortening_depth += 1
                 try:
-                    return replace(node, node=self.visit(node.node))
+                    return self._visit_wrapper(node)
                 finally:
                     self.shortening_depth -= 1
             case adaptations.Intact():
                 depth, self.shortening_depth = self.shortening_depth, 0
                 try:
-                    return replace(node, node=self.visit(node.node))
+                    return self._visit_wrapper(node)
                 finally:
                     self.shortening_depth = depth
             case sem.Fields():
@@ -102,7 +101,7 @@ class InputPreparation:
             case adaptations.Unbreakable() | adaptations.KeepWithNext() | adaptations.Budgeted():
                 if self.policy.budget_ladder and isinstance(node, adaptations.Budgeted) and node.characters is not None:
                     self.combinations = max(self.combinations, node.characters.preferred)
-                return replace(node, node=self.visit(node.node))
+                return self._visit_wrapper(node)
             case (
                 sem.Heading()
                 | sem.Note()
@@ -158,12 +157,17 @@ class InputPreparation:
                         limitations.append("missing capabilities: " + ", ".join(sorted(missing)))
                         continue
                     try:
-                        choices.append(replace(choice, node=self.visit(choice.node)))
+                        child = self.visit(choice.node)
+                        choices.append(choice if child is choice.node else replace(choice, node=child))
                     except UnsupportedSemanticError as error:
                         limitations.append(error.kind)
                 if not choices:
                     msg = "no checked presentation supports this target: " + "; ".join(dict.fromkeys(limitations))
                     raise UnsupportedSemanticError(msg)
+                if len(choices) == len(node.choices) and all(
+                    a is b for a, b in zip(choices, node.choices, strict=True)
+                ):
+                    return node
                 return replace(node, choices=tuple(choices))
             case _:
                 if self.native is not None and (prepared := self.native.visit(node)) is not None:
@@ -182,6 +186,8 @@ def prepare_composition[BodyT: scene.Body, RenderTargetT, AdapterT](
         children = tuple(map(preparation.visit, document.children))
         if document.key and request.nav is not None:
             children = (RootRegion[RenderTargetT](children, key=document.key, title=""),)
+        elif all(new is old for new, old in zip(children, document.children, strict=True)):
+            return PreparedComposition(document, combinations=preparation.combinations)
         return PreparedComposition(replace(document, children=children), combinations=preparation.combinations)
     except UnsupportedSemanticError as error:
         return PreparedComposition(document, limitation=error.kind)
