@@ -67,6 +67,7 @@ class _MessagePlan[BodyT = scene.Body]:
     plan: PlanResult[BodyT]
     bindings: Mapping[str, ActionBinding]
     assets: tuple[Asset, ...]
+    has_extension: bool
 
     @property
     def keys(self) -> frozenset[str]:
@@ -77,8 +78,13 @@ class _MessagePlan[BodyT = scene.Body]:
         """Resolve only visible controls, rejecting scene references without bindings."""
         bindings: dict[str, ActionBinding] = {}
 
+        has_extension = False
+
         def collect(node: scene.Node) -> None:
+            nonlocal has_extension
             match node:
+                case scene.Extension():
+                    has_extension = True
                 case scene.Button(action=key) | scene.Select(action=key) | scene.EntitySelect(action=key):
                     binding = plan.bindings.get(key)
                     if binding is None:
@@ -102,18 +108,22 @@ class _MessagePlan[BodyT = scene.Body]:
             case _:
                 message = "a Discord message plan requires a classic or Components V2 scene"
                 raise LayoutInvariantError(message)
-        return _MessagePlan(plan, bindings, attachment_assets(plan))
+        return _MessagePlan(plan, bindings, attachment_assets(plan), has_extension)
 
     def shows(self, other: _MessagePlan) -> bool:
         """Whether a message showing `other` already looks and responds like this one."""
-        return (
-            self.assets == other.assets
-            and self.keys == other.keys
-            and (
-                self.plan.scene is other.plan.scene
-                or self.plan.report.scene_fingerprint == other.plan.report.scene_fingerprint
-            )
-        )
+        if self.assets != other.assets or self.bindings.keys() != other.bindings.keys():
+            return False
+        if self.plan.scene is other.plan.scene:
+            return True
+        left, right = self.plan.report.encoding, other.plan.report.encoding
+        assert left is not None and right is not None
+        # Extensions carry arbitrary JSON, where Python equality conflates true and 1.
+        if self.has_extension or other.has_extension:
+            return left.fingerprint == right.fingerprint
+        if (fingerprint := left.cached_fingerprint) is not None and (previous := right.cached_fingerprint) is not None:
+            return fingerprint == previous
+        return self.plan.scene == other.plan.scene
 
 
 @dataclass(frozen=True, slots=True)

@@ -85,6 +85,12 @@ class SceneEncoding:
         return sha256(data).hexdigest(), len(data)
 
     @property
+    def cached_fingerprint(self) -> str | None:
+        """Return the fingerprint if a consumer has already requested the encoding."""
+        summary: tuple[str, int] | None = self.__dict__.get("_summary")
+        return summary[0] if summary is not None else None
+
+    @property
     def fingerprint(self) -> str:
         return self._summary[0]
 

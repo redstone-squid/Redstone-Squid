@@ -5,6 +5,7 @@ import pytest
 from squid_ui import scene
 from squid_ui.content.entity import EntityType
 from squid_ui.errors import LayoutInvariantError
+from squid_ui.ext.discord import DISCORD_V2_DPY27
 from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.ext.discord.messages.candidates import _MessagePlan
 from squid_ui.interactions import ActionBinding, ActionEvent
@@ -65,3 +66,32 @@ def test_message_plan_rejects_missing_visible_binding() -> None:
 
     with pytest.raises(LayoutInvariantError, match="scene action 'missing' has no binding"):
         _MessagePlan.from_plan(plan)
+
+
+@pytest.mark.parametrize("classic", [False, True])
+def test_native_message_comparison_skips_encoding(classic: bool, monkeypatch) -> None:
+    def message(text: str):
+        body = (
+            discord_scene.ClassicMessage(content=text)
+            if classic
+            else discord_scene.ComponentsV2((discord_scene.Text(text),))
+        )
+        return _MessagePlan.from_plan(PlanResult(scene.Scene(1, "discord", 1, body), {}, PlanReport()))
+
+    def unexpected_encode(*args):
+        pytest.fail("native delivery comparison encoded the scene")
+
+    monkeypatch.setattr(scene.Codec, "dumps", unexpected_encode)
+    delivered = message("before")
+    assert message("before").shows(delivered)
+    assert not message("after").shows(delivered)
+
+
+@pytest.mark.parametrize(("left", "right", "equal"), [(True, 1, False), ((1, 2), [1, 2], True)])
+def test_extension_message_comparison_uses_wire_values(left, right, equal: bool) -> None:
+    def message(value):
+        node = discord_scene.Extension("widget", 1, {"value": value})
+        body = discord_scene.ComponentsV2((discord_scene.Row((node,)),))
+        return _MessagePlan.from_plan(PlanResult(scene.Scene(1, DISCORD_V2_DPY27.id, 1, body), {}, PlanReport()))
+
+    assert message(left).shows(message(right)) is equal
