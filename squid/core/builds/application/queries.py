@@ -376,6 +376,16 @@ class SemanticBuildSearch(Protocol):
     async def find_build_id(self, query: str) -> int | None: ...
 
 
+def private_build_submitter(actor: Actor, *, editing: bool = False) -> int | None:
+    """Return the submitter whose private builds the credential can access by ownership."""
+    owner_id = actor.linked_account_id
+    if owner_id is not None and actor.credential_limit is not None:
+        owner_nodes = (BUILD_SUBMISSION_READ, BUILD_SUBMISSION_CREATE) if editing else (BUILD_SUBMISSION_READ,)
+        if not any(Pattern.parse(raw).matches(node) for raw in actor.credential_limit for node in owner_nodes):
+            owner_id = None
+    return owner_id
+
+
 async def visible_builds[B: Build | BuildAccess | ListedBuild](
     builds: Sequence[B],
     actor: Actor,
@@ -387,11 +397,7 @@ async def visible_builds[B: Build | BuildAccess | ListedBuild](
     """Include private builds for the submitter, permitted staff, and background processors."""
     if isinstance(actor, WorkerActor):
         return builds
-    owner_id = actor.linked_account_id
-    if owner_id is not None and actor.credential_limit is not None:
-        owner_nodes = (BUILD_SUBMISSION_READ, BUILD_SUBMISSION_CREATE) if editing else (BUILD_SUBMISSION_READ,)
-        if not any(Pattern.parse(raw).matches(node) for raw in actor.credential_limit for node in owner_nodes):
-            owner_id = None
+    owner_id = private_build_submitter(actor, editing=editing)
     visible = [
         build
         for build in builds

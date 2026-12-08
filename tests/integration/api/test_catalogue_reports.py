@@ -20,9 +20,40 @@ from squid.core.records.errors import RecordNotFoundError
 from squid.core.records.timeline_models import TimelineTitle
 from squid.core.reports.application import CatalogueReports, HumanCheck
 from squid.core.reports.domain import ReportKind, ReportStatus
+from squid.core.reports.models import CatalogueReport
 from tests.support.build_edits import transact_build_edit as transact
 from tests.support.database import TEST_WORKER, edit_executor
 from tests.support.record_categories import stored_category
+
+
+async def test_inbox_lookahead_and_offsets_count_only_visible_builds(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER, verification_code_pepper="test")
+    async with factory() as uow:
+        owner = await uow.accounts.create()
+        await uow.commit()
+    for status in (BuildStatus.APPROVED, BuildStatus.PENDING, BuildStatus.APPROVED):
+        build = OtherBuild(submission_status=status, submitter_account_id=owner.id, ai_generated=False)
+        await transact(factory, lambda uow, build=build: uow.builds.save(build), commit=True)
+        async with factory() as uow:
+            await uow.catalogue_reports.file(
+                CatalogueReport(kind=ReportKind.INVALID, build_id=build.id, reporter_id=None)
+            )
+            await uow.commit()
+    async with factory() as uow:
+        inbox = uow.catalogue_reports.inbox_group
+        first, more = await inbox(0, all_builds=False, submitter_id=None)
+        assert first is not None
+        assert more
+        last, more = await inbox(1, all_builds=False, submitter_id=None)
+        assert last is not None
+        assert last.build_id == build.id
+        assert not more
+        own, more = await inbox(1, all_builds=False, submitter_id=owner.id)
+        assert own is not None
+        assert own.build_id not in {first.build_id, last.build_id}
+        assert more
 
 
 async def test_reports_group_by_build_and_kind_until_resolved(
@@ -65,6 +96,17 @@ async def test_reports_group_by_build_and_kind_until_resolved(
         (ReportKind.INCORRECT_DATA, ["3x3", "Slower"]),
         (ReportKind.WRONG_CATEGORY, [None]),
     ]
+    builds.get_many.reset_mock()
+    inbox = reports(actor=as_(staff.id, owner=True).effective)
+    case, more = await inbox.inbox_case(0)
+    assert case is not None
+    assert case.group.kind == ReportKind.INCORRECT_DATA
+    assert more
+    builds.get_many.assert_awaited_once_with([build.id])
+    case, more = await inbox.inbox_case(1)
+    assert case is not None
+    assert case.group.kind == ReportKind.WRONG_CATEGORY
+    assert not more
     reporters = [cases[0].reporter(r) for r in cases[0].group.reports]
     assert [account.id if account else None for account in reporters] == [member.id, staff.id]
 

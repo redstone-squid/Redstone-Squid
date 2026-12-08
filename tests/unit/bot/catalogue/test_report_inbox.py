@@ -56,7 +56,9 @@ def _screen(
         for group in groups
     ]
     reports = create_autospec(CatalogueReports, instance=True)
-    reports.open_cases.side_effect = lambda offset, limit: cases[offset : offset + limit]
+    reports.inbox_case.side_effect = lambda offset: (
+        (cases[offset], offset + 1 < len(cases)) if offset < len(cases) else (None, False)
+    )
     grants = Grants(frozenset(held), AsyncMock(return_value=True))
     client = FakeClient.serving(bot_application(catalogue_reports=reports))
     return ReportInboxScreen(client, CONTEXT, grants, "https://squid.example"), reports
@@ -75,7 +77,7 @@ async def test_a_moderator_takes_down_a_build_reported_as_not_real() -> None:
         assert "Not a real build, reported once" in text
         assert "Just a meme — <@555>" in text
         assert "fixed" not in _keys(ui)
-        reports.open_cases.side_effect = lambda offset, limit: []
+        reports.inbox_case.side_effect = lambda offset: (None, False)
         form = await ui.press_for_form("take-down")
         await form.submit({"reason": "Memes go in #off-topic"})
         assert any("Taken down" in text for text in ui.texts())

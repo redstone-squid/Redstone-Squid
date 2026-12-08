@@ -6,9 +6,10 @@ from typing import Protocol
 
 from squid.core.accounts.application.ports import AccountRepository
 from squid.core.accounts.models import Account
-from squid.core.actors import Actor, AnonymousActor
+from squid.core.actors import Actor, AnonymousActor, WorkerActor
 from squid.core.builds.application import BuildQueryService
 from squid.core.builds.application.edits import BUILD_STATUS_EDIT, build_target
+from squid.core.builds.application.queries import private_build_submitter
 from squid.core.builds.domain import BuildCategory, BuildStatus
 from squid.core.builds.models import Build
 from squid.core.edits.application import EditRunner
@@ -16,7 +17,14 @@ from squid.core.edits.domain import EditCommand, EditValues, LatestRevision
 from squid.core.errors import AuthenticationError, NotFoundError, ValidationError
 from squid.core.i18n import tr
 from squid.core.permissions.application import PermissionService
-from squid.core.permissions.domain.catalogue import REPORT_LIST, REPORT_RESOLVE, REPORT_SUBMIT
+from squid.core.permissions.domain import PermissionCheck
+from squid.core.permissions.domain.catalogue import (
+    BUILD_SUBMISSION_VIEW_PENDING,
+    REPORT_LIST,
+    REPORT_RESOLVE,
+    REPORT_SUBMIT,
+)
+from squid.core.permissions.errors import require_check
 from squid.core.records.application.queries import PublicRecordQueryService
 from squid.core.records.application.read_models import PublicRecordDetail
 from squid.core.records.errors import RecordNotFoundError
@@ -27,6 +35,9 @@ from squid.core.unit_of_work import UnitOfWork, UnitOfWorkFactory
 
 class CatalogueReportRepository(Protocol):
     async def file(self, report: CatalogueReport) -> int: ...
+    async def inbox_group(
+        self, offset: int, *, all_builds: bool, submitter_id: int | None
+    ) -> tuple[ReportGroup | None, bool]: ...
     async def open_groups(self, offset: int, limit: int) -> list[ReportGroup]: ...
     async def open_for_build(self, build_id: int) -> list[CatalogueReport]: ...
     async def resolve_build(
@@ -140,12 +151,27 @@ class CatalogueReports:
         async with self._uow_factory() as uow:
             return await uow.catalogue_reports.open_groups(offset, limit)
 
+    async def inbox_case(self, offset: int) -> tuple[ReportCase | None, bool]:
+        """Load the visible case at offset and report whether another visible case follows."""
+        grants = await self.permissions.check(self._actor, REPORT_LIST, BUILD_SUBMISSION_VIEW_PENDING)
+        can_list, can_view_pending = grants.decisions
+        require_check(PermissionCheck((can_list,)))
+        all_builds = isinstance(self._actor, WorkerActor) or can_view_pending.allowed
+        async with self._uow_factory() as uow:
+            group, more = await uow.catalogue_reports.inbox_group(
+                offset, all_builds=all_builds, submitter_id=private_build_submitter(self._actor)
+            )
+        cases = await self._cases((group,)) if group is not None else []
+        return (cases[0], more) if cases else (None, False)
+
     async def open_cases(self, offset: int, limit: int) -> list[ReportCase]:
         """Page open groups as `open_groups` does, with their subjects and reporters loaded for moderators.
 
         A group whose build or record has left the public catalogue is left out.
         """
-        groups = await self.open_groups(offset, limit)
+        return await self._cases(await self.open_groups(offset, limit))
+
+    async def _cases(self, groups: Sequence[ReportGroup]) -> list[ReportCase]:
         build_ids = [g.build_id for g in groups if g.build_id is not None]
         builds = {build.id: build for build in await self.builds.get_many(build_ids)}
         # Few records are reported at once, so each is read as its page would read it.

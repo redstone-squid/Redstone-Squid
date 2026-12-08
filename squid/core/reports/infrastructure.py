@@ -6,6 +6,8 @@ from sqlalchemy import ColumnElement, func, select, text, true, tuple_, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from squid.core.builds.domain import BuildStatus
+from squid.core.builds.models import Build
 from squid.core.reports.domain import ReportKind, ReportStatus
 from squid.core.reports.models import CatalogueReport, ReportGroup
 
@@ -45,16 +47,44 @@ class CatalogueReportRepository:
         assert report_id is not None
         return report_id
 
-    async def open_groups(self, offset: int, limit: int) -> list[ReportGroup]:
-        """Page open groups by their oldest report."""
-        keys = (
-            select(*_GROUP)
+    def _group_keys(self):
+        return (
+            select(_GROUP[0], _GROUP[1].label("subject_id"))
             .where(CatalogueReport.status == ReportStatus.OPEN)
             .group_by(*_GROUP)
             .order_by(func.min(CatalogueReport.id))
-            .offset(offset)
-            .limit(limit)
         )
+
+    async def inbox_group(
+        self, offset: int, *, all_builds: bool, submitter_id: int | None
+    ) -> tuple[ReportGroup | None, bool]:
+        keys = self._group_keys()
+        if not all_builds:
+            visible = Build.submission_status == BuildStatus.APPROVED
+            if submitter_id is not None:
+                visible = visible | (Build.submitter_account_id == submitter_id)
+            keys = keys.where(
+                CatalogueReport.record_id.is_not(None)
+                | select(Build.id).where(Build.id == CatalogueReport.build_id, visible).exists()
+            )
+        window = keys.offset(offset).limit(2).add_columns(func.min(CatalogueReport.id).label("oldest")).cte()
+        # Select members and lookahead in the same snapshot as the two visible keys.
+        key = select(window.c.kind, window.c.subject_id).order_by(window.c.oldest).limit(1)
+        more = select(window.c.oldest).offset(1).exists()
+        statement = (
+            select(CatalogueReport, more)
+            .where(CatalogueReport.status == ReportStatus.OPEN, tuple_(*_GROUP).in_(key))
+            .order_by(CatalogueReport.id)
+        )
+        rows = (await self._session().execute(statement)).all()
+        if not rows:
+            return None, False
+        report, has_next = rows[0]
+        return ReportGroup(report.build_id, report.record_id, report.kind, tuple(row[0] for row in rows)), has_next
+
+    async def open_groups(self, offset: int, limit: int) -> list[ReportGroup]:
+        """Page open groups by their oldest report."""
+        keys = self._group_keys().offset(offset).limit(limit)
         order = [tuple(row) for row in await self._session().execute(keys)]
         if not order:
             return []

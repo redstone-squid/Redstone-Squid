@@ -210,12 +210,10 @@ class ReportInboxScreen(sd.Screen[None, Any, RedstoneSquid]):
                 return md_tr(t"report-inbox-line = No details — {reporter}, {when}")
 
     async def _load(self) -> None:
-        cases = await self._reports().open_cases(self.position, 2)
-        if not cases and self.position > 0:
+        self.case, self.has_next = await self._reports().inbox_case(self.position)
+        if self.case is None and self.position > 0:
             self.position -= 1
-            cases = await self._reports().open_cases(self.position, 2)
-        self.case = cases[0] if cases else None
-        self.has_next = len(cases) > 1
+            self.case, self.has_next = await self._reports().inbox_case(self.position)
 
     async def _previous(self, _event: sl.PressEvent) -> None:
         self.position -= 1
