@@ -209,7 +209,13 @@ class FinalizationJobRepository(Protocol):
 
 class DraftEditor(Protocol):
     async def create(
-        self, build_id: int, category: str, capabilities: frozenset[str], locale: str | None
+        self,
+        build_id: int,
+        category: str,
+        capabilities: frozenset[str],
+        locale: str | None,
+        *,
+        iteration_note: str | None = None,
     ) -> StoredDraft: ...
     async def finish(self, draft_id: UUID, locale: str | None, *, comment: str | None = None) -> DraftEditResult: ...
     async def rebase(self, draft_id: UUID, expected_revision: int) -> StoredDraft: ...

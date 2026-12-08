@@ -33,9 +33,12 @@ CREATE TABLE public.builds (
     reported_volume bigint,
     reported_volume_approximate boolean DEFAULT false NOT NULL,
     dimensions_approximate boolean DEFAULT false NOT NULL,
+    predecessor_id bigint,
+    iteration_note text,
     CONSTRAINT builds_category_check CHECK ((category = ANY (ARRAY['Door'::text, 'Extender'::text, 'Utility'::text, 'Entrance'::text, 'Other'::text]))),
     CONSTRAINT builds_dimensions_precision CHECK (((NOT dimensions_approximate) OR (COALESCE(width, height, depth) IS NOT NULL))),
     CONSTRAINT builds_display_name_valid CHECK (((display_name IS NULL) OR ((display_name = btrim(display_name)) AND (display_name <> ''::text) AND (char_length(display_name) <= 120)))),
+    CONSTRAINT builds_iteration_check CHECK ((((predecessor_id IS NULL) AND (iteration_note IS NULL)) OR ((predecessor_id IS NOT NULL) AND (iteration_note IS NOT NULL) AND ((length(btrim(iteration_note)) >= 1) AND (length(btrim(iteration_note)) <= 500))))),
     CONSTRAINT builds_lock_lease_complete CHECK ((((locked_at IS NULL) AND (lock_token IS NULL) AND (lock_expires_at IS NULL)) OR ((locked_at IS NOT NULL) AND (lock_token IS NOT NULL) AND (lock_expires_at IS NOT NULL)))),
     CONSTRAINT builds_reported_volume_positive CHECK ((reported_volume > 0)),
     CONSTRAINT builds_reported_volume_precision CHECK (((NOT reported_volume_approximate) OR (reported_volume IS NOT NULL))),
@@ -79,6 +82,8 @@ ALTER TABLE ONLY public.builds
 
 CREATE INDEX builds_embedding_hnsw_idx ON public.builds USING hnsw (embedding public.vector_cosine_ops) WHERE (embedding IS NOT NULL);
 
+CREATE INDEX builds_predecessor_idx ON public.builds USING btree (predecessor_id) WHERE (predecessor_id IS NOT NULL);
+
 CREATE INDEX builds_submitter_idx ON public.builds USING btree (submitter_account_id);
 
 CREATE INDEX idx_builds_category ON public.builds USING btree (category);
@@ -96,6 +101,9 @@ CREATE TRIGGER builds_enqueue_build_change AFTER INSERT OR DELETE ON public.buil
 CREATE TRIGGER builds_enqueue_build_change_on_update AFTER UPDATE ON public.builds FOR EACH ROW WHEN (((to_jsonb(old.*) - ARRAY['embedding'::text, 'locked_at'::text, 'lock_token'::text, 'lock_expires_at'::text]) IS DISTINCT FROM (to_jsonb(new.*) - ARRAY['embedding'::text, 'locked_at'::text, 'lock_token'::text, 'lock_expires_at'::text]))) EXECUTE FUNCTION public.enqueue_build_change();
 
 CREATE TRIGGER builds_reject_truncate BEFORE TRUNCATE ON public.builds FOR EACH STATEMENT EXECUTE FUNCTION public.capture_build_edit_trigger();
+
+ALTER TABLE ONLY public.builds
+    ADD CONSTRAINT builds_predecessor_id_fkey FOREIGN KEY (predecessor_id) REFERENCES public.builds(id);
 
 ALTER TABLE ONLY public.builds
     ADD CONSTRAINT builds_submitter_account_id_fkey FOREIGN KEY (submitter_account_id) REFERENCES public.accounts(id) ON DELETE RESTRICT;

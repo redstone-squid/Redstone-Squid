@@ -895,3 +895,42 @@ async def test_finalize_edit_draft_once_or_retain_it_on_revision_conflict(
         assert rebased.snapshot.answers["display_name"] == "New name"
         assert rebased.snapshot.answers["description"] == "Faster"
         assert (await editor(actor=actor).finish(stale.snapshot.id, "en")).review_vote_id is None
+
+
+async def test_iteration_starts_an_independent_prefilled_draft(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
+    builds, _, owner, build = await setup(migrated_session_factory)
+    registry = CheckedInFormManifestRegistry()
+    permissions = PermissionService(uow_factory=factory)
+    drafts = SubmissionDraftService(registry, permissions=permissions, uow_factory=factory, actor=owner)
+    editor = BuildDraftEditor(drafts, builds(actor=owner), Forms(), permissions, factory, actor=owner)
+    manifest = await registry.current(locale="en")
+    caps = frozenset(f.required_capability for f in manifest.fields_for("other") if f.required_capability)
+    async with migrated_session_factory.begin() as session:
+        session.add(
+            PermissionGrant(pattern=BUILD_SUBMISSION_CREATE.name, effect=1, subject_account_id=owner.account_id)
+        )
+    with pytest.raises(BuildNotFoundError):
+        await editor.create(build.id, "other", caps, "en", iteration_note="Moved the reset circuit.")
+    async with factory() as uow, uow.builds.editing(actor="review", source="test"):
+        parent = await uow.builds.get_for_update(build.id)
+        assert parent is not None
+        parent.submission_status = BuildStatus.APPROVED
+        parent.width = 7
+        parent.server_address = "private.example"
+        parent.completion_time = "2024"
+        await uow.commit()
+    draft = await editor.create(build.id, "other", caps, "en", iteration_note="Moved the reset circuit.")
+    async with factory() as uow, uow.builds.editing(actor="review", source="test"):
+        parent = await uow.builds.get_for_update(build.id)
+        assert parent is not None
+        parent.width = 6
+        await uow.commit()
+    saved = await drafts.get_accessible(draft.snapshot.id)
+    assert saved.edit_source is None
+    assert saved.predecessor_id == build.id
+    assert saved.iteration_note == "Moved the reset circuit."
+    assert saved.snapshot.answers["capture_width"] == 7
+    assert {"server_ip", "completion", "links"}.isdisjoint(saved.snapshot.answers)

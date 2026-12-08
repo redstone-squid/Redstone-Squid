@@ -23,9 +23,12 @@ CREATE TABLE public.submission_drafts (
     door_parameterization jsonb,
     edit_source jsonb,
     preparation_attempt uuid,
+    predecessor_id bigint,
+    iteration_note text,
     CONSTRAINT submission_drafts_expiry_after_creation CHECK ((expires_at > created_at)),
     CONSTRAINT submission_drafts_inference_origin_check CHECK (((NOT inferred) OR (origin = 'discord'::text))),
     CONSTRAINT submission_drafts_installation_requires_paper CHECK (((source_installation_id IS NULL) OR (origin = 'paper'::text))),
+    CONSTRAINT submission_drafts_iteration_check CHECK ((((predecessor_id IS NULL) AND (iteration_note IS NULL)) OR ((predecessor_id IS NOT NULL) AND (iteration_note IS NOT NULL) AND ((length(btrim(iteration_note)) >= 1) AND (length(btrim(iteration_note)) <= 500))))),
     CONSTRAINT submission_drafts_origin_check CHECK ((origin = ANY (ARRAY['discord'::text, 'web'::text, 'cli'::text, 'paper'::text, 'fabric'::text]))),
     CONSTRAINT submission_drafts_parameterization_check CHECK (((door_parameterization IS NULL) OR (((category = 'door'::text) AND (jsonb_typeof(door_parameterization) = 'object'::text) AND ((door_parameterization -> 'schema_version'::text) = '1'::jsonb)) IS TRUE))),
     CONSTRAINT submission_drafts_preparation_issues_array CHECK ((jsonb_typeof(preparation_issues) = 'array'::text)),
@@ -63,6 +66,9 @@ CREATE TRIGGER submission_drafts_work_activity AFTER UPDATE OF preparation_retry
 
 ALTER TABLE ONLY public.submission_drafts
     ADD CONSTRAINT submission_drafts_owner_account_id_fkey FOREIGN KEY (owner_account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+
+ALTER TABLE ONLY public.submission_drafts
+    ADD CONSTRAINT submission_drafts_predecessor_id_fkey FOREIGN KEY (predecessor_id) REFERENCES public.builds(id);
 
 ALTER TABLE ONLY public.submission_drafts
     ADD CONSTRAINT submission_drafts_submission_actor_account_id_fkey FOREIGN KEY (submission_actor_account_id) REFERENCES public.accounts(id) ON DELETE RESTRICT;

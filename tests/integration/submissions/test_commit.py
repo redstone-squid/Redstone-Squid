@@ -12,7 +12,7 @@ from whenever import Instant
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.actors import Actor, UserActor, WorkerActor
-from squid.core.builds.domain import BuildCategory
+from squid.core.builds.domain import BuildCategory, BuildStatus
 from squid.core.builds.form import SubmissionOrigin
 from squid.core.builds.models import Build
 from squid.core.errors import AuthorizationError
@@ -45,15 +45,18 @@ class PreparedBuilds:
 
 
 async def claimed_submission(
-    sessions: async_sessionmaker[AsyncSession], *, with_media: bool = False
+    sessions: async_sessionmaker[AsyncSession], *, with_media: bool = False, parent: Build | None = None
 ) -> ClaimedFinalizationJob:
     """Persist a draft and finalization claim, optionally seeding completed media metadata."""
-    owner = await seed_account_and_version(sessions)
+    owner = parent.submitter_account_id if parent else await seed_account_and_version(sessions)
+    assert owner is not None
     now = Instant.now()
     draft_id = UUID(int=991)
     draft = StoredDraft(
         snapshot=DraftSnapshot(draft_id, owner, "build_submission.v1", 1, "other"),
         origin=SubmissionOrigin.WEB,
+        predecessor_id=parent.id if parent else None,
+        iteration_note="Moved the reset circuit." if parent else None,
         created_at=now,
         updated_at=now,
         expires_at=now.add(days=7, days_assumed_24h_ok=True),
@@ -134,6 +137,35 @@ async def test_executor_commits_build_receipt_and_event_once(
             )
             == 1
         )
+
+
+async def test_iteration_receipt_preserves_lineage_and_review_visibility(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    sessions = migrated_session_factory
+    factory = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
+    owner = await seed_account_and_version(sessions)
+    parent = submission_build(BuildCategory.OTHER, owner)
+    parent.submission_status = BuildStatus.APPROVED
+    async with factory() as uow, uow.builds.editing(actor=owner, source="test"):
+        await uow.builds.save(parent)
+        await uow.commit()
+    claim = await claimed_submission(sessions, parent=parent)
+    executor = BuildSubmissionExecutor(
+        PreparedBuilds(), uow_factory=factory, actor=WorkerActor(worker_name="submission-finalization")
+    )
+    result = await executor.execute(claim, now=Instant.now())
+    assert isinstance(result, FinalizedBuild)
+    async with factory() as uow, uow.builds.editing(actor=owner, source="test"):
+        child = await uow.builds.get_for_update(result.build_id)
+        assert child is not None
+        assert child.predecessor_id == parent.id
+        assert child.iteration_note == "Moved the reset circuit."
+        assert not await uow.builds.approved_successors(parent.id)
+        child.submission_status = BuildStatus.APPROVED
+        await uow.commit()
+    async with factory() as uow:
+        assert list(await uow.builds.approved_successors(parent.id)) == [result.build_id]
 
 
 async def test_receipt_failure_rolls_back_build_and_events(

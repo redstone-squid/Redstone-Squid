@@ -121,6 +121,11 @@ class BuildDraftEditor:
                 server_command=None,
             )
             prefill = await prefill_submission(source, self.forms, origin=SubmissionOrigin.WEB)
+            release = source.version_spec or (source.versions[0] if len(source.versions) == 1 else None)
+            if release:
+                choices = await self.forms.options("build_compatibility_versions", category, locale=locale)
+                if any(option.value == release for option in choices.options):
+                    prefill.answers["version_compatibility"] = release
             return await self.drafts.create(
                 owner_account_id=actor.require_account_id(),
                 category=category,
