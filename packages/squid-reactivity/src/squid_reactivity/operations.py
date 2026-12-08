@@ -8,7 +8,7 @@ transaction through start_transaction() to publish changes to reactive models.
 
 import asyncio
 import uuid
-from collections.abc import Awaitable, Callable, Generator
+from collections.abc import Awaitable, Callable, Coroutine, Generator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -93,6 +93,66 @@ class ProgressReporter[ProgressT]:
         self._execution._set_progress(value)
 
 
+class _ReadDiscarded(Exception):
+    pass
+
+
+class PreparedRead[ValueT]:
+    """A read that a host may start early and an operation consumes on demand.
+
+    The host owns the reservation and its worker. Releasing it drops the result.
+    A concurrent consumer retries if the host abandoned an unfinished read.
+    """
+
+    def __init__(self, load: Callable[[], Awaitable[ValueT]]) -> None:
+        self._load = load
+        self._pending: asyncio.Future[ValueT] | None = None
+
+    @contextmanager
+    def reserve(self) -> Generator[Callable[[], Coroutine[Any, Any, None]] | None]:
+        """Yield the fetch worker to its owner. Join or cancel it before leaving the scope."""
+        if self._pending is not None:
+            yield None
+            return
+        future: asyncio.Future[ValueT] = asyncio.get_running_loop().create_future()
+        self._pending = future
+
+        async def fetch() -> None:
+            try:
+                value = await self._load()
+            except asyncio.CancelledError:
+                self._pending = None
+                future.set_exception(_ReadDiscarded())
+                future.exception()
+                raise
+            except Exception as error:
+                future.set_exception(error)
+                future.exception()  # A failed delivery may never consume this read.
+            else:
+                future.set_result(value)
+
+        try:
+            yield fetch
+        finally:
+            if self._pending is future:
+                self._pending = None
+            if not future.done():
+                future.set_exception(_ReadDiscarded())
+                future.exception()
+
+    async def __call__(self) -> ValueT:
+        while True:
+            with self.reserve() as fetch:
+                future = self._pending
+                assert future is not None
+                if fetch is not None:
+                    await fetch()
+                try:
+                    return await asyncio.shield(future)
+                except _ReadDiscarded:
+                    continue
+
+
 class OperationExecution[ValueT, ProgressT](AsyncBinding[OperationStatus[ValueT, ProgressT]]):
     """One execution of an operation, shared by all callers that await it.
 
@@ -110,7 +170,9 @@ class OperationExecution[ValueT, ProgressT](AsyncBinding[OperationStatus[ValueT,
         *,
         context: OperationContext,
         initial: ProgressT,
+        preparation: PreparedRead[Any] | None = None,
     ) -> None:
+        self.preparation = preparation
         self._loader = loader
         self.context = context
         self._signal = Signal()
@@ -252,12 +314,14 @@ class OperationDefinition[ValueT, ProgressT]:
         caused_by: TransactionContext | OperationContext | None = None,
         cause: CausalRef | None = None,
         root_transaction_id: TransactionId | None = None,
+        preparation: PreparedRead[Any] | None = None,
     ) -> OperationExecution[ValueT, ProgressT]:
         """Create an execution without starting its loader.
 
         Pass caused_by to link it to a transaction or another operation. Otherwise cause and
         root_transaction_id can identify an external origin. Await the execution or call
-        resolve() to run it; multiple callers share that execution's outcome.
+        resolve() to run it; multiple callers share that execution's outcome. If the
+        loader uses a PreparedRead, pass it as preparation to allow speculative reads.
         """
         if caused_by is not None:
             if cause is not None or root_transaction_id is not None:
@@ -266,7 +330,7 @@ class OperationDefinition[ValueT, ProgressT]:
             cause = caused_by.causal_ref()
             root_transaction_id = caused_by.root_transaction_id
         context = OperationContext(uuid.uuid7(), cause, root_transaction_id, self.name)
-        execution = OperationExecution(self._loader, context=context, initial=self.initial)
+        execution = OperationExecution(self._loader, context=context, initial=self.initial, preparation=preparation)
         execution._emit("started")
         return execution
 
@@ -339,6 +403,7 @@ __all__ = [
     "OperationExecution",
     "OperationStatus",
     "Pending",
+    "PreparedRead",
     "ProgressReporter",
     "Succeeded",
     "operation",

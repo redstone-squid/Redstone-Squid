@@ -5,7 +5,7 @@ import pytest
 
 from squid_reactivity import EventLedger, Reactive, observe_events, state, transaction
 from squid_reactivity.diagnostics import OperationEventSnapshot, ResourceEventSnapshot
-from squid_reactivity.operations import Cancelled, Failed, Pending, ProgressReporter, Succeeded, operation
+from squid_reactivity.operations import Cancelled, Failed, Pending, PreparedRead, ProgressReporter, Succeeded, operation
 from squid_reactivity.resources import resource
 from squid_reactivity.transactions import TransactionContext
 
@@ -35,6 +35,39 @@ async def test_operation_reports_progress_and_succeeds_once() -> None:
     assert await execution == 42
     assert owner.calls == 1
     assert owner.invalidations == 0
+
+
+async def test_consumer_retries_a_read_abandoned_by_its_prefetch_owner() -> None:
+    started, joining = anyio.Event(), anyio.Event()
+    calls = 0
+
+    async def load() -> int:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            started.set()
+            await anyio.sleep_forever()
+        return calls
+
+    read = PreparedRead(load)
+    results: list[int] = []
+
+    async def consume() -> None:
+        joining.set()
+        results.append(await read())
+
+    with anyio.fail_after(3):
+        async with anyio.create_task_group() as consumers:
+            with read.reserve() as fetch:
+                assert fetch is not None
+                async with anyio.create_task_group() as workers:
+                    workers.start_soon(fetch)
+                    await started.wait()
+                    consumers.start_soon(consume)
+                    await joining.wait()
+                    workers.cancel_scope.cancel()
+
+    assert results == [2]
 
 
 async def test_operation_joins_one_in_flight_attempt() -> None:
