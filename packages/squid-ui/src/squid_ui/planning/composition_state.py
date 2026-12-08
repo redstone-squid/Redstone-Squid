@@ -16,7 +16,7 @@ from squid_ui.pages import PagePosition, RoutedPage
 from squid_ui.planning.action_projection import BoundAllocation, ControlTable
 from squid_ui.planning.allocation import RegionPages
 from squid_ui.planning.composition import CertificateScope, OccurrenceId, SemanticOccurrence
-from squid_ui.planning.identity import requires_live_preparation, stable_fingerprint
+from squid_ui.planning.identity import stable_fingerprint
 from squid_ui.planning.offers import cursor_key
 from squid_ui.planning.pagination.cursors import CursorCoordinator, MaterializedCursorRequest
 from squid_ui.planning.pagination.reuse import same_allocation_document
@@ -106,10 +106,8 @@ class RetainedComposition[BodyT: scene.Body = Any, RenderTargetT = Any, AdapterT
         request: PlanRequest[BodyT, RenderTargetT, AdapterT],
         options: CompositionOptions,
     ) -> bool:
-        # Opaque factories may encode changed external state behind the same callable.
         return (
-            not requires_live_preparation(document)
-            and same_allocation_document(document, self.document)
+            same_allocation_document(document, self.document)
             and request.allocation_key() == self.environment
             and isinstance(getattr(request.nav, "version", 0), int)
             and request.presentation is self.request.presentation

@@ -11,6 +11,7 @@ from squid_ui.ext.discord import DISCORD_V2_DPY27
 from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.pages import PagePosition
 from squid_ui.planning import CompositionOptions, ExactPlanCache, OccurrenceId, plan
+from squid_ui.planning.composition_input import PreparedComposition
 from squid_ui.planning.result import PlanReuse
 from squid_ui.presentation_state import PresentationState
 
@@ -39,6 +40,22 @@ def test_exact_replay_skips_preparation_and_only_delivery_commits() -> None:
     assert snapshot.committed is None
     snapshot.clear()
     assert snapshot.fingerprints.snapshot().entries == 0
+
+
+def test_context_introduced_by_preparation_is_recomputed_on_replay() -> None:
+    authored = sl.Document((sl.paragraph("Source"),))
+    caption = "First"
+    prepared = PreparedComposition(sl.Document((sl.context(lambda _: sl.paragraph(caption), key="caption"),)))
+    session = PresentationState()
+    snapshot = ExactPlanCache[discord_scene.ComponentsV2]()
+    with patch("squid_ui.planning.planner.prepare_composition", return_value=prepared):
+        first = plan(authored, target=DISCORD_V2_DPY27, session=session, snapshot=snapshot)
+        session.apply_updates(first.session_updates)
+        snapshot.commit(first, session)
+        caption = "Second"
+        second = plan(authored, target=DISCORD_V2_DPY27, session=session, snapshot=snapshot)
+    assert "First" in sl.scene.Codec.dumps(first.scene)
+    assert "Second" in sl.scene.Codec.dumps(second.scene)
 
 
 def test_mutated_position_mapping_invalidates_exact_replay() -> None:

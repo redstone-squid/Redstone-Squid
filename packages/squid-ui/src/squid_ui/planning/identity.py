@@ -18,7 +18,7 @@ from string.templatelib import Template
 
 from squid_ui.authoring.semantic import Contextual
 from squid_ui.content.text import Text
-from squid_ui.native import NativeTraits
+from squid_ui.native import NativeValue
 from squid_ui.pages import RoutedPage
 
 
@@ -179,29 +179,45 @@ def _digest(value: object, consume: Callable[[], None] | None, cache: Fingerprin
     return result
 
 
-def requires_live_preparation(value: object) -> bool:
-    """Whether routes or opaque factories can change output behind stable identity."""
-    return _contains(value, (RoutedPage, Contextual), live=True)
+class PreparationKind(Enum):
+    STATIC = "static"
+    LIVE = "live"
+    CONTEXTUAL = "contextual"
 
+    @classmethod
+    def of(cls, root: object) -> PreparationKind:
+        """Classify a snapshot once. Contextual nodes also require live preparation."""
+        live = False
 
-def has_contextual(value: object) -> bool:
-    return _contains(value, (Contextual,))
+        def contextual(value: object) -> bool:
+            nonlocal live
+            if isinstance(value, Contextual):
+                return True
+            if not live and (
+                isinstance(value, RoutedPage) or (isinstance(value, NativeValue) and value.semantics.traits(value).live)
+            ):
+                live = True
+            return False
+
+        if _contains(root, contextual):
+            return cls.CONTEXTUAL
+        return cls.LIVE if live else cls.STATIC
 
 
 def has_routed_page(value: object) -> bool:
     """Whether an authored tree contains external page-route factories."""
-    return _contains(value, (RoutedPage,))
+    return _contains(value, lambda item: isinstance(item, RoutedPage))
 
 
-def _contains(value: object, kinds: tuple[type, ...], *, live: bool = False) -> bool:
-    if isinstance(value, kinds) or (live and NativeTraits.of(value).live):
+def _contains(value: object, matches: Callable[[object], bool]) -> bool:
+    if matches(value):
         return True
     if callable(value) or isinstance(value, str | bytes):
         return False
     if is_dataclass(value) and not isinstance(value, type):
-        return any(_contains(getattr(value, item.name), kinds, live=live) for item in fields(value))
+        return any(_contains(getattr(value, item.name), matches) for item in fields(value))
     if isinstance(value, Mapping):
-        return any(_contains(item, kinds, live=live) for item in value.values())
+        return any(_contains(item, matches) for item in value.values())
     if isinstance(value, Sequence):
-        return any(_contains(item, kinds, live=live) for item in value)
+        return any(_contains(item, matches) for item in value)
     return False

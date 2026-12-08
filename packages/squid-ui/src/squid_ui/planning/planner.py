@@ -41,9 +41,8 @@ from squid_ui.planning.composition_search import (
 from squid_ui.planning.composition_state import RetainedComposition
 from squid_ui.planning.contextual import ContextualResolution
 from squid_ui.planning.identity import (
-    has_contextual,
+    PreparationKind,
     planning_fingerprints,
-    requires_live_preparation,
     stable_fingerprint,
 )
 from squid_ui.planning.pagination.navigation import PlannedNav
@@ -150,16 +149,33 @@ def plan_request[RenderTargetT, AdapterT, BodyT: scene.Body](
         exact = snapshot.replay(rendered, request.exact_key(), request.presentation)
         if exact is not None:
             return exact
-    # Route and extension factories can change output behind stable identity.
-    if requires_live_preparation(rendered):
+    authored_kind = PreparationKind.of(rendered) if cache is not None or snapshot is not None else None
+    document, rules, options = _prepare(rendered, request)
+    # A dialect can introduce or remove live nodes while preparing the document.
+    kind = authored_kind if authored_kind is not None and document is rendered else PreparationKind.of(document)
+    if kind is not PreparationKind.STATIC or (
+        authored_kind is not None and authored_kind is not PreparationKind.STATIC
+    ):
         cache = None
         snapshot = None
-    document, rules, options = _prepare(rendered, request)
     retained = request.presentation.retained_composition
-    if reuse and options.automatic and retained is not None and retained.matches(document, request, options):
+    if (
+        reuse
+        and options.automatic
+        and kind is PreparationKind.STATIC
+        and retained is not None
+        and retained.matches(document, request, options)
+    ):
         result = retained.reuse(document, request, options)
     else:
-        result = _Planner(document, request, rules, options, cache if reuse and options.automatic else None).plan()
+        result = _Planner(
+            document,
+            request,
+            rules,
+            options,
+            cache if reuse and options.automatic else None,
+            contextual=kind is PreparationKind.CONTEXTUAL,
+        ).plan()
     if snapshot is not None:
         snapshot.stage(rendered, request.exact_key(), request.presentation, result)
     return result
@@ -269,13 +285,15 @@ class _Planner[RenderTargetT, AdapterT, BodyT: scene.Body, PayloadT, ResourceT, 
         rules: TargetRules[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT],
         options: CompositionOptions,
         cache: PartitionHintCache | None,
+        *,
+        contextual: bool,
     ) -> None:
         self.document = document
         self.request = request
         self.rules = rules
         self.options = options
         self.cache = cache
-        self.contextual = has_contextual(document)
+        self.contextual = contextual
 
     def plan(self, pages: Mapping[OccurrenceId, int] | None = None) -> PlanResult[BodyT]:
         """Plan the request, or the view at the given page coordinates."""
