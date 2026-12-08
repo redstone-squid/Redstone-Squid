@@ -9,13 +9,14 @@ import squid_ui as sl
 import squid_ui.ext.discord as sd
 import squid_ui_widgets as sp
 from squid.bot.catalogue.record_display import record_result_line, record_standings
+from squid.bot.catalogue.rows import catalogue_row
 from squid.bot.follows import follow_control
 from squid.bot.ui import tr, truncate_display_text
 from squid.core.notifications.domain import SubscriptionKind, SubscriptionTarget
 from squid.core.pagination import PageSelector
 from squid.core.records.application.read_models import PublicRecordSummary, RecordListFilters, RecordListSort
 from squid.core.records.domain.models import RecordVersionShortcut
-from squid_i18n import Text, md_tr
+from squid_i18n import md_tr
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.sources import batch_fingerprint
 
@@ -106,7 +107,7 @@ def record_browser(
         key="records",
         identity=lambda record: str(record.record_id),
         label=_record_label,
-        summary=lambda record: Text.join("\n", (record.catalogue_name.inline, record_result_line(record))),
+        summary=lambda record: catalogue_row(record.catalogue_name.inline, record_result_line(record)),
         detail=detail,
         fetch_size=CATALOGUE_PAGE_SIZE,
         show_fetch_size=True,

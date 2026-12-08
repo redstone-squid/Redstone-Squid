@@ -5,7 +5,6 @@ from functools import partial
 
 import squid_ui as sl
 import squid_ui.ext.discord as sd
-from squid.bot.catalogue.rows import DETAIL_INDENT
 from squid.bot.ui import tr
 from squid.core.catalogue.domain import FormalHeading
 from squid.core.records.application.metrics import RecordMetric
@@ -18,7 +17,7 @@ from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 
 def record_result_line(record: PublicRecordSummary | RecordSearchHit) -> Text:
-    """Indent the deciding measurement and credit beneath the category it belongs to."""
+    """Show the deciding measurement and credit."""
     metrics = record.metrics
     timing = metrics.get("opening_time") or metrics.get("retraction_time")
     volume = metrics.get("volume")
@@ -47,7 +46,7 @@ def record_result_line(record: PublicRecordSummary | RecordSearchHit) -> Text:
         parts.append(f"#{record.build_id}")
     else:
         parts.append(tr(t"record-browse-no-holders = No record holders yet."))
-    return DETAIL_INDENT + Text.join(" · ", parts)
+    return Text.join(" · ", parts)
 
 
 def record_standings(

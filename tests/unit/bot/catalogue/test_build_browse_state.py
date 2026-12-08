@@ -558,7 +558,12 @@ async def test_initial_catalogue_read_overlaps_delivery(outcome: str, monkeypatc
 
 
 async def test_list_selection_and_return_keep_the_list_available() -> None:
-    async with stage(_screen(initial_id=None), owner=object()) as ui:
+    screen = _screen(initial_id=None)
+    queries = cast(AsyncMock, screen._client.current_application().build_queries)
+    build = Door(id=7, submission_status=BuildStatus.APPROVED, width=3, height=4)
+    queries.list_entries.return_value = Page(items=(listed(build),), total=1, next=None, prev=None)
+    async with stage(screen, owner=object()) as ui:
+        assert any(text.endswith("\n\u200b\u30003 x 4 x ?") for text in ui.texts())
         await ui.select("builds.open", ["7"])
         assert "Build #7" in ui.texts()
         await ui.press("builds.back")

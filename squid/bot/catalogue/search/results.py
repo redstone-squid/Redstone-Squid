@@ -10,7 +10,7 @@ import squid_ui_widgets as sp
 from squid.bot.app import RedstoneSquid
 from squid.bot.catalogue.build_label import build_label
 from squid.bot.catalogue.record_display import record_result_line, record_standings
-from squid.bot.catalogue.rows import DETAIL_INDENT, build_row
+from squid.bot.catalogue.rows import DETAIL_INDENT, build_row, catalogue_row
 from squid.bot.catalogue.search.clauses import CatalogueQuery
 from squid.bot.catalogue.search.help import baseline_search_hint
 from squid.bot.submission.build_card import CardRenderer
@@ -782,9 +782,8 @@ def _result_description(
         return Text.join("\n", lines)
     note = _match_note(hit, shared_filters)
     if isinstance(hit, RecordSearchHit):
-        return Text.join(
-            "\n", (_record_line(hit, common_criterion), record_result_line(hit), *((note,) if note is not None else ()))
-        )
+        row = catalogue_row(_record_line(hit, common_criterion), record_result_line(hit))
+        return Text.join("\n", (row, note)) if note is not None else row
     return Text.join("\n", (_title(hit), *((note,) if note is not None else ()), _metadata_label(hit.metadata_kind)))
 
 

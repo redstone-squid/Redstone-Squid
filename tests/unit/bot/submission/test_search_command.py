@@ -516,12 +516,9 @@ def test_grouped_result_titles_follow_the_scope_and_do_not_repeat_the_heading() 
         "Smallest 2x2 Door (Java Edition) · #42",
     ]
     # Only matched words are bold, so highlighting stands out from the row.
-    assert (
-        source_text(
-            _result_description(replace(hit, dimensions=(3, 4, None)), grouped(SearchScope.BUILDS)), format="markdown"
-        ).splitlines()[0]
-        == "#42 **2x2** Seamless Door — 3 x 4 x ?"
-    )
+    assert source_text(
+        _result_description(replace(hit, dimensions=(3, 4, None)), grouped(SearchScope.BUILDS)), format="markdown"
+    ).splitlines()[:2] == ["#42 **2x2** Seamless Door", "\u200b\u30003 x 4 x ?"]
     assert "**2x2**" in source_text(_result_description(hit, grouped()), format="markdown")
     assert _result_label(hit, grouped()) == "Smallest 2x2 Door (Java Edition) · #42"
     assert _result_label(replace(hit, source_id="57"), grouped()) == "Smallest 2x2 Door (Java Edition) · #57"
