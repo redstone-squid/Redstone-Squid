@@ -49,6 +49,8 @@ jobs:
             --build-arg WITH_OBSERVABILITY=1 \
             --provenance=mode=max \
             --sbom=true \
+            --cache-from "type=registry,ref=${image%:*}:buildcache" \
+            --cache-to "type=registry,ref=${image%:*}:buildcache,mode=max" \
             --tag "$image" \
             --push \
             .
@@ -68,6 +70,8 @@ jobs:
             --build-arg WITH_SCHEMATICS=1 \
             --provenance=mode=max \
             --sbom=true \
+            --cache-from "type=registry,ref=${image%:*}:buildcache" \
+            --cache-to "type=registry,ref=${image%:*}:buildcache,mode=max" \
             --tag "$image" \
             --push \
             .
