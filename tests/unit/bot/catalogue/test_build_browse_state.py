@@ -16,6 +16,7 @@ from squid.bot.catalogue.browse import BuildBrowseScreen, _BuildDetail, _open_cr
 from squid.bot.catalogue.records import RecordsScreen
 from squid.bot.catalogue.search.clauses import CatalogueQuery
 from squid.bot.catalogue.search.results import SearchFocus
+from squid.bot.routes import ScreenUnavailable
 from squid.bot.submission.build_card import BuildCard
 from squid.bot.ui import HOST_DEFAULTS
 from squid.bot.utils.web import MediaPreviewClient
@@ -148,7 +149,7 @@ def _screen(
         client,
         AsyncMock(return_value=UserActor(account_id=1, discord_user_id=1)),
         topics=LocalTopicBus(),
-        initial_id=initial_id,
+        initial_build=build if initial_id is not None else None,
         render_build=render_build,
         grants=grants(BUILD_SUBMISSION_VIEW_PENDING, BUILD_SUBMISSION_APPROVE, BUILD_SUBMISSION_REJECT),
         actor_account_id=1,
@@ -193,6 +194,29 @@ async def pick_sort(ui: StagedUI[BuildBrowseScreen], sort: str, monkeypatch: pyt
         while not any(key.endswith("sort-lookup.results") for key in ui.root.snapshot().handler_keys):
             await anyio.sleep(0.01)
     await ui.select("sort-lookup.results", [sort])
+
+
+async def test_direct_build_route_reads_the_build_once_through_mount(monkeypatch: pytest.MonkeyPatch) -> None:
+    screen = _screen(initial_id=None)
+    monkeypatch.setattr(BuildBrowseScreen, "create", AsyncMock(return_value=screen))
+    request = Mock(spec=sd.Request, client=screen._client)
+    query = cast(AsyncMock, screen._client.current_application().build_queries.get)
+
+    opened = await BuildBrowseScreen.open_detail.function(BuildBrowseScreen, request, build_id=7)
+    async with stage(opened, owner=object()) as ui:
+        assert "Build #7" in ui.texts()
+        query.assert_awaited_once_with(7)
+
+
+@pytest.mark.parametrize("missing", [False, True])
+async def test_direct_build_route_rejects_an_unavailable_build(monkeypatch: pytest.MonkeyPatch, missing: bool) -> None:
+    screen = _screen(initial_id=None, status=BuildStatus.PENDING)
+    screen.grants = grants()
+    if missing:
+        cast(AsyncMock, screen._client.current_application().build_queries.get).return_value = None
+    monkeypatch.setattr(BuildBrowseScreen, "create", AsyncMock(return_value=screen))
+    with pytest.raises(ScreenUnavailable):
+        await BuildBrowseScreen.open_detail.function(BuildBrowseScreen, Mock(spec=sd.Request), build_id=7)
 
 
 async def test_back_to_builds_replaces_the_detail_with_the_catalogue() -> None:
@@ -1544,7 +1568,7 @@ async def test_catalogue_reopens_with_field_filters_and_sort() -> None:
         CataloguePreference(account_id=1, scope="records", filters="criterion:fastest", sort=""),
     ]
     reopened = _screen(initial_id=None, records=AsyncMock(spec=PublicRecordQueryService), accounts=accounts)
-    await reopened._restore_preferences()
+    await reopened._restore_preferences(accounts)
     assert reopened._sort == "-width"
     assert reopened._query.parsed == reopened._search_parser.parse("width<=5 OR width>=10")
     assert reopened._results is not None

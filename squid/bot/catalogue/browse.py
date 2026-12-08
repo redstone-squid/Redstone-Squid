@@ -29,6 +29,7 @@ from squid.bot.submission.build_card import BuildCard, CardRenderer
 from squid.bot.submission.ui import controls as build_controls
 from squid.bot.ui import tr, truncate_display_text
 from squid.bot.utils.permissions import Grants
+from squid.core.accounts.application import AccountService
 from squid.core.actors import Actor
 from squid.core.builds.application import BuildListSort
 from squid.core.builds.application.edits import BUILD_STATUS_EDIT, build_target
@@ -408,7 +409,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
         actor: Callable[[], Awaitable[Actor]],
         *,
         topics: TopicBus,
-        initial_id: int | None,
+        initial_build: Build | None = None,
         render_build: CardRenderer,
         grants: Grants,
         actor_account_id: int | None,
@@ -431,7 +432,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
             record_tools.open_build = self._open_holder
         self._topics = topics
         self._actor = actor
-        self._initial_id = initial_id
+        self._initial_build = initial_build
         self._render_build = render_build
         self.grants = grants
         self._actor_account_id = actor_account_id
@@ -463,18 +464,17 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
         cls,
         request: AppRequest,
         *,
-        build_id: int | None = None,
         restore_preferences: bool = True,
         initial_records: bool = False,
     ) -> Self:
         """Build the catalogue with the requesting user's grants.
 
         Args:
-            build_id: Open this build's detail once the screen loads.
             initial_records: Start on the records instead of the build list.
         """
         subject = await request.client.actors.resolve(request)
-        prefs = await request.client.application_for(subject).settings.baseline_preferences(
+        application = request.client.application_for(subject)
+        prefs = await application.settings.baseline_preferences(
             shared=request.guild is not None and request.audience != "personal",
         )
         display_baseline.set(prefs.effective)
@@ -501,7 +501,6 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
             request.client,
             lambda: request.client.actors.resolve(request, refresh=True),
             topics=request.client.topic_bus,
-            initial_id=build_id,
             render_build=partial(BuildCard.for_invocation, request.client),
             grants=grants,
             actor_account_id=subject.account_id,
@@ -510,14 +509,13 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
             initial_records=initial_records,
         )
         screen._search_fields = await request.client.current_application().search.fields()
-        if restore_preferences and build_id is None:
-            await screen._restore_preferences()
+        if restore_preferences:
+            await screen._restore_preferences(application.accounts)
         return screen
 
-    async def _restore_preferences(self) -> None:
+    async def _restore_preferences(self, accounts: AccountService) -> None:
         if self._actor_account_id is None:
             return
-        accounts = self._client.application_for(await self._actor()).accounts
         for preference in await accounts.catalogue_preferences():
             scope = SearchScope(preference.scope)
             parser = SearchQueryParser(self._search_fields, scope=scope)
@@ -580,18 +578,17 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
     @classmethod
     async def open_detail(cls, request: AppRequest, build_id: int) -> Self:
         """Open one build, unless it does not exist or the opener may not see it while pending."""
-        screen = await cls.create(request, build_id=build_id)
-        build = await request.client.current_application().build_queries.get(build_id)
-        if build is None or (
-            build.submission_status is not BuildStatus.APPROVED and BUILD_SUBMISSION_VIEW_PENDING not in screen.grants
-        ):
+        screen = await cls.create(request, restore_preferences=False)
+        screen._initial_build = await screen._visible_build(build_id)
+        if screen._initial_build is None:
             raise ScreenUnavailable(tr(t"navigation-build-unavailable = That build is unavailable."))
         return screen
 
     @override
     async def on_load(self) -> None:
-        if self._initial_id is not None:
-            await self._select(self._initial_id)
+        if self._initial_build is not None:
+            await self._show_build(self._initial_build)
+            self._initial_build = None
 
     @override
     def render(self) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request[Any, RedstoneSquid]], ...]:
@@ -870,11 +867,17 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
             )
         return tuple(actions)
 
-    async def _select(self, build_id: int) -> bool:
+    async def _visible_build(self, build_id: int) -> Build | None:
         build = await self._client.current_application().build_queries.get(build_id)
         if build is None or (
             build.submission_status is not BuildStatus.APPROVED and BUILD_SUBMISSION_VIEW_PENDING not in self.grants
         ):
+            return None
+        return build
+
+    async def _select(self, build_id: int) -> bool:
+        build = await self._visible_build(build_id)
+        if build is None:
             return False
         await self._show_build(build)
         return True
