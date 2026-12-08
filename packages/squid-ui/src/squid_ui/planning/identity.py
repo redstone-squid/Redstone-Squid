@@ -15,6 +15,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, fields, is_dataclass
 from enum import Enum
 from string.templatelib import Template
+from weakref import WeakKeyDictionary
 
 from squid_ui.authoring.semantic import Contextual
 from squid_ui.content.text import Text
@@ -111,6 +112,16 @@ def _hash_parts(tag: bytes, parts: Sequence[bytes]) -> bytes:
     return digest.digest()
 
 
+@dataclass(frozen=True, slots=True)
+class _RecordShape:
+    tag: bytes
+    fields: tuple[tuple[str, bytes], ...]
+    cacheable: bool
+
+
+_record_shapes: WeakKeyDictionary[type, _RecordShape] = WeakKeyDictionary()
+
+
 def _digest(value: object, consume: Callable[[], None] | None, cache: FingerprintCache | None) -> _Digest:
     if consume is not None:
         consume()
@@ -140,17 +151,23 @@ def _digest(value: object, consume: Callable[[], None] | None, cache: Fingerprin
         immutable = type(value) is Text
         child(Text(value).structural_key())
     elif is_dataclass(value) and not isinstance(value, type):
-        tag = b"record:" + type(value).__qualname__.encode()
-        immutable = bool(getattr(getattr(type(value), "__dataclass_params__", None), "frozen", False)) and not hasattr(
-            value, "__dict__"
-        )
-        for item in sorted(fields(value), key=lambda item: item.name):
-            if item.metadata.get("stable_identity", True):
-                parts.append(item.name.encode())
-                child(getattr(value, item.name))
-            else:
-                # Omitted fields may retain live values even in a frozen dataclass.
-                immutable = False
+        cls = type(value)
+        shape = _record_shapes.get(cls)
+        if shape is None:
+            declared = fields(value)
+            names = sorted(item.name for item in declared if item.metadata.get("stable_identity", True))
+            shape = _RecordShape(
+                b"record:" + cls.__qualname__.encode(),
+                tuple((name, name.encode()) for name in names),
+                len(names) == len(declared)
+                and bool(getattr(getattr(cls, "__dataclass_params__", None), "frozen", False)),
+            )
+            _record_shapes[cls] = shape
+        tag = shape.tag
+        immutable = shape.cacheable and not hasattr(value, "__dict__")
+        for name, encoded in shape.fields:
+            parts.append(encoded)
+            child(getattr(value, name))
     elif isinstance(value, Mapping):
         tag = b"mapping"
         immutable = False
