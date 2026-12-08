@@ -20,6 +20,20 @@ Ten samples per variant. First delivery measures completion of the initial
 destination call. Picker readiness measures entry into the staged UI after the
 results edit. Harness setup is included in both numbers.
 
+## Catalogue entry and navigation
+
+Starting the clock at catalogue creation includes the title baseline and grant
+lookup. On disposable PostgreSQL with an eligible tag and no configured
+baseline, the display-only lookup removed three SQL statements. The shared
+catalogue went from eight to five statements before first delivery, the personal
+catalogue from nine to six. Median entry-to-delivery times were 17.1 → 11.7 ms
+and 14.7 → 12.5 ms respectively (10 alternating samples, other bot services
+using fixtures).
+
+For a Next click between two 15-build pages, an 80 ms simulated pending edit
+and a 50 ms page read took 155.9 ms sequentially and 102.9 ms with overlap
+(eight samples per variant). Each click made one page query and two writes.
+
 ## Construct the detail child on selection
 
 With zero added I/O, selecting build 7 took 4.91 ms with the atomic detail
