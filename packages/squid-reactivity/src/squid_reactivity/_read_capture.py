@@ -1,7 +1,7 @@
 """Capture the reads needed to reuse a computed result in another transaction.
 
 These footprints are separate from reactive dependencies: untracked reads still
-need transaction observations, while topic and signal reads only need version guards.
+need transaction observations, while signal and topic reads only need version guards.
 """
 
 from collections.abc import Generator
@@ -12,7 +12,7 @@ from enum import Enum, auto
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from squid_reactivity._cells import Signal, _Cell
+    from squid_reactivity._cells import _Cell, _Version
     from squid_reactivity._core import _Derived, _ReusableResult
     from squid_reactivity.transactions._engine import _TransactionEngine
 
@@ -37,7 +37,7 @@ class ReadFootprint:
     """Version guards and policy-relative observations from one successful evaluation."""
 
     cells: tuple[tuple[_Cell[Any], int], ...]
-    signals: tuple[tuple[Signal, int], ...]
+    versions: tuple[tuple[_Version, int], ...]
     reads: tuple[tuple[_Cell[Any], ReadRule], ...]
     children: tuple[tuple[_Derived, ReadRule, _ReusableResult], ...]
 
@@ -46,7 +46,7 @@ class ReadFootprint:
         for cell, version in self.cells:
             if cell.version != version or (transaction is not None and transaction.staged(cell) is not None):
                 return False
-        return all(signal.version == version for signal, version in self.signals)
+        return all(source.version == version for source, version in self.versions)
 
     def replay(self, transaction: _TransactionEngine, *, strong: bool, relaxed: bool) -> None:
         """Record validated reads while preserving the transaction's first observations."""
@@ -65,7 +65,7 @@ class ReadCapture:
     """Build a bounded footprint, abandoning reuse when any read cannot be represented."""
 
     cells: dict[_Cell[Any], int] = field(default_factory=dict)
-    signals: dict[Signal, int] = field(default_factory=dict)
+    versions: dict[_Version, int] = field(default_factory=dict)
     reads: dict[tuple[_Cell[Any], ReadRule], None] = field(default_factory=dict)
     children: dict[tuple[_Derived, ReadRule], _ReusableResult] = field(default_factory=dict)
     supported: bool = True
@@ -75,7 +75,7 @@ class ReadCapture:
             return None
         return ReadFootprint(
             tuple(self.cells.items()),
-            tuple(self.signals.items()),
+            tuple(self.versions.items()),
             tuple(self.reads),
             tuple((node, rule, result) for (node, rule), result in self.children.items()),
         )
@@ -83,7 +83,7 @@ class ReadCapture:
     def reject(self) -> None:
         self.supported = False
         self.cells.clear()
-        self.signals.clear()
+        self.versions.clear()
         self.reads.clear()
         self.children.clear()
 
@@ -94,10 +94,10 @@ class ReadCapture:
             self.reject()
         self._check_size()
 
-    def signal(self, signal: Signal, version: int) -> None:
+    def version(self, source: _Version, version: int) -> None:
         if not self.supported:
             return
-        if self.signals.setdefault(signal, version) != version:
+        if self.versions.setdefault(source, version) != version:
             self.reject()
         self._check_size()
 
@@ -107,7 +107,7 @@ class ReadCapture:
             self._check_size()
 
     def _check_size(self) -> None:
-        if len(self.cells) + len(self.signals) + len(self.reads) + len(self.children) > _MAX_FOOTPRINT_ENTRIES:
+        if len(self.cells) + len(self.versions) + len(self.reads) + len(self.children) > _MAX_FOOTPRINT_ENTRIES:
             self.reject()
 
 
@@ -169,9 +169,9 @@ def record_cell_read(cell: _Cell[Any], version: int, *, staged: bool = False) ->
     capture.read(cell, rule)
 
 
-def record_signal(signal: Signal, version: int) -> None:
+def record_version(source: _Version, version: int) -> None:
     if current := _READ_CAPTURE.get():
-        current[0].signal(signal, version)
+        current[0].version(source, version)
 
 
 def merge_reads(footprint: ReadFootprint | None) -> None:
@@ -185,8 +185,8 @@ def merge_reads(footprint: ReadFootprint | None) -> None:
         return
     for cell, version in footprint.cells:
         capture.cell(cell, version)
-    for signal, version in footprint.signals:
-        capture.signal(signal, version)
+    for source, version in footprint.versions:
+        capture.version(source, version)
     for cell, rule in footprint.reads:
         capture.read(cell, rule.under(outer))
 

@@ -22,7 +22,7 @@ from types import TracebackType
 from typing import Any, Literal, Protocol, cast, overload, override
 
 from squid_reactivity._access import ReactiveStateOwner
-from squid_reactivity._addresses import CellAddress, SubscriberRegistry, SubscriptionSource, publish
+from squid_reactivity._addresses import CellAddress, SubscriberRegistry, SubscriptionSource
 from squid_reactivity._async_values import (
     AsyncBinding as AsyncBinding,
 )
@@ -386,7 +386,7 @@ class Resource[ValueT](AsyncBinding[ResourceStatus[ValueT]], _ReactiveSource, Su
 
     def _notify(self) -> None:
         """Notify readers of a status change, including an explicit reload becoming pending."""
-        publish(self.address)
+        self.address.publish()
 
     async def _awaited(self) -> ValueT:
         self._recheck()

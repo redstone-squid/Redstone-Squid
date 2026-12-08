@@ -8,7 +8,7 @@ For example, squid-ui and squid-replication use them to connect their own lifecy
 to reactive storage, subscriptions, and resource loading.
 """
 
-from squid_reactivity._addresses import SubscriberRegistry, publish
+from squid_reactivity._addresses import SubscriberRegistry
 from squid_reactivity._cells import _Cell as Cell
 from squid_reactivity._core import _State as State
 from squid_reactivity._errors import _AtomicResourcePending as AtomicResourcePending
@@ -18,5 +18,4 @@ __all__ = [
     "Cell",
     "State",
     "SubscriberRegistry",
-    "publish",
 ]

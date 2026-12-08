@@ -23,8 +23,8 @@ from squid_reactivity._access import (
     _ReadConsistency,
     read_only,
 )
-from squid_reactivity._addresses import CellAddress, SubscriberRegistry, publish
-from squid_reactivity._cells import _MISSING, Signal, _Cell, _Missing
+from squid_reactivity._addresses import CellAddress, SubscriberRegistry
+from squid_reactivity._cells import _MISSING, _Cell, _Missing, _Version
 from squid_reactivity._errors import _AtomicResourcePending
 from squid_reactivity._evaluation import settling
 from squid_reactivity._read_capture import ReadFootprint, ReadRule, capture_active, merge_computed, unsupported_read
@@ -124,7 +124,7 @@ class Reactive(ReactiveStateOwner):
             descriptor.public_name for descriptor in type(self)._state_descriptors.values() if descriptor._name in names
         ]
         for name in changed:
-            publish(CellAddress(self, name))
+            CellAddress(self, name).publish()
         self.on_state_commit(frozenset(changed))
 
     @override
@@ -509,7 +509,7 @@ class _ComputedMemo:
             # at version 1 could otherwise make different results appear identical.
             self._version += 1
             cache.version = self._version
-        if capture is not None and all(isinstance(source, (_Cell, Signal, _Derived)) for source in cache.sources):
+        if capture is not None and all(isinstance(source, (_Cell, _Version, _Derived)) for source in cache.sources):
             footprint = capture.finish()
             if footprint is not None:
                 cache.reusable = _ReusableResult(

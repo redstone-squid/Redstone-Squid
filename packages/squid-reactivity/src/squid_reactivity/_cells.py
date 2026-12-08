@@ -1,7 +1,7 @@
-"""Store versioned field values and expose explicit invalidation signals.
+"""Store versioned field values, and versions for state stored elsewhere.
 
 Cell reads combine the active transaction's staged values with dependency capture.
-Signals represent changes that have no stored value and notify subscribers directly.
+A version source has no value: signals and topics advance one when their state changes.
 """
 
 import uuid
@@ -9,9 +9,9 @@ from enum import Enum, auto
 from typing import TYPE_CHECKING, Final, override
 
 from squid_reactivity._access import _READ_CONSISTENCY, _active, _ReadConsistency
-from squid_reactivity._addresses import CellAddress, SubscriberRegistry, SubscriptionSource, publish
+from squid_reactivity._addresses import CellAddress, SubscriberRegistry, SubscriptionSource
 from squid_reactivity._delivery import hold
-from squid_reactivity._read_capture import record_cell_guard, record_cell_read, record_signal
+from squid_reactivity._read_capture import record_cell_guard, record_cell_read, record_version
 from squid_reactivity._runtime import _bump_epoch
 from squid_reactivity._tracking import _DEPENDENCY_COLLECTOR, _ReactiveSource
 
@@ -115,8 +115,47 @@ class _Cell[ValueT](_ReactiveSource):
         return self.version
 
 
-class Signal(_ReactiveSource, SubscriptionSource):
-    """A versioned notification source for state stored outside reactive fields.
+class _Version(_ReactiveSource):
+    """A version without a value, for state stored outside reactive fields.
+
+    Readers record it with track(), and advance() makes what they computed stale. Nothing
+    is staged, so a transaction's rollback does not undo an advance. Notifying subscribers
+    is left to the owner, which knows where they listen.
+    """
+
+    __slots__ = ("_address", "version")
+
+    def __init__(self, address: DependencyAddress) -> None:
+        self._address = address
+        self.version = 0
+
+    @property
+    @override
+    def address(self) -> DependencyAddress:
+        return self._address
+
+    def track(self) -> None:
+        """Record this version as a dependency of the active computation."""
+        record_version(self, self.version)
+        consumer = _DEPENDENCY_COLLECTOR.get()
+        if consumer is not None:
+            consumer.sources[self] = self.version
+
+    def advance(self) -> None:
+        self.version += 1
+        _bump_epoch()
+
+    @override
+    def dependencies(self) -> tuple[_ReactiveSource, ...]:
+        return ()
+
+    @override
+    def validated_version(self) -> int:
+        return self.version
+
+
+class Signal(_Version, SubscriptionSource):
+    """A version for state stored outside reactive fields, with its own subscribers.
 
     Call track() when a consumer reads the external state and notify() after it changes.
     For example, operation progress and undo bookkeeping use signals to invalidate
@@ -126,34 +165,14 @@ class Signal(_ReactiveSource, SubscriptionSource):
     use state() for values whose writes should be staged and discarded together.
     """
 
+    __slots__ = ("_reactive_subscribers",)
+
     def __init__(self) -> None:
         self._reactive_subscribers: SubscriberRegistry = {}
-        self._address = CellAddress(self, "revision")
-        self.version = 0
-
-    @property
-    @override
-    def address(self) -> CellAddress:
-        return self._address
-
-    def track(self) -> None:
-        """Record this signal as a dependency of the active computation."""
-        record_signal(self, self.version)
-        consumer = _DEPENDENCY_COLLECTOR.get()
-        if consumer is not None:
-            consumer.sources[self] = self.version
+        super().__init__(CellAddress(self, "revision"))
 
     def notify(self) -> None:
         """Tell readers that tracked this signal that the state behind it changed."""
-        self.version += 1
-        _bump_epoch()
+        self.advance()
         with hold():
-            publish(self.address)
-
-    @override
-    def dependencies(self) -> tuple[_ReactiveSource, ...]:
-        return ()
-
-    @override
-    def validated_version(self) -> int:
-        return self.version
+            self.address.publish()

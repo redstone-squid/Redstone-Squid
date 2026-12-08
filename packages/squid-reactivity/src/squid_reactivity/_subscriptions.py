@@ -12,7 +12,7 @@ from types import TracebackType
 from typing import Self, override
 
 from squid_reactivity._access import _CURRENT_TRANSACTION
-from squid_reactivity._addresses import CellAddress, subscribe
+from squid_reactivity._addresses import CellAddress
 from squid_reactivity._core import _equal
 from squid_reactivity._delivery import schedule
 from squid_reactivity._tracking import Dependencies, capture_reads, observe_reads
@@ -81,10 +81,7 @@ class Subscriptions:
             for address in wanted:
                 if address in self._subscriptions:
                     continue
-                if isinstance(address, CellAddress):
-                    self._subscriptions[address] = subscribe(address, self.callback)
-                else:
-                    self._subscriptions[address] = address.subscribe(self.callback)
+                self._subscriptions[address] = address.subscribe(self.callback)
                 acquired.append(address)
         except BaseException:
             for address in reversed(acquired):

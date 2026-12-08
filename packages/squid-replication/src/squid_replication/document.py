@@ -14,7 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from squid_reactivity import CellAddress, ReactiveConflictError
 from squid_reactivity.internals import Cell as _Cell
-from squid_reactivity.internals import SubscriberRegistry, publish
+from squid_reactivity.internals import SubscriberRegistry
 from squid_reactivity.transactions import (
     ActorRef,
     CausalRef,
@@ -506,7 +506,7 @@ class ReplicatedDocument:
         return participant
 
     def _notify(self) -> None:
-        publish(CellAddress(self, "version"))
+        CellAddress(self, "version").publish()
         for callback in tuple(self._listeners):
             callback(self.snapshot())
 

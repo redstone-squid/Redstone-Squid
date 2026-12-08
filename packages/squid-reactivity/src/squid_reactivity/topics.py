@@ -7,7 +7,7 @@ from typing import Any, Protocol, override, runtime_checkable
 from weakref import WeakValueDictionary
 
 from squid_reactivity._addresses import CellAddress
-from squid_reactivity._cells import _Cell
+from squid_reactivity._cells import _Version
 from squid_reactivity._delivery import hold
 
 logger = logging.getLogger(__name__)
@@ -35,11 +35,11 @@ class Topic:
     def __init__(self, bus: TopicBus, name: TopicName) -> None:
         self._bus = bus
         self.name = name
-        self._cell = _Cell[None](address=self)
+        self._version = _Version(self)
 
     def watch(self) -> None:
         """Track invalidation without adding a transaction commit precondition."""
-        self._cell.track(self._cell.version)
+        self._version.track()
 
     def publish(self) -> None:
         """Invalidate this dependency and notify subscribers synchronously."""
@@ -191,7 +191,7 @@ class LocalTopicBus(TopicBus):
             if isinstance(address, TopicName):
                 handle = self._topics.get(address)
                 if handle is not None:
-                    handle._cell.touch()
+                    handle._version.advance()
             state = self._addresses.get(address)
             if state is None:
                 continue
