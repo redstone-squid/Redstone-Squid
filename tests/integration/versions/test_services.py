@@ -4,6 +4,7 @@ from functools import partial
 
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from whenever import Instant
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.models import Account
@@ -149,10 +150,18 @@ async def test_beta_releases_have_their_own_names_order_and_ranges(
         actor=UserActor(account_id=1, is_bot_owner=True),
     )
     release = await service.add("1.7.3")
-    beta = await service.add("java beta 1.7.3")
-    early = await service.add("Beta 1.6.6")
+    betas = [entry for entry in await service.list_versions("Java") if entry.version.release_kind == "beta"]
+    assert len(betas) == 29
+    assert str(betas[0]) == "Java Beta 1.0"
+    assert str(betas[-1]) == "Java Beta 1.8.1"
+    assert betas[-1].released_at == Instant.parse_iso("2011-09-15T00:00:00Z")
+    beta = next(entry for entry in betas if str(entry) == "Java Beta 1.7.3")
     assert beta.id != release.id
-    assert await service.resolve_spec("Java Beta 1.6.6+") == [str(early), str(beta)]
+    assert await service.resolve_spec("Java Beta 1.7.3+") == [
+        "Java Beta 1.7.3",
+        "Java Beta 1.8",
+        "Java Beta 1.8.1",
+    ]
     assert await service.resolve_spec("Java 1.7.3") == [str(release)]
-    assert await service.resolve_spec("Java Beta 1.6.6+, !Beta 1.7.3") == [str(early)]
+    assert await service.resolve_spec("Java Beta 1.7.3+, !Beta 1.8") == ["Java Beta 1.7.3", "Java Beta 1.8.1"]
     assert await service.data_version_for("Java Beta 1.7.3") is None
