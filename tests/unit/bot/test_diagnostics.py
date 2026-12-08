@@ -149,10 +149,13 @@ async def message_root_browser(
     return message_root, commit_render(message_root)
 
 
-async def open_report(message_root: MessageRoot, interaction: discord.Interaction, reference: str) -> None:
+async def open_report(message_root: MessageRoot, interaction: discord.Interaction, report: ErrorReport) -> None:
     """Use the Browser's semantic action whether the planner chose buttons or a select."""
-    key = next(key for key in message_root._presenter.publication.handlers if "error-reports.open" in key)
-    values = None if key.endswith(f".{reference}") else [reference]
+    prefix = "error-reports.open"
+    key = next(
+        key for key in message_root._presenter.publication.handlers if key.endswith((prefix, f"{prefix}.{report.id}"))
+    )
+    values = None if key.endswith(f".{report.id}") else [str(report.id)]
     await message_root.dispatch(key, interaction, values)
 
 
@@ -189,11 +192,13 @@ async def test_recent_list_offers_every_entry_for_opening() -> None:
 
 async def test_opening_a_listed_report_replaces_the_list_in_place() -> None:
     async with running_execution_host() as execution_host:
-        browser = make_screen((make_report("aaa111"),))
+        other = make_report("another")
+        other.reference = "aaa111"
+        browser = make_screen((other, make_report("aaa111")))
         message_root, _ = await message_root_browser(browser, execution_host=execution_host)
         interaction = interaction_harness()
 
-        await open_report(message_root, interaction, "aaa111")
+        await open_report(message_root, interaction, browser.reports[1])
 
         payload = str(interaction.response.edit_message.await_args.kwargs["view"].to_components())
         assert "Error `aaa111-full`" in payload
@@ -210,7 +215,7 @@ async def test_stepping_from_the_newest_report_goes_to_an_older_one() -> None:
         message_root, _ = await message_root_browser(browser, execution_host=execution_host)
         interaction = interaction_harness()
 
-        await open_report(message_root, interaction, "newest")
+        await open_report(message_root, interaction, browser.reports[0])
 
         buttons = {
             item.label: item.disabled
@@ -307,7 +312,7 @@ async def test_choosing_a_report_attaches_its_full_text() -> None:
         message_root, _ = await message_root_browser(browser, execution_host=execution_host)
         interaction = interaction_harness()
 
-        await open_report(message_root, interaction, "aaa111")
+        await open_report(message_root, interaction, browser.reports[0])
 
         attachments = interaction.response.edit_message.await_args.kwargs["attachments"]
         assert [file.filename for file in attachments] == ["error-aaa111.txt"]
@@ -318,7 +323,7 @@ async def test_going_back_removes_the_attachment() -> None:
         browser = make_screen((make_report("aaa111"),))
         message_root, _ = await message_root_browser(browser, execution_host=execution_host)
         opened = interaction_harness()
-        await open_report(message_root, opened, "aaa111")
+        await open_report(message_root, opened, browser.reports[0])
         interaction = interaction_harness()
         back_key = next(
             key for key in message_root._presenter.publication.handlers if key.endswith("error-reports.back")
@@ -423,7 +428,7 @@ async def test_live_updates_preserve_the_open_report_and_stop_with_the_screen(
         screen = make_screen((make_report("aaa111"),))
         root, _ = await message_root_browser(screen, execution_host=execution_host)
         await root.runtime.wait_services_ready()
-        await open_report(root, interaction_harness(), "aaa111")
+        await open_report(root, interaction_harness(), screen.reports[0])
         original_browser = screen._browser
         assert screen._updates is not None
         assert isinstance(cast(ErrorReportRecorder, await screen._open_reports()), ErrorReportRecorder)

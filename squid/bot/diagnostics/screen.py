@@ -234,7 +234,7 @@ class ErrorReportScreen(sd.Screen[int]):
         self._browser = sp.Browser(
             sl.sources.list_source(self._reports),
             key="error-reports",
-            identity=lambda report: report.reference,
+            identity=lambda report: str(report.id),
             label=lambda report: report.reference,
             summary=_list_line,
             detail=lambda report: self._render_report(report, 1),
