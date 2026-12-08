@@ -16,7 +16,7 @@ from squid.core.builds.domain import BuildStatus, Credit
 from squid.core.builds.models import Build, Door
 from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_VIEW_PENDING
 from squid.core.search.application import SearchService
-from squid.core.search.application.fields import DEFAULT_FIELD_REGISTRY, FieldRegistry
+from squid.core.search.application.fields import FieldRegistry
 from squid.core.submissions.application import StoredDraft, SubmissionDraftService
 from squid.core.submissions.errors import DraftAccessDeniedError, DraftNotFoundError
 from tests.e2e.discord.environment import command_environment, displayed_text
@@ -47,7 +47,7 @@ class SearchFields(SearchService):
 
     @override
     async def fields(self) -> FieldRegistry:
-        return DEFAULT_FIELD_REGISTRY
+        raise AssertionError("Opening a build by ID must not load search fields")
 
 
 @pytest.mark.parametrize("status", [None, BuildStatus.PENDING, BuildStatus.APPROVED])

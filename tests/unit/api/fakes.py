@@ -97,7 +97,7 @@ from squid.core.schematics.application.previews import RenderedSchematic
 from squid.core.schematics.domain import SCHEMATIC_FILE_SCHEMA_MAX_BYTES
 from squid.core.schematics.errors import SchematicNotFoundError
 from squid.core.search.application import SearchService
-from squid.core.search.application.fields import DEFAULT_FIELD_REGISTRY
+from squid.core.search.application.fields import DEFAULT_FIELD_REGISTRY, FieldRegistry
 from squid.core.search.application.results import SearchPage
 from squid.core.search.domain import SearchRequest
 from squid.core.search.domain.query import SearchQuery
@@ -340,7 +340,7 @@ class MockSearch(SearchService):
         """Index nothing, so every query is an empty page."""
 
     @override
-    async def search(self, request: SearchRequest) -> SearchPage:
+    async def search(self, request: SearchRequest, *, registry: FieldRegistry | None = None) -> SearchPage:
         return SearchPage(hits=(), total=0, next=None, prev=None)
 
     @override

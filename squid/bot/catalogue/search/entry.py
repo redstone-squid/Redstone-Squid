@@ -52,8 +52,10 @@ async def open_search(
     query: str,
 ) -> BuildBrowseScreen | SearchScreen:
     """Open the requested search target, inferring records from criterion when scope is omitted."""
+    registry = None
     if scope is None:
-        parsed = SearchQueryParser(await request.client.current_application().search.fields()).parse(query)
+        registry = await request.client.current_application().search.fields()
+        parsed = SearchQueryParser(registry).parse(query)
         leaves = query_leaves(parsed.expression) if parsed.expression is not None else ()
         fields = (leaf.operand if isinstance(leaf, NotExpression) else leaf for _, leaf in leaves)
         scope = (
@@ -69,6 +71,7 @@ async def open_search(
             request,
             query=query,
             records=scope is SearchTarget.records,
+            fields=registry,
             sort=sort or "",
             mode=mode,
         )

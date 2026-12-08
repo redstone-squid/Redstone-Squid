@@ -85,7 +85,7 @@ class GuidedSearch(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
         self,
         client: RedstoneSquid,
         *,
-        scope: SearchScope,
+        parser: SearchQueryParser,
         query: CatalogueQuery,
         sort: str,
         on_apply: Callable[[SearchSelection], Awaitable[None]],
@@ -94,16 +94,12 @@ class GuidedSearch(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
     ) -> None:
         self._client = client
         self.creators = creators
-        self.scope = scope
+        self.scope = parser.scope
         self.query = query
         self.sort = sort
         self.on_apply = on_apply
         self.actions = actions
-        self.parser = SearchQueryParser(scope=scope)
-
-    @override
-    async def on_load(self) -> None:
-        self.parser = SearchQueryParser(await self._client.current_application().search.fields(), scope=self.scope)
+        self.parser = parser
 
     @property
     def clauses(self) -> tuple[QueryExpression, ...]:

@@ -18,6 +18,7 @@ from squid.core.pagination import PageAnchor
 from squid.core.records.application.metrics import MetricUnit, RecordMetric
 from squid.core.records.domain import RecordCriterion
 from squid.core.search.application import SearchQueryParser, SearchService
+from squid.core.search.application.fields import FieldRegistry
 from squid.core.search.application.results import BuildSearchHit, MetadataSearchHit, RecordSearchHit, SearchPage
 from squid.core.search.domain import FieldMatch, SearchEvidence, SearchMatch, SearchQuery, SearchRequest, SearchScope
 from tests.support.catalogue import catalogue_name
@@ -37,7 +38,7 @@ class SearchRecorder(SearchService):
         self.suggestions: list[tuple[str, int]] = []
 
     @override
-    async def search(self, request: SearchRequest) -> SearchPage:
+    async def search(self, request: SearchRequest, *, registry: FieldRegistry | None = None) -> SearchPage:
         self.requests.append(request)
         return self.page
 

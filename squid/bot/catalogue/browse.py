@@ -50,7 +50,7 @@ from squid.core.permissions.domain.catalogue import (
 from squid.core.records.application.read_models import PublicRecordSummary
 from squid.core.records.domain import RecordCriterion, RecordVersionShortcut
 from squid.core.search.application.completion import render_value
-from squid.core.search.application.fields import DEFAULT_FIELD_REGISTRY
+from squid.core.search.application.fields import DEFAULT_FIELD_REGISTRY, FieldRegistry
 from squid.core.search.application.parser import QuerySyntaxError, SearchQueryParser
 from squid.core.search.application.results import RecordDocumentKey
 from squid.core.search.domain import RecordQuery, SearchMode, SearchRequest, SearchResultAnchor, SearchScope, SearchSort
@@ -395,6 +395,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
     _creator_names: Mapping[str, str] = sl.state(factory=dict, opaque=True)
     _sort: str = sl.state("")
     _search_mode: SearchMode = sl.state(SearchMode.LEXICAL)
+    _search_fields: FieldRegistry = sl.state(DEFAULT_FIELD_REGISTRY, opaque=True)
     _build_search: _TabSearch = sl.state(_TabSearch())
     _record_search: _TabSearch = sl.state(_TabSearch(query=CatalogueQuery(RecordQuery(None, ""))))
     _guided: GuidedSearch | None = sl.state(None, opaque=True)
@@ -420,7 +421,6 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
         self._build_search_help = search_help(records=False, apply_example=self._apply_search_example)
         self._record_search_help = search_help(records=True, apply_example=self._apply_search_example)
         self._client = client
-        self._search_fields = DEFAULT_FIELD_REGISTRY
         self._mode = "records" if initial_records else "builds"
         self._query = self._record_search.query if self._mode == "records" else self._build_search.query
         self._records = {
@@ -508,7 +508,6 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
             record_tools=record_tools,
             initial_records=initial_records,
         )
-        screen._search_fields = await request.client.current_application().search.fields()
         if restore_preferences:
             await screen._restore_preferences(application.accounts)
         return screen
@@ -516,7 +515,10 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
     async def _restore_preferences(self, accounts: AccountService) -> None:
         if self._actor_account_id is None:
             return
-        for preference in await accounts.catalogue_preferences():
+        preferences = await accounts.catalogue_preferences()
+        if any(preference.filters or preference.sort for preference in preferences):
+            self._search_fields = await self._client.current_application().search.fields()
+        for preference in preferences:
             scope = SearchScope(preference.scope)
             parser = SearchQueryParser(self._search_fields, scope=scope)
             try:
@@ -532,7 +534,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
                 self._build_search = tab
         active = self._record_search if self._mode == "records" else self._build_search
         if active.query.text or active.sort:
-            await self._run_search(active.query, active.sort)
+            await self._run_search(active.query, active.sort, registry=self._search_fields)
 
     async def _save_preferences(self) -> None:
         if self._actor_account_id is not None:
@@ -552,14 +554,20 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
         sort: str = "",
         mode: SearchMode = SearchMode.LEXICAL,
         typed: bool = True,
+        fields: FieldRegistry | None = None,
     ) -> Self:
         """Open search results in the catalogue.
 
         A typed query keeps its spelling in the summary; otherwise each filter is described.
         """
         screen = await cls.create(request, initial_records=records, restore_preferences=False)
+        screen._search_fields = (
+            fields if fields is not None else await request.client.current_application().search.fields()
+        )
         screen._search_mode = mode
-        await screen._run_search(CatalogueQuery.from_text(screen._search_parser, query, typed=typed), sort)
+        await screen._run_search(
+            CatalogueQuery.from_text(screen._search_parser, query, typed=typed), sort, registry=screen._search_fields
+        )
         return screen
 
     @router.route("/builds")
@@ -707,7 +715,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
             if saved.query.parsed.expression is not None or saved.sort:
                 await self._run_search(saved.query, saved.sort)
             if expanded:
-                self._open_search_editor()
+                await self._open_search_editor()
         await self._browser._back(event)
 
     async def _open_holder(self, build_id: int, event: sl.ActionEvent[Any]) -> None:
@@ -920,16 +928,17 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
         if self._guided is not None:
             self._guided = None
             return
-        self._open_search_editor()
+        await self._open_search_editor()
 
-    def _open_search_editor(self) -> None:
+    async def _open_search_editor(self) -> None:
         async def selected(selection: SearchSelection) -> None:
             await self._run_search(selection.query, selection.sort)
             await self._save_preferences()
 
+        self._search_fields = await self._client.current_application().search.fields()
         self._guided = GuidedSearch(
             self._client,
-            scope=self._search_scope,
+            parser=self._search_parser,
             query=self._query,
             sort=self._sort,
             on_apply=selected,
@@ -976,7 +985,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
             self._guided.sort = self._sort
         await self._save_preferences()
 
-    async def _run_search(self, query: CatalogueQuery, sort: str) -> None:
+    async def _run_search(self, query: CatalogueQuery, sort: str, *, registry: FieldRegistry | None = None) -> None:
         expression = query.parsed.expression
         focus = self._search_focus() if sort != self._sort and expression == self._query.parsed.expression else None
         if (
@@ -1002,7 +1011,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
             parsed_query=query.effective_query(self._search_parser),
             anchor=focus.anchor if focus is not None else None,
         )
-        page = await self._client.current_application().search.search(request)
+        page = await self._client.current_application().search.search(request, registry=registry)
         self._creator_names = await self._load_creator_names(expression)
         results = SearchScreen(
             self._client,

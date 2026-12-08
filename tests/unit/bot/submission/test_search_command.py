@@ -53,13 +53,15 @@ class RecordingSearch(SearchService):
     def __init__(self, registry: FieldRegistry = DEFAULT_FIELD_REGISTRY) -> None:
         self.requests: list[SearchRequest] = []
         self.registry = registry
+        self.field_reads = 0
 
     @override
     async def fields(self) -> FieldRegistry:
+        self.field_reads += 1
         return self.registry
 
     @override
-    async def search(self, request: SearchRequest) -> SearchPage:
+    async def search(self, request: SearchRequest, *, registry: FieldRegistry | None = None) -> SearchPage:
         self.requests.append(request)
         return SearchPage(hits=(), total=0, next=None, prev=None)
 
@@ -103,14 +105,12 @@ async def _run(cog: BuildCommands[Any], **kwargs: Any) -> BuildBrowseScreen | Se
         request: Any, *, initial_records: bool = False, restore_preferences: bool = True
     ) -> BuildBrowseScreen:
         assert not restore_preferences
-        screen = _screen(
+        return _screen(
             initial_id=None,
             records=AsyncMock(spec=PublicRecordQueryService),
             initial_records=initial_records,
             search=cog.bot.application.search,
         )
-        screen._search_fields = await cog.bot.application.search.fields()
-        return screen
 
     with patch.object(BuildBrowseScreen, "create", side_effect=create):
         request = cast(
@@ -130,6 +130,7 @@ async def test_a_descending_sort_suggestion_survives_the_trip() -> None:
 
     await _run(_cog(search), query="doors", sort="-width")
 
+    assert search.field_reads == 1
     sort = search.requests[0].sort
     assert sort is not None
     assert (sort.field, sort.direction) == ("width", SortDirection.DESCENDING)
@@ -313,7 +314,7 @@ async def test_registered_fields_survive_opening_the_catalogue(scope: SearchTarg
 async def test_search_jump_form_preserves_the_query_and_fetches_the_requested_page() -> None:
     class PagedSearch(RecordingSearch):
         @override
-        async def search(self, request: SearchRequest) -> SearchPage:
+        async def search(self, request: SearchRequest, *, registry: FieldRegistry | None = None) -> SearchPage:
             self.requests.append(request)
             return SearchPage(
                 hits=tuple(

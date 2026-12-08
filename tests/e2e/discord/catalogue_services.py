@@ -20,7 +20,7 @@ class CatalogueSearch(SearchService):
         return DEFAULT_FIELD_REGISTRY
 
     @override
-    async def search(self, request: SearchRequest) -> SearchPage:
+    async def search(self, request: SearchRequest, *, registry: FieldRegistry | None = None) -> SearchPage:
         self.requests.append(request)
         if request.scope is SearchScope.RECORDS:
             hit = RecordSearchHit(

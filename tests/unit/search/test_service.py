@@ -33,6 +33,7 @@ from squid.core.search.domain import (
     SearchScope,
     SearchSort,
 )
+from squid.core.search.domain.fields import FieldType
 from squid.core.search.domain.models import SearchRange
 from tests.support.catalogue import catalogue_name
 from tests.support.public_builds import NoPublicBuilds
@@ -172,6 +173,22 @@ async def test_service_resolves_the_sort_field_before_searching() -> None:
     await service.search(SearchRequest("door", sort=SearchSort("width")))
 
     assert backend.calls[0][2] == DEFAULT_FIELD_REGISTRY.resolve("width")
+
+
+async def test_sort_uses_the_same_registered_tag_that_parsed_the_query() -> None:
+    backend = FakeSearchBackend()
+    service = SearchService(uow_factory=partial(SearchUnitOfWork, backend), builds=NoPublicBuilds())
+    field = FieldDefinition("custom_flag", FieldType.BOOLEAN, storage_name="tag:42", supports_sort=True)
+    registry = DEFAULT_FIELD_REGISTRY.extended((field,))
+    parsed = SearchQueryParser(registry, scope=SearchScope.BUILDS).parse("custom_flag:true")
+    assert isinstance(parsed, BuildQuery)
+    request = SearchRequest(
+        "custom_flag:true", scope=SearchScope.BUILDS, parsed_query=parsed, sort=SearchSort("custom_flag")
+    )
+
+    await service.search(request, registry=registry)
+
+    assert backend.calls == [(request, parsed, field)]
 
 
 async def test_service_uses_the_scoped_tree_without_reparsing_display_text() -> None:

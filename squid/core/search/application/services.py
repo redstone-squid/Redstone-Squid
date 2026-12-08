@@ -79,18 +79,18 @@ class SearchService:
         self._builds = builds
         self._embedding_model = embedding_model
 
-    async def search(self, request: SearchRequest) -> SearchPage:
+    async def search(self, request: SearchRequest, *, registry: FieldRegistry | None = None) -> SearchPage:
         """Parse the request, fetch results, and add offset-based page links.
 
-        An unknown or unsortable sort field raises ValidationError.
+        A caller that just parsed the query can supply the same registry for
+        ranges and sorting. An unknown or unsortable sort field raises ValidationError.
 
         Semantic searches generate their query vector before opening the search
         transaction. An embedding failure is logged and leaves the backend to
         return lexical results with a warning.
         """
-        registry = (
-            await self.fields() if request.parsed_query is None or request.sort is not None or request.ranges else None
-        )
+        if registry is None and (request.parsed_query is None or request.sort is not None or request.ranges):
+            registry = await self.fields()
         query: SearchQuery | None = request.parsed_query
         clauses: tuple[QueryClause, ...] = ()
         if query is None:

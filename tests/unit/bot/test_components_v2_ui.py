@@ -30,6 +30,7 @@ from squid.core.media.application.build_media import PublishedBuildMedia, Publis
 from squid.core.messages.domain import MessageRef, MessageSnapshot
 from squid.core.records.domain import RecordCriterion
 from squid.core.search.application import SearchService
+from squid.core.search.application.fields import FieldRegistry
 from squid.core.search.application.results import BuildSearchHit, RecordSearchHit, SearchPage
 from squid.core.search.domain import SearchRequest
 from squid.core.sponsors import PublicSponsor
@@ -61,7 +62,7 @@ class SearchRecorder(SearchService):
         self.calls: list[SearchRequest] = []
 
     @override
-    async def search(self, request: SearchRequest) -> SearchPage:
+    async def search(self, request: SearchRequest, *, registry: FieldRegistry | None = None) -> SearchPage:
         self.calls.append(request)
         raise AssertionError("the seeded first page must not be fetched again")
 

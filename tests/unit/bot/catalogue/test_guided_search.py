@@ -31,7 +31,7 @@ def editor(query: str = "") -> GuidedSearch:
     search.fields.return_value = DEFAULT_FIELD_REGISTRY
     return GuidedSearch(
         cast(Any, FakeClient.serving(cast(Any, SimpleNamespace(search=search)))),
-        scope=SearchScope.BUILDS,
+        parser=SearchQueryParser(scope=SearchScope.BUILDS),
         query=CatalogueQuery.from_text(SearchQueryParser(scope=SearchScope.BUILDS), query),
         sort="",
         on_apply=AsyncMock(),
