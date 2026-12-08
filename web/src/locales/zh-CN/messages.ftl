@@ -45,7 +45,6 @@ builds-sort-current = 排序：{ $order }
 builds-sort-newest = 最新
 builds-sort-fastest = 开启最快
 builds-sort-smallest = 最小
-builds-sort-reported-volume = 报告体积最小
 builds-sort-updated = 最近更新
 builds-search-these = 搜索这些作品
 builds-clear-filters = 清除筛选

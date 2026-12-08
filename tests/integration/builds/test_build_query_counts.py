@@ -215,7 +215,7 @@ async def test_private_provider_identity_does_not_reveal_credit_ownership_on_a_p
     assert profile.aliases == ()
 
 
-async def test_reported_volume_is_projected_and_sorted_independently(
+async def test_volume_projection_and_sort_include_a_build_without_dimensions(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     sessions = migrated_session_factory
@@ -249,11 +249,9 @@ async def test_reported_volume_is_projected_and_sorted_independently(
     statuses = frozenset({BuildStatus.APPROVED})
     async with repository() as uow:
         volume = await uow.builds.list_summaries(statuses=statuses, sort=BuildListSort.SMALLEST_VOLUME, page_size=20)
-        reported = await uow.builds.list_summaries(statuses=statuses, sort=BuildListSort.REPORTED_VOLUME, page_size=20)
 
     assert [item.id for item in volume.items] == [calculated_id, reported_id]
-    assert [item.id for item in reported.items] == [reported_id, calculated_id]
-    summary = reported.items[0]
+    summary = volume.items[1]
     assert summary.dimensions.width is None
     assert summary.volume == summary.reported_volume == 96
     assert summary.volume_approximate
@@ -263,5 +261,6 @@ async def test_reported_volume_is_projected_and_sorted_independently(
         indexed = await SearchProjectionLoader(session).load("build", str(reported_id))
         assert indexed is not None
         values = {value.field: value.value for value in indexed.values}
-        assert values["volume"] == values["reported_volume"] == Decimal(96)
+        assert values["volume"] == Decimal(96)
+        assert "reported_volume" not in values
         assert not {"width", "height", "depth"} & values.keys()

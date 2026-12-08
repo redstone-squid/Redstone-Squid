@@ -1419,8 +1419,6 @@ def _build_order(sort: BuildListSort) -> KeysetOrder:
             return KeysetOrder(sort, opening, Build.id, descending=False)
         case BuildListSort.SMALLEST_VOLUME:
             return KeysetOrder(sort, Build.catalogue_volume_order(), Build.id, descending=False)
-        case BuildListSort.REPORTED_VOLUME:
-            return KeysetOrder(sort, Build.reported_volume, Build.id, descending=False)
         case BuildListSort.TITLE:
             indexed = (
                 select(SearchDocument.title)

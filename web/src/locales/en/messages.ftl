@@ -52,7 +52,6 @@ builds-sort-current = Sort: { $order }
 builds-sort-newest = Newest
 builds-sort-fastest = Fastest opening
 builds-sort-smallest = Smallest
-builds-sort-reported-volume = Smallest reported volume
 builds-sort-updated = Recently updated
 builds-search-these = Search these
 builds-clear-filters = Clear filters

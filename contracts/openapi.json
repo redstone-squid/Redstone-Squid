@@ -43218,7 +43218,6 @@
           "updated",
           "fastest_open",
           "smallest_volume",
-          "reported_volume",
           "title"
         ],
         "title": "BuildListSort",

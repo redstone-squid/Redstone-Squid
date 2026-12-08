@@ -80,7 +80,6 @@ class BuildListSort(StrEnum):
     UPDATED = "updated"
     FASTEST_OPEN = "fastest_open"
     SMALLEST_VOLUME = "smallest_volume"
-    REPORTED_VOLUME = "reported_volume"
     TITLE = "title"
 
 

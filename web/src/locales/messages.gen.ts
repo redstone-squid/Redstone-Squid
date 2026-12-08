@@ -623,18 +623,6 @@ export function buildsSortSmallest(locale: Locale = getLocale()): string {
   }
 }
 
-/** Smallest reported volume */
-export function buildsSortReportedVolume(locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return "Smallest reported volume";
-    case "zh-CN":
-      return "报告体积最小";
-    case "en-XA":
-      return "[" + "Šɱåļļéšţ ŕéþöŕţéđ ṽöļûɱé" + "··········]";
-  }
-}
-
 /** Recently updated */
 export function buildsSortUpdated(locale: Locale = getLocale()): string {
   switch (locale) {

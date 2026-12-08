@@ -477,8 +477,6 @@ class SearchProjectionLoader:
         volume, _ = build.catalogue_volume
         if volume is not None:
             values.append(FieldValue("volume", Decimal(volume)))
-        if build.reported_volume is not None:
-            values.append(FieldValue("reported_volume", Decimal(build.reported_volume)))
         if isinstance(build, Door):
             values.extend(
                 FieldValue(name, Decimal(value))

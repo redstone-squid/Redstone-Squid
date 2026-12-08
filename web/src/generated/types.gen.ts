@@ -390,7 +390,7 @@ export type BuildLinks = {
  * never moves a row, which makes it the order for full traversal.
  *
  */
-export type BuildListSort = 'id' | 'newest' | 'oldest' | 'updated' | 'fastest_open' | 'smallest_volume' | 'reported_volume' | 'title';
+export type BuildListSort = 'id' | 'newest' | 'oldest' | 'updated' | 'fastest_open' | 'smallest_volume' | 'title';
 
 /**
  * BuildMedia
