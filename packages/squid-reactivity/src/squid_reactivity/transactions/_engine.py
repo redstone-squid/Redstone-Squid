@@ -15,7 +15,7 @@ from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from enum import Enum, auto
 from threading import Thread, current_thread
-from typing import TYPE_CHECKING, Any, Protocol, cast, override
+from typing import TYPE_CHECKING, Any, Protocol, override
 
 from squid_reactivity._access import (
     _CURRENT_TRANSACTION,
@@ -247,7 +247,7 @@ class _TransactionEngine:
         """This transaction's pending write to `cell`, if it has made one."""
         # stage() stores each value under its matching cell; the dictionary erases
         # their shared type only so it can hold fields of different types.
-        return cast(_Staged[ValueT] | None, self.writes.get(cell))
+        return self.writes.get(cell)
 
     def observe(self, cell: _Cell[Any], *, strong: bool) -> None:
         """Record the first committed version read from a shared cell.
