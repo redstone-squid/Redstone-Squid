@@ -287,7 +287,7 @@ class _Wiring:
 
     Every draw of a root uses one: new candidates, the renewal screen, and repaints of
     the confirmed scene. A busy repaint names the pressed control in `relabel` to show
-    its pending label; disabling the controls is left to `_disable_all`. `keys` records
+    its pending label; disabling the controls is left to `_disable_controls`. `keys` records
     each binding the renderer wired, so a draw can check it matches its plan.
     """
 
@@ -310,10 +310,12 @@ class _Wiring:
         return _WiredSelect(node, self.root, key, self.generation)
 
 
-def _disable_all(view: discord.ui.LayoutView | discord.ui.View) -> None:
+def _disable_controls(view: discord.ui.LayoutView | discord.ui.View) -> None:
     children = view.walk_children() if isinstance(view, discord.ui.LayoutView) else view.children
     for item in children:
         target = item.item if isinstance(item, discord.ui.DynamicItem) else item
+        if isinstance(target, discord.ui.Button) and target.url is not None:
+            continue
         if isinstance(target, discord.ui.Button | discord.ui.Select) or hasattr(target, "disabled"):
             # Guarded by `hasattr`, which neither checker narrows through.
             target.disabled = True  # pyright: ignore[reportAttributeAccessIssue]  # pyrefly: ignore

@@ -39,7 +39,9 @@ class Screen(Component[ClassicTarget]):
 
         return [
             Article(Heading("Piston door"), (Paragraph(f"pressed {self.presses}"),)),
-            Actions((Action("press", "Press", press),), key="controls"),
+            Actions(
+                (Action("press", "Press", press), sl.link("Docs", "https://example.org", key="docs")), key="controls"
+            ),
         ]
 
 
@@ -137,6 +139,17 @@ class TestSharedContracts:
         assert message_root.target is target
         render_for(target, message_root)
         assert message_root.target is target
+
+    async def test_finishing_keeps_url_buttons_available(self, target) -> None:
+        message = message_for(target)
+        message_root = message_root_for(target)
+        await message_root.send(delivered_to(message))
+
+        await message_root.finish()
+
+        view = message.edits[-1].kwargs["view"]
+        buttons = {item.label: item.disabled for item in view.walk_children() if isinstance(item, discord.ui.Button)}
+        assert buttons == {"Press": True, "Docs": False}
 
     async def test_a_finished_message_root_stops_its_view(self, target) -> None:
         message_root = message_root_for(target)

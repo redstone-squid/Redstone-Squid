@@ -45,7 +45,7 @@ from squid_ui.ext.discord.messages.wiring import (
     AnyMountedView,
     ClassicMountedView,
     MountedView,
-    _disable_all,
+    _disable_controls,
     _Wiring,
 )
 from squid_ui.ext.discord.planning.discord import CLASSIC_TARGET_ID, V2_TARGET_ID
@@ -556,7 +556,7 @@ class _Presenter[RenderTargetT: DiscordTarget]:
                         raise TypeError(error)
                     cleanup.callback(view.stop)
                     if disabled:
-                        _disable_all(view)
+                        _disable_controls(view)
                     drawn.append(_DrawnMessage(message, view, rendered))
                 hit = render_cache.snapshot().hits > before.hits
                 renderer_span.set_attribute("program_cache_hit", hit)
@@ -661,7 +661,7 @@ class _Presenter[RenderTargetT: DiscordTarget]:
             # it would take the live controls' dispatch entries with it.
             presentation = self._renderer(None).draw(plan.scene, plan=plan, wire=wiring)
             if busy and presentation.view is not None:
-                _disable_all(presentation.view)
+                _disable_controls(presentation.view)
             return await self.publication.first.write(presentation, keep_attachments=True, through=through)
 
     # --- Loading and presenting --------------------------------------------------------
