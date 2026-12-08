@@ -167,6 +167,7 @@ def navigation_candidate[R](
             "".join(tree.plain(part) for part in resolve_text(node.label, context.localization).nodes),
             controls.Action(node.key, node.mode),
             style=controls.button_style(node.tone, node.emphasis),
+            disabled=not node.available,
         )
         binding = ActionBinding(
             node.key,
@@ -196,7 +197,12 @@ def navigation_candidate[R](
             )
             if isinstance(node, sem.RoutedChoices)
             else controls.Select(
-                options, controls.Action(node.key), placeholder, min_values=node.minimum, max_values=node.maximum
+                options,
+                controls.Action(node.key),
+                placeholder,
+                min_values=node.minimum,
+                max_values=node.maximum,
+                disabled=not node.available,
             ),
             navigation=True,
         )

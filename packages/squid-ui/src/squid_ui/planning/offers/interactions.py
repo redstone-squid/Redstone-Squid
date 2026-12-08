@@ -428,7 +428,11 @@ def _choice_rows_offers[RenderTargetT](
                 "choices.select",
                 SelectRealization(
                     controls.Select(
-                        options, controls.Action(action), min_values=value.minimum, max_values=value.maximum
+                        options,
+                        controls.Action(action),
+                        min_values=value.minimum,
+                        max_values=value.maximum,
+                        disabled=not value.available,
                     ),
                     summaries=summaries,
                 ),
@@ -444,7 +448,9 @@ def _choice_rows_offers[RenderTargetT](
 
     def fragment(start: int, end: int) -> Realization:
         return SelectRealization(
-            controls.Select(options[start:end], controls.Action(action), min_values=value.minimum),
+            controls.Select(
+                options[start:end], controls.Action(action), min_values=value.minimum, disabled=not value.available
+            ),
             summaries=summaries[boundaries[start] : boundaries[end]],
         )
 
@@ -562,7 +568,12 @@ def _choices_offers[RenderTargetT](
     else:
         payload = SelectRealization(
             controls.Select(
-                options, controls.Action(key), placeholder, min_values=value.minimum, max_values=value.maximum
+                options,
+                controls.Action(key),
+                placeholder,
+                min_values=value.minimum,
+                max_values=value.maximum,
+                disabled=not value.available,
             )
         )
         binding = ActionBinding(
@@ -654,7 +665,10 @@ def action_control_offers[RenderTargetT](
                 label=value.label,
             )
             payload = ControlRealization(
-                label, controls.Action(key, value.mode), style=controls.button_style(value.tone, value.emphasis)
+                label,
+                controls.Action(key, value.mode),
+                style=controls.button_style(value.tone, value.emphasis),
+                disabled=not value.available,
             )
         case sem.RoutedAction():
             payload = ControlRealization(

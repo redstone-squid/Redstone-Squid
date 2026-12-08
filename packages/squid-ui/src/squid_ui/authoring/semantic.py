@@ -622,6 +622,8 @@ class FormTrigger[ContextT = object](Adaptable[RenderTarget, ContextT]):
     None keeps the opened form submittable after its trigger disappears.
     """
 
+    available: bool = field(default=True, kw_only=True)
+
     def __post_init__(self) -> None:
         if self.spec.on_submit is None:
             message = "a FormTrigger needs a spec with on_submit; see FormSpec.of"
@@ -758,6 +760,7 @@ class Choices[ContextT = object](Adaptable[RenderTarget, ContextT]):
     minimum: int = 1
     maximum: int = 1
     flexibility: Flexibility = Flexibility.NORMAL
+    available: bool = field(default=True, kw_only=True)
     rows: tuple[ChoiceRow, ...] = field(default=(), kw_only=True)
     placeholder: TextLike | None = field(default=None, kw_only=True)
     """Shown in a menu while nothing is selected."""

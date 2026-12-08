@@ -112,6 +112,7 @@ def interaction_changes[ContextT](
             changes = (
                 ("choices", other is None or source.choices != other.choices),
                 ("rows", other is None or source.rows != other.rows),
+                ("available", other is None or source.available != other.available),
                 ("selection", other is None or source.selection != other.selection),
                 ("minimum", other is None or source.minimum != other.minimum),
                 ("maximum", other is None or source.maximum != other.maximum),
@@ -140,6 +141,7 @@ def interaction_changes[ContextT](
             other = target if isinstance(target, sem.FormTrigger) else None
             changes = (
                 ("spec", other is None or source.spec != other.spec),
+                ("available", other is None or source.available != other.available),
                 ("on_submit", other is None or source.on_submit != other.on_submit),
                 ("mode", other is None or source.mode != other.mode),
                 ("guard", other is None or source.guard != other.guard),

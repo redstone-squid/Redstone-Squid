@@ -3,12 +3,14 @@
 from dataclasses import dataclass
 from typing import override
 
+import discord
+
 import squid_ui as sl
 import squid_ui_widgets as sp
 from squid_ui import testing as engine
 from squid_ui.chrome import DEFAULT_CHROME
 from squid_ui.ext.discord.target_types import ComponentsV2Target
-from squid_ui.ext.discord.testing import stage
+from squid_ui.ext.discord.testing import commit_render, stage
 from squid_ui_widgets._window import source_navigation_state
 
 
@@ -92,23 +94,46 @@ async def test_on_back_replaces_returning_to_the_list() -> None:
 
 async def test_navigating_keeps_the_previous_window_visible_while_the_next_is_pending() -> None:
     """Retain the loaded page until its replacement is ready."""
-    source, loaded = await _loaded((Entry("a", "A"), Entry("b", "B"), Entry("c", "C")))
+    source, loaded = await _loaded((Entry("a", "A"), Entry("b", "B"), Entry("c", "C")), fixed_groups=True)
     browser = sp.Browser(
         source,
         identity=lambda item: item.key,
         label=lambda item: item.label,
         detail=lambda item: item.label,
         fetch_size=2,
+        show_fetch_size=True,
     )
     browser.session.replace(loaded)
 
-    browser.session.move("next", revision=browser.session.revision)
+    def controls(view: discord.ui.LayoutView) -> list[list[tuple[str, bool]]]:
+        return [
+            [
+                (item.label or "", item.disabled)
+                if isinstance(item, discord.ui.Button)
+                else (", ".join(option.label for option in item.options), item.disabled)
+                for item in row.children
+                if isinstance(item, discord.ui.Button | discord.ui.Select)
+            ]
+            for row in view.walk_children()
+            if isinstance(row, discord.ui.ActionRow)
+        ]
 
-    assert browser.session.busy
-    assert browser.session.snapshot is not None and browser.session.snapshot.loaded == loaded
-    rendered = "\n".join(engine.texts(engine.render_tree(browser)) + engine.labels(engine.render_tree(browser)))
-    assert "A" in rendered
-    assert "Loading" in rendered
+    async with stage(browser, owner=object(), nav=sl.page_jump_nav) as ui:
+        before = controls(commit_render(ui.root))
+        browser.session.move("next", revision=browser.session.revision)
+
+        assert browser.session.busy
+        assert browser.session.snapshot is not None and browser.session.snapshot.loaded == loaded
+        assert "Loading" in "\n".join(engine.texts(engine.render_tree(browser)))
+        pending = controls(commit_render(ui.root))
+        assert pending == [[(label, True) for label, _ in row] for row in before]
+        assert sum(map(len, pending)) == 5  # picker, previous, next, jump, fetch size
+
+        assert browser.session.operation is not None
+        await browser.session.operation
+        ready = controls(commit_render(ui.root))
+        assert ready[0] == [("C", False)]
+        assert [disabled for _, disabled in ready[1]] == [False, True, False, False]
 
 
 async def test_the_overview_hook_receives_the_loaded_window() -> None:

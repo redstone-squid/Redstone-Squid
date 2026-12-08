@@ -170,6 +170,7 @@ class NavigationContext:
     """
 
     chrome: Chrome = dataclass_field(default=DEFAULT_CHROME, kw_only=True)
+    available: bool = dataclass_field(default=True, kw_only=True)
     jump_route: str | None = None
     """Persistent button route that opens a page-number form, when provided by the host."""
     fetch_size: sem.FormTrigger | None = dataclass_field(default=None, kw_only=True)
@@ -364,13 +365,22 @@ def _controls(context: NavigationContext, *extra: sem.RoutedAction | sem.FormTri
         )
 
     previous = (
-        (control(state.previous_label, context.on_previous, state.previous_key, state.has_previous),)
+        (
+            control(
+                state.previous_label, context.on_previous, state.previous_key, context.available and state.has_previous
+            ),
+        )
         if state.backward
         else ()
     )
     size = (context.fetch_size,) if context.fetch_size is not None else ()
     return sem.Actions(
-        (*previous, control(state.next_label, context.on_next, state.next_key, state.has_next), *extra, *size),
+        (
+            *previous,
+            control(state.next_label, context.on_next, state.next_key, context.available and state.has_next),
+            *extra,
+            *size,
+        ),
         key=f"{state.next_key}.navigation",
     )
 
@@ -386,6 +396,7 @@ def fetch_size_button(
     on_change: Callable[[ActionEvent, int], Awaitable[None]],
     *,
     maximum: int | None = None,
+    available: bool = True,
     chrome: Chrome = DEFAULT_CHROME,
 ) -> sem.FormTrigger:
     """Offer a portable form that changes an application's items-per-page value."""
@@ -397,6 +408,7 @@ def fetch_size_button(
             on_submit=SubmitFetchSize(on_change),
             mode=ActionMode.REBASE,
         ),
+        available=available,
     )
 
 
@@ -433,13 +445,21 @@ def page_select_nav(context: NavigationContext) -> Sequence[NavNode]:
     choices = tuple(sem.Choice(str(page), label(page + 1)) for page in seek_pages(state.index, state.extent))
     placeholder = state.seek_label or None
     picker = (
-        sem.RoutedChoices(state.seek_key, choices, seek, placeholder=placeholder, selected=(str(state.index),))
+        sem.RoutedChoices(
+            state.seek_key,
+            choices,
+            seek,
+            placeholder=placeholder,
+            selected=(str(state.index),),
+            available=context.available,
+        )
         if isinstance(seek, str)
         else sem.Choices(
             state.seek_key,
             choices,
             selection=Controlled((str(state.index),), SeekPageSelection(seek)),
             placeholder=placeholder,
+            available=context.available,
         )
     )
     return (_controls(context), picker)
@@ -456,7 +476,12 @@ def page_jump_nav(context: NavigationContext) -> Sequence[NavNode]:
         return default_nav(context)
     label = state.seek_label or context.chrome.jump_to_page
     if context.jump_route is not None:
-        return (_controls(context, sem.RoutedAction(f"{state.seek_key}.jump", label, context.jump_route)),)
+        return (
+            _controls(
+                context,
+                sem.RoutedAction(f"{state.seek_key}.jump", label, context.jump_route, available=context.available),
+            ),
+        )
     if not callable(seek):
         return default_nav(context)
     trigger = sem.FormTrigger(
@@ -468,5 +493,6 @@ def page_jump_nav(context: NavigationContext) -> Sequence[NavNode]:
             mode=ActionMode.REBASE,
         ),
         unavailable=context.chrome.page_jump_unavailable,
+        available=context.available,
     )
     return (_controls(context, trigger),)

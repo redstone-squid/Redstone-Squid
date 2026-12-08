@@ -254,6 +254,7 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
                 on_change=partial(self._selected, self.session.revision),
                 minimum=1,
                 maximum=1,
+                available=not self.session.busy,
             )
         else:
             listing = self.empty
@@ -293,6 +294,7 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
                 self.fetch_size,
                 partial(self._resize, self.session.revision),
                 maximum=_MAX_FETCH_SIZE,
+                available=not self.session.busy,
                 chrome=chrome,
             )
             if self.show_fetch_size
@@ -309,6 +311,7 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
                     partial(self._seek, self.session.revision) if state.extent is not None else None,
                     chrome=chrome,
                     fetch_size=size,
+                    available=not self.session.busy,
                 )
             )
         )

@@ -283,7 +283,8 @@ def semantic_graph[RenderTargetT, ContextT](
                             ChooseChoice(commit, choice.key, value.maximum),
                             tone=choice.tone,
                             emphasis=sem.Emphasis.STRONG if choice.key in previous else sem.Emphasis.NORMAL,
-                            available=choice.available
+                            available=value.available
+                            and choice.available
                             and (
                                 len(previous) > value.minimum
                                 if choice.key in previous

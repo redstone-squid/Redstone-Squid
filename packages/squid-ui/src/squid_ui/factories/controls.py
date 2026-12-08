@@ -62,6 +62,7 @@ def form_trigger[ContextT](
     emphasis: Emphasis = Emphasis.NORMAL,
     guard: Guard | None = None,
     record: History | None = None,
+    available: bool = True,
 ) -> FormTrigger[ContextT]:
     """Show a control such as “Edit details” that opens the form when pressed.
 
@@ -73,7 +74,7 @@ def form_trigger[ContextT](
     if record is not None and resolved.mode is ActionMode.PARALLEL_READ:
         message = "a parallel-read form submission changes nothing, so it has nothing to record"
         raise ValueError(message)
-    return FormTrigger(key, label, resolved, tone, emphasis, guard, record)
+    return FormTrigger(key, label, resolved, tone, emphasis, guard, record, available=available)
 
 
 def action[ContextT = object](
@@ -238,6 +239,7 @@ def choices[ContextT = object](
     maximum: int = 1,
     flexibility: Flexibility = Flexibility.NORMAL,
     placeholder: TextLike | None = None,
+    available: bool = True,
 ) -> Choices[ContextT]:
     """Offer named options, such as sort order. Targets usually show a select menu.
 
@@ -258,6 +260,7 @@ def choices[ContextT = object](
         minimum,
         maximum,
         flexibility,
+        available=available,
         rows=rows,
         placeholder=Text(placeholder) if placeholder is not None else None,
     )
