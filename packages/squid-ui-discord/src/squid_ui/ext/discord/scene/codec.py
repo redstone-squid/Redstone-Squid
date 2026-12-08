@@ -129,11 +129,9 @@ _leaf_adapters = {
 def _body_to_dict(body: ComponentsV2 | ClassicMessage) -> dict[str, Any]:
     match body:
         case ComponentsV2(children=children):
-            payload = _components_adapter.dump_python(body, mode="json")
-            payload["children"] = [_node_to_dict(child) for child in children]
-            return {"kind": ComponentsV2.KIND, **payload}
+            return {"kind": ComponentsV2.KIND, "children": [_node_to_dict(child) for child in children]}
         case ClassicMessage(rows=rows):
-            payload = _classic_adapter.dump_python(body, mode="json")
+            payload = _classic_adapter.dump_python(body, mode="json", exclude={"rows"})
             payload["rows"] = [{"controls": [_node_to_dict(control) for control in row.controls]} for row in rows]
             return {"kind": ClassicMessage.KIND, **payload}
 
@@ -165,16 +163,15 @@ def _node_to_dict(node: Node | Link | PremiumButton | Button | RoutedButton) -> 
         case Link() | Button() | RoutedButton() | Select() | RoutedSelect() | EntitySelect() | Thumbnail() | Gallery():
             return {"kind": node.KIND, **_leaf_adapters[node.KIND].dump_python(node, mode="json")}
         case Row(items=items):
-            payload = _row_adapter.dump_python(node, mode="json")
-            payload["items"] = [_node_to_dict(item) for item in items]
-            return {"kind": Row.KIND, **payload}
+            return {"kind": Row.KIND, "items": [_node_to_dict(item) for item in items]}
         case Section(texts=texts, accessory=accessory):
-            payload = _section_adapter.dump_python(node, mode="json")
-            payload["texts"] = [_node_to_dict(text) for text in texts]
-            payload["accessory"] = _node_to_dict(accessory)
-            return {"kind": Section.KIND, **payload}
+            return {
+                "kind": Section.KIND,
+                "texts": [_node_to_dict(text) for text in texts],
+                "accessory": _node_to_dict(accessory),
+            }
         case Panel(children=children):
-            payload = _panel_adapter.dump_python(node, mode="json")
+            payload = _panel_adapter.dump_python(node, mode="json", exclude={"children"})
             payload["children"] = [_node_to_dict(child) for child in children]
             return {"kind": Panel.KIND, **payload}
         case Extension(kind=kind, payload=payload):
@@ -184,7 +181,7 @@ def _node_to_dict(node: Node | Link | PremiumButton | Button | RoutedButton) -> 
             except (TypeError, ValueError) as error:
                 msg = f"extension {kind!r} payload is not JSON serializable"
                 raise CodecError(msg) from error
-            data = _extension_adapter.dump_python(node, mode="json")
+            data = _extension_adapter.dump_python(node, mode="json", exclude={"payload"})
             data["payload"] = normalized
             data["extension"] = data.pop("kind")
             return {"kind": Extension.KIND, **data}
