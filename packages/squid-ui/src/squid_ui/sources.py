@@ -71,7 +71,7 @@ class SourceCapabilities:
     """Navigation, count precision, and optional fixed grouping promises.
 
     fixed_groups promises complete, fetch_size-aligned groups and consecutive neighbour
-    addresses. prefetch_initial allows the host to fetch the first batch during
+    addresses. prefetch allows the host to fetch a batch during
     delivery. That fetch must be read-only and safe to cancel and retry.
     """
 
@@ -80,7 +80,7 @@ class SourceCapabilities:
     jumpable: bool = False
     count: CountPrecision = CountPrecision.NONE
     fixed_groups: bool = False
-    prefetch_initial: bool = False
+    prefetch: bool = False
 
     def group_count[T](self, batch: Batch[T], fetch_size: int) -> int | None:
         """Count declared groups, independently of target fit certification."""

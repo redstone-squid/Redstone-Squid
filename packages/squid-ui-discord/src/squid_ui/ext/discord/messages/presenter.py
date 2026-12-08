@@ -723,8 +723,11 @@ class _Presenter[RenderTargetT: DiscordTarget]:
             raise
 
     @asynccontextmanager
-    async def prepare_send_reads(self, candidate: _Candidate[RenderTargetT]) -> AsyncGenerator[None]:
-        """Overlap opted-in reads with the first send. Publication still follows delivery."""
+    async def prepare_delivery_reads(self, candidate: _Candidate[RenderTargetT]) -> AsyncGenerator[None]:
+        """Overlap opted-in reads with a message write. Publication still follows delivery."""
+        if candidate.drawn is None:
+            yield
+            return
         with ExitStack() as reservations:
             reads = []
             for binding in candidate.tree.async_bindings:
@@ -895,15 +898,29 @@ class _Presenter[RenderTargetT: DiscordTarget]:
                     self.publication.commit(candidate, report)
             return _Presentation(PresentationStatus.WRITTEN, report.interaction_written, report.sent)
 
+    async def present_update(
+        self,
+        candidate: _Candidate[RenderTargetT],
+        *,
+        through: deliver.EditHandle | None = None,
+        source: int = 0,
+        interaction: discord.Interaction | None = None,
+        profile: OperationRecorder,
+    ) -> _Presentation:
+        async with self.prepare_delivery_reads(candidate):
+            presented = await self.present(
+                candidate, through=through, source=source, interaction=interaction, profile=profile
+            )
+            if presented.status is not PresentationStatus.ABANDONED:
+                await self.settle_visible(candidate, through=through, source=source, profile=profile)
+            return presented
+
     async def restore(
         self, through: deliver.EditHandle, *, source: int = 0, profile: OperationRecorder = NOOP_OPERATION
     ) -> _Presentation:
         """Replace the renewal screen with the application's latest render through fresh authority."""
         candidate = await self.stage_loaded(profile=profile)
-        presented = await self.present(candidate, through=through, source=source, profile=profile)
-        if presented.status is PresentationStatus.WRITTEN:
-            await self.settle_visible(candidate, through=through, source=source, profile=profile)
-        return presented
+        return await self.present_update(candidate, through=through, source=source, profile=profile)
 
     async def _deliver(
         self,
@@ -1110,12 +1127,10 @@ class _Presenter[RenderTargetT: DiscordTarget]:
                 candidate = await self.stage_loaded(profile=operation, preflight=True)
                 through = self.source(interaction, resumed=dispatch is not None and dispatch.resumed)
                 source = self.message_index(interaction)
-                presented = await self.present(
+                presented = await self.present_update(
                     candidate, through=through, source=source, interaction=interaction, profile=operation
                 )
                 presentation = presented.status
-                if presentation is not PresentationStatus.ABANDONED:
-                    await self.settle_visible(candidate, through=through, source=source, profile=operation)
                 if dispatch is not None and presented.interaction_written:
                     dispatch.acknowledge("interaction_write")
                 # An edit through the standing handle still needs a click acknowledgement.
@@ -1162,12 +1177,10 @@ class _Presenter[RenderTargetT: DiscordTarget]:
                     reuse_committed=reuse_committed,
                 )
                 try:
-                    presented = await self.present(candidate, profile=profile)
+                    presented = await self.present_update(candidate, profile=profile)
                 except Exception:
                     profile.set_result(TraceResult(TraceStatus.FAILED, presentation=PresentationStatus.FAILED))
                     raise
-                if presented.status is not PresentationStatus.ABANDONED:
-                    await self.settle_visible(candidate, profile=profile)
                 status = (
                     TraceStatus.ABANDONED if presented.status is PresentationStatus.ABANDONED else TraceStatus.COMPLETED
                 )

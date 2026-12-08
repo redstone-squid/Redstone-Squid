@@ -79,7 +79,7 @@ MAX_CREDITS_LISTED = 25
 
 class _BuildSource:
     capabilities = sl.sources.SourceCapabilities(
-        prefetch_initial=True,
+        prefetch=True,
         backward=True,
         offsets=True,
         fixed_groups=True,

@@ -28,6 +28,7 @@ CATALOGUE_PAGE_SIZE = 15
 
 class RecordSource:
     capabilities = sl.sources.SourceCapabilities(
+        prefetch=True,
         backward=True,
         offsets=True,
         jumpable=True,

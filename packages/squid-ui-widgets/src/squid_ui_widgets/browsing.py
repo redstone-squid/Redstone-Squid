@@ -176,11 +176,7 @@ class BrowseSession[ItemT](Reactive):
             self.revision += 1
             revision = self.revision
 
-            read = (
-                PreparedRead(lambda: self._resolve(request))
-                if request.base is None and request.source.capabilities.prefetch_initial
-                else None
-            )
+            read = PreparedRead(lambda: self._resolve(request)) if request.source.capabilities.prefetch else None
 
             async def resolve(_progress: ProgressReporter[None]) -> None:
                 candidate = await read() if read is not None else await self._resolve(request)

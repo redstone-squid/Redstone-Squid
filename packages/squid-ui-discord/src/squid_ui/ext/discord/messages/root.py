@@ -554,7 +554,7 @@ class MessageRoot[
                 candidate = await presenter.stage_loaded(profile=profile)
                 # The idle timeout counts from delivery, and the commit gives the view its timeout.
                 presenter.touch()
-                async with presenter.prepare_send_reads(candidate):
+                async with presenter.prepare_delivery_reads(candidate):
                     presented = await presenter.present(candidate, destination=message_destination, profile=profile)
                     if presented.sent is None:
                         profile.set_result(
