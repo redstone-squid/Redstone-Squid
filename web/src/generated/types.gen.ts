@@ -341,6 +341,10 @@ export type BuildDetail = {
     schematics?: BuildSchematicOverview | null;
     viewer?: BuildViewer | null;
     sponsor?: BuildSponsor | null;
+    predecessor_id?: number | null;
+    iteration_note?: string | null;
+    successor_ids?: Array<number>;
+    measurement_changes?: Array<MeasurementChange>;
     compatibility_evidence?: Array<CompatibilityRun>;
 };
 
@@ -1436,6 +1440,7 @@ export type DraftChangeResponse = {
  */
 export type DraftCreateRequest = {
     category: string;
+    iteration_note?: string | null;
     source_build_id?: number | null;
     origin: SubmissionOrigin;
     client_capabilities?: Array<string>;
@@ -2392,6 +2397,16 @@ export type LiveRecordLookup = DoorPointQuery | DoorRangeQuery;
  * MatchMode
  */
 export type MatchMode = 'any' | 'all';
+
+/**
+ * MeasurementChange
+ */
+export type MeasurementChange = {
+    label: string;
+    unit: string;
+    before: number | null;
+    after: number | null;
+};
 
 /**
  * MediaKind
@@ -4840,6 +4855,8 @@ export type StartImpersonation = {
 export type StoredDraftResponse = {
     viewer: DraftViewer;
     id: string;
+    predecessor_id?: number | null;
+    iteration_note?: string | null;
     source_build_id?: number | null;
     source_revision?: number | null;
     source_answers?: {

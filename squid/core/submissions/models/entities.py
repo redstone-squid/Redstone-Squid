@@ -34,6 +34,8 @@ class SubmissionDraft(Base, kw_only=True):
     """The compact current state of an account-owned submission draft."""
 
     __tablename__ = "submission_drafts"
+    predecessor_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("builds.id"), default=None)
+    iteration_note: Mapped[str | None] = mapped_column(Text, default=None)
     edit_source: Mapped[dict[str, object] | None] = mapped_column(JSONB(none_as_null=True), default=None)
     door_parameterization: Mapped[DoorParameterization | None] = mapped_column(DoorParameterizationJSON(), default=None)
     source_messages: Mapped[list[dict[str, object]]] = mapped_column(

@@ -6,6 +6,7 @@ from unittest.mock import Mock
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.builds.application.queries import BuildAccess, BuildQueryService, PublicBuildSummary
+from squid.core.builds.models import Build
 from squid.core.permissions.application.services import PermissionService
 from squid.core.unit_of_work import UnitOfWorkFactory
 from tests.support.database import TEST_WORKER
@@ -20,6 +21,10 @@ class NoPublicBuilds:
 
 class BuildQueryFake(BuildQueryService):
     """Answer access checks from the whole builds a fake's `get` and `get_public` return."""
+
+    @override
+    async def iterations(self, build: Build) -> tuple[tuple[int, ...], tuple[()]]:
+        return (), ()
 
     @override
     async def get_access(self, build_id: int) -> BuildAccess | None:

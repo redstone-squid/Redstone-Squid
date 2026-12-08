@@ -14,7 +14,12 @@ from pydantic import AnyHttpUrl, BaseModel, ConfigDict, Field
 from squid.api.v1.schemas.schematics import SchematicSummary
 from squid.core.auth.application.viewer import ViewerBallot
 from squid.core.builds.application.edit_schema import BuildChanges as BuildChanges
-from squid.core.builds.application.queries import BuildRecordSummary, PublicBuildDimensions, PublicBuildSummary
+from squid.core.builds.application.queries import (
+    BuildRecordSummary,
+    MeasurementChange,
+    PublicBuildDimensions,
+    PublicBuildSummary,
+)
 from squid.core.builds.domain import BuildStatus, DoorOpeningFilter
 from squid.core.builds.domain.compatibility import CompatibilityRun
 from squid.core.builds.domain.edit_policy import BuildEditMode
@@ -291,6 +296,10 @@ class BuildDetail(PublicBuildSummary):
     schematics: BuildSchematicOverview | None = None
     viewer: BuildViewer | None = None
     sponsor: BuildSponsor | None = None
+    predecessor_id: int | None = None
+    iteration_note: str | None = None
+    successor_ids: tuple[int, ...] = ()
+    measurement_changes: tuple[MeasurementChange, ...] = ()
     compatibility_evidence: tuple[CompatibilityRun, ...] = ()
 
     @classmethod
@@ -302,6 +311,8 @@ class BuildDetail(PublicBuildSummary):
         )
         return cls(
             **{field.name: getattr(summary, field.name) for field in fields(summary)},
+            predecessor_id=build.predecessor_id,
+            iteration_note=build.iteration_note,
             details=_details(build),
             compatibility_evidence=CompatibilityRun.group(build.compatibility_evidence, build.release_catalogue),
             submitted_at=summary.created_at,

@@ -124,8 +124,11 @@ class BrowserViews:
             if primary is not None
             else None
         )
+        successors, changes = await self.application.build_queries.iterations(build)
         detail = replace(
             BuildDetail.from_domain(build, titles),
+            successor_ids=successors,
+            measurement_changes=changes,
             approved_at=publication.approved_at,
             submitted_by=publication.submitted_by,
             last_edited=publication.last_edited,

@@ -270,6 +270,15 @@ class BuildRepository:
         by_id = await self._summaries(build_ids, approved_only=True)
         return tuple(by_id[build_id].summary for build_id in build_ids if build_id in by_id)
 
+    async def approved_successors(self, build_id: int) -> Sequence[int]:
+        return (
+            await self._session().scalars(
+                select(Build.id)
+                .where(Build.predecessor_id == build_id, Build.submission_status == BuildStatus.APPROVED)
+                .order_by(Build.id)
+            )
+        ).all()
+
     async def get_public_links(self, build_id: int) -> Sequence[BuildLink]:
         builds = Build.__table__
         return (

@@ -289,6 +289,7 @@ class DraftCreateRequest(StrictSchema):
     """Request an empty account-owned draft pinned to the current form revision."""
 
     category: StableIdentifier
+    iteration_note: str | None = Field(default=None, min_length=1, max_length=500)
     source_build_id: int | None = Field(default=None, ge=1)
     origin: SubmissionOrigin
     client_capabilities: set[StableIdentifier] = Field(default_factory=set, max_length=64)
@@ -389,6 +390,8 @@ class StoredDraftResponse(StrictSchema):
 
     viewer: DraftViewer
     id: UUID
+    predecessor_id: int | None = None
+    iteration_note: str | None = None
     source_build_id: int | None = None
     source_revision: int | None = None
     source_answers: dict[str, JsonValue] | None = None
@@ -420,6 +423,8 @@ class StoredDraftResponse(StrictSchema):
         return cls(
             viewer=draft.viewer(account_id),
             id=draft.snapshot.id,
+            predecessor_id=draft.predecessor_id,
+            iteration_note=draft.iteration_note,
             source_build_id=draft.edit_source.build_id if draft.edit_source else None,
             source_revision=draft.edit_source.revision if draft.edit_source else None,
             source_answers=(

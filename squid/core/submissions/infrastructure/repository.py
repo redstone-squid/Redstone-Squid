@@ -465,6 +465,8 @@ def _to_model(draft: StoredDraft) -> SubmissionDraft:
     snapshot = draft.snapshot
     return SubmissionDraft(
         id=snapshot.id,
+        predecessor_id=draft.predecessor_id,
+        iteration_note=draft.iteration_note,
         edit_source=_EDIT_SOURCE.dump_python(draft.edit_source, mode="json") if draft.edit_source else None,
         owner_account_id=snapshot.owner_account_id,
         schema_id=snapshot.schema_id,
@@ -543,6 +545,8 @@ def _to_stored(model: SubmissionDraft, editor_account_ids: frozenset[int] = froz
             status=model.status,
             answers=cast(Mapping[str, JSONValue], model.answers),
         ),
+        predecessor_id=model.predecessor_id,
+        iteration_note=model.iteration_note,
         edit_source=_EDIT_SOURCE.validate_python(model.edit_source) if model.edit_source else None,
         origin=model.origin,
         created_at=model.created_at,

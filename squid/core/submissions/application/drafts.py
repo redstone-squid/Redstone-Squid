@@ -119,6 +119,8 @@ class StoredDraft:
     inference_run_id: UUID | None = None
     preparation_attempt: UUID | None = None
     edit_source: DraftEditSource | None = None
+    predecessor_id: int | None = None
+    iteration_note: str | None = None
     editor_account_ids: frozenset[int] = frozenset()
 
     def __post_init__(self) -> None:
@@ -391,6 +393,9 @@ class SubmissionDraftService:
         locale: str | None,
         source_installation_id: UUID | None = None,
         edit_source: DraftEditSource | None = None,
+        initial_answers: dict[str, JSONValue] | None = None,
+        predecessor_id: int | None = None,
+        iteration_note: str | None = None,
         now: Instant | None = None,
         draft_id: UUID | None = None,
         inferred: bool = False,
@@ -432,9 +437,11 @@ class SubmissionDraftService:
                 schema_id=manifest.schema_id,
                 schema_revision=manifest.revision,
                 category=category,
-                answers=edit_source.answers if edit_source else {},
+                answers=edit_source.answers if edit_source else (initial_answers or {}),
             ),
             edit_source=edit_source,
+            predecessor_id=predecessor_id,
+            iteration_note=iteration_note,
             origin=origin,
             created_at=created_at,
             updated_at=created_at,

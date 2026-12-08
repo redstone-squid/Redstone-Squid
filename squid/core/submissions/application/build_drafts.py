@@ -1,6 +1,7 @@
 """Create and finalize revision-guarded drafts against an approved build."""
 
 from collections.abc import Mapping
+from dataclasses import replace
 from typing import Protocol
 from uuid import UUID
 
@@ -17,6 +18,7 @@ from squid.core.builds.application.edits import (
 )
 from squid.core.builds.application.services import BuildService
 from squid.core.builds.domain import BuildStatus
+from squid.core.builds.domain.credits import Credit
 from squid.core.builds.errors import BuildNotFoundError
 from squid.core.builds.form import SubmissionOrigin
 from squid.core.builds.models import Build
@@ -31,6 +33,7 @@ from squid.core.submissions.application.drafts import (
     SubmissionDraftService,
 )
 from squid.core.submissions.application.forms import SubmissionFormService
+from squid.core.submissions.application.prefill import prefill_submission
 from squid.core.submissions.domain import DraftStatus
 from squid.core.submissions.domain.build_edit import DraftEditResult, DraftEditSource
 from squid.core.submissions.errors import DraftStateConflictError
@@ -87,7 +90,13 @@ class BuildDraftEditor:
         return saved
 
     async def create(
-        self, build_id: int, category: str, capabilities: frozenset[str], locale: str | None
+        self,
+        build_id: int,
+        category: str,
+        capabilities: frozenset[str],
+        locale: str | None,
+        *,
+        iteration_note: str | None = None,
     ) -> StoredDraft:
         actor = self._actor
         await self.permissions.require(actor, BUILD_SUBMISSION_CREATE)
@@ -97,6 +106,32 @@ class BuildDraftEditor:
         if build.category.value.lower() != category:
             message = "Draft category must match the source build."
             raise ValidationError(message)
+        if iteration_note is not None:
+            note = iteration_note.strip()
+            if not note or len(note) > 500:
+                message = "Describe what changed in 1 to 500 characters."
+                raise ValidationError(message)
+            source = replace(
+                build.spec(),
+                credits=tuple(Credit(name=c.name, role=c.role) for c in build.credits),
+                completion_time=None,
+                links=(),
+                server_address=None,
+                server_coordinates=None,
+                server_command=None,
+            )
+            prefill = await prefill_submission(source, self.forms, origin=SubmissionOrigin.WEB)
+            return await self.drafts.create(
+                owner_account_id=actor.require_account_id(),
+                category=category,
+                origin=SubmissionOrigin.WEB,
+                client_capabilities=capabilities,
+                locale=locale,
+                predecessor_id=build_id,
+                iteration_note=note,
+                initial_answers=prefill.answers,
+                door_expansion=source.door.parameterization if source.door else None,
+            )
         answers = self.public_answers(build).answers
         return await self.drafts.create(
             owner_account_id=actor.require_account_id(),

@@ -163,6 +163,8 @@ class Build(Base, kw_only=True):
     server_coordinates: Mapped[str | None] = mapped_column(Text, default=None)
     server_command: Mapped[str | None] = mapped_column(Text, default=None)
     """Command that takes a player to the build on that server."""
+    predecessor_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("builds.id"), default=None)
+    iteration_note: Mapped[str | None] = mapped_column(Text, default=None)
     source_submission_draft_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), default=None)
     """Stable finalization key retained even if the short-lived source draft is later pruned."""
     sponsor_installation_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), default=None, compare=False)

@@ -14,6 +14,7 @@ from squid.core.builds.domain.credits import CreditAttribution, CreditKind, Cred
 from squid.core.builds.domain.models import EditAccess
 from squid.core.builds.domain.models import PublicBuildPreview as PublicBuildPreview
 from squid.core.builds.domain.models import PublicBuildStatus as PublicBuildStatus
+from squid.core.builds.domain.spec import ENTRANCE_TIMINGS
 from squid.core.builds.errors import BuildNotFoundError
 from squid.core.builds.history import BuildPublication, HistoryActor, PublicBuildRevision
 from squid.core.builds.models import Build, BuildLink, Entrance
@@ -306,8 +307,42 @@ def _public_preview(build: Build) -> PublicBuildPreview | None:
     )
 
 
+@dataclass(frozen=True, slots=True)
+class MeasurementChange:
+    label: str
+    unit: str
+    before: int | None
+    after: int | None
+
+
+def iteration_measurements(build: Build) -> dict[tuple[str, str], int | None]:
+    spec = build.spec()
+    values = {
+        (axis, "blocks"): value for axis, value in zip(("Width", "Height", "Depth"), spec.dimensions, strict=True)
+    }
+    values["Reported volume", "blocks"] = spec.reported_volume
+    if spec.entrance:
+        values.update(
+            {
+                (f"Opening {axis}", "blocks"): value
+                for axis, value in zip(("width", "height", "depth"), spec.entrance.door_dimensions, strict=True)
+            }
+        )
+        timings = ENTRANCE_TIMINGS
+    elif spec.extender:
+        values["Extension length", "blocks"] = spec.extender.extension_length
+        timings = ("extension_time", "retraction_time", "extension_reset_time", "retraction_reset_time")
+    else:
+        return values
+    for name in timings:
+        values[name.removeprefix("normal_").replace("_", " ").capitalize(), "game ticks"] = getattr(spec.details, name)
+    return values
+
+
 class BuildQueryRepository(Protocol):
     """Build persistence queries required by search workflows."""
+
+    async def approved_successors(self, build_id: int) -> Sequence[int]: ...
 
     async def creator_builds(self, filters: BuildListFilters) -> CreatorBuilds: ...
 
@@ -456,6 +491,20 @@ class BuildQueryService:
             if build is None or build.submission_status is not BuildStatus.APPROVED:
                 raise BuildNotFoundError(build_id)
             return build
+
+    async def iterations(self, build: Build) -> tuple[tuple[int, ...], tuple[MeasurementChange, ...]]:
+        async with self._uow_factory() as uow:
+            successors = tuple(await uow.builds.approved_successors(build.id))
+            parent = await uow.builds.get_by_id(build.predecessor_id) if build.predecessor_id else None
+        if parent is None or parent.submission_status is not BuildStatus.APPROVED:
+            return successors, ()
+        before = iteration_measurements(parent)
+        after = iteration_measurements(build)
+        return successors, tuple(
+            MeasurementChange(label, unit, before.get((label, unit)), value)
+            for (label, unit), value in after.items()
+            if before.get((label, unit)) != value
+        )
 
     async def publication(self, build: Build) -> BuildPublication:
         async with self._uow_factory() as uow:

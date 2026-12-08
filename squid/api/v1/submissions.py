@@ -73,7 +73,7 @@ from squid.core.builds.domain.compatibility import BuildEditions
 from squid.core.builds.form import FormManifest, FormProgress, SubmissionOrigin
 from squid.core.edits.application import EditRunner
 from squid.core.edits.domain import Revision
-from squid.core.errors import AuthenticationError, AuthorizationError, NotFoundError
+from squid.core.errors import AuthenticationError, AuthorizationError, NotFoundError, ValidationError
 from squid.core.observability import record_histogram
 from squid.core.pagination import FIRST_PAGE, ChronologicalSort, PageSelector
 from squid.core.pagination import Page as ResultPage
@@ -453,12 +453,19 @@ async def create_draft(
     origin = _submission_origin(caller)
     if data.origin is not origin:
         raise AuthorizationError
+    if data.iteration_note is not None and data.source_build_id is None:
+        message = "An iteration requires a source build."
+        raise ValidationError(message)
     if data.source_build_id is not None:
         editor = finalization.editor
         if origin is not SubmissionOrigin.WEB or editor is None:
             raise AuthorizationError
         draft = await editor.create(
-            data.source_build_id, data.category, frozenset(data.client_capabilities), locale_for_request(request)
+            data.source_build_id,
+            data.category,
+            frozenset(data.client_capabilities),
+            locale_for_request(request),
+            iteration_note=data.iteration_note,
         )
     else:
         draft = await drafts.create(

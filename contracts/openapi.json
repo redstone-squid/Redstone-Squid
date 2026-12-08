@@ -43093,6 +43093,40 @@
               }
             ]
           },
+          "predecessor_id": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "iteration_note": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "successor_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "default": []
+          },
+          "measurement_changes": {
+            "items": {
+              "$ref": "#/components/schemas/MeasurementChange"
+            },
+            "type": "array",
+            "default": []
+          },
           "compatibility_evidence": {
             "items": {
               "$ref": "#/components/schemas/CompatibilityRun"
@@ -46864,6 +46898,18 @@
           "category": {
             "type": "string"
           },
+          "iteration_note": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "maxLength": 500,
+            "minLength": 1
+          },
           "source_build_id": {
             "oneOf": [
               {
@@ -50476,6 +50522,44 @@
         ],
         "title": "MatchMode",
         "default": "any"
+      },
+      "MeasurementChange": {
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "before": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "after": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "after",
+          "before",
+          "label",
+          "unit"
+        ],
+        "title": "MeasurementChange"
       },
       "MediaKind": {
         "type": "string",
@@ -59317,6 +59401,26 @@
           "id": {
             "type": "string",
             "format": "uuid"
+          },
+          "predecessor_id": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "iteration_note": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "source_build_id": {
             "oneOf": [
