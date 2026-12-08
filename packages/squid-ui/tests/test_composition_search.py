@@ -594,3 +594,17 @@ def test_fitting_preferred_representation_does_not_evaluate_inferior_choices() -
     assert result.diagnostics.optimal
     assert dict(result.allocation.selection)[OccurrenceId(("root",))] == "choice-0"
     assert result.diagnostics.certified_combinations == 1
+
+
+def test_fitting_sibling_regions_do_not_certify_extra_page_turns() -> None:
+    node = sl.stack(
+        *(sl.paginated(*(sl.paragraph(str(i), key=str(i)) for i in range(8)), key=key) for key in ("left", "right")),
+        key="root",
+    )
+    result = search_composition(
+        occurrence(node), V2CompositionRules[RenderTarget](), PlanningContext(WorkBudget(100000)), finalize=finish
+    )
+
+    assert result.diagnostics.optimal
+    assert [region.cuts for region in result.allocation.regions.values()] == [(8,), (8,)]
+    assert result.diagnostics.certified_combinations == 1

@@ -143,11 +143,12 @@ class _CompositionSearch[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT
         self.unavoidable_overflow: tuple[CapacityExceeded, ...] = ()
 
     def run(self) -> CompositionSearchResult[OutputT]:
+        satisfied_turns: dict[int, int] = {}
         try:
             self._push(AssignmentTask(Pending((self.root,))))
             while self.queue:
                 self.context.work.consume()
-                _, _, _, _, _, task = heappop(self.queue)
+                _, _, turns, _, _, task = heappop(self.queue)
                 if isinstance(task, AssignmentTask):
                     advanced = self.offers.advance_forced(task)
                     if isinstance(advanced, AssignmentTask):
@@ -156,6 +157,10 @@ class _CompositionSearch[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT
                         self._enqueue(
                             self.partitions.seed(advanced, self.frontier.qualities(), repair=task.repair is not None)
                         )
+                    continue
+                # Cuts only add turns. Once this assignment meets every goal, a
+                # partition with more turns cannot win, even with perfect breaks.
+                if (best := satisfied_turns.get(task.assignment)) is not None and turns > best:
                     continue
                 if (oversized := self.partitions.oversized_page(task)) is not None:
                     self._enqueue(self.partitions.refine_oversized(task, oversized))
@@ -169,6 +174,8 @@ class _CompositionSearch[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT
                 if not feasible and (task.repair or not self.offers.repair_started):
                     self._enqueue(self.offers.repair(task.choices))
                 if feasible and satisfied:
+                    if task.regions:
+                        satisfied_turns[task.assignment] = turns
                     continue
                 if not feasible and not self.offers.degradation_probed:
                     self._enqueue(self.offers.degradation_probes(task.choices, has_regions=bool(task.regions)))
