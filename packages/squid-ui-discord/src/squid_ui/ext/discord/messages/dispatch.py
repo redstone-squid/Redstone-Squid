@@ -8,8 +8,8 @@ differ in how they route to a binding, build their event, and run the handler.
 
 import asyncio
 import logging
-from collections.abc import AsyncGenerator, Awaitable, Callable, Generator, Mapping, Sequence
-from contextlib import asynccontextmanager, contextmanager
+from collections.abc import Awaitable, Callable, Generator, Mapping, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from dataclasses import field as dataclass_field
 from typing import TYPE_CHECKING, Any, cast
@@ -236,6 +236,7 @@ class _Dispatch:
         return binding
 
     async def __call__(self) -> None:
+        deadline = anyio.current_time() + self.root.acknowledgement_timeout
         attributes: dict[str, AttributeValue] = {
             "kind": self.kind.value,
             "message_root_id": self.root.id,
@@ -254,7 +255,13 @@ class _Dispatch:
                 resumed=self.resumed,
             )
             try:
-                await self.route()
+                with abandon_superseded_loads(anyio.CancelScope), _unwrapped():
+                    async with anyio.create_task_group() as tasks:
+                        self.tasks = tasks
+                        if not self.interaction.response.is_done():
+                            tasks.start_soon(self.acknowledge_by_deadline, deadline)
+                        await self.route()
+                        tasks.cancel_scope.cancel()
             except anyio.get_cancelled_exc_class():
                 self.profile.action = ActionStatus.CANCELLED
                 self.profile.finish(DispatchDisposition.CANCELLED)
@@ -417,12 +424,7 @@ class _Dispatch:
         return False
 
     async def challenge(self, challenge: Challenge) -> None:
-        """Put the guard's question to the actor, outside the action lock, and end this press.
-
-        Presenting through the interaction *is* the acknowledgement, which is why nothing may
-        be awaited ahead of it: admission runs before the watchdog starts, so a challenge has
-        the click's own three seconds and no safety net.
-        """
+        """Put the guard's question to the actor outside the action lock."""
         source = f"guard:{self.key}"
         presenter = self.root.challenge
         if presenter is None:
@@ -506,29 +508,26 @@ class _Dispatch:
                 )
             )
 
-    @asynccontextmanager
-    async def tasks(self, busy: _BusyPaint | None = None) -> AsyncGenerator[None]:
-        """Keep acknowledgement independent of rendering and end helpers with the interaction."""
-        timeout = self.root.acknowledgement_timeout
+    async def acknowledge_by_deadline(self, deadline: float) -> None:
+        await anyio.sleep_until(deadline)
+        # A modal needs the click's initial response, including when its button
+        # was grouped into a select menu and access is still being checked.
+        publication = self.presenter.publication
+        if self.kind is not InteractionKind.SUBMIT and publication.form_bindings:
+            key = self.key
+            binding = publication.handlers.get(key)
+            if binding is not None and isinstance(self.selection, list):
+                routed = binding.routed(tuple(self.selection))
+                if routed is not None:
+                    key = routed.key
+            if key in publication.form_bindings:
+                return
+        if await _acknowledge(self.interaction, profile=self.profile, source="watchdog"):
+            self.profile.operation.mark_deadline_missed()
 
-        async def acknowledge_by_deadline() -> None:
-            await anyio.sleep(timeout)
-            deferred = await _acknowledge(self.interaction, profile=self.profile, source="watchdog")
-            if deferred:
-                self.profile.operation.mark_deadline_missed()
-
-        async def paint_when_slow(paint: _BusyPaint) -> None:
-            await anyio.sleep(min(self.root.pending_after, timeout))
-            await paint.show(self.profile)
-
-        # Handler-triggered reloads can supersede loads just like render settlement does.
-        with abandon_superseded_loads(anyio.CancelScope), _unwrapped():
-            async with anyio.create_task_group() as tasks:
-                tasks.start_soon(acknowledge_by_deadline)
-                if busy is not None:
-                    tasks.start_soon(paint_when_slow, busy)
-                yield
-                tasks.cancel_scope.cancel()
+    async def paint_when_slow(self, paint: _BusyPaint) -> None:
+        await anyio.sleep(min(self.root.pending_after, self.root.acknowledgement_timeout))
+        await paint.show(self.profile)
 
     async def act(self, binding: ActionBinding, event: ActionEvent, responder: ActionResponder) -> bool:
         """Commit the handler, release serialization, then start committed continuations.
@@ -730,22 +729,23 @@ class _PressDispatch(_Dispatch):
             if binding.busy is None
             else _BusyPaint(self.presenter, self.key, binding.busy, self.interaction, resumed=self.resumed)
         )
-        async with self.tasks(busy):
-            responder = self.responder()
-            event = (await _EventOrigin.of(self.root, responder)).press(self.selection)
-            try:
-                handled = await self.act(binding, event, responder)
-            except Exception as error:
-                self.profile.action = ActionStatus.FAILED
-                # Before the error hook: the failed action leaves no flush behind, so without
-                # this the panel would sit on "working" with every control dead.
-                restore = binding.busy is not None and binding.busy.restore_on_error
-                if busy is not None and await busy.close() and restore:
-                    await busy.restore()
-                await self._fail(error, f"action:{self.key}", DispatchDisposition.ACTION_FAILED)
-                return
-            self.profile.action = ActionStatus.HANDLED if handled else ActionStatus.SHORT_CIRCUITED
-            await self.complete(responder, busy)
+        if busy is not None:
+            self.tasks.start_soon(self.paint_when_slow, busy)
+        responder = self.responder()
+        event = (await _EventOrigin.of(self.root, responder)).press(self.selection)
+        try:
+            handled = await self.act(binding, event, responder)
+        except Exception as error:
+            self.profile.action = ActionStatus.FAILED
+            # Before the error hook: the failed action leaves no flush behind, so without
+            # this the panel would sit on "working" with every control dead.
+            restore = binding.busy is not None and binding.busy.restore_on_error
+            if busy is not None and await busy.close() and restore:
+                await busy.restore()
+            await self._fail(error, f"action:{self.key}", DispatchDisposition.ACTION_FAILED)
+            return
+        self.profile.action = ActionStatus.HANDLED if handled else ActionStatus.SHORT_CIRCUITED
+        await self.complete(responder, busy)
 
     async def _restore_renewal(self, binding: _RenewalBinding) -> None:
         """Restore the latest application tree through a renewal click's fresh authority."""
@@ -890,50 +890,45 @@ class _SubmitDispatch(_Dispatch):
             await self._refuse(unavailable, "form_unavailable", DispatchDisposition.STALE)
             return
         spec = binding.spec if isinstance(binding, _SubmitBinding) and binding.spec is not None else self.spec
-        async with self.tasks():
-            try:
-                with self.profile.operation.span("form_evaluation"):
-                    evaluation = await spec.evaluate(self.values, chrome=self.root.chrome)
-                responder = self.responder()
-                origin = await _EventOrigin.of(self.root, responder)
-                event = origin.submit(evaluation)
-                submission_handler = binding.handler
+        try:
+            with self.profile.operation.span("form_evaluation"):
+                evaluation = await spec.evaluate(self.values, chrome=self.root.chrome)
+            responder = self.responder()
+            origin = await _EventOrigin.of(self.root, responder)
+            event = origin.submit(evaluation)
+            submission_handler = binding.handler
 
-                async def retry() -> None:
-                    await responder.retry_form(
-                        replace(
-                            spec.with_prefill(evaluation.attempted), on_submit=submission_handler, mode=binding.mode
-                        ),
-                        evaluation.errors,
-                        key=self.key,
-                        generation=self.presenter.publication.generation
-                        if self.generation is None
-                        else self.generation,
-                        actor_id=self.interaction.user.id,
-                        label=binding.label,
-                        record=binding.record,
-                        unavailable=binding.unavailable if isinstance(binding, _SubmitBinding) else None,
-                    )
+            async def retry() -> None:
+                await responder.retry_form(
+                    replace(spec.with_prefill(evaluation.attempted), on_submit=submission_handler, mode=binding.mode),
+                    evaluation.errors,
+                    key=self.key,
+                    generation=self.presenter.publication.generation if self.generation is None else self.generation,
+                    actor_id=self.interaction.user.id,
+                    label=binding.label,
+                    record=binding.record,
+                    unavailable=binding.unavailable if isinstance(binding, _SubmitBinding) else None,
+                )
 
-                if evaluation.errors and spec.on_invalid is not None:
-                    event = origin.submit(evaluation, retry)
-                    invalid_handler = spec.on_invalid
+            if evaluation.errors and spec.on_invalid is not None:
+                event = origin.submit(evaluation, retry)
+                invalid_handler = spec.on_invalid
 
-                    async def handle_invalid(submission: SubmitEvent) -> None:
-                        assert isinstance(submission, InvalidSubmitEvent)
-                        await invalid_handler(submission)
+                async def handle_invalid(submission: SubmitEvent) -> None:
+                    assert isinstance(submission, InvalidSubmitEvent)
+                    await invalid_handler(submission)
 
-                    binding = replace(binding, handler=handle_invalid)
-                elif evaluation.errors and spec.validation is FormValidationMode.RETRY:
-                    await retry()
-                    self.profile.presentation = PresentationStatus.WRITTEN
-                    self.profile.acknowledge("validation_retry")
-                    self.profile.finish(DispatchDisposition.VALIDATION_RETRY)
-                    return
-                handled = await self.act(binding, event, responder)
-                self.profile.action = ActionStatus.HANDLED if handled else ActionStatus.SHORT_CIRCUITED
-            except Exception as error:
-                self.profile.action = ActionStatus.FAILED
-                await self._fail(error, f"form:{self.key}", DispatchDisposition.ACTION_FAILED)
+                binding = replace(binding, handler=handle_invalid)
+            elif evaluation.errors and spec.validation is FormValidationMode.RETRY:
+                await retry()
+                self.profile.presentation = PresentationStatus.WRITTEN
+                self.profile.acknowledge("validation_retry")
+                self.profile.finish(DispatchDisposition.VALIDATION_RETRY)
                 return
-            await self.complete(responder)
+            handled = await self.act(binding, event, responder)
+            self.profile.action = ActionStatus.HANDLED if handled else ActionStatus.SHORT_CIRCUITED
+        except Exception as error:
+            self.profile.action = ActionStatus.FAILED
+            await self._fail(error, f"form:{self.key}", DispatchDisposition.ACTION_FAILED)
+            return
+        await self.complete(responder)

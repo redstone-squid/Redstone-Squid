@@ -993,6 +993,57 @@ class TestRenderAndWire:
             interaction.response._done = True
             release.set()
 
+    async def test_queued_press_is_acknowledged_while_the_first_handler_holds_the_lock(self) -> None:
+        entered, release, acknowledged = anyio.Event(), anyio.Event(), anyio.Event()
+        calls: list[int] = []
+
+        class Panel(Counter):
+            @override
+            async def increment(self, event: PressEvent) -> None:
+                calls.append(len(calls) + 1)
+                entered.set()
+                await release.wait()
+
+        root = MessageRoot(Panel(), access=Everyone(), timeout=None, acknowledgement_timeout=0.01)
+        commit_render(root)
+        queued = interaction_harness()
+
+        async def defer() -> None:
+            queued.response._done = True
+            acknowledged.set()
+
+        queued.response.defer.side_effect = defer
+        with anyio.fail_after(2):
+            async with anyio.create_task_group() as tasks:
+                tasks.start_soon(root.dispatch, "inc", interaction_harness())
+                await entered.wait()
+                tasks.start_soon(root.dispatch, "inc", queued)
+                await acknowledged.wait()
+                assert calls == [1]
+                release.set()
+        assert calls == [1, 2]
+
+    async def test_slow_access_denial_follows_up_privately(self) -> None:
+        interaction = interaction_harness()
+        acknowledged = anyio.Event()
+
+        async def defer() -> None:
+            interaction.response._done = True
+            acknowledged.set()
+
+        async def deny(_: discord.Interaction) -> Denied:
+            await acknowledged.wait()
+            return Denied()
+
+        component = Counter()
+        root = MessageRoot(component, access=Check(deny), timeout=None, acknowledgement_timeout=0.01)
+        commit_render(root)
+        interaction.response.defer.side_effect = defer
+        with anyio.fail_after(2):
+            await root.dispatch("inc", interaction)
+        assert component.count == 0
+        assert interaction.followup.send.await_args.kwargs["ephemeral"] is True
+
     @pytest.mark.parametrize("remote", [False, True])
     async def test_watchdog_losing_to_an_inflight_edit_does_not_cancel_delivery(self, remote: bool) -> None:
         editing = anyio.Event()

@@ -11,6 +11,7 @@ import pytest
 import squid_ui as sl
 from squid_ui.content.entity import EntityKind, EntityRef, EntityType
 from squid_ui.ext.discord import Everyone, MessageRoot
+from squid_ui.ext.discord.access import Allowed, Check
 from squid_ui.ext.discord.modal import (
     CheckboxGroupField,
     EntityField,
@@ -322,6 +323,20 @@ async def _open_form(panel: DurationPanel, message_root: MessageRoot) -> discord
     modal = interaction.response.send_modal.await_args.args[0]
     assert isinstance(modal, discord.ui.Modal)
     return modal
+
+
+async def test_form_trigger_reserves_the_initial_response_during_access() -> None:
+    async def allow(_: discord.Interaction) -> Allowed:
+        await anyio.sleep(0.03)
+        return Allowed()
+
+    panel = DurationPanel()
+    root = MessageRoot(panel, access=Check(allow), timeout=None, acknowledgement_timeout=0.01)
+    commit_render(root)
+    interaction = interaction_harness()
+    await root.dispatch("duration", interaction)
+    interaction.response.defer.assert_not_awaited()
+    interaction.response.send_modal.assert_awaited_once()
 
 
 async def test_invalid_submission_preserves_input_for_framework_retry() -> None:
