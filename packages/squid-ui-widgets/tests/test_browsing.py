@@ -58,6 +58,20 @@ class HeldSource:
         return Batch(Position("second"), ("b",), previous=Position())
 
 
+async def test_open_from_displayed_page_supersedes_pending_next() -> None:
+    source = HeldSource()
+    session = BrowseSession(source, identity=str, fetch_size=1)
+    await settle(session)
+    revision = session.revision
+    session.move("next", revision=revision)
+    async with anyio.create_task_group() as tasks:
+        tasks.start_soon(settle, session)
+        await source.started.wait()
+        session.open("a", revision=revision)
+        source.release.set()
+    assert session.focused_item == "a"
+
+
 @pytest.mark.parametrize("replacement", ["back", "reset"])
 async def test_a_late_result_cannot_reopen_detail_or_replace_a_new_collection(replacement: str) -> None:
     source = HeldSource()

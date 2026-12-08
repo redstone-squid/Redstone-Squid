@@ -5,7 +5,7 @@ from functools import partial
 from typing import override
 
 from squid_reactivity import untracked
-from squid_reactivity.operations import Failed, Pending
+from squid_reactivity.operations import Failed
 from squid_reactivity.resources import PendingMode, resource
 from squid_ui.authoring.semantic import Action, Actions, ControlOverflow, DocumentLike, Link, ListItem, RoutedAction
 from squid_ui.chrome import CHROME_CONTEXT, DEFAULT_CHROME
@@ -193,7 +193,7 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
         operation = self.session.operation
         status = None if operation is None else operation.status
         failed = isinstance(status, Failed)
-        status_text = self.copy.failed if failed else self.copy.loading if isinstance(status, Pending) else None
+        status_text = self.copy.failed if failed else None
         if current is None:
             return self._status(status_text or self.copy.loading, retry=failed)
         if current.notice == "removed":
@@ -254,7 +254,6 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
                 on_change=partial(self._selected, self.session.revision),
                 minimum=1,
                 maximum=1,
-                available=not self.session.busy,
             )
         else:
             listing = self.empty
@@ -294,7 +293,6 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
                 self.fetch_size,
                 partial(self._resize, self.session.revision),
                 maximum=_MAX_FETCH_SIZE,
-                available=not self.session.busy,
                 chrome=chrome,
             )
             if self.show_fetch_size
@@ -311,7 +309,6 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
                     partial(self._seek, self.session.revision) if state.extent is not None else None,
                     chrome=chrome,
                     fetch_size=size,
-                    available=not self.session.busy,
                 )
             )
         )
@@ -341,14 +338,14 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
                     previous_label,
                     partial(self._move, "previous-item", self.session.revision),
                     key=f"{self.key}.item-previous",
-                    available=self.session.can_step(-1) and not self.session.busy,
+                    available=self.session.can_step(-1),
                 ),
                 (len(items) > 1 or loaded.batch.has_previous or loaded.batch.has_next)
                 and action(
                     next_label,
                     partial(self._move, "next-item", self.session.revision),
                     key=f"{self.key}.item-next",
-                    available=self.session.can_step(1) and not self.session.busy,
+                    available=self.session.can_step(1),
                 ),
                 action(
                     chrome.back,

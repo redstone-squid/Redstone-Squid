@@ -103,7 +103,7 @@ class BrowseSession[ItemT](Reactive):
         if fetch_size < 1:
             message = "BrowseSession.fetch_size must be positive"
             raise ValueError(message)
-        if revision != self.revision or self.busy or fetch_size == self.fetch_size:
+        if revision != self.revision or fetch_size == self.fetch_size:
             return
         with transaction():
             self.fetch_size = fetch_size
@@ -134,7 +134,7 @@ class BrowseSession[ItemT](Reactive):
 
     def move(self, movement: Movement, *, revision: int, position: Position | None = None) -> None:
         """Request a movement from a displayed revision; repeated pending clicks coalesce."""
-        if revision != self.revision or self.busy:
+        if revision != self.revision:
             return
         current = self.snapshot
         if movement in ("previous-item", "next-item"):
@@ -172,16 +172,15 @@ class BrowseSession[ItemT](Reactive):
             self._request = None
 
     def _start(self, request: _Request[ItemT]) -> None:
+        if self.busy and self._request == request:
+            return
         with transaction() as tx:
-            self.revision += 1
-            revision = self.revision
-
             read = PreparedRead(lambda: self._resolve(request)) if request.source.capabilities.prefetch else None
 
             async def resolve(_progress: ProgressReporter[None]) -> None:
                 candidate = await read() if read is not None else await self._resolve(request)
                 with execution.start_transaction("browse.accept"):
-                    if self.revision == revision:
+                    if self.operation is execution:
                         self._publish(candidate)
 
             execution = OperationDefinition(resolve, name="browse.move", initial=None).start(

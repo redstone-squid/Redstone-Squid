@@ -124,9 +124,9 @@ async def test_navigating_keeps_the_previous_window_visible_while_the_next_is_pe
 
         assert browser.session.busy
         assert browser.session.snapshot is not None and browser.session.snapshot.loaded == loaded
-        assert "Loading" in "\n".join(engine.texts(engine.render_tree(browser)))
+        assert "Loading" not in "\n".join(engine.texts(engine.render_tree(browser)))
         pending = controls(commit_render(ui.root))
-        assert pending == [[(label, True) for label, _ in row] for row in before]
+        assert pending == before
         assert sum(map(len, pending)) == 5  # picker, previous, next, jump, fetch size
 
         assert browser.session.operation is not None
