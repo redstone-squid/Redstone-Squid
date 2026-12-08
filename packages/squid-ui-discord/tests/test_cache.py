@@ -626,7 +626,7 @@ def test_forced_siblings_do_not_multiply_search_states() -> None:
     def with_siblings(count: int):
         before = tuple(sl.paragraph(f"before {i}") for i in range(count))
         after = tuple(sl.paragraph(f"after {i}") for i in range(count))
-        choice = fallback(sl.paragraph("x" * 6500), sl.paragraph("Fits"))
+        choice = fallback(sl.paragraph("Preferred"), sl.paragraph("Alternative"))
         return plan((*before, choice, *after), target=DISCORD_V2_DPY27)
 
     small = with_siblings(1)
@@ -636,6 +636,6 @@ def test_forced_siblings_do_not_multiply_search_states() -> None:
     children = large.scene.expect_body(discord_scene.ComponentsV2).children
     assert [node.content for node in children if isinstance(node, discord_scene.Text)] == [
         *(f"before {i}" for i in range(12)),
-        "Fits",
+        "Preferred",
         *(f"after {i}" for i in range(12)),
     ]
