@@ -14,6 +14,7 @@ import squid_ui.ext.discord as sd
 from squid.bot.actors import AccountIdCache, DiscordActorResolver
 from squid.bot.app import RedstoneSquid
 from squid.bot.utils.permissions import (
+    Grants,
     PermissionNodeRequired,
     requires,
     requires_grant,
@@ -24,7 +25,7 @@ from squid.core.accounts.models import Account
 from squid.core.permissions.application import PermissionService
 from squid.core.permissions.application.ports import PermissionSubject, SubjectRecords
 from squid.core.permissions.domain import BUILTIN_ROLES_BY_KEY, Effect
-from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_EDIT
+from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_APPROVE, BUILD_SUBMISSION_EDIT
 from squid.core.permissions.models import PermissionGrant, PermissionRole, PermissionRoleAssignment
 from squid.runtime import BotApplication
 from squid_ui.testing import RecordingResponder, press_event
@@ -57,8 +58,10 @@ class FakePermissionStore:
     ) -> None:
         self.grants = grants
         self.assignments = assignments
+        self.reads = 0
 
     async def load_for_subject(self, subject: PermissionSubject) -> SubjectRecords:
+        self.reads += 1
         return SubjectRecords(
             subject=subject, epoch=1, roles=BUILTIN_ROWS, grants=self.grants, assignments=self.assignments
         )
@@ -262,6 +265,22 @@ async def test_editor_actor_refreshes_discord_roles_and_bypasses_identity_cache(
     assert second.account_id == 8
     assert live_guild.fetch_member.await_count == 2
     assert cast(FakeAccountService, bot.current_application().accounts).lookups == 3
+
+
+async def test_screen_grants_load_rules_once_and_recheck_actions() -> None:
+    store = FakePermissionStore(
+        grants=(PermissionGrant(pattern="build.submission.edit", effect=int(Effect.ALLOW), subject_account_id=8),)
+    )
+    bot, guild = _bot(member_id=8, store=store)
+    request = Mock(spec=sd.Request)
+    request.client, request.guild, request.user = bot, guild, _member(8, guild)
+
+    snapshot = await Grants.load(request, BUILD_SUBMISSION_APPROVE, BUILD_SUBMISSION_EDIT)
+
+    assert snapshot.held == {BUILD_SUBMISSION_EDIT}
+    assert store.reads == 1
+    store.grants = ()
+    assert not await snapshot.allows(BUILD_SUBMISSION_EDIT)
 
 
 class _GuardedScreen:

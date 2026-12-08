@@ -57,7 +57,12 @@ class Grants:
         async def check(node: PermissionNode) -> bool:
             return await allows(caller, node)
 
-        return cls(frozenset([node for node in nodes if await check(node)]), check)
+        if not nodes:
+            return cls(frozenset(), check)
+        subject = await caller.client.actors.resolve(caller)
+        result = await caller.client.current_application().permissions.check(subject, *nodes)
+        allowed = result.allowed_nodes
+        return cls(frozenset(node for node in nodes if node.name in allowed), check)
 
     def __contains__(self, node: PermissionNode) -> bool:
         return node in self.held
