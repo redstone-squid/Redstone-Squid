@@ -527,9 +527,9 @@ class Watched(Panel):
         super().__init__(service)
 
     @override
-    def _state_changed(self, names: frozenset[str]) -> None:
+    def on_state_commit(self, names: frozenset[str]) -> None:
         self.notified.append(names)
-        super()._state_changed(names)
+        super().on_state_commit(names)
 
 
 def watched() -> Watched:
@@ -687,7 +687,7 @@ class TestActionParticipants:
             assert recorder is not None
             recorder.finalize = check  # type: ignore[bad-assignment]
         assert log == ["a.prepare", "a.apply", "declared=7"]
-        assert panel.notified == [frozenset({"__state_declared"})]
+        assert panel.notified == [frozenset({"declared"})]
 
     def test_parallel_read_actions_cannot_stage_writes(self):
         with pytest.raises(ReactiveWriteError, match="read-only"), readonly_transaction():
@@ -718,7 +718,7 @@ class TestCommitFailures:
             tx.after_commit(explode)
             panel.declared = 7
         assert panel.declared == 7
-        assert panel.notified == [frozenset({"__state_declared"})]
+        assert panel.notified == [frozenset({"declared"})]
 
     def test_hooks_run_after_the_action_is_visible(self):
         """Hooks run after participant finalization, when published state is already visible."""

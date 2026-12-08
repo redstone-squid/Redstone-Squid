@@ -7,7 +7,7 @@ Inspection and export helpers expose model state to tools and storage.
 """
 
 import functools
-from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from collections.abc import Set as AbstractSet
 from dataclasses import dataclass, field
 from time import perf_counter_ns
@@ -58,7 +58,7 @@ class Reactive(ReactiveStateOwner):
 
     _state_names: ClassVar[frozenset[str]] = frozenset()
     _state_descriptors: ClassVar[dict[str, _State[Any]]] = {}
-    _single_field_changes: ClassVar[dict[str, frozenset[str]]] = {}
+    _field_order: ClassVar[dict[str, int]] = {}
     _opaque_state: ClassVar[tuple[tuple[str, _State[Any]], ...]] = ()
     _computed_descriptors: ClassVar[dict[str, _Computed]] = {}
     _reactive_internal_attributes: ClassVar[frozenset[str]] = frozenset()
@@ -78,7 +78,7 @@ class Reactive(ReactiveStateOwner):
         declared = dict(_descriptors(cls, _State))
         cls._state_names = frozenset(declared)
         cls._state_descriptors = declared
-        cls._single_field_changes = {desc._name: frozenset((desc.public_name,)) for desc in declared.values()}
+        cls._field_order = {name: index for index, name in enumerate(declared)}
         cls._opaque_state = tuple((name, descriptor) for name, descriptor in declared.items() if descriptor.opaque)
         cls._computed_descriptors = dict(_descriptors(cls, _Computed))
         required = tuple((name, descriptor) for name, descriptor in declared.items() if not descriptor.has_initial)
@@ -125,20 +125,19 @@ class Reactive(ReactiveStateOwner):
         """React after this model's staged writes are discarded."""
 
     @override
-    def _state_changed(self, names: frozenset[str]) -> None:
-        # Transactions identify a write by its storage key (`__state_<field>`). Subscribers and
-        # `on_state_commit` are addressed by the field name the author declared.
-        if len(names) == 1 and not self._reactive_subscribers:
-            changed_names = type(self)._single_field_changes.get(next(iter(names)))
-            if changed_names is not None:
-                self.on_state_commit(changed_names)
-                return
-        changed = [
-            descriptor.public_name for descriptor in type(self)._state_descriptors.values() if descriptor._name in names
-        ]
-        for name in changed:
-            CellAddress(self, name).publish()
-        self.on_state_commit(frozenset(changed))
+    def _state_changed(self, addresses: Collection[CellAddress]) -> None:
+        if len(addresses) == 1:
+            address = next(iter(addresses))
+            if address.name in self._reactive_subscribers:
+                address.publish()
+            self.on_state_commit(frozenset((address.name,)))
+            return
+        if self._reactive_subscribers:
+            # Notify in declaration order even when writes were staged in another order.
+            order = type(self)._field_order
+            for address in sorted(addresses, key=lambda address: order[address.name]):
+                address.publish()
+        self.on_state_commit(frozenset(address.name for address in addresses))
 
     @override
     def _state_rolled_back(self) -> None:

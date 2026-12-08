@@ -5,14 +5,14 @@ package, which builds on them. The transaction type is needed only for annotatio
 """
 
 import asyncio
-from collections.abc import Callable, Generator
+from collections.abc import Callable, Collection, Generator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from enum import Enum
 from threading import current_thread
 from typing import TYPE_CHECKING, Protocol
 
-from squid_reactivity._addresses import SubscriptionSource
+from squid_reactivity._addresses import CellAddress, SubscriptionSource
 from squid_reactivity._errors import ReactiveWriteError, StaleReactiveContextError
 from squid_reactivity._frame import FRAME
 from squid_reactivity._read_capture import ReadRule, read_rule
@@ -29,7 +29,7 @@ class ReactiveStateOwner(SubscriptionSource, Protocol):
 
     __slots__ = ()
 
-    def _state_changed(self, names: frozenset[str]) -> None: ...
+    def _state_changed(self, addresses: Collection[CellAddress]) -> None: ...
 
     def _state_rolled_back(self) -> None: ...
 

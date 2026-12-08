@@ -28,6 +28,7 @@ from squid_reactivity._access import (
     block_writes,
     relaxed_read,
 )
+from squid_reactivity._addresses import CellAddress
 from squid_reactivity._cells import _Cell, _Missing
 from squid_reactivity._delivery import hold
 from squid_reactivity._errors import (
@@ -174,7 +175,7 @@ class _TransactionEngine:
     """The subset of `observed` taken inside `strong_read()`, which must still hold at commit."""
     preconditions: dict[_Cell[Any], int] = field(default_factory=dict)
     # Identity keys support unhashable owners; values retain them in first-write order.
-    changed: dict[int, tuple[ReactiveStateOwner, set[str]]] = field(default_factory=dict)
+    changed: dict[int, tuple[ReactiveStateOwner, list[CellAddress]]] = field(default_factory=dict)
     # Held by strong reference, so an id cannot be recycled while this transaction runs.
     born: dict[int, object] = field(default_factory=dict)
     hooks: list[tuple[object | None, type[TransactionResult] | None, Callable[[Any], None]]] = field(
@@ -278,12 +279,17 @@ class _TransactionEngine:
         entry = self.staged(cell)
         if entry is None:
             self.writes[cell] = _Staged(owner, name, cell, value, cell.version + 1, cell.reversible)
+            address = cell.address
+            assert isinstance(address, CellAddress)
+            changes = self.changed.get(id(owner))
+            if changes is None:
+                self.changed[id(owner)] = (owner, [address])
+            else:
+                changes[1].append(address)
         else:
             entry.value = value
             entry.version += 1
             entry.reversible = entry.reversible and cell.reversible
-        _, names = self.changed.setdefault(id(owner), (owner, set()))
-        names.add(name)
         # The staged version is what a read inside this transaction reports, so a computed that
         # sampled it has to be told the world moved even though nothing is published yet.
         _bump_epoch()
@@ -486,9 +492,9 @@ class _TransactionEngine:
         if not self.changed and not self.prepared_participants:
             return
         _checkpoint("continuation.before_notification")
-        for owner, names in self.changed.values():
+        for owner, addresses in self.changed.values():
             try:
-                owner._state_changed(frozenset(names))
+                owner._state_changed(addresses)
             except Exception as error:
                 _log.exception("a reactive owner failed to process its committed state")
                 emit_continuation_failure(
@@ -642,7 +648,9 @@ def _write[ValueT](owner: ReactiveStateOwner, name: str, cell: _Cell[ValueT], va
             # The value is already published, so a failing owner cannot fail the assignment,
             # just as it cannot fail a commit in `finalize_commit`.
             try:
-                owner._state_changed(frozenset((name,)))
+                address = cell.address
+                assert isinstance(address, CellAddress)
+                owner._state_changed((address,))
             except Exception:
                 _log.exception("a reactive owner failed to process its committed state")
         return
