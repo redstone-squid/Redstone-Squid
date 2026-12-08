@@ -146,6 +146,26 @@ async def test_an_ascending_sort_needs_no_punctuation() -> None:
     assert (sort.field, sort.direction) == ("width", SortDirection.ASCENDING)
 
 
+@pytest.mark.parametrize("query", [None, "5x5"])
+async def test_records_defers_before_loading_a_query(query: str | None) -> None:
+    request = SimpleNamespace(defer=AsyncMock())
+
+    async def search(*args: object, **kwargs: object) -> object:
+        request.defer.assert_awaited_once_with("public")
+        return object()
+
+    with (
+        patch.object(BuildBrowseScreen, "create_search", side_effect=search) as queried,
+        patch.object(BuildBrowseScreen, "create", new_callable=AsyncMock) as browse,
+    ):
+        await unwrap(cast(Any, BuildCommands).records_workspace.callback)(_cog(RecordingSearch()), request, query)
+    if query is None:
+        request.defer.assert_not_awaited()
+        browse.assert_awaited_once_with(request, initial_records=True)
+    else:
+        queried.assert_awaited_once_with(request, query=query, records=True)
+
+
 async def test_no_sort_option_leaves_relevance_ordering_alone() -> None:
     search = RecordingSearch()
 
