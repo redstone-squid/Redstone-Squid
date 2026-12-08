@@ -720,6 +720,7 @@ class BuildRepository:
         actor: BuildEditActor,
         source: str,
         operation: HistoryOperation = "edit",
+        comment: str | None = None,
         correlation_kind: str | None = None,
         correlation_id: str | None = None,
     ) -> AbstractAsyncContextManager[None]:
@@ -729,7 +730,12 @@ class BuildRepository:
         the existing scope; opening another scope in the transaction is rejected.
         """
         context = BuildEditContext.from_actor(
-            actor, source=source, operation=operation, correlation_kind=correlation_kind, correlation_id=correlation_id
+            actor,
+            source=source,
+            operation=operation,
+            comment=comment,
+            correlation_kind=correlation_kind,
+            correlation_id=correlation_id,
         )
         return build_edit_scope(self._session(), context)
 

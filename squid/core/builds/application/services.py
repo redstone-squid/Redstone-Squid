@@ -330,6 +330,7 @@ class BuildService:
             async with uow.builds.editing(
                 actor=author_account_id,
                 source="build_edit_vote",
+                comment=target.comment,
                 operation="moderation",
                 correlation_kind="vote_session",
                 correlation_id=str(vote_id),

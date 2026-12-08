@@ -374,6 +374,7 @@ class BuildEditVoteTarget:
     changes: tuple[VoteChange, ...]
     public_suggestion: bool = False
     submission_id: UUID | None = None
+    comment: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

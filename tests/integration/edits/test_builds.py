@@ -240,7 +240,7 @@ async def test_credited_creator_proposes_published_changes_and_vote_applies_the_
     command = EditCommand(
         BUILD_EDIT,
         (Revision(target, current.revision),),
-        EditValues.of({"dimensions": [1, 2, 3], "description": "reviewed"}),
+        EditValues.of({"dimensions": [1, 2, 3], "description": "reviewed", "comment": " Remeasured in game "}),
     )
     result = await executor(context=ActingContext.direct(actor)).execute(command)
     vote_id = result.outcome.review_vote_id
@@ -253,7 +253,8 @@ async def test_credited_creator_proposes_published_changes_and_vote_applies_the_
         ).one()
         assert submission.submitter_account_id == creator.id
         assert submission.base_revision == current.revision
-        assert submission.content["patch"] == command.values.unpack()
+        assert submission.content["patch"] == {"dimensions": [1, 2, 3], "description": "reviewed"}
+        assert submission.content["comment"] == "Remeasured in game"
     published = await service(actor=AnonymousActor()).get(build.id)
     assert published is not None
     assert published.description == "original"
@@ -309,7 +310,7 @@ async def test_credited_creator_proposes_published_changes_and_vote_applies_the_
                 BuildHistoryEntry.correlation_id == str(vote_id),
             )
         )
-        assert len(applications.all()) == 1
+        assert applications.one().comment == "Remeasured in game"
 
 
 @pytest.mark.parametrize("latest", [False, True])
@@ -327,6 +328,7 @@ async def test_build_receipts_restore_children_and_unresolved_tags_in_one_audit_
             (LatestRevision(build_target(build.id)) if latest else Revision(build_target(build.id), build.revision),),
             EditValues.of(
                 {
+                    "comment": "Updated from the latest schematic",
                     "description": "edited",
                     "links": [{"url": "https://example.test/image.png", "media_type": "image"}],
                     "component_restrictions": ["Previously unknown restriction"],
@@ -350,7 +352,7 @@ async def test_build_receipts_restore_children_and_unresolved_tags_in_one_audit_
     assert redone.outcome.revisions[0].value > undone.outcome.revisions[0].value > result.outcome.revisions[0].value
     async with sessions() as session:
         entries = (await session.scalars(select(BuildHistoryEntry).order_by(BuildHistoryEntry.id))).all()
-        assert len(entries) == 4
+        assert [entry.comment for entry in entries] == [None, "Updated from the latest schematic", None, None]
         assert entries[1].correlation_kind == "edit_operation"
         assert entries[1].correlation_id == str(result.outcome.operation_id)
     replay = await executor(context=ActingContext.direct(actor)).execute(result.receipt.command)

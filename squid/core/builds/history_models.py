@@ -87,6 +87,7 @@ class BuildHistoryEntry(Base, kw_only=True):
     correlation_id: Mapped[str | None] = mapped_column(Text)
     before_state_id: Mapped[int | None] = mapped_column(BigInteger)
     after_state_id: Mapped[int | None] = mapped_column(BigInteger)
+    comment: Mapped[str | None] = mapped_column(Text, default=None)
 
 
 class PendingBuildEdit(Base, kw_only=True):

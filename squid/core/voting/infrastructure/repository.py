@@ -124,7 +124,11 @@ class VoteRepository:
             submitter_account_id=submitter_account_id,
             edit_vote_id=session_id,
             base_revision=target.revision,
-            content={"patch": dict(target.patch), "changes": list(target.changes)},
+            content={
+                "patch": dict(target.patch),
+                "changes": list(target.changes),
+                **({"comment": target.comment} if target.comment else {}),
+            },
         )
         session.add(submission)
         await session.execute(
@@ -132,6 +136,7 @@ class VoteRepository:
                 vote_session_id=session_id,
                 build_id=target.build_id,
                 changes=list(target.changes),
+                comment=target.comment,
                 public_suggestion=target.public_suggestion,
                 proposal_revision=target.revision,
                 submission_id=submission.id,
@@ -983,6 +988,7 @@ class VoteRepository:
                     proposal.proposal_revision,
                     proposal.proposal_patch,
                     tuple((field, before, after) for field, before, after in proposal.changes),
+                    comment=proposal.comment,
                     public_suggestion=proposal.public_suggestion,
                     submission_id=proposal.submission_id,
                 ), None

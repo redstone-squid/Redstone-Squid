@@ -64,6 +64,8 @@ class ExtenderChanges(_Changes):
 class BuildChanges(_Changes):
     """Changes to a saved build. Lists replace the build's list."""
 
+    comment: str | None = Field(default=None, max_length=1000)
+    """An optional public comment explaining this change."""
     details_verified: bool = Field(default=False, strict=True)
     """True marks automatically imported details as checked. False leaves the marker as it is."""
     display_name: str | None = None

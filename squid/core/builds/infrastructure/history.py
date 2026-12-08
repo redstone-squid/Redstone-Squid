@@ -144,6 +144,7 @@ class BuildHistoryQueries:
                     HistoryActor(name, public_account_id) if public_account_id is not None else None,
                     cast(HistoryOperation, entry.operation),
                     changes,
+                    entry.comment,
                 )
             )
         return replace(page, items=tuple(items))
@@ -286,6 +287,7 @@ def _summary(record: BuildHistoryEntry, before: int | None, after: int | None) -
         context=BuildEditContext(
             operation=cast(HistoryOperation, record.operation),
             source=record.source,
+            comment=record.comment,
             actor_account_id=record.actor_account_id,
             actor_system=record.actor_system,
             correlation_kind=record.correlation_kind,

@@ -31,6 +31,7 @@ class BuildEditContext:
     actor_system: str | None = None
     correlation_kind: str | None = None
     correlation_id: str | None = None
+    comment: str | None = None
     operation_id: UUID = field(default_factory=uuid4)
 
     @classmethod
@@ -40,11 +41,13 @@ class BuildEditContext:
         *,
         source: str,
         operation: HistoryOperation = "edit",
+        comment: str | None = None,
         correlation_kind: str | None = None,
         correlation_id: str | None = None,
     ) -> BuildEditContext:
         return cls(
             operation=operation,
+            comment=comment,
             source=source,
             actor_account_id=actor if isinstance(actor, int) else None,
             actor_system=actor if isinstance(actor, str) else None,
@@ -129,6 +132,7 @@ class PublicBuildRevision:
     actor: HistoryActor | None
     kind: HistoryOperation
     changes: tuple[HistoryChange, ...]
+    comment: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

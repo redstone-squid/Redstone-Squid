@@ -76,6 +76,7 @@ class BuildFieldsUnitOfWork(BuildEditUnitOfWork, SettingsUnitOfWork, Protocol):
 @dataclass(frozen=True, slots=True, kw_only=True)
 class PreparedBuildEdit(PreparedEdit):
     build: Build
+    comment: str | None = None
     submission_id: UUID | None = None
 
 
@@ -107,6 +108,11 @@ class BuildFieldsEdit:
             raise RevisionConflictError(expected, build.revision)
         before = BuildState.of(build)
         requested = command.values.unpack()
+        comment = requested.pop("comment", None)
+        if comment is not None:
+            if not isinstance(comment, str) or len(comment) > 1000:
+                raise ValidationError
+            comment = comment.strip() or None
         await self._builds.prepare_edit(build, before.edited(requested), suggestion=self._suggestions, actor=actor)
         current = await uow.builds.get_for_update(build_id)
         if current is None:
@@ -139,6 +145,7 @@ class BuildFieldsEdit:
                     expected.value,
                     requested,
                     changes,
+                    comment=comment,
                     public_suggestion=suggestion,
                     submission_id=submission_id,
                 ),
@@ -155,6 +162,7 @@ class BuildFieldsEdit:
         return PreparedBuildEdit(
             before.values(),
             after.values(),
+            comment=comment,
             final=changed == {"details_verified"},
             build=build,
             revisions=(expected,),
@@ -168,6 +176,7 @@ class BuildFieldsEdit:
         async with uow.builds.editing(
             actor=actor.linked_account_id,
             source="versioned_editor",
+            comment=prepared.comment,
             correlation_kind="edit_operation",
             correlation_id=str(command.operation_id),
         ):

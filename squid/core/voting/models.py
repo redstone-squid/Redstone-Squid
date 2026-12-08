@@ -225,6 +225,7 @@ class BuildVoteSession(Base, kw_only=True):
         primary_key=True,
     )
     changes: Mapped[list[Any]] = mapped_column(JSONB, nullable=False)
+    comment: Mapped[str | None] = mapped_column(Text, default=None)
     public_suggestion: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
     submission_id: Mapped[UUID | None] = mapped_column(default=None)
     reviewed_revision: Mapped[int | None] = mapped_column(BigInteger, default=None)

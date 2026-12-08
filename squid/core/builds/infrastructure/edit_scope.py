@@ -25,6 +25,7 @@ class _BuildEditContextJson(BaseModel):
     actor_system: str | None
     correlation_kind: str | None
     correlation_id: str | None
+    comment: str | None
     operation_id: UUID
 
 

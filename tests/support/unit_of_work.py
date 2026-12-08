@@ -38,6 +38,7 @@ class FakeBuildEditing:
         actor: BuildEditActor,
         source: str,
         operation: HistoryOperation = "edit",
+        comment: str | None = None,
         correlation_kind: str | None = None,
         correlation_id: str | None = None,
     ) -> nullcontext[None]:
