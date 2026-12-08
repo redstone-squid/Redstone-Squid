@@ -141,34 +141,12 @@ def has_validation_observers() -> bool:
     return False
 
 
-def emit_result(result: TransactionResult) -> None:
-    """Deliver a redacted transaction summary and report failures from result sinks."""
-    _deliver(result)
+def emit_causal_event(event: TransactionResult | CausalEventSnapshot) -> None:
+    """Deliver an event under each observer's redaction policy, isolating sink failures.
 
-
-def emit_causal_event(snapshot: CausalEventSnapshot) -> None:
-    """Apply each observer's policy and isolate failures during delivery."""
-    _deliver(snapshot)
-
-
-def emit_continuation_failure(result: TransactionResult, stage: str, callback: str, error: BaseException) -> None:
-    """Report a callback failure linked to its transaction outcome."""
-    if not has_event_observers():
-        return
-    emit_causal_event(
-        ContinuationFailureSnapshot(
-            str(uuid.uuid7()),
-            str(result.context.root_transaction_id),
-            result.context.causal_ref(),
-            stage,
-            callback,
-            datetime.now(UTC),
-            ExceptionReport.capture(error),
-        )
-    )
-
-
-def _deliver(event: TransactionResult | CausalEventSnapshot) -> None:
+    A transaction result is summarised first, and a sink that fails on one is reported
+    as a continuation failure of that transaction.
+    """
     observers = _EVENT_OBSERVERS.get()
     if not observers:
         return
@@ -200,3 +178,20 @@ def _deliver(event: TransactionResult | CausalEventSnapshot) -> None:
     if isinstance(event, (TransactionCommit, TransactionRollback)):
         for callback, error in failures:
             emit_continuation_failure(event, "result_sink", callback, error)
+
+
+def emit_continuation_failure(result: TransactionResult, stage: str, callback: str, error: BaseException) -> None:
+    """Report a callback failure linked to its transaction outcome."""
+    if not has_event_observers():
+        return
+    emit_causal_event(
+        ContinuationFailureSnapshot(
+            str(uuid.uuid7()),
+            str(result.context.root_transaction_id),
+            result.context.causal_ref(),
+            stage,
+            callback,
+            datetime.now(UTC),
+            ExceptionReport.capture(error),
+        )
+    )

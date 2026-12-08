@@ -12,7 +12,6 @@ from squid_reactivity.diagnostics._observers import (
     copy_event_observers,
     emit_causal_event,
     emit_continuation_failure,
-    emit_result,
     has_event_observers,
     observe_events,
 )
@@ -43,7 +42,6 @@ __all__ = [
     "copy_event_observers",
     "emit_causal_event",
     "emit_continuation_failure",
-    "emit_result",
     "has_event_observers",
     "observe_events",
 ]

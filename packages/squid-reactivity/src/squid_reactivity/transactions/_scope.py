@@ -70,15 +70,15 @@ class Transaction:
 
     def after_commit(self, callback: Callable[[TransactionCommit], None], *, key: object | None = None) -> None:
         """Run after commit; callback failures cannot change the committed result."""
-        self._require_active_engine().add_commit_hook(callback, key=key)
+        self._require_active_engine().add_hook(TransactionCommit, callback, key=key)
 
     def after_rollback(self, callback: Callable[[TransactionRollback], None], *, key: object | None = None) -> None:
         """Run after rollback; callback failures cannot change the discarded result."""
-        self._require_active_engine().add_rollback_hook(callback, key=key)
+        self._require_active_engine().add_hook(TransactionRollback, callback, key=key)
 
     def after_result(self, callback: Callable[[TransactionResult], None], *, key: object | None = None) -> None:
         """Run after either outcome. Further writes require a new transaction."""
-        self._require_active_engine().add_result_hook(callback, key=key)
+        self._require_active_engine().add_hook(None, callback, key=key)
 
     def has_hook(self, key: object) -> bool:
         """Check whether this active transaction has a result callback registered under key."""

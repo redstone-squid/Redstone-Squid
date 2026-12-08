@@ -9,7 +9,7 @@ the result remains committed even if a notification fails.
 import asyncio
 import inspect
 import logging
-from collections.abc import Callable, Generator, Sequence
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
@@ -42,7 +42,6 @@ from squid_reactivity._runtime import _bump_epoch, _runtime
 from squid_reactivity.diagnostics import (
     emit_causal_event,
     emit_continuation_failure,
-    emit_result,
 )
 from squid_reactivity.diagnostics._observers import has_validation_observers
 from squid_reactivity.diagnostics._snapshots import PreconditionSnapshot, TransactionValidationSnapshot
@@ -178,9 +177,10 @@ class _TransactionEngine:
     changed: dict[int, tuple[ReactiveStateOwner, set[str]]] = field(default_factory=dict)
     # Held by strong reference, so an id cannot be recycled while this transaction runs.
     born: dict[int, object] = field(default_factory=dict)
-    commit_hooks: list[tuple[object | None, Callable[[TransactionCommit], None]]] = field(default_factory=list)
-    rollback_hooks: list[tuple[object | None, Callable[[TransactionRollback], None]]] = field(default_factory=list)
-    result_hooks: list[tuple[object | None, Callable[[TransactionResult], None]]] = field(default_factory=list)
+    hooks: list[tuple[object | None, type[TransactionResult] | None, Callable[[Any], None]]] = field(
+        default_factory=list
+    )
+    """Outcome callbacks as (key, outcome they wait for or None for either, callback)."""
     participants: dict[object, TransactionParticipant[Any]] = field(default_factory=dict)
     write_block: str | None = None
     """Why state may not be written right now, while the transaction itself stays open."""
@@ -310,35 +310,19 @@ class _TransactionEngine:
         self.participants[key] = created
         return created
 
-    def add_commit_hook(self, callback: Callable[[TransactionCommit], None], *, key: object | None) -> None:
-        self._add_hook(self.commit_hooks, callback, key=key)
-
-    def add_rollback_hook(self, callback: Callable[[TransactionRollback], None], *, key: object | None) -> None:
-        self._add_hook(self.rollback_hooks, callback, key=key)
-
-    def add_result_hook(self, callback: Callable[[TransactionResult], None], *, key: object | None) -> None:
-        self._add_hook(self.result_hooks, callback, key=key)
-
-    def has_hook(self, key: object) -> bool:
-        return any(
-            registered is key
-            for hooks in (self.commit_hooks, self.rollback_hooks, self.result_hooks)
-            for registered, _ in hooks
-        )
-
-    def _add_hook[ResultT: TransactionResult](
-        self,
-        hooks: list[tuple[object | None, Callable[[ResultT], None]]],
-        callback: Callable[[ResultT], None],
-        *,
-        key: object | None,
+    def add_hook[ResultT: TransactionResult](
+        self, outcome: type[ResultT] | None, callback: Callable[[ResultT], None], *, key: object | None
     ) -> None:
+        """Call `callback` after an `outcome` result, or after either result when it is None."""
         if not self.writable():
             self.reject_stale("a result hook")
         if key is not None and self.has_hook(key):
             message = f"{key!r} already registered a result hook for this transaction"
             raise RuntimeError(message)
-        hooks.append((key, callback))
+        self.hooks.append((key, outcome, callback))
+
+    def has_hook(self, key: object) -> bool:
+        return any(registered is key for registered, _, _ in self.hooks)
 
     def finish(self) -> None:
         """Publish staged work and deliver its outcome, preserving the commit on later failure."""
@@ -542,8 +526,7 @@ class _TransactionEngine:
         )
         self.handle._result = rollback
         self._deliver_result(rollback)
-        _notify_hooks(rollback, self.rollback_hooks)
-        _notify_hooks(rollback, self.result_hooks)
+        self._run_hooks(rollback)
         return rollback
 
     def abort(self, cause: BaseException) -> tuple[ExceptionReport, ...]:
@@ -576,11 +559,35 @@ class _TransactionEngine:
     def _emit_commit(self, commit: TransactionCommit) -> None:
         self.handle._result = commit
         self._deliver_result(commit)
-        _notify_hooks(commit, self.commit_hooks)
-        _notify_hooks(commit, self.result_hooks)
+        self._run_hooks(commit)
+
+    def _run_hooks(self, result: TransactionResult) -> None:
+        # Hooks for this outcome run before those for either outcome, each in registration order.
+        callbacks = [callback for _, outcome, callback in self.hooks if outcome is type(result)]
+        callbacks += [callback for _, outcome, callback in self.hooks if outcome is None]
+        if not callbacks:
+            return
+        with continuation_callback():
+            for callback in callbacks:
+                _checkpoint("continuation.before_hook")
+                try:
+                    callback_result = callback(result)
+                    if inspect.isawaitable(callback_result):
+                        if inspect.iscoroutine(callback_result):
+                            callback_result.close()
+                        message = "transaction continuation hooks must be synchronous; start an operation instead"
+                        raise TypeError(message)  # noqa: TRY301
+                except Exception as error:
+                    _log.exception("a transaction continuation hook failed")
+                    emit_continuation_failure(
+                        result,
+                        "hook",
+                        getattr(callback, "__qualname__", type(callback).__qualname__),
+                        error,
+                    )
 
     def _deliver_result(self, result: TransactionResult) -> None:
-        emit_result(result)
+        emit_causal_event(result)
         # Sinks may run application code, so validation diagnostics are delivered
         # only once the outcome is fixed, never between validation and publication.
         if self.validation_snapshot is not None:
@@ -681,29 +688,3 @@ def _rollback_reason(error: BaseException, *, during_commit: bool) -> RollbackRe
     if during_commit:
         return RollbackReason.PARTICIPANT_PREPARE_FAILED
     return RollbackReason.BLOCK_EXCEPTION
-
-
-def _notify_hooks(
-    result: TransactionResult,
-    hooks: Sequence[tuple[object | None, Callable[[Any], None]]],
-) -> None:
-    if not hooks:
-        return
-    with continuation_callback():
-        for _, callback in hooks:
-            _checkpoint("continuation.before_hook")
-            try:
-                callback_result = callback(result)
-                if inspect.isawaitable(callback_result):
-                    if inspect.iscoroutine(callback_result):
-                        callback_result.close()
-                    message = "transaction continuation hooks must be synchronous; start an operation instead"
-                    raise TypeError(message)  # noqa: TRY301
-            except Exception as error:
-                _log.exception("a transaction continuation hook failed")
-                emit_continuation_failure(
-                    result,
-                    "hook",
-                    getattr(callback, "__qualname__", type(callback).__qualname__),
-                    error,
-                )
