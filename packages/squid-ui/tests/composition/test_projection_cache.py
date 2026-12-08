@@ -4,6 +4,7 @@ import gc
 import weakref
 from collections.abc import Mapping
 from dataclasses import replace
+from hashlib import sha256
 from unittest.mock import patch
 
 import pytest
@@ -61,6 +62,20 @@ def document(
             ),
         )
     )
+
+
+def test_only_requested_page_fingerprints_serialize_scenes() -> None:
+    dumps = sl.scene.Codec.dumps
+    with patch.object(sl.scene.Codec, "dumps", wraps=dumps) as encode:
+        first = plan(document(ignored), target=TARGET, composition=OPTIONS)
+        second = first.for_page({REGION: 1})
+        assert encode.call_count == 0
+        for result in (first, second):
+            expected = sha256(dumps(result.scene).encode()).hexdigest()
+            assert result.report.scene_fingerprint == expected
+            assert result.report.scene_fingerprint == expected
+        assert first.report.scene_fingerprint != second.report.scene_fingerprint
+        assert encode.call_count == 2
 
 
 async def test_page_revisits_keep_projection_but_new_handlers_start_a_fresh_cache() -> None:

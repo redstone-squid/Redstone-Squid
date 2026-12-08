@@ -7,7 +7,9 @@ updates remain here; hosts apply updates only after successfully delivering the 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
 from enum import StrEnum
-from typing import TYPE_CHECKING, Any
+from functools import cached_property
+from hashlib import sha256
+from typing import TYPE_CHECKING, Any, override
 
 from squid_ui.authoring.presentations import FidelityEffect
 from squid_ui.authoring.semantic import Document
@@ -18,7 +20,7 @@ from squid_ui.planning.allocation_policy import SearchDiagnostics
 from squid_ui.planning.composition import CertificateScope, OccurrenceId
 from squid_ui.planning.resources import EMPTY_COST, ResourceCost
 from squid_ui.presentation_state import SessionUpdate
-from squid_ui.scene.model import Body, Scene
+from squid_ui.scene import Body, Codec, Scene
 
 if TYPE_CHECKING:
     from squid_ui.layout import LayoutContext
@@ -61,14 +63,48 @@ class RegionReport:
     """Exclusive end offsets in the region's fragmentable content."""
 
 
+@dataclass(frozen=True)
+class SceneEncoding:
+    """Wire fingerprint and byte count, computed together on first use."""
+
+    scene: Scene[Any]
+
+    @override
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, SceneEncoding):
+            return NotImplemented
+        return self.scene is other.scene or self.fingerprint == other.fingerprint
+
+    @override
+    def __hash__(self) -> int:
+        return hash(self.fingerprint)
+
+    @cached_property
+    def _summary(self) -> tuple[str, int]:
+        data = Codec.dumps(self.scene).encode()
+        return sha256(data).hexdigest(), len(data)
+
+    @property
+    def fingerprint(self) -> str:
+        return self._summary[0]
+
+    @property
+    def size(self) -> int:
+        return self._summary[1]
+
+
 @dataclass(frozen=True, slots=True)
 class PlanReport:
     events: tuple[PlanEvent, ...] = ()
-    scene_fingerprint: str = ""
+    encoding: SceneEncoding | None = field(default=None, repr=False, kw_only=True)
     regions: tuple[RegionReport, ...] = ()
     search: SearchDiagnostics | None = None
     selected_offers: tuple[tuple[OccurrenceId, str], ...] = ()
     """Offer keys in the chosen composition, keyed by occurrence."""
+
+    @property
+    def scene_fingerprint(self) -> str:
+        return self.encoding.fingerprint if self.encoding is not None else ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -130,6 +166,11 @@ class PlanResult[BodyT = Body]:
     _select_page: Callable[[Mapping[OccurrenceId, int]], PlanResult[BodyT]] | None = field(
         default=None, kw_only=True, repr=False, compare=False
     )
+
+    def __post_init__(self) -> None:
+        encoding = self.report.encoding
+        if encoding is None or encoding.scene is not self.scene:
+            object.__setattr__(self, "report", replace(self.report, encoding=SceneEncoding(self.scene)))
 
     @property
     def lossless(self) -> bool:

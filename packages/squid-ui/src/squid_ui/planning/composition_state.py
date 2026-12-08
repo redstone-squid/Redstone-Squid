@@ -3,7 +3,6 @@
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from functools import partial
-from hashlib import sha256
 from typing import Any
 
 from squid_ui import scene
@@ -219,7 +218,10 @@ class RetainedComposition[BodyT: scene.Body = Any, RenderTargetT = Any, AdapterT
                 coordinator.record(cursor, position, anchor=anchor, count=count)
             elif not isinstance(cursor.owner, Controlled | RoutedPage):
                 retained.add(region.cursor_key)
-        output = replace(selected.scene, pagers=coordinator.pagers)
+        output = selected.scene
+        pagers = coordinator.pagers
+        if output.pagers != pagers:
+            output = replace(output, pagers=pagers)
         updates = [*coordinator.updates[:-1], reveals.consumed(visible)]
         active = coordinator.updates[-1]
         assert isinstance(active, ActivePagers)
@@ -249,7 +251,6 @@ class RetainedComposition[BodyT: scene.Body = Any, RenderTargetT = Any, AdapterT
                 search=self.report.search,
                 selected_offers=self.report.selected_offers,
                 regions=tuple(reports),
-                scene_fingerprint=sha256(scene.Codec.dumps(output).encode()).hexdigest(),
             ),
             metrics=metrics,
             session_updates=tuple(updates) if request.session is not None or request.mounted else (),

@@ -4,7 +4,6 @@ import logging
 from collections.abc import Mapping
 from contextlib import nullcontext
 from dataclasses import replace
-from hashlib import sha256
 from typing import Any
 
 from squid_ui import scene
@@ -502,7 +501,7 @@ def _output[RenderTargetT, AdapterT, BodyT: scene.Body, ResourceT, PreparationT]
     return PlanResult(
         output,
         built.bindings,
-        PlanReport(tuple(events), scene_fingerprint=sha256(scene.Codec.dumps(output).encode()).hexdigest()),
+        PlanReport(tuple(events)),
         form_bindings=built.forms,
         resources=resources,
         metrics=PlanMetrics(work_used=context.work.spent),

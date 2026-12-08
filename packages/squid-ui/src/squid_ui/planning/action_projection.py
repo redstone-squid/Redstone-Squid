@@ -20,7 +20,7 @@ from squid_ui.errors import LayoutInvariantError
 from squid_ui.interactions import ActionBinding, ActionMode
 from squid_ui.interactions.handlers import _ScopedHandler
 from squid_ui.native import NativeTraits
-from squid_ui.planning.allocation import AllocationSelection, RegionPages
+from squid_ui.planning.allocation import AllocationSelection, AllocationSnapshot, RegionPages
 from squid_ui.planning.composition import OccurrenceId, SemanticOccurrence
 from squid_ui.planning.identity import CacheStats, IdentityCache
 from squid_ui.planning.interaction_handlers import RouteSelection
@@ -185,8 +185,7 @@ class BoundAllocation[BodyT: scene.Body]:
     def visible(self, coordinates: Mapping[OccurrenceId, int]) -> Mapping[OccurrenceId, int]:
         return self.source.visible(coordinates)
 
-    @staticmethod
-    def _weight(result: PlanResult[BodyT]) -> int:
+    def _weight(self, result: PlanResult[BodyT]) -> int:
         # Borrowed application objects behind handlers/providers belong to the owner.
         def binding_weight(binding: ActionBinding) -> int:
             return (
@@ -195,8 +194,15 @@ class BoundAllocation[BodyT: scene.Body]:
                 + sum(len(key.encode()) + binding_weight(route) for key, route in binding.routes.items())
             )
 
+        # Stored certified pages already own their scenes. An assembled view can
+        # stay alive solely through this cache, so charge its encoded size.
+        scene_size = 0
+        if type(self.source) is not AllocationSnapshot or self.source.assemble_view is not None:
+            encoding = result.report.encoding
+            assert encoding is not None  # PlanResult associates its scene with the report.
+            scene_size = encoding.size
         return (
-            len(scene.Codec.dumps(result.scene).encode())
+            scene_size
             + sys.getsizeof(result)
             + 256
             + sum(len(key.encode()) + binding_weight(binding) for key, binding in result.bindings.items())

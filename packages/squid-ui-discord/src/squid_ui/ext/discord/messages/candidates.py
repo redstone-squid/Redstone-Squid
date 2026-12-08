@@ -107,9 +107,12 @@ class _MessagePlan[BodyT = scene.Body]:
     def shows(self, other: _MessagePlan) -> bool:
         """Whether a message showing `other` already looks and responds like this one."""
         return (
-            self.plan.report.scene_fingerprint == other.plan.report.scene_fingerprint
-            and self.assets == other.assets
+            self.assets == other.assets
             and self.keys == other.keys
+            and (
+                self.plan.scene is other.plan.scene
+                or self.plan.report.scene_fingerprint == other.plan.report.scene_fingerprint
+            )
         )
 
 
