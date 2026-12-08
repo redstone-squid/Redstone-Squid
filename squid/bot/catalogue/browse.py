@@ -87,12 +87,20 @@ class _BuildSource:
         count=sl.sources.CountPrecision.EXACT,
     )
 
-    def __init__(self, client: RedstoneSquid, statuses: frozenset[BuildStatus]) -> None:
+    def __init__(
+        self, client: RedstoneSquid, statuses: frozenset[BuildStatus], actor: Callable[[], Awaitable[Actor]]
+    ) -> None:
+        self._actor = actor
         self._client = client
         self._statuses = statuses
 
     async def fetch(self, position: sl.sources.Position, fetch_size: int) -> sl.sources.Batch[ListedBuild]:
-        page = await self._client.current_application().build_queries.list_entries(
+        application = (
+            self._client.application_for(await self._actor())
+            if BuildStatus.PENDING in self._statuses
+            else self._client.current_application()
+        )
+        page = await application.build_queries.list_entries(
             statuses=self._statuses,
             selector=PageSelector(offset=position.offset),
             page_size=fetch_size,
@@ -443,7 +451,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
             statuses.add(BuildStatus.PENDING)
         self._statuses = frozenset(statuses)
         self._browser = sp.Browser(
-            _BuildSource(client, frozenset(statuses)),
+            _BuildSource(client, self._statuses, actor),
             key="builds",
             identity=lambda build: str(build.id),
             label=_build_label,

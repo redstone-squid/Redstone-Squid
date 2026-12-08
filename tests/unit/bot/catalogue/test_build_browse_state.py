@@ -494,11 +494,13 @@ async def test_detail_navigation_uses_id_anchors_and_preserves_visibility(newer:
 
 
 @pytest.mark.parametrize("outcome", ["success", "read error", "abandoned", "send error", "cancelled"])
-async def test_initial_catalogue_read_overlaps_delivery(outcome: str) -> None:
+async def test_initial_catalogue_read_overlaps_delivery(outcome: str, monkeypatch: pytest.MonkeyPatch) -> None:
     screen = _screen(initial_id=None)
     root = sd.MessageRoot(screen, access=sd.Everyone(), timeout=None)
     session = screen._browser.session
     listing = cast(AsyncMock, screen._client.current_application().build_queries.list_entries)
+    application_for = Mock(wraps=screen._client.application_for)
+    monkeypatch.setattr(screen._client, "application_for", application_for)
     started, stopped = anyio.Event(), anyio.Event()
 
     async def read(**kwargs: object):
@@ -535,6 +537,7 @@ async def test_initial_catalogue_read_overlaps_delivery(outcome: str) -> None:
             await root.send(send)
     assert stopped.is_set()
     listing.assert_awaited_once()
+    application_for.assert_called_once_with(UserActor(account_id=1, discord_user_id=1))
     if outcome == "success":
         assert session.snapshot is not None
     elif outcome == "read error":
