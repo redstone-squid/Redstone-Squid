@@ -4,7 +4,7 @@ from collections.abc import Collection, Iterable, Mapping, Sequence
 from typing import cast
 
 from squid.core.actors import Actor, UserActor
-from squid.core.catalogue.domain.baseline import BaselinePreferences
+from squid.core.catalogue.domain.baseline import BaselinePreferences, BaselineRestriction
 from squid.core.errors import ValidationError
 from squid.core.permissions.application.services import PermissionService
 from squid.core.permissions.domain.catalogue import SETTINGS_RUNTIME_EDIT, SETTINGS_RUNTIME_VIEW
@@ -47,14 +47,24 @@ class SettingsService:
             await uow.commit()
             return result
 
+    async def effective_baseline(self, *, shared: bool = False) -> BaselineRestriction | None:
+        """Resolve the title baseline for display, including fallback from a retired preference."""
+        return (await self._baseline_preferences(shared, all_options=False)).effective
+
     async def baseline_preferences(self, *, shared: bool = False) -> BaselinePreferences:
+        return await self._baseline_preferences(shared, all_options=True)
+
+    async def _baseline_preferences(self, shared: bool, *, all_options: bool) -> BaselinePreferences:
         async with self._uow_factory() as uow:
             runtime = await uow.settings.runtime(self._runtime_defaults)
-            options = await uow.settings.baseline_options()
-            actor = self._actor
             selection = None
-            if not shared and isinstance(actor, UserActor):
-                selection = await uow.settings.title_preference(actor.account_id, actor.discord_user_id)
+            if not shared and isinstance(self._actor, UserActor):
+                selection = await uow.settings.title_preference(self._actor.account_id, self._actor.discord_user_id)
+            if all_options:
+                options = await uow.settings.baseline_options()
+            else:
+                ids = {i for i in (selection, runtime.title_baseline) if i}
+                options = await uow.settings.baseline_options(ids) if selection != 0 and ids else ()
             if selection and all(option.id != selection for option in options):
                 selection = None
             result = BaselinePreferences(options, selection, runtime.title_baseline)

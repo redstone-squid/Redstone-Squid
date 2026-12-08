@@ -107,6 +107,10 @@ async def test_title_preference_survives_discord_link_and_shared_titles_follow_r
     await settings(actor=browser.effective).save_title_preference(0)
     linked = ActingContext.direct(UserActor(account_id=account.id, discord_user_id=12345))
     assert (await settings(actor=linked.effective).baseline_preferences()).effective is None
-    assert (await settings(actor=linked.effective).baseline_preferences(shared=True)).effective == option
+    assert await settings(actor=linked.effective).effective_baseline(shared=True) == option
+    assert await settings(actor=linked.effective).effective_baseline() is None
     await settings(actor=linked.effective).save_title_preference(None)
-    assert (await settings(actor=browser.effective).baseline_preferences()).effective == option
+    assert await settings(actor=browser.effective).effective_baseline() == option
+    async with migrated_session_factory.begin() as session:
+        await session.execute(text("UPDATE accounts SET title_baseline = 987654321 WHERE id = :id"), {"id": account.id})
+    assert await settings(actor=browser.effective).effective_baseline() == option

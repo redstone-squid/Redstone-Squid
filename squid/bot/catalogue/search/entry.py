@@ -90,8 +90,8 @@ async def open_search(
         application = (
             client.current_application() if shared else client.application_for(await client.actors.resolve(request))
         )
-        prefs = await application.settings.baseline_preferences(shared=shared)
-        display_baseline.set(prefs.effective)
+        baseline = await application.settings.effective_baseline(shared=shared)
+        display_baseline.set(baseline)
     page = await client.current_application().search.search(search_request)
     return SearchScreen(
         client,

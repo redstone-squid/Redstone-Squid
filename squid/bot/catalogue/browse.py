@@ -475,10 +475,10 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
         """
         subject = await request.client.actors.resolve(request)
         application = request.client.application_for(subject)
-        prefs = await application.settings.baseline_preferences(
+        baseline = await application.settings.effective_baseline(
             shared=request.guild is not None and request.audience != "personal",
         )
-        display_baseline.set(prefs.effective)
+        display_baseline.set(baseline)
         grants = await Grants.load(
             request,
             BUILD_SUBMISSION_VIEW_PENDING,

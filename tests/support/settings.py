@@ -16,7 +16,7 @@ class FakeSettingsRepository:
     def __init__(self, rows: dict[int, ServerSetting]) -> None:
         self.rows = rows
 
-    async def baseline_options(self) -> tuple[BaselineRestriction, ...]:
+    async def baseline_options(self, ids: Collection[int] | None = None) -> tuple[BaselineRestriction, ...]:
         return ()
 
     async def title_preference(self, account: int | None, discord: int | None) -> int | None:
@@ -82,6 +82,10 @@ class RuntimeSettingsStub(SettingsService):
     @override
     async def baseline_preferences(self, *, shared: bool = False) -> BaselinePreferences:
         return BaselinePreferences((), None, self.value.title_baseline)
+
+    @override
+    async def effective_baseline(self, *, shared: bool = False) -> BaselineRestriction | None:
+        return (await self.baseline_preferences(shared=shared)).effective
 
     @override
     async def get_runtime(self) -> RuntimeSettings:

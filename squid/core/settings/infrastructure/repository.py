@@ -5,7 +5,7 @@ from collections.abc import Callable, Collection, Iterable, Sequence
 from sqlalchemy import delete, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import joinedload, selectinload
 
 from squid.core.accounts.models import Account
 from squid.core.catalogue.domain.baseline import BaselineRestriction
@@ -52,19 +52,23 @@ class PostgresSettingsRepository:
     def __init__(self, session: Callable[[], AsyncSession]) -> None:
         self._session = session
 
-    async def baseline_options(self) -> tuple[BaselineRestriction, ...]:
-        rows = await self._session().scalars(
-            select(TagDefinition)
-            .where(
-                TagDefinition.semantic_kind == "restriction",
-                TagDefinition.value_type == "none",
-                TagDefinition.moderation_status == "approved",
-                TagDefinition.withdrawn.is_(False),
-                TagDefinition.opposite_names[1].is_not(None),
-            )
-            .options(selectinload(TagDefinition.aliases), selectinload(TagDefinition.applicabilities))
-            .order_by(TagDefinition.display_name, TagDefinition.id)
+    async def baseline_options(self, ids: Collection[int] | None = None) -> tuple[BaselineRestriction, ...]:
+        statement = select(TagDefinition).where(
+            TagDefinition.semantic_kind == "restriction",
+            TagDefinition.value_type == "none",
+            TagDefinition.moderation_status == "approved",
+            TagDefinition.withdrawn.is_(False),
+            TagDefinition.opposite_names[1].is_not(None),
         )
+        if ids is not None:
+            statement = statement.where(TagDefinition.id.in_(ids)).options(
+                joinedload(TagDefinition.aliases), joinedload(TagDefinition.applicabilities)
+            )
+        else:
+            statement = statement.order_by(TagDefinition.display_name, TagDefinition.id).options(
+                selectinload(TagDefinition.aliases), selectinload(TagDefinition.applicabilities)
+            )
+        rows = (await self._session().scalars(statement)).unique()
         return tuple(
             BaselineRestriction(
                 row.id,
