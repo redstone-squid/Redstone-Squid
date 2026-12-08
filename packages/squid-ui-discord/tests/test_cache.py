@@ -515,7 +515,6 @@ def test_prepared_section_matches_ordinary_planning_across_locales(in_panel, mon
         assert actual.cost == expected.cost
         assert actual.report.selected_offers == expected.report.selected_offers
         assert actual.report.regions == expected.report.regions
-        assert actual.metrics.generated_states < expected.metrics.generated_states
 
 
 def test_equivalent_sections_skip_discovery_and_bind_the_current_action(monkeypatch) -> None:
@@ -588,7 +587,7 @@ def test_reused_section_rechecks_control_ownership_and_text_constraints() -> Non
         assert warm.report.selected_offers == cold.report.selected_offers
 
 
-def test_mounted_assignment_replay_recertifies_and_recovers_from_overflow() -> None:
+def test_forced_assignment_recertifies_and_recovers_from_overflow() -> None:
     cache = ExactPlanCache()
     session = PresentationState()
 
@@ -612,7 +611,7 @@ def test_mounted_assignment_replay_recertifies_and_recovers_from_overflow() -> N
     assert warm.scene == cold.scene
     assert warm.report.selected_offers == cold.report.selected_offers
     assert warm.cost == cold.cost
-    assert warm.metrics.generated_states < cold.metrics.generated_states
+    assert warm.metrics.generated_states == cold.metrics.generated_states
     assert warm.metrics.target_evaluations == cold.metrics.target_evaluations == 1
     assert warm.bindings["edit"].handler is _second
 
@@ -621,3 +620,22 @@ def test_mounted_assignment_replay_recertifies_and_recovers_from_overflow() -> N
     cold = plan(alternatives, target=DISCORD_V2_DPY27)
     assert warm.scene == cold.scene
     assert warm.report.selected_offers == cold.report.selected_offers
+
+
+def test_forced_siblings_do_not_multiply_search_states() -> None:
+    def with_siblings(count: int):
+        before = tuple(sl.paragraph(f"before {i}") for i in range(count))
+        after = tuple(sl.paragraph(f"after {i}") for i in range(count))
+        choice = fallback(sl.paragraph("x" * 6500), sl.paragraph("Fits"))
+        return plan((*before, choice, *after), target=DISCORD_V2_DPY27)
+
+    small = with_siblings(1)
+    large = with_siblings(12)
+    assert large.metrics.generated_states == small.metrics.generated_states
+    assert large.metrics.target_evaluations == small.metrics.target_evaluations
+    children = large.scene.expect_body(discord_scene.ComponentsV2).children
+    assert [node.content for node in children if isinstance(node, discord_scene.Text)] == [
+        *(f"before {i}" for i in range(12)),
+        "Fits",
+        *(f"after {i}" for i in range(12)),
+    ]

@@ -120,51 +120,64 @@ class OfferExplorer[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT]:
                 self.discovery_owners[id(occurrence)] = occurrence
         return discovery
 
-    def replay_assignment(self) -> tuple[tuple[RealizationOffer[RenderTargetT, PayloadT], int], ...] | None:
-        """Recover the last assignment when every current domain still forces its choice."""
-        retained = self.context.presentation.retained_composition
-        if (
-            retained is None
-            or self.context.prepared_fragments is None
-            or self.selected
-            or self.excluded
-            or retained.report.regions
-        ):
-            return None
-        previous = retained.report.selected_offers
-        # A large previous screen must not exhaust a small new search before discovery.
-        if len(previous) + retained.metrics.work_used > self.context.work.remaining:
-            return None
-        self.context.work.consume(len(previous))
-        keys = dict(previous)
+    def advance_forced(
+        self, task: AssignmentTask[RenderTargetT, PayloadT]
+    ) -> AssignmentTask[RenderTargetT, PayloadT] | tuple[tuple[RealizationOffer[RenderTargetT, PayloadT], int], ...]:
+        """Advance through rank-zero choices until a branch needs the ordinary eligibility checks."""
+        if task.pending is None:
+            self.context.work.consume(len(task.history))
+            return tuple(reversed(tuple(task.history)))
+        if task.probe or self.selected or self.excluded or self.minimums:
+            return task
+        pending = task.pending
         choices: list[tuple[RealizationOffer[RenderTargetT, PayloadT], int]] = []
-        pending = [self.root]
-        while pending:
-            occurrence = pending.pop()
+        selected: dict[OccurrenceId, str] = {}
+        costs: list[ResourceCost] = []
+        while pending is not None:
+            occurrence = pending.siblings[pending.index]
             self.context.work.consume()
             discovery = self._discover(occurrence)
             if discovery.completion != DiscoveryCompletion.COMPLETE or len(discovery.offers) != 1:
-                return None
+                break
             (offer,) = discovery.offers
             if (
                 offer.occurrence is not occurrence
-                or offer.region is not None
-                or offer.effects
+                or self.context.forbids(offer.effects)
                 or offer.rejections
                 or offer.atomic_violations(self.context)
             ):
-                return None
+                break
+            bound = pending.bound and offer.minimum_cost is not None and offer.region is None
             self.context.work.consume(len(discovery.fixed_descendants))
             for choice in (offer, *discovery.fixed_descendants):
                 identity = choice.occurrence.identity
-                if keys.pop(identity, None) != choice.key:
-                    return None
+                if identity in selected or identity in task.selected:
+                    message = "cyclic or duplicate occurrence in offer structure"
+                    raise LayoutInvariantError(message)
+                selected[identity] = choice.key
                 self.seen_occurrences.add(identity)
                 self.choice_counts[identity] = 1
                 choices.append((choice, 0))
-            if not discovery.fixed_descendants:
-                pending.extend(reversed(offer.children))
-        return tuple(choices)
+                if bound and choice.minimum_cost is not None and choice.minimum_cost.values:
+                    costs.append(choice.minimum_cost)
+            pending = pending.advance()
+            if offer.children and not discovery.fixed_descendants:
+                pending = Pending(offer.children, tail=pending, bound=bound)
+        if pending is None:
+            self.context.work.consume(len(task.history))
+            return (*reversed(tuple(task.history)), *choices)
+        if not choices:
+            return task
+        history = task.history
+        for entry in choices:
+            history = history.push_front(entry)
+        return replace(
+            task,
+            pending=pending,
+            history=history,
+            selected=task.selected.update(selected),
+            minimum_cost=sum(costs, task.minimum_cost),
+        )
 
     def check_root_bound(self, rejection: tuple[CandidateViolation, ...]) -> tuple[CapacityExceeded, ...]:
         """Try a proof after a capacity rejection, reserving work for ordinary search."""

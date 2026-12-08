@@ -144,25 +144,17 @@ class _CompositionSearch[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT
 
     def run(self) -> CompositionSearchResult[OutputT]:
         try:
-            choices = self.offers.replay_assignment()
-            if choices is None:
-                self._push(AssignmentTask(Pending((self.root,))))
-            else:
-                self._enqueue(self.partitions.seed(choices, (), repair=False))
+            self._push(AssignmentTask(Pending((self.root,))))
             while self.queue:
                 self.context.work.consume()
                 _, _, _, _, _, task = heappop(self.queue)
                 if isinstance(task, AssignmentTask):
-                    if task.pending:
-                        self._enqueue(self.offers.branch(task))
+                    advanced = self.offers.advance_forced(task)
+                    if isinstance(advanced, AssignmentTask):
+                        self._enqueue(self.offers.branch(advanced))
                     else:
-                        self.context.work.consume(len(task.history))
                         self._enqueue(
-                            self.partitions.seed(
-                                tuple(reversed(tuple(task.history))),
-                                self.frontier.qualities(),
-                                repair=task.repair is not None,
-                            )
+                            self.partitions.seed(advanced, self.frontier.qualities(), repair=task.repair is not None)
                         )
                     continue
                 if (oversized := self.partitions.oversized_page(task)) is not None:
