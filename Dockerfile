@@ -10,7 +10,9 @@ WORKDIR /build
 COPY native/schematic-video/ ./
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/usr/local/cargo/git \
-    cargo build --locked --release
+    --mount=type=cache,target=/build/target,sharing=locked \
+    cargo build --locked --release \
+    && install -D target/release/squid-schematic-video /out/squid-schematic-video
 
 FROM ${PYTHON_IMAGE} AS builder
 
@@ -27,6 +29,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
+COPY --from=ghcr.io/astral-sh/uv:0.13.7@sha256:96f40d3904aad8d0bd010539001d36c8e2188b981e1334471a90c4a1d93bb490 /uv /usr/local/bin/uv
+
 RUN sed -ri \
       "s|^URIs: http://deb.debian.org/debian$|URIs: https://snapshot.debian.org/archive/debian/${DEBIAN_SNAPSHOT}|; \
        s|^URIs: http://deb.debian.org/debian-security$|URIs: https://snapshot.debian.org/archive/debian-security/${DEBIAN_SNAPSHOT}|" \
@@ -36,20 +40,21 @@ RUN sed -ri \
       git \
     && rm -rf /var/lib/apt/lists/*
 
-RUN --mount=from=ghcr.io/astral-sh/uv:0.13.7@sha256:96f40d3904aad8d0bd010539001d36c8e2188b981e1334471a90c4a1d93bb490,source=/uv,target=/bin/uv \
-    --mount=type=cache,target=/root/.cache/uv \
+# Workspace sources are only needed for the final, lock-validated sync.
+RUN --mount=type=cache,target=/root/.cache/uv \
+    --mount=type=bind,source=uv.lock,target=uv.lock \
+    --mount=type=bind,source=pyproject.toml,target=pyproject.toml \
+    set -- --no-dev --no-editable; \
+    if [ "$WITH_SCHEMATICS" = "1" ]; then set -- "$@" --extra schematics; fi; \
+    if [ "$WITH_OBSERVABILITY" = "1" ]; then set -- "$@" --extra observability; fi; \
+    printf '%s\n' "$@" > /tmp/uv-sync-args; \
+    uv sync --frozen --no-install-workspace "$@"
+
+RUN --mount=type=cache,target=/root/.cache/uv \
     --mount=type=bind,source=uv.lock,target=uv.lock \
     --mount=type=bind,source=pyproject.toml,target=pyproject.toml \
     --mount=type=bind,source=packages,target=packages \
-    if [ "$WITH_SCHEMATICS" = "1" ] && [ "$WITH_OBSERVABILITY" = "1" ]; then \
-      uv sync --locked --no-dev --no-editable --extra schematics --extra observability; \
-    elif [ "$WITH_SCHEMATICS" = "1" ]; then \
-      uv sync --locked --no-dev --no-editable --extra schematics; \
-    elif [ "$WITH_OBSERVABILITY" = "1" ]; then \
-      uv sync --locked --no-dev --no-editable --extra observability; \
-    else \
-      uv sync --locked --no-dev --no-editable; \
-    fi
+    xargs -a /tmp/uv-sync-args uv sync --locked
 
 FROM ${PYTHON_IMAGE} AS runtime-base
 
@@ -58,12 +63,6 @@ RUN sed -ri \
       "s|^URIs: http://deb.debian.org/debian$|URIs: https://snapshot.debian.org/archive/debian/${DEBIAN_SNAPSHOT}|; \
        s|^URIs: http://deb.debian.org/debian-security$|URIs: https://snapshot.debian.org/archive/debian-security/${DEBIAN_SNAPSHOT}|" \
       /etc/apt/sources.list.d/debian.sources
-
-ARG GIT_COMMIT_HASH=unknown
-ENV SQUID_BUILD_COMMIT_HASH=$GIT_COMMIT_HASH \
-    SQUID_OBSERVABILITY_RELEASE=$GIT_COMMIT_HASH
-ARG GIT_COMMIT_MESSAGE="no message"
-ENV SQUID_BUILD_COMMIT_MESSAGE=$GIT_COMMIT_MESSAGE
 
 ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONDONTWRITEBYTECODE=1 \
@@ -88,13 +87,19 @@ RUN adduser \
     && install -d -o appuser -g appuser -m 0700 /var/lib/app/.cache /var/lib/app/media-tmp /var/lib/app/tmp
 
 COPY --from=builder --chown=root:root /app/.venv /app/.venv
-COPY --chown=root:root . .
-
 # typed-ffmpeg creates its package-local cache directory on first import.
 RUN python -c "import ffmpeg_core.common.cache"
 
+COPY --chown=root:root . .
+
 # Validate shipped Fluent resources and generated binding manifests.
 RUN squid-i18n check
+
+ARG GIT_COMMIT_HASH=unknown
+ENV SQUID_BUILD_COMMIT_HASH=$GIT_COMMIT_HASH \
+    SQUID_OBSERVABILITY_RELEASE=$GIT_COMMIT_HASH
+ARG GIT_COMMIT_MESSAGE="no message"
+ENV SQUID_BUILD_COMMIT_MESSAGE=$GIT_COMMIT_MESSAGE
 
 USER appuser
 
@@ -141,7 +146,7 @@ RUN apt-get -o Acquire::Check-Valid-Until=false update \
 USER appuser
 
 FROM runtime-media-software-gpu AS runtime-video
-COPY --from=video-builder /build/target/release/squid-schematic-video /usr/local/bin/squid-schematic-video
+COPY --from=video-builder /out/squid-schematic-video /usr/local/bin/squid-schematic-video
 
 # Preserve the base image as the default target for local `docker build` callers.
 FROM runtime-base AS runtime
