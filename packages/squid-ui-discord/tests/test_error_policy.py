@@ -84,6 +84,22 @@ async def test_error_observer_runs_when_notice_delivery_fails() -> None:
         assert seen[0][1] is None
 
 
+async def test_expired_interaction_is_observed_without_a_second_response_attempt() -> None:
+    seen: list[Exception] = []
+    error = sd.testing.http_error(404, code=10062, message="Unknown interaction")
+
+    async def observe(_request: sd.Request[Any], failure: Exception, delivery: DeliveryResult | None) -> None:
+        assert delivery is None
+        seen.append(failure)
+
+    config = sd.Config(errors=sd.ErrorPolicy(render=lambda _req, _error: sl.paragraph("Failed"), observe=observe))
+    async with sd.testing.stage(FailingPanel(), owner=object(), config=config) as ui:
+        interaction = sd.testing.InteractionHarness(client=ui.interaction.client)
+        await ui.root.handle_error(interaction.source, error, "button")
+        interaction.response.send_message.assert_not_awaited()
+        assert seen == [error]
+
+
 def test_installation_rejects_the_standalone_root_error_hook() -> None:
     async def hook(interaction: Any, error: Exception, source: str) -> None:
         pass

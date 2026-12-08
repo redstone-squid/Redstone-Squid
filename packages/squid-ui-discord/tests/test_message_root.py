@@ -1004,7 +1004,7 @@ class TestRenderAndWire:
                 entered.set()
                 await release.wait()
 
-        root = MessageRoot(Panel(), access=Everyone(), timeout=None, acknowledgement_timeout=0.01)
+        root = MessageRoot(Panel(), access=Everyone(), timeout=None, acknowledgement_timeout=2.5)
         commit_render(root)
         queued = interaction_harness()
 
@@ -1013,7 +1013,7 @@ class TestRenderAndWire:
             acknowledged.set()
 
         queued.response.defer.side_effect = defer
-        with anyio.fail_after(2):
+        with anyio.fail_after(1):
             async with anyio.create_task_group() as tasks:
                 tasks.start_soon(root.dispatch, "inc", interaction_harness())
                 await entered.wait()
@@ -1022,6 +1022,20 @@ class TestRenderAndWire:
                 assert calls == [1]
                 release.set()
         assert calls == [1, 2]
+
+    async def test_delayed_gateway_click_is_acknowledged_before_access(self) -> None:
+        interaction = interaction_harness()
+        interaction.created_at = discord.utils.utcnow() - timedelta(seconds=2)
+
+        async def allow(_: discord.Interaction) -> Allowed:
+            interaction.response.defer.assert_awaited_once()
+            return Allowed()
+
+        component = Counter()
+        root = MessageRoot(component, access=Check(allow), timeout=None)
+        commit_render(root)
+        await root.dispatch("inc", interaction)
+        assert component.count == 1
 
     async def test_slow_access_denial_follows_up_privately(self) -> None:
         interaction = interaction_harness()

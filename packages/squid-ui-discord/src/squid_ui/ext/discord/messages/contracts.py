@@ -267,8 +267,8 @@ class MessageRootConfig[
     expiry: ExpiryPolicy | None = DEFAULT_EXPIRY
     nav: NavFactory | None = None
     challenge: ChallengePresenter | None = None
-    acknowledgement_timeout: float = 2.5
-    """Seconds into handler execution before deferring an unanswered interaction."""
+    acknowledgement_timeout: float = 1.5
+    """Seconds from Discord creating an interaction until the mount starts its fallback defer."""
     pending_after: float = 1.0
     """Seconds before a BusySpec action requests its interim presentation."""
     clock: Callable[[], float] = monotonic

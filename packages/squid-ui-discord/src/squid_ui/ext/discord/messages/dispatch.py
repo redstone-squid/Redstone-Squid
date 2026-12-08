@@ -12,6 +12,7 @@ from collections.abc import Awaitable, Callable, Generator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from dataclasses import field as dataclass_field
+from datetime import datetime
 from typing import TYPE_CHECKING, Any, cast
 
 import anyio
@@ -236,7 +237,10 @@ class _Dispatch:
         return binding
 
     async def __call__(self) -> None:
-        deadline = anyio.current_time() + self.root.acknowledgement_timeout
+        created = getattr(self.interaction, "created_at", None)
+        age = max(0.0, (discord.utils.utcnow() - created).total_seconds()) if isinstance(created, datetime) else 0.0
+        deadline = anyio.current_time() + self.root.acknowledgement_timeout - age
+        self._queued = anyio.Event()
         attributes: dict[str, AttributeValue] = {
             "kind": self.kind.value,
             "message_root_id": self.root.id,
@@ -259,7 +263,10 @@ class _Dispatch:
                     async with anyio.create_task_group() as tasks:
                         self.tasks = tasks
                         if not self.interaction.response.is_done():
-                            tasks.start_soon(self.acknowledge_by_deadline, deadline)
+                            if deadline <= anyio.current_time():
+                                await self.defer_unanswered()
+                            else:
+                                tasks.start_soon(self.acknowledge_by_deadline, deadline)
                         await self.route()
                         tasks.cancel_scope.cancel()
             except anyio.get_cancelled_exc_class():
@@ -351,6 +358,8 @@ class _Dispatch:
         publication = self.presenter.publication
         if binding.mode not in {ActionMode.IMMEDIATE, ActionMode.PARALLEL_READ}:
             with self.profile.operation.span("action_lock"):
+                if self.actions.lock.locked():
+                    self._queued.set()
                 await self.actions.lock.acquire()
             self._locked = True
         try:
@@ -509,7 +518,11 @@ class _Dispatch:
             )
 
     async def acknowledge_by_deadline(self, deadline: float) -> None:
-        await anyio.sleep_until(deadline)
+        with anyio.CancelScope(deadline=deadline):
+            await self._queued.wait()
+        await self.defer_unanswered()
+
+    async def defer_unanswered(self) -> None:
         # A modal needs the click's initial response, including when its button
         # was grouped into a select menu and access is still being checked.
         publication = self.presenter.publication
@@ -522,7 +535,8 @@ class _Dispatch:
                     key = routed.key
             if key in publication.form_bindings:
                 return
-        if await _acknowledge(self.interaction, profile=self.profile, source="watchdog"):
+        source = "action_queue" if self._queued.is_set() else "watchdog"
+        if await _acknowledge(self.interaction, profile=self.profile, source=source) and source == "watchdog":
             self.profile.operation.mark_deadline_missed()
 
     async def paint_when_slow(self, paint: _BusyPaint) -> None:

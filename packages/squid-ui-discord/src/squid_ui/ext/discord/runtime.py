@@ -258,7 +258,8 @@ class DiscordUIRuntime[ClientT: discord.Client]:
             return
         delivery: DeliveryResult | None = None
         try:
-            if policy.render is not None:
+            expired = isinstance(error, discord.HTTPException) and error.code == 10062
+            if policy.render is not None and not expired:
                 content = policy.render(req, error)
                 audience = req.audience if req.deferred is not None else "personal"
                 result = await req.respond(content, audience=audience or "personal")
