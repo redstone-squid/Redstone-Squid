@@ -144,7 +144,11 @@ class _CompositionSearch[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT
 
     def run(self) -> CompositionSearchResult[OutputT]:
         try:
-            self._push(AssignmentTask(Pending((self.root,))))
+            choices = self.offers.replay_assignment()
+            if choices is None:
+                self._push(AssignmentTask(Pending((self.root,))))
+            else:
+                self._enqueue(self.partitions.seed(choices, (), repair=False))
             while self.queue:
                 self.context.work.consume()
                 _, _, _, _, _, task = heappop(self.queue)

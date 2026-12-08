@@ -120,6 +120,52 @@ class OfferExplorer[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT]:
                 self.discovery_owners[id(occurrence)] = occurrence
         return discovery
 
+    def replay_assignment(self) -> tuple[tuple[RealizationOffer[RenderTargetT, PayloadT], int], ...] | None:
+        """Recover the last assignment when every current domain still forces its choice."""
+        retained = self.context.presentation.retained_composition
+        if (
+            retained is None
+            or self.context.prepared_fragments is None
+            or self.selected
+            or self.excluded
+            or retained.report.regions
+        ):
+            return None
+        previous = retained.report.selected_offers
+        # A large previous screen must not exhaust a small new search before discovery.
+        if len(previous) + retained.metrics.work_used > self.context.work.remaining:
+            return None
+        self.context.work.consume(len(previous))
+        keys = dict(previous)
+        choices: list[tuple[RealizationOffer[RenderTargetT, PayloadT], int]] = []
+        pending = [self.root]
+        while pending:
+            occurrence = pending.pop()
+            self.context.work.consume()
+            discovery = self._discover(occurrence)
+            if discovery.completion != DiscoveryCompletion.COMPLETE or len(discovery.offers) != 1:
+                return None
+            (offer,) = discovery.offers
+            if (
+                offer.occurrence is not occurrence
+                or offer.region is not None
+                or offer.effects
+                or offer.rejections
+                or offer.atomic_violations(self.context)
+            ):
+                return None
+            self.context.work.consume(len(discovery.fixed_descendants))
+            for choice in (offer, *discovery.fixed_descendants):
+                identity = choice.occurrence.identity
+                if keys.pop(identity, None) != choice.key:
+                    return None
+                self.seen_occurrences.add(identity)
+                self.choice_counts[identity] = 1
+                choices.append((choice, 0))
+            if not discovery.fixed_descendants:
+                pending.extend(reversed(offer.children))
+        return tuple(choices)
+
     def check_root_bound(self, rejection: tuple[CandidateViolation, ...]) -> tuple[CapacityExceeded, ...]:
         """Try a proof after a capacity rejection, reserving work for ordinary search."""
         if self.bounds_checked or not any(isinstance(item, CapacityExceeded) for item in rejection):

@@ -586,3 +586,38 @@ def test_reused_section_rechecks_control_ownership_and_text_constraints() -> Non
         assert warm.scene == cold.scene
         assert warm.bindings == cold.bindings
         assert warm.report.selected_offers == cold.report.selected_offers
+
+
+def test_mounted_assignment_replay_recertifies_and_recovers_from_overflow() -> None:
+    cache = ExactPlanCache()
+    session = PresentationState()
+
+    def document(notice, handler):
+        return (
+            sl.paragraph(notice),
+            sl.cluster(sl.paragraph("Profile"), sl.action_row(sl.action("Edit", handler, key="edit")), key="profile"),
+        )
+
+    initial = plan(document("Before", _first), target=DISCORD_V2_DPY27, snapshot=cache, session=session)
+    session.apply_updates(initial.session_updates)
+    cache.commit(initial, session)
+    oversized = document("x" * 6500, _second)
+    with pytest.raises(CompositionInfeasibleError):
+        plan(oversized, target=DISCORD_V2_DPY27, snapshot=cache, session=session)
+    assert cache.committed is initial
+
+    changed = document("After", _second)
+    warm = plan(changed, target=DISCORD_V2_DPY27, snapshot=cache, session=session)
+    cold = plan(changed, target=DISCORD_V2_DPY27)
+    assert warm.scene == cold.scene
+    assert warm.report.selected_offers == cold.report.selected_offers
+    assert warm.cost == cold.cost
+    assert warm.metrics.generated_states < cold.metrics.generated_states
+    assert warm.metrics.target_evaluations == cold.metrics.target_evaluations == 1
+    assert warm.bindings["edit"].handler is _second
+
+    alternatives = (fallback(sl.paragraph("x" * 6500), sl.paragraph("Fallback")), changed[1])
+    warm = plan(alternatives, target=DISCORD_V2_DPY27, snapshot=cache, session=session)
+    cold = plan(alternatives, target=DISCORD_V2_DPY27)
+    assert warm.scene == cold.scene
+    assert warm.report.selected_offers == cold.report.selected_offers
