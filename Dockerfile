@@ -8,16 +8,16 @@ ARG FFMPEG_VERSION=7:7.1.5-0+deb13u1
 FROM rust:1.100.0-trixie@sha256:e19840879045c951c905d0eaa9887f3439c62000e429963371b376bac8d38c31 AS video-builder
 WORKDIR /build
 COPY native/schematic-video/ ./
+# Rebuild the worker on a source-layer cache miss, even when source mtimes are older.
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/usr/local/cargo/git \
     --mount=type=cache,target=/build/target,sharing=locked \
-    cargo build --locked --release \
+    cargo clean --locked --release -p squid-schematic-video \
+    && cargo build --locked --release \
     && install -D target/release/squid-schematic-video /out/squid-schematic-video
 
 FROM ${PYTHON_IMAGE} AS builder
 
-ARG WITH_SCHEMATICS=0
-ARG WITH_OBSERVABILITY=1
 ARG DEBIAN_SNAPSHOT
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -29,8 +29,6 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-COPY --from=ghcr.io/astral-sh/uv:0.13.7@sha256:96f40d3904aad8d0bd010539001d36c8e2188b981e1334471a90c4a1d93bb490 /uv /usr/local/bin/uv
-
 RUN sed -ri \
       "s|^URIs: http://deb.debian.org/debian$|URIs: https://snapshot.debian.org/archive/debian/${DEBIAN_SNAPSHOT}|; \
        s|^URIs: http://deb.debian.org/debian-security$|URIs: https://snapshot.debian.org/archive/debian-security/${DEBIAN_SNAPSHOT}|" \
@@ -39,6 +37,11 @@ RUN sed -ri \
     && apt-get install -y --no-install-recommends \
       git \
     && rm -rf /var/lib/apt/lists/*
+
+COPY --from=ghcr.io/astral-sh/uv:0.13.7@sha256:96f40d3904aad8d0bd010539001d36c8e2188b981e1334471a90c4a1d93bb490 /uv /usr/local/bin/uv
+
+ARG WITH_SCHEMATICS=0
+ARG WITH_OBSERVABILITY=1
 
 # Workspace sources are only needed for the final, lock-validated sync.
 RUN --mount=type=cache,target=/root/.cache/uv \
