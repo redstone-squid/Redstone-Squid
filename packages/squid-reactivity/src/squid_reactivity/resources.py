@@ -27,15 +27,12 @@ from squid_reactivity._async_values import (
     AsyncBinding as AsyncBinding,
 )
 from squid_reactivity._async_values import (
-    _Execution,
     _observe,
 )
 from squid_reactivity._async_values import (
     observe_async_bindings as observe_async_bindings,
 )
-from squid_reactivity._async_values import (
-    unique_async_bindings as unique_async_bindings,
-)
+from squid_reactivity._cells import _MISSING, _Missing
 from squid_reactivity._core import (
     declared_cells,
 )
@@ -45,6 +42,7 @@ from squid_reactivity._evaluation import cycle_path, settling
 from squid_reactivity._read_capture import unsupported_read
 from squid_reactivity._runtime import _bump_epoch
 from squid_reactivity._tracking import _DEPENDENCY_COLLECTOR, _DependencyCollector, _ReactiveSource
+from squid_reactivity.completion import Completion
 from squid_reactivity.diagnostics import (
     ResourceEventSnapshot,
     emit_causal_event,
@@ -409,15 +407,15 @@ class Resource[ValueT](AsyncBinding[ResourceStatus[ValueT]], _ReactiveSource, Su
     async def _loaded(self) -> ResourceStatus[ValueT]:
         token = self._request_token
         if self._loading is not None and self._loading.token == token:
-            await self._loading.execution.completion.wait()
+            await self._loading.completion.wait()
             if isinstance(self._status, Pending):
                 return await self._loaded()
             return self._status
 
-        execution: _Execution[ResourceStatus[ValueT]] = _Execution()
-        load = _Load(self, token, execution, _load_scope())
+        completion: Completion[ResourceStatus[ValueT]] = Completion()
+        load = _Load(self, token, completion, _load_scope())
         self._loading = load
-        return await execution.run(lambda: self._execute_load(load), lambda: self._status)
+        return await completion.run(lambda: self._execute_load(load), lambda: self._status)
 
     async def _execute_load(self, load: _Load[ValueT]) -> ResourceStatus[ValueT]:
         token = load.token
@@ -667,15 +665,6 @@ def resource(
     return decorate if loader is None else decorate(loader)
 
 
-class _Missing:
-    """Distinguish an absent replacement from a replacement whose value is None."""
-
-    __slots__ = ()
-
-
-_MISSING = _Missing()
-
-
 class _Replacement(TransactionParticipant[dict[_ReactiveSource, int] | None]):
     """Stage one resource replacement as a transaction participant.
 
@@ -727,13 +716,13 @@ class _Load[ValueT](_DependencyCollector):
     still current installs its dependencies on the resource.
     """
 
-    __slots__ = ("execution", "owner", "scope", "sources", "token")
+    __slots__ = ("completion", "owner", "scope", "sources", "token")
 
     def __init__(
         self,
         owner: Resource[ValueT],
         token: int,
-        execution: _Execution[ResourceStatus[ValueT]],
+        completion: Completion[ResourceStatus[ValueT]],
         scope: LoadScope,
     ) -> None:
         # `owner` is what keeps `Resource.track` able to recognise a self-read. While the load
@@ -742,7 +731,7 @@ class _Load[ValueT](_DependencyCollector):
         # to itself -- which re-pends it forever rather than settling.
         self.owner = owner
         self.token = token
-        self.execution = execution
+        self.completion = completion
         self.scope = scope
         self.sources: dict[_ReactiveSource, int] = {}
 

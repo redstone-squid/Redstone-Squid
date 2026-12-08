@@ -14,10 +14,11 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, overload, override
 
-from squid_reactivity._async_values import AsyncBinding, _Execution, _observe
+from squid_reactivity._async_values import AsyncBinding, _observe
 from squid_reactivity._cells import Signal
 from squid_reactivity._evaluation import settling
 from squid_reactivity._tracking import _DEPENDENCY_COLLECTOR
+from squid_reactivity.completion import Completion
 from squid_reactivity.diagnostics import (
     OperationEventSnapshot,
     emit_causal_event,
@@ -114,7 +115,7 @@ class OperationExecution[ValueT, ProgressT](AsyncBinding[OperationStatus[ValueT,
         self.context = context
         self._signal = Signal()
         self._status: OperationStatus[ValueT, ProgressT] = Pending(initial)
-        self._execution: _Execution[OperationStatus[ValueT, ProgressT]] = _Execution()
+        self._completion: Completion[OperationStatus[ValueT, ProgressT]] = Completion()
 
     @override
     def __str__(self) -> str:
@@ -156,7 +157,7 @@ class OperationExecution[ValueT, ProgressT](AsyncBinding[OperationStatus[ValueT,
     async def resolve(self) -> OperationStatus[ValueT, ProgressT]:
         """Run or join this execution and return its status instead of unwrapping its value."""
         with settling(self):
-            return await self._execution.run(self._execute, lambda: self._status)
+            return await self._completion.run(self._execute, lambda: self._status)
 
     def _set_progress(self, value: ProgressT) -> None:
         match self._status:
@@ -197,7 +198,7 @@ class OperationExecution[ValueT, ProgressT](AsyncBinding[OperationStatus[ValueT,
             assert isinstance(current, Pending)
             self._status = Cancelled(current.progress)
             self._signal.notify()
-            self._execution.completion.cancel()
+            self._completion.cancel()
             self._emit("cancelled")
             raise
         except Exception as error:

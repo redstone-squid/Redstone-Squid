@@ -2,11 +2,11 @@ import asyncio
 
 import anyio
 
-from squid_reactivity._async_values import _Execution
+from squid_reactivity.completion import Completion
 
 
 async def test_observers_wait_without_starting_or_cancelling_owned_execution() -> None:
-    execution = _Execution[int]()
+    execution = Completion[int]()
     started = asyncio.Event()
     release = asyncio.Event()
     values: list[int] = []

@@ -24,7 +24,7 @@ class _Missing(Enum):
 
 
 _MISSING: Final = _Missing.VALUE
-"""A cell that has never been assigned. Distinct from None, which is a real value."""
+"""No value: an unassigned cell or an unstaged replacement. Distinct from None, which is a real value."""
 
 
 class _Cell[ValueT](_ReactiveSource):

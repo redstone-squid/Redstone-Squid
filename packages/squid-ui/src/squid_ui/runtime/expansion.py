@@ -17,7 +17,6 @@ from squid_reactivity.resources import (
     Failed,
     Ready,
     observe_async_bindings,
-    unique_async_bindings,
 )
 from squid_reactivity.topics import DependencyAddress
 from squid_reactivity.transactions import read_only
@@ -158,7 +157,7 @@ class _TreeRender[RenderTargetT: RenderTarget, ContextT = object]:
             return ComponentTree(
                 (),
                 self.components,
-                async_bindings=unique_async_bindings(self.observed_bindings),
+                async_bindings=tuple(dict.fromkeys(self.observed_bindings)),
                 observations=tuple(dict.fromkeys(self.observed_addresses)),
                 suspended=True,
             )
@@ -172,7 +171,7 @@ class _TreeRender[RenderTargetT: RenderTarget, ContextT = object]:
             tuple(self.assets),
             self.document_key,
             tuple(dict.fromkeys(self.deferred)),
-            unique_async_bindings(self.observed_bindings),
+            tuple(dict.fromkeys(self.observed_bindings)),
             tuple(dict.fromkeys(self.observed_addresses)),
             root_subtree.topology if root_subtree is not None else object(),
             deferred_paths=self.deferred_paths,
@@ -256,7 +255,7 @@ class _TreeRender[RenderTargetT: RenderTarget, ContextT = object]:
             own.key,
             observation,
             observation.addresses(),
-            unique_async_bindings(bindings),
+            tuple(dict.fromkeys(bindings)),
         )
         self.observed_addresses.extend(snapshot.addresses)
         self.observed_bindings.extend(snapshot.async_bindings)
@@ -398,7 +397,7 @@ class _TreeRender[RenderTargetT: RenderTarget, ContextT = object]:
                         if component_path not in marks.components
                     },
                     tuple(self.assets[marks.assets :]),
-                    unique_async_bindings(self.observed_bindings[marks.bindings :]),
+                    tuple(dict.fromkeys(self.observed_bindings[marks.bindings :])),
                     tuple(dict.fromkeys(self.observed_addresses[marks.observations :])),
                 )
             else:
