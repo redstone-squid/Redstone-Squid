@@ -6,11 +6,10 @@ those versions or find the addresses a consumer needs to subscribe to.
 
 from collections.abc import Callable, Generator, Iterable
 from contextlib import contextmanager
-from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Protocol
 
-from squid_reactivity._access import read_only
+from squid_reactivity._frame import FRAME
 
 if TYPE_CHECKING:
     from squid_reactivity.topics import DependencyAddress
@@ -46,17 +45,6 @@ class _DependencyCollector(Protocol):
     __slots__ = ()
 
     sources: dict[_ReactiveSource, int]
-
-
-_DEPENDENCY_COLLECTOR: ContextVar[_DependencyCollector | None] = ContextVar(
-    "squid_reactivity_dependency_collector", default=None
-)
-"""Destination for source versions read by the active computation or resource load.
-
-Capture scopes and loaders install their own collector; untracked clears it temporarily.
-Child tasks inherit the same collector object. Operation loaders explicitly clear it so
-awaiting an operation does not make its inputs dependencies of the awaiting computation.
-"""
 
 
 @dataclass(slots=True)
@@ -113,14 +101,15 @@ def capture_reads() -> Generator[Dependencies]:
     direct dependencies; their upstream notification addresses are resolved on demand.
     """
     dependencies = Dependencies()
-    with _DEPENDENCY_COLLECTOR.set(dependencies):
+    with FRAME.set(FRAME.get()._replace(collector=dependencies)):
         yield dependencies
 
 
 @contextmanager
 def observe_reads() -> Generator[Dependencies]:
     """Collect dependencies of a read-only computation."""
-    with read_only(), capture_reads() as dependencies:
+    dependencies = Dependencies()
+    with FRAME.set(FRAME.get()._replace(read_only=object(), collector=dependencies)):
         yield dependencies
 
 
@@ -131,7 +120,7 @@ def untracked() -> Generator[None]:
     Use this when a computation needs to sample a value without depending on its changes.
     Transaction conflict tracking is independent and remains active.
     """
-    with _DEPENDENCY_COLLECTOR.set(None):
+    with FRAME.set(FRAME.get()._replace(collector=None)):
         yield
 
 

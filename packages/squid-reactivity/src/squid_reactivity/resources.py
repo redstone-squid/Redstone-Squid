@@ -39,9 +39,10 @@ from squid_reactivity._core import (
 from squid_reactivity._errors import ReactiveCycleError, _AtomicResourcePending
 from squid_reactivity._errors import ResourceNotReadyError as ResourceNotReadyError
 from squid_reactivity._evaluation import cycle_path, settling
+from squid_reactivity._frame import FRAME
 from squid_reactivity._read_capture import unsupported_read
 from squid_reactivity._runtime import _bump_epoch
-from squid_reactivity._tracking import _DEPENDENCY_COLLECTOR, _DependencyCollector, _ReactiveSource
+from squid_reactivity._tracking import _DependencyCollector, _ReactiveSource
 from squid_reactivity.completion import Completion
 from squid_reactivity.diagnostics import (
     ResourceEventSnapshot,
@@ -313,7 +314,7 @@ class Resource[ValueT](AsyncBinding[ResourceStatus[ValueT]], _ReactiveSource, Su
     def track(self) -> None:
         """Record this resource and its version as a dependency of the current reader."""
         unsupported_read()
-        consumer = _DEPENDENCY_COLLECTOR.get()
+        consumer = FRAME.get().collector
         if consumer is None or consumer is self:
             return
         if isinstance(consumer, _Load) and consumer.owner is self:
@@ -424,7 +425,7 @@ class Resource[ValueT](AsyncBinding[ResourceStatus[ValueT]], _ReactiveSource, Su
         # The active load tracks its own dependencies. Retire the old value's dependencies
         # so they do not remain subscribed after this generation installs its result.
         self.sources = {}
-        consumer = _DEPENDENCY_COLLECTOR.set(load)
+        consumer = FRAME.set(FRAME.get()._replace(collector=load))
         try:
             try:
                 # A sentinel rather than a flag, so the abandoned branch below is the one place
@@ -468,7 +469,7 @@ class Resource[ValueT](AsyncBinding[ResourceStatus[ValueT]], _ReactiveSource, Su
                 else:
                     self._emit_generation("superseded", generation)
         finally:
-            _DEPENDENCY_COLLECTOR.reset(consumer)
+            FRAME.reset(consumer)
             if self._loading is load:
                 self._loading = None
         return self._status
@@ -726,7 +727,7 @@ class _Load[ValueT](_DependencyCollector):
         scope: LoadScope,
     ) -> None:
         # `owner` is what keeps `Resource.track` able to recognise a self-read. While the load
-        # runs it, not the resource, is the `_DEPENDENCY_COLLECTOR`, so an identity check against the
+        # runs it, not the resource, is the `active collector`, so an identity check against the
         # consumer alone would let a loader that reads its own resource subscribe the resource
         # to itself -- which re-pends it forever rather than settling.
         self.owner = owner

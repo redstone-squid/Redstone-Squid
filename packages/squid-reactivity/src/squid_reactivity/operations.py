@@ -17,7 +17,7 @@ from typing import Any, overload, override
 from squid_reactivity._async_values import AsyncBinding, _observe
 from squid_reactivity._cells import Signal
 from squid_reactivity._evaluation import settling
-from squid_reactivity._tracking import _DEPENDENCY_COLLECTOR
+from squid_reactivity._frame import FRAME
 from squid_reactivity.completion import Completion
 from squid_reactivity.diagnostics import (
     OperationEventSnapshot,
@@ -189,7 +189,7 @@ class OperationExecution[ValueT, ProgressT](AsyncBinding[OperationStatus[ValueT,
         progress = ProgressReporter(self)
         # An execution is a fixed request. Its inputs must not become dependencies
         # of a resource that happens to be the first caller awaiting it.
-        consumer = _DEPENDENCY_COLLECTOR.set(None)
+        consumer = FRAME.set(FRAME.get()._replace(collector=None))
         try:
             with causal_scope(self.context.causal_ref(), self.context.root_transaction_id):
                 value = await self._loader(progress)
@@ -212,7 +212,7 @@ class OperationExecution[ValueT, ProgressT](AsyncBinding[OperationStatus[ValueT,
             self._signal.notify()
             self._emit("succeeded")
         finally:
-            _DEPENDENCY_COLLECTOR.reset(consumer)
+            FRAME.reset(consumer)
         return self._status
 
     def _emit(self, status: str, error: BaseException | None = None) -> None:

@@ -2,17 +2,9 @@
 
 from collections.abc import Generator
 from contextlib import contextmanager
-from contextvars import ContextVar
 
 from squid_reactivity._errors import ReactiveCycleError
-
-_EVALUATION_STACK: ContextVar[tuple[object, ...]] = ContextVar("squid_reactivity_settling", default=())
-"""The derived nodes currently producing a value on this task, outermost first.
-
-Task-local rather than global: two independent values settled concurrently each copy the
-context, so one cannot be mistaken for the other's dependency. A computed and a resource share
-one stack because a chain can run through both, and a cycle should be named whole.
-"""
+from squid_reactivity._frame import FRAME
 
 
 def cycle_path(node: object) -> tuple[str, ...] | None:
@@ -21,11 +13,18 @@ def cycle_path(node: object) -> tuple[str, ...] | None:
     The path starts at the first occurrence of the node and repeats it at the
     end. Callers that led into the cycle are excluded from the diagnostic.
     """
-    stack = _EVALUATION_STACK.get()
+    stack = FRAME.get().stack
     for index, entered in enumerate(stack):
         if entered is node:
             return (*(str(held) for held in stack[index:]), str(node))
     return None
+
+
+def entering(node: object) -> tuple[object, ...]:
+    """Extend the active stack, reporting a cycle before re-entry."""
+    if path := cycle_path(node):
+        raise ReactiveCycleError(path)
+    return (*FRAME.get().stack, node)
 
 
 @contextmanager
@@ -34,8 +33,5 @@ def settling(node: object) -> Generator[None]:
 
     Cycle messages name each node with ``str()``.
     """
-    path = cycle_path(node)
-    if path is not None:
-        raise ReactiveCycleError(path)
-    with _EVALUATION_STACK.set((*_EVALUATION_STACK.get(), node)):
+    with FRAME.set(FRAME.get()._replace(stack=entering(node))):
         yield

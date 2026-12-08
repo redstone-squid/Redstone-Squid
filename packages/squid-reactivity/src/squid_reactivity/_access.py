@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING, Protocol
 
 from squid_reactivity._addresses import SubscriptionSource
 from squid_reactivity._errors import ReactiveWriteError, StaleReactiveContextError
+from squid_reactivity._frame import FRAME
 from squid_reactivity._read_capture import ReadRule, read_rule
 
 if TYPE_CHECKING:
@@ -73,14 +74,6 @@ def _active() -> _TransactionEngine | None:
     return None if current is None or current.closed else current
 
 
-_READ_ONLY: ContextVar[object | None] = ContextVar("squid_reactivity_read_only", default=None)
-"""Identity of the current computation's write restriction, or None when unrestricted.
-
-A fresh identity permits initialization only for objects born in this exact scope.
-A boolean would incorrectly allow a nested computation to mutate outer-scope objects.
-"""
-
-
 @contextmanager
 def read_only() -> Generator[None]:
     """Reject reactive writes, except initialization of objects created in this scope.
@@ -88,7 +81,7 @@ def read_only() -> Generator[None]:
     Nested scopes cannot initialize objects belonging to an outer scope. Dependency
     capture is independent: use capture_reads() to collect reads as well.
     """
-    with _READ_ONLY.set(object()):
+    with FRAME.set(FRAME.get()._replace(read_only=object())):
         yield
 
 
@@ -116,7 +109,7 @@ def block_writes(reason: str) -> Generator[None]:
 
 
 def _check_write(owner: ReactiveStateOwner, name: str) -> None:
-    scope = _READ_ONLY.get()
+    scope = FRAME.get().read_only
     if scope is not None and owner.__dict__.get("_reactive_initialization") is not scope:
         message = (
             f"{type(owner).__name__}.{name} was written during a read-only computation. "

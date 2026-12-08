@@ -15,22 +15,28 @@ from typing import Any, ClassVar, Self, cast, overload, override
 
 from squid_reactivity._access import (
     _READ_CONSISTENCY,
-    _READ_ONLY,
     ReactiveStateOwner,
     _active,
     _check_write,
     _current_transaction,
     _ReadConsistency,
-    read_only,
 )
 from squid_reactivity._addresses import CellAddress, SubscriberRegistry
 from squid_reactivity._cells import _MISSING, _Cell, _Missing, _Version
 from squid_reactivity._errors import _AtomicResourcePending
-from squid_reactivity._evaluation import settling
-from squid_reactivity._read_capture import ReadFootprint, ReadRule, capture_active, merge_computed, unsupported_read
-from squid_reactivity._read_capture import capture_reads as capture_reusable_reads
+from squid_reactivity._evaluation import entering
+from squid_reactivity._frame import FRAME, EvaluationFrame
+from squid_reactivity._read_capture import (
+    ReadCapture,
+    ReadFootprint,
+    ReadRule,
+    capture_active,
+    merge_computed,
+    record_cell_guard,
+    unsupported_read,
+)
 from squid_reactivity._runtime import _runtime
-from squid_reactivity._tracking import _DEPENDENCY_COLLECTOR, _DependencyCollector, _ReactiveSource, untracked
+from squid_reactivity._tracking import _DependencyCollector, _ReactiveSource, untracked
 from squid_reactivity.transactions import transaction
 from squid_reactivity.transactions._engine import _write, report_undeclared_write
 
@@ -61,7 +67,7 @@ class Reactive(ReactiveStateOwner):
         instance = super().__new__(cls)
         # Subclasses can initialize their own inputs without calling a base initializer.
         object.__setattr__(instance, "_reactive_subscribers", {})
-        object.__setattr__(instance, "_reactive_initialization", _READ_ONLY.get())
+        object.__setattr__(instance, "_reactive_initialization", FRAME.get().read_only)
         if current := _current_transaction():
             current.note_born(instance)
         return instance
@@ -417,7 +423,7 @@ class _Derived(_ReactiveSource):
     def read(self) -> Any:
         cache = self._memo.validated(self)
         merge_computed(self, cache.reusable)
-        consumer = _DEPENDENCY_COLLECTOR.get()
+        consumer = FRAME.get().collector
         if consumer is not None:
             consumer.sources[self] = cache.version
         return cache.value
@@ -483,11 +489,18 @@ class _ComputedMemo:
         capture_enabled = eligible and (self._capture_next or capture_active())
         started = perf_counter_ns() if eligible else 0
         try:
-            with (
-                capture_reusable_reads(enabled=capture_enabled) as capture,
-                _DEPENDENCY_COLLECTOR.set(cache),
-                settling(node),
-                read_only(),
+            outer = FRAME.get()
+            capture = ReadCapture() if capture_enabled else None
+            if capture is None:
+                unsupported_read()
+            with FRAME.set(
+                EvaluationFrame(
+                    collector=cache,
+                    capture=(capture, ReadRule.INHERIT) if capture is not None else outer.capture,
+                    bindings=outer.bindings,
+                    stack=entering(node),
+                    read_only=object(),
+                )
             ):
                 value = node._function(node.owner)
         except BaseException:
@@ -670,7 +683,9 @@ def export_state(owner: ReactiveStateOwner) -> dict[str, Any]:
             exported[name] = getattr(owner, name)
         else:
             cell = descriptor.cell(owner)
-            cell.track(cell.validated_version())
+            version = cell.validated_version()
+            record_cell_guard(cell, version)
+            cell.track(version)
     return exported
 
 

@@ -6,9 +6,9 @@ accessed within a scope without starting them.
 
 from collections.abc import Generator
 from contextlib import contextmanager
-from contextvars import ContextVar
 from typing import Protocol
 
+from squid_reactivity._frame import FRAME
 from squid_reactivity._read_capture import unsupported_read
 
 
@@ -25,16 +25,6 @@ class AsyncBinding[StatusT](Protocol):
         ...
 
 
-_ASYNC_BINDING_COLLECTOR: ContextVar[list[AsyncBinding[object]] | None] = ContextVar(
-    "squid_reactivity_observed_async_bindings", default=None
-)
-"""Bindings accessed in an observation scope, separate from versioned dependencies.
-
-The observation scope owns the list. Nested scopes replace it and restore the outer list;
-child tasks inherit that same list. Collection discovers work but never starts loaders.
-"""
-
-
 @contextmanager
 def observe_async_bindings() -> Generator[list[AsyncBinding[object]]]:
     """Collect asynchronous bindings accessed inside this scope without starting them.
@@ -43,16 +33,16 @@ def observe_async_bindings() -> Generator[list[AsyncBinding[object]]]:
     then run the computation again with its asynchronous inputs available.
     """
     observed: list[AsyncBinding[object]] = []
-    token = _ASYNC_BINDING_COLLECTOR.set(observed)
+    token = FRAME.set(FRAME.get()._replace(bindings=observed))
     try:
         yield observed
     finally:
-        _ASYNC_BINDING_COLLECTOR.reset(token)
+        FRAME.reset(token)
 
 
 def _observe(binding: AsyncBinding[object]) -> None:
     # Reuse would skip discovery in the next async-observation scope.
     unsupported_read()
-    observed = _ASYNC_BINDING_COLLECTOR.get()
+    observed = FRAME.get().bindings
     if observed is not None:
         observed.append(binding)

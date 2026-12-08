@@ -6,10 +6,11 @@ need transaction observations, while signal and topic reads only need version gu
 
 from collections.abc import Generator
 from contextlib import contextmanager
-from contextvars import ContextVar
 from dataclasses import dataclass, field
 from enum import Enum, auto
 from typing import TYPE_CHECKING, Any
+
+from squid_reactivity._frame import FRAME
 
 if TYPE_CHECKING:
     from squid_reactivity._cells import _Cell, _Version
@@ -111,54 +112,33 @@ class ReadCapture:
             self.reject()
 
 
-_READ_CAPTURE: ContextVar[tuple[ReadCapture, ReadRule] | None] = ContextVar(
-    "squid_reactivity_read_capture", default=None
-)
-"""The evaluation collecting reusable reads and its policy relative to its caller.
-
-Nested evaluations collect independently and merge their finished footprints at the
-call site. Unlike dependency capture, untracked scopes leave this capture active.
-"""
-
-
-@contextmanager
-def capture_reads(*, enabled: bool = True) -> Generator[ReadCapture | None]:
-    if not enabled:
-        unsupported_read()
-        yield None
-        return
-    capture = ReadCapture()
-    with _READ_CAPTURE.set((capture, ReadRule.INHERIT)):
-        yield capture
-
-
 @contextmanager
 def read_rule(rule: ReadRule) -> Generator[None]:
-    current = _READ_CAPTURE.get()
+    current = FRAME.get().capture
     if current is None:
         yield
         return
     capture, outer = current
-    with _READ_CAPTURE.set((capture, rule.under(outer))):
+    with FRAME.set(FRAME.get()._replace(capture=(capture, rule.under(outer)))):
         yield
 
 
 def unsupported_read() -> None:
-    if current := _READ_CAPTURE.get():
+    if current := FRAME.get().capture:
         current[0].reject()
 
 
 def capture_active() -> bool:
-    return _READ_CAPTURE.get() is not None
+    return FRAME.get().capture is not None
 
 
 def record_cell_guard(cell: _Cell[Any], version: int) -> None:
-    if current := _READ_CAPTURE.get():
+    if current := FRAME.get().capture:
         current[0].cell(cell, version)
 
 
 def record_cell_read(cell: _Cell[Any], version: int, *, staged: bool = False) -> None:
-    current = _READ_CAPTURE.get()
+    current = FRAME.get().capture
     if current is None:
         return
     capture, rule = current
@@ -170,13 +150,13 @@ def record_cell_read(cell: _Cell[Any], version: int, *, staged: bool = False) ->
 
 
 def record_version(source: _Version, version: int) -> None:
-    if current := _READ_CAPTURE.get():
+    if current := FRAME.get().capture:
         current[0].version(source, version)
 
 
 def merge_reads(footprint: ReadFootprint | None) -> None:
     """Include a nested computed's reads under the policy at its call site."""
-    current = _READ_CAPTURE.get()
+    current = FRAME.get().capture
     if current is None:
         return
     capture, outer = current
@@ -193,7 +173,7 @@ def merge_reads(footprint: ReadFootprint | None) -> None:
 
 def merge_computed(node: _Derived, result: _ReusableResult | None) -> None:
     """Keep a nested result's graph and merge its guards and observations."""
-    current = _READ_CAPTURE.get()
+    current = FRAME.get().capture
     if current is None:
         return
     capture, rule = current
