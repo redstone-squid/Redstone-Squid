@@ -41,6 +41,7 @@ from squid.core.edits.domain import EditValues
 from squid.core.pagination import PageCursor, PageSelector
 from squid.core.permissions.domain.catalogue import (
     BUILD_SUBMISSION_APPROVE,
+    BUILD_SUBMISSION_CREATE,
     BUILD_SUBMISSION_EDIT,
     BUILD_SUBMISSION_REJECT,
     BUILD_SUBMISSION_VIEW_PENDING,
@@ -182,6 +183,7 @@ class _BuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
     )
     _review: BoundEdit | None = sl.state(None, opaque=True)
     _pending_review: Literal["approve", "reject"] | None = sl.state(None)
+    _more: bool = sl.state(False)
     _show_schematics: bool = sl.state(False)
 
     def __init__(
@@ -234,7 +236,19 @@ class _BuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
             and await application.schematics.featured_for_build(self._build_id) is not None
         )
         owners = await application.accounts.credit_owners(self._build_id) if build.credits else {}
-        return build, self._render_build(build), has_schematic, owners
+        card = self._render_build(build)
+        if site := self._client.notification_site_url:
+            successors, changes = await application.build_queries.iterations(build)
+            relatives = tuple(i for i in (build.predecessor_id, *successors) if i is not None)
+            if relatives:
+                links = " · ".join(f"[#{i}]({site}/builds/{i})" for i in relatives)
+                rows = [f"Iterations · {links}"]
+                for change in changes:
+                    before = change.before if change.before is not None else "Newly documented"
+                    after = change.after if change.after is not None else "Unknown"
+                    rows.append(f"{change.label} · {before} → {after} {change.unit}")
+                card = sl.stack(card, sl.paragraph("\n".join(rows)))
+        return build, card, has_schematic, owners
 
     @override
     def render(self) -> sl.DocumentLike[ComponentsV2Target, sd.Request[Any, RedstoneSquid]]:
@@ -258,6 +272,9 @@ class _BuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
             nodes.append(self.schematics)
         return nodes
 
+    async def _toggle_more(self, event: sl.PressEvent) -> None:
+        self._more = not self._more
+
     async def _toggle_schematics(self, event: sl.PressEvent) -> None:
         self._show_schematics = not self._show_schematics
 
@@ -273,6 +290,16 @@ class _BuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
                     key="view-web",
                 )
             )
+            if BUILD_SUBMISSION_CREATE in self.grants:
+                actions.append(sl.action("More", self._toggle_more, key="more"))
+            if self._more:
+                actions.append(
+                    sl.link(
+                        "Submit an iteration",
+                        f"{self._client.notification_site_url}/builds/{build.id}/iterate",
+                        key="iterate",
+                    )
+                )
         if has_schematic:
             actions.append(
                 sl.action(
@@ -491,6 +518,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
             request,
             BUILD_SUBMISSION_VIEW_PENDING,
             BUILD_SUBMISSION_APPROVE,
+            BUILD_SUBMISSION_CREATE,
             BUILD_SUBMISSION_REJECT,
             BUILD_SUBMISSION_EDIT,
             RECORD_ENTRY_INSPECT,

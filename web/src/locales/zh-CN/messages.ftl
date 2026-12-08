@@ -2035,3 +2035,14 @@ notifications-record-gained-detail = { $records }，由 { $build } 保持
 notifications-record-retired = { $count ->
    *[other] 你关注的 { NUMBER($count) } 项纪录已退役
 }
+build-iteration-more = 更多
+build-iteration-submit = 提交迭代版本
+build-iteration-title = 提交 { $build } 的迭代版本
+build-iteration-hint = 更新预填的信息，并添加此版本的证明材料。
+build-iteration-question = 与 #{ $id } 相比有哪些变化？
+build-iteration-create = 创建草稿
+build-iteration-based-on = 基于 #{ $id }
+build-iteration-changes = 改动说明
+build-iteration-list = 迭代版本
+build-iteration-new = 首次记录
+build-iteration-build = 作品 #{ $id }

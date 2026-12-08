@@ -34,6 +34,7 @@ from squid.core.messages.domain import MessageRef
 from squid.core.pagination import Page, PageAnchor, PageCursor, PageSelector
 from squid.core.permissions.domain.catalogue import (
     BUILD_SUBMISSION_APPROVE,
+    BUILD_SUBMISSION_CREATE,
     BUILD_SUBMISSION_REJECT,
     BUILD_SUBMISSION_VIEW_PENDING,
     RECORD_ENTRY_INSPECT,
@@ -119,6 +120,7 @@ def _screen(
     build = Door(id=7, submission_status=status, submitter_account_id=submitter_account_id)
     build.credits = credits or []
     queries = AsyncMock(spec=BuildQueryService)
+    queries.iterations.return_value = ((), ())
     queries.get.return_value = build
     queries.semantic.return_value = build
     queries.list_page.return_value = Page(items=(build,), total=1, next=None, prev=None)
@@ -153,7 +155,9 @@ def _screen(
         topics=LocalTopicBus(),
         initial_build=build if initial_id is not None else None,
         render_build=render_build,
-        grants=grants(BUILD_SUBMISSION_VIEW_PENDING, BUILD_SUBMISSION_APPROVE, BUILD_SUBMISSION_REJECT),
+        grants=grants(
+            BUILD_SUBMISSION_CREATE, BUILD_SUBMISSION_VIEW_PENDING, BUILD_SUBMISSION_APPROVE, BUILD_SUBMISSION_REJECT
+        ),
         actor_account_id=1,
         refresh_posts=refresh_posts,
         record_tools=record_tools,
@@ -843,6 +847,16 @@ async def test_all_types_preserves_literal_keywords() -> None:
         await ui.press("all-criteria")
         assert screen._query.text == "(fastest)"
         assert ui.control("all-criteria").payload["style"] == 3
+
+
+async def test_iteration_link_is_behind_more() -> None:
+    screen = _screen()
+    screen._client.notification_site_url = "https://catalogue.example"
+    async with stage(screen, owner=object()) as ui:
+        selector = 'Button[url="https://catalogue.example/builds/7/iterate"]'
+        assert not ui.query(selector).exists()
+        await ui.press("more")
+        assert ui.query(selector).exists()
 
 
 async def test_records_web_link_preserves_active_filters() -> None:

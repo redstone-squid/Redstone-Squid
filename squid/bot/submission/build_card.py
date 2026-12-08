@@ -238,6 +238,9 @@ def build_card(
         sl.note(user_inline_text(build.display_name)) if build.display_name else None,
         restrictions and sl.paragraph(restrictions),
         description and user_markdown_paragraph(description),
+        sl.paragraph(user_inline_text(f"Based on #{build.predecessor_id} · {build.iteration_note}"))
+        if build.predecessor_id
+        else None,
         _field_section(
             "Review warnings",
             fields,

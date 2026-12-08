@@ -102,6 +102,14 @@ const statusUrl = `${Astro.locals.config.apiBaseUrl}/v1/submissions/drafts/${enc
       <noscript>
         <Notice tone="warning">{m.draftNeedsJavascript()}</Notice>
       </noscript>
+      {draft.predecessor_id && (
+        <p>
+          <a href={buildRoute({ id: draft.predecessor_id }).href()}>
+            {m.buildIterationBasedOn({ id: draft.predecessor_id })}
+          </a>{" "}
+          · {draft.iteration_note}
+        </p>
+      )}
       <DraftEditor
         client:load
         baseUrl={Astro.locals.config.apiBaseUrl}

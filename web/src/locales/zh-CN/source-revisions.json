@@ -1979,5 +1979,16 @@
   "notifications-staff-submission": "7f544dc059ff9b7541b04e7a151ae576a54b2f49db91bd11cb39b6009e33a8fd",
   "notifications-record-gained": "d4857d51a0a1916fef4dc3bf8385abd736acb1dc0f8ac25c6269987f585c3a69",
   "notifications-record-gained-detail": "d97ead594a02af97dd1b2e70a969459378b1b8cf5855ccdaa0380232be665e76",
-  "notifications-record-retired": "479230d8d7e5761584b987ea32c9dde3a93de91e5d8cd300facc00a7da5f7a15"
+  "notifications-record-retired": "479230d8d7e5761584b987ea32c9dde3a93de91e5d8cd300facc00a7da5f7a15",
+  "build-iteration-more": "9806d7646a4715e32b289eb40818363d215ff5f8240cf26fc4511f7fdf2540ce",
+  "build-iteration-submit": "77a2d0bd355acd468784a37927ef9cae9998c4005bc39c13eb07ce00e340ee71",
+  "build-iteration-title": "170df0510cfbfc04a82e6e01226219048048160ed8e1788fddaa5fc753f057a0",
+  "build-iteration-hint": "05c92c8ff3c65e2cddee2633f8fa975d3a03cbdd5b0cbc7eee71ad932a1c3a1d",
+  "build-iteration-question": "ea23a92ce34f3ef9fe0c179177b3c60e4a9061ef5af468a8f42800329646488f",
+  "build-iteration-create": "c0979954a7ed672b4ee39b7c542175305a7a787b6b970351b83fc3057288fa95",
+  "build-iteration-based-on": "4faca2b1cce83c6d2effeba8d8118ceee58128cdca15225e5d6b588bb94b16be",
+  "build-iteration-changes": "d98d37da4964b2e81cfcde2ccfe29fc6800a7a2dd9d64096fbcfa75698fee147",
+  "build-iteration-list": "a62094cb439adf9cd243420a910b3d9ef83bfbc07e16d222832d28abfd579a43",
+  "build-iteration-new": "86d43d8254999474e4e4a46b155a7dc91cb3725d48014a66185409315f5d7e01",
+  "build-iteration-build": "3a8492ad1cf3229ce4091fa56d4070fec1d2e42d791c60b58368234f716da714"
 }

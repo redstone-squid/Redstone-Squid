@@ -2127,3 +2127,14 @@ notifications-record-retired = { $count ->
     [one] A record you follow was retired
    *[other] { NUMBER($count) } records you follow were retired
 }
+build-iteration-more = More
+build-iteration-submit = Submit an iteration
+build-iteration-title = Submit an iteration of { $build }
+build-iteration-hint = Update the prefilled details and add evidence for this iteration.
+build-iteration-question = What changed since #{ $id }?
+build-iteration-create = Create draft
+build-iteration-based-on = Based on #{ $id }
+build-iteration-changes = What changed
+build-iteration-list = Iterations
+build-iteration-new = Newly documented
+build-iteration-build = Build #{ $id }

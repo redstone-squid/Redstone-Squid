@@ -17310,3 +17310,151 @@ export function notificationsRecordRetired(
       );
   }
 }
+
+/** More */
+export function buildIterationMore(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "More";
+    case "zh-CN":
+      return "更多";
+    case "en-XA":
+      return "[" + "Ṁöŕé" + "··]";
+  }
+}
+
+/** Submit an iteration */
+export function buildIterationSubmit(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Submit an iteration";
+    case "zh-CN":
+      return "提交迭代版本";
+    case "en-XA":
+      return "[" + "Šûƀɱîţ åñ îţéŕåţîöñ" + "········]";
+  }
+}
+
+/** Submit an iteration of { $build } */
+export function buildIterationTitle(
+  args: { build: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Submit an iteration of " + formatValue(locale, args.build);
+    case "zh-CN":
+      return "提交 " + formatValue(locale, args.build) + " 的迭代版本";
+    case "en-XA":
+      return "[" + "Šûƀɱîţ åñ îţéŕåţîöñ öƒ " + formatValue(locale, args.build) + "··········]";
+  }
+}
+
+/** Update the prefilled details and add evidence for this iteration. */
+export function buildIterationHint(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Update the prefilled details and add evidence for this iteration.";
+    case "zh-CN":
+      return "更新预填的信息，并添加此版本的证明材料。";
+    case "en-XA":
+      return (
+        "[" +
+        "Ûþđåţé ţĥé þŕéƒîļļéđ đéţåîļš åñđ åđđ éṽîđéñçé ƒöŕ ţĥîš îţéŕåţîöñ." +
+        "··························]"
+      );
+  }
+}
+
+/** What changed since #{ $id }? */
+export function buildIterationQuestion(
+  args: { id: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "What changed since #" + formatValue(locale, args.id) + "?";
+    case "zh-CN":
+      return "与 #" + formatValue(locale, args.id) + " 相比有哪些变化？";
+    case "en-XA":
+      return "[" + "Ŵĥåţ çĥåñĝéđ šîñçé #" + formatValue(locale, args.id) + "?" + "·········]";
+  }
+}
+
+/** Create draft */
+export function buildIterationCreate(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Create draft";
+    case "zh-CN":
+      return "创建草稿";
+    case "en-XA":
+      return "[" + "Çŕéåţé đŕåƒţ" + "·····]";
+  }
+}
+
+/** Based on #{ $id } */
+export function buildIterationBasedOn(
+  args: { id: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Based on #" + formatValue(locale, args.id);
+    case "zh-CN":
+      return "基于 #" + formatValue(locale, args.id);
+    case "en-XA":
+      return "[" + "Ɓåšéđ öñ #" + formatValue(locale, args.id) + "····]";
+  }
+}
+
+/** What changed */
+export function buildIterationChanges(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "What changed";
+    case "zh-CN":
+      return "改动说明";
+    case "en-XA":
+      return "[" + "Ŵĥåţ çĥåñĝéđ" + "·····]";
+  }
+}
+
+/** Iterations */
+export function buildIterationList(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Iterations";
+    case "zh-CN":
+      return "迭代版本";
+    case "en-XA":
+      return "[" + "Îţéŕåţîöñš" + "····]";
+  }
+}
+
+/** Newly documented */
+export function buildIterationNew(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Newly documented";
+    case "zh-CN":
+      return "首次记录";
+    case "en-XA":
+      return "[" + "Ñéŵļý đöçûɱéñţéđ" + "·······]";
+  }
+}
+
+/** Build #{ $id } */
+export function buildIterationBuild(
+  args: { id: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Build #" + formatValue(locale, args.id);
+    case "zh-CN":
+      return "作品 #" + formatValue(locale, args.id);
+    case "en-XA":
+      return "[" + "Ɓûîļđ #" + formatValue(locale, args.id) + "···]";
+  }
+}

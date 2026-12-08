@@ -1,5 +1,10 @@
 <script lang="ts">
-  import { buildEditRoute, buildReportRoute } from "@/navigation/builds";
+  import {
+    buildRoute,
+    buildIterationRoute,
+    buildEditRoute,
+    buildReportRoute,
+  } from "@/navigation/builds";
   import BuildLabel from "./BuildLabel.svelte";
   import Flag from "@lucide/svelte/icons/flag";
   import Pencil from "@lucide/svelte/icons/pencil";
@@ -246,12 +251,41 @@
         </form>
       {/if}
       {#if build.status === "approved"}
+        {#if build.viewer && build.viewer.edit_mode !== "unavailable"}
+          <details>
+            <summary>{m.buildIterationMore()}</summary><Link
+              href={buildIterationRoute({ id: build.id }).href()}>{m.buildIterationSubmit()}</Link
+            >
+          </details>
+        {/if}
         <Button href={buildReportRoute({ id: build.id }).href()} icon={Flag}>
           {m.buildReport()}
         </Button>
       {/if}
     {/snippet}
   </PageHeader>
+  {#if build.predecessor_id}
+    <Section title={m.buildIterationChanges()}>
+      <Link href={buildRoute({ id: build.predecessor_id }).href()}
+        >{m.buildIterationBasedOn({ id: build.predecessor_id })}</Link
+      >
+      <p>{build.iteration_note}</p>
+      {#each build.measurement_changes ?? [] as change (change.label)}
+        <p>
+          {change.label} · {change.before ?? m.buildIterationNew()} → {change.after ??
+            m.buildTimingUnknown()}
+          {change.unit === "blocks" ? m.draftUnitBlocks() : m.draftUnitGameTicks()}
+        </p>
+      {/each}
+    </Section>
+  {/if}
+  {#if build.successor_ids?.length}
+    <Section title={m.buildIterationList()}>
+      {#each build.successor_ids as id (id)}<Link href={buildRoute({ id }).href()}
+          >{m.buildIterationBuild({ id })}</Link
+        >{/each}
+    </Section>
+  {/if}
   {#if build.creators.length > 0}<CreatorLinks creators={build.creators} />{/if}
   <Layout pattern="grid" min="card-wide" gap="xl" class="@container">
     <div class="min-w-0">

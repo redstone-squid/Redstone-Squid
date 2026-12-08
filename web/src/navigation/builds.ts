@@ -5,6 +5,7 @@ export const buildRoute = defineDynamicRoute("/builds/:id", {
   done: oneOf(["added", "pending", "decided"]),
   version: text,
 });
+export const buildIterationRoute = defineDynamicRoute("/builds/:id/iterate");
 export const buildEditRoute = defineDynamicRoute("/builds/:id/edit");
 export const buildReportRoute = defineDynamicRoute("/builds/:id/report");
 export const draftsRoute = defineRoute("/drafts");

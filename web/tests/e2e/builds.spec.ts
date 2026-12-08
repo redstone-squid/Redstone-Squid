@@ -95,6 +95,19 @@ test.describe("signed in", () => {
     await signInAs(context, "member");
   });
 
+  test("opens the iteration form through More", async ({ page }) => {
+    await page.goto("/builds/1");
+    const start = page.getByRole("link", { name: m.buildIterationSubmit("en") });
+    await expect(start).toBeHidden();
+    await page.getByText(m.buildIterationMore("en"), { exact: true }).click();
+    await start.click();
+    await expect(page).toHaveURL(/\/builds\/1\/iterate$/);
+    await expect(
+      page.getByRole("textbox", { name: m.buildIterationQuestion({ id: 1 }, "en") }),
+    ).toBeVisible();
+    await expect(page).toPassAxe();
+  });
+
   test("reports a build in the wrong category from its page", async ({ page }) => {
     await page.goto("/builds/1");
     await page.getByRole("link", { name: m.buildReport("en") }).click();
