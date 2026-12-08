@@ -4,7 +4,8 @@ import gc
 import weakref
 from dataclasses import dataclass, field
 
-from squid_ui.planning.identity import FingerprintCache, stable_fingerprint
+from squid_ui.planning.composition import WorkBudget
+from squid_ui.planning.identity import FingerprintCache, planning_fingerprints, stable_fingerprint
 
 
 @dataclass(frozen=True, slots=True)
@@ -21,6 +22,26 @@ def test_changed_leaf_reuses_unchanged_subtrees() -> None:
     assert stable_fingerprint(updated, cache=cache, consume=lambda: work.append(None)) == stable_fingerprint(updated)
     assert len(work) == 3  # Root, retained branch, and edited leaf.
     assert cache.snapshot().hits > 0
+
+
+def test_planning_fingerprints_preserve_keys_and_charge_one_partition_walk() -> None:
+    values = ["first"]
+    document = Branch((values, Branch(("unchanged",))))
+    settings = Branch(("layout",))
+    cache = FingerprintCache()
+    reference_cache = FingerprintCache()
+    for value in ("first", "edited"):
+        values[0] = value
+        work = WorkBudget(1000)
+        reference_work = WorkBudget(1000)
+        expected_partition = stable_fingerprint(
+            (document, settings), consume=reference_work.consume, cache=reference_cache
+        )
+        assert planning_fingerprints(document, settings, consume=work.consume, cache=cache) == (
+            stable_fingerprint((document,)),
+            expected_partition,
+        )
+        assert work.spent == reference_work.spent
 
 
 def test_mutable_descendants_are_rehashed() -> None:

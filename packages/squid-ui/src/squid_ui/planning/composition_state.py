@@ -65,10 +65,10 @@ class RetainedComposition[BodyT: scene.Body = Any, RenderTargetT = Any, AdapterT
         allocation: BoundAllocation[BodyT],
         report: PlanReport,
         metrics: PlanMetrics,
+        graph: SemanticGraph[RenderTargetT, Any],
+        fingerprint: str,
     ) -> RetainedComposition[BodyT, RenderTargetT, AdapterT]:
         """Capture allocation inputs, excluding the transient page coordinates."""
-        graph = semantic_graph(Group(document.children, key=document.key or "@document"))
-        fingerprint = stable_fingerprint((document,), cache=request.fingerprints)
         return cls(
             document,
             request,
@@ -92,7 +92,11 @@ class RetainedComposition[BodyT: scene.Body = Any, RenderTargetT = Any, AdapterT
         # participate in cursor resolution. Unchanged snapshots keep the prepared graph.
         owner = self
         if document != self.document:
-            owner = self.prepare(document, request, options, self.allocation, self.report, self.metrics)
+            graph = semantic_graph(Group(document.children, key=document.key or "@document"))
+            fingerprint = stable_fingerprint((document,), cache=request.fingerprints)
+            owner = self.prepare(
+                document, request, options, self.allocation, self.report, self.metrics, graph, fingerprint
+            )
             owner = replace(owner, allocation=self.allocation.rebind(ControlTable.of(owner.graph), request))
         return owner.present(options.pages, request=request, options=options)
 

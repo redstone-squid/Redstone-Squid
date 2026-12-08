@@ -40,7 +40,12 @@ from squid_ui.planning.composition_search import (
 )
 from squid_ui.planning.composition_state import RetainedComposition
 from squid_ui.planning.contextual import ContextualResolution
-from squid_ui.planning.identity import has_contextual, requires_live_preparation, stable_fingerprint
+from squid_ui.planning.identity import (
+    has_contextual,
+    planning_fingerprints,
+    requires_live_preparation,
+    stable_fingerprint,
+)
 from squid_ui.planning.pagination.navigation import PlannedNav
 from squid_ui.planning.request import (
     DEFAULT_SEARCH_BUDGET,
@@ -335,13 +340,14 @@ def _plan_once[RenderTargetT, AdapterT, BodyT: scene.Body, PayloadT, ResourceT, 
             "composition does not support document assets or mounted pagination inputs; use composition.pages",
         )
         raise CompositionRejectedError((violation,))
+    document_fingerprint = None
     cache_key = ""
     partition_hint = None
     try:
         if cache is not None and automatic:
             assert options is not None
-            cache_key = stable_fingerprint(
-                (document, replace(options, pages={})), consume=context.work.consume, cache=request.fingerprints
+            document_fingerprint, cache_key = planning_fingerprints(
+                document, replace(options, pages={}), consume=context.work.consume, cache=request.fingerprints
             )
             partition_hint = cache.partition_hint(cache_key)
         graph = semantic_graph(Group(document.children, key=document.key or "@document"), consume=context.work.consume)
@@ -408,9 +414,11 @@ def _plan_once[RenderTargetT, AdapterT, BodyT: scene.Body, PayloadT, ResourceT, 
         )
         report = PlanReport(search=result.diagnostics, selected_offers=result.allocation.selection)
         allocation = BoundAllocation(result.allocation, controls, request)
-        presented = RetainedComposition.prepare(document, request, options, allocation, report, metrics).present(
-            options=options
-        )
+        if document_fingerprint is None:
+            document_fingerprint = stable_fingerprint((document,), cache=request.fingerprints)
+        presented = RetainedComposition.prepare(
+            document, request, options, allocation, report, metrics, graph, document_fingerprint
+        ).present(options=options)
         if cache is not None:
             cache.remember_partitions(
                 cache_key, {key: region.cuts for key, region in result.allocation.regions.items()}

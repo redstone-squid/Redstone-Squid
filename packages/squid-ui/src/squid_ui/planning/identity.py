@@ -93,6 +93,24 @@ def stable_fingerprint(
     return _digest(values, consume, cache).value.hex()
 
 
+def planning_fingerprints(
+    document: object, options: object, *, consume: Callable[[], None], cache: FingerprintCache | None
+) -> tuple[str, str]:
+    """Fingerprint (document,) and (document, options) with one budgeted document traversal."""
+    consume()  # The enclosing sequence in the partition key.
+    content = _digest(document, consume, cache).value
+    settings = _digest(options, consume, cache).value
+    return _hash_parts(b"sequence", (content,)).hex(), _hash_parts(b"sequence", (content, settings)).hex()
+
+
+def _hash_parts(tag: bytes, parts: Sequence[bytes]) -> bytes:
+    digest = hashlib.blake2s(digest_size=16)
+    for part in (tag, *parts):
+        digest.update(len(part).to_bytes(8, "big"))
+        digest.update(part)
+    return digest.digest()
+
+
 def _digest(value: object, consume: Callable[[], None] | None, cache: FingerprintCache | None) -> _Digest:
     if consume is not None:
         consume()
@@ -155,11 +173,7 @@ def _digest(value: object, consume: Callable[[], None] | None, cache: Fingerprin
     else:
         tag = b"opaque:" + type(value).__qualname__.encode()
         immutable = False
-    digest = hashlib.blake2s(digest_size=16)
-    for part in (tag, *parts):
-        digest.update(len(part).to_bytes(8, "big"))
-        digest.update(part)
-    result = _Digest(digest.digest(), weight, immutable)
+    result = _Digest(_hash_parts(tag, parts), weight, immutable)
     if cache is not None and result.immutable:
         cache.put(original, result, weight=result.weight)
     return result
