@@ -54,6 +54,7 @@ class GuildStateCog[BotT: squid.bot.app.RedstoneSquid](commands.Cog):
 
     @commands.Cog.listener()
     async def on_guild_remove(self, guild: discord.Guild) -> None:
+        self.bot.guild_locales.invalidate(guild.id)
         await self.bot.current_application().settings.guild_removed(guild.id)
 
     @commands.Cog.listener()

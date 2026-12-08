@@ -38,17 +38,20 @@ class TtlCache[KeyT, ValueT]:
             if cached is not None:
                 return cached[1]
             value = await load()
-            self._entries[key] = (time.monotonic(), value)
+            if self._locks.get(key) is lock:
+                self._entries[key] = (time.monotonic(), value)
             return value
 
     def invalidate(self, key: KeyT | None = None) -> None:
         """Drop one cached value, or all values when `key` is `None`.
 
-        In-flight loads are not cancelled and can populate the cache afterward.
+        An older load can finish for its caller without repopulating the cache.
         """
         if key is None:
+            self._locks.clear()
             self._entries.clear()
         else:
+            self._locks.pop(key, None)
             self._entries.pop(key, None)
 
     def _fresh(self, key: KeyT) -> tuple[float, ValueT] | None:

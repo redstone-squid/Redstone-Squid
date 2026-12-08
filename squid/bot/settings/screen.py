@@ -204,12 +204,14 @@ class SettingsEditor(sl.Reactive):
         grants: Grants,
         actor: Callable[[], Awaitable[Actor]],
     ) -> None:
+        self._guild_locales = client.guild_locales
         self._guild_id = guild_id
         self.grants = grants
         self.localization = _SettingsLocalization()
         self.edits = EditController(client, actor, self.refresh)
 
     async def refresh(self) -> None:
+        self._guild_locales.invalidate(self._guild_id)
         self.snapshot, self.revision = await (await self.edits.application()).settings.guild_snapshot(self._guild_id)
         if self.localization.root is not None:
             self.localization.root.localize(localization_for(self.snapshot.locale or self.localization.fallback))

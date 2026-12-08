@@ -32,12 +32,17 @@ async def resolve_locale(
     """
     guild = target.guild
     if guild is not None:
-        context = current_acting_context.get()
-        if context is None:
-            # Discord resolves localization while constructing requests, before action middleware.
-            user = target.author if hasattr(target, "author") else cast(discord.Interaction[Any], target).user
-            context = ActingContext.direct(UserActor(discord_user_id=user.id, guild_id=guild.id))
-        override = await client.open(context).settings.get_locale(guild.id)
+        guild_id = guild.id
+
+        async def load_override() -> str | None:
+            context = current_acting_context.get()
+            if context is None:
+                # Discord resolves localization while constructing requests, before action middleware.
+                user = target.author if hasattr(target, "author") else cast(discord.Interaction[Any], target).user
+                context = ActingContext.direct(UserActor(discord_user_id=user.id, guild_id=guild_id))
+            return await client.open(context).settings.get_locale(guild_id)
+
+        override = await client.guild_locales.get(guild_id, load_override)
         if override is not None:
             return negotiate_locale(override)
 

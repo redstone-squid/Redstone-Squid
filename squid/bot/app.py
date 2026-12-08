@@ -46,6 +46,7 @@ from squid.config import (
     load_or_exit,
 )
 from squid.core.actors import ActingContext, Actor, UserActor, current_acting_context
+from squid.core.cache import TtlCache
 from squid.core.errors import RateLimitedError
 from squid.core.observability import TraceSurface, correlation_scope, trace_span
 from squid.core.posts.domain import ResourceKind
@@ -179,6 +180,7 @@ class RedstoneSquid(Bot):
         self.media_previews = MediaPreviewClient()
         # Permission checks resolve a Discord id to an account on every command,
         # and must never create one, so the lookup is cached rather than avoided.
+        self.guild_locales = TtlCache[int, str | None]()
         self.account_ids = AccountIdCache()
         self.actors = DiscordActorResolver(self)
         self.members = DiscordMembers(self)

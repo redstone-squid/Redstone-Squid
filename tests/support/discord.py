@@ -18,6 +18,7 @@ from squid.bot.ui import HOST_DEFAULTS
 from squid.bot.utils.autocomplete import BotInteraction
 from squid.core.accounts.application import AccountService
 from squid.core.actors import ActingContext, Actor, current_acting_context
+from squid.core.cache import TtlCache
 from squid.core.diagnostics.application import ErrorReportService
 from squid.core.permissions.application import PermissionService
 from squid.core.permissions.application.ports import PermissionUnitOfWork
@@ -351,6 +352,7 @@ class FakeClient:
     notification_site_url: str | None = None
 
     def __init__(self, **attributes: Any) -> None:
+        self.guild_locales = TtlCache[int, str | None]()
         self.__dict__.update(attributes)
 
     @classmethod

@@ -3,7 +3,7 @@
 from dataclasses import dataclass, fields
 from functools import partial
 from typing import Any, cast
-from unittest.mock import create_autospec
+from unittest.mock import create_autospec, patch
 
 import discord
 import pytest
@@ -123,6 +123,20 @@ async def test_resolve_locale_prefers_guild_override() -> None:
     interaction = _make_interaction(guild_locale=discord.Locale.american_english)
 
     assert await resolve_locale(interaction, FakeClient.serving(bot_application(settings=service))) == "zh-CN"
+
+
+@pytest.mark.parametrize("override", [None, "zh-CN"])
+async def test_locale_cache_skips_open_and_preserves_per_interaction_fallback(override: str | None) -> None:
+    client = FakeClient.serving(bot_application(settings=_settings_service(locale=override)))
+    english = _make_interaction(locale=discord.Locale.american_english)
+    chinese = _make_interaction(locale=discord.Locale.chinese)
+    with patch.object(client, "open", wraps=client.open) as opened:
+        assert await resolve_locale(english, client) == (override or "en")
+        assert await resolve_locale(chinese, client) == "zh-CN"
+        opened.assert_called_once()
+        client.guild_locales.invalidate(1)
+        await resolve_locale(chinese, client)
+        assert opened.call_count == 2
 
 
 @pytest.mark.asyncio
