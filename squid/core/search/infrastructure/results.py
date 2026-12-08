@@ -14,7 +14,7 @@ from typing import Any
 
 from sqlalchemy import BigInteger, case, func, literal, select, union_all
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import InstrumentedAttribute, aliased
+from sqlalchemy.orm import InstrumentedAttribute, aliased, load_only
 from sqlalchemy.sql.elements import ColumnElement
 from sqlalchemy.sql.selectable import CTE, ScalarSelect
 
@@ -47,6 +47,19 @@ from squid.core.search.infrastructure.compiler import (
 )
 from squid.core.search.infrastructure.hits import document_hit, public_identity
 from squid.core.search.models import SearchDocument, SearchValue
+
+# Ranking is complete when these documents are read. Hydrate only what document_hit consumes.
+_HIT_COLUMNS = load_only(
+    SearchDocument.id,
+    SearchDocument.resource_kind,
+    SearchDocument.source_key,
+    SearchDocument.title,
+    SearchDocument.subtitle,
+    SearchDocument.description,
+    SearchDocument.status,
+    SearchDocument.document_data,
+    raiseload=True,
+)
 
 type ResultOrder = Mapping[int, RankedCandidate] | FieldDefinition | None
 """How result units are ordered.
@@ -174,7 +187,9 @@ class ResultPager:
         documents = {
             document.id: document
             for document in (
-                await self.session.scalars(select(SearchDocument).where(SearchDocument.id.in_(unit_ids)))
+                await self.session.scalars(
+                    select(SearchDocument).options(_HIT_COLUMNS).where(SearchDocument.id.in_(unit_ids))
+                )
             ).all()
         }
         scores = {row.unit_id: float(row.order_value) if ranked is not None else None for row in rows}
@@ -240,6 +255,11 @@ class ResultPager:
             rows = (
                 await self.session.execute(
                     select(matches.c.unit_id, SearchDocument)
+                    .options(
+                        load_only(
+                            SearchDocument.id, SearchDocument.resource_kind, SearchDocument.source_key, raiseload=True
+                        )
+                    )
                     .join(SearchDocument, SearchDocument.id == matches.c.document_id)
                     .where(matches.c.unit_id.in_(unit_ids))
                     .distinct()
@@ -276,14 +296,25 @@ class ResultPager:
         kinds = {document.id: document.resource_kind for document in documents}
         if not kinds:
             return {}
+        if self.query.expression is None:
+            return dict.fromkeys(kinds, SearchEvidence())
         values: dict[int, list[FieldValue]] = {document_id: [] for document_id in kinds}
-        rows = await self.session.scalars(
-            select(SearchValue)
+        rows = await self.session.execute(
+            select(
+                SearchValue.document_id,
+                SearchValue.field_name,
+                SearchValue.holder_build_id,
+                SearchValue.text_value,
+                SearchValue.numeric_value,
+                SearchValue.timestamp_value,
+                SearchValue.boolean_value,
+            )
             .where(SearchValue.document_id.in_(kinds))
             .order_by(SearchValue.document_id, SearchValue.field_name, SearchValue.ordinal)
         )
-        for row in rows:
-            values[row.document_id].append(row.field_value())
+        for document_id, name, holder_id, *typed_values in rows:
+            value = next(value for value in typed_values if value is not None)
+            values[document_id].append(FieldValue(name, value, holder_id))
         inherited: dict[int, tuple[FieldValue, ...]] = {}
         build_ids = [document_id for document_id, kind in kinds.items() if kind == "build"]
         if build_ids and (keywords := tag_keywords(self.query)):
@@ -386,7 +417,7 @@ class ResultPager:
             if self.holder_filters
             else compile_query(self.query, self.expansion)
         )
-        evaluated = statement.add_columns(predicate.label("matched"))
+        evaluated = statement.options(_HIT_COLUMNS).add_columns(predicate.label("matched"))
         if self.request.scope is SearchScope.RECORDS:
             evaluated = evaluated.where(predicate)
         rows = (await self.session.execute(evaluated)).all()
