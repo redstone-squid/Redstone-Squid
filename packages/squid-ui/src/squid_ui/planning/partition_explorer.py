@@ -224,7 +224,14 @@ class PartitionExplorer[RenderTargetT, PayloadT]:
         if self.selected.keys() - selected.keys():
             return
         candidate = self._candidate(self.root, selected)
-        regions, minimum = self._inspect_tree(fragment_tree(candidate, self.context))
+        # Fragment contracts need validation even when no region consumes their units.
+        regions = ()
+        minimum = EMPTY_COST
+        if any(
+            offer.region is not None or offer.atomic is not None or offer.fragments is not None
+            for offer in selected.values()
+        ):
+            regions, minimum = self._inspect_tree(fragment_tree(candidate, self.context))
         self.seen_regions.update(node.candidate.offer.occurrence.identity for node in regions)
         if self.fixed_cuts.keys() - {node.candidate.offer.occurrence.identity for node in regions}:
             return

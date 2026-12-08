@@ -1,6 +1,7 @@
 from dataclasses import replace
 from itertools import product
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 
@@ -17,6 +18,7 @@ from squid_ui.ext.slack.surfaces import MessageSurface
 from squid_ui.planning.allocation_policy import AllocationGoal, RegionPolicy, SearchCompletion
 from squid_ui.planning.composition import (
     BuiltComposition,
+    FragmentContract,
     OccurrenceId,
     PlanningContext,
     SemanticOccurrence,
@@ -40,6 +42,21 @@ def occurrence(node: sl.Renderable[RenderTarget, object]) -> SemanticOccurrence[
 def finish[R, B, P, C](built: BuiltComposition[R, B, P], context: PlanningContext) -> BuiltComposition[R, B, P]:
     context.work.consume()
     return built
+
+
+def test_flat_assignment_rejects_a_fragment_offer_that_also_exposes_child_breaks() -> None:
+    root = occurrence(sl.paragraph("text"))
+    rules = V2CompositionRules[RenderTarget]()
+    context = PlanningContext(WorkBudget(1000))
+    discovery = rules.offers(root, context)
+    (offer,) = discovery.offers
+    fragments = FragmentContract((root.sources,), (1,), lambda start, end: offer.payload)
+    invalid = replace(discovery, offers=(replace(offer, flow=True, fragments=fragments),))
+    with (
+        patch.object(V2CompositionRules, "offers", return_value=invalid),
+        pytest.raises(LayoutInvariantError, match="leaf fragment contracts cannot also expose child breaks"),
+    ):
+        search_composition(root, rules, context, finalize=finish)
 
 
 def test_joint_sibling_pages_are_certified_and_cursor_independent() -> None:

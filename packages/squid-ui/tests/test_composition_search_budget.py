@@ -109,9 +109,10 @@ def alternatives() -> sl.Renderable[RenderTarget, object]:
 
 def test_tight_budget_certifies_the_preferred_alternative_first() -> None:
     result = search_composition(
-        occurrence(alternatives()), FaultRules(), PlanningContext(WorkBudget(100)), finalize=finish
+        occurrence(alternatives()), FaultRules(), PlanningContext(WorkBudget(75)), finalize=finish
     )
     assert result.diagnostics.completion == SearchCompletion.EXHAUSTED
+    assert result.diagnostics.certified_combinations == 1
     assert result.allocation.select().evaluation.text == ("original",)
 
 
