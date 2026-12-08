@@ -832,13 +832,14 @@ class V2CompositionRules[RenderTargetT]:
                         text_chars += len(content)
                         texts.append(content)
                         interactions.update(button.offer.occurrence.sources)
-                        for child, cost in (
-                            (label, prepared.text_cost),
-                            (row, _COMPONENT_COSTS[1]),
-                            (button, _COMPONENT_COSTS[1]),
-                        ):
-                            scopes[child.offer.occurrence.identity] = cost
-                            scoped_resources[child.offer.occurrence.identity] = frozenset()
+                        if context.measure_scopes:
+                            for child, cost in (
+                                (label, prepared.text_cost),
+                                (row, _COMPONENT_COSTS[1]),
+                                (button, _COMPONENT_COSTS[1]),
+                            ):
+                                scopes[child.offer.occurrence.identity] = cost
+                                scoped_resources[child.offer.occurrence.identity] = frozenset()
                         return (prepared.section,)
                     return cluster_nodes(part, in_panel)
                 case ClusterRealization() if len(part.children) > 1:
@@ -897,6 +898,8 @@ class V2CompositionRules[RenderTargetT]:
             in_row: bool = False,
             in_accessory: bool = False,
         ) -> tuple[scene.Node, ...]:
+            if not context.measure_scopes:
+                return realize(part, in_panel=in_panel, in_row=in_row, in_accessory=in_accessory)
             components_before, text_before, uses_before = components, text_chars, len(uses)
             nodes = realize(part, in_panel=in_panel, in_row=in_row, in_accessory=in_accessory)
             # An asset used by a sibling still counts within this subtree's budget.

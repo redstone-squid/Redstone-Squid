@@ -260,6 +260,7 @@ def _context[BodyT: scene.Body, RenderTargetT, AdapterT](
         extensions=request.target.extensions,
         limits=effective.limits,
         inspect_layout=request.inspect_layout,
+        measure_scopes=request.inspect_layout,
         certificate_scope=request.certificate_scope,
         page_overrides=options.pages,
         positions=request.positions or {},

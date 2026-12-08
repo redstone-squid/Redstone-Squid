@@ -421,6 +421,9 @@ class PlanningContext:
     preserve_content: bool = False
     """Reject omissions and shortenings while still allowing other fidelity effects."""
 
+    measure_scopes: bool = field(default=True, kw_only=True)
+    """Collect per-occurrence costs in addition to the complete message cost."""
+
     prepared_fragments: PreparedFragmentCache | None = field(default=None, compare=False, repr=False, kw_only=True)
 
     def forbids(self, effects: Iterable[FidelityEffect]) -> bool:
@@ -691,6 +694,8 @@ def evaluate_composition[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT
     if preflight:
         return Evaluation(violations=tuple(preflight))
     context.work._evaluations += 1
+    if not context.measure_scopes and (budgets or atoms):
+        context = replace(context, measure_scopes=True)
     evaluation = rules.evaluate(candidate, context)
     if set(evaluation.effects) - allowed:
         message = "target evaluation introduced an undeclared fidelity effect"
@@ -777,7 +782,11 @@ def evaluate_composition[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT
         message = "feasible target evaluation did not prepare construction"
         raise DrawInvariantError(message)
     return AdmittedComposition(
-        evaluation, MappingProxyType(bindings), MappingProxyType(forms), frozenset(visible_components)
+        evaluation,
+        MappingProxyType(bindings),
+        MappingProxyType(forms),
+        frozenset(visible_components),
+        has_budgets=bool(budgets),
     )
 
 
@@ -787,6 +796,7 @@ class AdmittedComposition[ResourceT, PreparationT]:
     bindings: Mapping[str, ActionBinding]
     forms: Mapping[str, FormBinding[Any]]
     visible_components: frozenset[str] = frozenset()
+    has_budgets: bool = field(default=False, kw_only=True)
 
 
 def construct_composition[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT](

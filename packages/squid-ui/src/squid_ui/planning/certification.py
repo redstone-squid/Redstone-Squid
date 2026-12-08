@@ -247,11 +247,12 @@ class FamilyCertifier[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT, O
                 ).page
                 for identity, region in family.regions.items()
             }
-        layout = FamilyLayout(family, self.context, selected)
-        snapshot = layout.snapshot if self.context.inspect_layout else None
+        layout = FamilyLayout(family, self.context, selected) if family.regions or self.context.inspect_layout else None
+        snapshot = layout.snapshot if layout is not None and self.context.inspect_layout else None
         for coordinates, visible in family.combinations(self.context, selected):
             self.context.work.consume()
             if family.regions:
+                assert layout is not None
                 try:
                     visible = family.contextualize(visible, layout.for_view(dict(coordinates)), self.context)
                 except FactUnavailableError as error:
@@ -289,8 +290,11 @@ class FamilyCertifier[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT, O
         family: PageFamily[RenderTargetT, PayloadT],
         regions: Mapping[OccurrenceId, FragmentTree[RenderTargetT, PayloadT]],
     ) -> _MeasuredPage[ResourceT, BodyT, PreparationT] | FamilyRejection:
+        context = (
+            replace(self.context, measure_scopes=True) if regions and not self.context.measure_scopes else self.context
+        )
         try:
-            admitted = evaluate_composition(visible, self.rules, self.context)
+            admitted = evaluate_composition(visible, self.rules, context)
         except SharedResourceConflictError as error:
             # Conflict is contextual: separate pages may use different
             # values of one identity. Only coexistence is forbidden.
@@ -304,13 +308,17 @@ class FamilyCertifier[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT, O
         if isinstance(admitted, Evaluation):
             self.context.work.consume(len(admitted.violations))
             return FamilyRejection(admitted.violations)
+        # Admission already checked whole-message limits. Regions and measured budgets
+        # additionally need their local allocations checked before construction.
+        if not regions and not admitted.has_budgets:
+            return _MeasuredPage(construct_composition(admitted, self.rules, context), {}, {})
         failures, costs, shortfalls = _allocation_checks(
             visible, admitted.evaluation, family, regions, self.policies, self.context
         )
         if failures:
             self.context.work.consume(len(failures))
             return FamilyRejection(failures)
-        return _MeasuredPage(construct_composition(admitted, self.rules, self.context), costs, shortfalls)
+        return _MeasuredPage(construct_composition(admitted, self.rules, context), costs, shortfalls)
 
     def _certify_independent(
         self,

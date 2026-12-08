@@ -72,3 +72,16 @@ def test_empty_grouped_flow_has_no_selected_content_page() -> None:
     assert facts.group_count == sl.Known(0)
     assert facts.page_count == sl.Known(0)
     assert facts.selection == sl.Known(None)
+
+
+def test_inspecting_a_flat_discord_message_preserves_its_plan() -> None:
+    document = sl.bullets(sl.bullet("First", key="item"), key="results")
+    target = discord_testing.target_profile("flat")
+    ordinary = plan(document, target=target)
+    inspected = plan(document, target=target, inspect_layout=True)
+
+    assert ordinary.layout is None
+    assert inspected.layout is not None
+    assert inspected.layout.visible.query(select(ListItem).key("item")).count() == 1
+    assert inspected.scene == ordinary.scene
+    assert inspected.cost == ordinary.cost
