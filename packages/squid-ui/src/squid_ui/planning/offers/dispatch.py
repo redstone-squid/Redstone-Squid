@@ -107,14 +107,11 @@ def _dispatch[RenderTargetT](
 ) -> Offers[RenderTargetT]:
     context.work.consume()
     value = occurrence.graph.units[occurrence.reference].value
-    scope = OfferScope.for_occurrence(occurrence, context, policy)
-    text_capacity = scope.text_capacity
-
-    if isinstance(value, NativeValue):
-        return value.semantics.offers(value, scope)
     if isinstance(value, sem.Themed):
         context = replace(context, palette=value.palette)
-    scope = replace(scope, context=context, text_capacity=text_capacity)
+    scope = OfferScope(occurrence, context, policy)
+    if isinstance(value, NativeValue):
+        return value.semantics.offers(value, scope)
     match value:
         case adaptations.Budgeted(characters=adaptations.CharacterBudget()) | adaptations.Paged(chars=int()) if (
             not policy.character_budgets

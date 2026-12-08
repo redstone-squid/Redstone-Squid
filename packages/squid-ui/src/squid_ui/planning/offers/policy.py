@@ -1,6 +1,7 @@
 """Resolve inherited text constraints shared by all realization handlers."""
 
 from dataclasses import dataclass, replace
+from functools import cached_property
 from types import EllipsisType
 from typing import Literal
 
@@ -10,7 +11,7 @@ from squid_ui.authoring import semantic as sem
 from squid_ui.authoring.presentations import (
     Shortening,
 )
-from squid_ui.native import NativeTraits
+from squid_ui.native import NativeValue
 from squid_ui.planning.composition import (
     DiscoveryCompletion,
     FragmentContract,
@@ -67,52 +68,35 @@ class OfferPolicy:
 
 
 @dataclass(frozen=True, slots=True)
-class OfferScope[RenderTargetT]:
-    """One occurrence's offer inputs, after its ancestors have set the text rules.
-
-    Attributes:
-        text_capacity: Characters the occurrence's text may use, or None when unconstrained.
-        keep: Which end of the text the nearest `Truncated` or `BestEffort` ancestor lets shortening
-            keep. None means the text may not be shortened.
-        spill: Whether the nearest `Spilled` or `BestEffort` ancestor lets text continue onto later pages.
-        inside_panel: Whether a block, section, article, aside, panel, or card encloses the occurrence.
-    """
-
-    occurrence: SemanticOccurrence[RenderTargetT]
-    context: PlanningContext
-    policy: OfferPolicy
-    text_capacity: int | None
+class _TextConstraints:
+    capacity: int | None
     keep: Literal["head", "tail"] | None
     spill: bool
     inside_panel: bool
 
-    @classmethod
-    def for_occurrence(
-        cls,
-        occurrence: SemanticOccurrence[RenderTargetT],
-        context: PlanningContext,
-        policy: OfferPolicy,
-    ) -> OfferScope[RenderTargetT]:
-        """Resolve ancestor constraints before proposing this occurrence's realizations."""
-        text_capacity = context.capacities.get(Axis.DISPLAY_TEXT, policy.text_limit)
-        keep: Literal["head", "tail"] | None = None
-        spill = False
-        match adaptations.text_loss_permission(occurrence.ancestors()):
-            case adaptations.Truncated(keep=keep):
-                pass
-            case adaptations.Spilled():
-                spill = True
-            case adaptations.BestEffort():
-                keep, spill = "head", True
-            case None:
-                pass
-        inside_panel = any(
-            isinstance(ancestor, sem.Section | sem.Article | sem.Aside) or NativeTraits.of(ancestor).panel
-            for ancestor in occurrence.ancestors()
-        )
-        if inside_panel and policy.panel_text_limit is not None:
-            text_capacity = policy.panel_text_limit
-        for ancestor in occurrence.ancestors():
+
+@dataclass(frozen=True)
+class OfferScope[RenderTargetT]:
+    """The current offer's inputs. Read inherited text rules only when a handler needs them."""
+
+    occurrence: SemanticOccurrence[RenderTargetT]
+    context: PlanningContext
+    policy: OfferPolicy
+
+    @cached_property
+    def _constraints(self) -> _TextConstraints:
+        loss = None
+        ceiling = None
+        inside_panel = False
+        for ancestor in self.occurrence.ancestors():
+            if loss is None and isinstance(
+                ancestor, adaptations.Truncated | adaptations.Spilled | adaptations.BestEffort | adaptations.Intact
+            ):
+                loss = ancestor
+            if not inside_panel:
+                inside_panel = isinstance(ancestor, sem.Section | sem.Article | sem.Aside) or (
+                    isinstance(ancestor, NativeValue) and ancestor.semantics.traits(ancestor).panel
+                )
             cap = (
                 ancestor.chars
                 if isinstance(ancestor, adaptations.Paged)
@@ -121,8 +105,39 @@ class OfferScope[RenderTargetT]:
                 else None
             )
             if cap is not None:
-                text_capacity = min(text_capacity, cap) if text_capacity is not None else cap
-        return cls(occurrence, context, policy, text_capacity, keep, spill, inside_panel)
+                ceiling = min(ceiling, cap) if ceiling is not None else cap
+
+        capacity = self.context.capacities.get(Axis.DISPLAY_TEXT, self.policy.text_limit)
+        if inside_panel and self.policy.panel_text_limit is not None:
+            capacity = self.policy.panel_text_limit
+        if ceiling is not None:
+            capacity = min(capacity, ceiling) if capacity is not None else ceiling
+        keep = (
+            loss.keep
+            if isinstance(loss, adaptations.Truncated)
+            else "head"
+            if isinstance(loss, adaptations.BestEffort)
+            else None
+        )
+        return _TextConstraints(
+            capacity, keep, isinstance(loss, adaptations.Spilled | adaptations.BestEffort), inside_panel
+        )
+
+    @property
+    def text_capacity(self) -> int | None:
+        return self._constraints.capacity
+
+    @property
+    def keep(self) -> Literal["head", "tail"] | None:
+        return self._constraints.keep
+
+    @property
+    def spill(self) -> bool:
+        return self._constraints.spill
+
+    @property
+    def inside_panel(self) -> bool:
+        return self._constraints.inside_panel
 
     def page_breaks(self, payload: TextRealization) -> FragmentContract[Realization] | None:
         """Where long text may continue on the next page, or None when it is short.
@@ -132,8 +147,10 @@ class OfferScope[RenderTargetT]:
         a run of empty lines cannot flood the search with page ends.
         """
         capacity = self.text_capacity
+        if capacity is None:
+            return None
         length = sum(len(tree.plain(node)) for node in payload.nodes)
-        if capacity is None or length <= min(capacity, max(128, capacity // 2)):
+        if length <= min(capacity, max(128, capacity // 2)):
             return None
         self.context.work.consume(length)
         ends = text_ends(payload.nodes)

@@ -271,7 +271,7 @@ class V2CompositionRules[RenderTargetT]:
                 return None
         text, row = children(occurrence)
         (button,) = children(row)
-        scope = OfferScope.for_occurrence(text, context, self.policy)
+        scope = OfferScope(text, context, self.policy)
         if scope.keep is not None and scope.text_capacity is not None:
             return None
         key = control_key(button, consume=context.work.consume)

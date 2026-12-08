@@ -287,7 +287,6 @@ def _primitive_control_offers[RenderTargetT](
 
 def native_offers[RenderTargetT](value: NativeValue, scope: DiscordOfferScope[RenderTargetT]) -> Offers[RenderTargetT]:
     occurrence, context, policy = scope.occurrence, scope.context, scope.policy
-    text_capacity = scope.text_capacity
     if isinstance(value, primitive.Extension):
         adapter = context.extensions.get(value.kind.name)
         if adapter is None or not policy.native_v2:
@@ -338,15 +337,21 @@ def native_offers[RenderTargetT](value: NativeValue, scope: DiscordOfferScope[Re
                 occurrence, "native-extension", OpaqueRealization(node, resource, native), atomic=contract
             ),
         )
+    text_capacity = None
     if isinstance(value, CardSlot):
         if policy.embed_limits is None:
             return ()
         text_capacity = policy.embed_limits[value.kind]
         value = value.text
-    if any(isinstance(ancestor, primitive.Content) for ancestor in occurrence.ancestors()):
-        text_capacity = context.capacities.get(DiscordAxis.CONTENT_TEXT, text_capacity)
+    if (
+        (content_limit := context.capacities.get(DiscordAxis.CONTENT_TEXT)) is not None
+        and isinstance(value, primitive.Text | primitive.Code | primitive.Lines | primitive.Heading | primitive.Footer)
+        and any(isinstance(ancestor, primitive.Content) for ancestor in occurrence.ancestors())
+    ):
+        text_capacity = content_limit
 
-    scope = replace(scope, text_capacity=text_capacity)
+    if text_capacity is not None:
+        scope = replace(scope, native_text_capacity=text_capacity)
     match value:
         case primitive.Lines():
             return _lines_offers(scope, value)
