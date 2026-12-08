@@ -19,7 +19,6 @@ from squid_ui.chrome import DEFAULT_CHROME, Chrome
 from squid_ui.content.text import NEUTRAL, Localization, TextLike
 from squid_ui.ext.discord import scene
 from squid_ui.ext.discord.access import AccessPolicy
-from squid_ui.ext.discord.rendering.cache import RenderProgramCache, RenderProgramCacheSnapshot
 from squid_ui.ext.discord.target import DISCORD_V2_DPY27
 from squid_ui.ext.discord.target_types import ComponentsV2Target, DiscordPy27Adapter, DiscordPyAdapter, DiscordTarget
 from squid_ui.interactions import ActionMiddleware
@@ -200,7 +199,6 @@ class MessageRootBehaviorOptions(TypedDict, total=False):
     presentation_variables: tuple[ContextVar[Any], ...]
     middleware: Sequence[ActionMiddleware]
     profiler: Profiler | None
-    render_cache: RenderProgramCache | None
     scheduler: Scheduler | None
     execution_host: UIExecutionHost | None
     expiry: ExpiryPolicy | None
@@ -263,7 +261,6 @@ class MessageRootConfig[
     """Display values to retain at mount for later renders and actions. Each variable must have a value."""
     middleware: Sequence[ActionMiddleware] = ()
     profiler: Profiler | None = None
-    render_cache: RenderProgramCache | None = None
     scheduler: Scheduler | None = None
     execution_host: UIExecutionHost | None = None
     """Running owner of service activity and asynchronous panel shutdown."""
@@ -338,7 +335,6 @@ class MessageRootSnapshot:
     """Action keys the live generation answers to."""
     suppressed: int
     """Renders committed without a Discord edit because they matched the live generation."""
-    render_cache: RenderProgramCacheSnapshot
     scene: scene.Scene | None
     report: PlanReport | None
     metrics: PlanMetrics | None

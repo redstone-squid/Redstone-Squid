@@ -106,7 +106,6 @@ _BINDINGS: dict[str, _DiscordBinding] = {
         renderer=lambda message_root, timeout: V2Renderer(
             limits=message_root.limits,
             view_factory=lambda: MountedView(message_root, timeout),
-            cache=message_root.render_cache,
         ),
     ),
     CLASSIC_TARGET_ID: _DiscordBinding(
@@ -116,7 +115,6 @@ _BINDINGS: dict[str, _DiscordBinding] = {
             limits=message_root.limits,
             view_factory=lambda: ClassicMountedView(message_root, timeout),
             always_view=True,
-            cache=message_root.render_cache,
         ),
     ),
 }
@@ -538,13 +536,11 @@ class _Presenter[RenderTargetT: DiscordTarget]:
         profile: OperationRecorder = NOOP_OPERATION,
     ) -> _Candidate[RenderTargetT]:
         """Draw every planned message into a candidate generation."""
-        render_cache = self.root.render_cache
         generation = self.publication.issue_generation()
         wiring = _Wiring(self.root, generation)
         drawn: list[_DrawnMessage] = []
         with ExitStack() as cleanup:
-            before = render_cache.snapshot()
-            with profile.span("renderer") as renderer_span:
+            with profile.span("renderer"):
                 for index, message in enumerate(planned.messages):
                     # Only the first message's view owns the root's idle timer.
                     timeout = self.remaining_timeout() if index == 0 else None
@@ -558,10 +554,6 @@ class _Presenter[RenderTargetT: DiscordTarget]:
                     if disabled:
                         _disable_controls(view)
                     drawn.append(_DrawnMessage(message, view, rendered))
-                hit = render_cache.snapshot().hits > before.hits
-                renderer_span.set_attribute("program_cache_hit", hit)
-            profile.increment("renderer.program_hits", int(hit))
-            profile.increment("renderer.program_misses", int(not hit))
             if wiring.keys != planned.handlers.keys() or drawn[0].rendered.assets != planned.assets:
                 message = "Discord drawing changed the planned action or attachment shape"
                 raise LayoutInvariantError(message)

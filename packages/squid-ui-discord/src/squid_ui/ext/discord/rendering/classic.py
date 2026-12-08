@@ -171,7 +171,7 @@ class ClassicRenderer:
         self.audit = audit
         self.view_factory = view_factory
         self.always_view = always_view
-        self.cache = cache if cache is not None else RenderProgramCache()
+        self.cache = cache
         """Build a view even for a document with no controls.
 
         A static render of pure prose needs no view and should send none. A *mounted* one
@@ -187,10 +187,16 @@ class ClassicRenderer:
         wire: Wire | None = None,
     ) -> MessagePayload:
         body = self._body(document)
-        key = self._cache_key(document, plan)
-        program, certified = self.cache.resolve(
-            key, _ClassicProgram, lambda: _ClassicProgram.from_body(body, self.limits)
-        )
+        key = None
+        if wire is None:
+            if self.cache is None:
+                self.cache = RenderProgramCache()
+            key = self._cache_key(document, plan)
+            program, certified = self.cache.resolve(
+                key, _ClassicProgram, lambda: _ClassicProgram.from_body(body, self.limits)
+            )
+        else:
+            program, certified = _ClassicProgram.from_body(body, self.limits), False
         embeds = tuple(self._embed(embed, index) for index, embed in enumerate(program.embeds))
         view = self._view(program, plan=plan, wire=wire)
         assets = attachment_assets(plan)
@@ -208,7 +214,8 @@ class ClassicRenderer:
             if problems:
                 message = "classic drawing violated its planned limits: " + "; ".join(problems)
                 raise DrawInvariantError(message)
-        self.cache.put(key, program, certified=certified or (self.audit and certifiable))
+        if self.cache is not None and key is not None:
+            self.cache.put(key, program, certified=certified or (self.audit and certifiable))
         return payload
 
     def _cache_key(

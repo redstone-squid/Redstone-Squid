@@ -52,7 +52,6 @@ from squid_ui.ext.discord.messages.dispatch import (
 )
 from squid_ui.ext.discord.messages.presenter import _DiscordBinding, _Presenter
 from squid_ui.ext.discord.messages.wiring import _SelectionValues
-from squid_ui.ext.discord.rendering.cache import RenderProgramCache
 from squid_ui.ext.discord.target_types import ComponentsV2Target, DiscordPy27Adapter, DiscordPyAdapter, DiscordTarget
 from squid_ui.interactions import ActionEvent, ActionMode
 from squid_ui.interactions.forms import FormSpec, SubmitHandler
@@ -272,8 +271,6 @@ class MessageRoot[
             self.profiler = scheduler.profiler
         else:
             self.profiler = _NOOP_PROFILER
-        self._owns_render_cache = (render_cache := config.render_cache) is None
-        self.render_cache = render_cache if render_cache is not None else RenderProgramCache()
         self.scheduler = scheduler
         subscriptions_ref: weakref.ReferenceType[Subscriptions] | None = None
 
@@ -474,7 +471,6 @@ class MessageRoot[
             access=self.access,
             handler_keys=tuple(sorted(publication.handlers)),
             suppressed=publication.suppressed,
-            render_cache=self.render_cache.snapshot(),
             scene=None if publication.plan is None else publication.plan.scene,
             report=None if publication.plan is None else publication.plan.report,
             metrics=None if publication.plan is None else publication.plan.metrics,
@@ -846,8 +842,6 @@ class MessageRoot[
             self._unwatch_expiry = None
         cleanup.append(self._presenter.stop)
         cleanup.extend((self._subscriptions.close, self.runtime.finish))
-        if self._owns_render_cache:
-            cleanup.append(self.render_cache.clear)
         errors: list[Exception] = []
         for callback in cleanup:
             try:

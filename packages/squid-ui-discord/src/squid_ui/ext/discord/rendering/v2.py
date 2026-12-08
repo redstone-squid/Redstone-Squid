@@ -239,10 +239,9 @@ def _opaque(instruction: _V2Instruction) -> bool:
 class V2Renderer:
     """Draw a resolved Components V2 scene without making layout decisions.
 
-    The optional plan must belong to the supplied scene: its fingerprint selects the
-    cached drawing program, and its resources supply extensions and attachments.
-    Mounted controls require both plan and wire; routed controls need neither.
-    Cached programs construct new views and controls on each draw.
+    Static draws reuse drawing programs and create fresh views and controls.
+    Mounted draws compile directly and bind controls through the supplied wire.
+    The optional matching plan supplies bindings, extensions, and attachments.
     """
 
     def __init__(
@@ -258,7 +257,7 @@ class V2Renderer:
         self.limits = limits
         self.audit = audit
         self.view_factory = view_factory
-        self.cache = cache if cache is not None else RenderProgramCache()
+        self.cache = cache
 
     def draw(
         self,
@@ -295,8 +294,14 @@ class V2Renderer:
         if document.target_version != 1:
             message = f"V2Renderer cannot draw Discord target version {document.target_version}"
             raise DrawInvariantError(message)
-        key = self._cache_key(document, plan)
-        program, certified = self.cache.resolve(key, _V2Program, lambda: _V2Program.from_scene(document))
+        key = None
+        if wire is None:
+            if self.cache is None:
+                self.cache = RenderProgramCache()
+            key = self._cache_key(document, plan)
+            program, certified = self.cache.resolve(key, _V2Program, lambda: _V2Program.from_scene(document))
+        else:
+            program, certified = _V2Program.from_scene(document), False
         view = self.view_factory()
         for child in program.children:
             view.add_item(self._execute(child, plan=plan, wire=wire))
@@ -308,7 +313,8 @@ class V2Renderer:
             except LimitViolationError as error:
                 message = "Discord drawing violated its planned limits: " + "; ".join(error.interventions)
                 raise DrawInvariantError(message) from error
-        self.cache.put(key, program, certified=certified or (self.audit and certifiable))
+        if self.cache is not None and key is not None:
+            self.cache.put(key, program, certified=certified or (self.audit and certifiable))
         return view
 
     def _cache_key(

@@ -166,7 +166,7 @@ def test_shared_render_program_does_not_retain_authored_callbacks() -> None:
         return discord.ui.Button(label=node.label, custom_id="render-cache-test")
 
     presentation = V2Renderer(cache=cache, audit=False).draw(result.scene, plan=result, wire=wire)
-    assert len(cache) == 1
+    assert len(cache) == 0
 
     del presentation, result, document, owner
     gc.collect()
@@ -201,7 +201,7 @@ def test_classic_program_hits_return_fresh_objects_and_skip_certified_audit(monk
     assert cache.snapshot().certified == 1
 
 
-async def test_message_root_reuses_a_revisited_scene_program() -> None:
+async def test_message_root_delivers_a_revisited_scene() -> None:
     class Switching(Component[ComponentsV2Target]):
         value: str = state("first")
 
@@ -211,37 +211,25 @@ async def test_message_root_reuses_a_revisited_scene_program() -> None:
 
     component = Switching()
     message_root = MessageRoot(component, access=Everyone(), timeout=None)
-    await message_root.send(delivered_to(message_harness()))
+    message = message_harness()
+    await message_root.send(delivered_to(message))
     component.value = "second"
     await message_root.refresh()
     component.value = "first"
     await message_root.refresh()
 
-    snapshot = message_root.snapshot().render_cache
-    assert snapshot.hits == 1
-    assert snapshot.misses == 2
+    assert len(message.edits) == 2
     await message_root.finish(disable=False)
-    assert len(message_root.render_cache) == 0
 
 
-async def test_explicit_render_cache_shares_programs_without_sharing_frontend_objects() -> None:
-    class Static(Component[ComponentsV2Target]):
-        @override
-        def render(self) -> Text:
-            return Text("shared")
-
+def test_static_renderers_can_share_programs() -> None:
     cache = RenderProgramCache()
-    first = MessageRoot(Static(), access=Everyone(), timeout=None, render_cache=cache)
-    second = MessageRoot(Static(), access=Everyone(), timeout=None, render_cache=cache)
+    result = _text_plan("shared")
+    first = V2Renderer(cache=cache).draw(result.scene, plan=result)
+    second = V2Renderer(cache=cache).draw(result.scene, plan=result)
 
-    await first.send(delivered_to(message_harness()))
-    await second.send(delivered_to(message_harness()))
-
-    assert first._presenter.publication.view is not second._presenter.publication.view
+    assert first.view is not second.view
     assert cache.snapshot().hits == 1
-    assert cache.snapshot().misses == 1
-    await first.finish(disable=False)
-    assert len(cache) == 1
 
 
 def test_wide_render_fits_default_planner_budget() -> None:
