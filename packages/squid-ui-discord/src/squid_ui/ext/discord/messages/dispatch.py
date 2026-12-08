@@ -267,7 +267,12 @@ class _Dispatch:
                                 await self.defer_unanswered()
                             else:
                                 tasks.start_soon(self.acknowledge_by_deadline, deadline)
-                        await self.route()
+                        if (scope := self.root.config.interaction_scope) is None:
+                            await self.route()
+                        else:
+                            request = await _resolve_request(self.interaction, root=self.root)
+                            async with scope(request):
+                                await self.route()
                         tasks.cancel_scope.cancel()
             except anyio.get_cancelled_exc_class():
                 self.profile.action = ActionStatus.CANCELLED

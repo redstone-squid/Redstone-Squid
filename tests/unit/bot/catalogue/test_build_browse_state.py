@@ -12,6 +12,7 @@ import pytest
 
 import squid_ui as sl
 import squid_ui.ext.discord as sd
+from squid.bot.actors import discord_interaction_scope, invocation_context
 from squid.bot.catalogue.browse import BuildBrowseScreen, _BuildDetail, _open_credit
 from squid.bot.catalogue.records import RecordsScreen
 from squid.bot.catalogue.search.clauses import CatalogueQuery
@@ -22,7 +23,7 @@ from squid.bot.ui import HOST_DEFAULTS
 from squid.bot.utils.web import MediaPreviewClient
 from squid.core.accounts.application import AccountService
 from squid.core.accounts.models import CataloguePreference
-from squid.core.actors import AnonymousActor, UserActor
+from squid.core.actors import ActingContext, AnonymousActor, UserActor, current_acting_context
 from squid.core.builds.application import BuildListSort, BuildQueryService
 from squid.core.builds.application.queries import ListedBuild, PublicBuildSummary
 from squid.core.builds.domain import BuildStatus, Credit, CreditRole
@@ -990,6 +991,40 @@ async def test_video_editor_is_inside_schematic_tools() -> None:
         await ui.press("schematic-tools")
         assert "Schematic info" not in ui.texts()
         assert "Render video" not in ui.texts()
+
+
+async def test_older_loads_pending_builds_as_the_clicker(monkeypatch: pytest.MonkeyPatch) -> None:
+    screen = _screen(initial_id=None)
+    queries = cast(AsyncMock, screen._client.current_application().build_queries)
+    viewer = UserActor(account_id=1, discord_user_id=1)
+
+    async def page(*, statuses: frozenset[BuildStatus], selector: PageSelector, page_size: int) -> Page[ListedBuild]:
+        assert BuildStatus.PENDING in statuses
+        invocation_context().with_actor(viewer)
+        offset = selector.offset or 0
+        return Page(
+            tuple(
+                listed(Door(id=i, submission_status=BuildStatus.PENDING))
+                for i in range(16 - offset, max(0, 16 - offset - page_size), -1)
+            ),
+            total=16,
+            next=None if offset else PageAnchor(offset=page_size),
+            prev=PageAnchor(offset=0) if offset else None,
+        )
+
+    queries.list_entries.side_effect = page
+    config = sd.Config(defaults=HOST_DEFAULTS.replace(interaction_scope=discord_interaction_scope))
+    async with stage(screen, owner=object(), config=config) as ui:
+        monkeypatch.setattr(
+            ui.interaction.client, "actors", Mock(resolve=AsyncMock(return_value=viewer)), raising=False
+        )
+        assert ui.control("builds.next").label == "Older"
+        gateway = ActingContext.worker("discord.gateway")
+        with current_acting_context.set(gateway):
+            await ui.press("builds.next")
+            assert current_acting_context.get() is gateway
+        assert any("Page 2 of 2" in text for text in ui.texts())
+        assert [option["value"] for option in ui.control("builds.open").payload["options"]] == ["1"]
 
 
 async def test_catalogue_detail_crosses_a_service_keyset_boundary_using_its_offset_source() -> None:

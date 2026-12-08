@@ -7,6 +7,7 @@ or consumes; the behaviour they describe lives in :mod:`squid_ui.ext.discord.mes
 import math
 import time
 from collections.abc import Awaitable, Callable, Sequence
+from contextlib import AbstractAsyncContextManager
 from contextvars import ContextVar
 from dataclasses import dataclass, replace
 from datetime import datetime
@@ -32,6 +33,10 @@ from squid_ui.runtime.services import UIExecutionHost
 
 if TYPE_CHECKING:
     from squid_ui.ext.discord.messages.root import AnyMessageRoot
+    from squid_ui.ext.discord.request import Request
+
+
+type InteractionScope = Callable[[Request[Any, Any]], AbstractAsyncContextManager[None]]
 
 
 class ErrorHook(Protocol):
@@ -197,6 +202,7 @@ class MessageRootBehaviorOptions(TypedDict, total=False):
     max_messages: int
     on_error: ErrorHook | None
     presentation_variables: tuple[ContextVar[Any], ...]
+    interaction_scope: InteractionScope | None
     middleware: Sequence[ActionMiddleware]
     profiler: Profiler | None
     scheduler: Scheduler | None
@@ -259,6 +265,8 @@ class MessageRootConfig[
     on_error: ErrorHook | None = None
     presentation_variables: tuple[ContextVar[Any], ...] = ()
     """Display values to retain at mount for later renders and actions. Each variable must have a value."""
+    interaction_scope: InteractionScope | None = None
+    """Host context shared by a mounted interaction and the reads that present its result."""
     middleware: Sequence[ActionMiddleware] = ()
     profiler: Profiler | None = None
     scheduler: Scheduler | None = None

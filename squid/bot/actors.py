@@ -1,8 +1,9 @@
 """Resolve Discord identities and membership into application actors."""
 
-from collections.abc import Callable
+from collections.abc import AsyncGenerator, Callable
+from contextlib import asynccontextmanager
 from dataclasses import replace
-from typing import TYPE_CHECKING, Any, override
+from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
 import discord
@@ -14,7 +15,6 @@ from squid.core.accounts.application import AccountService
 from squid.core.accounts.domain import IdentityProvider
 from squid.core.actors import ActingContext, UserActor, current_acting_context
 from squid.core.errors import AuthorizationError, InvalidStateError
-from squid_ui.interactions import ActionMiddleware, ActionProceed, ActionRequest
 
 if TYPE_CHECKING:
     from squid.bot.app import RedstoneSquid
@@ -75,18 +75,12 @@ def has_manage_server(member: discord.Member) -> bool:
     return member.id == member.guild.owner_id or permissions.administrator or permissions.manage_guild
 
 
-class DiscordActionContext(ActionMiddleware):
-    """Use the member who triggered each mounted control or modal submission."""
-
-    @override
-    async def dispatch(self, request: ActionRequest, proceed: ActionProceed) -> None:
-        source = request.event.context
-        if not isinstance(source, sd.Request):
-            message = "A Discord action requires its live Discord request"
-            raise TypeError(message)
-        actor = await source.client.actors.resolve(source)
-        with current_acting_context.set(ActingContext.direct(actor)):
-            await proceed()
+@asynccontextmanager
+async def discord_interaction_scope(request: sd.Request[Any, RedstoneSquid]) -> AsyncGenerator[None]:
+    """Bind the clicker while handling a mounted interaction and loading its resulting screen."""
+    actor = await request.client.actors.resolve(request)
+    with current_acting_context.set(ActingContext.direct(actor)):
+        yield
 
 
 class DiscordActorResolver:
