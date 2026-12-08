@@ -19,6 +19,7 @@ from typing import TYPE_CHECKING, Any
 import anyio
 
 import discord
+from squid_reactivity.operations import OperationExecution
 from squid_reactivity.resources import AsyncBinding, PendingMode
 from squid_reactivity.transactions import TransactionCommit
 from squid_ui.authoring.semantic import Document, Status
@@ -720,6 +721,28 @@ class _Presenter[RenderTargetT: DiscordTarget]:
             if not render.settled:
                 runtime.discard(render)
             raise
+
+    @asynccontextmanager
+    async def prepare_send_reads(self, candidate: _Candidate[RenderTargetT]) -> AsyncGenerator[None]:
+        """Overlap opted-in reads with the first send. Publication still follows delivery."""
+        with ExitStack() as reservations:
+            reads = []
+            for binding in candidate.tree.async_bindings:
+                if isinstance(binding, OperationExecution) and binding.preparation is not None and binding.pending:
+                    fetch = reservations.enter_context(binding.preparation.reserve())
+                    if fetch is not None:
+                        reads.append(fetch)
+            if not reads:
+                yield
+                return
+            with _unwrapped():
+                async with anyio.create_task_group() as tasks:
+                    for fetch in reads:
+                        tasks.start_soon(fetch)
+                    try:
+                        yield
+                    finally:
+                        tasks.cancel_scope.cancel()
 
     async def settle_visible(
         self,

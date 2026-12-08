@@ -554,16 +554,19 @@ class MessageRoot[
                 candidate = await presenter.stage_loaded(profile=profile)
                 # The idle timeout counts from delivery, and the commit gives the view its timeout.
                 presenter.touch()
-                presented = await presenter.present(candidate, destination=message_destination, profile=profile)
-                if presented.sent is None:
-                    profile.set_result(TraceResult(TraceStatus.ABANDONED, presentation=PresentationStatus.ABANDONED))
-                    return deliver.Abandoned()
-                if self._unwatch_expiry is None and self.scheduler is not None:
-                    self._unwatch_expiry = self.scheduler.watch(self)
-                await presenter.settle_visible(candidate, profile=profile)
-                profile.set_result(TraceResult(TraceStatus.COMPLETED, presentation=PresentationStatus.WRITTEN))
-                settled = all(not binding.pending for binding in candidate.tree.async_bindings)
-                return deliver.Delivered(presented.sent, settled=settled)
+                async with presenter.prepare_send_reads(candidate):
+                    presented = await presenter.present(candidate, destination=message_destination, profile=profile)
+                    if presented.sent is None:
+                        profile.set_result(
+                            TraceResult(TraceStatus.ABANDONED, presentation=PresentationStatus.ABANDONED)
+                        )
+                        return deliver.Abandoned()
+                    if self._unwatch_expiry is None and self.scheduler is not None:
+                        self._unwatch_expiry = self.scheduler.watch(self)
+                    await presenter.settle_visible(candidate, profile=profile)
+                    profile.set_result(TraceResult(TraceStatus.COMPLETED, presentation=PresentationStatus.WRITTEN))
+                    settled = all(not binding.pending for binding in candidate.tree.async_bindings)
+                    return deliver.Delivered(presented.sent, settled=settled)
 
     async def dispatch(
         self,

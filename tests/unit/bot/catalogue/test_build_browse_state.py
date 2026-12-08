@@ -54,8 +54,9 @@ from squid.core.suggestions.application import Candidate, SuggestionRegistry, Su
 from squid.core.suggestions.application import SuggestionSource as RegisteredSource
 from squid_i18n import Text
 from squid_reactivity import LocalTopicBus, transaction
+from squid_reactivity.operations import Failed
 from squid_ui.ext.discord.target_types import ComponentsV2Target
-from squid_ui.ext.discord.testing import StagedUI, stage
+from squid_ui.ext.discord.testing import StagedUI, delivered_to, message_harness, stage
 from squid_ui.planning.composition import CertificateScope
 from squid_ui.testing import find_all, press_event, submit_event
 from tests.support.catalogue import catalogue_name
@@ -490,6 +491,62 @@ async def test_detail_navigation_uses_id_anchors_and_preserves_visibility(newer:
             selector=PageSelector(cursor=PageCursor(BuildListSort.ID, 7, 7, backward=newer)),
             page_size=1,
         )
+
+
+@pytest.mark.parametrize("outcome", ["success", "read error", "abandoned", "send error", "cancelled"])
+async def test_initial_catalogue_read_overlaps_delivery(outcome: str) -> None:
+    screen = _screen(initial_id=None)
+    root = sd.MessageRoot(screen, access=sd.Everyone(), timeout=None)
+    session = screen._browser.session
+    listing = cast(AsyncMock, screen._client.current_application().build_queries.list_entries)
+    started, stopped = anyio.Event(), anyio.Event()
+
+    async def read(**kwargs: object):
+        started.set()
+        try:
+            if outcome == "read error":
+                raise ValueError("unavailable")
+            if outcome != "success":
+                await anyio.sleep_forever()
+            return listing.return_value
+        finally:
+            stopped.set()
+
+    listing.side_effect = read
+    deliver = delivered_to(message_harness())
+
+    async def send(payload: sd.delivery.MessagePayload):
+        await started.wait()
+        assert session.snapshot is None
+        if outcome == "abandoned":
+            raise sd.delivery.DeliveryAbandoned
+        if outcome == "send error":
+            raise RuntimeError("destination failed")
+        if outcome == "cancelled":
+            cancel.cancel()
+            await anyio.sleep_forever()
+        return await deliver(payload)
+
+    with anyio.fail_after(3), anyio.CancelScope() as cancel:
+        if outcome == "send error":
+            with pytest.raises(RuntimeError, match="destination failed"):
+                await root.send(send)
+        else:
+            await root.send(send)
+    assert stopped.is_set()
+    listing.assert_awaited_once()
+    if outcome == "success":
+        assert session.snapshot is not None
+    elif outcome == "read error":
+        assert session.operation is not None
+        assert isinstance(session.operation.status, Failed)
+        assert str(session.operation.status.error) == "unavailable"
+    else:
+        assert session.snapshot is None
+        listing.side_effect = None
+        await root.send(deliver)
+        assert session.snapshot is not None
+        assert listing.await_count == 2
 
 
 async def test_list_selection_and_return_keep_the_list_available() -> None:

@@ -7,24 +7,18 @@ samples per variant. Times are local medians with simulated I/O.
 
 ## Overlap the first page read with delivery
 
-The prototype starts `BrowseSession._resolve` when the loading message enters
-its destination. It retains the resulting snapshot for the existing browse
-operation to publish after delivery. Each open issues one listing query and
-ends with the build picker available.
+The build catalogue opts in to preparing its first batch during message
+delivery. The existing browse operation publishes the resulting snapshot. Each
+open issues one listing query and ends with the build picker available.
 
-| Simulated send / read | First delivery, baseline → overlap | Picker ready, baseline → overlap |
+| Simulated send / read | First delivery, opt-out → opt-in | Picker ready, opt-out → opt-in |
 | --- | ---: | ---: |
-| 80 / 50 ms | 84.6 → 84.9 ms | 144.6 → 93.6 ms |
-| 20 / 80 ms | 25.0 → 24.9 ms | 114.9 → 95.1 ms |
+| 80 / 50 ms | 85.2 → 85.4 ms | 145.7 → 95.0 ms |
+| 20 / 80 ms | 25.4 → 25.2 ms | 116.0 → 95.7 ms |
 
 Ten samples per variant. First delivery measures completion of the initial
 destination call. Picker readiness measures entry into the staged UI after the
 results edit. Harness setup is included in both numbers.
-
-The latency saved tracks the shorter wait. A production version needs an
-opt-in preparatory read whose lifetime belongs to the send attempt. It must
-cancel on abandoned delivery and let the normal operation handle read failures,
-revision checks and publication. The prototype exercised successful sends.
 
 ## Construct the detail child on selection
 

@@ -10,7 +10,7 @@ from dataclasses import dataclass, replace
 from typing import Literal
 
 from squid_reactivity import Reactive, computed, state, transaction
-from squid_reactivity.operations import OperationDefinition, OperationExecution, Pending, ProgressReporter
+from squid_reactivity.operations import OperationDefinition, OperationExecution, Pending, PreparedRead, ProgressReporter
 from squid_ui.sources import BatchLoader, BatchSource, LoadedBatch, Position
 
 type Movement = Literal["refresh", "previous", "next", "seek", "previous-item", "next-item"]
@@ -176,13 +176,21 @@ class BrowseSession[ItemT](Reactive):
             self.revision += 1
             revision = self.revision
 
+            read = (
+                PreparedRead(lambda: self._resolve(request))
+                if request.base is None and request.source.capabilities.prefetch_initial
+                else None
+            )
+
             async def resolve(_progress: ProgressReporter[None]) -> None:
-                candidate = await self._resolve(request)
+                candidate = await read() if read is not None else await self._resolve(request)
                 with execution.start_transaction("browse.accept"):
                     if self.revision == revision:
                         self._publish(candidate)
 
-            execution = OperationDefinition(resolve, name="browse.move", initial=None).start(caused_by=tx.context)
+            execution = OperationDefinition(resolve, name="browse.move", initial=None).start(
+                caused_by=tx.context, preparation=read
+            )
             self._request = request
             self.operation = execution
 
