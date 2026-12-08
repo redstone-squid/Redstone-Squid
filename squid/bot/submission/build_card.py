@@ -255,7 +255,7 @@ def build_card(
                 "Sample dimensions",
                 "Sample volume",
                 "Reported dimensions",
-                "Reported volume",
+                "Configuration volumes",
                 "Opening Time",
                 "Closing Time",
                 "Visible Opening Time",
@@ -461,17 +461,14 @@ def build_metadata_fields(build: Build) -> dict[str, str]:
     parameterized = isinstance(build, Door) and build.parameterization is not None
     if any(axis is not None for axis in build.dimensions) or (not parameterized and build.reported_volume is None):
         fields["Sample dimensions" if parameterized else "Dimensions"] = dimension_text
-    if (volume := build.calculated_volume) is not None:
-        fields["Sample volume" if parameterized else "Volume"] = (
-            f"{'≈' if build.dimensions_approximate else ''}{volume}"
-        )
-    if build.reported_volume is not None and (
-        build.reported_volume != volume or build.reported_volume_approximate != build.dimensions_approximate
-    ):
-        fields["Reported volume"] = f"{'≈' if build.reported_volume_approximate else ''}{build.reported_volume}"
+    volume, approximate = build.catalogue_volume
+    if volume is not None:
+        fields["Sample volume" if parameterized else "Volume"] = f"{'≈' if approximate else ''}{volume}"
     if build.volume_conflict:
+        calculated = build.calculated_volume
+        submitted = build.reported_volume
         fields["⚠ Volume discrepancy"] = tr(
-            t"build-volume-discrepancy = Reported volume differs from the dimensions."
+            t"build-volume-discrepancy = Dimensions imply {calculated} blocks. Submitted volume is {submitted} blocks."
         ).resolve()
 
     if isinstance(build, Door) and build.parameterization is not None:
@@ -503,7 +500,7 @@ def build_metadata_fields(build: Build) -> dict[str, str]:
         if dimensions:
             fields["Reported dimensions"] = "\n".join(dimensions)
         if volumes:
-            fields["Reported volume"] = "\n".join(filter(None, (fields.get("Reported volume"), *volumes)))
+            fields["Configuration volumes"] = "\n".join(volumes)
         fields["Expandable Size"] = expandable_size_text(build.parameterization).resolve()
     timings: dict[str, tuple[int | None, bool]] = {}
     if isinstance(build, Entrance):

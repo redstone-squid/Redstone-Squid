@@ -320,7 +320,7 @@ describe("catalogue", () => {
   });
 });
 
-it("shows a reported estimate when a build has no enclosing dimensions", () => {
+it("shows the catalogue volume when a build has no enclosing dimensions", () => {
   const { door } = buildDetailScenarios();
   render(BuildDetailPage, {
     build: {
@@ -328,15 +328,37 @@ it("shows a reported estimate when a build has no enclosing dimensions", () => {
       dimensions: { width: null, height: null, depth: null },
       reported_volume: 96,
       reported_volume_approximate: true,
+      volume: 96,
+      volume_approximate: true,
       opening_time: 8,
       opening_time_approximate: true,
     },
   });
 
-  expect(screen.getByText(m.buildReportedVolume())).toBeVisible();
+  expect(screen.getByText(m.catalogueVolume())).toBeVisible();
+  expect(screen.queryByText(m.buildReportedVolume())).toBeNull();
   expect(screen.getByText(m.buildApproximateMeasurement({ value: "96 blocks" }))).toBeVisible();
   expect(screen.getByText(m.buildApproximateMeasurement({ value: "8 gt" }))).toBeVisible();
   expect(screen.queryByText(m.buildDimensions())).toBeNull();
+});
+
+it("explains the discrepancy between exact volumes on the build detail", () => {
+  const { door } = buildDetailScenarios();
+  render(BuildDetailPage, {
+    build: {
+      ...door,
+      dimensions: { width: 4, height: 5, depth: 6 },
+      reported_volume: 96,
+      volume: 120,
+      volume_conflict: true,
+    },
+  });
+
+  expect(
+    screen.getByText("Dimensions imply 120 blocks. Submitted volume is 96 blocks."),
+  ).toBeVisible();
+  expect(screen.getByText("120 blocks", { exact: true })).toBeVisible();
+  expect(screen.queryByText("96 blocks", { exact: true })).toBeNull();
 });
 
 it("shows each family's physical dimensions independently of the sample and door opening", () => {

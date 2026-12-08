@@ -268,3 +268,4 @@ catalogue-title-even = { $parameter } 为偶数
 build-edit-verify-details = 我已核实作品的所有信息
 build-edit-verify-details-help = 此编辑生效后，标题中的 🤖 将消失。
 build-import-needs-verification = 🤖 此作品的信息由语言模型导入，尚待核实。
+build-volume-discrepancy = 按尺寸计算的体积为 { $calculated } 方块，提交的体积为 { $submitted } 方块。

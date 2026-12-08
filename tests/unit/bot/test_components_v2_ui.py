@@ -545,6 +545,28 @@ def test_build_card_credits_the_sponsoring_server_and_website(display_build: Bui
     assert metadata["Sponsor Website"] == "https://example.test/"
 
 
+def test_build_card_shows_reported_estimate_as_volume_when_dimensions_are_missing(display_build: Build) -> None:
+    display_build.dimensions = (None, None, None)
+    display_build.reported_volume = 96
+    display_build.reported_volume_approximate = True
+
+    metadata = build_metadata_fields(display_build)
+
+    assert metadata["Volume"] == "≈96"
+    assert "Reported volume" not in metadata
+    assert "Dimensions" not in metadata
+
+
+def test_build_card_explains_the_discrepancy_between_exact_volumes(display_build: Build) -> None:
+    display_build.dimensions = (4, 5, 6)
+    display_build.reported_volume = 96
+
+    metadata = build_metadata_fields(display_build)
+
+    assert metadata["Volume"] == "120"
+    assert metadata["⚠ Volume discrepancy"] == "Dimensions imply 120 blocks. Submitted volume is 96 blocks."
+
+
 @pytest.mark.parametrize(
     ("closing", "expected"),
     [(14, ("14 gt", "14 gt")), (61, ("0.7 s", "3.05 s"))],

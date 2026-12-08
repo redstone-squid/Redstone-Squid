@@ -295,7 +295,7 @@ build-dimension-unknown = ?
 build-approximate-measurement = 约 { $value }
 build-opening-reset = 开启复位
 build-closing-reset = 关闭复位
-build-volume-discrepancy = 报告体积与尺寸计算出的体积不一致。
+build-volume-discrepancy = 按尺寸计算的体积为 { $calculated } 方块，提交的体积为 { $submitted } 方块。
 build-timing-unknown = 未知
 common-next = 下一页
 

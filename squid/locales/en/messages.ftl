@@ -2256,8 +2256,8 @@ build-versions-waiting = Waiting for confirmation
 # squid/bot/catalogue/build_feedback.py:206
 build-versions-works = Works in: { $works }
 
-# squid/bot/submission/build_card.py:473
-build-volume-discrepancy = Reported volume differs from the dimensions.
+# squid/bot/submission/build_card.py:470
+build-volume-discrepancy = Dimensions imply { $calculated } blocks. Submitted volume is { $submitted } blocks.
 
 # squid/core/builds/errors.py:116
 builds-alias-restriction = That alias is already on this restriction.
@@ -6197,7 +6197,7 @@ schematics-upload-litematic-schem = Upload a .litematic, .schem, .schematic, .nb
 # squid/core/schematics/application/commands.py:63
 schematics-zoom-positive = Render zoom must be positive.
 
-# squid/core/search/application/fields.py:503
+# squid/core/search/application/fields.py:494
 search-align-increments = { $field_name } must align to increments of { $step }
 
 # squid/bot/catalogue/search/help.py:48
@@ -6428,7 +6428,7 @@ search-reference-tags = `restriction:observerless`, `pattern:"full seamless"`, `
 # squid/bot/catalogue/search/help.py:96
 search-reference-version-scope = `version_scope:` { $scopes }
 
-# squid/core/search/application/fields.py:498
+# squid/core/search/application/fields.py:489
 search-search-numbers-finite = Search numbers must be finite
 
 # squid/core/search/application/services.py:113

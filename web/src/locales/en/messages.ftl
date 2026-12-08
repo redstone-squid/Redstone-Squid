@@ -317,7 +317,7 @@ build-dimension-unknown = ?
 build-approximate-measurement = ≈{ $value }
 build-opening-reset = Opening reset
 build-closing-reset = Closing reset
-build-volume-discrepancy = Reported volume differs from the dimensions.
+build-volume-discrepancy = Dimensions imply { $calculated } blocks. Submitted volume is { $submitted } blocks.
 build-timing-unknown = Unknown
 common-next = Next
 

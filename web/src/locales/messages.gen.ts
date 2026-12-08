@@ -3937,15 +3937,38 @@ export function buildClosingReset(locale: Locale = getLocale()): string {
   }
 }
 
-/** Reported volume differs from the dimensions. */
-export function buildVolumeDiscrepancy(locale: Locale = getLocale()): string {
+/** Dimensions imply { $calculated } blocks. Submitted volume is { $submitted } blocks. */
+export function buildVolumeDiscrepancy(
+  args: { calculated: string | number; submitted: string | number },
+  locale: Locale = getLocale(),
+): string {
   switch (locale) {
     case "en":
-      return "Reported volume differs from the dimensions.";
+      return (
+        "Dimensions imply " +
+        formatValue(locale, args.calculated) +
+        " blocks. Submitted volume is " +
+        formatValue(locale, args.submitted) +
+        " blocks."
+      );
     case "zh-CN":
-      return "报告体积与尺寸计算出的体积不一致。";
+      return (
+        "按尺寸计算的体积为 " +
+        formatValue(locale, args.calculated) +
+        " 方块，提交的体积为 " +
+        formatValue(locale, args.submitted) +
+        " 方块。"
+      );
     case "en-XA":
-      return "[" + "Ŕéþöŕţéđ ṽöļûɱé đîƒƒéŕš ƒŕöɱ ţĥé đîɱéñšîöñš." + "··················]";
+      return (
+        "[" +
+        "Đîɱéñšîöñš îɱþļý " +
+        formatValue(locale, args.calculated) +
+        " ƀļöçķš. Šûƀɱîţţéđ ṽöļûɱé îš " +
+        formatValue(locale, args.submitted) +
+        " ƀļöçķš." +
+        "······················]"
+      );
   }
 }
 

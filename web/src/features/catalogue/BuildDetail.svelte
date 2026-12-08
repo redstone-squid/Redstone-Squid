@@ -30,6 +30,7 @@
   import {
     buildSize,
     buildVolume,
+    catalogueVolume,
     categoryLabel,
     galleryItem,
     measurement,
@@ -121,7 +122,8 @@
     "parameterization" in details ? details.parameterization : null,
   );
   const branches = $derived(parameterization?.branches ?? []);
-  const volume = $derived(buildVolume(build.dimensions));
+  const volume = $derived(catalogueVolume(build));
+  const calculatedVolume = $derived(buildVolume(build.dimensions));
   const headline = $derived([
     ...timings,
     ...(Object.values(build.dimensions).some((axis) => axis !== null)
@@ -137,20 +139,7 @@
       : [
           {
             label: parameterization ? m.buildSampleVolume() : m.catalogueVolume(),
-            value: measurement(m.buildBlocks({ count: volume }), build.dimensions_approximate),
-          },
-        ]),
-    ...(build.reported_volume == null ||
-    (build.reported_volume === volume &&
-      build.reported_volume_approximate === build.dimensions_approximate)
-      ? []
-      : [
-          {
-            label: m.buildReportedVolume(),
-            value: measurement(
-              m.buildBlocks({ count: build.reported_volume }),
-              build.reported_volume_approximate,
-            ),
+            value: volume,
           },
         ]),
   ]);
@@ -273,8 +262,13 @@
       {/if}
     </div>
     <Layout pattern="stack" gap="lg">
-      {#if build.volume_conflict}
-        <Text size="sm" tone="warning">{m.buildVolumeDiscrepancy()}</Text>
+      {#if build.volume_conflict && calculatedVolume !== null && build.reported_volume != null}
+        <Text size="sm" tone="warning">
+          {m.buildVolumeDiscrepancy({
+            calculated: calculatedVolume,
+            submitted: build.reported_volume,
+          })}
+        </Text>
       {/if}
       <StatGroup layout="inline" items={headline} />
       {#each branches as branch, index (index)}
@@ -295,7 +289,7 @@
                   ? [{ label: m.buildDimensions(), value: buildSize(branch.build_dimensions) }]
                   : []),
                 ...(branch.volume != null
-                  ? [{ label: m.buildReportedVolume(), value: branch.volume }]
+                  ? [{ label: m.catalogueVolume(), value: branch.volume }]
                   : []),
               ]}
             />
