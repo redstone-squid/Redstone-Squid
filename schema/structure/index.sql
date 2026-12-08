@@ -40,7 +40,6 @@ SELECT pg_catalog.set_config('search_path', '', false);
 \ir public/TRIGGER_FUNCTIONS/enqueue_vote_session_sync.sql
 \ir public/TRIGGER_FUNCTIONS/finish_build_edit_trigger.sql
 \ir public/FUNCTIONS/get_quantified_version_names.sql
-\ir public/FUNCTIONS/minecraft_spec_excludes.sql
 \ir public/TRIGGER_FUNCTIONS/notify_worker_jobs.sql
 \ir public/FUNCTIONS/publish_domain_event.sql
 \ir public/TRIGGER_FUNCTIONS/record_submission_decision.sql
@@ -258,6 +257,7 @@ SELECT pg_catalog.set_config('search_path', '', false);
 \ir public/TABLES/verification_codes.sql
 \ir public/SEQUENCES/verification_codes_id_seq.sql
 \ir public/TABLES/versions.sql
+\ir public/FUNCTIONS/minecraft_spec_excludes.sql
 \ir public/SEQUENCES/versions_id_seq.sql
 \ir public/TABLES/vote_ballot_events.sql
 \ir public/SEQUENCES/vote_ballot_events_id_seq.sql
