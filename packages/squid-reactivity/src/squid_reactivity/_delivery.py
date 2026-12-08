@@ -54,7 +54,7 @@ def deliver() -> None:
     do not belong to that code, so they run without its transaction, read policy,
     write restriction, or dependency capture.
     """
-    if _runtime.holds:
+    if _runtime.holds or not _runtime.listeners:
         return
     current = _CURRENT_TRANSACTION.get()
     if current is not None and not current.closed:

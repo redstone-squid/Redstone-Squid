@@ -11,7 +11,7 @@ from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from collections.abc import Set as AbstractSet
 from dataclasses import dataclass, field
 from time import perf_counter_ns
-from typing import Any, ClassVar, Self, cast, overload, override
+from typing import Any, ClassVar, Self, overload, override
 
 from squid_reactivity._access import (
     _READ_CONSISTENCY,
@@ -175,7 +175,7 @@ class _State[ValueT]:
     def __get__(self, instance: ReactiveStateOwner | None, owner: type | None = None) -> ValueT | _State[ValueT]:
         if instance is None:
             return self
-        cell = cast(_Cell[ValueT] | None, instance.__dict__.get(self._name))
+        cell: _Cell[ValueT] | None = instance.__dict__.get(self._name)
         # `read()` answers with this transaction's staged value wherever it has one, so a slot the
         # transaction emptied reads as empty rather than handing back the sentinel that spells it.
         held = _MISSING if cell is None else cell.read()
@@ -199,7 +199,7 @@ class _State[ValueT]:
 
     def __set__(self, instance: ReactiveStateOwner, value: ValueT) -> None:
         _check_write(instance, self.public_name)
-        cell = cast(_Cell[ValueT] | None, instance.__dict__.get(self._name))
+        cell: _Cell[ValueT] | None = instance.__dict__.get(self._name)
         if cell is not None:
             held = cell.staged_value()
             if held is _MISSING:
@@ -208,7 +208,9 @@ class _State[ValueT]:
             # one is the author's code, not a cheap settled-value check.
             if held is value if self.opaque else _equal(held, value):
                 return
-        _write(instance, self._name, self.cell(instance), value)
+        else:
+            cell = self.cell(instance)
+        _write(instance, self._name, cell, value)
 
     def __delete__(self, instance: ReactiveStateOwner) -> None:
         """Reject deletion and direct callers to reset the field by assignment.
@@ -228,14 +230,14 @@ class _State[ValueT]:
 
     def cell(self, instance: ReactiveStateOwner) -> _Cell[ValueT]:
         """Return this field's storage on `instance`, empty until something assigns it."""
-        cell = cast(_Cell[ValueT] | None, instance.__dict__.get(self._name))
+        cell: _Cell[ValueT] | None = instance.__dict__.get(self._name)
         if cell is None:
             cell = instance.__dict__[self._name] = _Cell[ValueT](address=CellAddress(instance, self.public_name))
         return cell
 
     def is_set(self, instance: ReactiveStateOwner) -> bool:
         """Whether this field currently holds a value of its own rather than its default."""
-        cell = cast(_Cell[ValueT] | None, instance.__dict__.get(self._name))
+        cell: _Cell[ValueT] | None = instance.__dict__.get(self._name)
         return cell is not None and (cell.value is not _MISSING or cell.staged_value() is not _MISSING)
 
     def mutated(self, instance: ReactiveStateOwner) -> None:
