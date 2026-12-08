@@ -12,8 +12,8 @@ from squid_reactivity import (
     state,
     transaction,
 )
+from squid_reactivity._access import _CURRENT_TRANSACTION
 from squid_reactivity.topics import CellAddress, DependencyAddress
-from squid_reactivity.transactions._state import _CURRENT_TRANSACTION
 
 
 class Preferences(Reactive):

@@ -17,6 +17,17 @@ from enum import Enum, auto
 from threading import Thread, current_thread
 from typing import TYPE_CHECKING, Any, Protocol, cast, override
 
+from squid_reactivity._access import (
+    _CURRENT_TRANSACTION,
+    ReactiveStateOwner,
+    _active,
+    _check_write,
+    _checkpoint,
+    _current_task,
+    _current_transaction,
+    block_writes,
+    relaxed_read,
+)
 from squid_reactivity._cells import _Cell, _Missing
 from squid_reactivity._delivery import hold
 from squid_reactivity._errors import (
@@ -52,22 +63,11 @@ from squid_reactivity.transactions._results import (
     TransactionResult,
     TransactionRollback,
 )
-from squid_reactivity.transactions._state import (
-    _CURRENT_TRANSACTION,
-    ReactiveStateOwner,
-    _active,
-    _check_write,
-    _checkpoint,
-    _current_task,
-    _current_transaction,
-    block_writes,
-    relaxed_read,
-)
 
 if TYPE_CHECKING:
+    from squid_reactivity._access import _ReadConsistency
     from squid_reactivity._core import _ComputedCache, _Derived
     from squid_reactivity.transactions._scope import Transaction
-    from squid_reactivity.transactions._state import _ReadConsistency
 
 _log = logging.getLogger(__name__)
 

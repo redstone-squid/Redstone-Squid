@@ -8,6 +8,13 @@ from collections.abc import Callable, Generator, Sequence
 from contextlib import contextmanager
 from typing import Any
 
+from squid_reactivity._access import (
+    _CURRENT_TRANSACTION,
+    _active,
+    _checkpoint,
+    _current_task,
+    _current_transaction,
+)
 from squid_reactivity._delivery import hold
 from squid_reactivity._errors import (
     FreshTransactionError,
@@ -33,13 +40,6 @@ from squid_reactivity.transactions._results import (
     TransactionCommit,
     TransactionResult,
     TransactionRollback,
-)
-from squid_reactivity.transactions._state import (
-    _CURRENT_TRANSACTION,
-    _active,
-    _checkpoint,
-    _current_task,
-    _current_transaction,
 )
 
 

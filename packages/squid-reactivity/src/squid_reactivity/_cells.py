@@ -8,12 +8,12 @@ import uuid
 from enum import Enum, auto
 from typing import TYPE_CHECKING, Final, override
 
+from squid_reactivity._access import _READ_CONSISTENCY, _active, _ReadConsistency
 from squid_reactivity._addresses import CellAddress, SubscriberRegistry, SubscriptionSource, publish
 from squid_reactivity._delivery import hold
 from squid_reactivity._read_capture import record_cell_guard, record_cell_read, record_signal
 from squid_reactivity._runtime import _bump_epoch
 from squid_reactivity._tracking import _DEPENDENCY_COLLECTOR, _ReactiveSource
-from squid_reactivity.transactions._state import _READ_CONSISTENCY, _active, _ReadConsistency
 
 if TYPE_CHECKING:
     from squid_reactivity.topics import DependencyAddress

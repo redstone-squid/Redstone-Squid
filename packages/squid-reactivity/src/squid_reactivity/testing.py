@@ -4,7 +4,7 @@ from collections import defaultdict, deque
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
 
-import squid_reactivity.transactions._state as transaction_state
+import squid_reactivity._access as access
 
 
 class InterleavingHarness:
@@ -21,11 +21,11 @@ class InterleavingHarness:
     @contextmanager
     def installed(self) -> Generator[InterleavingHarness]:
         """Use this harness until the context exits, then restore the previous one."""
-        token = transaction_state._INTERLEAVER.set(self.checkpoint)
+        token = access._INTERLEAVER.set(self.checkpoint)
         try:
             yield self
         finally:
-            transaction_state._INTERLEAVER.reset(token)
+            access._INTERLEAVER.reset(token)
 
     def checkpoint(self, name: str) -> None:
         """Record a checkpoint and run its next queued callback, if any."""

@@ -295,7 +295,7 @@ and can change in any release.
   closely, such as a UI runtime. It is public to import but carries no stability promise.
 
 Inside the package, `_core` declares models, `_cells` stores versioned values, `_tracking`
-captures and checks dependencies, and `_addresses` delivers notifications.
-The `transactions` package separates the `with transaction(...)` block (`_scope`), execution
-(`_engine`), reversible changes (`_patches`), identity (`_context`), outcomes (`_results`),
-and scoped controls (`_state`).
+captures and checks dependencies, `_addresses` delivers notifications, and `_access` holds the
+active transaction and scoped read/write rules. The `transactions` package separates the
+`with transaction(...)` block (`_scope`), execution (`_engine`), reversible changes
+(`_patches`), identity (`_context`), and outcomes (`_results`).

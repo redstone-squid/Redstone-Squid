@@ -21,6 +21,7 @@ from enum import StrEnum
 from types import TracebackType
 from typing import Any, Literal, Protocol, overload, override
 
+from squid_reactivity._access import ReactiveStateOwner
 from squid_reactivity._addresses import CellAddress, SubscriberRegistry, SubscriptionSource, publish
 from squid_reactivity._async_values import (
     AsyncBinding as AsyncBinding,
@@ -56,7 +57,6 @@ from squid_reactivity.transactions._context import (
     TransactionId,
     current_causality,
 )
-from squid_reactivity.transactions._state import ReactiveStateOwner
 
 
 @dataclass(frozen=True, slots=True)

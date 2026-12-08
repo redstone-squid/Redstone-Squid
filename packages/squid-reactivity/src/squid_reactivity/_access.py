@@ -1,7 +1,7 @@
-"""Internal transaction context and rules for reading or writing reactive state.
+"""The active transaction and the scoped rules for reading or writing reactive state.
 
-Cells and transaction publication share this module without importing each other's
-implementations. The active transaction type is needed only for annotations.
+Cells, tracking, and delivery consult these context variables below the transactions
+package, which builds on them. The transaction type is needed only for annotations.
 """
 
 import asyncio

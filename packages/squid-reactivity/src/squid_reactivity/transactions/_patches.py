@@ -5,15 +5,15 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import Any
 
+from squid_reactivity._access import (
+    ReactiveStateOwner,
+)
 from squid_reactivity._cells import _MISSING, _Cell
 from squid_reactivity._errors import (
     ReactiveConflictError,
 )
 from squid_reactivity.transactions._results import (
     ConflictDetail,
-)
-from squid_reactivity.transactions._state import (
-    ReactiveStateOwner,
 )
 
 

@@ -25,6 +25,7 @@ from squid_reactivity import (
     strong_read,
     transaction,
 )
+from squid_reactivity._access import _CURRENT_TRANSACTION
 from squid_reactivity.diagnostics import (
     CausalEventSnapshot,
     ContinuationFailureSnapshot,
@@ -38,7 +39,6 @@ from squid_reactivity.transactions import (
     apply_conditional_patches,
     enlist,
 )
-from squid_reactivity.transactions._state import _CURRENT_TRANSACTION
 
 
 class Preferences(Reactive):

@@ -4,10 +4,10 @@ from collections.abc import Callable, Coroutine
 from inspect import iscoroutinefunction
 from typing import Any, Protocol, overload
 
+from squid_reactivity._access import ReactiveStateOwner, read_only
 from squid_reactivity._core import _Computed
 from squid_reactivity._errors import _AtomicResourcePending
 from squid_reactivity.resources import Failed, PendingMode, _AtomicResourceDescriptor
-from squid_reactivity.transactions._state import ReactiveStateOwner, read_only
 
 
 class _AsyncComputed:

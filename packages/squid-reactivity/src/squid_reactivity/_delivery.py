@@ -11,9 +11,9 @@ import logging
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
 
+from squid_reactivity._access import _CURRENT_TRANSACTION, _READ_CONSISTENCY, _READ_ONLY, _ReadConsistency
 from squid_reactivity._runtime import _runtime
 from squid_reactivity._tracking import _DEPENDENCY_COLLECTOR
-from squid_reactivity.transactions._state import _CURRENT_TRANSACTION, _READ_CONSISTENCY, _READ_ONLY, _ReadConsistency
 
 _log = logging.getLogger(__name__)
 

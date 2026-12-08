@@ -3,12 +3,9 @@
 from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any
 
-from squid_reactivity.transactions._results import (
-    ConflictDetail,
-)
-
 if TYPE_CHECKING:
     from squid_reactivity.resources import Resource
+    from squid_reactivity.transactions import ConflictDetail
 
 
 class ReactivityError(Exception):
