@@ -6,8 +6,9 @@ partition tasks. The coordinator decides when to certify or enqueue them.
 """
 
 from bisect import bisect_right
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, replace
+from functools import cached_property
 from itertools import count
 from math import ceil
 
@@ -29,6 +30,9 @@ from squid_ui.planning.composition import (
 from squid_ui.planning.fragments import FragmentTree, fragment_tree
 from squid_ui.planning.resources import EMPTY_COST, ResourceCost, ResourceIdentity
 from squid_ui.target_types import Axis
+
+type PartitionHint = Mapping[OccurrenceId, tuple[int, ...]]
+type PartitionHintSource = PartitionHint | Callable[[], PartitionHint | None]
 
 
 @dataclass(frozen=True, slots=True)
@@ -64,7 +68,7 @@ class PartitionExplorer[RenderTargetT, PayloadT]:
         selections: Mapping[OccurrenceId, str],
         policies: Mapping[OccurrenceId, RegionPolicy],
         fixed_cuts: Mapping[OccurrenceId, tuple[int, ...]],
-        partition_hint: Mapping[OccurrenceId, tuple[int, ...]] | None,
+        partition_hint: PartitionHintSource | None,
         violations: list[CandidateViolation],
     ) -> None:
         self.root = root
@@ -72,11 +76,15 @@ class PartitionExplorer[RenderTargetT, PayloadT]:
         self.selected = selections
         self.policy = policies
         self.fixed_cuts = fixed_cuts
-        self.partition_hint = partition_hint
+        self._hint = partition_hint
         self.violations = violations
         self.seen_regions: set[OccurrenceId] = set()
         self.seen_partitions: set[tuple[int, tuple[tuple[int, ...], ...], bool]] = set()
         self.assignment_ids = count()
+
+    @cached_property
+    def partition_hint(self) -> PartitionHint | None:
+        return self._hint() if callable(self._hint) else self._hint
 
     def mark_seen(self, task: PartitionTask[RenderTargetT, PayloadT]) -> bool:
         """Reserve a partition state once, including deferred expansion tasks."""
@@ -271,11 +279,11 @@ class PartitionExplorer[RenderTargetT, PayloadT]:
             initial.append(ends)
         cuts = tuple(initial)
         assignment = next(self.assignment_ids)
-        if self.partition_hint:
+        if regions and (hint := self.partition_hint):
             hinted: list[tuple[int, ...]] = []
             for node, required in zip(regions, cuts, strict=True):
                 identity = node.candidate.offer.occurrence.identity
-                ends = self.partition_hint.get(identity, required)
+                ends = hint.get(identity, required)
                 self.context.work.consume(1 + len(ends) + len(node.legal_ends) + len(required))
                 legal = set(node.legal_ends) | {len(node.units)}
                 if (

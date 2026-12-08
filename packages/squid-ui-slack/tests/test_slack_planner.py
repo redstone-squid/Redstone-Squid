@@ -269,7 +269,7 @@ def test_slack_planner_reuses_exact_and_structural_caches() -> None:
 
     assert first.metrics.reuse is PlanReuse.MISS
     assert exact.metrics.reuse is PlanReuse.EXACT
-    assert structural.metrics.partition_hint
+    assert not structural.metrics.partition_hint
 
 
 def test_literal_paragraph_does_not_become_slack_mrkdwn() -> None:
@@ -339,7 +339,7 @@ def test_shared_slack_cache_rebuilds_handlers_and_preserves_document_assets() ->
         request,
         cache=cache,
     )
-    assert second.metrics.partition_hint
+    assert not second.metrics.partition_hint
     assert second.scene == first.scene
     assert second.report == first.report
     assert second.bindings["run"].handler is replacement

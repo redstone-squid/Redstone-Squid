@@ -36,7 +36,7 @@ from squid_ui.planning.composition import (
     UnsupportedCapability,
 )
 from squid_ui.planning.offer_explorer import AssignmentTask, OfferExplorer, Pending
-from squid_ui.planning.partition_explorer import PartitionExplorer, PartitionTask
+from squid_ui.planning.partition_explorer import PartitionExplorer, PartitionHintSource, PartitionTask
 
 
 class CompositionInfeasibleError(UnsolvableLayoutError):
@@ -111,7 +111,7 @@ class _CompositionSearch[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT
         selections: Mapping[OccurrenceId, str] | None,
         policies: Mapping[OccurrenceId, RegionPolicy] | None,
         partitions: Mapping[OccurrenceId, tuple[int, ...]] | None,
-        partition_hint: Mapping[OccurrenceId, tuple[int, ...]] | None,
+        partition_hint: PartitionHintSource | None,
         excluded: tuple[tuple[tuple[OccurrenceId, str], ...], ...],
     ) -> None:
         self.root = root
@@ -292,7 +292,7 @@ def search_composition[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT, 
     selections: Mapping[OccurrenceId, str] | None = None,
     policies: Mapping[OccurrenceId, RegionPolicy] | None = None,
     partitions: Mapping[OccurrenceId, tuple[int, ...]] | None = None,
-    partition_hint: Mapping[OccurrenceId, tuple[int, ...]] | None = None,
+    partition_hint: PartitionHintSource | None = None,
     excluded: tuple[tuple[tuple[OccurrenceId, str], ...], ...] = (),
 ) -> CompositionSearchResult[OutputT]:
     """Certify a nondominated allocation without publishing bindings or state.

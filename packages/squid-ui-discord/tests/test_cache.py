@@ -126,7 +126,7 @@ def test_cache_hit_reuses_structure_and_rebinds_current_handler() -> None:
     )
 
     assert not first.metrics.cache_hit
-    assert second.metrics.partition_hint
+    assert not second.metrics.partition_hint
     assert second.scene == first.scene
     assert second.bindings["run"].handler is _second
 
@@ -146,7 +146,7 @@ def test_partition_hint_recertifies_the_selected_controls(monkeypatch) -> None:
     miss = plan(document(_first), target=DISCORD_V2_DPY27, cache=cache)
     hit = plan(document(_second), target=DISCORD_V2_DPY27, cache=cache)
 
-    assert hit.metrics.partition_hint
+    assert not hit.metrics.partition_hint
     assert hit.metrics.target_evaluations > 0
     assert hit.scene == miss.scene
     menu = next(
@@ -215,7 +215,7 @@ def test_cache_hit_reuses_variant_positions_and_rebinds_the_selected_rung() -> N
     hit = plan(document(_second), target=DISCORD_V2_DPY27, cache=cache)
 
     assert not miss.metrics.partition_hint
-    assert hit.metrics.partition_hint
+    assert not hit.metrics.partition_hint
     assert hit.metrics.target_evaluations > 0
     assert hit.scene == miss.scene
     assert hit.bindings["run"].handler is _second
@@ -237,7 +237,7 @@ def test_cached_fallback_hint_recertifies_the_current_callback() -> None:
     miss = plan(document(_first), target=DISCORD_V2_DPY27, cache=cache)
     hit = plan(document(_second), target=DISCORD_V2_DPY27, cache=cache)
 
-    assert hit.metrics.partition_hint
+    assert not hit.metrics.partition_hint
     assert hit.metrics.target_evaluations > 0
     assert hit.scene == miss.scene
     assert hit.bindings["run"].handler is _second
@@ -403,9 +403,9 @@ def test_plan_cache_distinguishes_unresolved_text(first_text: DeferredText, seco
 
 
 def test_plan_cache_reuses_equal_translations_and_invalidates_changed_bindings() -> None:
-    def document(name: str) -> Paragraph:
+    def document(name: str) -> sl.semantic.Paginated:
         greeting = tr(t"Hello {name}", key="greeting")
-        return Paragraph(DeferredText(t"Notice: {greeting}"))
+        return sl.paginated(Paragraph(DeferredText(t"Notice: {greeting}")), key="notices")
 
     cache = PartitionHintCache()
     localization = Localization("fr", ("greeting = Bonjour { $name }",))

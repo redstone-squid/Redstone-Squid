@@ -343,7 +343,7 @@ def test_html_plans_assets_and_rebuilds_ephemeral_bindings_on_cache_hits() -> No
 
     assert first.scene.assets == (scene.Asset(key="report", name="report.txt", media_type="text/plain"),)
     assert first.resources["asset:report"] == asset
-    assert exact.metrics.partition_hint
+    assert not exact.metrics.partition_hint
 
 
 def test_stale_remembered_selections_are_dropped_by_html_planning() -> None:

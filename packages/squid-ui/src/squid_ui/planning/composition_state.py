@@ -92,7 +92,7 @@ class RetainedComposition[BodyT: scene.Body = Any, RenderTargetT = Any, AdapterT
         owner = self
         if document != self.document:
             graph = semantic_graph(Group(document.children, key=document.key or "@document"))
-            fingerprint = stable_fingerprint((document,), cache=request.fingerprints)
+            fingerprint = stable_fingerprint((document,), cache=request.fingerprints) if self.allocation.regions else ""
             owner = self.prepare(
                 document, request, options, self.allocation, self.report, self.metrics, graph, fingerprint
             )

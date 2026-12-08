@@ -49,6 +49,8 @@ class RegionAllocation:
 
 @dataclass(frozen=True, slots=True)
 class RegionLayoutState:
+    """Allocated regions and their document fingerprint. A regionless message uses an empty fingerprint."""
+
     fingerprint: str
     allocations: tuple[RegionAllocation, ...]
 

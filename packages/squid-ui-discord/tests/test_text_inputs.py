@@ -70,10 +70,11 @@ def test_forms_and_widgets_render_template_inputs_in_the_requested_locale() -> N
 
 @pytest.mark.parametrize("direct", [False, True])
 def test_template_normalization_preserves_cache_identity_and_locale(*, direct: bool) -> None:
-    def document(name: str) -> sl.semantic.Paragraph:
+    def document(name: str) -> sl.semantic.Paginated:
         greeting = tr("Hello", key="hello")
         template = t"{greeting}, {name}"
-        return sl.semantic.Paragraph(template) if direct else sl.paragraph(template)
+        paragraph = sl.semantic.Paragraph(template) if direct else sl.paragraph(template)
+        return sl.paginated(paragraph, key="notices")
 
     cache = PartitionHintCache()
     french = Localization("fr", ("hello = Bonjour",))

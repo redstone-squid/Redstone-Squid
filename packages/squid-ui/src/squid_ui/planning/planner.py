@@ -357,16 +357,21 @@ def _plan_once[RenderTargetT, AdapterT, BodyT: scene.Body, PayloadT, ResourceT, 
             "composition does not support document assets or mounted pagination inputs; use composition.pages",
         )
         raise CompositionRejectedError((violation,))
-    document_fingerprint = None
+    document_fingerprint = ""
     cache_key = ""
-    partition_hint = None
+    hint_found = False
+
+    def lookup_partitions() -> Mapping[OccurrenceId, tuple[int, ...]] | None:
+        nonlocal document_fingerprint, cache_key, hint_found
+        assert cache is not None
+        document_fingerprint, cache_key = planning_fingerprints(
+            document, replace(options, pages={}), consume=context.work.consume, cache=request.fingerprints
+        )
+        hint = cache.partition_hint(cache_key)
+        hint_found = hint is not None
+        return hint
+
     try:
-        if cache is not None and automatic:
-            assert options is not None
-            document_fingerprint, cache_key = planning_fingerprints(
-                document, replace(options, pages={}), consume=context.work.consume, cache=request.fingerprints
-            )
-            partition_hint = cache.partition_hint(cache_key)
         graph = semantic_graph(Group(document.children, key=document.key or "@document"), consume=context.work.consume)
     except LayoutSearchExhaustedError as error:
         if not automatic:
@@ -409,7 +414,7 @@ def _plan_once[RenderTargetT, AdapterT, BodyT: scene.Body, PayloadT, ResourceT, 
                 selections=selections,
                 policies=options.policies,
                 partitions=options.partitions,
-                partition_hint=partition_hint,
+                partition_hint=lookup_partitions if cache is not None else None,
                 excluded=options.excluded,
             )
         except CompositionSearchExhaustedError as error:
@@ -423,7 +428,7 @@ def _plan_once[RenderTargetT, AdapterT, BodyT: scene.Body, PayloadT, ResourceT, 
             options = replace(options, pages=dict(result.allocation.pages[0].coordinates))
             result = replace(result, diagnostics=replace(result.diagnostics, optimal=False))
         metrics = PlanMetrics(
-            partition_hint=partition_hint is not None,
+            partition_hint=hint_found,
             work_used=result.diagnostics.work_used,
             generated_states=result.diagnostics.generated_states,
             target_evaluations=result.diagnostics.target_evaluations,
@@ -431,12 +436,19 @@ def _plan_once[RenderTargetT, AdapterT, BodyT: scene.Body, PayloadT, ResourceT, 
         )
         report = PlanReport(search=result.diagnostics, selected_offers=result.allocation.selection)
         allocation = BoundAllocation(result.allocation, controls, request)
-        if document_fingerprint is None:
+        if allocation.regions and not document_fingerprint:
             document_fingerprint = stable_fingerprint((document,), cache=request.fingerprints)
         presented = RetainedComposition.prepare(
-            document, request, options, allocation, report, metrics, graph, document_fingerprint
+            document,
+            request,
+            options,
+            allocation,
+            report,
+            metrics,
+            graph,
+            document_fingerprint if allocation.regions else "",
         ).present(options=options)
-        if cache is not None:
+        if cache is not None and allocation.regions:
             cache.remember_partitions(
                 cache_key, {key: region.cuts for key, region in result.allocation.regions.items()}
             )

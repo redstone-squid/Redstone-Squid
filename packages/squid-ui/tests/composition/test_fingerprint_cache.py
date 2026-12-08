@@ -3,7 +3,11 @@
 import gc
 import weakref
 from dataclasses import dataclass, field
+from unittest.mock import patch
 
+import squid_ui as sl
+from squid_ui.ext.discord import DISCORD_V2_DPY27
+from squid_ui.planning import PartitionHintCache, plan
 from squid_ui.planning.composition import WorkBudget
 from squid_ui.planning.identity import FingerprintCache, planning_fingerprints, stable_fingerprint
 
@@ -83,3 +87,14 @@ def test_fingerprints_obey_both_memory_bounds_and_clear() -> None:
     assert cache.snapshot().evictions > 0
     cache.clear()
     assert cache.snapshot().entries == cache.snapshot().retained_bytes == 0
+
+
+def test_only_searches_with_regions_fingerprint_partition_hints() -> None:
+    cache = PartitionHintCache()
+    paged = sl.paginated(sl.paragraph("Page"), key="pages")
+    plan(paged, target=DISCORD_V2_DPY27, cache=cache)
+    with patch("squid_ui.planning.planner.planning_fingerprints", side_effect=AssertionError):
+        flat = plan(sl.paragraph("Notice"), target=DISCORD_V2_DPY27, cache=cache)
+    assert not flat.metrics.partition_hint
+    assert len(cache) == 1
+    assert plan(paged, target=DISCORD_V2_DPY27, cache=cache).metrics.partition_hint
