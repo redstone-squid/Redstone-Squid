@@ -32,9 +32,9 @@ from squid.core.collections.service import (
 from squid.core.errors import ConflictError, ErrorCode, NotFoundError
 from squid.core.i18n import tr
 from squid.core.pagination import ChronologicalSort, Page, PageSelector
-from squid.core.records.application.metrics import holder_metrics
+from squid.core.records.application.metrics import MetricUnit, holder_metrics
 from squid.core.records.application.standings import StandingOutcome
-from squid.core.records.domain import RecordCriterion, RecordFact
+from squid.core.records.domain import RecordCriterion
 from squid.core.records.infrastructure.reads import (
     RecordDefinition,
     TimelineCurrent,
@@ -288,17 +288,22 @@ class PostgresCollectionRepository:
                 ).strip("-")
                 criterion = RecordCriterion(title.base_title)
                 holders = [h for h in outcomes.get(key, StandingOutcome()).holders if h.build_id in mentions]
-                primary = criterion.comparison_fields(title.category.identity.kind)[0]
-                metric_name = {RecordFact.FIXED_VOLUME: "volume", RecordFact.COMPLETION_AT: "completion_at"}.get(
-                    primary, f"{primary}_time"
-                )
                 metrics = holder_metrics(title.build_kind, holders[0].measurement) if holders else {}
+                match criterion:
+                    case RecordCriterion.FRONTIER:
+                        deciding = None
+                    case RecordCriterion.FIRST:
+                        deciding = metrics.get("completion_at")
+                    case RecordCriterion.SMALLEST | RecordCriterion.FASTEST_SMALLEST:
+                        deciding = metrics.get("volume")
+                    case RecordCriterion.FASTEST | RecordCriterion.SMALLEST_FASTEST:
+                        deciding = next((m for m in metrics.values() if m.unit == MetricUnit.GAME_TICKS), None)
                 record_cards[key] = CollectionRecord(
                     name,
                     title.category.identity.edition,
                     slug,
                     criterion,
-                    metrics.get(metric_name),
+                    deciding,
                     tuple(mentions[h.build_id] for h in holders),
                 )
         tag_ids = {row.tag_id for row in entries if row.tag_id is not None}
