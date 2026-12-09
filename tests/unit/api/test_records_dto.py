@@ -350,6 +350,7 @@ async def test_record_detail_serializes_the_application_read_model() -> None:
         "viewer": None,
         "range_query_id": None,
         "opening_regions": None,
+        "contenders": None,
         "holder_media": [],
         "holder_builds": [
             {

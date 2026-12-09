@@ -89,49 +89,7 @@ from squid.core.records.domain.regions.widths import RegionAnalysisStatus
 from squid.core.records.errors import NoMatchingRecordCategoryError
 from tests.support.catalogue import catalogue_name
 from tests.support.database import TEST_WORKER
-from tests.support.record_uow import RecordQueryScope, RecordScope, RecordStore
-
-
-class FakeCandidates:
-    def __init__(self, candidates: Sequence[CandidateBuild]) -> None:
-        self.candidates = tuple(candidates)
-
-    async def bedrock_version_ids(self) -> frozenset[int]:
-        return frozenset()
-
-    async def begin_computation(self) -> None:
-        pass
-
-    async def list_confirmed(self, kind: BuildKind) -> Sequence[CandidateBuild]:
-        return tuple(candidate for candidate in self.candidates if candidate.kind is kind)
-
-    async def list_for_door_widths(
-        self,
-        height: int,
-        depth: int,
-        orientation: str,
-        version_id: int | None,
-        *,
-        edition: str = "Java",
-        minimum: int,
-        maximum: int | None,
-    ) -> Sequence[CandidateBuild]:
-        return tuple(
-            candidate
-            for candidate in self.candidates
-            if candidate.door is not None
-            and candidate.door.orientation == orientation
-            and (version_id is None or version_id in candidate.version_ids)
-            and (
-                candidate.parameterization is not None
-                or (
-                    candidate.door_opening is not None
-                    and candidate.door_opening[1:] == (height, depth)
-                    and candidate.door_opening[0] >= minimum
-                    and (maximum is None or candidate.door_opening[0] <= maximum)
-                )
-            )
-        )
+from tests.support.record_uow import FakeCandidates, RecordQueryScope, RecordScope, RecordStore
 
 
 class FakeRuns:
@@ -173,6 +131,12 @@ class FakeRuns:
 
     async def list_title_criteria(self, title_id: int) -> tuple[RecordCriterionTab, ...]:
         return ()
+
+    async def list_category_titles(self, identity: CategoryIdentity) -> tuple[RecordCriterionTab, ...]:
+        return ()
+
+    async def tag_slugs(self, tag_ids: Collection[int]) -> Mapping[int, str]:
+        return {}
 
     async def refresh_pending(self, kind: BuildKind) -> bool:
         return self.pending
@@ -1165,8 +1129,8 @@ def test_requested_door_category_rejects_incompatible_threshold_without_crashing
     assert category is None or not category.candidates
 
 
-class RangeScope[CandidatesT](RecordScope[CandidatesT]):
-    def __init__(self, candidates: CandidatesT, runs: RecordStore) -> None:
+class RangeScope(RecordScope):
+    def __init__(self, candidates: FakeCandidates, runs: RecordStore) -> None:
         super().__init__(candidates, runs)
         ranges = create_autospec(RangePublicationRepository, instance=True)
         ranges.labels.return_value = (RangeLabels(),)
@@ -1174,7 +1138,7 @@ class RangeScope[CandidatesT](RecordScope[CandidatesT]):
 
 
 def _range_service(
-    candidates: object, runs: FakeRuns, analyzer: DoorRangeAnalyzer, *, live_concurrency: int = 2
+    candidates: FakeCandidates, runs: FakeRuns, analyzer: DoorRangeAnalyzer, *, live_concurrency: int = 2
 ) -> partial[RangePublicationService]:
     def scope() -> RangePublicationUnitOfWork:
         return cast(RangePublicationUnitOfWork, RangeScope(candidates, runs))

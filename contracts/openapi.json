@@ -46807,6 +46807,40 @@
         "title": "BuildCategory",
         "description": "The categories of the builds."
       },
+      "BuildCategoryLinks": {
+        "properties": {
+          "edition": {
+            "type": "string",
+            "enum": [
+              "Java",
+              "Bedrock"
+            ]
+          },
+          "contenders": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ContenderSearch"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "records": {
+            "items": {
+              "$ref": "#/components/schemas/RecordCriterionTab"
+            },
+            "type": "array",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "contenders",
+          "edition"
+        ],
+        "title": "BuildCategoryLinks"
+      },
       "BuildChanges": {
         "properties": {
           "comment": {
@@ -47321,6 +47355,13 @@
           "records_tied": {
             "items": {
               "$ref": "#/components/schemas/BuildTitle"
+            },
+            "type": "array",
+            "default": []
+          },
+          "record_categories": {
+            "items": {
+              "$ref": "#/components/schemas/BuildCategoryLinks"
             },
             "type": "array",
             "default": []
@@ -49489,6 +49530,97 @@
           "releases"
         ],
         "title": "CompatibilityRun"
+      },
+      "ContenderSearch": {
+        "properties": {
+          "category": {
+            "$ref": "#/components/schemas/BuildCategory"
+          },
+          "edition": {
+            "type": "string",
+            "enum": [
+              "Java",
+              "Bedrock"
+            ]
+          },
+          "opening": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "door_orientation": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "enum": [
+              "Door",
+              "Skydoor",
+              "Trapdoor",
+              null
+            ]
+          },
+          "extender_direction": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "enum": [
+              "Horizontal",
+              "Upward",
+              "Downward",
+              null
+            ]
+          },
+          "length": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pattern_slug": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "default": []
+          },
+          "pattern_match": {
+            "$ref": "#/components/schemas/SetMatchMode"
+          },
+          "tag_slug": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "default": []
+          },
+          "version_id": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "category",
+          "edition"
+        ],
+        "title": "ContenderSearch"
       },
       "ControlKind": {
         "type": "string",
@@ -61428,6 +61560,16 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/OpeningRegions"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "contenders": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ContenderSearch"
               },
               {
                 "type": "null"

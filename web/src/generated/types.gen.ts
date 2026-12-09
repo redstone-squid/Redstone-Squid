@@ -257,6 +257,15 @@ export type BrowserSession = {
 export type BuildCategory = 'Door' | 'Extender' | 'Utility' | 'Entrance' | 'Other';
 
 /**
+ * BuildCategoryLinks
+ */
+export type BuildCategoryLinks = {
+    edition: 'Java' | 'Bedrock';
+    contenders: ContenderSearch | null;
+    records?: Array<RecordCriterionTab>;
+};
+
+/**
  * BuildChanges
  */
 export type BuildChanges = {
@@ -337,6 +346,7 @@ export type BuildDetail = {
     records_held?: Array<BuildTitle>;
     records_former?: Array<BuildTitle>;
     records_tied?: Array<BuildTitle>;
+    record_categories?: Array<BuildCategoryLinks>;
     submitted_at: string | null;
     schematics?: BuildSchematicOverview | null;
     viewer?: BuildViewer | null;
@@ -941,6 +951,22 @@ export type CompatibilityRun = {
     compatible: boolean;
     evidence: Array<CompatibilityEvidence>;
     only_on?: string | null;
+};
+
+/**
+ * ContenderSearch
+ */
+export type ContenderSearch = {
+    category: BuildCategory;
+    edition: 'Java' | 'Bedrock';
+    opening?: string | null;
+    door_orientation?: 'Door' | 'Skydoor' | 'Trapdoor' | null;
+    extender_direction?: 'Horizontal' | 'Upward' | 'Downward' | null;
+    length?: number | null;
+    pattern_slug?: Array<string>;
+    pattern_match?: SetMatchMode;
+    tag_slug?: Array<string>;
+    version_id?: number | null;
 };
 
 /**
@@ -4182,6 +4208,7 @@ export type RecordView = {
     viewer?: RecordViewer | null;
     range_query_id?: number | null;
     opening_regions?: OpeningRegions | null;
+    contenders?: ContenderSearch | null;
     holder_media?: Array<BuildMedia>;
 };
 

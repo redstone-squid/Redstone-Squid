@@ -1,0 +1,162 @@
+"""A category's contender search lists exactly the builds its records were computed from."""
+
+from functools import partial
+from unittest.mock import create_autospec
+
+import anyio
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
+from squid.core.accounts.models import Account
+from squid.core.actors import AnonymousActor
+from squid.core.builds.domain import BuildStatus, DoorOrientationLiteral
+from squid.core.builds.models import Build, Door, Extender
+from squid.core.records.application import RecordComputationService
+from squid.core.records.application.ports import RecordBuildReader
+from squid.core.records.application.queries import PublicRecordQueryService
+from squid.core.records.domain import BuildKind
+from squid.core.records.domain.categories import CategoryIdentity, DoorShape
+from squid.core.records.models import RecordCategoryMembership
+from squid.core.records.timeline_models import RecordCategory
+from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
+from squid.core.tags.models import TagAssignment, TagDefinition
+from tests.support.build_edits import build_edit_session
+from tests.support.database import TEST_WORKER
+from tests.support.expansion import expansion_document
+
+
+async def test_contender_search_lists_each_category_membership(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    """Supersets of restrictions, families and Java builds without releases are listed; other sizes are not."""
+    sessions = migrated_session_factory
+    async with build_edit_session(sessions) as session:
+        account = Account()
+        session.add(account)
+
+        def tag(name: str, kind: TagSemanticKind) -> TagDefinition:
+            return TagDefinition(
+                stable_key=name.casefold().replace(" ", "_"),
+                display_name=name,
+                authority=TagAuthority.OFFICIAL,
+                semantic_kind=kind,
+                restriction_type="component" if kind is TagSemanticKind.RESTRICTION else None,
+                value_type=TagValueType.NONE,
+                moderation_status=TagModerationStatus.APPROVED,
+            )
+
+        woven = tag("Woven", TagSemanticKind.PATTERN)
+        no_slime = tag("No Slime", TagSemanticKind.RESTRICTION)
+        no_observers = tag("No Observers", TagSemanticKind.RESTRICTION)
+        session.add_all([woven, no_slime, no_observers])
+        await session.flush()
+
+        def tagged[B: Build](build: B, *tags: TagDefinition) -> B:
+            build.tags.extend(TagAssignment(definition) for definition in (woven, *tags))
+            return build
+
+        def door(
+            width: int, depth: int | None, *tags: TagDefinition, orientation: DoorOrientationLiteral = "Door"
+        ) -> Door:
+            return tagged(
+                Door(
+                    submitter_account_id=account.id,
+                    submission_status=BuildStatus.APPROVED,
+                    orientation=orientation,
+                    door_width=width,
+                    door_height=3,
+                    door_depth=depth,
+                    width=width + 2,
+                    height=5,
+                    depth=4,
+                    normal_opening_time=10 + width,
+                ),
+                *tags,
+            )
+
+        def extender(direction: str, length: int, *tags: TagDefinition) -> Extender:
+            return tagged(
+                Extender(
+                    submitter_account_id=account.id,
+                    submission_status=BuildStatus.APPROVED,
+                    orientation=direction,
+                    extension_length=length,
+                    width=3,
+                    height=3,
+                    depth=length + 2,
+                    extension_time=length,
+                ),
+                *tags,
+            )
+
+        family = door(4, None, no_slime)
+        family.parameterization = expansion_document()
+        builds = {
+            "slime": door(3, None, no_slime),
+            "both": door(3, 1, no_slime, no_observers),
+            "plain": door(3, None),
+            "deep": door(3, 2, no_slime),
+            "wide": door(4, None, no_slime),
+            "family": family,
+            "pending": door(3, None, no_slime),
+            "up": extender("Upward", 6, no_slime),
+            "up_plain": extender("Upward", 6),
+            "side": extender("Horizontal", 6),
+            "short": extender("Upward", 3),
+        }
+        builds["pending"].submission_status = BuildStatus.PENDING
+        session.add_all(builds.values())
+        await session.flush()
+        ids = {name: build.id for name, build in builds.items()}
+
+    factory = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
+    await RecordComputationService(
+        uow_factory=factory, actor=AnonymousActor(), compute_limiter=anyio.CapacityLimiter(1)
+    ).rebuild(kinds=(BuildKind.DOOR, BuildKind.EXTENDER))
+
+    names = {build_id: name for name, build_id in ids.items()}
+    compared: dict[CategoryIdentity, set[str]] = {}
+    async with sessions() as session:
+        memberships = (
+            await session.execute(
+                select(RecordCategory, RecordCategoryMembership.build_ids)
+                .join(RecordCategoryMembership, RecordCategoryMembership.category_id == RecordCategory.id)
+                .where(RecordCategoryMembership.version_id.is_(None))
+            )
+        ).all()
+    assert memberships
+    async with factory() as uow:
+        for category, members in memberships:
+            identity = category.identity
+            slugs = await uow.record_queries.tag_slugs((*identity.shape.type_ids, *identity.restriction_ids))
+            search = identity.contenders(slugs)
+            assert search is not None, identity
+            page = await uow.build_queries.list_page(
+                statuses=frozenset({BuildStatus.APPROVED}), filters=search.filters, page_size=50
+            )
+            listed = {names[build.id] for build in page.items}
+            assert listed == {names[build_id] for build_id in members}, identity
+            compared[identity] = listed
+
+    slime_3x3 = next(
+        listed
+        for identity, listed in compared.items()
+        if identity.shape == DoorShape("3x3", "Door", (woven.id,)) and identity.restriction_ids == (no_slime.id,)
+    )
+    assert slime_3x3 == {"slime", "both", "family"}
+    assert any(listed == {"slime", "both", "plain", "family"} for listed in compared.values())
+    assert any(listed == {"up", "up_plain"} for listed in compared.values())
+
+    service = PublicRecordQueryService(create_autospec(RecordBuildReader, instance=True), uow_factory=factory)
+    (links,) = await service.build_categories(ids["both"])
+    assert links.edition == "Java"
+    assert links.contenders is not None
+    assert links.contenders.opening == "3x3x1"
+    assert sorted(links.contenders.tag_slug) == sorted((no_slime.slug, no_observers.slug))
+    assert links.records
+    (plain,) = await service.build_categories(ids["plain"])
+    assert plain.contenders is not None
+    assert plain.contenders.tag_slug == ()
+    assert await service.build_categories(ids["family"]) == ()
+    assert await service.build_categories(ids["pending"]) == ()

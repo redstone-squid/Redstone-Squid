@@ -4,6 +4,7 @@ from collections.abc import Sequence
 from typing import Protocol
 
 from squid.core.door_ranges.application.analysis import DoorRangeQuery
+from squid.core.records.application.candidates import CandidateBuild
 from squid.core.records.application.doors.live import DoorRecordQuery
 from squid.core.records.application.doors.region_publications import (
     DoorRegionPublication,
@@ -18,7 +19,53 @@ from squid.core.records.application.ports import (
     RecordQueue,
     RecordSettingsRepository,
 )
+from squid.core.records.domain import BuildKind
 from tests.support.unit_of_work import PublishingFakeUnitOfWork
+
+
+class FakeCandidates:
+    def __init__(self, candidates: Sequence[CandidateBuild]) -> None:
+        self.candidates = tuple(candidates)
+
+    async def bedrock_version_ids(self) -> frozenset[int]:
+        return frozenset()
+
+    async def begin_computation(self) -> None:
+        pass
+
+    async def list_confirmed(self, kind: BuildKind) -> Sequence[CandidateBuild]:
+        return tuple(candidate for candidate in self.candidates if candidate.kind is kind)
+
+    async def get(self, build_id: int) -> CandidateBuild | None:
+        return next((c for c in self.candidates if c.candidate.build_id == build_id), None)
+
+    async def list_for_door_widths(
+        self,
+        height: int,
+        depth: int,
+        orientation: str,
+        version_id: int | None,
+        *,
+        edition: str = "Java",
+        minimum: int,
+        maximum: int | None,
+    ) -> Sequence[CandidateBuild]:
+        return tuple(
+            candidate
+            for candidate in self.candidates
+            if candidate.door is not None
+            and candidate.door.orientation == orientation
+            and (version_id is None or version_id in candidate.version_ids)
+            and (
+                candidate.parameterization is not None
+                or (
+                    candidate.door_opening is not None
+                    and candidate.door_opening[1:] == (height, depth)
+                    and candidate.door_opening[0] >= minimum
+                    and (maximum is None or candidate.door_opening[0] <= maximum)
+                )
+            )
+        )
 
 
 class FakeDoorRangeRegistry(DoorRangeRegistry):
@@ -60,8 +107,10 @@ class RecordQueryScope(PublishingFakeUnitOfWork[RecordStore]):
         state: RecordStore,
         ranges: Sequence[tuple[int, DoorRangeQuery]] = (),
         regions: Sequence[DoorRegionPublication] = (),
+        candidates: Sequence[CandidateBuild] = (),
     ) -> None:
         super().__init__(state)
+        self.record_candidates = FakeCandidates(candidates)
         self.door_ranges: DoorRangeRegistry = FakeDoorRangeRegistry(ranges)
         self.record_regions: DoorRegionReader = FakeDoorRegionReader(regions)
 
@@ -86,7 +135,7 @@ class RecordQueryScope(PublishingFakeUnitOfWork[RecordStore]):
         return self.state
 
 
-class RecordScope[CandidatesT](RecordQueryScope):
-    def __init__(self, candidates: CandidatesT, runs: RecordStore) -> None:
+class RecordScope(RecordQueryScope):
+    def __init__(self, candidates: FakeCandidates, runs: RecordStore) -> None:
         super().__init__(runs)
         self.record_candidates = candidates

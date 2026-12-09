@@ -1,7 +1,7 @@
 """Public queries over published record standings."""
 
 from collections import OrderedDict, defaultdict
-from collections.abc import Callable, Collection, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import replace
 from datetime import datetime
 from typing import Any, ClassVar, cast, get_args
@@ -65,10 +65,11 @@ from squid.core.records.application.read_models import (
 from squid.core.records.application.standings import RecordStatus, StandingOutcome, TitleStanding
 from squid.core.records.domain import BuildKind, RecordCriterion, RecordVersionShortcut
 from squid.core.records.domain.build_records import BuildRecords
-from squid.core.records.domain.categories import DoorShape
+from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.records.domain.models import RELEASE_KEY, RecordRelease
 from squid.core.records.infrastructure import reads
 from squid.core.records.infrastructure.reads import (
+    category_titles,
     current_rows,
     describe_standings,
     release_runs,
@@ -187,6 +188,15 @@ class PostgresRecordQueries:
 
     async def list_title_criteria(self, title_id: int) -> tuple[RecordCriterionTab, ...]:
         return await title_criteria(self._active_session(), title_id)
+
+    async def list_category_titles(self, identity: CategoryIdentity) -> tuple[RecordCriterionTab, ...]:
+        return await category_titles(self._active_session(), identity)
+
+    async def tag_slugs(self, tag_ids: Collection[int]) -> Mapping[int, str]:
+        rows = await self._active_session().execute(
+            select(TagDefinition.id, TagDefinition.slug).where(TagDefinition.id.in_(tag_ids))
+        )
+        return {tag_id: slug for tag_id, slug in rows}
 
     async def refresh_pending(self, kind: BuildKind) -> bool:
         return bool(

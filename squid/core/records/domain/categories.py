@@ -1,10 +1,20 @@
 """Record category identities."""
 
+from collections.abc import Mapping
 from dataclasses import dataclass, replace
-from typing import Self
+from typing import Self, cast, get_args
 
+from squid.core.builds.domain import (
+    DOOR_ORIENTATION_NAMES,
+    BuildCategory,
+    BuildListFilters,
+    DoorOpeningFilter,
+    DoorOrientationLiteral,
+    ExtenderDirectionLiteral,
+)
 from squid.core.catalogue.domain.baseline import display_baseline
 from squid.core.catalogue.domain.titles import CatalogueName
+from squid.core.filters import SetMatchMode
 from squid.core.records.domain.models import BuildKind
 from squid.core.versions.domain import Edition
 
@@ -35,6 +45,41 @@ class ExtenderShape:
     orientation: str
     type_ids: tuple[int, ...] = ()
     type_names: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class ContenderSearch:
+    """The `/v1/builds` query listing a category's contenders.
+
+    Contenders carry exactly the category's patterns and at least its restrictions, so a
+    build with one more restriction is listed. `version_id` narrows to a release record's.
+    """
+
+    category: BuildCategory
+    edition: Edition
+    opening: str | None = None
+    door_orientation: DoorOrientationLiteral | None = None
+    extender_direction: ExtenderDirectionLiteral | None = None
+    length: int | None = None
+    pattern_slug: tuple[str, ...] = ()
+    pattern_match: SetMatchMode = SetMatchMode.EXACT
+    tag_slug: tuple[str, ...] = ()
+    version_id: int | None = None
+
+    @property
+    def filters(self) -> BuildListFilters:
+        return BuildListFilters(
+            categories=(self.category,),
+            version_ids=() if self.version_id is None else (self.version_id,),
+            tag_slugs=self.tag_slug,
+            door_opening=DoorOpeningFilter.parse(self.opening or ""),
+            edition=self.edition,
+            door_orientations=() if self.door_orientation is None else (self.door_orientation,),
+            extender_directions=() if self.extender_direction is None else (self.extender_direction,),
+            pattern_slugs=self.pattern_slug,
+            pattern_match=self.pattern_match,
+            measurements=() if self.length is None else (("length", self.length, self.length),),
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -70,6 +115,35 @@ class CategoryIdentity:
         else:
             fields = (shape.length is not None, shape.length or 0, shape.orientation, shape.type_ids, shape.type_names)
         return (self.kind.value, self.edition, *fields, self.restriction_ids, self.restriction_values)
+
+    def contenders(self, slugs: Mapping[int, str]) -> ContenderSearch | None:
+        """The builds listing of this category's contenders, or None when the listing cannot say it.
+
+        `slugs` gives tag IDs their current slugs. Legacy extender types, unknown lengths, sizes
+        such as `variable` and value thresholds have no listing filter. Neither has "no
+        pattern", which only builds kept out of records lack.
+        """
+        shape = self.shape
+        tag_ids = (*shape.type_ids, *self.restriction_ids)
+        if self.restriction_values or not shape.type_ids or any(tag_id not in slugs for tag_id in tag_ids):
+            return None
+        search = ContenderSearch(
+            BuildCategory.EXTENDER,
+            self.edition,
+            pattern_slug=tuple(slugs[tag_id] for tag_id in shape.type_ids),
+            tag_slug=tuple(slugs[tag_id] for tag_id in self.restriction_ids),
+        )
+        if isinstance(shape, DoorShape):
+            if shape.opening is None or shape.orientation not in DOOR_ORIENTATION_NAMES:
+                return None
+            orientation = cast(DoorOrientationLiteral, shape.orientation)
+            # The depth keeps 3x3 apart from 3x3x2, which is another category.
+            opening = "x".join(map(str, shape.opening))
+            return replace(search, category=BuildCategory.DOOR, opening=opening, door_orientation=orientation)
+        if shape.type_names or shape.length is None or shape.orientation not in get_args(ExtenderDirectionLiteral):
+            return None
+        direction = cast(ExtenderDirectionLiteral, shape.orientation)
+        return replace(search, extender_direction=direction, length=shape.length)
 
     def without_restrictions(self) -> Self:
         return replace(self, restriction_ids=(), restriction_values=())

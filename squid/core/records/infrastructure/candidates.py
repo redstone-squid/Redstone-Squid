@@ -54,6 +54,32 @@ class PostgresRecordCandidateRepository:
             return await self._list_extenders(session)
         return ()
 
+    async def get(self, build_id: int) -> CandidateBuild | None:
+        session = self._active_session()
+        door = await session.scalar(
+            select(Door)
+            .where(Door.id == build_id, _competes(Door), Door.orientation.is_not(None))
+            .options(defer(Door.embedding), selectinload(Door.tags).options(*assignment_display_options()))
+        )
+        bedrock = await self.bedrock_version_ids()
+        versions = (await self._version_ids((build_id,))).get(build_id, frozenset())
+        if door is not None:
+            if door.parameterization is None and (door.door_width is None or door.door_height is None):
+                return None
+            return door_candidate(
+                door,
+                versions=versions,
+                bedrock=bedrock,
+                expansion_tags=await self._expansion_tags(session),
+                size="variable" if door.parameterization is not None else None,
+            )
+        extender = await session.scalar(
+            select(Extender)
+            .where(Extender.id == build_id, _competes(Extender))
+            .options(defer(Extender.embedding), selectinload(Extender.tags).options(*assignment_display_options()))
+        )
+        return None if extender is None else extender_candidate(extender, versions=versions, bedrock=bedrock)
+
     async def list_for_door_widths(
         self,
         height: int,

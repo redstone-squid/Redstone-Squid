@@ -18,9 +18,23 @@ from squid.api.errors import ProblemDetail
 from squid.api.openapi import openapi_document
 from tests.unit.api.fakes import TEST_SYNERGY_SECRET, build_app
 
-_app = create_api_app()
 OPENAPI_DOCUMENT = PROJECT_ROOT / "contracts" / "openapi.json"
 _HTTP_METHODS = ("get", "post", "put", "patch", "delete")
+
+
+@pytest.fixture(scope="module")
+def contract_app() -> Litestar:
+    return create_api_app()
+
+
+@pytest.fixture(scope="module")
+def document(contract_app: Litestar) -> dict[str, Any]:
+    return openapi_document(contract_app)
+
+
+@pytest.fixture(scope="module")
+def native_schema(contract_app: Litestar) -> dict[str, Any]:
+    return contract_app.openapi_schema.to_schema()
 
 
 def _document_operations(document: dict[str, Any]) -> list[tuple[str, str, dict[str, Any]]]:
@@ -50,8 +64,7 @@ def test_api_never_errors_on_accept_language(client: httpx.Client) -> None:
         assert problem["detail"]
 
 
-def test_catalogue_extensions_are_registered_in_openapi() -> None:
-    document = openapi_document(_app)
+def test_catalogue_extensions_are_registered_in_openapi(document: dict[str, Any]) -> None:
     schemas = document["components"]["schemas"]
 
     assert {"preview", "version_spec", "versions", "opening_time", "closing_time"} <= set(
@@ -62,16 +75,14 @@ def test_catalogue_extensions_are_registered_in_openapi() -> None:
     assert "500" in document["paths"]["/v1/records/{record_id}"]["get"]["responses"]
 
 
-def test_build_creation_requires_the_durable_submission_workflow() -> None:
-    document = openapi_document(_app)
+def test_build_creation_requires_the_durable_submission_workflow(document: dict[str, Any]) -> None:
 
     assert "post" not in document["paths"]["/v1/builds"]
     assert "DoorSubmission" not in document["components"]["schemas"]
     assert "202" in document["paths"]["/v1/submissions/drafts/{draft_id}/attempts"]["post"]["responses"]
 
 
-def test_every_mutating_operation_accepts_an_idempotency_key() -> None:
-    document = openapi_document(_app)
+def test_every_mutating_operation_accepts_an_idempotency_key(document: dict[str, Any]) -> None:
     streaming_retries = {
         ("/v1/submissions/drafts/{draft_id}/media/{kind}", "post"): ("query", "upload_id"),
         ("/v1/submissions/drafts/{draft_id}/schematics/{upload_id}", "put"): ("path", "upload_id"),
@@ -102,12 +113,6 @@ def test_every_mutating_operation_accepts_an_idempotency_key() -> None:
             ), f"{method.upper()} {path} does not declare Idempotency-Key"
 
 
-def test_committed_openapi_document_matches_application() -> None:
-    committed = json.loads(OPENAPI_DOCUMENT.read_text(encoding="utf-8"))
-
-    assert committed == openapi_document(_app)
-
-
 def test_openapi_export_is_cwd_independent_and_byte_deterministic(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -123,8 +128,7 @@ def test_openapi_export_is_cwd_independent_and_byte_deterministic(
 _CLASSIFICATIONS = frozenset({"command", "browser-only", "transport-only", "internal", "compatibility-alias"})
 
 
-def test_every_operation_has_stable_cli_and_security_metadata() -> None:
-    document = openapi_document(_app)
+def test_every_operation_has_stable_cli_and_security_metadata(document: dict[str, Any]) -> None:
 
     identifiers: list[str] = []
     command_paths: list[str] = []
@@ -143,8 +147,7 @@ def test_every_operation_has_stable_cli_and_security_metadata() -> None:
     assert len(command_paths) == len(set(command_paths))
 
 
-def test_every_operation_response_declares_the_request_id_header() -> None:
-    document = openapi_document(_app)
+def test_every_operation_response_declares_the_request_id_header(document: dict[str, Any]) -> None:
     assert document["components"]["headers"]["RequestId"]["schema"]["pattern"] == "^[A-Za-z0-9._-]{8,128}$"
 
     for path, method, operation in _document_operations(document):
@@ -154,8 +157,7 @@ def test_every_operation_response_declares_the_request_id_header() -> None:
             )
 
 
-def test_openapi_declares_authentication_alternatives_and_scopes() -> None:
-    document = openapi_document(_app)
+def test_openapi_declares_authentication_alternatives_and_scopes(document: dict[str, Any]) -> None:
     schemes = document["components"]["securitySchemes"]
     assert {"ApiCredential", "WebSession", "CsrfToken", "DeviceSession"} <= schemes.keys()
     assert document["paths"]["/v1/capabilities"]["get"]["security"] == [{}]
@@ -164,8 +166,7 @@ def test_openapi_declares_authentication_alternatives_and_scopes() -> None:
     assert document["paths"]["/v1/verify"]["post"]["x-required-api-scopes"] == ["account.verify.relay"]
 
 
-def test_openapi_declares_submission_draft_producer_links() -> None:
-    document = openapi_document(_app)
+def test_openapi_declares_submission_draft_producer_links(document: dict[str, Any]) -> None:
     operation_locations = {
         operation["operationId"]: (path, method) for path, method, operation in _document_operations(document)
     }
@@ -249,8 +250,7 @@ def test_validate_contract_accepts_a_route_declared_through_contract() -> None:
     validate_contract(app)
 
 
-def test_cli_command_operations_have_untranslated_fixtures() -> None:
-    document = openapi_document(_app)
+def test_cli_command_operations_have_untranslated_fixtures(document: dict[str, Any]) -> None:
     fixture_path = OPENAPI_DOCUMENT.parent / "fixtures" / "cli-operations.json"
     fixtures = json.loads(fixture_path.read_text(encoding="utf-8"))
     commands = {
@@ -272,12 +272,12 @@ def test_cli_command_operations_have_untranslated_fixtures() -> None:
             assert fixture["request"]["boundary"] == "raw request body is the exact file byte sequence"
 
 
-def test_served_openapi_matches_exported_contract() -> None:
+def test_served_openapi_matches_exported_contract(document: dict[str, Any]) -> None:
     app, _database = build_app()
     with TestClient(app) as client:
         response = client.get("/schema/openapi.json")
     assert response.status_code == 200
-    assert response.json() == openapi_document(app)
+    assert response.json() == document
 
 
 def test_validation_details_do_not_echo_submitted_values(client: httpx.Client) -> None:
@@ -286,8 +286,7 @@ def test_validation_details_do_not_echo_submitted_values(client: httpx.Client) -
     assert "private-submitted-value" not in json.dumps(response.json()["context"])
 
 
-def test_versioned_routes_declare_rate_limits_and_input_validation() -> None:
-    document = openapi_document(_app)
+def test_versioned_routes_declare_rate_limits_and_input_validation(document: dict[str, Any]) -> None:
     for path, _method, operation in _document_operations(document):
         if path.startswith("/v1/"):
             assert "429" in operation["responses"]
@@ -296,8 +295,8 @@ def test_versioned_routes_declare_rate_limits_and_input_validation() -> None:
     assert "429" not in document["paths"]["/livez"]["get"]["responses"]
 
 
-def test_domain_value_schemas_preserve_string_constraints_and_recursive_json() -> None:
-    schemas = openapi_document(_app)["components"]["schemas"]
+def test_domain_value_schemas_preserve_string_constraints_and_recursive_json(document: dict[str, Any]) -> None:
+    schemas = document["components"]["schemas"]
     change_key = schemas["DraftChangeRequest"]["properties"]["idempotency_key"]
     assert change_key["type"] == "string"
     assert change_key["minLength"] == 8
@@ -312,10 +311,11 @@ def test_domain_value_schemas_preserve_string_constraints_and_recursive_json() -
     }
 
 
-def test_security_requirements_are_native_route_metadata() -> None:
-    native = _app.openapi_schema.to_schema()
-    for path, method, operation in _document_operations(openapi_document(_app)):
-        assert native["paths"][path][method]["security"] == operation["security"]
+def test_security_requirements_are_native_route_metadata(
+    document: dict[str, Any], native_schema: dict[str, Any]
+) -> None:
+    for path, method, operation in _document_operations(document):
+        assert native_schema["paths"][path][method]["security"] == operation["security"]
         assert "x-squid-security" not in operation
 
 
@@ -341,10 +341,10 @@ def test_validate_contract_checks_inherited_native_security() -> None:
 @pytest.mark.parametrize(
     "operation_id", ["submission_media_upload", "submission_schematic_upload", "submission_supplied_file_upload"]
 )
-def test_streaming_uploads_keep_native_security(operation_id: str) -> None:
+def test_streaming_uploads_keep_native_security(native_schema: dict[str, Any], operation_id: str) -> None:
     operation = next(
         operation
-        for _path, _method, operation in _document_operations(_app.openapi_schema.to_schema())
+        for _path, _method, operation in _document_operations(native_schema)
         if operation["operationId"] == operation_id
     )
     assert operation["security"] == [

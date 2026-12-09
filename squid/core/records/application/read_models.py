@@ -13,6 +13,7 @@ from squid.core.filters import MatchMode, SetMatchMode
 from squid.core.records.application.metrics import RecordHolderSummary, RecordMetric
 from squid.core.records.application.standings import RecordHolderPeriod, RecordStatus, TitleStanding
 from squid.core.records.domain import BuildKind, CandidateGap, RecordCriterion, RecordVersionShortcut
+from squid.core.records.domain.categories import ContenderSearch
 from squid.core.records.domain.frontier import FrontierResolution
 from squid.core.records.domain.models import RecordRelease
 from squid.core.records.domain.regions.openings import DoorWinningRegion
@@ -62,6 +63,19 @@ class ReleaseRun:
     metrics: Mapping[str, RecordMetric] = field(default_factory=dict)
     holders: tuple[PublicBuildMention, ...] = ()
     """Public holders, following `holder_build_ids`."""
+
+
+@dataclass(frozen=True, slots=True)
+class BuildCategoryLinks:
+    """The record category a build competes in with all its restrictions, in one edition.
+
+    `records` lists the category's titles in criterion order, whether or not the build holds
+    them, and is empty when no title was ever computed for it.
+    """
+
+    edition: Edition
+    contenders: ContenderSearch | None
+    records: tuple[RecordCriterionTab, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -470,7 +484,8 @@ class PublicRecordDetail:
     `history` still shows who held it last. `contender_builds` are the non-holders
     named by `gaps`: builds that could take the record once their missing facts are
     known. `releases` lists the title's runs of releases with the same outcome, and
-    `criteria` the other criteria of its category. `range_query_id` names a registered
+    `criteria` the other criteria of its category, and `contenders` the builds listing that
+    competes in it, when the listing can say it. `range_query_id` names a registered
     door range query whose widths include this record's opening, and `opening_regions`
     compares a smallest door record across opening sizes. `published_at` is set when
     the page shows what Squid published at that time. Hidden builds are left out. The
@@ -503,6 +518,7 @@ class PublicRecordDetail:
     viewer: RecordViewer | None = None
     range_query_id: int | None = None
     opening_regions: OpeningRegions | None = None
+    contenders: ContenderSearch | None = None
 
     @property
     def holder_build_ids(self) -> tuple[int, ...]:

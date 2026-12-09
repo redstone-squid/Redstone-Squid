@@ -174,6 +174,7 @@ class BrowserViews:
         successors, changes = await self.application.build_queries.iterations(build)
         detail = replace(
             BuildDetail.from_domain(build, titles),
+            record_categories=await self.application.public_records.build_categories(build.id),
             successor_ids=successors,
             measurement_changes=changes,
             approved_at=publication.approved_at,

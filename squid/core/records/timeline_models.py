@@ -124,6 +124,11 @@ class RecordCategory(Base, kw_only=True):
             "restriction_values": [list(value) for value in identity.restriction_values],
         }
 
+    @classmethod
+    def stores(cls, identity: CategoryIdentity) -> ColumnElement[bool]:
+        """Whether the row stores `identity`."""
+        return and_(*(getattr(cls, name).is_not_distinct_from(value) for name, value in cls.values(identity).items()))
+
     @property
     def identity(self) -> CategoryIdentity:
         shape: DoorShape | ExtenderShape

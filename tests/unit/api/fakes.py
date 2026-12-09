@@ -84,6 +84,7 @@ from squid.core.records.application.metrics import PatternExample
 from squid.core.records.application.preview import RecordPreviews
 from squid.core.records.application.read_models import (
     ALL_RECORDS,
+    BuildCategoryLinks,
     PublicRecordDetail,
     PublicRecordSummary,
     RecordListFilters,
@@ -591,6 +592,10 @@ class MockPublicRecords(PublicRecordQueryService):
     @override
     async def build_titles(self, build_id: int) -> BuildRecords:
         return BuildRecords()
+
+    @override
+    async def build_categories(self, build_id: int) -> tuple[BuildCategoryLinks, ...]:
+        return ()
 
     @override
     async def get(

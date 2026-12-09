@@ -81,6 +81,10 @@ class RecordCandidateRepository(Protocol):
 
     async def list_confirmed(self, kind: BuildKind) -> Sequence[CandidateBuild]: ...
 
+    async def get(self, build_id: int) -> CandidateBuild | None:
+        """The build as a candidate, or None unless it is a door or extender that competes."""
+        ...
+
     async def list_for_door_widths(
         self,
         height: int,
@@ -184,6 +188,12 @@ class RecordQueryRepository(Protocol):
 
     async def list_title_criteria(self, title_id: int) -> tuple[RecordCriterionTab, ...]: ...
 
+    async def list_category_titles(self, identity: CategoryIdentity) -> tuple[RecordCriterionTab, ...]: ...
+
+    async def tag_slugs(self, tag_ids: Collection[int]) -> Mapping[int, str]:
+        """The current slug of each tag; unknown IDs are left out."""
+        ...
+
     async def refresh_pending(self, kind: BuildKind) -> bool:
         """Whether the kind has queued work that could still change its records."""
         ...
@@ -266,6 +276,9 @@ class DoorRangeRegistry(Protocol):
 class PublicRecordUnitOfWork(UnitOfWork, Protocol):
     @property
     def record_settings(self) -> RecordSettingsRepository: ...
+
+    @property
+    def record_candidates(self) -> RecordCandidateRepository: ...
 
     @property
     def record_queries(self) -> RecordQueryRepository: ...

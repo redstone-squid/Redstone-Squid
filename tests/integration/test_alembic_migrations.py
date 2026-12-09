@@ -6,7 +6,6 @@ from collections.abc import Iterator
 from io import StringIO
 from uuid import uuid4
 
-import psycopg2
 import pytest
 from alembic import command
 from alembic.config import Config
@@ -41,8 +40,8 @@ from squid.core.submissions.domain import (
 from squid.core.submissions.infrastructure.finalization_payloads import decode_submission, encode_submission
 from squid.core.submissions.payload_integrity import submission_payload_digest
 from squid.worker.queue_health import QUEUE_HEALTH_STATEMENT
+from tests.integration.databases import temporary_database
 
-MIGRATION_DATABASE = "redstone_squid_migrations"
 DYNAMIC_VOTING_REVISION = "4c9e7a2b1d63"
 """The migration whose downgrade path the drift test also exercises."""
 
@@ -74,32 +73,24 @@ these drift checks do not verify the skipped index expression.
 @pytest.fixture
 def migration_database_url(postgres_container: PostgresContainer) -> Iterator[str]:
     """Create an isolated database for applying the complete migration chain."""
-    admin_url = postgres_container.get_connection_url(driver="psycopg2")
-    admin_dsn = admin_url.replace("postgresql+psycopg2://", "postgresql://")
-    connection = psycopg2.connect(admin_dsn)
-    try:
-        connection.autocommit = True
-        with connection.cursor() as cursor:
-            cursor.execute(f'CREATE DATABASE "{MIGRATION_DATABASE}"')
-    finally:
-        connection.close()
+    with temporary_database(postgres_container) as url:
+        yield url
 
-    migration_url = admin_url.rsplit("/", maxsplit=1)[0] + f"/{MIGRATION_DATABASE}"
-    try:
-        yield migration_url
-    finally:
-        connection = psycopg2.connect(admin_dsn)
-        try:
-            connection.autocommit = True
-            with connection.cursor() as cursor:
-                cursor.execute(
-                    "SELECT pg_terminate_backend(pid) FROM pg_stat_activity "
-                    "WHERE datname = %s AND pid <> pg_backend_pid()",
-                    (MIGRATION_DATABASE,),
-                )
-                cursor.execute(f'DROP DATABASE "{MIGRATION_DATABASE}"')
-        finally:
-            connection.close()
+
+@pytest.fixture(scope="module")
+def november_template(postgres_container: PostgresContainer) -> Iterator[str]:
+    """Apply the common migration prefix once for the later historical backfills."""
+    with temporary_database(postgres_container) as url:
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setenv("SQUID_DATABASE_URL", url)
+            command.upgrade(Config(toml_file="pyproject.toml"), "a2c6e9f4b7d0")
+        yield url
+
+
+@pytest.fixture
+def november_database_url(postgres_container: PostgresContainer, november_template: str) -> Iterator[str]:
+    with temporary_database(postgres_container, template=november_template) as url:
+        yield url
 
 
 def test_migrations_create_schema_without_drift(
@@ -669,14 +660,14 @@ def test_nullable_vote_thresholds_migrate_sentinels_in_both_directions(
 
 
 def test_vote_option_split_collapses_aliases_and_keeps_ballots_in_both_directions(
-    migration_database_url: str,
+    november_database_url: str,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Aliases of one option become one option row, and ballots keep the emoji they were cast with."""
-    monkeypatch.setenv("SQUID_DATABASE_URL", migration_database_url)
+    monkeypatch.setenv("SQUID_DATABASE_URL", november_database_url)
     config = Config(toml_file="pyproject.toml")
     command.upgrade(config, f"{VOTE_OPTION_SPLIT_REVISION}-1")
-    engine = create_engine(migration_database_url)
+    engine = create_engine(november_database_url)
     try:
         with engine.begin() as connection:
             connection.execute(text("ALTER TABLE vote_sessions DISABLE TRIGGER vote_sessions_enqueue_discord_sync"))
@@ -743,14 +734,14 @@ def test_vote_option_split_collapses_aliases_and_keeps_ballots_in_both_direction
 
 
 def test_queue_claim_check_migration_gives_tokenless_claims_a_token(
-    migration_database_url: str,
+    november_database_url: str,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A claim made by code from before claim tokens must not block adding the claim check."""
-    monkeypatch.setenv("SQUID_DATABASE_URL", migration_database_url)
+    monkeypatch.setenv("SQUID_DATABASE_URL", november_database_url)
     config = Config(toml_file="pyproject.toml")
     command.upgrade(config, f"{QUEUE_CLAIM_CHECK_REVISION}-1")
-    engine = create_engine(migration_database_url)
+    engine = create_engine(november_database_url)
     try:
         with engine.begin() as connection:
             connection.execute(
@@ -909,14 +900,14 @@ def test_idempotency_caller_migration_dual_writes_and_downgrades(
 
 
 def test_idempotency_caller_cleanup_preserves_reservations_and_downgrades(
-    migration_database_url: str,
+    november_database_url: str,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setenv("SQUID_DATABASE_URL", migration_database_url)
+    monkeypatch.setenv("SQUID_DATABASE_URL", november_database_url)
     config = Config(toml_file="pyproject.toml")
     revision = "e34951e27320"
     command.upgrade(config, f"{revision}-1")
-    engine = create_engine(migration_database_url)
+    engine = create_engine(november_database_url)
     try:
         with engine.begin() as connection:
             connection.execute(
@@ -1049,15 +1040,15 @@ def test_finalization_result_metadata_migration_expands_and_downgrades(
 
 @pytest.mark.parametrize("legacy_metadata", [False, True])
 def test_finalization_result_metadata_contract_preserves_build_identity(
-    migration_database_url: str,
+    november_database_url: str,
     monkeypatch: pytest.MonkeyPatch,
     legacy_metadata: bool,
 ) -> None:
-    monkeypatch.setenv("SQUID_DATABASE_URL", migration_database_url)
+    monkeypatch.setenv("SQUID_DATABASE_URL", november_database_url)
     config = Config(toml_file="pyproject.toml")
     revision = "f45a62f38431"
     command.upgrade(config, f"{revision}-1")
-    engine = create_engine(migration_database_url)
+    engine = create_engine(november_database_url)
     draft_id, job_id = uuid4(), uuid4()
     try:
         with engine.begin() as connection:
@@ -1208,15 +1199,15 @@ def test_finalization_input_migration_backfills_and_rejects_updates(
 
 
 def test_sponsor_migration_refuses_to_discard_retained_provenance(
-    migration_database_url: str,
+    november_database_url: str,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """The sponsor downgrade is allowed only after every new provenance field is empty."""
-    monkeypatch.setenv("SQUID_DATABASE_URL", migration_database_url)
+    monkeypatch.setenv("SQUID_DATABASE_URL", november_database_url)
     config = Config(toml_file="pyproject.toml")
     # This historical fixture uses retired schema 3, before the payload reset.
     command.upgrade(config, "a7c1e5b9d304")
-    engine = create_engine(migration_database_url)
+    engine = create_engine(november_database_url)
     installation_id = "77777777-7777-4777-8777-777777777777"
     draft_id = "88888888-8888-4888-8888-888888888888"
     try:
@@ -1759,14 +1750,14 @@ def test_schema_audit_constraints(
 
 
 def test_schema_audit_backfills_legacy_rows(
-    migration_database_url: str,
+    november_database_url: str,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Preserve loadable builds and exact aliases while dropping unresolvable legacy votes."""
-    monkeypatch.setenv("SQUID_DATABASE_URL", migration_database_url)
+    monkeypatch.setenv("SQUID_DATABASE_URL", november_database_url)
     config = Config(toml_file="pyproject.toml")
     command.upgrade(config, "d5f9a2b7e0c3")
-    engine = create_engine(migration_database_url)
+    engine = create_engine(november_database_url)
     try:
         with engine.begin() as connection:
             accounts = [
@@ -1832,13 +1823,13 @@ def test_schema_audit_backfills_legacy_rows(
 
 
 def test_record_terminology_preserves_identities_and_json(
-    migration_database_url: str, monkeypatch: pytest.MonkeyPatch
+    november_database_url: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Rename populated titles and filters in both directions without losing identity or unrelated JSON."""
-    monkeypatch.setenv("SQUID_DATABASE_URL", migration_database_url)
+    monkeypatch.setenv("SQUID_DATABASE_URL", november_database_url)
     config = Config(toml_file="pyproject.toml")
     command.upgrade(config, "b9d3e6f1c4a7")
-    engine = create_engine(migration_database_url)
+    engine = create_engine(november_database_url)
     original_filter = {
         "record_classes": ["fastest"],
         "version_scopes": ["current", "all_time"],
@@ -2120,14 +2111,14 @@ def test_hardening_constraints(
 
 
 def test_build_notes_move_into_description_without_requeueing_unchanged_cards(
-    migration_database_url: str,
+    november_database_url: str,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Merge extra_info.user into description, and queue Discord work only where the review card changes."""
-    monkeypatch.setenv("SQUID_DATABASE_URL", migration_database_url)
+    monkeypatch.setenv("SQUID_DATABASE_URL", november_database_url)
     config = Config(toml_file="pyproject.toml")
     command.upgrade(config, "f3c6b9e4a1d7")
-    engine = create_engine(migration_database_url)
+    engine = create_engine(november_database_url)
     queues = ("search_projection_queue", "discord_sync_queue")
     candidates = [
         {"description": None, "extra_info": {"user": "inferred note", "unknown_patterns": ["Odd"]}},
@@ -2209,14 +2200,14 @@ def test_build_notes_move_into_description_without_requeueing_unchanged_cards(
 
 
 def test_starboard_message_migration_preserves_deletions_and_content(
-    migration_database_url: str,
+    november_database_url: str,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setenv("SQUID_DATABASE_URL", migration_database_url)
+    monkeypatch.setenv("SQUID_DATABASE_URL", november_database_url)
     config = Config(toml_file="pyproject.toml")
     revision = "c9f4e7a2b5d8"
     command.upgrade(config, f"{revision}-1")
-    engine = create_engine(migration_database_url)
+    engine = create_engine(november_database_url)
     try:
         with engine.begin() as connection:
             connection.execute(text("INSERT INTO server_settings (server_id) VALUES (10)"))
@@ -2255,13 +2246,13 @@ def test_starboard_message_migration_preserves_deletions_and_content(
 
 
 def test_draft_schematic_migration_recovers_waiting_uploads(
-    migration_database_url: str, monkeypatch: pytest.MonkeyPatch
+    november_database_url: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("SQUID_DATABASE_URL", migration_database_url)
+    monkeypatch.setenv("SQUID_DATABASE_URL", november_database_url)
     config = Config(toml_file="pyproject.toml")
     command.upgrade(config, "b2c7d0e5f8a1")
     draft_id, source_id = uuid4(), uuid4()
-    engine = create_engine(migration_database_url)
+    engine = create_engine(november_database_url)
     try:
         with engine.begin() as connection:
             owner = connection.execute(text("INSERT INTO accounts DEFAULT VALUES RETURNING id")).scalar_one()
@@ -2315,13 +2306,13 @@ def test_draft_schematic_migration_recovers_waiting_uploads(
 
 
 def test_extender_timings_move_out_of_submission_provenance_without_history(
-    migration_database_url: str,
+    november_database_url: str,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setenv("SQUID_DATABASE_URL", migration_database_url)
+    monkeypatch.setenv("SQUID_DATABASE_URL", november_database_url)
     config = Config(toml_file="pyproject.toml")
     command.upgrade(config, "a5b8c1d4e7f0")
-    engine = create_engine(migration_database_url)
+    engine = create_engine(november_database_url)
     try:
         with engine.begin() as connection:
             _begin_build_edit(connection)
@@ -2364,13 +2355,13 @@ def test_extender_timings_move_out_of_submission_provenance_without_history(
 
 
 def test_short_extender_directions_are_spelled_in_full(
-    migration_database_url: str,
+    november_database_url: str,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setenv("SQUID_DATABASE_URL", migration_database_url)
+    monkeypatch.setenv("SQUID_DATABASE_URL", november_database_url)
     config = Config(toml_file="pyproject.toml")
     command.upgrade(config, "4fd493faba21")
-    engine = create_engine(migration_database_url)
+    engine = create_engine(november_database_url)
     directions = ("Up", "Down", "Upward", "Horizontal", None)
     try:
         with engine.begin() as connection:
@@ -2454,13 +2445,13 @@ def test_video_thumbnail_role_migration_preserves_objects(migration_database_url
 
 
 def test_source_names_rewrite_build_metadata_and_history_without_new_revisions(
-    migration_database_url: str,
+    november_database_url: str,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setenv("SQUID_DATABASE_URL", migration_database_url)
+    monkeypatch.setenv("SQUID_DATABASE_URL", november_database_url)
     config = Config(toml_file="pyproject.toml")
     command.upgrade(config, "b8e2c6f0a4d9")
-    engine = create_engine(migration_database_url)
+    engine = create_engine(november_database_url)
     try:
         with engine.begin() as connection:
             _begin_build_edit(connection)
@@ -2522,17 +2513,17 @@ def test_source_names_rewrite_build_metadata_and_history_without_new_revisions(
 
 @pytest.mark.parametrize("conflicting_digest", [False, True])
 def test_payload_schema_reset_preserves_input_immutability(
-    migration_database_url: str,
+    november_database_url: str,
     monkeypatch: pytest.MonkeyPatch,
     conflicting_digest: bool,
 ) -> None:
     """Payload rewrites restore the input guard on upgrade, downgrade, and rollback."""
-    monkeypatch.setenv("SQUID_DATABASE_URL", migration_database_url)
+    monkeypatch.setenv("SQUID_DATABASE_URL", november_database_url)
     config = Config(toml_file="pyproject.toml")
     parent = "a7c1e5b9d304"
     revision = "b8e2c6f0a4d9"
     command.upgrade(config, parent)
-    engine = create_engine(migration_database_url)
+    engine = create_engine(november_database_url)
     draft_id, job_id = uuid4(), uuid4()
     payload = {"payload_schema": 7, "creators": ["Builder"], "taxonomy": {}, "details": {"kind": "door"}}
     digest = submission_payload_digest(payload)
@@ -2606,14 +2597,14 @@ def test_payload_schema_reset_preserves_input_immutability(
 
 
 def test_build_review_status_migration_updates_indexed_documents_and_filters(
-    migration_database_url: str, monkeypatch: pytest.MonkeyPatch
+    november_database_url: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("SQUID_DATABASE_URL", migration_database_url)
+    monkeypatch.setenv("SQUID_DATABASE_URL", november_database_url)
     config = Config(toml_file="pyproject.toml")
     parent = "d6b8f4310ae2"
     revision = "5fa81c27d6b4"
     command.upgrade(config, parent)
-    engine = create_engine(migration_database_url)
+    engine = create_engine(november_database_url)
     try:
         with engine.begin() as connection:
             connection.execute(
@@ -2657,11 +2648,11 @@ def test_build_review_status_migration_updates_indexed_documents_and_filters(
         engine.dispose()
 
 
-def test_tag_slug_backfill_prefers_query_names(migration_database_url: str, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("SQUID_DATABASE_URL", migration_database_url)
+def test_tag_slug_backfill_prefers_query_names(november_database_url: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("SQUID_DATABASE_URL", november_database_url)
     config = Config(toml_file="pyproject.toml")
     command.upgrade(config, "5fa81c27d6b4")
-    engine = create_engine(migration_database_url)
+    engine = create_engine(november_database_url)
     try:
         with engine.begin() as connection:
             connection.execute(
@@ -2685,13 +2676,13 @@ def test_tag_slug_backfill_prefers_query_names(migration_database_url: str, monk
 
 
 def test_tag_and_filter_storage_rename_preserves_rows_and_trigger(
-    migration_database_url: str, monkeypatch: pytest.MonkeyPatch
+    november_database_url: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("SQUID_DATABASE_URL", migration_database_url)
+    monkeypatch.setenv("SQUID_DATABASE_URL", november_database_url)
     config = Config(toml_file="pyproject.toml")
     parent = "b9e5d016c4a2"
     command.upgrade(config, parent)
-    engine = create_engine(migration_database_url)
+    engine = create_engine(november_database_url)
     try:
         with engine.begin() as connection:
             connection.execute(
@@ -2729,14 +2720,14 @@ def test_tag_and_filter_storage_rename_preserves_rows_and_trigger(
 
 
 def test_server_directions_move_out_of_extra_info_without_history(
-    migration_database_url: str,
+    november_database_url: str,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setenv("SQUID_DATABASE_URL", migration_database_url)
+    monkeypatch.setenv("SQUID_DATABASE_URL", november_database_url)
     config = Config(toml_file="pyproject.toml")
     parent = "f4b7c28a610d"
     command.upgrade(config, parent)
-    engine = create_engine(migration_database_url)
+    engine = create_engine(november_database_url)
     infos = {
         "full": {"server_info": {"server_ip": "play.example", "coordinates": "1 2 3", "command_to_build": "/warp"}},
         "blank": {"server_info": {"server_ip": "", "coordinates": "4 5 6"}, "unknown_patterns": ["Spiral"]},
@@ -2792,14 +2783,14 @@ def test_server_directions_move_out_of_extra_info_without_history(
 
 
 def test_public_account_id_migration_renames_columns_and_stored_keys(
-    migration_database_url: str,
+    november_database_url: str,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setenv("SQUID_DATABASE_URL", migration_database_url)
+    monkeypatch.setenv("SQUID_DATABASE_URL", november_database_url)
     config = Config(toml_file="pyproject.toml")
     revision = "a82c82d78b61"
     command.upgrade(config, f"{revision}-1")
-    engine = create_engine(migration_database_url)
+    engine = create_engine(november_database_url)
     public_id = str(uuid4())
     try:
         with engine.begin() as connection:
@@ -2852,12 +2843,12 @@ def test_public_account_id_migration_renames_columns_and_stored_keys(
 
 
 def test_credit_attribution_migrates_historical_owners_as_automatic(
-    migration_database_url: str, monkeypatch: pytest.MonkeyPatch
+    november_database_url: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("SQUID_DATABASE_URL", migration_database_url)
+    monkeypatch.setenv("SQUID_DATABASE_URL", november_database_url)
     config = Config(toml_file="pyproject.toml")
     command.upgrade(config, "b67a02f1de93")
-    engine = create_engine(migration_database_url)
+    engine = create_engine(november_database_url)
     try:
         with engine.begin() as connection:
             _begin_build_edit(connection)
@@ -2911,12 +2902,12 @@ def test_credit_attribution_migrates_historical_owners_as_automatic(
 
 
 def test_discord_submission_dates_refresh_sourced_builds(
-    migration_database_url: str, monkeypatch: pytest.MonkeyPatch
+    november_database_url: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("SQUID_DATABASE_URL", migration_database_url)
+    monkeypatch.setenv("SQUID_DATABASE_URL", november_database_url)
     config = Config(toml_file="pyproject.toml")
     command.upgrade(config, "97cd2af345e8-1")
-    engine = create_engine(migration_database_url)
+    engine = create_engine(november_database_url)
     try:
         with engine.begin() as connection:
             _begin_build_edit(connection)
@@ -2955,12 +2946,12 @@ def test_discord_submission_dates_refresh_sourced_builds(
 
 
 def test_catalogue_name_upgrade_preserves_formal_and_inline_wording(
-    migration_database_url: str, monkeypatch: pytest.MonkeyPatch
+    november_database_url: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("SQUID_DATABASE_URL", migration_database_url)
+    monkeypatch.setenv("SQUID_DATABASE_URL", november_database_url)
     config = Config(toml_file="pyproject.toml")
     command.upgrade(config, "a71f420e8c6b")
-    engine = create_engine(migration_database_url)
+    engine = create_engine(november_database_url)
     try:
         with engine.begin() as connection:
             definition_id = connection.scalar(
@@ -3010,14 +3001,14 @@ def test_catalogue_name_upgrade_preserves_formal_and_inline_wording(
 
 
 def test_record_numbering_rewrites_every_stored_record_id(
-    migration_database_url: str,
+    november_database_url: str,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Numbering records moves their foreign keys and the IDs copied into keys and payloads, both ways."""
-    monkeypatch.setenv("SQUID_DATABASE_URL", migration_database_url)
+    monkeypatch.setenv("SQUID_DATABASE_URL", november_database_url)
     config = Config(toml_file="pyproject.toml")
     command.upgrade(config, "b5d17e2c9a43-1")
-    engine = create_engine(migration_database_url)
+    engine = create_engine(november_database_url)
     try:
         with engine.begin() as connection:
             first, second = connection.execute(
@@ -3113,15 +3104,15 @@ def test_record_numbering_rewrites_every_stored_record_id(
 
 
 def test_untyped_doors_and_extenders_gain_regular_without_history(
-    migration_database_url: str,
+    november_database_url: str,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Untyped builds must share a category with tagged Regular builds; typed ones keep theirs."""
-    monkeypatch.setenv("SQUID_DATABASE_URL", migration_database_url)
+    monkeypatch.setenv("SQUID_DATABASE_URL", november_database_url)
     config = Config(toml_file="pyproject.toml")
     parent = "7a3c9e2b5d41"
     command.upgrade(config, parent)
-    engine = create_engine(migration_database_url)
+    engine = create_engine(november_database_url)
     try:
         with engine.begin() as connection:
             _begin_build_edit(connection)
@@ -3204,13 +3195,13 @@ def test_untyped_doors_and_extenders_gain_regular_without_history(
 
 
 def test_title_rank_backfill_uses_heading_precedence(
-    migration_database_url: str, monkeypatch: pytest.MonkeyPatch
+    november_database_url: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("SQUID_DATABASE_URL", migration_database_url)
+    monkeypatch.setenv("SQUID_DATABASE_URL", november_database_url)
     config = Config(toml_file="pyproject.toml")
     parent = "a75f93db24c1"
     command.upgrade(config, parent)
-    engine = create_engine(migration_database_url)
+    engine = create_engine(november_database_url)
     try:
         with engine.begin() as connection:
             connection.execute(
@@ -3249,11 +3240,11 @@ def test_title_rank_backfill_uses_heading_precedence(
         engine.dispose()
 
 
-def test_category_membership_backfill_collapses_titles(migration_database_url: str, monkeypatch: pytest.MonkeyPatch):
-    monkeypatch.setenv("SQUID_DATABASE_URL", migration_database_url)
+def test_category_membership_backfill_collapses_titles(november_database_url: str, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("SQUID_DATABASE_URL", november_database_url)
     config = Config(toml_file="pyproject.toml")
     command.upgrade(config, "40eed131cb03")
-    engine = create_engine(migration_database_url)
+    engine = create_engine(november_database_url)
     try:
         with engine.begin() as connection:
             connection.execute(
@@ -3279,13 +3270,13 @@ def test_category_membership_backfill_collapses_titles(migration_database_url: s
 
 
 def test_door_measurements_and_history_survive_entrance_migration(
-    migration_database_url: str, monkeypatch: pytest.MonkeyPatch
+    november_database_url: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("SQUID_DATABASE_URL", migration_database_url)
+    monkeypatch.setenv("SQUID_DATABASE_URL", november_database_url)
     config = Config(toml_file="pyproject.toml")
     parent = "8d3c51a079be"
     command.upgrade(config, parent)
-    engine = create_engine(migration_database_url)
+    engine = create_engine(november_database_url)
     snapshot = text("SELECT build_history_snapshot_v1(:id)")
     try:
         with engine.begin() as connection:
@@ -3344,15 +3335,15 @@ def test_door_measurements_and_history_survive_entrance_migration(
 
 
 def test_expandable_tag_hierarchy_uses_existing_definitions(
-    migration_database_url: str,
+    november_database_url: str,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setenv("SQUID_DATABASE_URL", migration_database_url)
+    monkeypatch.setenv("SQUID_DATABASE_URL", november_database_url)
     config = Config(toml_file="pyproject.toml")
     revision = "3f917bc84d62"
     command.upgrade(config, f"{revision}-1")
 
-    engine = create_engine(migration_database_url)
+    engine = create_engine(november_database_url)
     try:
         with engine.begin() as connection:
             identifiers = dict(
@@ -3392,12 +3383,12 @@ def test_expandable_tag_hierarchy_uses_existing_definitions(
         engine.dispose()
 
 
-def test_timeline_titles_take_their_record_ids(migration_database_url: str, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_timeline_titles_take_their_record_ids(november_database_url: str, monkeypatch: pytest.MonkeyPatch) -> None:
     """Renumber titles whose old IDs collide with other titles' new IDs, keeping their rows."""
-    monkeypatch.setenv("SQUID_DATABASE_URL", migration_database_url)
+    monkeypatch.setenv("SQUID_DATABASE_URL", november_database_url)
     config = Config(toml_file="pyproject.toml")
     command.upgrade(config, "c81f4b6d2e07")
-    engine = create_engine(migration_database_url)
+    engine = create_engine(november_database_url)
     try:
         with engine.begin() as connection:
             # Title 1 maps to record 2 and title 2 to record 1; title 3 has no record.
@@ -3445,12 +3436,12 @@ def test_timeline_titles_take_their_record_ids(migration_database_url: str, monk
         engine.dispose()
 
 
-def test_record_follows_name_titles_and_scopes(migration_database_url: str, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_record_follows_name_titles_and_scopes(november_database_url: str, monkeypatch: pytest.MonkeyPatch) -> None:
     """Map record follows to their title, pinning release-record follows to their release."""
-    monkeypatch.setenv("SQUID_DATABASE_URL", migration_database_url)
+    monkeypatch.setenv("SQUID_DATABASE_URL", november_database_url)
     config = Config(toml_file="pyproject.toml")
     command.upgrade(config, "9c3e5a1f7b24")
-    engine = create_engine(migration_database_url)
+    engine = create_engine(november_database_url)
     try:
         with engine.begin() as connection:
             account = connection.execute(text("INSERT INTO accounts DEFAULT VALUES RETURNING id")).scalar_one()
@@ -3501,12 +3492,12 @@ def test_record_follows_name_titles_and_scopes(migration_database_url: str, monk
         engine.dispose()
 
 
-def test_drift_and_record_recomputes_name_titles(migration_database_url: str, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_drift_and_record_recomputes_name_titles(november_database_url: str, monkeypatch: pytest.MonkeyPatch) -> None:
     """Point drift and recompute requests at titles, merging requests that now coincide."""
-    monkeypatch.setenv("SQUID_DATABASE_URL", migration_database_url)
+    monkeypatch.setenv("SQUID_DATABASE_URL", november_database_url)
     config = Config(toml_file="pyproject.toml")
     command.upgrade(config, "d4a8c2e61b9f")
-    engine = create_engine(migration_database_url)
+    engine = create_engine(november_database_url)
     try:
         with engine.begin() as connection:
             version = connection.execute(
@@ -3562,12 +3553,12 @@ def test_drift_and_record_recomputes_name_titles(migration_database_url: str, mo
         engine.dispose()
 
 
-def test_title_ledger_is_archived_as_publications(migration_database_url: str, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_title_ledger_is_archived_as_publications(november_database_url: str, monkeypatch: pytest.MonkeyPatch) -> None:
     """Replay the ledger into the timeline archive, one snapshot of every scope per publication time."""
-    monkeypatch.setenv("SQUID_DATABASE_URL", migration_database_url)
+    monkeypatch.setenv("SQUID_DATABASE_URL", november_database_url)
     config = Config(toml_file="pyproject.toml")
     command.upgrade(config, "e7b3f1a92c56")
-    engine = create_engine(migration_database_url)
+    engine = create_engine(november_database_url)
     try:
         with engine.begin() as connection:
             older, newer = connection.execute(
@@ -3661,12 +3652,12 @@ def test_title_ledger_is_archived_as_publications(migration_database_url: str, m
         engine.dispose()
 
 
-def test_per_version_records_fold_into_titles(migration_database_url: str, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_per_version_records_fold_into_titles(november_database_url: str, monkeypatch: pytest.MonkeyPatch) -> None:
     """Keep one definition per title and revision, and never reuse a dropped record ID."""
-    monkeypatch.setenv("SQUID_DATABASE_URL", migration_database_url)
+    monkeypatch.setenv("SQUID_DATABASE_URL", november_database_url)
     config = Config(toml_file="pyproject.toml")
     command.upgrade(config, "e7b3f1a92c56")
-    engine = create_engine(migration_database_url)
+    engine = create_engine(november_database_url)
     try:
         with engine.begin() as connection:
             version = connection.execute(
@@ -3719,12 +3710,12 @@ def test_per_version_records_fold_into_titles(migration_database_url: str, monke
         engine.dispose()
 
 
-def test_record_category_keys_become_rows(migration_database_url: str, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_record_category_keys_become_rows(november_database_url: str, monkeypatch: pytest.MonkeyPatch) -> None:
     """Parse each category key into a row that titles, memberships and documents reference, and back."""
-    monkeypatch.setenv("SQUID_DATABASE_URL", migration_database_url)
+    monkeypatch.setenv("SQUID_DATABASE_URL", november_database_url)
     config = Config(toml_file="pyproject.toml")
     command.upgrade(config, "e2aa4fe3c7b1")
-    engine = create_engine(migration_database_url)
+    engine = create_engine(november_database_url)
     # Sorted by key, which numbers the new rows.
     keys = (
         "door:door|2x2x3|t[]|Skydoor:r[]:p[]:bedrock",
@@ -3817,13 +3808,13 @@ def test_record_category_keys_become_rows(migration_database_url: str, monkeypat
 
 
 def test_current_standings_copy_their_title_category(
-    migration_database_url: str, monkeypatch: pytest.MonkeyPatch
+    november_database_url: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Fill each current row's category and criterion from its title."""
-    monkeypatch.setenv("SQUID_DATABASE_URL", migration_database_url)
+    monkeypatch.setenv("SQUID_DATABASE_URL", november_database_url)
     config = Config(toml_file="pyproject.toml")
     command.upgrade(config, "b5c71e9a3d20")
-    engine = create_engine(migration_database_url)
+    engine = create_engine(november_database_url)
     try:
         with engine.begin() as connection:
             connection.execute(
@@ -3857,14 +3848,14 @@ def test_current_standings_copy_their_title_category(
 
 
 def test_imported_tags_take_the_keys_their_names_spell(
-    migration_database_url: str,
+    november_database_url: str,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Legacy keys become name keys unless taken, and "dual funnel" names the Vault tag."""
-    monkeypatch.setenv("SQUID_DATABASE_URL", migration_database_url)
+    monkeypatch.setenv("SQUID_DATABASE_URL", november_database_url)
     config = Config(toml_file="pyproject.toml")
     command.upgrade(config, f"{CANONICAL_TAG_KEYS_REVISION}-1")
-    engine = create_engine(migration_database_url)
+    engine = create_engine(november_database_url)
     insert = text(
         "INSERT INTO tag_definitions (stable_key, display_name, normalized_name, authority, semantic_kind,"
         " restriction_type, value_type, render_template, moderation_status)"
@@ -3915,14 +3906,14 @@ def test_imported_tags_take_the_keys_their_names_spell(
 
 
 def test_inferred_builds_become_build_specs_and_flatten_back(
-    migration_database_url: str,
+    november_database_url: str,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Stored candidates and proposals decode as specs after upgrade and keep their values on downgrade."""
-    monkeypatch.setenv("SQUID_DATABASE_URL", migration_database_url)
+    monkeypatch.setenv("SQUID_DATABASE_URL", november_database_url)
     config = Config(toml_file="pyproject.toml")
     command.upgrade(config, f"{BUILD_SPEC_PAYLOADS_REVISION}-1")
-    engine = create_engine(migration_database_url)
+    engine = create_engine(november_database_url)
     door = {
         "category": "Door",
         "width": 5,
@@ -4003,14 +3994,14 @@ def test_inferred_builds_become_build_specs_and_flatten_back(
 
 
 def test_pending_build_edits_take_spec_names_and_return_on_downgrade(
-    migration_database_url: str,
+    november_database_url: str,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A proposal's edit and changes move to spec names, keeping the build's other links."""
-    monkeypatch.setenv("SQUID_DATABASE_URL", migration_database_url)
+    monkeypatch.setenv("SQUID_DATABASE_URL", november_database_url)
     config = Config(toml_file="pyproject.toml")
     command.upgrade(config, f"{BUILD_EDIT_SPEC_NAMES_REVISION}-1")
-    engine = create_engine(migration_database_url)
+    engine = create_engine(november_database_url)
     patch = {
         "extra_user_info": "Faster",
         "image_urls": ["https://example.test/new.png"],
@@ -4093,11 +4084,11 @@ def test_pending_build_edits_take_spec_names_and_return_on_downgrade(
 
 
 def test_submission_receipts_carry_the_spec_and_return_on_downgrade(
-    migration_database_url: str,
+    november_database_url: str,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A migrated finalized receipt remains readable and a trigger receipt keeps its facts."""
-    monkeypatch.setenv("SQUID_DATABASE_URL", migration_database_url)
+    monkeypatch.setenv("SQUID_DATABASE_URL", november_database_url)
     config = Config(toml_file="pyproject.toml")
     command.upgrade(config, f"{SUBMISSION_SPEC_PAYLOAD_REVISION}-1")
     migration = runpy.run_path(
@@ -4128,7 +4119,7 @@ def test_submission_receipts_carry_the_spec_and_return_on_downgrade(
     )
     finalized = migration["_restore"](encode_submission(submission))
     created = {"category": "Other", "display_name": "Imported", "capture_dimensions": {"width": 3, "height": 4}}
-    engine = create_engine(migration_database_url)
+    engine = create_engine(november_database_url)
     try:
         with engine.begin() as connection:
             _begin_build_edit(connection)
@@ -4168,13 +4159,13 @@ def test_submission_receipts_carry_the_spec_and_return_on_downgrade(
 
 
 def test_door_timings_move_from_variants_onto_the_build(
-    migration_database_url: str, monkeypatch: pytest.MonkeyPatch
+    november_database_url: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("SQUID_DATABASE_URL", migration_database_url)
+    monkeypatch.setenv("SQUID_DATABASE_URL", november_database_url)
     config = Config(toml_file="pyproject.toml")
     parent = "c3e8b1a74d06"
     command.upgrade(config, parent)
-    engine = create_engine(migration_database_url)
+    engine = create_engine(november_database_url)
     timings = text("""
         SELECT opening_time, opening_visible_time, closing_time, closing_visible_time,
                opening_reset_time, closing_reset_time
@@ -4229,13 +4220,13 @@ def test_door_timings_move_from_variants_onto_the_build(
 
 
 def test_version_catalogue_preserves_numbered_releases_on_round_trip(
-    migration_database_url: str,
+    november_database_url: str,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setenv("SQUID_DATABASE_URL", migration_database_url)
+    monkeypatch.setenv("SQUID_DATABASE_URL", november_database_url)
     config = Config(toml_file="pyproject.toml")
     command.upgrade(config, "a84d2e0637bc")
-    engine = create_engine(migration_database_url)
+    engine = create_engine(november_database_url)
     try:
         with engine.begin() as connection:
             ids = (

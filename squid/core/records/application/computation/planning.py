@@ -181,7 +181,7 @@ class RecordPlanner:
     @staticmethod
     def pool(snapshot: RecordSnapshot, version_id: int | None, edition: Edition) -> ScopePool:
         scoped = tuple(c for c in snapshot.sources if version_id is None or version_id in c.version_ids)
-        bases = {c.candidate.build_id: _identity(c, edition) for c in scoped if c.parameterization is None}
+        bases = {c.candidate.build_id: category_identity(c, edition) for c in scoped if c.parameterization is None}
         fixed: dict[CategoryIdentity, list[CandidateBuild]] = defaultdict(list)
         for c in scoped:
             if c.parameterization is None:
@@ -254,7 +254,7 @@ class RecordPlanner:
         )
         thresholds = observed_thresholds(observed)
         eager = {
-            _identity(t, pool.edition, selected)
+            category_identity(t, pool.edition, selected)
             for t in targets
             for selected in restriction_combinations(
                 restriction_choice_groups(t, thresholds), max_size=self.category_limit
@@ -285,7 +285,7 @@ class RecordPlanner:
         for source in candidates:
             choices = restriction_choice_groups(source, thresholds)
             for selected in restriction_combinations(choices, max_size=self.category_limit):
-                identity = _identity(source, edition, selected)
+                identity = category_identity(source, edition, selected)
                 grouped[identity].append((source, selected))
         return {
             key: self._make_category(items, edition, source=MaterializationSource.EAGER)
@@ -315,7 +315,7 @@ class RecordPlanner:
                 if projected is None:
                     continue
                 candidate = projected
-            if _identity(candidate, edition=identity.edition) == unrestricted:
+            if category_identity(candidate, edition=identity.edition) == unrestricted:
                 contributors.append(candidate)
         return self._matching(identity, contributors, MaterializationSource.PUBLIC_LOOKUP)
 
@@ -367,7 +367,7 @@ class RecordPlanner:
                 category_text,
                 subtitle_tokens=(*category_text.subtitle_tokens, TitleToken("Bedrock", TitleSection.MISCELLANEOUS)),
             )
-        identity = _identity(first, edition, restrictions)
+        identity = category_identity(first, edition, restrictions)
         dimensions: tuple[int, ...] = ()
         if isinstance(category, DoorCategory):
             axes = category.size.split("x")
@@ -385,7 +385,10 @@ class RecordPlanner:
         )
 
 
-def _identity(source: CandidateBuild, edition: Edition, restrictions: Sequence[CandidateTag] = ()) -> CategoryIdentity:
+def category_identity(
+    source: CandidateBuild, edition: Edition, restrictions: Sequence[CandidateTag] = ()
+) -> CategoryIdentity:
+    """The category `source` competes in with `restrictions` chosen from its own."""
     type_ids = tuple(sorted(tag.id for tag in source.types))
     if source.door is not None:
         shape = DoorShape(source.door.size, source.door.orientation, type_ids)

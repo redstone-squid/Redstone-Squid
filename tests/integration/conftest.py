@@ -1,18 +1,16 @@
 """Infrastructure fixtures for integration tests."""
 
 import sys
-import uuid
 from collections.abc import AsyncGenerator, AsyncIterator, Generator
-from contextlib import closing
 
-import psycopg2
 import pytest
 from alembic import command
 from alembic.config import Config
-from psycopg2 import sql
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine
 from testcontainers.core.config import testcontainers_config
 from testcontainers.postgres import PostgresContainer
+
+from tests.integration.databases import temporary_database
 
 
 @pytest.fixture(scope="session")
@@ -46,40 +44,22 @@ def async_session_factory(async_engine: AsyncEngine) -> async_sessionmaker[Async
 
 
 @pytest.fixture(scope="session")
-def migrated_database_admin_url(postgres_container: PostgresContainer) -> str:
-    """Migrate an unused database once so every repository test can clone it."""
-    admin_url = postgres_container.get_connection_url(driver="psycopg2")
-    with closing(psycopg2.connect(admin_url.replace("postgresql+psycopg2://", "postgresql://"))) as connection:
-        connection.autocommit = True
-        with connection.cursor() as cursor:
-            cursor.execute("CREATE DATABASE squid_test_template")
-    with pytest.MonkeyPatch.context() as patch:
-        patch.setenv("SQUID_DATABASE_URL", admin_url.rsplit("/", 1)[0] + "/squid_test_template")
-        command.upgrade(Config(toml_file="pyproject.toml"), "head")
-    return admin_url
+def migrated_template(postgres_container: PostgresContainer) -> Generator[str]:
+    with temporary_database(postgres_container) as url:
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setenv("SQUID_DATABASE_URL", url)
+            command.upgrade(Config(toml_file="pyproject.toml"), "head")
+        yield url
 
 
 @pytest.fixture
 def migrated_database_url(
-    migrated_database_admin_url: str,
-    monkeypatch: pytest.MonkeyPatch,
+    postgres_container: PostgresContainer, migrated_template: str, monkeypatch: pytest.MonkeyPatch
 ) -> Generator[str]:
     """Give each test its own database at Alembic head."""
-    database_name = f"redstone_squid_{uuid.uuid4().hex}"
-    database = sql.Identifier(database_name)
-    database_url = migrated_database_admin_url.rsplit("/", 1)[0] + f"/{database_name}"
-    monkeypatch.setenv("SQUID_DATABASE_URL", database_url)
-    with closing(
-        psycopg2.connect(migrated_database_admin_url.replace("postgresql+psycopg2://", "postgresql://"))
-    ) as connection:
-        connection.autocommit = True
-        with connection.cursor() as cursor:
-            cursor.execute(sql.SQL("CREATE DATABASE {} TEMPLATE squid_test_template").format(database))
-        try:
-            yield database_url
-        finally:
-            with connection.cursor() as cursor:
-                cursor.execute(sql.SQL("DROP DATABASE {} WITH (FORCE)").format(database))
+    with temporary_database(postgres_container, template=migrated_template) as url:
+        monkeypatch.setenv("SQUID_DATABASE_URL", url)
+        yield url
 
 
 @pytest.fixture
