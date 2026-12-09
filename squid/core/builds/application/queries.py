@@ -354,16 +354,18 @@ def iteration_measurements(build: Build) -> dict[tuple[str, str], int | None]:
     return values
 
 
-class BuildQueryRepository(Protocol):
+class BuildReader(Protocol):
+    async def get(self, build_id: int) -> Build | None: ...
+
+    async def get_many(self, build_ids: Sequence[int]) -> list[Build]: ...
+
+
+class BuildQueries(Protocol):
     """Build persistence queries required by search workflows."""
 
     async def approved_successors(self, build_id: int) -> Sequence[int]: ...
 
     async def creator_builds(self, filters: BuildListFilters) -> CreatorBuilds: ...
-
-    async def get(self, build_id: int) -> Build | None: ...
-
-    async def get_many(self, build_ids: Sequence[int]) -> list[Build]: ...
 
     async def get_summaries(self, build_ids: Sequence[int]) -> Sequence[ListedBuild]: ...
 
@@ -488,14 +490,14 @@ class BuildQueryService:
     async def require_public(self, build_id: int) -> None:
         """Raise BuildNotFoundError unless the build is approved, as `get_public` would, without loading it."""
         async with self._uow_factory() as uow:
-            access = await uow.builds.get_access((build_id,))
+            access = await uow.build_queries.get_access((build_id,))
         if not access or access[0].submission_status is not BuildStatus.APPROVED:
             raise BuildNotFoundError(build_id)
 
     async def get_access(self, build_id: int) -> BuildAccess | None:
         """Return a build's visibility facts if `get` would find it, without loading the build."""
         async with self._uow_factory() as uow:
-            access = await uow.builds.get_access((build_id,))
+            access = await uow.build_queries.get_access((build_id,))
         visible = await visible_builds(access, self._actor, self._permissions)
         return visible[0] if visible else None
 
@@ -513,7 +515,7 @@ class BuildQueryService:
 
     async def iterations(self, build: Build) -> tuple[tuple[int, ...], tuple[MeasurementChange, ...]]:
         async with self._uow_factory() as uow:
-            successors = tuple(await uow.builds.approved_successors(build.id))
+            successors = tuple(await uow.build_queries.approved_successors(build.id))
             parent = await uow.builds.get(build.predecessor_id) if build.predecessor_id else None
         if parent is None or parent.submission_status is not BuildStatus.APPROVED:
             return successors, ()
@@ -538,7 +540,7 @@ class BuildQueryService:
         self, build_id: int, labels: Mapping[str, str], *, selector: PageSelector, page_size: int
     ) -> Page[PublicBuildRevision]:
         async with self._uow_factory() as uow:
-            access = await uow.builds.get_access((build_id,))
+            access = await uow.build_queries.get_access((build_id,))
             if not access or access[0].submission_status is not BuildStatus.APPROVED:
                 raise BuildNotFoundError(build_id)
             return await uow.build_history.public_page(build_id, labels, selector=selector, page_size=page_size)
@@ -552,27 +554,27 @@ class BuildQueryService:
     async def get_summaries(self, build_ids: Sequence[int]) -> list[PublicBuildSummary]:
         """Summarize the builds the caller may see, in requested order, without loading whole builds."""
         async with self._uow_factory() as uow:
-            rows = await uow.builds.get_summaries(build_ids)
+            rows = await uow.build_queries.get_summaries(build_ids)
             summaries = await self._with_record_counts(uow, [row.summary for row in rows])
         visible = {row.id for row in await visible_builds(rows, self._actor, self._permissions)}
         return [summary for summary in summaries if summary.id in visible]
 
     async def get_public_mentions(self, build_ids: Sequence[int]) -> Sequence[PublicBuildMention]:
         async with self._uow_factory() as uow:
-            return await uow.builds.get_public_mentions(build_ids)
+            return await uow.build_queries.get_public_mentions(build_ids)
 
     async def get_public_summaries(
         self, build_ids: Sequence[int], *, include_record_counts: bool = True
     ) -> Sequence[PublicBuildSummary]:
         """Return approved summaries in requested order, optionally including title counts."""
         async with self._uow_factory() as uow:
-            summaries = await uow.builds.get_public_summaries(build_ids)
+            summaries = await uow.build_queries.get_public_summaries(build_ids)
             return await self._with_record_counts(uow, summaries) if include_record_counts else summaries
 
     async def get_public_links(self, build_id: int) -> PublicBuildLinks:
         """Return the links of an approved build; any other build has none."""
         async with self._uow_factory() as uow:
-            return PublicBuildLinks(build_id, tuple(await uow.builds.get_public_links(build_id)))
+            return PublicBuildLinks(build_id, tuple(await uow.build_queries.get_public_links(build_id)))
 
     async def list_page(
         self,
@@ -591,7 +593,7 @@ class BuildQueryService:
         """
         await self._require_listing(statuses, submitter_account_id)
         async with self._uow_factory() as uow:
-            return await uow.builds.list_page(
+            return await uow.build_queries.list_page(
                 statuses=statuses,
                 filters=filters,
                 submitter_account_id=submitter_account_id,
@@ -613,7 +615,7 @@ class BuildQueryService:
         """Return the page `list_page` would, as summaries."""
         await self._require_listing(statuses, submitter_account_id)
         async with self._uow_factory() as uow:
-            page = await uow.builds.list_summaries(
+            page = await uow.build_queries.list_summaries(
                 statuses=statuses,
                 filters=filters,
                 submitter_account_id=submitter_account_id,
@@ -640,7 +642,7 @@ class BuildQueryService:
         """
         await self._require_listing(statuses, submitter_account_id)
         async with self._uow_factory() as uow:
-            return await uow.builds.list_entries(
+            return await uow.build_queries.list_entries(
                 statuses=statuses,
                 filters=filters,
                 submitter_account_id=submitter_account_id,
@@ -667,12 +669,12 @@ class BuildQueryService:
     ) -> BuildTagChoices:
         await self._require_listing(statuses, submitter_account_id)
         async with self._uow_factory() as uow:
-            return await uow.builds.tag_choices(statuses, submitter_account_id, filters)
+            return await uow.build_queries.tag_choices(statuses, submitter_account_id, filters)
 
     async def opening_choices(self, filters: BuildListFilters = EMPTY_BUILD_FILTERS) -> tuple[OpeningChoice, ...]:
         """Suggest door openings for the approved builds `filters` lists, with each one's build count."""
         async with self._uow_factory() as uow:
-            return await uow.builds.opening_choices(filters)
+            return await uow.build_queries.opening_choices(filters)
 
     async def semantic(self, query: str) -> Build | None:
         """Return the nearest indexed build, or None if no match can be loaded."""
@@ -706,4 +708,7 @@ class BuildQueryUnitOfWork(UnitOfWork, Protocol):
     def record_queries(self) -> BuildTitleCounts: ...
 
     @property
-    def builds(self) -> BuildQueryRepository: ...
+    def builds(self) -> BuildReader: ...
+
+    @property
+    def build_queries(self) -> BuildQueries: ...

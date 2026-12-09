@@ -72,7 +72,7 @@ class _RecordReads(Protocol):
 
 class CatalogueStatsUnitOfWork(UnitOfWork, Protocol):
     @property
-    def builds(self) -> _BuildReads: ...
+    def build_queries(self) -> _BuildReads: ...
 
     @property
     def record_queries(self) -> _RecordReads: ...
@@ -87,14 +87,14 @@ class CatalogueStatsService:
     async def stats(self) -> CatalogueStats:
         async with self._uow_factory() as uow:
             return CatalogueStats(
-                builds=await uow.builds.count(statuses=frozenset({BuildStatus.APPROVED})),
+                builds=await uow.build_queries.count(statuses=frozenset({BuildStatus.APPROVED})),
                 records=await uow.record_queries.count_published_records(filters=ALL_RECORDS),
-                creators=await uow.builds.count_creators(),
+                creators=await uow.build_queries.count_creators(),
             )
 
     async def creator_stats(self, filters: BuildListFilters) -> CreatorStats:
         """Summarize the approved builds in a creator's catalogue listing and the records they hold."""
         async with self._uow_factory() as uow:
-            builds = await uow.builds.creator_builds(filters)
+            builds = await uow.build_queries.creator_builds(filters)
             titles = await uow.record_queries.build_titles(builds.build_ids)
         return CreatorStats.of(builds, titles.values())

@@ -181,10 +181,10 @@ class BuildVersionsScreen(sd.Screen[None, Any, RedstoneSquid]):
     async def open(cls, request: AppRequest, build_id: int) -> Self:
         application = request.client.current_application()
         build = await _approved(application.build_queries, build_id)
-        may_decide = await application.builds.may_settle_version_results(build_id)
+        may_decide = await application.build_compatibility.may_settle_reports(build_id)
         return cls(
             build,
-            await application.builds.pending_version_results(build_id),
+            await application.build_compatibility.list_pending(build_id),
             may_decide=may_decide,
             acting=_acting(request),
         )
@@ -308,7 +308,7 @@ class BuildVersionsScreen(sd.Screen[None, Any, RedstoneSquid]):
 
     async def _add(self, event: sl.SubmitEvent[Any]) -> None:
         assert self.build.id is not None
-        counted = await (await self.acting()).builds.report_compatibility(
+        counted = await (await self.acting()).build_compatibility.report(
             self.build.id, str(event.values["version"]), compatible=event.values["works"] is True
         )
         self.notice = (
@@ -322,7 +322,7 @@ class BuildVersionsScreen(sd.Screen[None, Any, RedstoneSquid]):
 
     async def _settle(self, version: str, compatible: bool | None) -> None:
         assert self.build.id is not None
-        await (await self.acting()).builds.settle_version_results(self.build.id, version, compatible=compatible)
+        await (await self.acting()).build_compatibility.settle_reports(self.build.id, version, compatible=compatible)
         self.deciding = None
         self.notice = tr(t"build-versions-settled = Updated {version}.")
         await self._reload()
@@ -331,7 +331,7 @@ class BuildVersionsScreen(sd.Screen[None, Any, RedstoneSquid]):
         assert self.build.id is not None
         application = await self.acting()
         self.build = await _approved(application.build_queries, self.build.id)
-        self.pending = await application.builds.pending_version_results(self.build.id)
+        self.pending = await application.build_compatibility.list_pending(self.build.id)
 
 
 def _tally(result: PendingVersionResults) -> Text:

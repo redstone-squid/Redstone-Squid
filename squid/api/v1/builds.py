@@ -568,7 +568,7 @@ async def report_compatibility(
 
     Maintainers' and moderators' results count at once; other members' wait for confirmation.
     """
-    counted = await application.builds.report_compatibility(build_id, data.version, compatible=data.compatible)
+    counted = await application.build_compatibility.report(build_id, data.version, compatible=data.compatible)
     return CompatibilityReportResult(counted=counted)
 
 
@@ -583,10 +583,10 @@ async def pending_version_results(
     build_id: FromPath[int], application: Application, caller: CurrentCaller
 ) -> VersionResults:
     """Members' unconfirmed results on a build, per release."""
-    results = await application.builds.pending_version_results(build_id)
+    results = await application.build_compatibility.list_pending(build_id)
     return VersionResults(
         pending=[PendingVersionResultsView.model_validate(result) for result in results],
-        can_decide=caller.account_id is not None and await application.builds.may_settle_version_results(build_id),
+        can_decide=caller.account_id is not None and await application.build_compatibility.may_settle_reports(build_id),
     )
 
 
@@ -604,7 +604,7 @@ async def decide_version_results(
 ) -> None:
     """Confirm or reject members' results on a release of a build you maintain or moderate."""
     caller.require_account_id()
-    await application.builds.settle_version_results(build_id, data.version, compatible=data.compatible)
+    await application.build_compatibility.settle_reports(build_id, data.version, compatible=data.compatible)
 
 
 router = Router(

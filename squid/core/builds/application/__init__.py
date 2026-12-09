@@ -1,5 +1,6 @@
 """Public build application API."""
 
+from squid.core.builds.application.compatibility import BuildCompatibilityService
 from squid.core.builds.application.embeddings import BuildEmbeddingService
 from squid.core.builds.application.inference import (
     BuildInferenceInput,
@@ -26,6 +27,7 @@ from squid.core.builds.application.services import (
 )
 
 __all__ = [
+    "BuildCompatibilityService",
     "BuildEmbeddingService",
     "BuildInferenceInput",
     "BuildInferenceService",

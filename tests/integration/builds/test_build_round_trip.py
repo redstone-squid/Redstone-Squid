@@ -504,15 +504,15 @@ async def test_approval_and_claims_attribute_only_selected_credits(
     name_filter = BuildListFilters(creator_name_ids=(claimed.credits[0].name_id,))
     account_filter = BuildListFilters(public_account_ids=(claimed.credits[0].account_id,))
     async with factory() as uow:
-        stats = await uow.builds.creator_builds(name_filter)
+        stats = await uow.build_queries.creator_builds(name_filter)
         assert len(stats.build_ids) == 2
         assert sum(year.count for year in stats.builds_by_year) == 2
-        assert len((await uow.builds.creator_builds(account_filter)).build_ids) == 1
+        assert len((await uow.build_queries.creator_builds(account_filter)).build_ids) == 1
         await uow.accounts.upsert_profile(account_id, ProfileUpdate(hidden=True).validated())
         await uow.commit()
     async with factory() as uow:
-        assert not (await uow.builds.creator_builds(account_filter)).build_ids
-        assert len((await uow.builds.creator_builds(name_filter)).build_ids) == 2
+        assert not (await uow.build_queries.creator_builds(account_filter)).build_ids
+        assert len((await uow.build_queries.creator_builds(name_filter)).build_ids) == 2
         assert list(await uow.suggestions.creators("Shared", limit=5)) == ["Shared"]
         assert not await uow.suggestions.creator_profiles("Shared", limit=5)
         hidden = await uow.builds.get(first.id)
@@ -539,10 +539,10 @@ async def test_creator_stats_rank_collaborators_by_shared_builds(
         await transact(factory, lambda uow, build=build: uow.builds.approve(build), commit=True)
 
     async with factory() as uow:
-        by_account = await uow.builds.creator_builds(BuildListFilters(public_account_ids=(public_id,)))
+        by_account = await uow.build_queries.creator_builds(BuildListFilters(public_account_ids=(public_id,)))
         lead_alias = await uow.accounts.get_alias_by_name("Lead")
         assert lead_alias is not None
-        by_name = await uow.builds.creator_builds(BuildListFilters(creator_name_ids=(lead_alias.id,)))
+        by_name = await uow.build_queries.creator_builds(BuildListFilters(creator_name_ids=(lead_alias.id,)))
     # "partner" folds into Partner's alias, so the third build counts once for them.
     expected = (
         CreatorCollaborator("Partner", None, 3),
@@ -649,7 +649,7 @@ async def test_name_listing_filters_by_the_owner_of_that_credit(
         assert alias is not None
 
         async def listed(names: tuple[int, ...] = (alias.id,), **filters: Any) -> set[str]:
-            page = await uow.builds.list_page(
+            page = await uow.build_queries.list_page(
                 statuses=frozenset({BuildStatus.APPROVED}),
                 filters=BuildListFilters(creator_name_ids=names, **filters),
                 page_size=10,
@@ -696,7 +696,9 @@ async def test_listing_combines_selections_within_each_field(
     async with factory() as uow:
 
         async def listed(filters: BuildListFilters) -> set[int]:
-            page = await uow.builds.list_page(filters=filters, statuses=frozenset({BuildStatus.APPROVED}), page_size=10)
+            page = await uow.build_queries.list_page(
+                filters=filters, statuses=frozenset({BuildStatus.APPROVED}), page_size=10
+            )
             assert page.total == len(page.items)
             return {build.id for build in page.items}
 
@@ -1070,7 +1072,9 @@ async def test_listing_filters_doors_by_opening(
     async def listed(expression: str) -> set[str]:
         filters = BuildListFilters(door_opening=DoorOpeningFilter.parse(expression))
         async with repository() as uow:
-            page = await uow.builds.list_page(statuses=frozenset({BuildStatus.APPROVED}), filters=filters, page_size=10)
+            page = await uow.build_queries.list_page(
+                statuses=frozenset({BuildStatus.APPROVED}), filters=filters, page_size=10
+            )
         return {names[build.id] for build in page.items}
 
     assert await listed("") == set(builds)
@@ -1086,7 +1090,7 @@ async def test_listing_filters_doors_by_opening(
     assert await listed("3+x3+") == {"square", "deep", "trapdoor"}
 
     async with repository() as uow:
-        choices = await uow.builds.opening_choices(BuildListFilters())
+        choices = await uow.build_queries.opening_choices(BuildListFilters())
     # The trapdoor's 3x4 is also 4x3, so it counts toward n-1 and wide as well.
     assert choices == (
         OpeningChoice("3x3", 2),
@@ -1353,7 +1357,7 @@ async def test_edition_edit_rechecks_assigned_tags(migrated_session_factory: asy
     with pytest.raises(InvalidBuildError, match=r"Observerless .*Bedrock only"):
         await transact(
             repository,
-            lambda uow: uow.builds.report_compatibility(
+            lambda uow: uow.version_reports.report(
                 build.id, "Java 1.21.0", compatible=True, account_id=account, confirmed=True
             ),
             commit=True,

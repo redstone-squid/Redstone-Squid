@@ -50,6 +50,7 @@ from squid.core.auth.application.web import WebSessionService
 from squid.core.auth.impersonation import ImpersonationService
 from squid.core.auth.infrastructure.turnstile import Turnstile
 from squid.core.builds.application import (
+    BuildCompatibilityService,
     BuildEmbeddingService,
     BuildInferenceService,
     BuildQueryService,
@@ -489,6 +490,12 @@ class Services:
         )
 
     @cached_property
+    def build_compatibility(self) -> BuildCompatibilityService:
+        return BuildCompatibilityService(
+            uow_factory=self.uow_factory, permissions=self.permissions, actor=self.context.effective
+        )
+
+    @cached_property
     def build_queries(self) -> BuildQueryService:
         return BuildQueryService(
             self.build_embeddings, self.permissions, uow_factory=self.uow_factory, actor=self.context.effective
@@ -914,6 +921,7 @@ def create_api_applications(
             settings=services.settings,
             edits=services.edits,
             builds=services.builds,
+            build_compatibility=services.build_compatibility,
             error_reports=services.error_reports,
             api_keys=services.api_keys,
             web_auth=services.web_auth,
@@ -968,6 +976,7 @@ def create_bot_applications(
         return BotApplication(
             impersonation=services.impersonation,
             builds=services.builds,
+            build_compatibility=services.build_compatibility,
             catalogue_reports=services.catalogue_reports,
             error_reports=services.error_reports,
             build_inference=services.build_inference,

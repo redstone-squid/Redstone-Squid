@@ -437,7 +437,7 @@ class BuildCommands[BotT: squid.bot.app.RedstoneSquid](sd.Cog[BotT]):
         self, request: sd.Request[Self, BotT], build_id: int, version: str, result: Literal["works", "fails"]
     ) -> None:
         actor = await request.client.actors.resolve(request, refresh=True)
-        counted = await request.client.application_for(actor).builds.report_compatibility(
+        counted = await request.client.application_for(actor).build_compatibility.report(
             build_id, version, compatible=result == "works"
         )
         if counted:

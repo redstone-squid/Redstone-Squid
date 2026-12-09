@@ -2,10 +2,9 @@
 
 import math
 import uuid
-from collections.abc import Sequence
 from dataclasses import replace
 from functools import partial
-from typing import override
+from unittest.mock import patch
 
 import anyio
 import pytest
@@ -28,7 +27,9 @@ from squid.core.builds.domain.compatibility import CompatibilityChoice, PendingV
 from squid.core.builds.domain.credits import Credit, CreditKind, CreditRole
 from squid.core.builds.errors import InvalidBuildError
 from squid.core.builds.form import SubmissionOrigin
-from squid.core.builds.infrastructure.repository import PostgresBuildRepository
+from squid.core.builds.infrastructure.compatibility import load_versions
+from squid.core.builds.infrastructure.loading import BuildLoader
+from squid.core.builds.infrastructure.queries import PostgresBuildQueries
 from squid.core.builds.models import Build, BuildLink, Door, Extender
 from squid.core.cache import TtlCache
 from squid.core.errors import DataIntegrityError
@@ -91,15 +92,6 @@ class NoApprovedTags:
         return ()
 
 
-class PublicSummaryOnlyBuildRepository(PostgresBuildRepository):
-    """Fail if the public read model falls back to aggregate hydration."""
-
-    @override
-    async def get_many(self, build_ids: Sequence[int]) -> list[Build]:
-        del build_ids
-        raise AssertionError("public summaries must not hydrate private build aggregates")
-
-
 async def test_repository_round_trips_and_updates_every_manifest_category(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
@@ -134,12 +126,12 @@ async def test_repository_round_trips_and_updates_every_manifest_category(
     assert other.category is BuildCategory.OTHER
     assert other.display_name == "Workshop prototype"
     pending = await transact(
-        repository, lambda uow: uow.builds.list_page(statuses=frozenset({BuildStatus.PENDING}), page_size=50)
+        repository, lambda uow: uow.build_queries.list_page(statuses=frozenset({BuildStatus.PENDING}), page_size=50)
     )
     assert {build.category for build in pending.items} == set(BuildCategory)
     account_page = await transact(
         repository,
-        lambda uow: uow.builds.list_page(
+        lambda uow: uow.build_queries.list_page(
             statuses=frozenset({BuildStatus.PENDING}), submitter_account_id=account_id, page_size=10
         ),
     )
@@ -245,9 +237,12 @@ async def test_public_summaries_select_only_allowlisted_fields_and_preserve_requ
                 medium_url="https://cdn.example.test/medium.webp",
             )
         )
-        summaries = await PublicSummaryOnlyBuildRepository(lambda: session).get_public_summaries(
-            [confirmed.id, pending.id, confirmed.id, 999_999]
-        )
+        with patch.object(
+            BuildLoader, "load_many", side_effect=AssertionError("public summaries must skip aggregate loading")
+        ):
+            summaries = await PostgresBuildQueries(lambda: session).get_public_summaries(
+                [confirmed.id, pending.id, confirmed.id, 999_999]
+            )
 
     assert [summary.id for summary in summaries] == [confirmed.id, confirmed.id]
     assert summaries[0] == summaries[1]
@@ -1340,11 +1335,11 @@ async def test_version_lookup_handles_empty_duplicate_and_missing_names(
 ) -> None:
     await seed_account_and_version(migrated_session_factory)
     async with migrated_session_factory() as session:
-        assert await PostgresBuildRepository._get_versions(session, []) == []
-        versions = await PostgresBuildRepository._get_versions(session, ["Java 1.21.0", "Java 1.21.0"])
+        assert await load_versions(session, []) == []
+        versions = await load_versions(session, ["Java 1.21.0", "Java 1.21.0"])
         assert len(versions) == 1
         with pytest.raises(InvalidBuildError, match=r"Java 1.21.99"):
-            await PostgresBuildRepository._get_versions(session, ["Java 1.21.0", "Java 1.21.99"])
+            await load_versions(session, ["Java 1.21.0", "Java 1.21.99"])
 
 
 async def test_review_outcome_notifies_every_maintainer(
@@ -1492,7 +1487,7 @@ async def test_compatibility_tracks_attestations_failures_and_breaking_releases(
     await transact(repository, lambda uow: uow.builds.save(build.copy_for_edit()), commit=True)
 
     async with repository() as uow:
-        (saved,) = (await uow.builds.list_page(statuses=frozenset({BuildStatus.PENDING}), page_size=2)).items
+        (saved,) = (await uow.build_queries.list_page(statuses=frozenset({BuildStatus.PENDING}), page_size=2)).items
         compatible = await uow.versions.add(MinecraftVersion("Java", 1, 21, 1))
         await uow.versions.add(MinecraftVersion("Java", 1, 21, 2), breaks_compatibility=True)
         await uow.versions.add(MinecraftVersion("Java", 1, 21, 3))
@@ -1508,19 +1503,15 @@ async def test_compatibility_tracks_attestations_failures_and_breaking_releases(
         assert attested.server_key == "synergy"
         assert assumed.origin == "assumed"
         assert assumed.basis_version == starting_version
-        page = await uow.builds.list_page(
+        page = await uow.build_queries.list_page(
             page_size=10,
             statuses=frozenset({BuildStatus.PENDING}),
             filters=BuildListFilters(version_ids=(compatible.id,)),
         )
         assert [item.id for item in page.items] == [saved.id]
 
-        await uow.builds.report_compatibility(
-            saved.id, "Java 1.21.1", compatible=False, account_id=account, confirmed=True
-        )
-        await uow.builds.report_compatibility(
-            saved.id, "Java 1.21.3", compatible=True, account_id=account, confirmed=True
-        )
+        await uow.version_reports.report(saved.id, "Java 1.21.1", compatible=False, account_id=account, confirmed=True)
+        await uow.version_reports.report(saved.id, "Java 1.21.3", compatible=True, account_id=account, confirmed=True)
         await uow.commit()
 
     async with repository() as uow:
@@ -1541,10 +1532,10 @@ async def test_compatibility_tracks_attestations_failures_and_breaking_releases(
     async with partial(repository, verification_code_pepper="test-pepper")() as uow:
         others = [(await uow.accounts.create()).id for _ in range(2)]
         for member, works in zip(others, (False, True), strict=True):
-            await uow.builds.report_compatibility(
+            await uow.version_reports.report(
                 saved.id, "Java 1.21.4", compatible=works, account_id=member, confirmed=False
             )
-        await uow.builds.report_compatibility(
+        await uow.version_reports.report(
             saved.id, "Java 1.21.4", compatible=False, account_id=others[1], confirmed=False
         )
         await uow.commit()
@@ -1552,16 +1543,16 @@ async def test_compatibility_tracks_attestations_failures_and_breaking_releases(
         loaded = await uow.builds.get(saved.id)
         assert loaded is not None
         assert "Java 1.21.4" in (loaded.effective_version_names or ())
-        assert await uow.builds.pending_version_results(saved.id) == [
+        assert await uow.version_reports.list_pending(saved.id) == [
             PendingVersionResults(saved.id, "Java 1.21.4", works=0, fails=2)
         ]
-        page = await uow.builds.version_result_page(FIRST_PAGE, 1)
+        page = await uow.version_reports.page_pending(FIRST_PAGE, 1)
         assert page.items == (PendingVersionResults(saved.id, "Java 1.21.4", works=0, fails=2),)
         assert page.total == 1
-        empty = await uow.builds.version_result_page(PageSelector(offset=1), 1)
+        empty = await uow.version_reports.page_pending(PageSelector(offset=1), 1)
         assert empty.total == 1
         assert not empty.items
-        reporters = await uow.builds.settle_version_results(
+        reporters = await uow.version_reports.settle_reports(
             saved.id, "Java 1.21.4", compatible=False, reviewer_id=account
         )
         await uow.commit()
@@ -1570,7 +1561,7 @@ async def test_compatibility_tracks_attestations_failures_and_breaking_releases(
         loaded = await uow.builds.get(saved.id)
         assert loaded is not None
         assert loaded.effective_version_names == [starting_version, "Java 1.21.3"]
-        assert await uow.builds.pending_version_results(saved.id) == []
+        assert await uow.version_reports.list_pending(saved.id) == []
 
 
 async def test_beta_compatibility_stops_at_exclusions_and_the_release_boundary(

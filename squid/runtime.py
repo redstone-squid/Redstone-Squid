@@ -30,6 +30,7 @@ from squid.core.auth.application.viewer import ViewerQueries
 from squid.core.auth.application.web import WebSessionService
 from squid.core.auth.impersonation import ImpersonationService
 from squid.core.builds.application import (
+    BuildCompatibilityService,
     BuildEmbeddingService,
     BuildInferenceService,
     BuildQueryService,
@@ -139,6 +140,7 @@ class ApiApplication:
     settings: SettingsService
     edits: EditRunner
 
+    build_compatibility: BuildCompatibilityService
     builds: BuildService
     error_reports: ErrorReportService
     api_keys: ApiKeyService | None
@@ -184,6 +186,7 @@ class ApiApplication:
 class BotApplication:
     """Capabilities of Discord gateway features, acting for one invocation."""
 
+    build_compatibility: BuildCompatibilityService
     builds: BuildService
     catalogue_reports: CatalogueReports
     error_reports: ErrorReportService

@@ -138,7 +138,7 @@ async def test_lookup_snapshot_does_not_mix_concurrent_measurement_edits(
         self: PostgresRecordCandidateRepository,
         build_ids: tuple[int, ...],
     ) -> dict[int, frozenset[int]]:
-        session = self._session()
+        session = self._active_session()
         assert await session.scalar(text("SHOW transaction_isolation")) == "repeatable read"
         assert await session.scalar(text("SHOW transaction_read_only")) == ("off" if publication else "on")
         async with build_edit_session(sessions) as editor:

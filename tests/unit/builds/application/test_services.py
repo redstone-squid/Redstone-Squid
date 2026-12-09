@@ -21,7 +21,6 @@ from squid.core.builds.application.services import (
 )
 from squid.core.builds.application.tags import TagResolution, apply_build_tags
 from squid.core.builds.domain import BuildCategory, BuildStatus, ShowcaseTag, normalize_tag_name
-from squid.core.builds.domain.compatibility import PendingVersionResults
 from squid.core.builds.errors import (
     BuildBusyError,
     BuildEditValidationError,
@@ -31,7 +30,6 @@ from squid.core.builds.errors import (
 from squid.core.builds.models import Build, Door, Extender, OtherBuild
 from squid.core.errors import AuthorizationError, InvalidStateError
 from squid.core.messages.domain import MessageRef
-from squid.core.pagination import Page, PageSelector
 from squid.core.permissions.application import PermissionService
 from squid.core.permissions.application.ports import PermissionRepository, PermissionSubject, SubjectRecords
 from squid.core.permissions.models import PermissionGrant
@@ -55,25 +53,7 @@ class FakeBuildRepository(FakeBuildEditing):
         self.events.append("save")
         self.saved.append(build)
 
-    async def version_result_page(self, selector: PageSelector, page_size: int) -> Page[PendingVersionResults]:
-        raise NotImplementedError
-
     async def apply_files(self, build: Build, files: DraftFileEdit, author_account_id: int) -> None:
-        raise NotImplementedError
-
-    async def report_compatibility(
-        self, build_id: int, version: str, *, compatible: bool, account_id: int, confirmed: bool
-    ) -> None:
-        raise NotImplementedError
-
-    async def pending_version_results(
-        self, build_id: int | None, offset: int = 0, limit: int | None = None
-    ) -> list[PendingVersionResults]:
-        raise NotImplementedError
-
-    async def settle_version_results(
-        self, build_id: int, version: str, *, compatible: bool | None, reviewer_id: int
-    ) -> list[int | None]:
         raise NotImplementedError
 
     async def set_status(self, build: Build, status: BuildStatus, *, feedback: str | None = None) -> None:

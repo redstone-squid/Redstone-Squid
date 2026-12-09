@@ -26,7 +26,7 @@ from squid.core.accounts.models import AccountIdentity, AccountProfile, CreatorA
 from squid.core.auth.application.viewer import ViewerQueries
 from squid.core.auth.application.web import WebSessionService
 from squid.core.auth.impersonation import ImpersonationService
-from squid.core.builds.application import BuildService
+from squid.core.builds.application import BuildCompatibilityService, BuildService
 from squid.core.builds.application.queries import BuildListSort, PublicBuildLinks, PublicBuildSummary
 from squid.core.builds.domain import EMPTY_BUILD_FILTERS, BuildListFilters, BuildSpec, Info
 from squid.core.builds.domain.models import BuildStatus
@@ -895,6 +895,7 @@ def build_application(
         idempotency=idempotency or MockIdempotency(),
         notifications=MockNotifications(),
         builds=MockBuilds(),
+        build_compatibility=create_autospec(BuildCompatibilityService, instance=True),
         accounts=accounts or MockAccountManager(),
         build_queries=MockBuildQueries(),
         # Empty stored rules exercise the permission catalogue defaults.

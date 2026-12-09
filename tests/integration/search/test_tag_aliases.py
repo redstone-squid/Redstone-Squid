@@ -336,7 +336,7 @@ async def test_catalogue_listing_filters_by_tag_id_and_slug(
 
     async def listed(filters: BuildListFilters) -> list[int]:
         async with SqlAlchemyUnitOfWork(migrated_session_factory, TEST_WORKER) as uow:
-            builds = await uow.builds.list_page(
+            builds = await uow.build_queries.list_page(
                 statuses=frozenset({BuildStatus.APPROVED}), filters=filters, page_size=10
             )
         return [build.id for build in builds.items]
@@ -408,7 +408,9 @@ async def test_expandable_filters_include_subtypes(
 
     async def listed(filters: BuildListFilters) -> set[int]:
         async with SqlAlchemyUnitOfWork(sessions, TEST_WORKER) as uow:
-            page = await uow.builds.list_page(statuses=frozenset({BuildStatus.APPROVED}), filters=filters, page_size=10)
+            page = await uow.build_queries.list_page(
+                statuses=frozenset({BuildStatus.APPROVED}), filters=filters, page_size=10
+            )
             assert page.total == len(page.items)
             return {build.id for build in page.items}
 

@@ -18,7 +18,7 @@ from squid.core.accounts.models import Account, AccountIdentity, AccountProfile
 from squid.core.auth.application.viewer import SessionCounts, SessionUser, ViewerBallot
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.history_models import BuildHistorySnapshot
-from squid.core.builds.infrastructure.repository import PostgresBuildRepository
+from squid.core.builds.infrastructure.queries import PostgresBuildQueries
 from squid.core.builds.models import Build
 from squid.core.notifications.domain import InboxVisibility, SubscriptionTarget
 from squid.core.notifications.infrastructure.repository import inbox_predicates
@@ -59,7 +59,7 @@ class PostgresViewerRepository:
         )
         summaries = {
             build.id: build
-            for build in await PostgresBuildRepository(self._active_session).get_public_summaries(
+            for build in await PostgresBuildQueries(self._active_session).get_public_summaries(
                 [identifier for identifier, _ in page.items]
             )
         }

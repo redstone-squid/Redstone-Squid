@@ -8,7 +8,7 @@ from functools import partial
 from typing import TYPE_CHECKING, Literal, Protocol
 from uuid import UUID
 
-from squid.core.builds.application.queries import BuildQueryRepository
+from squid.core.builds.application.queries import BuildQueries
 from squid.core.builds.domain.models import PublicBuildStatus
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.records.application.candidates import CandidateBuild
@@ -258,7 +258,7 @@ class PreviewReader(Protocol):
 
 class PreviewUnitOfWork(UnitOfWork, Protocol):
     @property
-    def builds(self) -> BuildQueryRepository: ...
+    def build_queries(self) -> BuildQueries: ...
 
     @property
     def record_previews(self) -> PreviewReader: ...
@@ -299,7 +299,7 @@ class RecordPreviews:
         holder_ids = sorted({holder.build_id for _, record in rows for holder in record.current_holders})
         async with self._uow_factory() as uow:
             titles = await uow.record_previews.title_ids({key for key, _ in rows})
-            summaries = await uow.builds.get_public_summaries(holder_ids) if holder_ids else ()
+            summaries = await uow.build_queries.get_public_summaries(holder_ids) if holder_ids else ()
         builds = {build.id: build for build in summaries}
         results = tuple(
             replace(

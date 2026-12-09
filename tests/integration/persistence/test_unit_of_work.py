@@ -38,6 +38,6 @@ async def test_work_can_still_choose_its_isolation_level(
     with current_acting_context.set(ActingContext.direct(UserActor(account_id=7))):
         async with SqlAlchemyUnitOfWork(migrated_session_factory, TEST_WORKER) as uow:
             await uow.record_candidates.begin_computation()
-            level = await uow.record_candidates._session().scalar(text("SHOW transaction_isolation"))
+            level = await uow.record_candidates._active_session().scalar(text("SHOW transaction_isolation"))
 
     assert level == "repeatable read"

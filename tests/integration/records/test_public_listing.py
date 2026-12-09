@@ -120,7 +120,7 @@ async def test_listing_filters_sorts_and_reports_holder_facts(
             build = await uow.builds.get(small_id)
             assert build is not None
             assert "编织" in build.catalogue_name.inline
-            (summary,) = await uow.builds.get_public_summaries([small_id])
+            (summary,) = await uow.build_queries.get_public_summaries([small_id])
             assert summary.catalogue_name == build.catalogue_name
             assert all("最小" in r.name.inline and "门" in r.name.inline for r in translated.items)
         assert isinstance(two.category.shape, DoorShape)
@@ -429,7 +429,7 @@ async def test_pattern_restriction_showcase_and_creator_filters(
     assert await holders(replace(exact_funnel, pattern_slugs=(funnel.slug, no_slime.slug))) == []
 
     async with factory() as uow:
-        build_choices = await uow.builds.tag_choices(
+        build_choices = await uow.build_queries.tag_choices(
             frozenset({BuildStatus.APPROVED}), None, BuildListFilters(tag_ids=(full.id,), tag_slugs=(no_slime.slug,))
         )
         assert {o.value for o in build_choices.patterns if o.available} == {funnel.slug}

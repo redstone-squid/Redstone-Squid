@@ -81,7 +81,7 @@ async def test_list_page_query_count_does_not_grow_with_the_page(
     with record_queries(migrated_session_factory) as statements:
         page = await transact(
             repository,
-            lambda uow: uow.builds.list_page(statuses=frozenset({BuildStatus.PENDING}), page_size=50),
+            lambda uow: uow.build_queries.list_page(statuses=frozenset({BuildStatus.PENDING}), page_size=50),
         )
 
     assert len(page.items) == count
@@ -96,10 +96,10 @@ async def test_list_summaries_match_whole_builds_for_fewer_queries(
     await _seed(migrated_session_factory, 5)
     repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     statuses = frozenset({BuildStatus.PENDING})
-    builds = await transact(repository, lambda uow: uow.builds.list_page(statuses=statuses, page_size=3))
+    builds = await transact(repository, lambda uow: uow.build_queries.list_page(statuses=statuses, page_size=3))
 
     with record_queries(migrated_session_factory) as statements:
-        page = await transact(repository, lambda uow: uow.builds.list_summaries(statuses=statuses, page_size=3))
+        page = await transact(repository, lambda uow: uow.build_queries.list_summaries(statuses=statuses, page_size=3))
 
     assert page.items == tuple(PublicBuildSummary.from_build(build) for build in builds.items)
     assert (page.total, page.next) == (builds.total, builds.next)
@@ -113,7 +113,7 @@ async def test_get_access_reads_visibility_in_one_query(
     repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
 
     with record_queries(migrated_session_factory) as statements:
-        access = await transact(repository, lambda uow: uow.builds.get_access([*reversed(build_ids), -1]))
+        access = await transact(repository, lambda uow: uow.build_queries.get_access([*reversed(build_ids), -1]))
 
     assert access == tuple(BuildAccess(build_id, BuildStatus.PENDING, account_id) for build_id in sorted(build_ids))
     assert len(statements) == 1, "\n".join(statements)
@@ -135,22 +135,17 @@ async def test_get_many_batches_cross_context_loads(
     assert len(statements) == _EXPECTED_PAGE_QUERIES, "\n".join(statements)
 
 
-async def test_get_builds_by_id_preserves_positions_including_duplicates(
+async def test_get_many_repeats_duplicates_and_omits_missing_builds(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    """Positional results survive batching, including repeats and misses."""
+    """Found builds keep their requested order, including repeats."""
     _, build_ids = await _seed(migrated_session_factory, 2)
     repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
 
     requested = [build_ids[0], 999_999, build_ids[1], build_ids[0]]
-    builds = await transact(repository, lambda uow: uow.builds.get_builds_by_id(requested))
+    builds = await transact(repository, lambda uow: uow.builds.get_many(requested))
 
-    assert [None if build is None else build.id for build in builds] == [
-        build_ids[0],
-        None,
-        build_ids[1],
-        build_ids[0],
-    ]
+    assert [build.id for build in builds] == [build_ids[0], build_ids[1], build_ids[0]]
 
 
 async def test_typed_credits_keep_same_names_separate_and_resolve_verified_subjects(
@@ -248,7 +243,9 @@ async def test_volume_projection_and_sort_include_a_build_without_dimensions(
     repository = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
     statuses = frozenset({BuildStatus.APPROVED})
     async with repository() as uow:
-        volume = await uow.builds.list_summaries(statuses=statuses, sort=BuildListSort.SMALLEST_VOLUME, page_size=20)
+        volume = await uow.build_queries.list_summaries(
+            statuses=statuses, sort=BuildListSort.SMALLEST_VOLUME, page_size=20
+        )
 
     assert [item.id for item in volume.items] == [calculated_id, reported_id]
     summary = volume.items[1]

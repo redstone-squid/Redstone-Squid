@@ -1,6 +1,6 @@
 # Repository and service design
 
-Design proposal, audited against commit `921f39517`. The audit inventoried the concrete
+Architecture audit against commit `921f39517`. The audit inventoried the concrete
 unit of work, scanned tracked Python sources for repository and service definitions, and
 traced representative calls from the API, bot and worker through application code to SQL.
 The counts below describe source structure. They do not measure traffic or database latency.
@@ -54,7 +54,7 @@ when it changes what a caller can see or what happens in the transaction.
 
 ### Classes and attributes
 
-| Role | Convention | Current name → proposed name or retained example |
+| Role | Convention | Name before migration → current name, or retained example |
 |---|---|---|
 | Application workflow | `<Subject>Service`. Use the workflow as the subject when the aggregate supports several workflows. | Move compatibility operations from `BuildService` to `BuildCompatibilityService`. Keep `BuildService` for aggregate operations. |
 | Application read service | `<Subject>QueryService` when callers need authorized or composed reads. | Keep `BuildQueryService` and `services.build_queries`. |
@@ -71,7 +71,7 @@ Advanced Alchemy subclass can keep a private model-specific name like
 
 ### Methods
 
-| Operation and contract | Preferred spelling | Current name → proposed name or retained example |
+| Operation and contract | Preferred spelling | Name before migration → current name, or retained example |
 |---|---|---|
 | Look up one entity by its primary key, returning `None` on a miss | `get` | `uow.builds.get_by_id(build_id)` → `uow.builds.get(build_id)`. |
 | Use an alternate key, require a result, or take a lock | `get_by_<key>`, `require`, `get_for_update` respectively. A required lookup raises the domain missing-entity error. | Keep `get_by_identity(provider, subject)` and `builds.get_for_update(build_id)`. |
@@ -79,17 +79,16 @@ Advanced Alchemy subclass can keep a private model-specific name like
 | Load IDs in bulk | `get_many` for an ordered sequence of found entities, `map_by_id` for an ID-keyed mapping | Keep build `get_many(build_ids)`, which repeats duplicate IDs. Account repository `get_many(account_ids)` → `map_by_id(account_ids)`. |
 | List or page matches and count them | `list_<subject>` for a sequence, `page_<subject>` for a `Page`, `count_<subject>` for a total | Error reports' `list_recent` → `page_recent`. Keep `count_recent`. Vote repository `get_role_weights` → `list_role_weights`. |
 | Stage an entity or create one from inputs | `add(entity)` to stage one supplied by the caller, `create(...)` to construct and persist one | Error report repository `save(report)` → `add(report)`. API-key repository `add(key_id=..., ...)` → `create(...)`. Keep build `save(build)`, which coordinates aggregate persistence. |
-| Perform a business transition or conditional write | Use the domain verb and its object where needed | Keep `cast_vote`, `consume_merge_ticket` and `touch_last_used`. On the proposed compatibility service, `report_compatibility` → `report` and `settle_version_results` → `settle_reports`. |
+| Perform a business transition or conditional write | Use the domain verb and its object where needed | Keep `cast_vote`, `consume_merge_ticket` and `touch_last_used`. On the compatibility service, `report_compatibility` → `report` and `settle_version_results` → `settle_reports`. |
 
-A bulk lookup that preserves missing positions has a different contract. The build adapter's
-`get_builds_by_id` returns one slot per input ID, including `None`. Its only direct caller
-found in tracked Python is a query-count test. If a feature needs that behavior, use
-`get_many_aligned` and document the missing slots. Otherwise retire it when splitting the adapter.
+The build adapter's former `get_builds_by_id` preserved missing positions. Its only caller was
+a test. The catalogue split retired it, and `get_many` has regression coverage for repeated
+and missing IDs.
 At service boundaries retain qualifiers such as `public` where visibility changes the result.
 
 ### Parameters and local variables
 
-| What the variable holds | Use | Current name → proposed name or retained example |
+| What the variable holds | Use | Name before migration → current name, or retained example |
 |---|---|---|
 | A transaction factory, active transaction, or SQL session | `uow_factory`, `uow`, `session` | Keep `async with self._uow_factory() as uow`. In SQL adapters rename the callable `self._session` to `self._active_session` so `session = self._active_session()` reads correctly. This accessor returns the existing transaction's session. |
 | One entity or several entities | The domain noun, singular or plural | In API-key creation, `model` → `api_key`. In account loading, `models` → `accounts`. Use `row` or `rows` for actual SQL result rows. |
@@ -103,7 +102,7 @@ command names, stored keys and database columns. Changes to those contracts are 
 product decision. The [shared package vocabulary](../squid-vocabulary.md) covers the standalone
 libraries.
 
-## Findings across the codebase
+## Findings at the audited revision
 
 Counts refer to public methods and properties declared directly on the concrete class.
 A reason to split is two groups of callers needing different responsibilities. Method
@@ -124,38 +123,20 @@ count alone is a poor guide, as the permissions and builds examples illustrate.
 | Diagnostics, favourites | Keep small focused adapters. Diagnostics resolves a short reference to the newest eligible report and also computes daily counts. Generic single-row lookup and generic list pagination would obscure those contracts. |
 | Clients, shared libraries and tooling | The API and Discord handlers share core workflows. The vote-outcome worker already consumes narrow reader/writer protocols. Web, CLI and Minecraft integrations consume transport contracts. The standalone `squid-storage` PostgreSQL session store owns lease-checked saves and admission reservations, a separate persistence contract. Migrations, maintenance scripts and export snapshots have explicit database lifetimes. |
 
-## First implementation slices
+## Implementation
 
-1. **Build compatibility.** Introduce `Services.build_compatibility` for reporting, viewing and
-   settling version results. Give its unit of work access to build lookup/locking, permissions,
-   and a new `version_reports` adapter. Move the report SQL, pending tallies and settlement into
-   that adapter. Both build saving and report settlement refresh compatibility and validate tag
-   editions. Give that operation one implementation callable with their active session. Preserve
-   advisory-lock order, one pending result per reporter/build/release, and reporter IDs returned
-   on settlement. Switch the HTTP endpoints, Discord feedback and submission commands, and the
-   shared review queue together. Keep the public HTTP and Discord interactions stable.
-   [Service](../../squid/core/builds/application/services.py) ·
-   [SQL](../../squid/core/builds/infrastructure/repository.py) ·
-   [Review queue](../../squid/core/review_queues.py)
-2. **Build catalogue reads.** Bind the projection methods of the existing
-   `BuildQueryRepository` to a `build_queries` adapter. The protocol also includes full entity
-   loading. Let full-detail callers share the aggregate loader and move summary/list/count/filter
-   SQL together. Migrate record preview, notifications, collections and catalogue statistics
-   according to the shape each consumes. Check approved-only visibility, requested ID order,
-   empty pages, detached results and query counts against the current implementation.
-   [Query contract](../../squid/core/builds/application/queries.py) ·
-   [Query-count tests](../../tests/integration/builds/test_build_query_counts.py)
-3. **Choose the next feature by demand.** Vote configuration is a bounded extraction with
-   an existing settings consumer. Account creator reads are a larger extraction with a public
-   visibility contract. Either can proceed independently. For each, follow the feature from
-   caller through service, unit-of-work protocol and adapter, migrate its test doubles, and
-   remove the old entry points in the same slice.
+Build compatibility now has an invocation-scoped service and its own report repository.
+Build writes and report settlement share compatibility refresh and tag edition validation in
+the active session. The API, Discord commands and shared review queue use the service.
+[Service](../../squid/core/builds/application/compatibility.py) ·
+[Report repository](../../squid/core/builds/infrastructure/compatibility.py)
 
-Validate moved policy with service tests and persistence behavior against PostgreSQL. For the
-first slice use the existing build service, round-trip, submission target and bot feedback
-tests. Exercise rollback of report writes and compatibility refresh together. For catalogue
-reads use the pagination and query-count tests. The existing architecture tests cover transaction
-ownership and dependency direction. A change to class structure alone gives no basis for a
-performance claim.
-[Transaction tests](../../tests/architecture/test_transactions.py) ·
-[Dependency boundaries](../../tests/architecture/test_boundaries.py)
+Catalogue projections now use `uow.build_queries`. Full entity lookups use `uow.builds`.
+Filtered entity pages and aggregate lookups share `BuildLoader`. Record previews, notifications,
+collections, catalogue statistics and viewer resolution use the projection adapter.
+[Query contract](../../squid/core/builds/application/queries.py) ·
+[PostgreSQL queries](../../squid/core/builds/infrastructure/queries.py) ·
+[Query-count tests](../../tests/integration/builds/test_build_query_counts.py)
+
+Vote configuration and public creator reads remain candidates for independent extractions when
+those workflows change.

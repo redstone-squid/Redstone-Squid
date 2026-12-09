@@ -115,13 +115,13 @@ async def test_account_ids_follow_claims_and_identity_visibility(
     assert await owners(by_private_discord) == await owners(impostor) == {}
 
     async with uow_factory() as uow:
-        listed = await uow.builds.list_page(
+        listed = await uow.build_queries.list_page(
             statuses=frozenset({BuildStatus.APPROVED}),
             filters=BuildListFilters(public_account_ids=(account.public_account_id,)),
             page_size=10,
         )
         assert {build.id for build in listed.items} == {by_alias, by_java}
-        summaries = await uow.builds.get_public_summaries([by_java, by_private_discord])
+        summaries = await uow.build_queries.get_public_summaries([by_java, by_private_discord])
         assert [summary.creators[0].account_id for summary in summaries] == [account.public_account_id, None]
         assert [summary.credits[0].account_id for summary in summaries] == [account.public_account_id, None]
 

@@ -59,4 +59,4 @@ async def test_creators_count_each_person_on_approved_builds_once(
         )
 
     # Alice under two spellings, Bob, and Eve under two claimed names and a Discord identity.
-    assert await transact(repository, lambda uow: uow.builds.count_creators()) == 3
+    assert await transact(repository, lambda uow: uow.build_queries.count_creators()) == 3

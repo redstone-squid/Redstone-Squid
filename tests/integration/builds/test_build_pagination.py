@@ -58,7 +58,7 @@ async def page(
 ) -> Page[Build]:
     return await transact(
         repository,
-        lambda uow: uow.builds.list_page(statuses=_CONFIRMED, sort=sort, selector=selector, page_size=page_size),
+        lambda uow: uow.build_queries.list_page(statuses=_CONFIRMED, sort=sort, selector=selector, page_size=page_size),
     )
 
 

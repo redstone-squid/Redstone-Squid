@@ -1,6 +1,6 @@
 """Common scope behavior for service test doubles."""
 
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable
 from contextlib import nullcontext
 from copy import deepcopy
 from dataclasses import dataclass, field, fields, is_dataclass
@@ -8,7 +8,6 @@ from types import TracebackType
 from typing import Self, override
 
 from squid.core.actors import ActingContext
-from squid.core.builds.application.queries import ListedBuild
 from squid.core.builds.history import BuildEditActor, HistoryOperation
 from squid.core.unit_of_work import EventFact, UnitOfWork, UnitOfWorkFactory
 from tests.support.database import TEST_WORKER
@@ -43,9 +42,6 @@ class FakeBuildEditing:
         correlation_id: str | None = None,
     ) -> nullcontext[None]:
         return nullcontext()
-
-    async def get_summaries(self, build_ids: Sequence[int]) -> Sequence[ListedBuild]:
-        return ()
 
 
 class FakeUnitOfWork[StateT]:

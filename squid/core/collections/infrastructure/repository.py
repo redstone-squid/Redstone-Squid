@@ -13,9 +13,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from squid.core.accounts.domain.profiles import avatar_url_for
 from squid.core.accounts.infrastructure.attribution import public_account_ids
 from squid.core.accounts.models import Account, AccountIdentity, AccountProfile
-from squid.core.builds.application.queries import PublicBuildSummary
+from squid.core.builds.application.queries import BuildQueries, PublicBuildSummary
 from squid.core.builds.domain.models import BuildStatus
-from squid.core.builds.infrastructure.repository import PostgresBuildRepository
 from squid.core.builds.models import Build
 from squid.core.collections.models import Collection, CollectionEntry, CollectionVisibility
 from squid.core.collections.service import (
@@ -69,9 +68,9 @@ async def public_people(session: AsyncSession, account_ids: set[int]) -> dict[in
 
 
 class PostgresCollectionRepository:
-    def __init__(self, active_session: Callable[[], AsyncSession], builds: PostgresBuildRepository):
+    def __init__(self, active_session: Callable[[], AsyncSession], build_queries: BuildQueries):
         self._active_session = active_session
-        self._builds = builds
+        self._build_queries = build_queries
 
     async def lock_owner_and_count(self, owner: int) -> int:
         session = self._active_session()
@@ -199,7 +198,8 @@ class PostgresCollectionRepository:
             )
         ).all()
         previews = {
-            b.build_id: b.preview for b in await self._builds.get_public_mentions(tuple({key for _, key in first}))
+            b.build_id: b.preview
+            for b in await self._build_queries.get_public_mentions(tuple({key for _, key in first}))
         }
         thumbnails = defaultdict(list)
         for collection_id, build_id in first:
@@ -258,7 +258,7 @@ class PostgresCollectionRepository:
     async def resolve(self, entries: Sequence[CollectionEntry]) -> tuple[CollectionItem, ...]:
         build_ids = {row.build_id for row in entries if row.build_id is not None}
         session = self._active_session()
-        builds = self._builds
+        builds = self._build_queries
         counts = await build_title_counts(session, build_ids)
         summaries = {
             build.id: replace(build, record_summary=counts.get(build.id, build.record_summary))

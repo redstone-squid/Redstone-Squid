@@ -161,11 +161,11 @@ async def test_iteration_receipt_preserves_lineage_and_review_visibility(
         assert child is not None
         assert child.predecessor_id == parent.id
         assert child.iteration_note == "Moved the reset circuit."
-        assert not await uow.builds.approved_successors(parent.id)
+        assert not await uow.build_queries.approved_successors(parent.id)
         child.submission_status = BuildStatus.APPROVED
         await uow.commit()
     async with factory() as uow:
-        assert list(await uow.builds.approved_successors(parent.id)) == [result.build_id]
+        assert list(await uow.build_queries.approved_successors(parent.id)) == [result.build_id]
 
 
 async def test_receipt_failure_rolls_back_build_and_events(

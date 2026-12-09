@@ -20,7 +20,6 @@ from squid.core.builds.application.queries import visible_builds
 from squid.core.builds.application.restrictions import RestrictionReader
 from squid.core.builds.application.tags import BuildTagResolver, apply_build_tags, replace_showcase_tags
 from squid.core.builds.domain import BuildSpec, BuildStatus, Info, RestrictionTypeLiteral, sort_restrictions
-from squid.core.builds.domain.compatibility import BuildEditions, PendingVersionResults
 from squid.core.builds.domain.edit_policy import BuildEditDecision, decide_build_edit
 from squid.core.builds.errors import BuildEditValidationError, BuildNotFoundError, BuildRevisionMismatchError
 from squid.core.builds.form import SubmissionOrigin, build_edit_manifest
@@ -30,16 +29,13 @@ from squid.core.errors import (
     AccountRequiredError,
     AuthorizationError,
     InvalidStateError,
-    NotFoundError,
     ValidationError,
 )
-from squid.core.pagination import Page, PageSelector
 from squid.core.permissions.application.services import PermissionService
 from squid.core.permissions.domain.catalogue import (
     BUILD_SUBMISSION_APPROVE,
     BUILD_SUBMISSION_EDIT,
     BUILD_SUBMISSION_REJECT,
-    REPORT_SUBMIT,
 )
 from squid.core.submissions.domain.build_edit import DraftFileEdit
 from squid.core.unit_of_work import UnitOfWorkFactory
@@ -156,91 +152,6 @@ class BuildService:
         build.submission_status = BuildStatus.PENDING
         await self._prepare_for_persistence(build)
         return build
-
-    async def report_compatibility(self, build_id: int, version: str, *, compatible: bool) -> bool:
-        """Record that a build works or fails on a release, and return whether the result counts yet.
-
-        Results from the build's maintainers and from moderators count at once. Other members may
-        report on approved builds; their result waits until one of those confirms it, and reporting
-        again replaces their waiting result. A release without an edition, such as "1.21.4", is
-        read in the build's edition, or Java when the build names none or both.
-        """
-        actor = self._actor
-        account_id = actor.require_account_id()
-        if self._permissions is None:
-            raise AuthorizationError
-        async with self._uow_factory() as uow:
-            await self._permissions.require(actor, REPORT_SUBMIT, uow=uow)
-            build = await uow.builds.get_for_update(build_id)
-            if build is None:
-                raise BuildNotFoundError(build_id)
-            confirmed = await self._settles_results(build, actor, uow)
-            if not confirmed and build.submission_status is not BuildStatus.APPROVED:
-                raise BuildNotFoundError(build_id)
-            await uow.builds.report_compatibility(
-                build_id,
-                _release_name(build, version),
-                compatible=compatible,
-                account_id=account_id,
-                confirmed=confirmed,
-            )
-            await uow.commit()
-            return confirmed
-
-    async def pending_version_results(self, build_id: int) -> list[PendingVersionResults]:
-        """Unconfirmed results on a build anyone can see. They do not change the build's releases."""
-        async with self._uow_factory() as uow:
-            build = await uow.builds.get(build_id)
-            if build is None or not await visible_builds((build,), self._actor, self._permissions, uow=uow):
-                raise BuildNotFoundError(build_id)
-            return await uow.builds.pending_version_results(build_id)
-
-    async def may_settle_version_results(self, build_id: int) -> bool:
-        """Whether the caller maintains or moderates the build, so may confirm members' results."""
-        async with self._uow_factory() as uow:
-            build = await uow.builds.get(build_id)
-            return build is not None and await self._settles_results(build, self._actor, uow)
-
-    async def pending_version_result_page(self, selector: PageSelector, page_size: int) -> Page[PendingVersionResults]:
-        """Unconfirmed results on every build, grouped by build and release, oldest first."""
-        if self._permissions is None:
-            raise AuthorizationError
-        await self._permissions.require(self._actor, BUILD_SUBMISSION_EDIT)
-        async with self._uow_factory() as uow:
-            return await uow.builds.version_result_page(selector, page_size)
-
-    async def settle_version_results(self, build_id: int, version: str, *, compatible: bool | None) -> list[int | None]:
-        """Confirm the waiting results on a release that agree with `compatible`, and reject the rest.
-
-        None rejects them all. Only the build's maintainers and moderators may settle results.
-        Returns the reporters whose results were settled.
-
-        Raises:
-            NotFoundError: No results were waiting on that release.
-        """
-        actor = self._actor
-        reviewer_id = actor.require_account_id()
-        async with self._uow_factory() as uow:
-            build = await uow.builds.get_for_update(build_id)
-            if build is None:
-                raise BuildNotFoundError(build_id)
-            if not await self._settles_results(build, actor, uow):
-                raise AuthorizationError
-            reporters = await uow.builds.settle_version_results(
-                build_id, _release_name(build, version), compatible=compatible, reviewer_id=reviewer_id
-            )
-            if not reporters:
-                raise NotFoundError
-            await uow.commit()
-            return reporters
-
-    async def _settles_results(self, build: Build, actor: Actor, uow: BuildUnitOfWork) -> bool:
-        if build.is_maintainer(actor.linked_account_id):
-            return True
-        return (
-            self._permissions is not None
-            and (await self._permissions.check(actor, BUILD_SUBMISSION_EDIT, uow=uow)).allowed
-        )
 
     async def apply_edit(
         self,
@@ -520,12 +431,3 @@ class BuildService:
         # last application-owned step, so the repository persists build.tags
         # verbatim and unresolvable names are recorded before anything is saved.
         await apply_build_tags(build, self._tags)
-
-
-def _release_name(build: Build, version: str) -> str:
-    version = version.strip()
-    if version.split(" ", 1)[0].casefold() in {"java", "bedrock"}:
-        return version
-    editions = BuildEditions.from_compatibility(build.version_spec, build.versions)
-    edition = next(iter(editions)) if len(editions) == 1 else "Java"
-    return f"{edition} {version}"

@@ -68,7 +68,7 @@ async def test_public_values_and_incompatible_assignment_units(
 
     loaded = await transact(factory, lambda uow: uow.builds.get(build.id))
     assert loaded is not None
-    summary = await transact(factory, lambda uow: uow.builds.get_public_summaries([build.id]))
+    summary = await transact(factory, lambda uow: uow.build_queries.get_public_summaries([build.id]))
     for tag in (
         summary[0].tags[0],
         PublicBuildSummary.from_build(loaded).tags[0],

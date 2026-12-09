@@ -3,7 +3,7 @@
 from unittest.mock import AsyncMock, create_autospec
 
 from squid.bot.catalogue.build_feedback import BuildReportScreen, BuildVersionsScreen
-from squid.core.builds.application import BuildQueryService, BuildService
+from squid.core.builds.application import BuildCompatibilityService, BuildQueryService
 from squid.core.builds.domain import BuildCategory, BuildStatus
 from squid.core.builds.domain.compatibility import PendingVersionResults, VersionCompatibility
 from squid.core.builds.models import Door
@@ -44,7 +44,7 @@ async def test_versions_show_confirmed_and_waiting_results() -> None:
         may_decide=False,
         acting=AsyncMock(
             return_value=bot_application(
-                builds=create_autospec(BuildService, instance=True),
+                build_compatibility=create_autospec(BuildCompatibilityService, instance=True),
                 build_queries=create_autospec(BuildQueryService, instance=True),
             )
         ),
@@ -60,25 +60,25 @@ async def test_versions_show_confirmed_and_waiting_results() -> None:
 
 async def test_maintainers_settle_a_release_and_members_add_results() -> None:
     build = _door()
-    builds = create_autospec(BuildService, instance=True)
-    builds.report_compatibility.return_value = True
-    builds.pending_version_results.return_value = []
+    compatibility = create_autospec(BuildCompatibilityService, instance=True)
+    compatibility.report.return_value = True
+    compatibility.list_pending.return_value = []
     queries = create_autospec(BuildQueryService, instance=True)
     queries.get.return_value = build
     screen = BuildVersionsScreen(
         build,
         [PendingVersionResults(12, "Java 1.21.4", works=0, fails=2)],
         may_decide=True,
-        acting=AsyncMock(return_value=bot_application(builds=builds, build_queries=queries)),
+        acting=AsyncMock(return_value=bot_application(build_compatibility=compatibility, build_queries=queries)),
     )
     async with stage(screen) as ui:
         await ui.select("decide", ["Java 1.21.4"])
         ui.assert_within_limits()
         assert any("What is true for Java 1.21.4?" in text for text in ui.texts())
         await ui.press("fails")
-        builds.settle_version_results.assert_awaited_once_with(12, "Java 1.21.4", compatible=False)
+        compatibility.settle_reports.assert_awaited_once_with(12, "Java 1.21.4", compatible=False)
         assert any("Updated Java 1.21.4." in text for text in ui.texts())
 
         form = await ui.press_for_form("add")
         await form.submit({"version": "1.21.4", "works": "works"})
-    builds.report_compatibility.assert_awaited_once_with(12, "1.21.4", compatible=True)
+    compatibility.report.assert_awaited_once_with(12, "1.21.4", compatible=True)

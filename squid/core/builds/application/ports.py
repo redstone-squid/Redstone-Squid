@@ -83,20 +83,6 @@ class BuildRepository(BuildEditing, Protocol):
 
     async def save(self, build: Build) -> None: ...
 
-    async def report_compatibility(
-        self, build_id: int, version: str, *, compatible: bool, account_id: int, confirmed: bool
-    ) -> None: ...
-
-    async def pending_version_results(
-        self, build_id: int | None, offset: int = 0, limit: int | None = None
-    ) -> list[PendingVersionResults]: ...
-
-    async def version_result_page(self, selector: PageSelector, page_size: int) -> Page[PendingVersionResults]: ...
-
-    async def settle_version_results(
-        self, build_id: int, version: str, *, compatible: bool | None, reviewer_id: int
-    ) -> list[int | None]: ...
-
     async def set_status(self, build: Build, status: BuildStatus, *, feedback: str | None = None) -> None: ...
 
     async def approve(self, build: Build) -> None: ...
@@ -131,3 +117,24 @@ class BuildSchematicSummaryProvider(Protocol):
 class BuildUnitOfWork(PermissionUnitOfWork, Protocol):
     @property
     def builds(self) -> BuildRepository: ...
+
+
+class VersionReportRepository(Protocol):
+    async def report(
+        self, build_id: int, version: str, *, compatible: bool, account_id: int, confirmed: bool
+    ) -> None: ...
+
+    async def list_pending(
+        self, build_id: int | None, offset: int = 0, limit: int | None = None
+    ) -> list[PendingVersionResults]: ...
+
+    async def page_pending(self, selector: PageSelector, page_size: int) -> Page[PendingVersionResults]: ...
+
+    async def settle_reports(
+        self, build_id: int, version: str, *, compatible: bool | None, reviewer_id: int
+    ) -> list[int | None]: ...
+
+
+class BuildCompatibilityUnitOfWork(BuildUnitOfWork, Protocol):
+    @property
+    def version_reports(self) -> VersionReportRepository: ...

@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from typing import Protocol, override
 
 from squid.core.actors import Actor
-from squid.core.builds.application import BuildQueryService, BuildService
+from squid.core.builds.application import BuildCompatibilityService, BuildQueryService
 from squid.core.builds.application.queries import PublicBuildSummary
 from squid.core.pagination import ChronologicalSort, Page, PageSelector
 from squid.core.permissions.application import PermissionService
@@ -75,7 +75,7 @@ class QueueSources(Protocol):
     @property
     def catalogue_reports(self) -> CatalogueReports: ...
     @property
-    def builds(self) -> BuildService: ...
+    def build_compatibility(self) -> BuildCompatibilityService: ...
 
 
 class BuildReviewQueue(ReviewQueue):
@@ -145,7 +145,7 @@ class CatalogueReportQueue(ReviewQueue):
 class VersionResultQueue(ReviewQueue):
     @override
     async def _pending(self, sources: QueueSources, selector: PageSelector, page_size: int) -> Page[ReviewItem]:
-        pending_results_page = await sources.builds.pending_version_result_page(selector, page_size)
+        pending_results_page = await sources.build_compatibility.page_pending(selector, page_size)
         summaries_by_build_id = {
             summary.id: summary
             for summary in await sources.build_queries.get_summaries(

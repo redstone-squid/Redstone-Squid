@@ -3,11 +3,12 @@
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
+from typing import Any
 
 from sqlalchemy import and_, case, func, select, text
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import aliased
+from sqlalchemy.orm import aliased, raiseload, selectinload
 
 from squid.core.accounts.domain import IdentityProvider
 from squid.core.accounts.infrastructure.attribution import attributed_credits
@@ -32,6 +33,7 @@ from squid.core.messages.domain import MessageRef
 from squid.core.messages.models import Message
 from squid.core.sponsors import PublicSponsor
 from squid.core.tags.domain import TagSemanticKind
+from squid.core.tags.infrastructure.loading import assignment_display_options
 from squid.core.versions.domain import ReleaseCatalogue
 from squid.core.versions.infrastructure.catalogue import ReleaseSnapshot
 from squid.core.versions.models import Version
@@ -56,6 +58,20 @@ class BuildLoader:
 
     def __init__(self, media_base_url: str | None = None) -> None:
         self.media_base_url = media_base_url.rstrip("/") if media_base_url else None
+
+    @staticmethod
+    def load_options() -> tuple[Any, ...]:
+        """Load tags and links needed to populate a build.
+
+        BuildLoader batches creator and version lookups itself. raiseload prevents
+        accidental per-build queries through those relationships.
+        """
+        return (
+            selectinload(Build.tags).options(*assignment_display_options()),
+            selectinload(Build.links),
+            raiseload(Build.build_credits),
+            raiseload(Build.build_versions),
+        )
 
     async def retained_previews(self, session: AsyncSession, build_ids: Sequence[int]) -> dict[int, PublicBuildPreview]:
         if not self.media_base_url or not build_ids:
