@@ -123,10 +123,11 @@ class PostgresTagDefinitionRepository(TagDefinitionRepository):
             .subquery()
         )
         public = (TagDefinition.moderation_status == TagModerationStatus.APPROVED) & ~TagDefinition.withdrawn
+        # A broader tier can also be a root. Refreshing it during the relationship load
+        # would discard data already loaded for that root.
         return (
             select(TagDefinition)
             .where(TagDefinition.id.in_(roots))
-            .execution_options(populate_existing=True)
             .outerjoin(builds, builds.c.ancestor_id == TagDefinition.id)
             .outerjoin(records, records.c.ancestor_id == TagDefinition.id)
             .options(
