@@ -7,7 +7,7 @@ from pathlib import Path
 from packaging.requirements import Requirement
 from pytest_archon import archrule
 
-from tests.support.source_tree import source_tree
+from tests.support.source_tree import source_nodes, source_tree
 
 # Production Python roots shared by the syntax checks below. Individual rules may narrow this scope.
 SCAN_ROOTS = (
@@ -160,7 +160,7 @@ def test_submission_domain_does_not_import_pydantic() -> None:
     violations = [
         f"{path}:{node.lineno}"
         for path in Path("squid/core/submissions/domain").rglob("*.py")
-        for node in ast.walk(source_tree(path))
+        for node in source_nodes(source_tree(path))
         if (isinstance(node, ast.Import) and any(alias.name == "pydantic" for alias in node.names))
         or (isinstance(node, ast.ImportFrom) and node.module == "pydantic")
     ]
@@ -188,7 +188,7 @@ def test_background_tasks_use_owned_anyio_task_groups() -> None:
             for alias in node.names
             if alias.name in banned
         }
-        for node in ast.walk(tree):
+        for node in source_nodes(tree):
             if not isinstance(node, ast.Call):
                 continue
             if isinstance(node.func, ast.Name) and node.func.id in direct_aliases:
@@ -221,7 +221,7 @@ def test_framework_runtime_imports_are_declared_in_package_metadata() -> None:
         )
         own_distribution = project["name"]
         for path in source.rglob("*.py"):
-            for node in ast.walk(source_tree(path)):
+            for node in source_nodes(source_tree(path)):
                 if isinstance(node, ast.Import):
                     modules = (alias.name for alias in node.names)
                 elif isinstance(node, ast.ImportFrom) and node.module is not None:
@@ -283,7 +283,7 @@ def test_generic_planning_modules_do_not_depend_on_the_discord_backend() -> None
     blocked_modules = ("squid_ui.ext.discord",)
     violations: list[tuple[Path, int, str]] = []
     for path in generic:
-        for node in ast.walk(source_tree(path)):
+        for node in source_nodes(source_tree(path)):
             if isinstance(node, ast.Import):
                 imported = (alias.name for alias in node.names)
             elif isinstance(node, ast.ImportFrom) and node.module is not None:
@@ -361,7 +361,7 @@ def test_private_names_do_not_cross_distribution_boundaries() -> None:
             continue
         own = root.parent.name
         for path in root.rglob("*.py"):
-            for node in ast.walk(source_tree(path)):
+            for node in source_nodes(source_tree(path)):
                 if not isinstance(node, ast.ImportFrom) or node.module is None or node.level:
                     continue
                 source = _import_distribution(node.module)
@@ -385,7 +385,7 @@ def test_application_does_not_import_reactivity_internals() -> None:
     violations = [
         (str(path), node.lineno)
         for path in Path("squid").rglob("*.py")
-        for node in ast.walk(source_tree(path))
+        for node in source_nodes(source_tree(path))
         if isinstance(node, ast.ImportFrom) and node.module == "squid_reactivity.internals"
     ]
 
@@ -397,7 +397,7 @@ def test_reactive_package_has_no_hard_dependencies() -> None:
     allowed = sys.stdlib_module_names | {"squid_reactivity"}
     violations: list[tuple[Path, int, str]] = []
     for path in Path("packages/squid-reactivity/src").rglob("*.py"):
-        for node in ast.walk(source_tree(path)):
+        for node in source_nodes(source_tree(path)):
             if isinstance(node, ast.Import):
                 imported = ((node.lineno, alias.name) for alias in node.names)
             elif isinstance(node, ast.ImportFrom) and node.module is not None:
@@ -432,7 +432,7 @@ def test_only_the_bot_transport_uses_the_ui_packages() -> None:
     for path in Path("squid").rglob("*.py"):
         if path.parts[:2] == ("squid", "bot"):
             continue
-        for node in ast.walk(source_tree(path)):
+        for node in source_nodes(source_tree(path)):
             if isinstance(node, ast.Import):
                 imports = (alias.name for alias in node.names)
             elif isinstance(node, ast.ImportFrom) and node.module is not None:
@@ -452,7 +452,7 @@ def test_tr_is_the_only_direct_translation_entry_point() -> None:
     violations = [
         f"{path}:{node.lineno}: {node.func.id}"
         for path in _scanned_files()
-        for node in ast.walk(source_tree(path))
+        for node in source_nodes(source_tree(path))
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in retired
     ]
 
@@ -466,14 +466,14 @@ def test_static_layout_rendering_stays_behind_the_host_wrapper() -> None:
             continue
         tree = source_tree(path)
         aliases: dict[str, str] = {}
-        for node in ast.walk(tree):
+        for node in source_nodes(tree):
             if isinstance(node, ast.Import):
                 for alias in node.names:
                     aliases[alias.asname or alias.name] = alias.name
             elif isinstance(node, ast.ImportFrom) and node.module:
                 for alias in node.names:
                     aliases[alias.asname or alias.name] = f"{node.module}.{alias.name}"
-        for node in ast.walk(tree):
+        for node in source_nodes(tree):
             if not isinstance(node, ast.Call):
                 continue
             parts: list[str] = []
@@ -535,7 +535,7 @@ def test_migration_revisions_only_import_frozen_sql_entities() -> None:
     registry = "squid.core.persistence.alembic_entities"
     violations: list[str] = []
     for path in sorted(Path("squid/core/persistence/migrations/versions").glob("*.py")):
-        for node in ast.walk(source_tree(path)):
+        for node in source_nodes(source_tree(path)):
             if isinstance(node, ast.ImportFrom) and node.module == registry:
                 forbidden = [alias.name for alias in node.names if alias.name != "alembic_util_entities"]
             elif isinstance(node, ast.Import):
@@ -624,7 +624,7 @@ def test_production_modules_do_not_import_fuzz_engines() -> None:
     fuzz_packages = ("atheris", "hypothesis", "schemathesis")
     violations: list[tuple[Path, int, str]] = []
     for path in _scanned_files():
-        for node in ast.walk(source_tree(path)):
+        for node in source_nodes(source_tree(path)):
             if isinstance(node, ast.Import):
                 violations.extend(
                     (path, node.lineno, alias.name) for alias in node.names if alias.name.startswith(fuzz_packages)
@@ -651,7 +651,7 @@ def test_no_module_outside_the_adapter_names_the_native_engine() -> None:
     for path in _scanned_files():
         if path in ENGINE_REFERENCE_ALLOWLIST:
             continue
-        for node in ast.walk(source_tree(path)):
+        for node in source_nodes(source_tree(path)):
             if isinstance(node, ast.Import):
                 violations.extend(
                     (path, node.lineno, alias.name)
@@ -688,7 +688,7 @@ def test_application_modules_do_not_read_process_environment_directly() -> None:
     for path in _scanned_files():
         if path in ENVIRONMENT_ALLOWLIST:
             continue
-        for node in ast.walk(source_tree(path)):
+        for node in source_nodes(source_tree(path)):
             if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id == "os":
                 if node.attr in {"environ", "getenv"}:
                     violations.append((path, node.lineno, f"os.{node.attr}"))
@@ -705,7 +705,7 @@ def test_logging_calls_keep_message_templates_stable() -> None:
     violations: list[tuple[Path, int]] = []
     log_methods = {"debug", "info", "warning", "error", "exception", "critical", "log"}
     for path in _scanned_files():
-        for node in ast.walk(source_tree(path)):
+        for node in source_nodes(source_tree(path)):
             if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Attribute):
                 continue
             if node.func.attr not in log_methods:
@@ -745,7 +745,7 @@ def test_the_api_layer_names_a_discord_id_only_where_it_reads_one_off_an_account
         if path == allowed:
             continue
         tree = source_tree(path)
-        for node in ast.walk(tree):
+        for node in source_nodes(tree):
             match node:
                 case ast.Name(id="discord_id") | ast.Attribute(attr="discord_id"):
                     offenders.append(f"{path}:{node.lineno}")
@@ -821,7 +821,7 @@ def test_application_and_domain_layers_raise_only_structured_errors() -> None:
     counts: dict[str, int] = {}
     locations: dict[str, list[int]] = {}
     for path in _raises_application_layer_paths():
-        for node in ast.walk(source_tree(path)):
+        for node in source_nodes(source_tree(path)):
             if not isinstance(node, ast.Raise) or node.exc is None:
                 continue
             raised = node.exc.func if isinstance(node.exc, ast.Call) else node.exc
@@ -853,7 +853,7 @@ def test_minecraft_authorization_does_not_import_account_persistence() -> None:
     """Minecraft authorization consumes the account-owned application port, never its tables."""
     violations: list[str] = []
     for path in Path("squid/core/minecraft_auth").rglob("*.py"):
-        for node in ast.walk(source_tree(path)):
+        for node in source_nodes(source_tree(path)):
             if isinstance(node, ast.Import):
                 imports = (alias.name for alias in node.names)
             elif isinstance(node, ast.ImportFrom) and node.module is not None:
@@ -889,7 +889,7 @@ def test_the_engine_needs_no_transport_install() -> None:
     }
     violations: list[str] = []
     for path in root.rglob("*.py"):
-        for node in ast.walk(source_tree(path)):
+        for node in source_nodes(source_tree(path)):
             if isinstance(node, ast.Import):
                 imported = {alias.name for alias in node.names}
             elif isinstance(node, ast.ImportFrom) and node.module is not None:

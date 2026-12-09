@@ -16,3 +16,9 @@ def source_tree(path: Path) -> ast.Module:
 @cache
 def _source_tree(path: Path) -> ast.Module:
     return ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+
+
+@cache
+def source_nodes(tree: ast.Module) -> tuple[ast.AST, ...]:
+    """Share one traversal of a parsed module across read-only architecture checks."""
+    return tuple(ast.walk(tree))

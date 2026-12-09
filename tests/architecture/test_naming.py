@@ -13,6 +13,7 @@ import inspect
 import pkgutil
 import re
 from collections import defaultdict
+from functools import cache
 from pathlib import Path
 from types import ModuleType
 
@@ -23,7 +24,7 @@ import squid_ui
 import squid_ui.ext.discord
 import squid_ui.ext.slack
 import squid_ui_widgets
-from tests.support.source_tree import source_tree
+from tests.support.source_tree import source_nodes, source_tree
 
 PACKAGE_SOURCE_ROOTS = (
     Path("packages/squid-ui/src"),
@@ -315,12 +316,13 @@ def test_ui_public_callables_have_docstrings() -> None:
     assert not missing, f"exported UI callables without docstrings: {sorted(missing)}"
 
 
+@cache
 def _classes_in_source() -> list[tuple[Path, ast.ClassDef]]:
     return [
         (path, node)
         for root in PACKAGE_SOURCE_ROOTS
         for path in root.rglob("*.py")
-        for node in ast.walk(source_tree(path))
+        for node in source_nodes(source_tree(path))
         if isinstance(node, ast.ClassDef)
     ]
 
@@ -330,7 +332,7 @@ def _functions_in_source() -> list[tuple[Path, ast.FunctionDef | ast.AsyncFuncti
         (path, node)
         for root in PACKAGE_SOURCE_ROOTS
         for path in root.rglob("*.py")
-        for node in ast.walk(source_tree(path))
+        for node in source_nodes(source_tree(path))
         if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef)
     ]
 
@@ -398,7 +400,7 @@ def test_replaced_package_and_module_names_stay_retired() -> None:
     for root in PACKAGE_SOURCE_ROOTS:
         for path in root.rglob("*.py"):
             tree = source_tree(path)
-            for node in ast.walk(tree):
+            for node in source_nodes(tree):
                 if isinstance(node, ast.Import):
                     imported.extend(alias.name.split(".", maxsplit=1)[0] for alias in node.names)
                 elif isinstance(node, ast.ImportFrom) and node.module is not None:
@@ -416,12 +418,13 @@ def test_retired_verbs_stay_retired() -> None:
     assert not offenders, f"use the dictionary verb instead; see docs/squid-vocabulary.md: {offenders}"
 
 
-def _identifier_words(name: str) -> set[str]:
-    return {
+@cache
+def _identifier_words(name: str) -> frozenset[str]:
+    return frozenset(
         word.lower()
         for part in name.strip("_").split("_")
         for word in re.findall(r"[A-Z]+(?![a-z])|[A-Z]?[a-z0-9]+", part)
-    }
+    )
 
 
 def _annotation_names(annotation: ast.expr | None) -> set[str]:
@@ -441,7 +444,7 @@ def test_retired_identifier_words_stay_retired() -> None:
     for root in PACKAGE_SOURCE_ROOTS:
         for path in root.rglob("*.py"):
             tree = source_tree(path)
-            for node in ast.walk(tree):
+            for node in source_nodes(tree):
                 name = None
                 if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
                     name = node.name
@@ -468,7 +471,7 @@ def test_annotated_identifiers_follow_their_type_vocabulary() -> None:
     for root in PACKAGE_SOURCE_ROOTS:
         for path in root.rglob("*.py"):
             tree = source_tree(path)
-            for node in ast.walk(tree):
+            for node in source_nodes(tree):
                 pairs: list[tuple[str, ast.expr | None]] = []
                 if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
                     pairs.append((node.name, node.returns))
@@ -498,7 +501,7 @@ def test_constructor_assigned_identifiers_follow_their_type_vocabulary() -> None
     for root in PACKAGE_SOURCE_ROOTS:
         for path in root.rglob("*.py"):
             tree = source_tree(path)
-            for node in ast.walk(tree):
+            for node in source_nodes(tree):
                 if not isinstance(node, ast.Assign) or not isinstance(node.value, ast.Call):
                     continue
                 constructor = node.value.func
