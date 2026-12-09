@@ -19,6 +19,16 @@ class TagSemanticKind(StrEnum):
     SHOWCASE = "showcase"
 
 
+class PatternGroup(StrEnum):
+    """Pattern sections in door rules order."""
+
+    DOOR_BLOCK_ARRANGEMENT = "door_block_arrangement"
+    DOOR_BLOCK_COMPOSITION = "door_block_composition"
+    HALLWAY_ARRANGEMENT = "hallway_arrangement"
+    HALLWAY_COMPOSITION = "hallway_composition"
+    MODIFIER = "modifier"
+
+
 class TagValueType(StrEnum):
     """The scalar value attached to a tag."""
 

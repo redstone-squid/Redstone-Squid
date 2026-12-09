@@ -44,6 +44,7 @@ from squid.core.persistence.base import Base
 from squid.core.persistence.mixins import AuditTimestampsMixin, CreatedAtMixin, SlugMixin
 from squid.core.persistence.types import InstantUTC, StrEnumText
 from squid.core.tags.domain import (
+    PatternGroup,
     RecordOperator,
     TagAuthority,
     TagModerationStatus,
@@ -172,6 +173,7 @@ class TagDefinition(SlugMixin, AuditTimestampsMixin, Revisioned, Base, kw_only=T
     authority: Mapped[TagAuthority] = mapped_column(StrEnumText(TagAuthority), nullable=False)
     semantic_kind: Mapped[TagSemanticKind] = mapped_column(StrEnumText(TagSemanticKind), nullable=False)
     edition: Mapped[Edition | None] = mapped_column(Text, default=None)
+    pattern_group: Mapped[PatternGroup | None] = mapped_column(StrEnumText(PatternGroup), default=None)
     restriction_type: Mapped[str | None] = mapped_column(Text, default=None)
     value_type: Mapped[TagValueType] = mapped_column(StrEnumText(TagValueType), nullable=False)
     record_operator: Mapped[RecordOperator | None] = mapped_column(StrEnumText(RecordOperator), default=None)

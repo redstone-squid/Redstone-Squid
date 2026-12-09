@@ -137,6 +137,7 @@ def _apply_definition(row: TagDefinition, tag: OfficialTag, now: Instant) -> Non
     row.display_name = tag.name
     row.normalized_name = tag.normalized_name
     row.semantic_kind = tag.kind
+    row.pattern_group = tag.group
     row.restriction_type = tag.restriction
     row.value_type = tag.value_type
     row.record_operator = tag.record
@@ -200,6 +201,7 @@ async def export_official_tags(session: AsyncSession) -> list[OfficialTag]:
             key=row.stable_key,
             name=row.display_name,
             kind=row.semantic_kind,
+            group=row.pattern_group,
             restriction=row.restriction_type,
             rank=row.title_rank,
             record=row.record_operator,

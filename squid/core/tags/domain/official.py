@@ -18,7 +18,7 @@ from decimal import Decimal
 from enum import StrEnum
 from functools import cached_property
 
-from squid.core.tags.domain.models import RecordOperator, TagSemanticKind, TagValueType
+from squid.core.tags.domain.models import PatternGroup, RecordOperator, TagSemanticKind, TagValueType
 from squid.core.versions.domain import Edition
 
 TITLE_GRAMMAR_REVISION = 1
@@ -69,6 +69,7 @@ class OfficialTag:
     key: str
     name: str
     kind: TagSemanticKind
+    group: PatternGroup | None = None
     restriction: str | None = None
     rank: int | None = None
     record: RecordOperator | None = None
