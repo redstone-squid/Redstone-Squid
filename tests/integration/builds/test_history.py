@@ -223,11 +223,18 @@ async def test_merge_and_delete_retain_history(sessions: async_sessionmaker[Asyn
 
 async def test_migration_preserves_history(sessions: async_sessionmaker[AsyncSession]) -> None:
     build_id = await seed(sessions)
+    factory = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
+    async with factory() as uow:
+        (created,) = (await uow.build_history.list_history(build_id)).items
+        original = await uow.build_history.get_history_entry(build_id, created.id)
+        assert original is not None
+
     config = Config(toml_file="pyproject.toml")
     command.downgrade(config, "d0a5f8b3c6e9")
     command.upgrade(config, "head")
-    async with SqlAlchemyUnitOfWork(sessions, TEST_WORKER) as uow:
-        assert (await uow.build_history.list_history(build_id)).total == 1
+    async with factory() as uow:
+        # Completion-date backfills append their own edits to the timeline.
+        assert await uow.build_history.get_history_entry(build_id, created.id) == original
 
 
 async def test_writes_after_scope_exit_roll_back_the_transaction(sessions: async_sessionmaker[AsyncSession]) -> None:
