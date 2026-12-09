@@ -26,6 +26,7 @@ from squid.core.submissions.domain import (
     SubmissionAttentionIssue,
     SubmissionAttentionReason,
 )
+from squid.core.submissions.domain.build_edit import EditFileSelection
 from squid.core.submissions.domain.finalization import FinalizationJobStatus
 from squid.core.submissions.domain.source_files import SubmissionSourceFile
 from squid.core.submissions.errors import DraftCapacityExceededError
@@ -74,7 +75,13 @@ class FinalizationRecorder(ActorBound, SubmissionFinalizationService):
 
     @override
     async def submit(
-        self, draft_id: UUID, *, locale: str | None, now: Instant | None = None, comment: str | None = None
+        self,
+        draft_id: UUID,
+        *,
+        locale: str | None,
+        now: Instant | None = None,
+        comment: str | None = None,
+        files: EditFileSelection | None = None,
     ) -> FinalizationJobSnapshot:
         actor = self.acting_actor()
         await self.submit_calls(draft_id, actor, locale=locale)

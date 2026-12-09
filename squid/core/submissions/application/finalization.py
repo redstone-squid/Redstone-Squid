@@ -15,7 +15,7 @@ from uuid import UUID
 from whenever import Instant
 
 from squid.core.actors import ActingContext, Actor, AnonymousActor, UserActor
-from squid.core.errors import DataIntegrityError, InvalidStateError
+from squid.core.errors import DataIntegrityError, InvalidStateError, ValidationError
 from squid.core.i18n import tr
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector
 from squid.core.permissions.errors import PermissionDeniedError
@@ -32,7 +32,7 @@ from squid.core.submissions.application.preparation import (
     SubmissionPreparation,
 )
 from squid.core.submissions.domain import DraftRevisionConflictError, DraftStatus
-from squid.core.submissions.domain.build_edit import DraftEditResult
+from squid.core.submissions.domain.build_edit import DraftEditResult, EditFileSelection
 from squid.core.submissions.domain.finalization import (
     BuildSubmissionRejected,
     BuildSubmissionResult,
@@ -217,7 +217,9 @@ class DraftEditor(Protocol):
         *,
         iteration_note: str | None = None,
     ) -> StoredDraft: ...
-    async def finish(self, draft_id: UUID, locale: str | None, *, comment: str | None = None) -> DraftEditResult: ...
+    async def finish(
+        self, draft_id: UUID, locale: str | None, *, comment: str | None = None, files: EditFileSelection | None = None
+    ) -> DraftEditResult: ...
     async def rebase(self, draft_id: UUID, expected_revision: int) -> StoredDraft: ...
 
 
@@ -253,7 +255,13 @@ class SubmissionFinalizationService:
         self._retention_days = retention_days
 
     async def submit(
-        self, draft_id: UUID, *, locale: str | None, now: Instant | None = None, comment: str | None = None
+        self,
+        draft_id: UUID,
+        *,
+        locale: str | None,
+        now: Instant | None = None,
+        comment: str | None = None,
+        files: EditFileSelection | None = None,
     ) -> SubmissionRequestResult | DraftEditResult:
         """Queue a validated draft or retain the issues that prevent finalization.
 
@@ -266,7 +274,10 @@ class SubmissionFinalizationService:
         if current.edit_source is not None:
             if self.editor is None:
                 raise InvalidStateError
-            return await self.editor.finish(draft_id, locale, comment=comment)
+            return await self.editor.finish(draft_id, locale, comment=comment, files=files)
+        if files is not None:
+            msg = "File edits require a draft of a published build."
+            raise ValidationError(msg)
         return await self._submit(current, actor, locale=locale, now=now or Instant.now(), refresh_retention=True)
 
     async def _submit(

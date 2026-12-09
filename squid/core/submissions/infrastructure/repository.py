@@ -35,7 +35,7 @@ from squid.core.submissions.domain import (
     FieldOperation,
     FieldOperationKind,
 )
-from squid.core.submissions.domain.build_edit import DraftEditResult, DraftEditSource
+from squid.core.submissions.domain.build_edit import DraftEditResult, DraftEditSource, DraftFileEdit, EditFileSelection
 from squid.core.submissions.domain.source_files import SubmissionSourceFile
 from squid.core.submissions.errors import (
     DraftAccessDeniedError,
@@ -44,6 +44,7 @@ from squid.core.submissions.errors import (
     DraftNotFoundError,
     DraftStateConflictError,
 )
+from squid.core.submissions.infrastructure.edit_files import BuildFileEditor
 from squid.core.submissions.infrastructure.issues import decode_issues, encode_issues
 from squid.core.submissions.models.entities import (
     SubmissionDraft,
@@ -95,6 +96,22 @@ class PostgresDraftRepository(DraftRepository):
             session, _needing_attention(select(SubmissionDraft), now), selector, page_size=page_size, total=total or 0
         )
         return replace(page, items=await _with_editors(session, page.items))
+
+    @override
+    async def capacity_used(self, account_id: int, *, now: Instant) -> int:
+        return (
+            await self._session().scalar(
+                select(func.count())
+                .select_from(SubmissionDraft)
+                .where(
+                    SubmissionDraft.owner_account_id == account_id,
+                    SubmissionDraft.status.in_(_ACTIVE_STATUSES),
+                    SubmissionDraft.unexpired(now),
+                    SubmissionDraft.inferred.is_(False),
+                )
+            )
+            or 0
+        )
 
     @override
     async def list_active_for_account(
@@ -202,8 +219,13 @@ class PostgresDraftRepository(DraftRepository):
         session.add(model)
         return _to_stored(model)
 
+    async def file_edit(self, draft_id: UUID, build_id: int, selection: EditFileSelection) -> DraftFileEdit | None:
+        return await BuildFileEditor(self._session).capture(draft_id, build_id, selection)
+
     async def lock_edit(self, draft_id: UUID) -> StoredDraft:
-        return _to_stored(await self._locked(self._session(), draft_id))
+        session = self._session()
+        await lock_uuid(session, draft_id, namespace=AdvisoryLockNamespace.SUBMISSION_DRAFT_LIFECYCLE)
+        return _to_stored(await self._locked(session, draft_id))
 
     async def finish_edit(self, draft_id: UUID, result: DraftEditResult, now: Instant) -> None:
         model = await self._locked(self._session(), draft_id)

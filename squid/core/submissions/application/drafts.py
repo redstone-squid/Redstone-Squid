@@ -204,6 +204,8 @@ class DraftRepository(Protocol):
 
     async def list_attention(self, *, selector: PageSelector, page_size: int, now: Instant) -> Page[StoredDraft]: ...
 
+    async def capacity_used(self, account_id: int, *, now: Instant) -> int: ...
+
     async def list_active_for_account(
         self,
         account_id: int,
@@ -462,8 +464,12 @@ class SubmissionDraftService:
             await uow.commit()
             return result
 
-    async def capacity(self) -> int:
-        return await self._capacity.limit_for(self._actor.require_account_id())
+    async def capacity(self) -> tuple[int, bool]:
+        account_id = self._actor.require_account_id()
+        limit = await self._capacity.limit_for(account_id)
+        async with self._uow_factory() as uow:
+            count = await uow.submission_drafts.capacity_used(account_id, now=self._now())
+        return limit, count < limit
 
     async def list_active(self, *, limit: int = 10) -> tuple[StoredDraft, ...]:
         """List a bounded newest-first view of the unexpired active drafts an account owns or edits."""

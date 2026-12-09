@@ -4,6 +4,7 @@ import math
 from collections.abc import Callable
 from decimal import Decimal
 from functools import partial
+from pathlib import Path
 from unittest.mock import AsyncMock
 from uuid import uuid4
 
@@ -17,6 +18,7 @@ from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.config import EMBEDDING_DIMENSION
 from squid.core.accounts.models import Account, AccountIdentity
 from squid.core.actors import ActingContext, Actor, AnonymousActor, UserActor, WorkerActor
+from squid.core.artifacts.infrastructure import LocalArtifactStore
 from squid.core.auth.application.viewer import ViewerQueries
 from squid.core.auth.infrastructure.viewer import PostgresViewerRepository
 from squid.core.builds.application import BuildService
@@ -43,6 +45,8 @@ from squid.core.edits.application import EditExecutor
 from squid.core.edits.domain import EditCommand, EditResult, EditValues, LatestRevision, Revision, RevisionConflictError
 from squid.core.errors import AuthorizationError, NotFoundError
 from squid.core.events import DomainEvent
+from squid.core.media.application.build_media import PublishedBuildMedia
+from squid.core.media.domain import MediaLimits
 from squid.core.pagination import FIRST_PAGE
 from squid.core.permissions.application.services import PermissionService
 from squid.core.permissions.domain.catalogue import (
@@ -51,10 +55,22 @@ from squid.core.permissions.domain.catalogue import (
     BUILD_SUBMISSION_RECLASSIFY,
 )
 from squid.core.permissions.models import PermissionGrant
+from squid.core.schematics.application import IngestedSchematic
+from squid.core.schematics.application.services import SchematicService
+from squid.core.schematics.application.storage import SchematicStorageService
+from squid.core.schematics.domain.models import SchematicFormat
+from squid.core.schematics.errors import SchematicNotFoundError
 from squid.core.submissions.application.build_drafts import BuildDraftEditor
 from squid.core.submissions.application.decisions import SubmissionReviews
 from squid.core.submissions.application.drafts import SubmissionDraftService
 from squid.core.submissions.domain import DraftChange, DraftChangeKey, FieldOperation, FieldOperationKind
+from squid.core.submissions.domain.build_edit import EditFileSelection
+from squid.core.submissions.domain.finalization import (
+    SchematicRightsPolicy,
+    SubmissionSchematicLicense,
+    SubmissionSchematicVisibility,
+)
+from squid.core.submissions.domain.schematics import DraftSchematic, DraftSchematicState
 from squid.core.submissions.errors import SubmissionNotPendingError
 from squid.core.submissions.models.reviews import BuildSubmission
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagValueType
@@ -63,10 +79,12 @@ from squid.core.voting.application.services import VoteService
 from squid.core.voting.domain import BuildEditVoteTarget, VoteChoice, VoteKind, Voter, VoteSessionResult
 from squid.core.voting.models import VoteSession
 from squid.worker.events import ApplyBuildVoteOutcomeHandler
+from tests.integration.media.test_jobs_repository import completed_artifacts, upload
 from tests.support.build_edits import build_edit_session
 from tests.support.database import TEST_WORKER, acting_as
 from tests.support.submission_form import Forms
 from tests.support.submission_targets import seed_account_and_version
+from tests.unit.schematics.fakes import FakeSchematicAnalyzer, FakeVersionResolver, make_analysis
 
 
 async def setup(
@@ -991,3 +1009,101 @@ async def test_iteration_starts_an_independent_prefilled_draft(
     assert saved.iteration_note == "Moved the reset circuit."
     assert saved.snapshot.answers["capture_width"] == 7
     assert {"server_ip", "completion", "links"}.isdisjoint(saved.snapshot.answers)
+
+
+@pytest.mark.parametrize("with_media", [False, True])
+async def test_file_only_edit_publishes_and_removes_reviewed_attachments(
+    migrated_session_factory: async_sessionmaker[AsyncSession], tmp_path: Path, with_media: bool
+) -> None:
+    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
+    builds, _, owner, build = await setup(migrated_session_factory)
+    async with factory() as uow, uow.builds.editing(actor="review", source="test"):
+        source_build = await uow.builds.get_for_update(build.id)
+        assert source_build is not None
+        source_build.submission_status = BuildStatus.APPROVED
+        await uow.commit()
+    async with migrated_session_factory.begin() as session:
+        session.add(
+            PermissionGrant(pattern=BUILD_SUBMISSION_CREATE.name, effect=1, subject_account_id=owner.account_id)
+        )
+    registry = CheckedInFormManifestRegistry()
+    permissions = PermissionService(uow_factory=factory)
+    editor = BuildDraftEditor(
+        SubmissionDraftService(registry, permissions=permissions, uow_factory=factory, actor=owner),
+        builds(actor=owner),
+        Forms(),
+        permissions,
+        factory,
+        actor=owner,
+    )
+    manifest = await registry.edit(locale="en")
+    caps = frozenset(f.required_capability for f in manifest.fields_for("other") if f.required_capability)
+    draft = await editor.create(build.id, "other", caps, "en")
+    objects = LocalArtifactStore(tmp_path)
+    media = PublishedBuildMedia(factory, objects, public_base_url="https://example.test")
+    uploaded = upload(draft_id=draft.snapshot.id)
+    if with_media:
+        async with factory() as uow:
+            await uow.media_jobs.enqueue(uploaded, MediaLimits())
+            await uow.commit()
+        async with factory() as uow:
+            (claim,) = await uow.media_jobs.claim(limit=1)
+            assert await uow.media_jobs.complete(claim, completed_artifacts(), MediaLimits())
+            await uow.commit()
+        draft = await editor.drafts.get_accessible(draft.snapshot.id)
+        output, _ = completed_artifacts()
+        await objects.put(output.object_key, b"normalized", content_type=output.content_type)
+    storage = SchematicStorageService(objects, uow_factory=factory, actor=owner)
+    schematics = SchematicService(
+        FakeSchematicAnalyzer(),
+        storage,
+        AsyncMock(),
+        FakeVersionResolver(),
+        permissions=permissions,
+        poisoned=set(),
+        actor=owner,
+    )
+    digest = await storage.put_file(b"schematic bytes", source_format=SchematicFormat.LITEMATIC)
+    source = DraftSchematic(uuid4(), "edit.litematic", digest, len(b"schematic bytes"), DraftSchematicState.UPLOADING)
+    async with factory() as uow:
+        await uow.draft_schematics.register(draft, source, owner.require_account_id())
+        await uow.draft_schematics.finish_upload(source.id, succeeded=True)
+        await uow.draft_schematics.finish_analysis(source, IngestedSchematic(digest, make_analysis(sha256=digest)))
+        await uow.commit()
+    selection = EditFileSelection(
+        schematic_policy=SchematicRightsPolicy(
+            SubmissionSchematicVisibility.PUBLIC_DOWNLOAD, SubmissionSchematicLicense.CC0_1_0, rights_attested=True
+        )
+    )
+    for removing in (False, True):
+        base = draft.edit_source
+        assert base is not None
+        result = await editor.finish(draft.snapshot.id, "en", files=selection)
+        assert result.review_vote_id is not None
+        vote = await VoteService(uow_factory=factory, actor=owner).get_session(result.review_vote_id)
+        assert vote is not None
+        assert isinstance(vote.target, BuildEditVoteTarget)
+        assert bool(await schematics.list_public_for_build(build.id)) == removing
+        assert bool(await media.outputs(build.id)) == (with_media and removing)
+        async with factory() as uow:
+            assert source.id not in await uow.draft_schematics.cleanup_candidates(limit=20)
+        assert await builds(actor=WorkerActor(worker_name="events.core.vote_session.closed")).apply_reviewed_edit(
+            vote.target, author_account_id=owner.require_account_id(), vote_id=vote.id
+        )
+        revised = await builds(actor=owner).get(build.id)
+        assert revised is not None
+        assert revised.revision > base.revision
+        if not removing:
+            (published,) = await schematics.list_public_for_build(build.id)
+            assert (await schematics.public_download(build.id, published.id)).content == b"schematic bytes"
+            draft = await editor.create(build.id, "other", caps, "en")
+            selection = EditFileSelection(
+                remove_schematics=(published.id,), remove_media=(uploaded.id,) if with_media else ()
+            )
+            if with_media:
+                (item,) = await media.outputs(build.id, upload_id=uploaded.id)
+                assert await objects.get(item.object_key, max_bytes=item.byte_size) == b"normalized"
+        else:
+            assert not await media.outputs(build.id)
+            with pytest.raises(SchematicNotFoundError):
+                await schematics.public_download(build.id, selection.remove_schematics[0])

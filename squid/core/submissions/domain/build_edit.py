@@ -5,6 +5,29 @@ from dataclasses import dataclass
 from uuid import UUID
 
 from squid.core.errors import JSONValue
+from squid.core.submissions.domain.finalization import SchematicRightsPolicy, SubmissionSchematicVisibility
+
+
+@dataclass(frozen=True, slots=True)
+class EditFileSelection:
+    """Published attachments to remove and the distribution grant for newly uploaded schematics."""
+
+    remove_media: tuple[UUID, ...] = ()
+    remove_schematics: tuple[int, ...] = ()
+    schematic_policy: SchematicRightsPolicy = SchematicRightsPolicy(
+        SubmissionSchematicVisibility.REVIEWER_ONLY, None, rights_attested=False
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class DraftFileEdit:
+    """The exact files frozen when a draft is submitted for review."""
+
+    draft_id: UUID
+    media: tuple[UUID, ...]
+    schematics: tuple[UUID, ...]
+    primary: UUID | None
+    selection: EditFileSelection
 
 
 @dataclass(frozen=True, slots=True)

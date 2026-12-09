@@ -57,6 +57,7 @@ from squid.core.submissions.domain import (
     FinalizationJobStatus,
     SubmissionAttentionReason,
 )
+from squid.core.submissions.domain.build_edit import EditFileSelection
 
 StableIdentifier = Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]{0,63}$")]
 ClientInstanceIdentifier = Annotated[str, Field(min_length=1, max_length=128, pattern=r"^[A-Za-z0-9_.:-]+$")]
@@ -511,6 +512,7 @@ class DraftListResponse(StrictSchema):
     """Bounded active drafts one authenticated account owns or edits."""
 
     limit: int
+    can_create: bool
     drafts: list[DraftSummaryResponse] = Field(max_length=10)
 
 
@@ -549,6 +551,7 @@ class DraftManifestUpgradeRequest(StrictSchema):
 
 
 class DraftSubmitRequest(StrictSchema):
+    files: EditFileSelection | None = None
     comment: str | None = Field(default=None, max_length=1000)
 
 

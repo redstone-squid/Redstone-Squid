@@ -55,6 +55,8 @@ class PublishedMediaItem:
     embed_url: str | None = None
     """A player for a linked video from a host the site can embed."""
 
+    upload_id: UUID | None = None
+
     @classmethod
     def retained(
         cls,
@@ -77,6 +79,7 @@ class PublishedMediaItem:
             thumbnail_url=f"{url}/thumbnail" if preview_ready else None,
             medium_url=f"{url}/thumbnail?size=medium" if preview_ready else None,
             content_type=content_type,
+            upload_id=upload_id,
         )
 
     @classmethod

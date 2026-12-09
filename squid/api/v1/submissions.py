@@ -94,7 +94,7 @@ from squid.core.submissions.application.reviews import (
     SubmissionStatus,
     SubmissionSummary,
 )
-from squid.core.submissions.domain.build_edit import DraftEditResult
+from squid.core.submissions.domain.build_edit import DraftEditResult, EditFileSelection
 
 
 class SubmissionFormReader(Protocol):
@@ -121,7 +121,7 @@ class SubmissionDraftCommands(Protocol):
         source_installation_id: UUID | None = None,
     ) -> StoredDraft: ...
 
-    async def capacity(self) -> int: ...
+    async def capacity(self) -> tuple[int, bool]: ...
 
     async def list_active(self, *, limit: int = 10) -> tuple[StoredDraft, ...]: ...
 
@@ -151,7 +151,7 @@ class SubmissionFinalizationCommands(Protocol):
     def editor(self) -> DraftEditor | None: ...
 
     async def submit(
-        self, draft_id: UUID, *, locale: str | None, comment: str | None = None
+        self, draft_id: UUID, *, locale: str | None, comment: str | None = None, files: EditFileSelection | None = None
     ) -> SubmissionRequestResult | DraftEditResult: ...
 
     async def status(self, draft_id: UUID) -> SubmissionRequestResult | DraftEditResult | None: ...
@@ -356,8 +356,10 @@ async def list_drafts(drafts: Drafts, context: SubmissionContext) -> DraftListRe
     """Return at most ten compact active drafts the signed-in account owns or edits."""
     active = await drafts.list_active()
     account_id = context.effective.require_account_id()
+    limit, can_create = await drafts.capacity()
     return DraftListResponse(
-        limit=await drafts.capacity(),
+        limit=limit,
+        can_create=can_create,
         drafts=[DraftSummaryResponse.from_domain(draft, await drafts.progress(draft), account_id) for draft in active],
     )
 
@@ -677,7 +679,10 @@ async def submit_draft(
     state. Otherwise return the durable attempt that performs finalization.
     """
     snapshot = await finalization.submit(
-        draft_id, locale=locale_for_request(request), comment=data.comment if data else None
+        draft_id,
+        locale=locale_for_request(request),
+        comment=data.comment if data else None,
+        files=data.files if data else None,
     )
     if isinstance(snapshot, DraftEditResult):
         return snapshot

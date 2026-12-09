@@ -5,6 +5,7 @@ from dataclasses import replace
 from functools import cache
 from uuid import UUID
 
+from pydantic import TypeAdapter
 from whenever import Instant
 
 from squid.core.actors import Actor, WorkerActor
@@ -40,6 +41,7 @@ from squid.core.permissions.domain.catalogue import (
     BUILD_SUBMISSION_REJECT,
     REPORT_SUBMIT,
 )
+from squid.core.submissions.domain.build_edit import DraftFileEdit
 from squid.core.unit_of_work import UnitOfWorkFactory
 from squid.core.voting.domain import BuildEditVoteTarget
 
@@ -323,10 +325,16 @@ class BuildService:
                 return False
             before = BuildState.of(build)
             try:
-                await self._apply_state(build, before.edited(target.patch))
+                patch = dict(target.patch)
+                document = patch.pop("draft_files", None)
+                files = TypeAdapter(DraftFileEdit).validate_python(document) if document is not None else None
+                await self._apply_state(build, before.edited(patch))
             except ValidationError:
                 return False
-            if before.changes_to(BuildState.of(build)) != target.changes:
+            changes = before.changes_to(BuildState.of(build))
+            if files is not None:
+                changes = (*changes, ("draft_files", None, document))
+            if changes != target.changes:
                 return False
             async with uow.builds.editing(
                 actor=author_account_id,
@@ -337,6 +345,8 @@ class BuildService:
                 correlation_id=str(vote_id),
             ):
                 await uow.builds.save(build)
+                if files is not None:
+                    await uow.builds.apply_files(build, files, author_account_id)
             await uow.commit()
             return True
 

@@ -92,7 +92,7 @@ class AuthoritativeDraftArtifactReadiness:
         """Return verified artifact IDs and any issues that prevent finalization."""
         jobs = await self._media.list_for_draft(draft_id)
         schematic = await self._schematics.read_for_draft(draft_id)
-        media_ids, issues = _assess_media(draft_id, jobs, self._media_limits)
+        media_ids, issues = assess_media(draft_id, jobs, self._media_limits)
         intake_issues = await self._intake.issues_for_draft(draft_id) if self._intake is not None else ()
         return SubmissionArtifactReadiness(
             schematic_state=schematic.state,
@@ -102,7 +102,7 @@ class AuthoritativeDraftArtifactReadiness:
         )
 
 
-def _assess_media(
+def assess_media(
     draft_id: UUID,
     jobs: Sequence[MediaJobSnapshot],
     limits: MediaLimits,

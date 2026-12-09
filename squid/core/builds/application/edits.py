@@ -11,6 +11,8 @@ from dataclasses import dataclass
 from typing import Protocol
 from uuid import UUID, uuid4
 
+from pydantic import TypeAdapter
+
 from squid.core.actors import Actor
 from squid.core.builds.application.edit_values import BuildState
 from squid.core.builds.application.ports import BuildUnitOfWork
@@ -41,6 +43,7 @@ from squid.core.permissions.application.services import PermissionService
 from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_APPROVE, BUILD_SUBMISSION_REJECT
 from squid.core.settings.application.ports import SettingsUnitOfWork
 from squid.core.settings.domain.runtime import RuntimeSettings
+from squid.core.submissions.domain.build_edit import DraftFileEdit
 from squid.core.voting.domain import BuildEditVoteTarget
 
 BUILD_STATUS_EDIT = "build.status"
@@ -76,6 +79,7 @@ class BuildFieldsUnitOfWork(BuildEditUnitOfWork, SettingsUnitOfWork, Protocol):
 @dataclass(frozen=True, slots=True, kw_only=True)
 class PreparedBuildEdit(PreparedEdit):
     build: Build
+    files: DraftFileEdit | None = None
     comment: str | None = None
     submission_id: UUID | None = None
 
@@ -86,7 +90,13 @@ class BuildFieldsEdit:
         self._suggestions = suggestions
 
     async def prepare(
-        self, uow: BuildFieldsUnitOfWork, actor: Actor, command: EditCommand, *, draft_owner_id: int | None = None
+        self,
+        uow: BuildFieldsUnitOfWork,
+        actor: Actor,
+        command: EditCommand,
+        *,
+        draft_owner_id: int | None = None,
+        files: DraftFileEdit | None = None,
     ) -> PreparedBuildEdit:
         if actor.linked_account_id is None:
             raise AccountRequiredError
@@ -120,6 +130,9 @@ class BuildFieldsEdit:
         require_revision(expected, current.revision)
         after = BuildState.of(build)
         changes = before.changes_to(after)
+        if files is not None:
+            requested["draft_files"] = TypeAdapter(DraftFileEdit).dump_python(files, mode="json")
+            changes = (*changes, ("draft_files", None, requested["draft_files"]))
         changed = {key for key, _, _ in changes}
         decision = await self._builds.edit_decision(current, changed, actor=actor, uow=uow)
         suggestion = (
@@ -161,9 +174,10 @@ class BuildFieldsEdit:
             )
         return PreparedBuildEdit(
             before.values(),
-            after.values(),
+            EditValues.of(after.document() | {"draft_files": requested["draft_files"]}) if files else after.values(),
+            files=files,
             comment=comment,
-            final=changed == {"details_verified"},
+            final=files is not None or changed == {"details_verified"},
             build=build,
             revisions=(expected,),
         )
@@ -181,6 +195,8 @@ class BuildFieldsEdit:
             correlation_id=str(command.operation_id),
         ):
             await uow.builds.save(prepared.build)
+            if prepared.files is not None:
+                await uow.builds.apply_files(prepared.build, prepared.files, actor.linked_account_id)
         return (Revision(command.expected[0].target, prepared.build.revision),)
 
 

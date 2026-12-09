@@ -15,6 +15,7 @@ from squid.core.builds.history import BuildEditActor, HistoryOperation
 from squid.core.builds.models import Build
 from squid.core.pagination import Page, PageSelector
 from squid.core.permissions.application.ports import PermissionUnitOfWork
+from squid.core.submissions.domain.build_edit import DraftFileEdit
 from squid.core.unit_of_work import UnitOfWork
 
 
@@ -65,6 +66,8 @@ class BuildEditingUnitOfWork(UnitOfWork, Protocol):
 
 class BuildRepository(BuildEditing, Protocol):
     """Persistence operations required by the build application service."""
+
+    async def apply_files(self, build: Build, files: DraftFileEdit, author_account_id: int) -> None: ...
 
     async def get_by_id(self, build_id: int) -> Build | None: ...
 

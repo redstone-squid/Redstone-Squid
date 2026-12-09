@@ -76,6 +76,7 @@ class BuildSchematicOverview(BaseModel):
 
 
 class BuildMedia(BaseModel):
+    upload_id: UUID | None = None
     kind: Literal["image", "video", "render"]
     url: str
     thumbnail_url: str | None = None
@@ -91,6 +92,7 @@ class BuildMedia(BaseModel):
     @classmethod
     def from_item(cls, item: PublishedMediaItem) -> Self:
         return cls(
+            upload_id=item.upload_id,
             kind=item.kind,
             url=item.url,
             thumbnail_url=item.thumbnail_url,

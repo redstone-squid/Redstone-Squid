@@ -54,6 +54,7 @@ from squid.core.submissions.domain import (
     SubmissionAttentionIssue,
     SubmissionAttentionReason,
 )
+from squid.core.submissions.domain.build_edit import EditFileSelection
 from tests.support.acting import ActorBound
 from tests.support.draft_edits import DraftEditRecorder
 from tests.support.litestar import DependencyOverrides, asgi_transport, make_request, route_app
@@ -148,8 +149,8 @@ class FakeDrafts(ActorBound, SubmissionDraftCommands):
         return offset_page((), offset=selector.offset, page_size=page_size)
 
     @override
-    async def capacity(self) -> int:
-        return 10
+    async def capacity(self) -> tuple[int, bool]:
+        return 10, True
 
     @override
     async def list_active(self, *, limit: int = 10) -> tuple[StoredDraft, ...]:
@@ -233,7 +234,7 @@ class FakeFinalization(ActorBound, SubmissionFinalizationCommands):
 
     @override
     async def submit(
-        self, draft_id: UUID, *, locale: str | None, comment: str | None = None
+        self, draft_id: UUID, *, locale: str | None, comment: str | None = None, files: EditFileSelection | None = None
     ) -> FinalizationJobSnapshot:
         actor = self.acting_actor()
         self.submit_calls.append((draft_id, actor, locale, comment))
@@ -266,7 +267,7 @@ def test_manifest_dto_is_stable_strict_and_json_safe() -> None:
     payload = response.model_dump(mode="json")
 
     assert payload["schema_id"] == "build_submission.v1"
-    assert payload["revision"] == 16
+    assert payload["revision"] == 17
     assert any(section["id"] == "tags" for section in payload["common_sections"])
     assert payload["common_sections"][0]["fields"][0]["control"] == "text"
     assert payload["common_sections"][0]["fields"][0]["origins"] == ["cli", "discord", "fabric", "paper", "web"]
@@ -474,6 +475,7 @@ async def test_submission_routes_map_forms_and_owned_draft_operations() -> None:
     assert upgrade_response.json()["draft"]["schema_revision"] == 2
     assert list_response.json() == {
         "limit": 10,
+        "can_create": True,
         "drafts": [
             {
                 "id": draft_id,

@@ -121,8 +121,8 @@ class Drafts(ActorBound, SubmissionDraftService):
         return self.current
 
     @override
-    async def capacity(self) -> int:
-        return 10
+    async def capacity(self) -> tuple[int, bool]:
+        return 10, True
 
     @override
     async def list_active(self, *, limit: int = 10) -> tuple[StoredDraft, ...]:

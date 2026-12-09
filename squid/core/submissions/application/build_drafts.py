@@ -36,12 +36,14 @@ from squid.core.submissions.application.drafts import (
 from squid.core.submissions.application.forms import SubmissionFormService
 from squid.core.submissions.application.prefill import prefill_submission
 from squid.core.submissions.domain import DraftStatus
-from squid.core.submissions.domain.build_edit import DraftEditResult, DraftEditSource
+from squid.core.submissions.domain.build_edit import DraftEditResult, DraftEditSource, DraftFileEdit, EditFileSelection
 from squid.core.submissions.errors import DraftStateConflictError
 from squid.core.unit_of_work import UnitOfWorkFactory
 
 
 class EditDraftRepository(DraftRepository, Protocol):
+    async def file_edit(self, draft_id: UUID, build_id: int, selection: EditFileSelection) -> DraftFileEdit | None: ...
+
     async def lock_edit(self, draft_id: UUID) -> StoredDraft: ...
 
     async def rebase_edit(
@@ -181,7 +183,9 @@ class BuildDraftEditor:
             await uow.commit()
             return rebased
 
-    async def finish(self, draft_id: UUID, locale: str | None, *, comment: str | None = None) -> DraftEditResult:
+    async def finish(
+        self, draft_id: UUID, locale: str | None, *, comment: str | None = None, files: EditFileSelection | None = None
+    ) -> DraftEditResult:
         actor = self._actor
         async with self.factory() as uow:
             current = await uow.submission_drafts.lock_edit(draft_id)
@@ -208,7 +212,8 @@ class BuildDraftEditor:
             answers = current.snapshot.answers
             if answers.keys() - source.answers.keys():
                 raise AuthorizationError
-            if answers == source.answers:
+            file_edit = await uow.submission_drafts.file_edit(draft_id, build.id, files or EditFileSelection())
+            if answers == source.answers and file_edit is None:
                 result = DraftEditResult(build_id=build.id, revision=build.revision, review_vote_id=None)
                 await uow.submission_drafts.finish_edit(draft_id, result, Instant.now())
                 await uow.commit()
@@ -233,7 +238,9 @@ class BuildDraftEditor:
             if comment:
                 changeset["comment"] = comment
             command = EditCommand(BUILD_EDIT, (expected,), EditValues.of(changeset), draft_id)
-            prepared = await self.handler.prepare(uow, actor, command, draft_owner_id=current.snapshot.owner_account_id)
+            prepared = await self.handler.prepare(
+                uow, actor, command, draft_owner_id=current.snapshot.owner_account_id, files=file_edit
+            )
             revisions = (
                 await self.handler.apply(uow, actor, command, prepared) if prepared.changed else prepared.revisions
             )

@@ -70,6 +70,12 @@ class FakeDraftRepository:
     async def list_attention(self, *, selector: PageSelector, page_size: int, now: Instant) -> Page[StoredDraft]:
         return offset_page((), offset=selector.offset, page_size=page_size)
 
+    async def capacity_used(self, account_id: int, *, now: Instant) -> int:
+        return sum(
+            draft.snapshot.owner_account_id == account_id and not draft.inferred
+            for draft in await self.list_active_for_account(account_id, now=now, limit=100)
+        )
+
     async def list_active_for_account(
         self,
         account_id: int,

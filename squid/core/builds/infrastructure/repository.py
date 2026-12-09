@@ -91,6 +91,8 @@ from squid.core.pagination import FIRST_PAGE, Page, PageSelector
 from squid.core.persistence.paging import KeysetOrder
 from squid.core.search.models import SearchDocument
 from squid.core.settings.infrastructure.repository import ensure_server_settings
+from squid.core.submissions.domain.build_edit import DraftFileEdit
+from squid.core.submissions.infrastructure.edit_files import BuildFileEditor
 from squid.core.submissions.models.reviews import BuildSubmission
 from squid.core.tags.domain import TagSemanticKind, TagValueType
 from squid.core.tags.infrastructure.loading import assignment_display_options, definition_display_options
@@ -227,6 +229,9 @@ class BuildRepository:
     def __init__(self, session: Callable[[], AsyncSession], *, media_base_url: str | None = None) -> None:
         self._session = session
         self._loader = BuildLoader(media_base_url)
+
+    async def apply_files(self, build: Build, files: DraftFileEdit, author_account_id: int) -> None:
+        await BuildFileEditor(self._session).apply(build, files, author_account_id)
 
     async def get_by_id(self, build_id: int) -> Build | None:
         """Load a build and its related display facts, or return None if missing."""
