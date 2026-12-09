@@ -18,7 +18,7 @@ from sqlalchemy import (
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from squid.core.accounts.infrastructure.attribution import attributed_credits, public_account_ids
-from squid.core.accounts.models import Account
+from squid.core.accounts.models import Account, CreatorAlias
 from squid.core.builds.application.queries import (
     COLLABORATORS_SHOWN,
     BuildAccess,
@@ -64,6 +64,8 @@ from squid.core.builds.models import (
 from squid.core.errors import DataIntegrityError
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector
 from squid.core.persistence.paging import KeysetOrder
+from squid.core.search.domain import SearchRequest, SearchScope
+from squid.core.search.infrastructure.repository import PostgresSearchBackend
 from squid.core.search.models import SearchDocument
 from squid.core.tags.domain import TagSemanticKind
 from squid.core.tags.infrastructure.loading import assignment_display_options
@@ -170,6 +172,26 @@ class PostgresBuildQueries:
     def __init__(self, active_session: Callable[[], AsyncSession], *, media_base_url: str | None = None) -> None:
         self._active_session = active_session
         self._loader = BuildLoader(media_base_url)
+
+    async def _listing[S: Select[*tuple[Any, ...]]](
+        self,
+        statement: S,
+        *,
+        statuses: frozenset[BuildStatus],
+        submitter_account_id: int | None,
+        filters: BuildListFilters,
+    ) -> S:
+        if filters.query:
+            request = SearchRequest(
+                filters.query,
+                scope=SearchScope.BUILDS,
+                visible_statuses=frozenset(status.name.lower() for status in statuses),
+            )
+            keys = await PostgresSearchBackend(self._active_session).matching_keys(request)
+            statement = statement.where(Build.id.cast(String).in_(keys))
+        return filter_build_listing(
+            statement, statuses=statuses, submitter_account_id=submitter_account_id, filters=filters
+        )
 
     async def get_summaries(self, build_ids: Sequence[int]) -> Sequence[ListedBuild]:
         """Summarize builds of any status in requested order, repeating duplicate IDs and omitting missing rows."""
@@ -398,7 +420,7 @@ class PostgresBuildQueries:
         Ties in the sort value fall back to the ID and unknown values sort last, so every sort is total.
         """
         session = self._active_session()
-        listing = filter_build_listing(
+        listing = await self._listing(
             select(Build), statuses=statuses, submitter_account_id=submitter_account_id, filters=filters
         )
         page = await _build_order(sort).page(
@@ -406,7 +428,10 @@ class PostgresBuildQueries:
             listing.options(*BuildLoader.load_options()),
             selector,
             page_size=page_size,
-            total=await self.count(statuses=statuses, filters=filters, submitter_account_id=submitter_account_id),
+            total=await self._active_session().scalar(
+                listing.with_only_columns(func.count(), maintain_column_froms=True)
+            )
+            or 0,
         )
         return replace(page, items=tuple(await self._loader.load_many(session, list(page.items))))
 
@@ -442,7 +467,7 @@ class PostgresBuildQueries:
         page_size: int,
     ) -> Page[ListedBuild]:
         """Return the page `list_page` would load, as summaries with their access facts."""
-        listing = filter_build_listing(
+        listing = await self._listing(
             select(Build.id), statuses=statuses, submitter_account_id=submitter_account_id, filters=filters
         )
         page = await _build_order(sort).page(
@@ -450,7 +475,10 @@ class PostgresBuildQueries:
             listing,
             selector,
             page_size=page_size,
-            total=await self.count(statuses=statuses, filters=filters, submitter_account_id=submitter_account_id),
+            total=await self._active_session().scalar(
+                listing.with_only_columns(func.count(), maintain_column_froms=True)
+            )
+            or 0,
         )
         by_id = await self._summaries(page.items, approved_only=False)
         # A build deleted since the page query is left out.
@@ -467,7 +495,7 @@ class PostgresBuildQueries:
         if not statuses:
             return 0
         session = self._active_session()
-        statement = filter_build_listing(
+        statement = await self._listing(
             select(func.count()).select_from(Build),
             statuses=statuses,
             submitter_account_id=submitter_account_id,
@@ -506,18 +534,31 @@ class PostgresBuildQueries:
             .tuples()
             .all()
         )
+        scope = await self._listing(
+            select(Build.id),
+            statuses=statuses,
+            submitter_account_id=submitter_account_id,
+            filters=BuildListFilters(query=filters.query),
+        )
+        filters = replace(filters, query="")
+
+        def candidates(selection: BuildListFilters) -> Select[int]:
+            return filter_build_listing(
+                scope, statuses=statuses, submitter_account_id=submitter_account_id, filters=selection
+            )
+
         available: dict[BuildListFilters, set[int]] = {}
         options = {}
         for kind in TagSemanticKind:
             others = replace(
                 filters,
+                pattern_slugs=() if kind == TagSemanticKind.PATTERN else filters.pattern_slugs,
+                unrestricted=filters.unrestricted and kind != TagSemanticKind.RESTRICTION,
                 tag_ids=tuple(i for i in filters.tag_ids if kinds.get(i) != kind),
                 tag_slugs=tuple(slug for slug in filters.tag_slugs if slug_kinds.get(slug) != kind),
             )
             if others not in available:
-                builds = filter_build_listing(
-                    select(Build.id), statuses=statuses, submitter_account_id=submitter_account_id, filters=others
-                )
+                builds = candidates(others)
                 used = select(TagAssignment.tag_id).where(TagAssignment.build_id.in_(builds)).cte(recursive=True)
                 # Selecting a parent also lists builds tagged with any descendant.
                 used = used.union(
@@ -536,14 +577,33 @@ class PostgresBuildQueries:
                 for tag in definitions
                 if tag.semantic_kind == kind
             )
+        creator_builds = candidates(replace(filters, creator_name_ids=(), unattributed=False))
+        creators = await session.execute(
+            select(CreatorAlias.id, CreatorAlias.name)
+            .where(CreatorAlias.id.in_(select(BuildCredit.alias_id).where(BuildCredit.build_id.in_(creator_builds))))
+            .order_by(CreatorAlias.normalized_name, CreatorAlias.id)
+        )
+        door = Door.__table__
+        orientations = await session.scalars(
+            select(door.c.orientation)
+            .distinct()
+            .where(
+                door.c.orientation.is_not(None), door.c.build_id.in_(candidates(replace(filters, door_orientations=())))
+            )
+            .order_by(door.c.orientation)
+        )
         return BuildTagChoices(
-            options[TagSemanticKind.PATTERN], options[TagSemanticKind.RESTRICTION], options[TagSemanticKind.SHOWCASE]
+            options[TagSemanticKind.PATTERN],
+            options[TagSemanticKind.RESTRICTION],
+            options[TagSemanticKind.SHOWCASE],
+            tuple(BuildTagChoice(str(id), name, None, available=True) for id, name in creators),
+            tuple(orientations),
         )
 
     async def opening_choices(self, filters: BuildListFilters) -> tuple[OpeningChoice, ...]:
         """The suggested openings among the approved builds `filters` lists, whatever their opening."""
         entrance, door = Entrance.__table__, Door.__table__
-        rows = filter_build_listing(
+        rows = await self._listing(
             select(
                 entrance.c.door_width.label("width"),
                 entrance.c.door_height.label("height"),
@@ -562,7 +622,7 @@ class PostgresBuildQueries:
 
     async def creator_builds(self, filters: BuildListFilters) -> CreatorBuilds:
         session = self._active_session()
-        query = filter_build_listing(
+        query = await self._listing(
             select(Build.id),
             statuses=frozenset({BuildStatus.APPROVED}),
             submitter_account_id=None,

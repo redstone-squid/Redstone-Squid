@@ -87,6 +87,7 @@ from squid.core.records.timeline_models import (
     TimelinePublishedOutcome,
     TimelineTitle,
 )
+from squid.core.search.domain import SearchRequest, SearchScope
 from squid.core.search.infrastructure.repository import PostgresSearchBackend
 from squid.core.tags.domain import TagModerationStatus, TagSemanticKind
 from squid.core.tags.models import TagAssignment, TagDefinition, TagRelation, TagSlug
@@ -382,7 +383,9 @@ class PostgresRecordQueries:
         return offset_page(items, offset=offset, page_size=page_size, total=page[0][2])
 
     async def _search_match(self, query: str) -> ColumnElement[bool]:
-        keys = await PostgresSearchBackend(self._active_session).matching_record_keys(query)
+        keys = await PostgresSearchBackend(self._active_session).matching_keys(
+            SearchRequest(query, scope=SearchScope.RECORDS)
+        )
         key = func.concat(
             "record:", TimelineCurrent.title_id, func.coalesce(literal("@") + sql_cast(Version.id, String), "")
         )

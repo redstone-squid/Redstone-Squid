@@ -43,7 +43,7 @@ from squid.core.builds.infrastructure.repository import PostgresBuildRepository
 from squid.core.builds.models import BUILD_CLASS_BY_CATEGORY, Build, BuildLink, Door, Entrance, Extender, OtherBuild
 from squid.core.cache import TtlCache
 from squid.core.errors import InvalidStateError, ValidationError
-from squid.core.filters import MatchMode
+from squid.core.filters import MatchMode, SetMatchMode
 from squid.core.messages.domain import MessageRef, MessageSnapshot
 from squid.core.settings.models import ServerSetting
 from squid.core.sync.models import DiscordSyncQueueItem
@@ -663,9 +663,9 @@ async def test_name_listing_filters_by_the_owner_of_that_credit(
         accounts = (owner_id, other_id)
         names = (alias.id, other.id)
         assert await listed(names, public_account_ids=accounts, account_match=MatchMode.ALL) == {"both"}
-        assert await listed(names, public_account_ids=accounts, creator_match=MatchMode.ALL) == {"both"}
+        assert await listed(names, public_account_ids=accounts, creator_match=SetMatchMode.ALL) == {"both"}
         assert await listed(
-            names, public_account_ids=accounts, creator_match=MatchMode.ALL, account_match=MatchMode.ALL
+            names, public_account_ids=accounts, creator_match=SetMatchMode.ALL, account_match=MatchMode.ALL
         ) == {"both"}
         ownership = await uow.accounts.credit_ownership(alias.id, viewer_account_id=None)
     assert [owner.account_id for owner in ownership.owners] == [owner_id]
@@ -710,7 +710,7 @@ async def test_listing_combines_selections_within_each_field(
         assert bob is not None
         creators = BuildListFilters(creator_name_ids=(alice.id, bob.id))
         assert await listed(creators) == both
-        assert await listed(replace(creators, creator_match=MatchMode.ALL)) == {door.id}
+        assert await listed(replace(creators, creator_match=SetMatchMode.ALL)) == {door.id}
         tags = BuildListFilters(tag_ids=(seamless, observerless))
         assert await listed(tags) == {door.id}
         assert await listed(replace(tags, tag_match=MatchMode.ANY)) == both

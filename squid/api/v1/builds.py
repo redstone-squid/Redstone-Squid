@@ -11,7 +11,7 @@ from litestar.datastructures import ResponseHeader
 from litestar.di import NamedDependency, Provide
 from litestar.exceptions import ValidationException
 from litestar.openapi.datastructures import ResponseSpec
-from litestar.params import FromPath, FromQuery, HeaderParameter, JSONBody
+from litestar.params import FromPath, FromQuery, HeaderParameter, JSONBody, QueryParameter
 from litestar.response import File, Stream
 from msgspec import Meta
 from pydantic import SkipValidation
@@ -61,7 +61,14 @@ from squid.core.builds.application import (
 from squid.core.builds.application.edit_answers import BuildAnswers
 from squid.core.builds.application.edits import BUILD_EDIT, build_target
 from squid.core.builds.application.queries import BuildTagChoices
-from squid.core.builds.domain import BuildCategory, BuildListFilters, BuildStatus, DoorOpeningFilter, OpeningChoice
+from squid.core.builds.domain import (
+    BuildCategory,
+    BuildListFilters,
+    BuildStatus,
+    DoorOpeningFilter,
+    DoorOrientationLiteral,
+    OpeningChoice,
+)
 from squid.core.builds.errors import (
     BuildNotFoundError,
     BuildRevisionRequiredError,
@@ -70,7 +77,7 @@ from squid.core.builds.history import PublicBuildRevision
 from squid.core.builds.models import Build
 from squid.core.edits.domain import EditCommand, EditValues, LatestRevision, Revision
 from squid.core.exports import ExportFormat
-from squid.core.filters import MatchMode
+from squid.core.filters import MatchMode, SetMatchMode
 from squid.core.pagination import ChronologicalSort
 from squid.core.permissions.application import PermissionService
 from squid.core.permissions.domain.catalogue import (
@@ -79,6 +86,7 @@ from squid.core.permissions.domain.catalogue import (
     BUILD_SUBMISSION_VIEW_PENDING,
     REPORT_SUBMIT,
 )
+from squid.core.versions.domain import Edition
 
 UserWriter = CurrentCaller
 _BUILD_ETAG = re.compile(r'^"build-(?P<build_id>[1-9][0-9]*)-r(?P<revision>[1-9][0-9]*)"$')
@@ -144,9 +152,27 @@ def build_filters(
     account_id: FromQuery[list[UUID] | None] = None,
     creator_name_id: FromQuery[list[Annotated[int, Meta(ge=1)]] | None] = None,
     account_match: FromQuery[MatchMode] = MatchMode.ANY,
-    creator_match: FromQuery[MatchMode] = MatchMode.ANY,
+    creator_match: FromQuery[SetMatchMode] = SetMatchMode.ANY,
     version_match: FromQuery[MatchMode] = MatchMode.ANY,
     tag_match: FromQuery[MatchMode] = MatchMode.ALL,
+    q: Annotated[str, QueryParameter(max_length=1_000)] = "",
+    edition: FromQuery[Edition | None] = None,
+    door_orientation: FromQuery[list[DoorOrientationLiteral] | None] = None,
+    pattern_slug: FromQuery[list[str] | None] = None,
+    pattern_match: FromQuery[SetMatchMode] = SetMatchMode.ANY,
+    unrestricted: FromQuery[bool] = False,
+    width_min: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
+    width_max: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
+    height_min: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
+    height_max: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
+    depth_min: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
+    depth_max: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
+    volume_min: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
+    volume_max: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
+    opening_time_min: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
+    opening_time_max: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
+    closing_time_min: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
+    closing_time_max: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
 ) -> BuildListFilters:
     return BuildListFilters(
         tuple(dict.fromkeys(category or ())),
@@ -157,6 +183,24 @@ def build_filters(
         creator_name_ids=tuple(dict.fromkeys(creator_name_id or ())),
         account_match=account_match,
         creator_match=creator_match,
+        query=q.strip(),
+        edition=edition,
+        door_orientations=tuple(dict.fromkeys(door_orientation or ())),
+        pattern_slugs=tuple(dict.fromkeys(pattern_slug or ())),
+        pattern_match=pattern_match,
+        unrestricted=unrestricted,
+        measurements=tuple(
+            (name, low, high)
+            for name, low, high in (
+                ("width", width_min, width_max),
+                ("height", height_min, height_max),
+                ("depth", depth_min, depth_max),
+                ("volume", volume_min, volume_max),
+                ("opening_time", opening_time_min, opening_time_max),
+                ("closing_time", closing_time_min, closing_time_max),
+            )
+            if low is not None or high is not None
+        ),
         version_match=version_match,
         tag_match=tag_match,
     )
@@ -496,8 +540,7 @@ async def list_builds(
     Tag selections default to all, creator and version selections to any. An opening keeps only doors. account_id and creator_name_id select builds with a
     matching credit in any role; together, both must match the same credit. unattributed keeps only
     credits under creator_name_id that no public profile owns. With submitted_by=me the caller sees their own builds in every status;
-    other unpublished listings require build.submission.view_pending permission. Text search
-    lives at /v1/search.
+    other unpublished listings require build.submission.view_pending permission. The q parameter accepts the build search query language.
     """
     statuses, submitter_id, filters = await build_listing(
         permissions,

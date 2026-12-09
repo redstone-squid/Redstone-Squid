@@ -11,7 +11,7 @@ from uuid import UUID
 from squid.core.actors import Actor, WorkerActor
 from squid.core.builds.domain import EMPTY_BUILD_FILTERS, BuildCategory, BuildListFilters, BuildStatus, OpeningChoice
 from squid.core.builds.domain.credits import CreditAttribution, CreditKind, CreditRole
-from squid.core.builds.domain.models import EditAccess, RestrictionTypeLiteral
+from squid.core.builds.domain.models import DoorOrientationLiteral, EditAccess, RestrictionTypeLiteral
 from squid.core.builds.domain.models import PublicBuildPreview as PublicBuildPreview
 from squid.core.builds.domain.models import PublicBuildStatus as PublicBuildStatus
 from squid.core.builds.domain.spec import ENTRANCE_TIMINGS
@@ -97,6 +97,8 @@ class BuildTagChoices:
     patterns: tuple[BuildTagChoice, ...]
     restrictions: tuple[BuildTagChoice, ...]
     tags: tuple[BuildTagChoice, ...]
+    creators: tuple[BuildTagChoice, ...] = ()
+    door_orientations: tuple[DoorOrientationLiteral, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

@@ -123,13 +123,16 @@ class PostgresSearchBackend(SearchBackend):
         records, _ = await pager.related_records({build_key: title}, {})
         return records.get(build_key, ())
 
-    async def matching_record_keys(self, source: str) -> Select[str]:
-        """Select every matching record document for a catalogue-ordered listing."""
+    async def matching_keys(self, request: SearchRequest) -> Select[str]:
+        """Select every matching document for a catalogue-ordered listing."""
         registry = await PostgresFieldRegistryProvider(self._active_session).registry()
-        query = SearchQueryParser(registry, scope=SearchScope.RECORDS).parse(source)
+        query = SearchQueryParser(registry, scope=request.scope).parse(request.query)
         expansion = await self._expansion(self._active_session(), query)
-        predicate = self.compile_predicate(SearchRequest(source, scope=SearchScope.RECORDS), query, expansion)
-        return select(SearchDocument.source_key).where(predicate, SearchDocument.status == "current")
+        predicate = self.compile_predicate(request, query, expansion)
+        keys = select(SearchDocument.source_key).where(predicate)
+        if request.scope is SearchScope.RECORDS:
+            keys = keys.where(SearchDocument.status == "current")
+        return keys
 
     @override
     async def histogram(self, request: SearchRequest, query: SearchQuery, field: str) -> list[tuple[int, int, int]]:

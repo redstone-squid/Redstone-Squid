@@ -19,7 +19,8 @@ from typing import (
 
 from squid.core.builds.domain.opening_filter import ANY_DOOR_OPENING, DoorOpeningFilter
 from squid.core.errors import DataIntegrityError, InvalidStateError
-from squid.core.filters import MatchMode
+from squid.core.filters import MatchMode, SetMatchMode
+from squid.core.versions.domain import Edition
 from squid_i18n import md_tr
 
 
@@ -171,9 +172,16 @@ class BuildListFilters:
     door_opening: DoorOpeningFilter = ANY_DOOR_OPENING
 
     account_match: MatchMode = MatchMode.ANY
-    creator_match: MatchMode = MatchMode.ANY
+    creator_match: SetMatchMode = SetMatchMode.ANY
     version_match: MatchMode = MatchMode.ANY
     tag_match: MatchMode = MatchMode.ALL
+    edition: Edition | None = None
+    door_orientations: tuple[DoorOrientationLiteral, ...] = ()
+    pattern_slugs: tuple[str, ...] = ()
+    pattern_match: SetMatchMode = SetMatchMode.ANY
+    unrestricted: bool = False
+    measurements: tuple[tuple[str, int | None, int | None], ...] = ()
+    query: str = ""
 
 
 EMPTY_BUILD_FILTERS = BuildListFilters()

@@ -7,6 +7,7 @@ from functools import reduce
 from typing import Any
 
 from sqlalchemy import ColumnElement, Select, SQLColumnExpression, Subquery, and_, func, literal, or_, select, true
+from sqlalchemy.dialects.postgresql import JSONPATH
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from squid.core.accounts.infrastructure.attribution import attributed_credits, public_account_ids
@@ -19,7 +20,10 @@ from squid.core.builds.domain import (
 )
 from squid.core.builds.domain.opening_filter import OpeningChoice, suggested_openings
 from squid.core.builds.models import Build, BuildCompatibleVersion, BuildCredit, Door, Entrance
+from squid.core.filters import MatchMode, SetMatchMode
+from squid.core.tags.domain import TagSemanticKind
 from squid.core.tags.models import TagAssignment, TagDefinition, TagRelation, TagSlug
+from squid.core.versions.models import Version
 
 
 def filter_build_listing[S: Select[*tuple[Any, ...]]](
@@ -35,6 +39,13 @@ def filter_build_listing[S: Select[*tuple[Any, ...]]](
         statement = statement.where(Build.submitter_account_id == submitter_account_id)
     if filters.categories:
         statement = statement.where(Build.category.in_(filters.categories))
+    if filters.edition:
+        statement = statement.where(
+            select(BuildCompatibleVersion.build_id)
+            .join(Version, Version.id == BuildCompatibleVersion.version_id)
+            .where(BuildCompatibleVersion.build_id == Build.id, Version.edition == filters.edition)
+            .exists()
+        )
     for versions in filters.version_match.groups(filters.version_ids):
         statement = statement.where(
             select(BuildCompatibleVersion.build_id)
@@ -43,8 +54,18 @@ def filter_build_listing[S: Select[*tuple[Any, ...]]](
         )
     # A name and an account must describe the same credit. Each required name
     # or account can use a different credit to satisfy its own group.
+    creator_mode = MatchMode.ANY if filters.creator_match == SetMatchMode.ANY else MatchMode.ALL
+    if filters.creator_name_ids and filters.creator_match == SetMatchMode.EXACT:
+        statement = statement.where(
+            ~select(BuildCredit.id)
+            .where(
+                BuildCredit.build_id == Build.id,
+                or_(BuildCredit.alias_id.is_(None), BuildCredit.alias_id.not_in(filters.creator_name_ids)),
+            )
+            .exists()
+        )
     credit_groups = dict.fromkeys(
-        [(names, filters.public_account_ids) for names in filters.creator_match.groups(filters.creator_name_ids)]
+        [(names, filters.public_account_ids) for names in creator_mode.groups(filters.creator_name_ids)]
         + [
             (filters.creator_name_ids, accounts)
             for accounts in filters.account_match.groups(filters.public_account_ids)
@@ -53,6 +74,38 @@ def filter_build_listing[S: Select[*tuple[Any, ...]]](
     for names, accounts in credit_groups:
         statement = statement.where(_has_credit(names, accounts, unattributed=filters.unattributed))
     entrance, door = Entrance.__table__, Door.__table__
+    if filters.door_orientations:
+        statement = statement.where(
+            select(door.c.build_id)
+            .where(door.c.build_id == Build.id, door.c.orientation.in_(filters.door_orientations))
+            .correlate(Build)
+            .exists()
+        )
+    if filters.measurements:
+        columns = {
+            "width": Build.width,
+            "height": Build.height,
+            "depth": Build.depth,
+            "volume": Build.catalogue_volume_order(),
+            "opening_time": entrance.c.normal_opening_time,
+            "closing_time": entrance.c.normal_closing_time,
+        }
+        for name, low, high in filters.measurements:
+            column = columns[name]
+            bounds = []
+            if low is not None:
+                bounds.append(column >= low)
+            if high is not None:
+                bounds.append(column <= high)
+            if name in ("opening_time", "closing_time"):
+                statement = statement.where(
+                    select(entrance.c.build_id)
+                    .where(entrance.c.build_id == Build.id, *bounds)
+                    .correlate(Build)
+                    .exists()
+                )
+            else:
+                statement = statement.where(*bounds)
     if conditions := door_opening_conditions(
         filters.door_opening,
         entrance.c.door_width,
@@ -67,6 +120,36 @@ def filter_build_listing[S: Select[*tuple[Any, ...]]](
             .where(entrance.c.build_id == Build.id, *conditions)
             .exists(),
         )
+    assigned = (
+        select(TagAssignment.tag_id)
+        .join(TagDefinition, TagDefinition.id == TagAssignment.tag_id)
+        .where(TagAssignment.build_id == Build.id)
+        .correlate(Build)
+    )
+    if filters.unrestricted:
+        statement = statement.where(
+            ~assigned.where(TagDefinition.semantic_kind == TagSemanticKind.RESTRICTION).exists(),
+            ~func.jsonb_path_exists(Build.extra_info, literal("$.unknown_restrictions.*[*]", type_=JSONPATH)),
+        )
+    if filters.pattern_slugs:
+        patterns = assigned.where(TagDefinition.semantic_kind == TagSemanticKind.PATTERN)
+        slugs = select(TagSlug.tag_id).where(TagSlug.tag_id.is_not(None))
+        if filters.pattern_match == SetMatchMode.ANY:
+            statement = statement.where(
+                patterns.where(TagAssignment.tag_id.in_(slugs.where(TagSlug.slug.in_(filters.pattern_slugs)))).exists()
+            )
+        else:
+            for slug in filters.pattern_slugs:
+                statement = statement.where(
+                    patterns.where(TagAssignment.tag_id.in_(slugs.where(TagSlug.slug == slug))).exists()
+                )
+            if filters.pattern_match == SetMatchMode.EXACT:
+                statement = statement.where(
+                    ~patterns.where(
+                        TagAssignment.tag_id.not_in(slugs.where(TagSlug.slug.in_(filters.pattern_slugs)))
+                    ).exists(),
+                    ~func.jsonb_path_exists(Build.extra_info, literal("$.unknown_patterns[*]", type_=JSONPATH)),
+                )
     requested_tags = [select(TagDefinition.id).where(TagDefinition.id == tag_id) for tag_id in filters.tag_ids]
     requested_tags.extend(
         select(TagDefinition.id).join(TagSlug, TagSlug.tag_id == TagDefinition.id).where(TagSlug.slug == slug)

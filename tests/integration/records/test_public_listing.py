@@ -459,6 +459,44 @@ async def test_pattern_restriction_showcase_and_creator_filters(
     assert await holders(replace(exact_funnel, pattern_slugs=(funnel.slug, no_slime.slug))) == []
 
     async with factory() as uow:
+        approved = frozenset({BuildStatus.APPROVED})
+        filters = BuildListFilters(
+            door_orientations=("Trapdoor",),
+            pattern_slugs=(full.slug,),
+            pattern_match=SetMatchMode.EXACT,
+            creator_name_ids=(alice.id, bob.id),
+            creator_match=SetMatchMode.EXACT,
+            unrestricted=True,
+            door_opening=DoorOpeningFilter.parse("nxn"),
+            measurements=(("volume", 32, 32), ("opening_time", 10, 10)),
+        )
+        assert await uow.build_queries.count(statuses=approved, filters=filters) == 1
+        assert (
+            await uow.build_queries.count(statuses=approved, filters=replace(filters, creator_name_ids=(bob.id,))) == 0
+        )
+        assert (
+            await uow.build_queries.count(
+                statuses=approved, filters=replace(filters, measurements=(("closing_time", 0, None),))
+            )
+            == 0
+        )
+        while True:
+            indexed, failed = await uow.search_projection.process_batch(limit=100)
+            assert failed == 0
+            if indexed < 100:
+                break
+        assert (
+            await uow.build_queries.count(statuses=approved, filters=replace(filters, query="orientation:trapdoor"))
+            == 1
+        )
+        assert (
+            await uow.build_queries.count(statuses=approved, filters=replace(filters, query="orientation:skydoor")) == 0
+        )
+        openings = await uow.build_queries.opening_choices(filters)
+        assert any(choice.expression == "2x2" and choice.builds == 1 for choice in openings)
+        choices = await uow.build_queries.tag_choices(approved, None, replace(filters, creator_name_ids=(bob.id,)))
+        assert {option.name for option in choices.creators} == {"Alice", "Bob"}
+        assert choices.door_orientations == ()
         build_choices = await uow.build_queries.tag_choices(
             frozenset({BuildStatus.APPROVED}), None, BuildListFilters(tag_ids=(full.id,), tag_slugs=(no_slime.slug,))
         )
