@@ -24,6 +24,7 @@ from sqlalchemy import (
     null,
     or_,
     select,
+    true,
 )
 from sqlalchemy.dialects.postgresql import Range
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -447,24 +448,33 @@ async def build_title_counts(session: AsyncSession, build_ids: Collection[int]) 
     """Count the titles each build holds and formerly held, grouped as `build_titles` groups them."""
     if not build_ids:
         return {}
-    held = await _standings(session, build_ids)
-    named = set(
-        await session.scalars(
-            select(RecordDefinition.record_id)
-            .where(RecordDefinition.record_id.in_({key[1] for key in held}))
-            .distinct()
+    builds = TimelineOutcomeBuild
+    appearances = (
+        select(TimelineCurrent.title_id, true().label("current"))
+        .where(TimelineCurrent.outcome_id == builds.outcome_id)
+        .correlate(builds)
+        .union_all(
+            select(TimelinePeriod.title_id, false())
+            .where(TimelinePeriod.outcome_id == builds.outcome_id)
+            .correlate(builds)
         )
+        .lateral()
     )
-    counts: dict[int, BuildRecordSummary] = {}
-    for (build_id, title_id, tied), standing in held.items():
-        if tied or title_id not in named:
-            continue
-        summary = counts.get(build_id, BuildRecordSummary())
-        if standing.all_time or standing.releases:
-            counts[build_id] = replace(summary, held_count=summary.held_count + 1)
-        else:
-            counts[build_id] = replace(summary, former_count=summary.former_count + 1)
-    return counts
+    titles = (
+        select(builds.build_id, appearances.c.title_id, func.bool_or(appearances.c.current).label("current"))
+        .join_from(builds, appearances, true())
+        .where(builds.build_id.in_(build_ids), ~builds.tied)
+        .group_by(builds.build_id, appearances.c.title_id)
+        .subquery()
+    )
+    # A title can have many definition revisions. Probe once per grouped title.
+    definition = select(RecordDefinition.record_id).where(RecordDefinition.record_id == titles.c.title_id).limit(1)
+    rows = await session.execute(
+        select(titles.c.build_id, func.count().filter(titles.c.current), func.count().filter(~titles.c.current))
+        .where(definition.scalar_subquery().is_not(None))
+        .group_by(titles.c.build_id)
+    )
+    return {build_id: BuildRecordSummary(current, former) for build_id, current, former in rows}
 
 
 async def build_titles(session: AsyncSession, build_ids: Collection[int]) -> dict[int, BuildRecords]:
