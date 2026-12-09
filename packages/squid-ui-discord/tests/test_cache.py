@@ -32,7 +32,7 @@ from squid_ui.ext.discord import DISCORD_V1_DPY27, DISCORD_V2_DPY27, render_mess
 from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.ext.discord import testing as sd
 from squid_ui.ext.discord.planning.composition_v2 import V2CompositionRules
-from squid_ui.ext.discord.primitives import Button, Code, Panel, Row, Text, Variant, Variants
+from squid_ui.ext.discord.primitives import Button, Lines, Panel, Row, Text, Variant, Variants
 from squid_ui.ext.html.target_types import HtmlAdapterCapability
 from squid_ui.interactions.forms import FormSpec, TextField
 from squid_ui.interactions.ownership import Controlled
@@ -258,7 +258,7 @@ def test_plan_cache_evicts_the_least_recently_used_entry() -> None:
     assert len(cache) == 2
 
 
-def test_shared_pagination_sends_controlled_page_turns_to_the_current_render(monkeypatch) -> None:
+def test_shared_pagination_sends_controlled_page_turns_to_the_current_render() -> None:
     cache = PartitionHintCache()
 
     async def first(event: PageEvent) -> None: ...
@@ -266,7 +266,7 @@ def test_shared_pagination_sends_controlled_page_turns_to_the_current_render(mon
     async def second(event: PageEvent) -> None: ...
 
     def document(on_change):
-        return Code("x" * 9000).paged(key="traceback", page=1, on_change=on_change)
+        return Lines(("first", "second", "third")).paged(key="traceback", page_size=1, page=1, on_change=on_change)
 
     plan(document(first), target=DISCORD_V2_DPY27, nav=default_nav, cache=cache)
     cached = plan(document(second), target=DISCORD_V2_DPY27, nav=default_nav, cache=cache)
@@ -277,7 +277,7 @@ def test_shared_pagination_sends_controlled_page_turns_to_the_current_render(mon
     assert handler.commit.owner == Controlled(1, second)
 
 
-def test_shared_pagination_binds_custom_pager_controls(monkeypatch) -> None:
+def test_shared_pagination_binds_custom_pager_controls() -> None:
     cache = PartitionHintCache()
 
     def nav(context):
@@ -290,7 +290,7 @@ def test_shared_pagination_binds_custom_pager_controls(monkeypatch) -> None:
             ),
         )
 
-    document = Code("x" * 9000).paged(key="traceback")
+    document = Lines(("first", "second", "third")).paged(key="traceback", page_size=1)
     plan(document, target=DISCORD_V2_DPY27, nav=nav, cache=cache)
     cached = plan(document, target=DISCORD_V2_DPY27, nav=nav, cache=cache)
 
@@ -300,7 +300,7 @@ def test_shared_pagination_binds_custom_pager_controls(monkeypatch) -> None:
 
 
 def test_shared_pagination_stages_equivalent_cursors_with_or_without_a_cache() -> None:
-    document = Code("x" * 9000).paged(key="traceback")
+    document = Lines(("first", "second", "third")).paged(key="traceback", page_size=1)
     miss = plan(document, target=DISCORD_V2_DPY27, session=PresentationState())
 
     cache = PartitionHintCache()
@@ -311,6 +311,7 @@ def test_shared_pagination_stages_equivalent_cursors_with_or_without_a_cache() -
     hit_state, miss_state = PresentationState(), PresentationState()
     hit_state.apply_updates(hit.session_updates)
     miss_state.apply_updates(miss.session_updates)
+    assert hit_state.cursors
     assert hit_state.cursors == miss_state.cursors
     assert hit.scene == miss.scene
 
