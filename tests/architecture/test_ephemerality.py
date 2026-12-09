@@ -9,7 +9,7 @@ import ast
 from pathlib import Path
 
 from squid import PACKAGE_ROOT
-from tests.support.source_tree import source_tree
+from tests.support.source_tree import source_nodes, source_tree
 
 BOT_ROOT = PACKAGE_ROOT / "bot"
 
@@ -18,7 +18,7 @@ CONTEXT_REPLY_METHODS = {"send", "reply", "defer"}
 
 def _violations(path: Path) -> list[str]:
     found: list[str] = []
-    for node in ast.walk(source_tree(path)):
+    for node in source_nodes(source_tree(path)):
         if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Attribute):
             continue
         target = node.func.value

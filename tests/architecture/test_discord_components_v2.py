@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import override
 
 from squid import PACKAGE_ROOT, PROJECT_ROOT
-from tests.support.source_tree import source_tree
+from tests.support.source_tree import source_nodes, source_tree
 
 BOT_ROOT = PACKAGE_ROOT / "bot"
 LAYOUTS_ROOT = PROJECT_ROOT / "packages" / "squid-ui" / "src"
@@ -105,7 +105,7 @@ def test_bot_owns_all_raw_reaction_listeners() -> None:
     listeners: dict[str, set[str]] = defaultdict(set)
     for path in BOT_ROOT.rglob("*.py"):
         tree = source_tree(path)
-        for node in ast.walk(tree):
+        for node in source_nodes(tree):
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith("on_raw_reaction_"):
                 listeners[str(path.relative_to(BOT_ROOT))].add(node.name)
 

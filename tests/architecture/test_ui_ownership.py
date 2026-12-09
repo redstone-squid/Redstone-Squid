@@ -3,13 +3,13 @@
 import ast
 
 from squid import PACKAGE_ROOT
-from tests.support.source_tree import source_tree
+from tests.support.source_tree import source_nodes, source_tree
 
 BOT_ROOT = PACKAGE_ROOT / "bot"
 
 
-def _classes(tree: ast.AST) -> list[ast.ClassDef]:
-    return [node for node in ast.walk(tree) if isinstance(node, ast.ClassDef)]
+def _classes(tree: ast.Module) -> list[ast.ClassDef]:
+    return [node for node in source_nodes(tree) if isinstance(node, ast.ClassDef)]
 
 
 def _component_class(node: ast.ClassDef) -> bool:
@@ -30,7 +30,7 @@ def test_application_code_defines_no_raw_discord_ui_subclasses_or_items() -> Non
                 name = ast.unparse(base)
                 if name.startswith("discord.ui."):
                     violations.append(f"{path}:{node.lineno}: raw interactive base {name}")
-        for node in ast.walk(tree):
+        for node in source_nodes(tree):
             if isinstance(node, ast.Name) and node.id == "RawItem":
                 violations.append(f"{path}:{node.lineno}: RawItem")
             if isinstance(node, ast.Attribute) and node.attr == "RawItem":

@@ -10,6 +10,7 @@ from typing import get_args, get_origin, get_type_hints
 from squid.bootstrap.submissions import SubmissionServices
 from squid.core.actors import ActingContext
 from squid.runtime import ApiApplication, BotApplication, WorkerApplication
+from tests.support.source_tree import source_nodes, source_tree
 
 CORE = Path(__file__).parents[2] / "squid" / "core"
 
@@ -59,7 +60,7 @@ def test_core_does_not_read_the_ambient_acting_context() -> None:
     for path in CORE.rglob("*.py"):
         if path.relative_to(CORE).as_posix() in AMBIENT_CONTEXT_MODULES:
             continue
-        tree = ast.parse(path.read_text(), str(path))
-        if any(isinstance(node, ast.Name) and node.id == "current_acting_context" for node in ast.walk(tree)):
+        tree = source_tree(path)
+        if any(isinstance(node, ast.Name) and node.id == "current_acting_context" for node in source_nodes(tree)):
             readers.append(path.relative_to(CORE).as_posix())
     assert not readers, sorted(readers)

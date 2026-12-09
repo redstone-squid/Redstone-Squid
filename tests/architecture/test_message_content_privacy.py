@@ -7,7 +7,7 @@ response tests; it cannot prove that content never arrives through another servi
 import ast
 
 from squid import PACKAGE_ROOT
-from tests.support.source_tree import source_tree
+from tests.support.source_tree import source_nodes, source_tree
 
 API_ROOT = PACKAGE_ROOT / "api"
 MESSAGE_MODULES = {"squid.core.messages", "squid.core.messages.application", "squid.core.messages.domain"}
@@ -18,7 +18,7 @@ def test_the_api_never_imports_the_message_context() -> None:
     offenders: list[str] = []
     for path in API_ROOT.rglob("*.py"):
         tree = source_tree(path)
-        for node in ast.walk(tree):
+        for node in source_nodes(tree):
             if isinstance(node, ast.ImportFrom) and node.module is not None:
                 module = node.module
             elif isinstance(node, ast.Import):

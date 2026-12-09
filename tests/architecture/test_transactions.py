@@ -10,7 +10,7 @@ from pathlib import Path
 import squid.core
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.unit_of_work import AttributedUnitOfWork, UnitOfWork
-from tests.support.source_tree import source_tree
+from tests.support.source_tree import source_nodes, source_tree
 
 UNIT_OF_WORK_MODULES = {Path("squid/core/persistence/unit_of_work.py"), Path("squid/bootstrap/unit_of_work.py")}
 SESSION_FACTORY_OWNERS = {
@@ -28,7 +28,7 @@ def test_session_factories_stay_with_database_lifetime_owners() -> None:
             continue
         violations.extend(
             f"{path}:{node.lineno}"
-            for node in ast.walk(source_tree(path))
+            for node in source_nodes(source_tree(path))
             if (
                 isinstance(node, ast.ImportFrom)
                 and node.module is not None
@@ -47,13 +47,13 @@ def test_sql_adapters_leave_commit_and_rollback_to_the_unit_of_work() -> None:
         tree = source_tree(path)
         imports_sqlalchemy = any(
             isinstance(node, ast.ImportFrom) and node.module is not None and node.module.startswith("sqlalchemy")
-            for node in ast.walk(tree)
+            for node in source_nodes(tree)
         )
         if not imports_sqlalchemy:
             continue
         violations.extend(
             f"{path}:{node.lineno}"
-            for node in ast.walk(tree)
+            for node in source_nodes(tree)
             if (
                 isinstance(node, ast.Call)
                 and isinstance(node.func, ast.Attribute)
