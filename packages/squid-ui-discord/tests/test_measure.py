@@ -8,9 +8,10 @@ from hypothesis import strategies as st
 from squid_ui.ext.discord import (
     V2_LIMITS as LIMITS,
 )
-from squid_ui.ext.discord import conform, render_static
+from squid_ui.ext.discord import ResourceCost, conform, render_static
 from squid_ui.ext.discord import testing as sd
 from squid_ui.ext.discord.conformance import ELLIPSIS
+from squid_ui.ext.discord.limits import Axis
 from squid_ui.ext.discord.primitives import (
     Code,
     Footer,
@@ -176,9 +177,11 @@ def _draw_node(draw, kind: str):
 
 
 @settings(deadline=None)
-@given(documents())
-def test_rendered_documents_fit_without_conform_interventions(nodes: list) -> None:
-    view = sd.static_view(nodes)
+@given(documents(), st.one_of(st.just(0), st.integers(1, LIMITS.total_text - 100)))
+def test_rendered_documents_fit_without_conform_interventions(nodes: list, reserved: int) -> None:
+    reductions = {Axis.DISPLAY_TEXT: reserved}
+    limits = LIMITS.with_capacities(reductions)
+    view = sd.static_view(nodes, reservation=ResourceCost(reductions))
     # Check serialization before conform(), which can repair the view in place.
-    assert_within_limits(view)
-    assert conform(view) == []
+    assert_within_limits(view, limits=limits)
+    assert conform(view, limits=limits) == []
