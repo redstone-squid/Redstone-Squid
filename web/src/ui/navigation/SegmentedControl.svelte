@@ -48,7 +48,8 @@
       size === "sm" ? "min-h-7.5 pointer-coarse:hit-area" : "min-h-9.5",
     ),
   );
-  const trackClass = "flex flex-wrap rounded-sm border border-line-strong bg-surface p-0.5";
+  const trackClass =
+    "flex flex-wrap rounded-sm border border-line-strong bg-surface p-0.5 supports-[flex-wrap:balance]:[flex-wrap:balance]";
 </script>
 
 {#snippet segment(item: LinkSegment | RadioSegment)}
