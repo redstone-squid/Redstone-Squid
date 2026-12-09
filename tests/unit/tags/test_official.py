@@ -1,6 +1,7 @@
 """Git's official tag declarations must be consistent before anything syncs them."""
 
 from dataclasses import replace
+from pathlib import Path
 
 import pytest
 
@@ -11,6 +12,17 @@ from squid.core.tags.official import OFFICIAL_TAGS
 
 def test_declarations_load() -> None:
     assert {OFFICIAL_TAGS.expansion(kind).key for kind in Expansion} == OFFICIAL_TAGS.expansion_keys
+
+
+def test_glossary_definitions_link_to_their_rules_sections() -> None:
+    rules = (Path(__file__).resolve().parents[3] / "docs/door-rules.md").read_text()
+    for tag in OFFICIAL_TAGS:
+        assert tag.description
+        assert (tag.group is not None) == (tag.kind is TagSemanticKind.PATTERN)
+        if tag.kind is not TagSemanticKind.SHOWCASE:
+            assert tag.rules_anchor is not None
+            section = tag.rules_anchor.removeprefix("/rules#")
+            assert "{#" + section + "}" in rules
 
 
 def _tag(key: str, **changes: object) -> OfficialTag:

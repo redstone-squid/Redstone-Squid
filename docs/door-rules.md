@@ -63,7 +63,7 @@ For EXPANDABLE and TILEABLE, if the door expands in only one dimension, use one 
 
 If the door expands in two or more dimensions, use algebraic notations to describe the possible values the door size can take.
 
-### 2.1.2 Type
+### 2.1.2 Type {#2.1.2-type}
 
 **\<type\>** can be combined as long as they don’t conflict. The below conditions determine a door’s **\<type\>**:
 
@@ -118,7 +118,7 @@ If the door expands in two or more dimensions, use algebraic notations to descri
 
 2) DOOR: If the door faces one of the four cardinal directions.
 
-### 2.1.4 Wiring Placement Restriction
+### 2.1.4 Wiring Placement Restriction {#2.1.4-wiring-placement-restriction}
 
 **\<wiring placement restrictions\>** are optional. They describe how the circuitry and frame must be positioned relative to each other and the floor/walls/ceiling.
 
@@ -227,7 +227,7 @@ This means the door should withhold all block updates, block state changes, addi
 
 
 
-### 2.1.5 Animated Restrictions
+### 2.1.5 Animated Restrictions {#2.1.5-animated-restrictions}
 
 **\<animated restrictions\>** are optional. They describe the "look" of the opening/closing sequences. Excludes any block movements on or behind the hallway.
 
@@ -274,7 +274,7 @@ This means the door should withhold all block updates, block state changes, addi
 
    2) **Supreme Layout:** A layout with higher priority to named layout
 
-### 2.1.6 Component Restrictions
+### 2.1.6 Component Restrictions {#2.1.6-component-restrictions}
 
 **\<component restrictions\>** are optional. They describe the limitations of the usage of certain redstone components.
 
@@ -310,7 +310,7 @@ e.g. [2-way](https://static.wikia.nocookie.net/minecraft_gamepedia/images/9/94/S
 
 11) REDSTONE BLOCK ONLY: only uses quartz-like blocks, (sticky) pistons, and redstone blocks.
 
-### 2.1.7 Miscellaneous Restrictions
+### 2.1.7 Miscellaneous Restrictions {#2.1.7-miscellaneous-restrictions}
 
 **\<miscellaneous restrictions\>** are optional. In all of the following restrictions, assume build height and world border as non-existent and do not limit where the door can be placed.
 
