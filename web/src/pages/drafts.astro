@@ -44,7 +44,7 @@ if (Astro.request.method === "POST") {
     Astro.response.status = error.status;
   }
 }
-const [manifest, { drafts }] = await Promise.all([
+const [manifest, { drafts, can_create }] = await Promise.all([
   load(submissionFormCurrent({ client })),
   load(submissionDraftsList({ client, headers })),
 ]);
@@ -76,7 +76,7 @@ const title = m.submissionPageTitle();
       <form method="post">
         <Layout pattern="cluster">
           {manifest.categories.map((category) => (
-            <Button type="submit" name="category" value={category.code}>
+            <Button type="submit" disabled={!can_create} name="category" value={category.code}>
               {category.label}
             </Button>
           ))}

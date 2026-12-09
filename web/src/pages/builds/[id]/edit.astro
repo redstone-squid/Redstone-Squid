@@ -4,7 +4,7 @@ import { ApiError } from "@/api-client/api-error";
 import { errorMessage } from "@/api-client/mutation";
 import { buildName } from "@/features/catalogue/presentation";
 import { WEB_CAPABILITIES } from "@/features/submissions/draft-form";
-import { buildsGet, submissionDraftCreate, submissionDraftsList } from "@/generated/sdk.gen";
+import { buildsGet, submissionDraftCreate } from "@/generated/sdk.gen";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import * as m from "@/locales/messages.gen";
 import { load } from "@/server/api";
@@ -27,9 +27,6 @@ let failure: string | null = null;
 if (Astro.request.method === "POST") {
   const writes = writeHeaders(Astro);
   if (!writes) throw new ApiError(403);
-  const { drafts } = await load(submissionDraftsList({ client, headers }));
-  const open = drafts.find((draft) => draft.source_build_id === id && draft.role === "owner");
-  if (open) return Astro.redirect(draftRoute({ id: open.id }).href(), 303);
   try {
     const draft = await load(
       submissionDraftCreate({

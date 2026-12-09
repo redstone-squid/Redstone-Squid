@@ -81,6 +81,23 @@ export async function routeDrafts(
   publicAnswers: (buildId: number) => StoredDraftResponse["answers"] | null,
 ): Promise<Response | undefined> {
   const path = url.pathname;
+  if (path.includes("/form/schemas/") && path.includes(".edit/")) {
+    const keys = new Set(Object.keys(publicAnswers(1) ?? {}));
+    const editSections = (sections: typeof manifest.common_sections) =>
+      sections.map((section) => ({
+        ...section,
+        fields: section.fields.filter((field) => keys.has(field.id)),
+      }));
+    return json({
+      ...manifest,
+      schema_id: manifest.schema_id + ".edit",
+      common_sections: editSections(manifest.common_sections),
+      categories: manifest.categories.map((category) => ({
+        ...category,
+        sections: editSections(category.sections),
+      })),
+    });
+  }
   if (path === "/v1/submissions/form/current" || path.startsWith("/v1/submissions/form/schemas/"))
     return json(manifest);
   const source = /^\/v1\/submissions\/form\/options\/([^/]+)$/.exec(path)?.[1];
@@ -100,16 +117,28 @@ export async function routeDrafts(
   drafts.set(session, owned);
 
   if (path === "/v1/submissions/drafts" && request.method === "GET")
-    return json({ drafts: owned.values().map(summary).toArray() } satisfies DraftListResponse);
+    return json({
+      limit: 10,
+      can_create: owned.size < 10,
+      drafts: owned.values().map(summary).toArray(),
+    } satisfies DraftListResponse);
   if (path === "/v1/submissions/drafts" && request.method === "POST") {
     const body = (await request.json()) as DraftCreateRequest;
+    if (body.source_build_id != null && !body.iteration_note) {
+      const resumed = owned
+        .values()
+        .find(
+          (draft) => draft.source_build_id === body.source_build_id && draft.status === "editing",
+        );
+      if (resumed) return json(resumed, 201);
+    }
     const source = body.source_build_id == null ? null : publicAnswers(body.source_build_id);
     const now = new Date().toISOString();
     const answers = source ?? {};
     const draft: StoredDraftResponse = {
       viewer: { role: "owner", can_edit: true, can_discard: true },
       id: crypto.randomUUID(),
-      schema_id: manifest.schema_id,
+      schema_id: source ? manifest.schema_id + ".edit" : manifest.schema_id,
       schema_revision: manifest.revision,
       category: body.category,
       revision: 1,
