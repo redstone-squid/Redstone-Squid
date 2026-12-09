@@ -4,6 +4,9 @@ import com.sun.net.httpserver.HttpServer
 import java.net.InetSocketAddress
 import java.net.URI
 import java.time.Duration
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.TimeUnit
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import kotlin.test.assertContentEquals
@@ -132,12 +135,15 @@ class BoundedJdkHttpTransportTest {
     @Test
     fun `transport timeout also bounds a response body that stalls after headers`() {
         val local = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).also { server = it }
+        val headersSent = CountDownLatch(1)
+        val releaseBody = CountDownLatch(1)
         local.createContext("/v1/stalled") { exchange ->
             exchange.sendResponseHeaders(200, 0)
             exchange.responseBody.use { body ->
                 body.write('x'.code)
                 body.flush()
-                Thread.sleep(3_000)
+                headersSent.countDown()
+                releaseBody.await()
             }
         }
         local.start()
@@ -148,17 +154,18 @@ class BoundedJdkHttpTransportTest {
             allowInsecureLoopback = true,
         )
 
-        val startedAt = System.nanoTime()
-        val failure = assertFailsWith<java.util.concurrent.CompletionException> {
-            transport.execute(
+        try {
+            val response = transport.execute(
                 BackendRequest(BackendHttpMethod.GET, "/stalled", maxResponseBytes = 16),
-            ).join()
-        }
-        val elapsedMillis = Duration.ofNanos(System.nanoTime() - startedAt).toMillis()
+            )
+            val failure = assertFailsWith<ExecutionException> { response.get(2, TimeUnit.SECONDS) }
 
-        assertTrue(failure.cause is BackendTransportException)
-        assertEquals("Backend request timed out", failure.cause?.message)
-        assertTrue(elapsedMillis < 2_000, "stalled response exceeded the total timeout: ${elapsedMillis}ms")
+            assertEquals(0L, headersSent.count, "server did not start the response body")
+            assertTrue(failure.cause is BackendTransportException)
+            assertEquals("Backend request timed out", failure.cause?.message)
+        } finally {
+            releaseBody.countDown()
+        }
     }
 
     private fun localTransport(local: HttpServer): BoundedJdkHttpTransport = BoundedJdkHttpTransport(
