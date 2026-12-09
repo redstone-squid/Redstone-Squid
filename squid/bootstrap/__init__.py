@@ -720,22 +720,14 @@ class Services:
     @cached_property
     def suggestions(self) -> SuggestionService:
         """Suggestion sources available to every process."""
-        return SuggestionService(
-            build_suggestion_registry(
-                repository=self.suggestion_queries,
-                cache=self.infra.suggestion_cache,
-                search=self.search,
-                versions=self.version_service,
-                tags=self.tags,
-                notifications=self.notifications,
-                accounts=self.accounts,
-            ),
-            actor=self.context.effective,
-        )
+        return self._suggestion_service(guild_scoped=False)
 
     @cached_property
     def bot_suggestions(self) -> SuggestionService:
         """Suggestions plus the guild-scoped sources only the gateway process can answer."""
+        return self._suggestion_service(guild_scoped=True)
+
+    def _suggestion_service(self, *, guild_scoped: bool) -> SuggestionService:
         return SuggestionService(
             build_suggestion_registry(
                 repository=self.suggestion_queries,
@@ -745,8 +737,8 @@ class Services:
                 tags=self.tags,
                 notifications=self.notifications,
                 accounts=self.accounts,
-                starboards=self.starboards,
-                permission_roles=self.permission_admin,
+                starboards=self.starboards if guild_scoped else None,
+                permission_roles=self.permission_admin if guild_scoped else None,
             ),
             actor=self.context.effective,
         )
