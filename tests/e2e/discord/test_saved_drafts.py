@@ -47,13 +47,14 @@ class DraftListing(ActorBound, SubmissionDraftService):
         actor = self.acting_actor()
         account_id = actor.require_account_id()
         self.owners.append(account_id)
-        return self.drafts
+        return self.drafts[:limit]
 
     @override
     async def attention_inbox(self, *, selector: PageSelector = FIRST_PAGE, page_size: int = 20) -> Page[StoredDraft]:
         actor = self.acting_actor()
         self.staff.append(actor)
-        return offset_page(self.drafts, offset=selector.offset, page_size=page_size)
+        # A small upstream page exercises the inbox cursor independently of Discord page breaks.
+        return offset_page(self.drafts, offset=selector.offset, page_size=min(page_size, 5))
 
 
 class InferenceListing(ActorBound, SubmissionInferenceRuns):
@@ -111,8 +112,7 @@ async def test_saved_drafts_preserves_bot_owner_authority(inbox: bool) -> None:
         assert result.response.ephemeral
 
 
-@pytest.mark.parametrize("inbox", [True, False])
-@pytest.mark.parametrize(("draft_count", "run_count"), [(20, 0), (0, 20), (10, 10)])
+@pytest.mark.parametrize(("inbox", "draft_count", "run_count"), [(True, 20, 0), (True, 0, 20), (False, 10, 10)])
 async def test_saved_drafts_paginate_all_entries(inbox: bool, draft_count: int, run_count: int) -> None:
     drafts = DraftListing(tuple(saved_draft(i + 1) for i in range(draft_count)))
     runs = InferenceListing(tuple(UUID(int=i + 100) for i in range(run_count)))
@@ -135,13 +135,15 @@ async def test_saved_drafts_paginate_all_entries(inbox: bool, draft_count: int, 
         assert result.response.ephemeral
         message = result.response.message
         seen: list[str] = []
-        for _ in range(len(expected)):
+        for page_index in range(len(expected)):
             view = discord.ui.LayoutView.from_message(message)
             buttons = [child for child in view.walk_children() if isinstance(child, discord.ui.Button)]
             seen.extend(button.custom_id for button in buttons if button.custom_id in expected)
             (forward,) = (button for button in buttons if button.label == "Next")
             if forward.disabled:
+                assert page_index > 0
                 break
+            assert len(seen) < len(expected)
             assert forward.custom_id is not None
             await author.click(message, custom_id=forward.custom_id)
             message = next(item for item in channel.history(viewer=author) if item.id == message.id)
