@@ -1,0 +1,181 @@
+<script lang="ts">
+  import ListPlus from "@lucide/svelte/icons/list-plus";
+  import { createQuery } from "@tanstack/svelte-query";
+  import { ApiError, unwrap } from "@/api-client/api-error";
+  import { BrowserApi, errorMessage } from "@/api-client/mutation";
+  import {
+    collectionsCreate,
+    collectionsEntriesAdd,
+    collectionsEntriesRemove,
+    collectionsList,
+  } from "@/generated/sdk.gen";
+  import type { CatalogueTarget, CollectionSummary, CreatorTarget } from "@/generated/types.gen";
+  import * as m from "@/locales/messages.gen";
+  import Button from "@/ui/actions/Button.svelte";
+  import Notice from "@/ui/feedback/Notice.svelte";
+  import Skeleton from "@/ui/feedback/Skeleton.svelte";
+  import ChoiceGroup from "@/ui/forms/ChoiceGroup.svelte";
+  import TextField from "@/ui/forms/TextField.svelte";
+  import Layout from "@/ui/layout/Layout.svelte";
+  import { pageQueryClient } from "@/ui/lib/query-client";
+  import Dialog from "@/ui/overlays/Dialog.svelte";
+  import { collectionVisibilityLabel } from "./presentation";
+
+  /**
+   * "Add to collection…": a dialog listing the visitor's collections, each checked when it holds
+   * `target`. Checking adds the item and unchecking removes it at once; naming a new collection
+   * creates it with the item in it. Until it hydrates, and for anonymous visitors, the button
+   * links to `fallbackHref`, the page doing the same with a form.
+   */
+  type Props = {
+    target: CatalogueTarget | CreatorTarget;
+    fallbackHref: string;
+    apiBaseUrl: string;
+    signedIn: boolean;
+  };
+  let { target, fallbackHref, apiBaseUrl, signedIn }: Props = $props();
+
+  const api = $derived(new BrowserApi(apiBaseUrl));
+  let open = $state(false);
+  let failure = $state<string | null>(null);
+  let pending = $state(false);
+  let title = $state("");
+  const queryKey = $derived(["collections", "membership", target.kind, target.id]);
+  const filter = $derived(
+    target.kind === "creator" ? { creator_id: target.id } : { [`${target.kind}_id`]: target.id },
+  );
+
+  // An account has at most 200 collections, so the dialog reads every page.
+  const collections = createQuery(
+    () => ({
+      queryKey,
+      queryFn: async ({ signal }) => {
+        const items: CollectionSummary[] = [];
+        let cursor: string | undefined;
+        do {
+          const page = unwrap(
+            await collectionsList({
+              client: api.client,
+              query: { ...filter, cursor, page_size: 50 },
+              signal,
+            }),
+          );
+          items.push(...page.items);
+          cursor = page.next?.cursor ?? undefined;
+        } while (cursor !== undefined);
+        return items;
+      },
+      enabled: open,
+    }),
+    () => pageQueryClient(),
+  );
+  const items = $derived(collections.data ?? []);
+  const checked = $derived(items.filter((item) => item.entry_id !== null).map((item) => item.id));
+
+  async function write(send: () => Promise<unknown>) {
+    pending = true;
+    failure = null;
+    try {
+      await send();
+    } catch (caught) {
+      failure = errorMessage(ApiError.from(caught));
+    } finally {
+      pending = false;
+      await pageQueryClient().invalidateQueries({ queryKey });
+    }
+  }
+
+  function toggle(value: string | string[]) {
+    const now = new Set(Array.isArray(value) ? value : [value]);
+    const changed = items.find((item) => now.has(item.id) !== (item.entry_id !== null));
+    if (changed === undefined) return;
+    const path = { collection_id: changed.id };
+    const options = { idempotencyKey: crypto.randomUUID() };
+    void write(() =>
+      changed.entry_id === null
+        ? api.mutate(
+            (headers) =>
+              collectionsEntriesAdd({ client: api.client, headers, path, body: { target } }),
+            options,
+          )
+        : api.mutate(
+            (headers) =>
+              collectionsEntriesRemove({
+                client: api.client,
+                headers,
+                path: { ...path, entry_id: changed.entry_id ?? "" },
+              }),
+            options,
+          ),
+    );
+  }
+
+  function create(event: SubmitEvent) {
+    event.preventDefault();
+    const name = title.trim();
+    if (name === "") return;
+    void write(async () => {
+      await api.mutate(
+        (headers) =>
+          collectionsCreate({
+            client: api.client,
+            headers,
+            body: { title: name, visibility: "private", first_entry: { target } },
+          }),
+        { idempotencyKey: crypto.randomUUID() },
+      );
+      title = "";
+    });
+  }
+</script>
+
+{#if signedIn}
+  <Dialog
+    bind:open
+    size="lg"
+    title={m.collectionsAdd()}
+    closeLabel={m.collectionsClose()}
+    trigger={{ label: m.collectionsAddAction(), icon: ListPlus }}
+    {fallbackHref}
+  >
+    <Layout pattern="stack" gap="lg">
+      {#if failure}<Notice tone="danger" role="alert">{failure}</Notice>{/if}
+      {#if collections.isPending}
+        <Skeleton shape="row" lines={3} />
+      {:else if collections.isError}
+        <Notice tone="danger" role="alert">{errorMessage(ApiError.from(collections.error))}</Notice>
+      {:else if items.length > 0}
+        <ChoiceGroup
+          type="checkbox"
+          name="collection"
+          label={m.collectionsTitle()}
+          value={checked}
+          disabled={pending}
+          onchange={toggle}
+          options={items.map((item) => ({
+            value: item.id,
+            label: item.title,
+            description: `${m.collectionEntryCount({ count: item.entry_count })} · ${collectionVisibilityLabel(item.visibility)}`,
+          }))}
+          search={items.length > 8
+            ? { label: m.collectionsFilter(), empty: m.collectionsFilterEmpty() }
+            : undefined}
+        />
+      {/if}
+      <form onsubmit={create}>
+        <Layout pattern="cluster" gap="xs" align="end" wrap={false}>
+          <TextField
+            name="title"
+            bind:value={title}
+            label={items.length > 0 ? m.collectionsNewOr() : m.collectionsNew()}
+            hint={m.collectionsNewHint()}
+            maxlength={160}
+          />
+          <Button type="submit" disabled={pending}>{m.collectionsCreateShort()}</Button>
+        </Layout>
+      </form>
+    </Layout>
+  </Dialog>
+{:else}
+  <Button href={fallbackHref} icon={ListPlus}>{m.collectionsAddAction()}</Button>
+{/if}

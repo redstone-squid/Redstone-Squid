@@ -1,19 +1,13 @@
 <script lang="ts">
-  import {
-    addToCollectionRoute,
-    collectionRoute,
-    creatorRoute,
-    settingRoute,
-  } from "@/navigation/accounts";
+  import { collectionRoute, creatorRoute, settingRoute } from "@/navigation/accounts";
   import Bell from "@lucide/svelte/icons/bell";
   import Blocks from "@lucide/svelte/icons/blocks";
   import History from "@lucide/svelte/icons/history";
   import Trophy from "@lucide/svelte/icons/trophy";
   import BellOff from "@lucide/svelte/icons/bell-off";
   import EyeOff from "@lucide/svelte/icons/eye-off";
-  import ListPlus from "@lucide/svelte/icons/list-plus";
   import Pencil from "@lucide/svelte/icons/pencil";
-  import type { ComponentProps } from "svelte";
+  import type { ComponentProps, Snippet } from "svelte";
   import type {
     CollectionSummary,
     CreatorStats,
@@ -62,7 +56,9 @@
     pagination: Omit<ComponentProps<typeof Pagination>, "labels"> | null;
     signInHref: string;
     moderation: { etag: string; confirming: boolean } | null;
-    collections?: { items: CollectionSummary[]; total: number } | null;
+    publicCollections?: { items: CollectionSummary[]; total: number } | null;
+    /** The Add to collection picker, beside the follow button. */
+    collections?: Snippet;
   };
   let {
     url,
@@ -73,7 +69,8 @@
     pagination,
     signInHref,
     moderation,
-    collections = null,
+    publicCollections = null,
+    collections,
   }: Props = $props();
 
   const nav = $derived(creatorRoute({ id: profile.id }).at(url));
@@ -168,12 +165,7 @@
         >
       </form>
     {/if}
-    <Button
-      href={addToCollectionRoute.href({
-        query: { creator: profile.id, return: creatorRoute({ id: profile.id }).href() },
-      })}
-      icon={ListPlus}>{m.collectionsAddAction()}</Button
-    >
+    {@render collections?.()}
     {#if moderation !== null && !moderation.confirming}
       <Button href={nav.update({ confirm: "clear" })} variant="quiet">{m.creatorClear()}</Button>
     {/if}
@@ -277,13 +269,13 @@
         </Layout>
       </Section>
     {/if}
-    {#if collections && collections.items.length > 0}
+    {#if publicCollections && publicCollections.items.length > 0}
       <Section title={m.collectionsTitle()} surface>
         <Layout pattern="stack" gap="sm">
-          {@render collectionLinks(collections.items.slice(0, 6))}
-          {#if collections.items.length > 6}
-            <Disclosure summary={m.creatorAllCollections({ count: collections.total })}>
-              {@render collectionLinks(collections.items.slice(6))}
+          {@render collectionLinks(publicCollections.items.slice(0, 6))}
+          {#if publicCollections.items.length > 6}
+            <Disclosure summary={m.creatorAllCollections({ count: publicCollections.total })}>
+              {@render collectionLinks(publicCollections.items.slice(6))}
             </Disclosure>
           {/if}
         </Layout>

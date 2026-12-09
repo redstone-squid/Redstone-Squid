@@ -94,6 +94,23 @@ const budgets: EntryBudget[] = [
     ...interactiveBudget,
   },
   {
+    // "Add to collection…" on build, record and creator pages, hydrated when the page is idle.
+    // Most of it is the dialog, the query cache and the API client.
+    entries: [],
+    deferredEntries: ["src/features/catalogue/CollectionPicker.svelte"],
+    label: "Add to collection picker",
+    ...interactiveBudget,
+  },
+  {
+    // A collection's owner editing it; readers hydrate only the copy-link button. Only owners
+    // in edit mode load it, at once, so it gets more room up front than reading pages.
+    entries: ["src/features/catalogue/CollectionPage.svelte"],
+    deferredEntries: ["src/ui/actions/CopyButton.svelte"],
+    label: "Collection editor",
+    ...interactiveBudget,
+    initialKiB: 136,
+  },
+  {
     entries: ["src/workbench/DraftTrial.svelte"],
     label: "Svelte draft trial",
     ...interactiveBudget,

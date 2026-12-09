@@ -3,7 +3,22 @@
   import Library from "@lucide/svelte/icons/library";
   import Pencil from "@lucide/svelte/icons/pencil";
   import Trash2 from "@lucide/svelte/icons/trash-2";
-  import type { CollectionDetail } from "@/generated/types.gen";
+  import { onMount, type Snippet } from "svelte";
+  import { ApiError, type ApiResult } from "@/api-client/api-error";
+  import { BrowserApi, errorMessage } from "@/api-client/mutation";
+  import {
+    collectionsEntriesAdd,
+    collectionsEntriesMove,
+    collectionsEntriesNote,
+    collectionsEntriesRemove,
+    collectionsUpdate,
+  } from "@/generated/sdk.gen";
+  import type {
+    CatalogueTarget,
+    CollectionDetail,
+    CollectionVisibility,
+    CreatorTarget,
+  } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
   import { collectionRoute, creatorRoute } from "@/navigation/accounts";
   import Button from "@/ui/actions/Button.svelte";
@@ -14,7 +29,6 @@
   import EmptyState from "@/ui/feedback/EmptyState.svelte";
   import Notice from "@/ui/feedback/Notice.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
-  import Menu from "@/ui/overlays/Menu.svelte";
   import PageHeader from "@/ui/patterns/PageHeader.svelte";
   import Section from "@/ui/patterns/Section.svelte";
   import { buildsRoute } from "./builds-route";
@@ -27,6 +41,11 @@
    * `editing` view keeps that layout and adds the settings form and each entry's controls, all
    * POST forms to this page that send `etag`. `removed` is the entry the last form removed,
    * offered back; `confirmingDelete` asks the owner to confirm deleting the collection.
+   * `share` is the copy-link button, for collections others can open.
+   *
+   * Hydrated in edit mode with `apiBaseUrl`, the page sends those same forms to the API itself
+   * and keeps the collection current, saves a note when its field loses focus, and lets entries
+   * be dragged into place. Deleting still posts, since it leaves the page.
    */
   type Props = {
     collection: CollectionDetail;
@@ -36,15 +55,188 @@
     confirmingDelete: boolean;
     failure: string | null;
     removed: {
-      target: { kind: string; id: number | string };
+      target: CatalogueTarget | CreatorTarget;
       note: string | null;
       title: string;
       before: string | null;
     } | null;
+    share?: Snippet;
+    apiBaseUrl?: string;
   };
-  let { collection, etag, owned, editing, confirmingDelete, failure, removed }: Props = $props();
+  let props: Props = $props();
+  const { owned, editing, confirmingDelete, share } = $derived(props);
 
+  // The props seed the page; once hydrated, each write's response replaces them.
+  let collection = $derived(props.collection);
+  let etag = $derived(props.etag);
+  let failure = $derived(props.failure);
+  let removed = $derived(props.removed);
+  // False in the server's HTML, so the forms post until the island takes over.
+  let live = $state(false);
+  onMount(() => {
+    live = props.apiBaseUrl !== undefined;
+  });
+  const api = $derived(props.apiBaseUrl === undefined ? null : new BrowserApi(props.apiBaseUrl));
   const route = $derived(collectionRoute({ id: collection.id }));
+  const path = $derived({ collection_id: collection.id });
+
+  async function send(
+    call: (headers: Record<string, string>) => Promise<ApiResult<CollectionDetail>>,
+  ): Promise<CollectionDetail> {
+    if (api === null) throw new ApiError(503);
+    const result = await api.mutate(call, { idempotencyKey: crypto.randomUUID(), etag });
+    collection = result.data;
+    etag = result.etag;
+    return result.data;
+  }
+
+  async function apply(data: FormData): Promise<void> {
+    const text = (name: string) => {
+      const value = data.get(name);
+      return typeof value === "string" ? value.trim() : "";
+    };
+    const client = api?.client;
+    const entry_id = text("entry_id");
+    const move = data.get("move");
+    switch (move === null ? text("action") : "move") {
+      case "settings": {
+        await send((headers) =>
+          collectionsUpdate({
+            client,
+            headers,
+            path,
+            body: {
+              title: text("title"),
+              description: text("description") === "" ? null : text("description"),
+              visibility: text("visibility") as CollectionVisibility,
+            },
+          }),
+        );
+        return;
+      }
+      case "note": {
+        const note = text("note");
+        await send((headers) =>
+          collectionsEntriesNote({
+            client,
+            headers,
+            path: { ...path, entry_id },
+            body: { note: note === "" ? null : note },
+          }),
+        );
+        return;
+      }
+      case "move": {
+        await moveEntry(entry_id, move === "end" || typeof move !== "string" ? null : move);
+        return;
+      }
+      case "remove": {
+        await send((headers) =>
+          collectionsEntriesRemove({ client, headers, path: { ...path, entry_id } }),
+        );
+        const kind = text("kind");
+        const id = text("target");
+        let target: CatalogueTarget | CreatorTarget | null = null;
+        if (kind === "creator") target = { kind, id };
+        else if (kind === "build" || kind === "record" || kind === "tag")
+          target = { kind, id: Number(id) };
+        if (target !== null)
+          removed = {
+            target,
+            note: text("note") === "" ? null : text("note"),
+            title: text("title"),
+            before: text("restore_before") === "" ? null : text("restore_before"),
+          };
+        return;
+      }
+      case "restore": {
+        if (removed === null) return;
+        const { target, note, before } = removed;
+        const added = await send((headers) =>
+          collectionsEntriesAdd({
+            client,
+            headers,
+            path,
+            body: { target, note },
+          }),
+        );
+        const restored = added.entries.at(-1)?.id;
+        if (before !== null && restored !== undefined) await moveEntry(restored, before);
+        removed = null;
+        return;
+      }
+      default: {
+        throw new ApiError(400);
+      }
+    }
+  }
+
+  function moveEntry(entry_id: string, before: string | null) {
+    return send((headers) =>
+      collectionsEntriesMove({
+        client: api?.client,
+        headers,
+        path: { ...path, entry_id },
+        body: { before_entry_id: before },
+      }),
+    );
+  }
+
+  async function run(work: Promise<unknown>) {
+    failure = null;
+    try {
+      await work;
+    } catch (caught) {
+      failure = errorMessage(ApiError.from(caught));
+    }
+  }
+
+  function onsubmit(event: SubmitEvent) {
+    const form = event.target;
+    if (!live || !(form instanceof HTMLFormElement)) return;
+    const data = new FormData(form, event.submitter);
+    if (data.get("action") === "delete") return;
+    event.preventDefault();
+    void run(apply(data));
+  }
+
+  // A note saves when its field loses focus, if it changed.
+  function onfocusout(event: FocusEvent) {
+    const field = event.target;
+    if (!live || !(field instanceof HTMLTextAreaElement) || field.name !== "note") return;
+    if (field.value.trim() !== field.defaultValue.trim()) field.form?.requestSubmit();
+  }
+
+  let dragged = $state<string | null>(null);
+  const entryOf = (node: EventTarget | null) =>
+    node instanceof Element
+      ? (node.closest("li[id^='entry-']")?.id.slice("entry-".length) ?? null)
+      : null;
+
+  // Only the handle starts a move; dragging a link inside the row drags the link.
+  function ondragstart(event: DragEvent) {
+    const handle =
+      event.target instanceof Element ? event.target.closest("[data-drag-handle]") : null;
+    dragged = entryOf(handle);
+    if (dragged !== null) event.dataTransfer?.setData("text/plain", dragged);
+  }
+
+  function ondragover(event: DragEvent) {
+    if (dragged !== null && entryOf(event.target) !== null) event.preventDefault();
+  }
+
+  // Dropping on an entry puts the dragged one where that entry was.
+  function ondrop(event: DragEvent) {
+    const over = entryOf(event.target);
+    const moving = dragged;
+    dragged = null;
+    if (moving === null || over === null || over === moving) return;
+    event.preventDefault();
+    const ids = collection.entries.map((entry) => entry.id);
+    const before =
+      ids.indexOf(moving) < ids.indexOf(over) ? (ids[ids.indexOf(over) + 1] ?? null) : over;
+    void run(moveEntry(moving, before));
+  }
 </script>
 
 <Layout pattern="stack" gap="xl">
@@ -75,20 +267,13 @@
           >{m.collectionEdit()}</Button
         >
       {/if}
-      {#if owned}
-        <Menu
-          nojs
-          label={m.buildMore()}
-          trigger={{ label: m.buildMore() }}
-          items={[
-            {
-              label: m.collectionDelete(),
-              href: route.href({ query: { edit: "1", confirm: "delete" } }),
-              icon: Trash2,
-              danger: true,
-            },
-          ]}
-        />
+      {#if collection.visibility !== "private"}{@render share?.()}{/if}
+      {#if owned && editing}
+        <Button
+          href={route.href({ query: { edit: "1", confirm: "delete" } })}
+          variant="quiet"
+          icon={Trash2}>{m.collectionDelete()}</Button
+        >
       {/if}
     {/snippet}
   </PageHeader>
@@ -121,30 +306,34 @@
   {/if}
 
   {#if removed}
-    <Notice role="status">
-      {m.collectionRemoved({ title: removed.title })}
-      {#snippet actions()}
-        <form method="post">
-          <input type="hidden" name="action" value="restore" />
-          <input type="hidden" name="etag" value={etag ?? ""} />
-          <input type="hidden" name="kind" value={removed.target.kind} />
-          <input type="hidden" name="target" value={removed.target.id} />
-          <input type="hidden" name="note" value={removed.note ?? ""} />
-          <input type="hidden" name="restore_before" value={removed.before ?? ""} />
-          <Button type="submit" size="sm">{m.commonUndo()}</Button>
-        </form>
-      {/snippet}
-    </Notice>
+    <div role="presentation" {onsubmit}>
+      <Notice role="status">
+        {m.collectionRemoved({ title: removed.title })}
+        {#snippet actions()}
+          <form method="post">
+            <input type="hidden" name="action" value="restore" />
+            <input type="hidden" name="etag" value={etag ?? ""} />
+            <input type="hidden" name="kind" value={removed?.target.kind ?? ""} />
+            <input type="hidden" name="target" value={removed?.target.id ?? ""} />
+            <input type="hidden" name="note" value={removed?.note ?? ""} />
+            <input type="hidden" name="restore_before" value={removed?.before ?? ""} />
+            <Button type="submit" size="sm">{m.commonUndo()}</Button>
+          </form>
+        {/snippet}
+      </Notice>
+    </div>
   {/if}
 
   {#if editing}
     <Section title={m.collectionSettings()} surface>
-      <CollectionSettingsForm
-        submitLabel={m.collectionSave()}
-        values={collection}
-        {etag}
-        hiddenProfile={collection.owner === null}
-      />
+      <div role="presentation" {onsubmit}>
+        <CollectionSettingsForm
+          submitLabel={m.collectionSave()}
+          values={collection}
+          {etag}
+          hiddenProfile={collection.owner === null}
+        />
+      </div>
     </Section>
   {/if}
 
@@ -160,21 +349,25 @@
       {/snippet}
     </EmptyState>
   {:else}
-    <List as="ol" label={collection.title} divided surface>
-      {#each collection.entries as entry, index (entry.id)}
-        {@const ids = collection.entries.map((other) => other.id)}
-        <CollectionEntry
-          {entry}
-          edit={editing
-            ? {
-                etag,
-                up: index > 0 ? ids[index - 1] : undefined,
-                down: index < ids.length - 1 ? (ids[index + 2] ?? "end") : undefined,
-                next: ids[index + 1] ?? null,
-              }
-            : undefined}
-        />
-      {/each}
-    </List>
+    <!-- Forms and drags inside bubble here, so one handler serves every entry. -->
+    <div role="presentation" {onsubmit} {onfocusout} {ondragstart} {ondragover} {ondrop}>
+      <List as="ol" label={collection.title} divided surface>
+        {#each collection.entries as entry, index (entry.id)}
+          {@const ids = collection.entries.map((other) => other.id)}
+          <CollectionEntry
+            {entry}
+            edit={editing
+              ? {
+                  etag,
+                  up: index > 0 ? ids[index - 1] : undefined,
+                  down: index < ids.length - 1 ? (ids[index + 2] ?? "end") : undefined,
+                  next: ids[index + 1] ?? null,
+                  draggable: live,
+                }
+              : undefined}
+          />
+        {/each}
+      </List>
+    </div>
   {/if}
 </Layout>

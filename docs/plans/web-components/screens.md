@@ -76,7 +76,7 @@ Each screen lists only the fields that say something: *Goal*, *Layout* (reading 
 - *States:*
   - Pending or rejected: `builds/{id}` answers 404. For a signed-in viewer the page tries `submissions/{id}` and redirects to S3 if that succeeds; otherwise it is a 404. Notification links keep working and pending builds stay hidden.
   - No media: the facts span the width.
-- *Actions:* download (primary), favourite, share (copies the link; one action, not two). "Add to collection…" sits in the overflow (see A11). Edit and "Suggest a correction" are one button labelled by `viewer.edit_mode` that posts to M4; it is primary for owners and staff. Anonymous visitors get "Suggest a correction", which links to sign-in.
+- *Actions:* download (primary), favourite, share (copies the link; one action, not two). "Add to collection…" sits beside them (see A11). Edit and "Suggest a correction" are one button labelled by `viewer.edit_mode` that posts to M4; it is primary for owners and staff. Anonymous visitors get "Suggest a correction", which links to sign-in.
 - Following lives on P13 and voting on S3. Previews render automatically; video generation stays off the web for now.
 - *Data:* `builds/{id}` (items 7, 59), `builds/{id}/schematics` (item 42).
 
@@ -195,10 +195,10 @@ Creator pages are about people: `/creators/[id]` takes a public account ID. A na
   - A target that stopped being public: the owner sees "No longer available" with the note and Remove; others don't see the entry, and it leaves their count.
   - Private and not the owner: 404, as for a missing collection. Unlisted collections and edit mode are `noindex`.
   - A hidden owner profile shows no byline.
-- *Actions:* "Edit" for the owner (primary), with Share and Delete in the overflow. Others get Share. Delete confirms by name and says the entries go with it while the builds stay.
+- *Actions:* "Edit" for the owner (primary) and "Copy link" for collections others can open. Delete, in edit mode, confirms by name and says the entries go with it while the builds stay.
 - *Edit mode (`edit=1`, owner only):* the page keeps its reading layout and gains controls in place:
   - Title, description and visibility at the top, saved in place. Visibility is Private ("Only you"), Unlisted ("Anyone with the link") or Public ("Shown on your profile"). When the owner's profile is hidden, Public's hint says it is not listed anywhere.
-  - Each entry gets a drag handle, a note field saved on blur, and a menu with Move up, Move down, Move to top, Move to bottom and Remove. Remove shows "Removed · Undo", which restores the entry at its old place.
+  - Each entry gets a drag handle, a note field saved on blur, and Move up, Move down and Remove buttons, which keyboards use instead of dragging. Remove shows "Removed · Undo", which restores the entry and its note at its old place.
   - "Done" returns to the reading view. Without JavaScript each control is a POST form to this page.
   - A 412 (the list changed in another tab) reloads the list with a notice.
 - *Data:* `collections/{id}`, its entry routes, items 103–106.
@@ -312,7 +312,7 @@ Settings is a set of short pages under `/settings`; [settings.md](settings.md) o
 - *Data:* `GET/PUT/DELETE /v1/accounts/me/favourites`.
 
 **Favouriting and adding to collections (P5, P8, P12, P13)**
-- P5 shows a "Favourite" star toggle beside the download that adds the build to A11 at once (optimistic). It is not called Save, which would blur it with adding to a collection. P5, P8, P12 and P13 put "Add to collection…" in their overflow menu.
+- P5 shows a "Favourite" star toggle beside the download that adds the build to A11 at once (optimistic). It is not called Save, which would blur it with adding to a collection. P5, P8, P12 and P13 show an "Add to collection…" button.
 - "Add to collection…" opens a picker listing the viewer's collections, each checked when it holds the item. Checking adds the item at the end and unchecking removes it, at once. A filter box appears past eight collections. "New collection" names a list inline and creates it with the item in it. Notes are written on P18.
 - Without JavaScript, and for anonymous visitors after sign-in, both actions go to `/collections/add?build=|record=|creator=|tag=`, which shows the same checkboxes as one form.
 - *Data:* item 105, `GET /v1/accounts/me/favourites/matching`.

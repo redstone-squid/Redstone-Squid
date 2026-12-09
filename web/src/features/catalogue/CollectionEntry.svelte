@@ -1,6 +1,7 @@
 <script lang="ts">
   import ArrowDown from "@lucide/svelte/icons/arrow-down";
   import ArrowUp from "@lucide/svelte/icons/arrow-up";
+  import GripVertical from "@lucide/svelte/icons/grip-vertical";
   import Trash2 from "@lucide/svelte/icons/trash-2";
   import type {
     CollectionItem,
@@ -32,10 +33,17 @@
    * `edit` adds the owner's controls, each a POST form to the collection page: the note, Move
    * up and Move down (`up` and `down` are the entries to move before, or `end`; undefined at
    * either end), and Remove, which carries what the page needs to offer the entry back.
+   * `draggable` adds a handle the hydrated page drags by; keyboards use the move buttons.
    */
   type Props = {
     entry: CollectionItem;
-    edit?: { etag: string | null; up?: string; down?: string; next: string | null };
+    edit?: {
+      etag: string | null;
+      up?: string;
+      down?: string;
+      next: string | null;
+      draggable?: boolean;
+    };
   };
   let { entry, edit }: Props = $props();
 
@@ -82,13 +90,28 @@
 
 {#snippet buildTitle()}{#if build}<BuildLabel {build} />{/if}{/snippet}
 {#snippet leading()}
-  {#if build}
-    <BuildPreview href={buildHref(build.id)} {build} thumbnail="wide" class="w-24 rounded-xs" />
-  {:else if record?.holders[0]}
-    <BuildPreview build={holderBuild(record.holders[0])} thumbnail="wide" class="w-24 rounded-xs" />
-  {:else if person}
-    <Avatar src={person.avatar_url} name={title} />
-  {/if}
+  <Layout pattern="cluster" gap="xs" wrap={false}>
+    {#if edit?.draggable === true}
+      <span
+        draggable="true"
+        data-drag-handle
+        aria-hidden="true"
+        class="relative z-sticky flex size-8 cursor-grab items-center justify-center text-fg-muted active:cursor-grabbing"
+        ><GripVertical class="size-4" /></span
+      >
+    {/if}
+    {#if build}
+      <BuildPreview href={buildHref(build.id)} {build} thumbnail="wide" class="w-24 rounded-xs" />
+    {:else if record?.holders[0]}
+      <BuildPreview
+        build={holderBuild(record.holders[0])}
+        thumbnail="wide"
+        class="w-24 rounded-xs"
+      />
+    {:else if person}
+      <Avatar src={person.avatar_url} name={title} />
+    {/if}
+  </Layout>
 {/snippet}
 {#snippet headline()}
   {#if record?.deciding_value}
@@ -101,7 +124,7 @@
   title={build ? buildTitle : title}
   {href}
   description={tag?.definition?.split("\n")[0]}
-  leading={build || record?.holders[0] || person ? leading : undefined}
+  leading={build || record?.holders[0] || person || edit?.draggable === true ? leading : undefined}
   trailing={record?.deciding_value ? headline : undefined}
 >
   {#if kindLabel}<Text size="xs" tone="muted">{kindLabel}</Text>{/if}

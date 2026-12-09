@@ -750,11 +750,12 @@ The primitives each one composes are listed after the arrow.
 
 **`features/catalogue`: collections** (they render build, record, creator and tag rows, so they live with the catalogue)
 
-- `CollectionPage`: PageHeader, Badge, Menu, Notice, List of `CollectionEntry`.
-- `CollectionEntry`: one ListItem per target kind plus the note; in edit mode TextareaField and move and remove Buttons.
+- `CollectionPage`: PageHeader, Badge, Notice, List of `CollectionEntry`; hydrated in edit mode.
+- `CollectionEntry`: one ListItem per target kind plus the note; in edit mode a drag handle, TextareaField and move and remove Buttons.
 - `CollectionCard`: Card, Image.
 - `CollectionSettingsForm`: TextField, TextareaField, ChoiceGroup, FormActions.
 - `AddToCollection`: ChoiceGroup of checkboxes, TextField.
+- `CollectionPicker`: Dialog over ChoiceGroup and TextField, with `/collections/add` as its fallback.
 - `FavouriteBuilds`: PageHeader, SegmentedControl, BuildCard, BuildTable, Pagination.
 
 **`features/creators`**

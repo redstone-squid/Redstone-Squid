@@ -1502,6 +1502,8 @@ async function handleIncoming(incoming: IncomingMessage, outgoing: ServerRespons
     if (origin !== undefined) {
       response.headers.set("Access-Control-Allow-Origin", origin);
       response.headers.set("Access-Control-Allow-Credentials", "true");
+      // As the API does, so islands can send the ETag back as If-Match.
+      response.headers.set("Access-Control-Expose-Headers", "ETag");
     }
     outgoing.statusCode = response.status;
     response.headers.forEach((value, name) => outgoing.setHeader(name, value));

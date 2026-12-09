@@ -18290,3 +18290,63 @@ export function creatorAllCollections(
       return "[" + "Åļļ " + formatValue(locale, args.count) + " çöļļéçţîöñš" + "·······]";
   }
 }
+
+/** Close */
+export function collectionsClose(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Close";
+    case "zh-CN":
+      return "关闭";
+    case "en-XA":
+      return "[" + "Çļöšé" + "··]";
+  }
+}
+
+/** Create */
+export function collectionsCreateShort(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Create";
+    case "zh-CN":
+      return "创建";
+    case "en-XA":
+      return "[" + "Çŕéåţé" + "···]";
+  }
+}
+
+/** Copy link */
+export function collectionShare(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Copy link";
+    case "zh-CN":
+      return "复制链接";
+    case "en-XA":
+      return "[" + "Çöþý ļîñķ" + "····]";
+  }
+}
+
+/** Link copied */
+export function collectionShareCopied(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Link copied";
+    case "zh-CN":
+      return "已复制链接";
+    case "en-XA":
+      return "[" + "Ļîñķ çöþîéđ" + "·····]";
+  }
+}
+
+/** Couldn’t copy the link */
+export function collectionShareFailed(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Couldn’t copy the link";
+    case "zh-CN":
+      return "无法复制链接";
+    case "en-XA":
+      return "[" + "Çöûļđñ’ţ çöþý ţĥé ļîñķ" + "·········]";
+  }
+}

@@ -2,6 +2,9 @@
 import { ApiError } from "@/api-client/api-error";
 import CollectionPage from "@/features/catalogue/CollectionPage.svelte";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
+import { localizePath } from "@/locales/locale";
+import * as m from "@/locales/messages.gen";
+import CopyButton from "@/ui/actions/CopyButton.svelte";
 import { collectionRoute } from "@/navigation/accounts";
 import { loadCollection } from "@/server/collections";
 
@@ -10,6 +13,16 @@ if (!/^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i.test(id)) thro
 const page = await loadCollection(Astro, id);
 if (page instanceof Response) return page;
 if (page.failure) Astro.response.status = page.failure.status;
+const props = {
+  collection: page.collection,
+  etag: page.etag,
+  owned: page.owned,
+  editing: page.editing,
+  confirmingDelete: page.confirmingDelete,
+  failure: page.failure?.message ?? null,
+  removed: page.removed,
+};
+const link = new URL(localizePath(collectionRoute({ id }).path), Astro.locals.config.siteUrl).href;
 ---
 
 <CatalogueLayout
@@ -18,13 +31,32 @@ if (page.failure) Astro.response.status = page.failure.status;
   canonicalPath={collectionRoute({ id }).path}
   noindex={page.noindex}
 >
-  <CollectionPage
-    collection={page.collection}
-    etag={page.etag}
-    owned={page.owned}
-    editing={page.editing}
-    confirmingDelete={page.confirmingDelete}
-    failure={page.failure?.message ?? null}
-    removed={page.removed}
-  />
+  {
+    // Only the owner's edit mode hydrates the page; readers get the copy button alone.
+    page.editing ? (
+      <CollectionPage client:load {...props} apiBaseUrl={Astro.locals.config.apiBaseUrl}>
+        <CopyButton
+          slot="share"
+          client:visible
+          value={link}
+          label={m.collectionShare()}
+          copiedLabel={m.collectionShareCopied()}
+          failedLabel={m.collectionShareFailed()}
+          size="md"
+        />
+      </CollectionPage>
+    ) : (
+      <CollectionPage {...props}>
+        <CopyButton
+          slot="share"
+          client:visible
+          value={link}
+          label={m.collectionShare()}
+          copiedLabel={m.collectionShareCopied()}
+          failedLabel={m.collectionShareFailed()}
+          size="md"
+        />
+      </CollectionPage>
+    )
+  }
 </CatalogueLayout>

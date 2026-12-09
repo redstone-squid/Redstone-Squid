@@ -1,7 +1,5 @@
 <script lang="ts">
   import Flag from "@lucide/svelte/icons/flag";
-  import ListPlus from "@lucide/svelte/icons/list-plus";
-  import { addToCollectionRoute } from "@/navigation/accounts";
   import { groupBy } from "es-toolkit";
   import type { Snippet } from "svelte";
   import type { CatalogueName, FrontierPoint, RecordView, ReleaseRun } from "@/generated/types.gen";
@@ -40,7 +38,6 @@
     metricValue,
     recordHref,
     recordMeasurements,
-    recordDestination,
     recordReportHref,
     releaseNumber,
     releaseRangeText,
@@ -65,11 +62,13 @@
     requestedScope?: string;
     media?: Snippet;
     frontierChart?: Snippet;
+    /** The Add to collection picker, beside the report button. */
+    collections?: Snippet;
     /** Never rendered. Astro's type check passes two or more named slots as `children`. */
     children?: Snippet;
   };
   // eslint-disable-next-line svelte/no-unused-props -- `children` exists only for Astro's type check.
-  let { record, requestedScope, media, frontierChart }: Props = $props();
+  let { record, requestedScope, media, frontierChart, collections }: Props = $props();
   const kind = $derived(buildKindLabel(record.build_kind));
   const gapsByBuild = $derived(groupBy(record.gaps ?? [], (gap) => gap.build_id));
   const missing = (buildId: number): string[] =>
@@ -231,12 +230,7 @@
       {/if}
     {/snippet}
     {#snippet actions()}
-      <Button
-        href={addToCollectionRoute.href({
-          query: { record: record.record_id, return: recordDestination(record).href() },
-        })}
-        icon={ListPlus}>{m.collectionsAddAction()}</Button
-      >
+      {@render collections?.()}
       <Button href={recordReportHref(record)} icon={Flag}>
         {m.recordReport()}
       </Button>

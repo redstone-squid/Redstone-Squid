@@ -2052,5 +2052,10 @@
   "collections-save": "b9ce7560b40eeed87ef8b87aa7a7f2ddbff4b4cf8773ee2848acddcbaf276cb0",
   "collections-filter": "b2014a2de7d16a7b0ec03a21c1fee412d47244de7a99ce98d5f764584fa2ae30",
   "collections-filter-empty": "a525ea36d76f72bcc45adb0b18640649944fb92f315805c134861a40cefd9dea",
-  "creator-all-collections": "5f3c07366f2ab3087d3dd5ca2398ef4ceca29a10f35dbb665bb891e561840d9b"
+  "creator-all-collections": "5f3c07366f2ab3087d3dd5ca2398ef4ceca29a10f35dbb665bb891e561840d9b",
+  "collections-close": "d1ea70f4912026947357518e58b4ab6bf31939601fb4a5d555f2c65368a824c4",
+  "collections-create-short": "656ff95d367182909c69ba27bc019409760ab2881a9de446b921a3bfe3dae97b",
+  "collection-share": "298566aa8245ef07dd267f6b6c48f54f6f54e2dfb5b59c457281d10b1213153c",
+  "collection-share-copied": "2430490dff9d48c9fb1d4eddbf833d001475e3b287430691a6d26958c70ddad9",
+  "collection-share-failed": "69ff2dee74d65522b165c4a0a32e47f1c788b776a877a465481be85013447770"
 }

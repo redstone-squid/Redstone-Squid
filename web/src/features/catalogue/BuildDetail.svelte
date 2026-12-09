@@ -5,11 +5,9 @@
     buildEditRoute,
     buildReportRoute,
   } from "@/navigation/builds";
-  import { addToCollectionRoute } from "@/navigation/accounts";
   import BuildLabel from "./BuildLabel.svelte";
   import Flag from "@lucide/svelte/icons/flag";
   import GitBranchPlus from "@lucide/svelte/icons/git-branch-plus";
-  import ListPlus from "@lucide/svelte/icons/list-plus";
   import Pencil from "@lucide/svelte/icons/pencil";
   import Star from "@lucide/svelte/icons/star";
   import { groupBy } from "es-toolkit";
@@ -55,7 +53,8 @@
    * sponsors it. The page passes `media`, a hydrated `BuildMedia`, so only the gallery ships
    * JavaScript, and `versions`, a `BuildVersions` with its forms. The edit button posts to
    * `/builds/{id}/edit`. Once the build is approved, a More menu beside it links to the
-   * iteration form, for viewers who can edit, and to the report form. `favourite` is whether
+   * iteration form, for viewers who can edit, and to the report form. `collections` is the
+   * Add to collection picker. `favourite` is whether
    * the viewer has favourited the build, or where anonymous visitors sign in to do so; the
    * toggle posts to the page itself.
    *
@@ -65,6 +64,7 @@
   type Props = {
     build: BuildDetail;
     favourite?: boolean | { signInHref: string };
+    collections?: Snippet;
     media?: Snippet;
     versions?: Snippet;
     notice?: Snippet;
@@ -74,6 +74,7 @@
   let {
     build,
     favourite,
+    collections,
     media,
     versions,
     notice,
@@ -279,6 +280,7 @@
           </Button>
         </form>
       {/if}
+      {#if build.status === "approved"}{@render collections?.()}{/if}
       {#if build.viewer && build.viewer.edit_mode !== "unavailable"}
         <form method="post" action={buildEditRoute({ id: build.id }).href()}>
           <Button type="submit" icon={Pencil}>
@@ -301,13 +303,6 @@
                   },
                 ]
               : []),
-            {
-              label: m.collectionsAddAction(),
-              href: addToCollectionRoute.href({
-                query: { build: build.id, return: buildRoute({ id: build.id }).href() },
-              }),
-              icon: ListPlus,
-            },
             { label: m.buildReport(), href: buildReportRoute({ id: build.id }).href(), icon: Flag },
           ]}
         />
