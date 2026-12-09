@@ -518,13 +518,14 @@ def test_build_card_escapes_inline_title_and_fits_a_long_description(display_bui
     build = replace(
         display_build,
         extra_info={"unknown_restrictions": {"component_restrictions": ["*Custom*\nrestriction"]}},
-        description="Uses *two* observers. " * 250,
+        description="Uses *two* observers. " + "x" * 4_000 + " End of description.",
     )
 
     presentation = render_payload([build_card_module.build_card(build)])
     payload = str(presentation.layout.to_components())
     assert repr(r"\*Custom\* restriction")[1:-1] in payload
     assert "Uses *two* observers." in payload
+    assert "End of description." not in payload
     assert_within_limits(presentation.layout)
 
 

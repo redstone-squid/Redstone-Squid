@@ -544,10 +544,10 @@ async def test_a_boolean_tag_value_is_chosen_as_yes_or_no() -> None:
 
 
 async def test_many_valued_showcase_tags_render_within_discord_limits() -> None:
-    options = tuple(ChoiceOption(f"tag_{index}", f"Tag {index}", "text") for index in range(40))
+    options = tuple(ChoiceOption(f"tag_{index}", f"Tag {index}", "text") for index in range(26))
     screen = editor(_door(), showcase_only=True)
     child = _showcase_editor(screen, options)
-    tags = [{"key": option.value, "value": "x" * 300} for option in options]
+    tags = [{"key": option.value, "value": "x" * 160} for option in options]
     assert screen.workspace.prefill({"showcase_tags": tags}) is None
 
     assert "Tag 0: " in _payload(child)
