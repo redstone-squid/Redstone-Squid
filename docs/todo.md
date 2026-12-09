@@ -95,6 +95,10 @@
 
 ## Website
 
+- [ ] Link each build to the standings and current holders for the record categories it qualifies
+  for, including builds that have never held a record. Use the core record qualification rules
+  to expose those categories in the build detail response.
+- [ ] Add an `Other` filter to the build catalogue and link to it from builds in that category.
 - [ ] Serve the catalogue's content-hashed assets (`/_astro/*`) with
   `Cache-Control: public, max-age=31536000, immutable`, so repeat visits skip revalidating them.
   - Decide whether the shared Caddy gateway or the Astro Node server sets it; check what Caddy sends today.
