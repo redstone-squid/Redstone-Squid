@@ -6902,31 +6902,6 @@ export function settingsBaselineNoneDescription(locale: Locale = getLocale()): s
   }
 }
 
-/** Leave it out of titles. Builds that break it say “{ $opposite }”. */
-export function settingsBaselineOptionDescription(
-  args: { opposite: string | number },
-  locale: Locale = getLocale(),
-): string {
-  switch (locale) {
-    case "en":
-      return (
-        "Leave it out of titles. Builds that break it say “" +
-        formatValue(locale, args.opposite) +
-        "”."
-      );
-    case "zh-CN":
-      return "在标题中省略此条件。不满足它的作品标为“" + formatValue(locale, args.opposite) + "”。";
-    case "en-XA":
-      return (
-        "[" +
-        "Ļéåṽé îţ öûţ öƒ ţîţļéš. Ɓûîļđš ţĥåţ ƀŕéåķ îţ šåý “" +
-        formatValue(locale, args.opposite) +
-        "”." +
-        "·····················]"
-      );
-  }
-}
-
 /** Find a restriction */
 export function settingsBaselineSearch(locale: Locale = getLocale()): string {
   switch (locale) {

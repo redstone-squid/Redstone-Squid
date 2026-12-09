@@ -29,7 +29,10 @@
   let { baselines, theme, contrast, languages, back }: Props = $props();
 
   const catalogueDefault = $derived(
-    baselines.options.find((option) => option.id === baselines.default)?.name ?? m.baselineNone(),
+    baselines.options
+      .filter((option) => baselines.default.includes(option.id))
+      .map((option) => option.name)
+      .join(", ") || m.baselineNone(),
   );
   const choices = $derived([
     {
@@ -38,11 +41,6 @@
       description: m.settingsBaselineDefaultDescription({ name: catalogueDefault }),
     },
     { value: "0", label: m.baselineNone(), description: m.settingsBaselineNoneDescription() },
-    ...baselines.options.map((option) => ({
-      value: String(option.id),
-      label: option.name,
-      description: m.settingsBaselineOptionDescription({ opposite: option.opposite }),
-    })),
   ]);
 </script>
 
@@ -56,7 +54,11 @@
           label={m.titleBaseline()}
           labelVisibility="hidden"
           options={choices}
-          value={String(baselines.selection ?? "default")}
+          value={baselines.selection === null
+            ? "default"
+            : baselines.selection.length === 0
+              ? "0"
+              : undefined}
           search={{ label: m.settingsBaselineSearch(), empty: m.settingsBaselineSearchEmpty() }}
         />
         <FormActions>

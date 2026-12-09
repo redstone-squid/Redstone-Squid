@@ -1196,7 +1196,6 @@ settings-claim-credits = { NUMBER($count) } 项署名
 settings-claim-approved-some = 已批准 { NUMBER($count) } 项署名中的 { NUMBER($approved) } 项
 settings-baseline-default-description = 跟随目录设置，目前为 { $name }。
 settings-baseline-none-description = 在标题中显示所有限制条件。
-settings-baseline-option-description = 在标题中省略此条件。不满足它的作品标为“{ $opposite }”。
 settings-baseline-search = 查找限制条件
 settings-baseline-search-empty = 没有匹配的限制条件。
 settings-device = 本设备

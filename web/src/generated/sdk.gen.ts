@@ -3171,7 +3171,7 @@ export const titleBaselineGet = <ThrowOnError extends boolean = false>(options?:
 /**
  * SetTitleBaseline
  *
- * Save the selection for this browser account. Null follows the default, zero disables it.
+ * Save the selection for this browser account. Null follows the default, an empty array disables it.
  */
 export const titleBaselineSet = <ThrowOnError extends boolean = false>(options: Options<TitleBaselineSetData, ThrowOnError>): RequestResult<TitleBaselineSetResponses, TitleBaselineSetErrors, ThrowOnError> => (options.client ?? client).post<TitleBaselineSetResponses, TitleBaselineSetErrors, ThrowOnError>({
     security: [{

@@ -1225,7 +1225,6 @@ settings-claim-credits = { $count ->
 settings-claim-approved-some = { NUMBER($approved) } of { NUMBER($count) } credits approved
 settings-baseline-default-description = Follow the catalogue, which currently uses { $name }.
 settings-baseline-none-description = Show every restriction in titles.
-settings-baseline-option-description = Leave it out of titles. Builds that break it say “{ $opposite }”.
 settings-baseline-search = Find a restriction
 settings-baseline-search-empty = No restriction matches.
 settings-device = On this device

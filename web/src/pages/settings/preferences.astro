@@ -16,12 +16,8 @@ const baselines = await load(titleBaselineGet({ client: Astro.locals.api }));
 const result = await handleSettingsPost(Astro, "preferences", {
   baseline: async (form) => {
     const value = form.text("baseline");
-    const known =
-      value === "default" ||
-      value === "0" ||
-      baselines.options.some((option) => String(option.id) === value);
-    if (!known) throw new ApiError(400);
-    const selection = value === "default" ? null : Number(value);
+    if (value !== "default" && value !== "0") throw new ApiError(400);
+    const selection = value === "default" ? null : [];
     await load(
       titleBaselineSet({ client: Astro.locals.api, headers: form.headers, body: { selection } }),
     );

@@ -178,8 +178,8 @@ export type AvatarDetail = {
  */
 export type BaselinePreferences = {
     options: Array<BaselineRestriction>;
-    selection: number | null;
-    default: number;
+    selection: Array<number> | null;
+    default: Array<number>;
 };
 
 /**
@@ -4310,7 +4310,7 @@ export type RuleParams = {
 export type RuntimeSettingsDetail = {
     revision: number;
     names_resolved: boolean;
-    title_baseline: number;
+    title_baseline: Array<number>;
     welcome_forward_chance: number;
     welcome_enabled: boolean;
     redstoner_enabled: boolean;
@@ -4334,7 +4334,7 @@ export type RuntimeSettingsDetail = {
  * RuntimeSettingsPatch
  */
 export type RuntimeSettingsPatch = {
-    title_baseline?: number | null;
+    title_baseline?: Array<number> | null;
     welcome_forward_chance?: number | null;
     welcome_enabled?: boolean | null;
     redstoner_enabled?: boolean | null;
@@ -5245,7 +5245,7 @@ export type TakeDown = {
  * TitleBaselineChoice
  */
 export type TitleBaselineChoice = {
-    selection: number | null;
+    selection: Array<number> | null;
 };
 
 /**
