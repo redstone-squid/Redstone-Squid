@@ -20,7 +20,10 @@ def postgres_container() -> Generator[PostgresContainer]:
     if sys.platform == "win32":
         testcontainers_config.ryuk_disabled = True
     try:
-        with PostgresContainer("pgvector/pgvector:0.8.1-pg17", driver="psycopg2") as container:
+        # These databases are discarded with the container. Flushing every clone to disk
+        # adds substantial setup time and only matters for recovery after a server crash.
+        postgres = PostgresContainer("pgvector/pgvector:0.8.1-pg17", driver="psycopg2")
+        with postgres.with_command("postgres -c fsync=off") as container:
             yield container
     finally:
         testcontainers_config.ryuk_disabled = previous_ryuk_setting
