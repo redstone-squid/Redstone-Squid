@@ -125,6 +125,13 @@ class SearchValue(Base, kw_only=True):
             postgresql_where=text("normalized_text IS NOT NULL"),
         ),
         Index(
+            "search_values_document_keyword_idx",
+            "field_name",
+            "normalized_text",
+            "document_id",
+            postgresql_where=text("holder_build_id IS NULL AND normalized_text IS NOT NULL"),
+        ),
+        Index(
             # Prefix completion uses lower(text_value) LIKE 'prefix%'. text_pattern_ops
             # lets PostgreSQL use this index when the collation's ordering differs
             # from the byte ordering needed for prefix matches.
