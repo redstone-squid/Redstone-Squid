@@ -139,6 +139,19 @@ async def cdn_response(*chunks: bytes) -> AsyncIterator[CDNResponse]:
     yield CDNResponse(chunks)
 
 
+@pytest.mark.parametrize("status", [IntakeStatus.READY, IntakeStatus.DISCARDED])
+async def test_terminal_attachment_retry_needs_no_download_source(status: IntakeStatus) -> None:
+    intake = Intake()
+    source_id = uuid4()
+    attachment = SuppliedAttachment(source_id, "clip.mp4", "video", status)
+    intake.files[source_id] = attachment
+
+    await receive_retained_file(bot_application(submission_intake=intake), uuid4(), source_id)
+
+    assert intake.files[source_id] == attachment
+    assert intake.registered == []
+
+
 @pytest.mark.parametrize("declared_size", [4, 9])
 async def test_retained_download_enforces_configured_limit(declared_size: int) -> None:
     intake = Intake(media_limits=MediaLimits(max_source_bytes=8))

@@ -158,12 +158,12 @@ async def receive_retained_file(application: BotApplication, draft_id: UUID, sou
     re-raised so the caller can offer replacement or discard controls.
     """
     attachment = next(item for item in await application.submission_intake.list(draft_id) if item.id == source_id)
+    if attachment.status in {IntakeStatus.READY, IntakeStatus.DISCARDED}:
+        return
     source = attachment.source
     if source is None:
         message = "Upload a replacement for this file."
         raise ValidationError(message)
-    if attachment.status in {IntakeStatus.READY, IntakeStatus.DISCARDED}:
-        return
     await application.submission_intake.reserve(draft_id, source.id, source.filename, source.content_type)
     try:
         await _download_retained_file(application, draft_id, source)
