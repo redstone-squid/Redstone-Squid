@@ -66,6 +66,7 @@ from squid.core.builds.infrastructure.schematic_summary import SchematicServiceS
 from squid.core.builds.infrastructure.text_generation import OpenAITextGenerator
 from squid.core.cache import TtlCache
 from squid.core.catalogue.application import CatalogueStatsService
+from squid.core.catalogue.domain.baseline import BaselinePreferences
 from squid.core.catalogue_exports import CatalogueExports
 from squid.core.cli_auth import CliAuthorizationService, CliSecretCodec
 from squid.core.collections.favourites import FavouriteService
@@ -236,6 +237,10 @@ class Infrastructure:
         if encryption is None:
             return None
         return IdempotencyResponseCipher(active_key_id=encryption.active_key_id, keys=encryption.decoded_keys())
+
+    @cached_property
+    def title_baselines(self) -> TtlCache[None, BaselinePreferences]:
+        return TtlCache(ttl_seconds=30)
 
     @cached_property
     def restriction_definitions(self) -> TtlCache[None, Sequence[RestrictionDefinition]]:
@@ -513,6 +518,7 @@ class Services:
             uow_factory=self.uow_factory,
             permissions=self.permissions,
             discord=self.infra.runtime_discord_references,
+            baselines=self.infra.title_baselines,
             actor=self.context.effective,
         )
 

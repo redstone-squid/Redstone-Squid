@@ -4,6 +4,7 @@ from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import replace
 from typing import override
 
+from squid.core.cache import TtlCache
 from squid.core.catalogue.domain.baseline import BaselinePreferences, BaselineRestriction, TitleBaseline
 from squid.core.settings.application import SettingsService
 from squid.core.settings.domain.runtime import RuntimeSettings
@@ -79,6 +80,7 @@ class RuntimeSettingsStub(SettingsService):
     """Mutable snapshot for testing consumers across runtime edits."""
 
     def __init__(self, value: RuntimeSettings | None = None) -> None:
+        self._baselines = TtlCache(ttl_seconds=30)
         self.value = value or RuntimeSettings()
 
     @override
@@ -88,6 +90,10 @@ class RuntimeSettingsStub(SettingsService):
     @override
     async def effective_baseline(self, *, shared: bool = False) -> TitleBaseline | None:
         return (await self.baseline_preferences(shared=shared)).effective
+
+    @override
+    async def published_baseline(self) -> TitleBaseline | None:
+        return await self.effective_baseline(shared=True)
 
     @override
     async def get_runtime(self) -> RuntimeSettings:

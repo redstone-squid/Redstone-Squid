@@ -6,6 +6,7 @@ from unittest.mock import Mock, create_autospec
 import pytest
 
 from squid.core.actors import ActingContext, AnonymousActor, UserActor
+from squid.core.cache import TtlCache
 from squid.core.errors import AuthorizationError
 from squid.core.permissions.application.services import PermissionService
 from squid.core.permissions.domain.catalogue import SETTINGS_RUNTIME_EDIT, SETTINGS_RUNTIME_VIEW
@@ -71,3 +72,27 @@ async def test_reading_a_runtime_revision_checks_permission_before_persisting_de
         context.effective, SETTINGS_RUNTIME_EDIT if editing else SETTINGS_RUNTIME_VIEW
     )
     factory.assert_not_called()
+
+
+async def test_catalogue_reads_share_metadata_across_actor_services() -> None:
+    factory = Mock(wraps=partial(FakeSettingsUnitOfWork, settings_state()))
+    settings = partial(
+        SettingsService,
+        uow_factory=factory,
+        permissions=create_autospec(PermissionService, instance=True),
+        baselines=TtlCache(ttl_seconds=30),
+    )
+    guest = settings(actor=AnonymousActor())
+    member = settings(actor=UserActor(discord_user_id=123))
+    assert await guest.effective_baseline() is None
+    assert await member.effective_baseline(shared=True) is None
+    factory.assert_called_once()
+
+    # A private Discord read looks up only the actor's current choice. The browser already has it.
+    assert await member.effective_baseline() is None
+    assert await member.resolve_baseline(()) is None
+    assert factory.call_count == 2
+
+    # A queued post refresh must see changes made by another process during the cache window.
+    assert await member.published_baseline() is None
+    assert factory.call_count == 3

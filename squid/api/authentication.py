@@ -4,24 +4,18 @@ from typing import override
 
 from litestar import Request
 from litestar.connection import ASGIConnection
-from litestar.enums import ScopeType
 from litestar.middleware.authentication import AbstractAuthenticationMiddleware, AuthenticationResult
-from litestar.types import ASGIApp, Receive, Scope, Send
+from litestar.types import Receive, Scope, Send
 
 from squid.api.dependencies import get_application
 from squid.api.rate_limit import enforce_route_rate_limits
 from squid.api.security import ANONYMOUS, authenticated_caller, current_caller
 from squid.core.actors import current_acting_context
-from squid.core.cache import TtlCache
-from squid.core.catalogue.domain.baseline import BaselinePreferences, display_baseline
+from squid.core.catalogue.domain.baseline import display_baseline
 
 
 class CallerAuthenticationMiddleware(AbstractAuthenticationMiddleware):
     """Expose the authenticated caller through Litestar's request.user and request.auth."""
-
-    def __init__(self, app: ASGIApp, baselines: TtlCache[str, BaselinePreferences]) -> None:
-        super().__init__(app, scopes={ScopeType.HTTP})
-        self._baselines = baselines
 
     @override
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
@@ -71,13 +65,7 @@ class CallerAuthenticationMiddleware(AbstractAuthenticationMiddleware):
         }:
             application = await get_application(request)
             if caller.account_id is None or (caller.browser_session_id is not None and context.session_id is None):
-
-                async def load_shared() -> BaselinePreferences:
-                    return await application.settings.baseline_preferences(shared=True)
-
-                if caller.title_baseline != ():
-                    shared = await self._baselines.get("catalogue", load_shared)
-                    display_baseline.set(shared.resolve(caller.title_baseline))
+                display_baseline.set(await application.settings.resolve_baseline(caller.title_baseline))
             else:
                 display_baseline.set(await application.settings.effective_baseline())
         return AuthenticationResult(user=caller, auth=caller.kind)

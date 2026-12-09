@@ -1,9 +1,11 @@
 """Server settings application services."""
 
 from collections.abc import Collection, Iterable, Mapping, Sequence
+from functools import partial
 from typing import cast
 
 from squid.core.actors import Actor, UserActor
+from squid.core.cache import TtlCache
 from squid.core.catalogue.domain.baseline import BaselinePreferences, TitleBaseline
 from squid.core.errors import ValidationError
 from squid.core.permissions.application.services import PermissionService
@@ -32,7 +34,9 @@ class SettingsService:
         runtime_defaults: RuntimeSettings | None = None,
         discord: RuntimeDiscordReferences | None = None,
         actor: Actor,
+        baselines: TtlCache[None, BaselinePreferences] | None = None,
     ) -> None:
+        self._baselines = baselines or TtlCache(ttl_seconds=30)
         self._actor = actor
         self._uow_factory = uow_factory
         self._permissions = permissions
@@ -49,22 +53,35 @@ class SettingsService:
 
     async def effective_baseline(self, *, shared: bool = False) -> TitleBaseline | None:
         """Resolve the title baseline for display, ignoring retired restrictions."""
-        return (await self._baseline_preferences(shared, all_options=False)).effective
+        selection = None
+        if not shared and isinstance(self._actor, UserActor):
+            async with self._uow_factory() as uow:
+                selection = await uow.settings.title_preference(self._actor.account_id, self._actor.discord_user_id)
+        return await self.resolve_baseline(selection)
+
+    async def resolve_baseline(self, selection: tuple[int, ...] | None) -> TitleBaseline | None:
+        """Resolve a known selection against the process's cached catalogue defaults and wording."""
+        if selection == ():
+            return None
+        shared = await self._baselines.get(None, partial(self.baseline_preferences, shared=True))
+        return shared.resolve(selection)
+
+    async def published_baseline(self) -> TitleBaseline | None:
+        """Read current wording so a durable refresh cannot publish a stale default."""
+        async with self._uow_factory() as uow:
+            runtime = await uow.settings.runtime(self._runtime_defaults)
+            ids = runtime.title_baseline
+            options = await uow.settings.baseline_options(ids) if ids else ()
+            await uow.commit()
+            return TitleBaseline(options) if options else None
 
     async def baseline_preferences(self, *, shared: bool = False) -> BaselinePreferences:
-        return await self._baseline_preferences(shared, all_options=True)
-
-    async def _baseline_preferences(self, shared: bool, *, all_options: bool) -> BaselinePreferences:
         async with self._uow_factory() as uow:
             runtime = await uow.settings.runtime(self._runtime_defaults)
             selection = None
             if not shared and isinstance(self._actor, UserActor):
                 selection = await uow.settings.title_preference(self._actor.account_id, self._actor.discord_user_id)
-            if all_options:
-                options = await uow.settings.baseline_options()
-            else:
-                ids = runtime.title_baseline if selection is None else selection
-                options = await uow.settings.baseline_options(ids) if ids else ()
+            options = await uow.settings.baseline_options()
             result = BaselinePreferences(options, selection, runtime.title_baseline)
             await uow.commit()
             return result

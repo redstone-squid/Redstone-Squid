@@ -83,7 +83,7 @@ class PostReconciler[BotT: squid.bot.app.RedstoneSquid]:
         application = self.bot.current_application()
         existing = await application.posts.list_for_resource(resource_kind, resource_key)
         if resource_kind in {"build", "vote_session"}:
-            baseline = await application.settings.effective_baseline(shared=True)
+            baseline = await application.settings.published_baseline()
             with display_baseline.set(baseline):
                 desired = await renderer.desired(resource_key)
         else:
