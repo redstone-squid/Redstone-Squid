@@ -598,8 +598,9 @@ describe("build detail links", () => {
 
 it("links a record without a holder to its release's contenders", () => {
   const [, smallest] = recordFixtures();
+  if (!smallest) throw new Error("The workbench needs two record fixtures.");
   render(RecordDetail, {
-    record: recordDetail(smallest!, [], {
+    record: recordDetail(smallest, [], {
       contenders: {
         category: "Door",
         edition: "Java",
@@ -612,36 +613,40 @@ it("links a record without a holder to its release's contenders", () => {
   });
 
   const link = screen.getByRole("link", { name: m.catalogueCategoryBuilds() });
-  expect(new URL(link.getAttribute("href")!, "https://catalogue.test").search).toBe(
+  expect(new URL(link.getAttribute("href") ?? "", "https://catalogue.test").search).toBe(
     "?kind=door&opening=3x3x1&pattern=regular&pattern_match=exact&edition=Java&version=12",
   );
 });
 
 describe("build category links", () => {
-  const category = (edition: "Java" | "Bedrock") => ({
-    edition,
-    contenders: {
-      category: "Door" as const,
+  const category = (edition: "Java" | "Bedrock") => {
+    const [record] = recordFixtures();
+    if (!record) throw new Error("The workbench needs a record fixture.");
+    return {
       edition,
-      opening: "3x3x1",
-      door_orientation: "Door" as const,
-      pattern_slug: ["regular"],
-      pattern_match: "exact" as const,
-      tag_slug: ["no-slime"],
-    },
-    records: [
-      {
-        record_id: 9,
-        criterion: "fastest" as const,
-        catalogue_name: recordFixtures()[0]!.catalogue_name,
+      contenders: {
+        category: "Door" as const,
+        edition,
+        opening: "3x3x1",
+        door_orientation: "Door" as const,
+        pattern_slug: ["regular"],
+        pattern_match: "exact" as const,
+        tag_slug: ["no-slime"],
       },
-      {
-        record_id: 8,
-        criterion: "smallest" as const,
-        catalogue_name: recordFixtures()[0]!.catalogue_name,
-      },
-    ],
-  });
+      records: [
+        {
+          record_id: 9,
+          criterion: "fastest" as const,
+          catalogue_name: record.catalogue_name,
+        },
+        {
+          record_id: 8,
+          criterion: "smallest" as const,
+          catalogue_name: record.catalogue_name,
+        },
+      ],
+    };
+  };
   const links = () =>
     within(screen.getByRole("navigation", { name: m.catalogueCategoryLinks() })).getAllByRole(
       "link",
@@ -653,12 +658,12 @@ describe("build category links", () => {
 
     expect(screen.getByText(categoryLabel(door.category))).toBeVisible();
     expect(screen.queryByRole("link", { name: categoryLabel(door.category) })).toBeNull();
-    expect(links().map((link) => link.textContent?.trim())).toEqual([
+    expect(links().map((link) => link.textContent.trim())).toEqual([
       m.catalogueCategoryBuilds(),
       m.buildCategoryRecord({ criterion: recordCriterionLabel("smallest") }),
       m.buildCategoryRecord({ criterion: recordCriterionLabel("fastest") }),
     ]);
-    const search = new URL(links()[0]!.getAttribute("href")!, "https://catalogue.test");
+    const search = new URL(links()[0]?.getAttribute("href") ?? "", "https://catalogue.test");
     expect(search.pathname).toBe("/builds");
     expect(Object.fromEntries(search.searchParams)).toEqual({
       kind: "door",
