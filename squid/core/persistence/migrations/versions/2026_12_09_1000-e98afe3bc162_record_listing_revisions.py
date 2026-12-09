@@ -7,7 +7,7 @@ down_revision = "7ba809ca412f"
 branch_labels = None
 depends_on = None
 
-_TABLES = ("record_timeline_current", "versions", "record_categories")
+_TABLES = ("record_timeline_current", "versions", "record_categories", "record_version_aliases")
 
 
 def upgrade() -> None:

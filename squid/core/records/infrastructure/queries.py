@@ -96,7 +96,7 @@ from squid.core.tags.official import OFFICIAL_TAGS
 from squid.core.versions.domain import Edition
 from squid.core.versions.models import Version
 
-# The three source revisions change in the same transaction as the rows they describe.
+# The source revisions change in the same transaction as the rows they describe.
 _LISTING_REVISION = text("""
     SELECT (SELECT oid FROM pg_database WHERE datname = current_database()),
            string_agg(revision::text, ',' ORDER BY source) FROM record_listing_revisions
@@ -148,7 +148,7 @@ class PostgresRecordQueries:
     async def _covered_release_ids(self) -> frozenset[int]:
         """The IDs of releases with current standings in their edition."""
         session = self._session()
-        fingerprint = tuple((await session.execute(_LISTING_REVISION)).one())
+        fingerprint = await self.publication_marker()
         cached = PostgresRecordQueries._covered_releases
         if cached is not None and cached[0] == fingerprint:
             return cached[1]
@@ -173,7 +173,7 @@ class PostgresRecordQueries:
                 )
             )
         )
-        if tuple((await session.execute(_LISTING_REVISION)).one()) == fingerprint:
+        if await self.publication_marker() == fingerprint:
             PostgresRecordQueries._covered_releases = fingerprint, covered
         return covered
 
@@ -408,7 +408,7 @@ class PostgresRecordQueries:
             or filters.any_pattern_slugs
             or filters.creator_name_ids
         ):
-            revision = tuple((await session.execute(_LISTING_REVISION)).one())
+            revision = await self.publication_marker()
             key = (revision, filters, scope)
             if key in self._criteria:
                 self._criteria.move_to_end(key)
@@ -416,22 +416,16 @@ class PostgresRecordQueries:
         listing = (await self._filtered(current_rows(scope), filters)).with_only_columns(TimelineCurrent.criterion)
         found = set(await session.scalars(listing.distinct()))
         criteria = tuple(criterion for criterion in RecordCriterion if criterion in found)
-        if key is not None and tuple((await session.execute(_LISTING_REVISION)).one()) == key[0]:
+        if key is not None and await self.publication_marker() == key[0]:
             self._criteria[key] = criteria
             if len(self._criteria) > 512:
                 self._criteria.popitem(last=False)
         return criteria
 
-    async def publication_marker(self) -> tuple[int | None, tuple[tuple[str, int | None], ...]]:
-        """The latest publication and every alias target; every change to current rows publishes."""
-        session = self._session()
-        latest = await session.scalar(select(func.max(TimelinePublication.id)))
-        aliases = await session.execute(
-            select(RecordVersionAlias.name, RecordVersionAlias.version_id).order_by(
-                RecordVersionAlias.name, RecordVersionAlias.version_id
-            )
-        )
-        return latest, tuple(aliases.tuples())
+    async def publication_marker(self) -> tuple[int, str]:
+        """Identify the visible standings, categories, releases and alias targets in this database."""
+        database, revision = (await self._session().execute(_LISTING_REVISION)).one()
+        return database, revision
 
     async def record_category_choices(self, *, filters: RecordListFilters = ALL_RECORDS) -> RecordCategoryChoices:
         """Find structural choices without joining holders to count builds."""
