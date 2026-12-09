@@ -34,12 +34,13 @@ def poll_context() -> tuple[Any, Any]:
     cast(Any, cog).publisher = SimpleNamespace(
         may_create_network=AsyncMock(return_value=True),
         resolve_options=AsyncMock(return_value=GENERIC_MENU),
-        create_and_publish=AsyncMock(
-            return_value=SimpleNamespace(message=SimpleNamespace(jump_url="https://discord.com/channels/1/2/3"))
-        ),
+        create_and_publish=AsyncMock(return_value=42),
     )
     request = SimpleNamespace(
-        user=MagicMock(spec=discord.Member), guild=SimpleNamespace(id=10), channel=object(), client=cog.bot
+        user=MagicMock(spec=discord.Member),
+        guild=SimpleNamespace(id=10),
+        channel=SimpleNamespace(id=20),
+        client=cog.bot,
     )
     request.user.id = 11
     return cog, request
@@ -67,6 +68,7 @@ async def test_preview_and_direct_publication_have_identical_settings(poll_conte
     async with sd.testing.stage(screen, owner=object()) as ui:
         await ui.press(next(key for key in ui.root.snapshot().handler_keys if key.endswith("poll.finish")))
         assert isinstance(screen.outcome, sd.Completed)
+        assert screen.published_url == "https://discord.com/channels/10/20"
     from_preview = cog.publisher.create_and_publish.call_args
     assert from_preview.kwargs["question"] == "Best door?\nChoose one"
     assert from_preview.kwargs["duration_seconds"] == 8100
