@@ -75,7 +75,7 @@ class RelatedTag(BaseModel):
 class TagFamily(BaseModel):
     key: str
     name: str
-    description: str = Field(description="Markdown comparing the family's tiers.")
+    description: str = Field(description="Plain text introducing the family. Each tier carries its own description.")
 
 
 class PublicTagFields(BaseModel):

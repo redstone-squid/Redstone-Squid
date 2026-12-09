@@ -13,7 +13,7 @@ Items are grouped by area. Their numbers are stable so screen designs can refer 
 109. **Build kinds.** `applies_to` lists the build kinds covered by a tag.
 110. **Pattern pictures.** Summaries and detail carry a nullable `illustration` with closed and open image URLs. When a pattern has no reference render, `example` supplies the newest current all-time holder with a public preview, or null when none qualifies.
 111. **Definitions.** Official tag descriptions and `rules_anchor` identify the relevant rules subsection. The rules have matching anchors.
-112. **Families.** Restriction tiers carry a nullable `family` with `key`, `name` and a Markdown `description` comparing its tiers, shared by every tier.
+112. **Families.** Restriction tiers carry a nullable `family` with `key`, `name` and a plain-text `description` introducing it; each tier keeps its own description.
 
 ### Search
 

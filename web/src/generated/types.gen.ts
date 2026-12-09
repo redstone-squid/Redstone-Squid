@@ -5333,7 +5333,7 @@ export type TagFamily = {
     key: string;
     name: string;
     /**
-     * Markdown comparing the family's tiers.
+     * Plain text introducing the family. Each tier carries its own description.
      */
     description: string;
 };

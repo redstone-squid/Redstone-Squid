@@ -12,89 +12,56 @@ from squid.core.tags.domain.official import Expansion, OfficialFamily, OfficialT
 SEAMLESS = OfficialFamily(
     key="seamless",
     name="Seamless",
-    description="""A seamless door hides its circuitry from the hallway. Each tier hides it at more moments,
-and a door that meets a tier meets every tier below it.
-
-| Tier | Front of the closed door | Open | Closed | Opening and closing |
-| :--- | :---: | :---: | :---: | :---: |
-| Super Seamless | Hidden | Hidden | Hidden | Hidden |
-| Full Seamless | Hidden | Hidden | Hidden | |
-| Semi Seamless | Hidden | Hidden | | |
-| Quart Seamless | Hidden | | | |
-
-Some tiers cannot be combined with some patterns: Quart Seamless rules out Glass, Hidden Sand and
-Hidden Lamp.""",
+    description=(
+        "A seamless door hides its circuitry from the hallway. Each tier hides it at more moments, and a door that meets a tier meets every tier below it. Quart Seamless can't be combined with Glass, Hidden Sand or Hidden Lamp."
+    ),
 )
 SYNC = OfficialFamily(
     key="sync",
     name="Sync",
-    description="""A synchronous door is symmetrical, and its door blocks move in sections, such as by
-their distance from the nearest wall.
-
-- **Super Sync** is Full Sync with the fewest door block movements, using the pattern's supreme
-  layout when it has one.
-- **Full Sync** moves every block of each section in unison, and is fully symmetrical where
-  possible or uses a named layout such as Spiral or Shutter.
-- **Semi Sync** moves the last section in unison, or is symmetrical.""",
+    description=(
+        "A synchronous door is symmetrical, and its door blocks move in sections, such as by their distance from the nearest wall. Each tier asks more of how those sections move."
+    ),
 )
 TRAPDOOR = OfficialFamily(
     key="trapdoor",
     name="Trapdoor",
-    description="""The closed door blocks lie level with the outer surface. Titles name a trapdoor by its
-orientation, as a floor, ceiling or wall trapdoor, rather than listing it among the restrictions.
-
-- **Full Trapdoor** also keeps all circuitry at or behind that surface.
-- **Trapdoor** asks only that the door blocks don't project beyond it.""",
+    description=(
+        "A trapdoor's closed door blocks lie level with the outer surface. Titles name it by orientation, as a floor, ceiling or wall trapdoor, rather than among the restrictions."
+    ),
 )
 FLUSH = OfficialFamily(
     key="flush",
     name="Flush",
-    description="""The door blocks protrude one block in front of the circuitry, which stays at or behind the
-outer surface.
-
-- **Flush** keeps all circuitry at or behind the surface.
-- **Semi Flush** also allows circuitry at or below the floor. Skydoors can't be Semi Flush.""",
+    description=("A flush door's blocks protrude one block in front of its circuitry. Skydoors can't be Semi Flush."),
 )
 DELUXE = OfficialFamily(
     key="deluxe",
     name="Deluxe",
-    description="""The door blocks protrude two blocks in front of the circuitry, which stays at or behind the
-outer surface.
-
-- **Deluxe** keeps all circuitry at or behind the surface.
-- **Semi Deluxe** also allows circuitry at or below the floor. Skydoors can't be Semi Deluxe.""",
+    description=(
+        "A deluxe door's blocks protrude two blocks in front of its circuitry. Skydoors can't be Semi Deluxe."
+    ),
 )
 HIPSTER = OfficialFamily(
     key="hipster",
     name="Hipster",
-    description="""A hipster door hides its circuitry beyond one surface of the hallway, in both the open and
-closed states. Each surface has two tiers.
-
-- **Full** floor, ceiling or wall hipster keeps all circuitry behind that surface.
-- **Semi** also allows circuitry on the surface itself. Skydoors can't be Semi Floor or Semi
-  Ceiling Hipster.
-
-Every floor hipster door is also Semi Flush.""",
+    description=(
+        "A hipster door keeps its circuitry beyond one surface of the hallway, the floor, ceiling or wall, whether open or closed. Each surface has a full and a semi tier, and every floor hipster door is also Semi Flush. Skydoors can't be Semi Floor or Semi Ceiling Hipster."
+    ),
 )
 EXPANDABLE = OfficialFamily(
     key="expandable",
     name="Expandable",
-    description="""Repeating sets of layers makes one larger door that opens and closes together, with only
-minor changes to the original wiring. One input on the original wiring controls every layer.
-
-- **Infinitely Expandable** doors can grow without limit, ignoring the world border.
-- **Finitely Expandable** doors reach a limit, of at least 8.
-- **Expandable** says neither.""",
+    description=(
+        "Repeating sets of layers makes an expandable door into one larger door, with only minor changes to its wiring. One input on the original wiring controls every layer."
+    ),
 )
 TILEABLE = OfficialFamily(
     key="tileable",
     name="Tileable",
-    description="""Like expandable doors, but each repeated set of layers, a tile, is independent and has its own
-input.
-
-- **Full Tileable** tiles never affect their neighbours.
-- **Semi Tileable** tiles affect their neighbours only when they operate at the same time.
-- **Tileable** says neither.""",
+    description=(
+        "A tileable door repeats like an expandable one, but each repeated set of layers, a tile, is independent and has its own input."
+    ),
 )
 
 OFFICIAL_TAGS = OfficialTags(

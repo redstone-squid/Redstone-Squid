@@ -64075,7 +64075,7 @@
           },
           "description": {
             "type": "string",
-            "description": "Markdown comparing the family's tiers."
+            "description": "Plain text introducing the family. Each tier carries its own description."
           }
         },
         "type": "object",

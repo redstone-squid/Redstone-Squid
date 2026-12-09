@@ -748,7 +748,7 @@ The primitives each one composes are listed after the arrow.
 - `PatternCard`: Card, two Images (closed and open), or the example preview, or a name-only placeholder.
 - `RestrictionRulebook` (P19): SearchBox, Section per restriction type, List of family rows.
 - `TierLadder`: links strongest first, the current tier marked; used by P19 rows and P20.
-- `TagPage` (P12, P20): PageHeader, RelatedLinks, Prose, BuildCard and RecordCard previews.
+- `TagPage` (P12, P20): PageHeader, RelatedLinks, BuildCard and RecordCard previews.
 - `TagChip`: Chip.
 
 **`features/catalogue`: collections** (they render build, record, creator and tag rows, so they live with the catalogue)

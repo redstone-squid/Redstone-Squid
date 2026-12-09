@@ -54,7 +54,7 @@ class OfficialFamily:
     A family may hold several tier chains, as the hipster family holds floor, ceiling and wall.
 
     Attributes:
-        description: Markdown comparing the tiers, shared by every tier's page.
+        description: Plain text introducing the family; each tier describes itself.
     """
 
     key: str

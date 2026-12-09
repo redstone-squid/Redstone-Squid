@@ -161,7 +161,7 @@ Patterns and restrictions mean different things, so each has its own pages. A pa
 **P20. Restriction `/restrictions/[slug]`**
 - *Goal:* understand one tier by comparing it with the rest of its family, and find where it is used.
 - Titles and chips link to a tier, so each tier has a page, laid out as its family.
-- *Layout:* breadcrumbs to its type and family, the tier's name, the ladder with this tier marked, and one line naming what it also counts as ("Full Seamless doors also count as Semi and Quart Seamless"). Then the family's definition, such as the seamless comparison table, with this tier's row marked; then `RelatedLinks` and the same previews as P12.
+- *Layout:* breadcrumbs to its type and family, the tier's name, the ladder with this tier marked, and one line naming what it also counts as ("Full Seamless doors also count as Semi and Quart Seamless"). Then the family's introduction and every tier with its own definition, strongest first, this one marked; then `RelatedLinks` and the same previews as P12.
 - *States:* a restriction outside any family shows its own definition, with no ladder. Counts include stronger tiers, matching the lists they open.
 - *Actions:* as on P12. Staff: add an alias (item 23).
 - *Data:* `tags/lookup`, `tags?kind=restriction` for the whole family, `builds?tag_slug=`, `records?tag_slug=` (items 22, 108, 111, 112).
