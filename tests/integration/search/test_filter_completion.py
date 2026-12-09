@@ -53,7 +53,7 @@ async def search_tables(async_engine: AsyncEngine) -> AsyncGenerator[None]:
             await connection.run_sync(Base.metadata.drop_all, tables=list(reversed(_TABLES)))
 
 
-async def seed(session_factory: async_sessionmaker[AsyncSession], *, creator_count: int = 7) -> None:
+async def seed(session_factory: async_sessionmaker[AsyncSession]) -> None:
     """Seed restrictions and enough creator values to check filtering, deduplication and limits."""
     async with session_factory() as session, session.begin():
         store = SearchProjectionRepository(session)
@@ -62,7 +62,7 @@ async def seed(session_factory: async_sessionmaker[AsyncSession], *, creator_cou
                 SearchProjection("build", str(index + 1), f"{name} door", values=(FieldValue("restriction", name),))
             )
         # The first two documents share a creator, so DISTINCT has observable work to do.
-        for index in range(creator_count):
+        for index in range(7):
             await store.replace(
                 SearchProjection(
                     "build",
@@ -109,8 +109,13 @@ async def test_the_prefix_query_uses_the_prefix_index(
     async_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     """A selective prefix should use the index without disabling sequential scans."""
-    await seed(async_session_factory, creator_count=2_000)
     async with async_session_factory() as session:
+        # The plan depends on the distribution of field values. Insert them in batches
+        # through the real projection writer without rebuilding 2,000 documents.
+        store = SearchProjectionRepository(session)
+        for group in range(20):
+            values = tuple(FieldValue("creator", f"Builder {group * 100 + i:04d}") for i in range(100))
+            await store.replace(SearchProjection("build", str(group), f"Build {group}", values=values))
         await session.execute(text("ANALYZE search_values"))
         plan = "\n".join(
             row
@@ -119,7 +124,7 @@ async def test_the_prefix_query_uses_the_prefix_index(
                     text(
                         "EXPLAIN SELECT DISTINCT text_value FROM search_values "
                         "WHERE field_name = 'creator' AND text_value IS NOT NULL "
-                        "AND lower(text_value) LIKE 'builder 1%' "
+                        "AND lower(text_value) LIKE 'builder 019%' "
                         "ORDER BY text_value LIMIT 10"
                     )
                 )
