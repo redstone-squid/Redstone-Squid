@@ -177,3 +177,22 @@ because their differences are expected.
 - `GET /v1/records/drift` lists differences the backstop found.
 
 The bot's staff rebuild still recomputes synchronously, without reporting drift.
+
+### Comparing rule changes
+
+In the baseline checkout, use the worker's configuration to capture approved doors,
+release memberships, requested categories, and the resulting smallest-door standings.
+Capture starts after database eligibility filtering. The review covers grouping and
+ranking over those candidates. Changes to ingestion or SQL eligibility need separate
+validation. Replay the file in the proposed checkout. Both checkouts need the tool.
+
+```sh
+uv run --locked python -m scripts.compare_record_rules capture /tmp/door-baseline.json
+# Run in the checkout containing the proposed rules.
+uv run --locked python -m scripts.compare_record_rules compare /tmp/door-baseline.json
+```
+
+Comparison runs offline and prints a JSON array of changed standings at concrete
+openings, including all-time and release scopes. Each row gives the category, release
+ID, and both outcomes with holders, volumes, ties and gaps. A null outcome marks a
+new or retired standing. An empty array means the two versions agreed on every standing.
