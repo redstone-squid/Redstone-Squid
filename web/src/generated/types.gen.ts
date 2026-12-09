@@ -400,6 +400,7 @@ export type BuildListSort = 'id' | 'newest' | 'oldest' | 'updated' | 'fastest_op
  * BuildMedia
  */
 export type BuildMedia = {
+    upload_id?: string | null;
     kind: 'image' | 'video' | 'render';
     url: string;
     thumbnail_url?: string | null;
@@ -497,6 +498,25 @@ export type BuildSponsor = {
  * Moderation state selectable on the authoritative build collection.
  */
 export type BuildStatusFilter = 'pending' | 'approved' | 'rejected';
+
+/**
+ * BuildTagChoice
+ */
+export type BuildTagChoice = {
+    value: string;
+    name: string;
+    restriction_type: 'wiring-placement' | 'animated' | 'component' | 'miscellaneous' | null;
+    available: boolean;
+};
+
+/**
+ * BuildTagChoices
+ */
+export type BuildTagChoices = {
+    patterns: Array<BuildTagChoice>;
+    restrictions: Array<BuildTagChoice>;
+    tags: Array<BuildTagChoice>;
+};
 
 /**
  * BuildTitle
@@ -764,6 +784,16 @@ export type CliSessionExchangeRequest = {
 };
 
 /**
+ * CollectionCreate
+ */
+export type CollectionCreate = {
+    title: string;
+    description?: string | null;
+    visibility?: CollectionVisibility;
+    first_entry?: AddEntry | null;
+};
+
+/**
  * CollectionDetail
  */
 export type CollectionDetail = {
@@ -771,6 +801,12 @@ export type CollectionDetail = {
     title: string;
     visibility: CollectionVisibility;
     revision: number;
+    owner: CollectionPerson | null;
+    description: string | null;
+    updated_at: string;
+    entry_count: number;
+    thumbnails: Array<PublicBuildPreview>;
+    entry_id: string | null;
     entries: Array<CollectionItem>;
 };
 
@@ -795,8 +831,28 @@ export type CollectionItem = {
     id: string;
     note: string | null;
     target: CatalogueTarget | CreatorTarget | null;
-    title: string | null;
-    holder_build_ids?: Array<number>;
+    card: PublicBuildSummary | CollectionRecord | CollectionPerson | CollectionTag | null;
+};
+
+/**
+ * CollectionPerson
+ */
+export type CollectionPerson = {
+    id: string;
+    display_name: string | null;
+    avatar_url: string | null;
+};
+
+/**
+ * CollectionRecord
+ */
+export type CollectionRecord = {
+    catalogue_name: CatalogueName;
+    edition: 'Java' | 'Bedrock';
+    slug: string;
+    criterion: RecordCriterion;
+    deciding_value: RecordMetric | null;
+    holders: Array<PublicBuildMention>;
 };
 
 /**
@@ -804,6 +860,7 @@ export type CollectionItem = {
  */
 export type CollectionSettings = {
     title: string;
+    description?: string | null;
     visibility?: CollectionVisibility;
 };
 
@@ -815,6 +872,22 @@ export type CollectionSummary = {
     title: string;
     visibility: CollectionVisibility;
     revision: number;
+    owner: CollectionPerson | null;
+    description: string | null;
+    updated_at: string;
+    entry_count: number;
+    thumbnails: Array<PublicBuildPreview>;
+    entry_id: string | null;
+};
+
+/**
+ * CollectionTag
+ */
+export type CollectionTag = {
+    name: string;
+    slug: string;
+    kind: TagSemanticKind;
+    definition: string | null;
 };
 
 /**
@@ -1480,6 +1553,8 @@ export type DraftEditorsResponse = {
  * DraftListResponse
  */
 export type DraftListResponse = {
+    limit: number;
+    can_create: boolean;
     drafts: Array<DraftSummaryResponse>;
 };
 
@@ -1639,6 +1714,7 @@ export type DraftStatus = 'editing' | 'processing' | 'needs_attention' | 'submit
  * DraftSubmitRequest
  */
 export type DraftSubmitRequest = {
+    files?: EditFileSelection | null;
     comment?: string | null;
 };
 
@@ -1671,6 +1747,15 @@ export type DraftViewer = {
     role: DraftRole;
     can_edit: boolean;
     can_discard: boolean;
+};
+
+/**
+ * EditFileSelection
+ */
+export type EditFileSelection = {
+    remove_media?: Array<string>;
+    remove_schematics?: Array<number>;
+    schematic_policy?: SchematicRightsPolicy;
 };
 
 /**
@@ -1747,7 +1832,7 @@ export type EntranceSpec = {
  *
  * Stable machine-readable application error codes.
  */
-export type ErrorCode = 'ACCOUNT_ALREADY_LINKED' | 'ACCOUNT_DELETION_BLOCKED' | 'ACCOUNT_IDENTITY_NOT_FOUND' | 'ACCOUNT_NOT_FOUND' | 'ALIAS_ALREADY_ADDED' | 'ALIAS_ALREADY_CLAIMED' | 'ALIAS_IN_USE' | 'BUILD_BUSY' | 'BUILD_NOT_FOUND' | 'BUILD_REVISION_REQUIRED' | 'CLAIM_NOT_FOUND' | 'CREATOR_ALIAS_NOT_FOUND' | 'CONFIGURATION_ERROR' | 'CONSENT_REQUIRED' | 'CONSENT_VERSION_STALE' | 'DATA_INTEGRITY_ERROR' | 'DOMAIN_ERROR' | 'INFRASTRUCTURE_ERROR' | 'IDEMPOTENCY_CONFLICT' | 'IDEMPOTENCY_IN_PROGRESS' | 'INTERNAL_ERROR' | 'INVALID_BUILD' | 'INVALID_MESSAGE' | 'INVALID_PAGE_CURSOR' | 'INVALID_QUERY' | 'INVALID_REQUEST' | 'INVALID_STATE' | 'INVALID_ACCOUNT' | 'INVALID_MERGE_CODE' | 'INVALID_PROFILE' | 'INVALID_VERIFICATION_CODE' | 'INVALID_VERSION' | 'LAST_IDENTITY' | 'LINK_RESERVATION_EXPIRED' | 'INVALID_VOTE_CONFIGURATION' | 'MESSAGE_NOT_FOUND' | 'MINECRAFT_ACCOUNT_NOT_FOUND' | 'MINECRAFT_SERVICE_UNAVAILABLE' | 'NOT_FOUND' | 'PERSISTENCE_ERROR' | 'RATE_LIMITED' | 'RECENT_SIGN_IN_REQUIRED' | 'RECORD_NOT_FOUND' | 'RESTRICTION_NOT_FOUND' | 'REVISION_CONFLICT' | 'SCHEMATIC_INVALID' | 'SCHEMATIC_NOT_FOUND' | 'SCHEMATIC_RENDER_REFUSED' | 'SCHEMATIC_RENDER_UNAVAILABLE' | 'SCHEMATIC_SUPPORT_UNAVAILABLE' | 'SCHEMATIC_TIMEOUT' | 'SCHEMATIC_TOO_LARGE' | 'SCHEMATIC_WORKER_CRASHED' | 'TAG_NOT_FOUND' | 'UNAUTHORIZED' | 'VALIDATION_ERROR' | 'VERIFICATION_ATTEMPTS_EXHAUSTED' | 'VERSION_CATALOG_UNAVAILABLE' | 'VERSION_EXISTS' | 'VERSION_IN_USE' | 'VERSION_NOT_FOUND' | 'VOTE_SESSION_NOT_FOUND';
+export type ErrorCode = 'ACCOUNT_ALREADY_LINKED' | 'ACCOUNT_DELETION_BLOCKED' | 'ACCOUNT_IDENTITY_NOT_FOUND' | 'ACCOUNT_NOT_FOUND' | 'ALIAS_ALREADY_ADDED' | 'ALIAS_ALREADY_CLAIMED' | 'ALIAS_IN_USE' | 'BUILD_BUSY' | 'BUILD_NOT_FOUND' | 'BUILD_REVISION_REQUIRED' | 'COLLECTION_LIMIT' | 'COLLECTION_ENTRY_LIMIT' | 'COLLECTION_DUPLICATE_ENTRY' | 'CLAIM_NOT_FOUND' | 'CREATOR_ALIAS_NOT_FOUND' | 'CONFIGURATION_ERROR' | 'CONSENT_REQUIRED' | 'CONSENT_VERSION_STALE' | 'DATA_INTEGRITY_ERROR' | 'DOMAIN_ERROR' | 'INFRASTRUCTURE_ERROR' | 'IDEMPOTENCY_CONFLICT' | 'IDEMPOTENCY_IN_PROGRESS' | 'INTERNAL_ERROR' | 'INVALID_BUILD' | 'INVALID_MESSAGE' | 'INVALID_PAGE_CURSOR' | 'INVALID_QUERY' | 'INVALID_REQUEST' | 'INVALID_STATE' | 'INVALID_ACCOUNT' | 'INVALID_MERGE_CODE' | 'INVALID_PROFILE' | 'INVALID_VERIFICATION_CODE' | 'INVALID_VERSION' | 'LAST_IDENTITY' | 'LINK_RESERVATION_EXPIRED' | 'INVALID_VOTE_CONFIGURATION' | 'MESSAGE_NOT_FOUND' | 'MINECRAFT_ACCOUNT_NOT_FOUND' | 'MINECRAFT_SERVICE_UNAVAILABLE' | 'NOT_FOUND' | 'PERSISTENCE_ERROR' | 'RATE_LIMITED' | 'RECENT_SIGN_IN_REQUIRED' | 'RECORD_NOT_FOUND' | 'RESTRICTION_NOT_FOUND' | 'REVISION_CONFLICT' | 'SCHEMATIC_INVALID' | 'SCHEMATIC_NOT_FOUND' | 'SCHEMATIC_RENDER_REFUSED' | 'SCHEMATIC_RENDER_UNAVAILABLE' | 'SCHEMATIC_SUPPORT_UNAVAILABLE' | 'SCHEMATIC_TIMEOUT' | 'SCHEMATIC_TOO_LARGE' | 'SCHEMATIC_WORKER_CRASHED' | 'TAG_NOT_FOUND' | 'UNAUTHORIZED' | 'VALIDATION_ERROR' | 'VERIFICATION_ATTEMPTS_EXHAUSTED' | 'VERSION_CATALOG_UNAVAILABLE' | 'VERSION_EXISTS' | 'VERSION_IN_USE' | 'VERSION_NOT_FOUND' | 'VOTE_SESSION_NOT_FOUND';
 
 /**
  * ErrorReportDayDetail
@@ -2460,6 +2545,7 @@ export type MetadataSearchEntry = {
     id: string;
     title: string;
     metadata_kind: string;
+    slug: string | null;
     description: string | null;
     aliases: Array<string>;
 };
@@ -2731,6 +2817,16 @@ export type PageSquidApiV1MinecraftServersPublicServerSummary = {
 };
 
 /**
+ * Page[ReportGroupView]
+ */
+export type PageSquidApiV1ReviewQueuesReportGroupView = {
+    items: Array<ReportGroupView>;
+    total: number;
+    next: PageAnchor | null;
+    prev: PageAnchor | null;
+};
+
+/**
  * Page[IdentityDetail]
  */
 export type PageSquidApiV1SchemasAccountsIdentityDetail = {
@@ -2961,6 +3057,16 @@ export type PageSquidCoreBuildsHistoryPublicBuildRevision = {
 };
 
 /**
+ * Page[CollectionSummary]
+ */
+export type PageSquidCoreCollectionsServiceCollectionSummary = {
+    items: Array<CollectionSummary>;
+    total: number;
+    next: PageAnchor | null;
+    prev: PageAnchor | null;
+};
+
+/**
  * Page[RangeRegistration]
  */
 export type PageSquidCoreDoorRangesApplicationSnapshotsRangeRegistration = {
@@ -2995,6 +3101,16 @@ export type PageSquidCoreRecordsApplicationInspectionRecordDrift = {
  */
 export type PageSquidCoreRecordsApplicationReadModelsPublicRecordSummary = {
     items: Array<PublicRecordSummary>;
+    total: number;
+    next: PageAnchor | null;
+    prev: PageAnchor | null;
+};
+
+/**
+ * Page[ReviewItem]
+ */
+export type PageSquidCoreReviewQueuesReviewItem = {
+    items: Array<ReviewItem>;
     total: number;
     next: PageAnchor | null;
     prev: PageAnchor | null;
@@ -3582,6 +3698,10 @@ export type RecalculationProposalResponse = {
     id: string;
     run_id: string;
     source_message_id: number;
+    source_content: string | null;
+    source_link: string | null;
+    linked_builds: Array<PublicBuildSummary>;
+    build: PublicBuildSummary | null;
     spec: BuildSpec;
     build_id: number | null;
     expected_revision: number | null;
@@ -4164,6 +4284,7 @@ export type ReviewItem = {
     subject: string;
     subject_id: string;
     description?: string | null;
+    build?: PublicBuildSummary | null;
 };
 
 /**
@@ -4199,6 +4320,7 @@ export type ReviewVoteSummary = {
     voters: Array<VoteVoter> | null;
     viewer?: VoteViewer | null;
     build: PublicBuildSummary | null;
+    created_at: string;
     submitted_by: HistoryActor | null;
 };
 
@@ -4449,6 +4571,15 @@ export type SchematicMetrics = {
     block_counts?: {
         [key: string]: number;
     } | null;
+};
+
+/**
+ * SchematicRightsPolicy
+ */
+export type SchematicRightsPolicy = {
+    visibility: SubmissionSchematicVisibility;
+    license: SubmissionSchematicLicense | null;
+    rights_attested: boolean;
 };
 
 /**
@@ -4970,6 +5101,20 @@ export type SubmissionDetail = {
  * The client or platform from which a submission draft originated.
  */
 export type SubmissionOrigin = 'discord' | 'web' | 'cli' | 'paper' | 'fabric';
+
+/**
+ * SubmissionSchematicLicense
+ *
+ * Licenses offered by the pinned submission manifest.
+ */
+export type SubmissionSchematicLicense = 'cc0_1_0' | 'cc_by_4_0' | 'cc_by_sa_4_0' | 'cc_by_nd_4_0' | 'cc_by_nc_4_0' | 'cc_by_nc_sa_4_0' | 'cc_by_nc_nd_4_0';
+
+/**
+ * SubmissionSchematicVisibility
+ *
+ * Submitter-selected visibility for an uploaded schematic.
+ */
+export type SubmissionSchematicVisibility = 'reviewer_only' | 'public_download';
 
 /**
  * SubmissionStatus
@@ -6182,17 +6327,35 @@ export type AccountCreditedBuildsResponse = AccountCreditedBuildsResponses[keyof
 
 export type AccountPublicCollectionsData = {
     body?: never;
+    headers?: {
+        'If-None-Match'?: string;
+    };
     path: {
         account_id: string;
     };
     query?: {
-        offset?: number;
-        limit?: number;
+        /**
+         * Maximum number of items to return.
+         */
+        page_size?: number;
+        /**
+         * Number of items to skip. Excludes cursor.
+         */
+        offset?: number | null;
+        /**
+         * An opaque cursor from a page's `next` or `prev`. Send it with the same sort. Excludes offset.
+         */
+        cursor?: string | null;
+        sort?: ChronologicalSort;
     };
     url: '/v1/accounts/{account_id}/collections';
 };
 
 export type AccountPublicCollectionsErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetail;
     /**
      * Unprocessable Content
      */
@@ -6213,7 +6376,7 @@ export type AccountPublicCollectionsResponses = {
     /**
      * Request fulfilled, document follows
      */
-    200: Array<CollectionSummary>;
+    200: PageSquidCoreCollectionsServiceCollectionSummary;
 };
 
 export type AccountPublicCollectionsResponse = AccountPublicCollectionsResponses[keyof AccountPublicCollectionsResponses];
@@ -8436,6 +8599,72 @@ export type BuildsOpeningsResponses = {
 
 export type BuildsOpeningsResponse = BuildsOpeningsResponses[keyof BuildsOpeningsResponses];
 
+export type BuildsChoicesData = {
+    body?: never;
+    headers?: {
+        'If-None-Match'?: string;
+    };
+    path?: never;
+    query?: {
+        /**
+         * Door openings as an expression, such as 3x3, 3+x3+, nx(n+1) or wide, with any limits after commas, as in nxn, n>=3. Skydoors and trapdoors also match the opening flipped.
+         */
+        opening?: string | null;
+        category?: Array<BuildCategory> | null;
+        version_id?: Array<number> | null;
+        tag_id?: Array<number> | null;
+        tag_slug?: Array<string> | null;
+        account_id?: Array<string> | null;
+        creator_name_id?: Array<number> | null;
+        account_match?: MatchMode;
+        creator_match?: MatchMode;
+        version_match?: MatchMode;
+        tag_match?: MatchMode;
+        status?: Array<BuildStatusFilter> | null;
+        unattributed?: boolean;
+        submitted_by?: 'me' | null;
+    };
+    url: '/v1/builds/choices';
+};
+
+export type BuildsChoicesErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetail;
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetail;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type BuildsChoicesError = BuildsChoicesErrors[keyof BuildsChoicesErrors];
+
+export type BuildsChoicesResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: BuildTagChoices;
+};
+
+export type BuildsChoicesResponse = BuildsChoicesResponses[keyof BuildsChoicesResponses];
+
 export type BuildsListData = {
     body?: never;
     headers?: {
@@ -9177,13 +9406,32 @@ export type CollectionsListData = {
     body?: never;
     path?: never;
     query?: {
-        offset?: number;
-        limit?: number;
+        /**
+         * Maximum number of items to return.
+         */
+        page_size?: number;
+        /**
+         * Number of items to skip. Excludes cursor.
+         */
+        offset?: number | null;
+        /**
+         * An opaque cursor from a page's `next` or `prev`. Send it with the same sort. Excludes offset.
+         */
+        cursor?: string | null;
+        sort?: ChronologicalSort;
+        build_id?: number | null;
+        record_id?: number | null;
+        creator_id?: string | null;
+        tag_id?: number | null;
     };
     url: '/v1/collections';
 };
 
 export type CollectionsListErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetail;
     /**
      * Unauthorized
      */
@@ -9212,13 +9460,13 @@ export type CollectionsListResponses = {
     /**
      * Request fulfilled, document follows
      */
-    200: Array<CollectionSummary>;
+    200: PageSquidCoreCollectionsServiceCollectionSummary;
 };
 
 export type CollectionsListResponse = CollectionsListResponses[keyof CollectionsListResponses];
 
 export type CollectionsCreateData = {
-    body: CollectionSettings;
+    body: CollectionCreate;
     headers?: {
         /**
          * Deduplicate an equivalent mutation in its server-derived caller namespace for 24 hours.
@@ -12239,6 +12487,22 @@ export type RecordsExportData = {
         creator_match?: SetMatchMode;
         version?: string | null;
         tag_match?: MatchMode;
+        width_min?: number | null;
+        width_max?: number | null;
+        height_min?: number | null;
+        height_max?: number | null;
+        depth_min?: number | null;
+        depth_max?: number | null;
+        volume_min?: number | null;
+        volume_max?: number | null;
+        opening_time_min?: number | null;
+        opening_time_max?: number | null;
+        closing_time_min?: number | null;
+        closing_time_max?: number | null;
+        extension_time_min?: number | null;
+        extension_time_max?: number | null;
+        retraction_time_min?: number | null;
+        retraction_time_max?: number | null;
         criterion?: Array<RecordCriterion> | null;
         status?: Array<RecordStatus> | null;
         /**
@@ -12382,6 +12646,22 @@ export type RecordsListData = {
         creator_match?: SetMatchMode;
         version?: string | null;
         tag_match?: MatchMode;
+        width_min?: number | null;
+        width_max?: number | null;
+        height_min?: number | null;
+        height_max?: number | null;
+        depth_min?: number | null;
+        depth_max?: number | null;
+        volume_min?: number | null;
+        volume_max?: number | null;
+        opening_time_min?: number | null;
+        opening_time_max?: number | null;
+        closing_time_min?: number | null;
+        closing_time_max?: number | null;
+        extension_time_min?: number | null;
+        extension_time_max?: number | null;
+        retraction_time_min?: number | null;
+        retraction_time_max?: number | null;
         criterion?: Array<RecordCriterion> | null;
         status?: Array<RecordStatus> | null;
         /**
@@ -12472,6 +12752,22 @@ export type RecordsCategoriesData = {
         creator_match?: SetMatchMode;
         version?: string | null;
         tag_match?: MatchMode;
+        width_min?: number | null;
+        width_max?: number | null;
+        height_min?: number | null;
+        height_max?: number | null;
+        depth_min?: number | null;
+        depth_max?: number | null;
+        volume_min?: number | null;
+        volume_max?: number | null;
+        opening_time_min?: number | null;
+        opening_time_max?: number | null;
+        closing_time_min?: number | null;
+        closing_time_max?: number | null;
+        extension_time_min?: number | null;
+        extension_time_max?: number | null;
+        retraction_time_min?: number | null;
+        retraction_time_max?: number | null;
         criterion?: Array<RecordCriterion> | null;
         q?: string;
         /**
@@ -12555,6 +12851,22 @@ export type RecordsChoicesData = {
         creator_match?: SetMatchMode;
         version?: string | null;
         tag_match?: MatchMode;
+        width_min?: number | null;
+        width_max?: number | null;
+        height_min?: number | null;
+        height_max?: number | null;
+        depth_min?: number | null;
+        depth_max?: number | null;
+        volume_min?: number | null;
+        volume_max?: number | null;
+        opening_time_min?: number | null;
+        opening_time_max?: number | null;
+        closing_time_min?: number | null;
+        closing_time_max?: number | null;
+        extension_time_min?: number | null;
+        extension_time_max?: number | null;
+        retraction_time_min?: number | null;
+        retraction_time_max?: number | null;
         criterion?: Array<RecordCriterion> | null;
     };
     url: '/v1/records/choices';
@@ -12624,6 +12936,22 @@ export type RecordsSeriesData = {
         creator_match?: SetMatchMode;
         version?: string | null;
         tag_match?: MatchMode;
+        width_min?: number | null;
+        width_max?: number | null;
+        height_min?: number | null;
+        height_max?: number | null;
+        depth_min?: number | null;
+        depth_max?: number | null;
+        volume_min?: number | null;
+        volume_max?: number | null;
+        opening_time_min?: number | null;
+        opening_time_max?: number | null;
+        closing_time_min?: number | null;
+        closing_time_max?: number | null;
+        extension_time_min?: number | null;
+        extension_time_max?: number | null;
+        retraction_time_min?: number | null;
+        retraction_time_max?: number | null;
         /**
          * A metric by which records are classified.
          */
@@ -12710,6 +13038,22 @@ export type RecordsChangesData = {
         creator_match?: SetMatchMode;
         version?: string | null;
         tag_match?: MatchMode;
+        width_min?: number | null;
+        width_max?: number | null;
+        height_min?: number | null;
+        height_max?: number | null;
+        depth_min?: number | null;
+        depth_max?: number | null;
+        volume_min?: number | null;
+        volume_max?: number | null;
+        opening_time_min?: number | null;
+        opening_time_max?: number | null;
+        closing_time_min?: number | null;
+        closing_time_max?: number | null;
+        extension_time_min?: number | null;
+        extension_time_max?: number | null;
+        retraction_time_min?: number | null;
+        retraction_time_max?: number | null;
         criterion?: Array<RecordCriterion> | null;
         /**
          * Maximum number of changes to return.
@@ -13452,15 +13796,29 @@ export type ReviewQueueItemsData = {
         queue_key: string;
     };
     query?: {
-        offset?: number;
-        limit?: number;
+        /**
+         * Number of items to skip. Excludes cursor.
+         */
+        offset?: number | null;
+        /**
+         * An opaque cursor from a page's `next` or `prev`. Send it with the same sort. Excludes offset.
+         */
+        cursor?: string | null;
+        /**
+         * Maximum number of items to return.
+         */
+        page_size?: number;
     };
     url: '/v1/review-queues/{queue_key}/items';
 };
 
 export type ReviewQueueItemsErrors = {
     /**
-     * Unprocessable Entity
+     * Bad Request
+     */
+    400: ProblemDetail;
+    /**
+     * Unprocessable Content
      */
     422: ValidationProblemDetail;
     /**
@@ -13475,7 +13833,7 @@ export type ReviewQueueItemsResponses = {
     /**
      * Request fulfilled, document follows
      */
-    200: Array<ReviewItem>;
+    200: PageSquidCoreReviewQueuesReviewItem;
 };
 
 export type ReviewQueueItemsResponse = ReviewQueueItemsResponses[keyof ReviewQueueItemsResponses];
@@ -13509,15 +13867,29 @@ export type CatalogueReportListData = {
     body?: never;
     path?: never;
     query?: {
-        offset?: number;
-        limit?: number;
+        /**
+         * Number of items to skip. Excludes cursor.
+         */
+        offset?: number | null;
+        /**
+         * An opaque cursor from a page's `next` or `prev`. Send it with the same sort. Excludes offset.
+         */
+        cursor?: string | null;
+        /**
+         * Maximum number of items to return.
+         */
+        page_size?: number;
     };
     url: '/v1/review-queues/reports';
 };
 
 export type CatalogueReportListErrors = {
     /**
-     * Unprocessable Entity
+     * Bad Request
+     */
+    400: ProblemDetail;
+    /**
+     * Unprocessable Content
      */
     422: ValidationProblemDetail;
     /**
@@ -13532,7 +13904,7 @@ export type CatalogueReportListResponses = {
     /**
      * Request fulfilled, document follows
      */
-    200: Array<ReportGroupView>;
+    200: PageSquidApiV1ReviewQueuesReportGroupView;
 };
 
 export type CatalogueReportListResponse = CatalogueReportListResponses[keyof CatalogueReportListResponses];

@@ -2,47 +2,14 @@
 
 The UI is designed for what users need; these are the API changes that design requires. Screen IDs refer to [screens.md](screens.md). Build a screen only after its items land, rather than bending the screen to the current API.
 
-Unfinished items come first, then finished ones, each grouped by area. Numbers are stable, so items can refer to each other. Each entry names the screen that needs it and why.
-
-## Not finished
-
-### Search
-
-61. **Link tag hits.** P2 and the command palette link a tag hit to `/tags/{slug}`, but `MetadataSearchEntry` has no slug: the tag projection stores `tag_id` and `query_name`, not `TagDefinition.slug`. Store the slug in the projection and return it on tag entries. Until then, the palette shows only builds and records. Creator hits can already link by title to `/credits/{name}`. Version hits have no page, so the palette leaves them out.
-62. **Type record hits' criterion.** `RecordSearchEntry.criterion` and `version_scope` are plain strings, unlike the `RecordCriterion` and `VersionScope` enums on other record responses. The command palette's record rows need the criterion to show the headline measurement. Return the enums.
-
-### Records filters
-
-94. **Build size and speed (P7).** Ranges on the current holder build's width, height, depth and volume, and on its timings: opening and closing for doors and entrances, extension and retraction for extenders. P7 shows these controls disabled until the API takes them.
-
-### Builds filters
-
-102. **Build tag choices (P4).** `/v1/builds` offers no tag choices, so the builds bar's Tags pill lists only the tags already chosen and disappears with them. Add choices like `/v1/records/choices`: patterns, restrictions and showcase tags, each ignoring its own filter, marking options the other filters rule out with `available` rather than counting builds, since counts were dropped for performance. The builds bar can then keep its pills in place as the records bar does: muted when empty, short lists disabled rather than hidden.
-
-### Submissions and review
-
-78. **Correction evidence (M3).** Correction proposals return the source message text and link, and the builds linked to that message for the match picker. Only `source_message_id` is returned today.
-95. **Public fields only in the edit form (S2).** An edit draft's form revision still lists private fields (credits, server address, coordinates, command), but the draft can't carry them, so S2 hides every field missing from `source_answers`. Mark the fields an edit draft accepts in the manifest, or serve an edit variant of it.
-96. **Resume an edit draft (M4).** Creating an edit draft always starts a new one, so M4 lists the viewer's drafts and looks for one with the same `source_build_id`. Let `POST /v1/submissions/drafts` with `source_build_id` return the viewer's open edit draft for that build instead.
-97. **Draft limit (S1).** S1 should disable the category cards at the draft limit, but the API doesn't say what the limit is. Return it, or a `can_create` flag, with the draft list. Until then S1 shows the create error.
-81. **Media and schematics on edit drafts (S2, after launch).** Edit drafts carry public answers only, so adding a video or schematic to an approved build needs the bot. Let edit drafts add and remove media and schematics through the same review rules.
-
-### Catalogue collections
-
-103. **Collection headers (P18, A10, P13).** `CollectionSummary` has only title, visibility and revision. Add the owner (public ID, display name, avatar; null when the profile is hidden), the entry count (visible entries only, for anyone but the owner), `updated_at`, an optional plain-text description up to 500 characters, and up to four thumbnails from the first build entries. Order the owner's list by `updated_at` and page both lists with item 55's envelope so A10 and P13 can show totals.
-104. **Entry cards (P18).** An entry resolves to a bare `title`, and records to bare `holder_build_ids`, so P18 can neither draw rows nor link them: record routes need the edition and slug, tag routes the slug. Return each target's card instead: a build summary as listings return it; for a record, its name, edition, slug, criterion, deciding value and holders as build mentions; a creator's avatar and name; a tag's slug, kind and definition. Leave unavailable entries out for anyone but the owner, who keeps them with a null target.
-105. **Membership for the picker (P5, P8, P12, P13).** The picker must show which of the viewer's collections hold an item. Accept a target on `GET /v1/collections` (`build_id=`, `record_id=`, `creator_id=` or `tag_id=`) and return the matching `entry_id` on each summary, or null. Reject a target already in the collection with 409 so checking twice is harmless; nothing prevents duplicates today. Let `POST /v1/collections` take a first entry, so "New collection" in the picker never leaves an empty list behind a failed add.
-106. **Bound a collection (P18).** P18 reads a collection whole, and nothing limits its entries. Cap entries at 500 and collections per account at 200, each answering 409 with its own code.
-
-### Review queue
-
-98. **When a review opened (M1).** `ReviewVoteSummary` has no time, so the Builds tab can't say how long a build has waited. Return the session's `created_at`.
-99. **Name the build in queue items (M1).** Correction proposals carry only `build_id`, and the version-results queue only `/v1/review-queues/{key}/items`' bare IDs, so their rows read "Build #12". Return a build summary on both, as reports already do.
-100. **Count reports and version results (M1).** Both page without a `total`, so their tabs read "20+" past one page. Page them like the other queues.
+Items are grouped by area. Their numbers are stable so screen designs can refer to them.
 
 ## Finished
 
 ### Search
+
+61. **Tag links (P2).** Tag hits carry the canonical `slug` for their detail route.
+62. **Record hit types.** Search returns `RecordCriterion` and the same nullable `RecordRelease` as record listings. A null release denotes all time.
 
 19. **Search response additions.**
     - `filters` lists the parsed query's clauses, each `{kind, field, operator, value, negated, text, without}`. `without` is the normalized query with that clause removed, so a chip removes itself by navigating there, even inside an OR group, and the client never edits query text.
@@ -53,6 +20,11 @@ Unfinished items come first, then finished ones, each grouped by area. Numbers a
     - Inclusive `width_min`, `width_max`, `opening_time_min`, and `opening_time_max` filter hits and scope counts. Each histogram keeps the typed query and the other control, ignoring its own bounds, grouping, ranking limits, and pagination.
 
 ### Collections
+
+103. **Collection headers (P18, A10, P13).** Collection lists page by last edit. Headers include the visible owner, description (up to 500 characters), update time, entry count and up to four build thumbnails. Only the owner counts unavailable entries.
+104. **Entry cards (P18).** Each visible target has a card with its build summary, record name and holders, creator profile or tag definition. Unavailable entries appear only to the owner, with a null target and card.
+105. **Picker membership.** Filter `GET /v1/collections` by one target ID to receive its nullable `entry_id` on each collection. Duplicate adds return 409 `COLLECTION_DUPLICATE_ENTRY`. Creating a collection with `first_entry` saves both together.
+106. **Collection limits.** Adding beyond 500 entries returns 409 `COLLECTION_ENTRY_LIMIT`. Creating beyond 200 collections returns 409 `COLLECTION_LIMIT`.
 
 55. **Pagination.** Independently browsable collections return `{items, total, next, prev}`. Keep the filters, sort and page size when following an anchor. Replace the current selector with the neighbour’s parameters. A null anchor ends traversal. The total counts matches before pagination and may change between reads.
     - Seekable lists default to opaque cursors. Each carries the sort value and ID. Deleting the boundary row is safe, an exhausted queue returns an empty page, and backward pages preserve display order. A malformed or wrong-sort cursor returns 400 `INVALID_PAGE_CURSOR`. Restart at the first page.
@@ -83,6 +55,8 @@ Unfinished items come first, then finished ones, each grouped by area. Numbers a
 
 ### Builds
 
+102. **Build tag choices (P4).** `GET /v1/builds/choices` lists patterns, restrictions and showcase tags with availability under the other filters.
+
 5. **Build summaries.** Cards receive the subtitle, typed category and status, creator names with nullable public IDs, and current and former record counts. External preview dimensions can be unknown.
 6. **Submission detail.** Submitters and reviewers open `GET /v1/submissions/{id}`. The account portfolio lists published builds by credit at `GET /v1/accounts/me/builds`.
 7. **Build detail.** P5 receives current and former records, a typed gallery, public schematic count and primary download, submission and approval metadata, and the public history count. Missing historical approval dates are null. An unpublished primary schematic contributes neither metadata nor a download link.
@@ -92,9 +66,11 @@ Unfinished items come first, then finished ones, each grouped by area. Numbers a
 
 ### Records
 
+94. **Holder size and speed (P7).** Inclusive minimum and maximum filters cover width, height, depth, volume, opening and closing times, and extension and retraction times. One current holder must meet all supplied bounds.
+
 Records, search and ranges share one **record holder summary**, `{build_id, title, creators: [{name, account_id | null}], preview}`, built from the holder's current public build summary; non-public holders are left out. **Metrics** everywhere are `{name: {value, unit, display}}`, with `display` rendered in the request locale. Record metrics are the first holder's; co-holders match it on the criterion.
 
-11. **Record list filters and sorts.** `GET /v1/records` takes `build_kind`, `criterion`, `version_scope`, `status` (`resolved`, or `unresolved` when the result has gaps) and repeated `tag_id` and `tag_slug`, which match a record's restrictions or the types in its category. The list holds current results only; search finds retired records with `record_state:retired`. Sorts are `id`, `recently_changed` (`computed_at`, which moves only when the published result changes) and `title`.
+11. **Record list filters and sorts.** `GET /v1/records` takes `build_kind`, `criterion`, `version`, `status` (`resolved`, or `unresolved` when the result has gaps) and repeated `tag_id` and `tag_slug`, which match a record's restrictions or the types in its category. The list holds current results only; search finds retired records with `record_state:retired`. Sorts are `id`, `recently_changed` (`computed_at`, which moves only when the published result changes) and `title`.
 12. **Holders on record lists.** Each item carries `holders`, `metrics`, `category_id`, `status` and `holder_since`, the start of the open history period, which comes from completion dates. Door evidence is only on the detail.
 13. **Richer detail history.** Each `PublicRecordDetail.history` period has holder summaries and `metrics`. Each publish rewrites history from current builds, so metrics are current values and chart 2 must not present them as past measurements.
 14. **`PublicRecordDetail.siblings`** lists `{record_id, title, subtitle, criterion, version_scope, retired}` for the other records of the category.
@@ -144,6 +120,12 @@ Records, search and ranges share one **record holder summary**, `{build_id, titl
 
 ### Submissions
 
+78. **Correction evidence (M3).** Proposals include the source message content and link when known, and visible linked build summaries for the match picker.
+95. **Public edit form (S2).** The edit draft’s pinned form endpoint returns the public fields it accepts.
+96. **Resume an edit draft (M4).** Creating a draft for a source build returns the owner’s existing open edit when available.
+97. **Draft limit (S1).** The draft list includes the account’s limit and `can_create`.
+81. **Edit attachments (S2).** Edit drafts stage media and schematics through the usual upload routes. Finalization accepts published attachment IDs to remove and the distribution grant for newly added schematics. Changes publish directly or go through the build’s edit vote.
+
 36. **Finalization status.** S2 polls active attempts with `If-None-Match`, backs off while unchanged and pauses in hidden tabs. Use the status read-duration histogram (count and latency by conditional response) and completion-observation latency to decide whether push is warranted.
 37. **Draft sharing.** `GET/POST /v1/submissions/drafts/{id}/editors` and `DELETE …/editors/{account_id}` let the owner invite and remove editors by public account ID. Drafts and draft lists carry the viewer's `role`; S2 still needs an editors panel.
 38. **Record preview.** Saved drafts and reviewed submissions expose `/record-preview` under their own detail routes; the draft editor and the review page show it as a "Records" section. A review-session link selects its archived revision. Both compare against current approved builds with publication rules and return missing facts and deltas against current holders.
@@ -162,6 +144,10 @@ Records, search and ranges share one **record holder summary**, `{build_id, titl
 76. **Withdraw a submission.** `POST /v1/submissions/{id}/withdrawal` lets the submitter cancel a pending submission and returns the updated `SubmissionDetail`; anything no longer pending is a 409. An edit's review vote closes without a decision. A new build's vote closes the same way and the build becomes rejected, so it leaves pending lists, but nobody gets a rejection notice. Discord cards refresh through the usual sync queue. Needed by S3.
 
 ### Voting and review
+
+98. **Review age (M1).** Review votes include the session’s `created_at`.
+99. **Build names (M1).** Corrections and version-result items include a visible build summary.
+100. **Queue totals (M1).** Grouped reports and pending version results return the standard page envelope, counting decisions before pagination.
 
 39. **Review queue.** `GET /v1/vote-sessions` pages build submission and edit votes for callers who can see pending builds. Repeated `kind` matches any selected kind. `status` narrows the queue, and `sort` is `id`, `newest` or `oldest`, so `status=open&sort=oldest` is the queue. Each item is a `VoteSessionDetail` with the caller's `own_selection`, plus the build summary and `submitted_by`. Tab badges come from each list's `total` (correction proposals are item 37). Build votes have no deadline. Needed by M1.
 40. **Web voting.** `POST /v1/vote-sessions/{id}/votes` takes only an `option_id`, and `DELETE` takes nothing. Build reviews and network polls accept web ballots; log deletion votes and server polls are voted on their Discord cards only and refuse web ballots. A build review ballot is weighed from the voter's stored roles in the network's owner guild, a network poll ballot weighs 1, and each keeps its weight. `VoteSessionDetail.viewer` is `{eligible, weight}` for signed-in callers while the session is open, and each option carries its `multiplier`. See [the voting redesign](../completed/voting-redesign.md). Needed by M2.

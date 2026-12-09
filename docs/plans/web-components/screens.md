@@ -51,7 +51,7 @@ Each screen lists only the fields that say something: *Goal*, *Layout* (reading 
 - *Goal:* find builds without learning the query language. P4 covers most of what P2's Builds tab can ask; P2's search bar is a quicker way to ask it.
 - *Layout:* kind tabs as on P7, then P7's row of filter pills, `ResultsToolbar` with the count and sort, `BuildCard`s and numbered `Pagination`. The header's Builds link goes here.
 - *Needs:*
-  - Filters, each a pill with its value: words, opening (doors, P7's opening row), tags (restrictions and types are tags), opening time and build width as ranges over a histogram (chart 6), version, and creator. Each choice shows how many builds it leaves.
+  - Filters, each a pill with its value: words, opening (doors, P7's opening row), tags (restrictions and types are tags), opening time and build width as ranges over a histogram (chart 6), version, and creator. Tag choices show availability under the other filters (item 102).
   - Sorts: newest (default), fastest opening, smallest volume, recently updated, and relevance while words are entered.
   - A card names its record when the build holds one; most builds don't.
   - Only the unfiltered first page is indexed.
@@ -355,7 +355,7 @@ A submission has two addresses: `/drafts/[draftId]` while it can be edited, and 
   - Inferred drafts: an "AI-filled from your Discord post" notice quoting the source messages with jump links, and markers on the fields the bot could not resolve. Post attachments are listed as missing, registered or discarded; the user can re-upload, discard, or take a file from a sibling draft (item 73).
   - A Share dialog for the owner: editors, with a creator picker (item 37).
   - Submit panel: required fields still missing (as links), the last attempt's issues as an `ErrorSummary`, and the record preview of the saved revision with the facts it still lacks (item 38).
-- *Edit drafts* (from M4): the header reads "Editing *Build*", and a notice says whether changes publish, partly need review, or all go to review. The panel shows a `Diff` of the changed fields instead of the record preview (item 74). Schematic, Media and credits are hidden, because edit drafts carry public answers only. Credits are fixed through P17 claims; media and schematic edits come after launch (item 81).
+- *Edit drafts* (from M4): the header reads "Editing *Build*", and a notice says whether changes publish, partly need review, or all go to review. The panel shows a `Diff` of the changed fields instead of the record preview (item 74). The files section accepts uploads and lets the editor select published attachments to remove (item 81). Credit corrections use P17 claims.
 - *States:*
   - Submitting: the form turns read-only and the panel shows a polled `StepFlow` (item 36). On success it redirects to S3, or to P5 with a notice.
   - Needs attention: the form unlocks and issues link to their fields. `retry_exhausted` and `sponsor_unavailable` offer "Try again".
@@ -379,7 +379,7 @@ A submission has two addresses: `/drafts/[draftId]` while it can be edited, and 
 - *Goal:* every queue waiting on staff, in one place, oldest first.
 - *Layout:* tabs with counts, each shown only to staff who can read that queue. Without `tab`, the page opens the first queue with work. Each tab says in a sentence what it holds, then lists rows that say what the item is, who raised it, and how long it has waited. The tab and page live in the URL.
 - *Tabs:*
-  - **Builds:** title linking to S3, new or edit, category, submitter, the tally, and whether I voted, with a "Not voted by me" filter (items 39, 77, 98).
+  - **Builds:** title linking to S3, new or edit, category, submitter, opening date, the tally, and whether I voted, with a "Not voted by me" filter (items 39, 77, 98).
   - **Needs attention:** other people's drafts stuck in `needs_attention`, mostly from Discord intake. They open in S2 with staff access.
   - **Corrections:** matched build or "Unmatched", change count, and when it lapses (item 99). M3 isn't built, so the Review button is disabled and a notice sends staff to the Discord post.
   - **Reports:** a card per build and kind with what members said; mark fixed, dismiss, or take down with a reason for its maintainers.
