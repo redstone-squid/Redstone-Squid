@@ -71,38 +71,93 @@ def test_sql_adapters_leave_commit_and_rollback_to_the_unit_of_work() -> None:
 SHARED_PACKAGES = {"permissions", "edits", "events", "idempotency", "persistence"}
 
 CROSS_PACKAGE_TRANSACTIONS = {
-    "accounts.application.ports.AccountUnitOfWork": (
+    ("accounts.application.ports.AccountUnitOfWork", ("accounts", "builds")): (
         "Merges, deletion and alias claims rewrite build credits in the same edit as the account."
     ),
-    "auth.application.ports.ImpersonationUnitOfWork": "Reads the account being impersonated.",
-    "auth.application.ports.WebSessionUnitOfWork": "Signing in creates or links the account with its session.",
-    "builds.application.edits.BuildFieldsUnitOfWork": (
+    ("auth.application.ports.ImpersonationUnitOfWork", ("accounts", "auth")): "Reads the account being impersonated.",
+    (
+        "auth.application.ports.WebSessionUnitOfWork",
+        ("accounts", "auth"),
+    ): "Signing in creates or links the account with its session.",
+    ("builds.application.edits.BuildFieldsUnitOfWork", ("builds", "settings", "voting")): (
         "An edit that needs a vote reads runtime settings and opens the vote with the edit."
     ),
-    "builds.application.queries.BuildQueryUnitOfWork": "Reads record titles beside the builds that hold them.",
-    "catalogue.application.stats.CatalogueStatsUnitOfWork": "Reads build and record counts from one snapshot.",
-    "catalogue_exports.CatalogueExportUnitOfWork": "Reads builds, records and search from one export snapshot.",
-    "door_ranges.application.ports.RangePublicationUnitOfWork": (
+    (
+        "builds.application.edits.BuildReviewUnitOfWork",
+        ("builds", "submissions"),
+    ): "A build status decision records feedback on the submission.",
+    (
+        "builds.application.queries.BuildQueryUnitOfWork",
+        ("builds", "records"),
+    ): "Reads record titles beside the builds that hold them.",
+    (
+        "catalogue.application.stats.CatalogueStatsUnitOfWork",
+        ("builds", "records"),
+    ): "Reads build and record counts from one snapshot.",
+    (
+        "catalogue_exports.CatalogueExportUnitOfWork",
+        ("builds", "door_ranges", "records", "search"),
+    ): "Reads builds, records and search from one export snapshot.",
+    ("door_ranges.application.ports.RangePublicationUnitOfWork", ("door_ranges", "records")): (
         "Publishes ranges from the record candidates and rules they were computed from."
     ),
-    "minecraft_auth.application.ports.MinecraftAuthorizationUnitOfWork": "Reads the account's verified Java identity.",
-    "notifications.application.NotificationUnitOfWork": "Reads build summaries for notification text.",
-    "posts.application.ports.PostUnitOfWork": "Recording an accepted send links its message and post atomically.",
-    "records.application.ports.PublicRecordUnitOfWork": "Reads registered door ranges beside records.",
-    "records.application.preview.PreviewUnitOfWork": "Reads build summaries for record previews.",
-    "reports.application.CatalogueReportUnitOfWork": "Reads the reporting accounts.",
-    "schematics.application.preview_storage.PreviewUnitOfWork": "A generated preview is an attributed build edit.",
-    "schematics.application.storage.SchematicStorageUnitOfWork": "Attaching a schematic is an attributed build edit.",
-    "settings.application.ports.GuildSettingsUnitOfWork": "Guild settings include vote emoji and role weights.",
-    "submissions.application.build_drafts.BuildDraftUnitOfWork": "Rebasing a draft locks the build it edits.",
-    "submissions.application.commit.SubmissionCommitUnitOfWork": "Approval saves the build and finishes the draft.",
-    "submissions.application.decisions.WithdrawalUnitOfWork": "Withdrawal rejects the build and closes its vote.",
-    "submissions.application.intake.AttachmentIntakeUnitOfWork": (
+    (
+        "minecraft_auth.application.ports.MinecraftAuthorizationUnitOfWork",
+        ("accounts", "minecraft_auth"),
+    ): "Reads the account's verified Java identity.",
+    (
+        "notifications.application.NotificationUnitOfWork",
+        ("builds", "notifications"),
+    ): "Reads build summaries for notification text.",
+    (
+        "posts.application.ports.PostUnitOfWork",
+        ("messages", "posts"),
+    ): "Recording an accepted send links its message and post atomically.",
+    (
+        "records.application.ports.PublicRecordUnitOfWork",
+        ("door_ranges", "records"),
+    ): "Reads registered door ranges beside records.",
+    (
+        "records.application.preview.PreviewUnitOfWork",
+        ("builds", "records"),
+    ): "Reads build summaries for record previews.",
+    ("reports.application.CatalogueReportUnitOfWork", ("accounts", "reports")): "Reads the reporting accounts.",
+    (
+        "schematics.application.preview_storage.PreviewUnitOfWork",
+        ("builds", "schematics"),
+    ): "A generated preview is an attributed build edit.",
+    (
+        "schematics.application.storage.SchematicStorageUnitOfWork",
+        ("builds", "schematics"),
+    ): "Attaching a schematic is an attributed build edit.",
+    (
+        "settings.application.ports.GuildSettingsUnitOfWork",
+        ("settings", "voting"),
+    ): "Guild settings include vote emoji and role weights.",
+    (
+        "submissions.application.build_drafts.BuildDraftUnitOfWork",
+        ("builds", "settings", "submissions", "voting"),
+    ): "Rebasing a draft locks the build it edits.",
+    (
+        "submissions.application.commit.SubmissionCommitUnitOfWork",
+        ("builds", "submissions"),
+    ): "Approval saves the build and finishes the draft.",
+    (
+        "submissions.application.decisions.WithdrawalUnitOfWork",
+        ("builds", "submissions", "voting"),
+    ): "Withdrawal rejects the build and closes its vote.",
+    ("submissions.application.intake.AttachmentIntakeUnitOfWork", ("media", "submissions")): (
         "Discarding a supplied file removes its media reference and resolves the intake requirement together."
     ),
-    "submissions.application.recalculation.RevisionUnitOfWork": "Accepting a proposal saves the build with it.",
-    "tags.application.edits.TagAliasUnitOfWork": "An alias edit replaces the build restriction alias with it.",
-    "versions.application.ports.VersionUnitOfWork": (
+    (
+        "submissions.application.recalculation.RevisionUnitOfWork",
+        ("builds", "submissions"),
+    ): "Accepting a proposal saves the build with it.",
+    (
+        "tags.application.edits.TagAliasUnitOfWork",
+        ("builds", "tags"),
+    ): "An alias edit replaces the build restriction alias with it.",
+    ("versions.application.ports.VersionUnitOfWork", ("builds", "versions")): (
         "Build history snapshots include version labels, so version changes are build edits."
     ),
 }
@@ -140,9 +195,10 @@ def test_cross_package_transactions_are_listed() -> None:
         packages = _repository_packages(protocol)
         # A protocol that adds no package to one of its bases repeats that base's combination.
         if len(packages) > 1 and not any(_repository_packages(base) == packages for base in protocol.__bases__):
-            combining.add(f"{protocol.__module__.removeprefix('squid.core.')}.{protocol.__qualname__}")
+            name = f"{protocol.__module__.removeprefix('squid.core.')}.{protocol.__qualname__}"
+            combining.add((name, tuple(sorted(packages))))
     assert combining == CROSS_PACKAGE_TRANSACTIONS.keys(), (
-        "the set of unit-of-work protocols spanning packages changed; give a new one a reason in "
+        "the packages exposed by a cross-package transaction changed; explain the combination in "
         "CROSS_PACKAGE_TRANSACTIONS, or move the write to a queue or domain event (docs/plans/"
         f"change-propagation.md). new: {sorted(combining - CROSS_PACKAGE_TRANSACTIONS.keys())}, "
         f"gone: {sorted(CROSS_PACKAGE_TRANSACTIONS.keys() - combining)}"

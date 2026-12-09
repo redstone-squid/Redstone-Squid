@@ -942,3 +942,20 @@ def test_shared_models_do_not_import_services_or_adapters() -> None:
         .should_not_import("nucleation*")
         .check("squid", only_direct_imports=True)
     )
+
+
+def test_build_and_submission_review_writers_access_their_own_review_state() -> None:
+    (
+        archrule("build status writes reach submission decisions and vote state through their owners")
+        .match("squid.core.builds.infrastructure.repository")
+        .should_not_import("squid.core.submissions.models*")
+        .should_not_import("squid.core.voting.models*")
+        .check("squid", only_direct_imports=True)
+    )
+    (
+        archrule("submission review persistence leaves target locks and status changes to builds and votes")
+        .match("squid.core.submissions.infrastructure.reviews")
+        .should_not_import("squid.core.builds*")
+        .should_not_import("squid.core.voting*")
+        .check("squid", only_direct_imports=True)
+    )

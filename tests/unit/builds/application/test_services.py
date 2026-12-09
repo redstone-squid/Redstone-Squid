@@ -56,7 +56,7 @@ class FakeBuildRepository(FakeBuildEditing):
     async def apply_files(self, build: Build, files: DraftFileEdit, author_account_id: int) -> None:
         raise NotImplementedError
 
-    async def set_status(self, build: Build, status: BuildStatus, *, feedback: str | None = None) -> None:
+    async def set_status(self, build: Build, status: BuildStatus) -> None:
         build.submission_status = status
 
     async def approve(self, build: Build) -> None:

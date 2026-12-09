@@ -6,31 +6,43 @@ from uuid import UUID
 from squid.core.actors import Actor
 from squid.core.auth.application.viewer import ViewerQueries
 from squid.core.builds.application.edits import BUILD_STATUS_EDIT, build_target
-from squid.core.builds.application.ports import BuildRepository
+from squid.core.builds.application.ports import BuildEditing
 from squid.core.builds.domain import BuildStatus
+from squid.core.builds.models import Build
 from squid.core.edits.application import EditRunner
 from squid.core.edits.domain import EditCommand, EditValues, Revision
 from squid.core.errors import AuthorizationError, NotFoundError
 from squid.core.permissions.application.ports import PermissionUnitOfWork
 from squid.core.permissions.application.services import PermissionService
 from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_CREATE
-from squid.core.submissions.application.reviews import SubmissionDetail, SubmissionStatus
+from squid.core.submissions.application.reviews import SubmissionDetail, SubmissionReviewRepository
 from squid.core.submissions.errors import SubmissionNotPendingError
-from squid.core.submissions.models.reviews import BuildSubmission
 from squid.core.unit_of_work import UnitOfWorkFactory
-from squid.core.voting.application.ports import VoteRepository
 
 
-class SubmissionBuilds(BuildRepository, Protocol):
-    async def get_submission_for_update(self, submission_id: UUID) -> BuildSubmission | None: ...
+class WithdrawalBuilds(BuildEditing, Protocol):
+    async def lock_id(self, build_id: int) -> None: ...
+
+    async def get_for_update(self, build_id: int) -> Build | None: ...
+
+    async def reject(self, build: Build) -> None: ...
+
+
+class WithdrawalVotes(Protocol):
+    async def lock_id(self, vote_session_id: int) -> None: ...
+
+    async def close(self, vote_session_id: int) -> object | None: ...
 
 
 class WithdrawalUnitOfWork(PermissionUnitOfWork, Protocol):
     @property
-    def builds(self) -> SubmissionBuilds: ...
+    def builds(self) -> WithdrawalBuilds: ...
 
     @property
-    def votes(self) -> VoteRepository: ...
+    def votes(self) -> WithdrawalVotes: ...
+
+    @property
+    def submission_reviews(self) -> SubmissionReviewRepository: ...
 
 
 class SubmissionReviews:
@@ -86,18 +98,20 @@ class SubmissionReviews:
         account_id = self._actor.require_account_id()
         async with self._uow_factory() as uow:
             await self._permissions.require(self._actor, BUILD_SUBMISSION_CREATE, uow=uow)
-            submission = await uow.builds.get_submission_for_update(submission_id)
-            if submission is None or submission.submitter_account_id != account_id:
+            target = await uow.submission_reviews.target(submission_id, account_id)
+            if target is None:
                 raise NotFoundError
-            if submission.decision != SubmissionStatus.PENDING:
-                raise SubmissionNotPendingError
-            # The decision triggers only touch pending submissions, so they keep this one cancelled.
-            submission.decision = SubmissionStatus.CANCELLED
-            if submission.edit_vote_id is not None:
-                if await uow.votes.close(submission.edit_vote_id) is None:
+            build_id, vote_id = target
+            # Moderation and vote closure lock their targets before decision triggers touch the submission.
+            await uow.builds.lock_id(build_id)
+            if vote_id is not None:
+                await uow.votes.lock_id(vote_id)
+            await uow.submission_reviews.cancel_pending(submission_id, account_id)
+            if vote_id is not None:
+                if await uow.votes.close(vote_id) is None:
                     raise SubmissionNotPendingError
             else:
-                build = await uow.builds.get_for_update(submission.build_id)
+                build = await uow.builds.get_for_update(build_id)
                 if build is None or build.submission_status is not BuildStatus.PENDING:
                     raise SubmissionNotPendingError
                 # Moving the revision also closes the build's open review vote as cancelled.

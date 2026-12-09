@@ -66,6 +66,7 @@ from squid.core.submissions.infrastructure.inference_runs import PostgresInferen
 from squid.core.submissions.infrastructure.intake import PostgresAttachmentIntake
 from squid.core.submissions.infrastructure.recalculation import PostgresRecalculationProposals
 from squid.core.submissions.infrastructure.repository import PostgresDraftRepository
+from squid.core.submissions.infrastructure.reviews import PostgresSubmissionReviews
 from squid.core.submissions.infrastructure.schematics import PostgresDraftSchematics
 from squid.core.suggestions.infrastructure.repository import PostgresSuggestionRepository
 from squid.core.sync.infrastructure.repository import PostgresDiscordSyncQueue
@@ -252,6 +253,10 @@ class SqlAlchemyUnitOfWork(SessionUnitOfWork):
     @cached_property
     def build_queries(self) -> PostgresBuildQueries:
         return PostgresBuildQueries(self._active_session, media_base_url=self._media_base_url)
+
+    @cached_property
+    def submission_reviews(self) -> PostgresSubmissionReviews:
+        return PostgresSubmissionReviews(self._active_session)
 
     @cached_property
     def builds(self) -> PostgresBuildRepository:

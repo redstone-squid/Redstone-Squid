@@ -43,6 +43,7 @@ from squid.core.permissions.application.services import PermissionService
 from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_APPROVE, BUILD_SUBMISSION_REJECT
 from squid.core.settings.application.ports import SettingsUnitOfWork
 from squid.core.settings.domain.runtime import RuntimeSettings
+from squid.core.submissions.application.reviews import ReviewFeedbackWriter
 from squid.core.submissions.domain.build_edit import DraftFileEdit
 from squid.core.voting.domain import BuildEditVoteTarget
 
@@ -200,6 +201,11 @@ class BuildFieldsEdit:
         return (Revision(command.expected[0].target, prepared.build.revision),)
 
 
+class BuildReviewUnitOfWork(BuildEditUnitOfWork, Protocol):
+    @property
+    def submission_reviews(self) -> ReviewFeedbackWriter: ...
+
+
 class BuildStatusEdit:
     """Review a pending build, take a published one down, or reverse a review at its recorded revision.
 
@@ -209,7 +215,7 @@ class BuildStatusEdit:
     def __init__(self, permissions: PermissionService) -> None:
         self._permissions = permissions
 
-    async def prepare(self, uow: BuildFieldsUnitOfWork, actor: Actor, command: EditCommand) -> PreparedBuildEdit:
+    async def prepare(self, uow: BuildReviewUnitOfWork, actor: Actor, command: EditCommand) -> PreparedBuildEdit:
         if actor.linked_account_id is None:
             raise AccountRequiredError
         if len(command.expected) != 1 or command.expected[0].target.kind != "build":
@@ -255,7 +261,7 @@ class BuildStatusEdit:
         )
 
     async def apply(
-        self, uow: BuildEditUnitOfWork, actor: Actor, command: EditCommand, prepared: PreparedEdit
+        self, uow: BuildReviewUnitOfWork, actor: Actor, command: EditCommand, prepared: PreparedEdit
     ) -> tuple[Revision, ...]:
         assert isinstance(prepared, PreparedBuildEdit)
         assert actor.linked_account_id is not None
@@ -270,6 +276,8 @@ class BuildStatusEdit:
             await uow.builds.set_status(
                 prepared.build,
                 BuildStatus(prepared.after.unpack()["submission_status"]),
-                feedback=feedback if isinstance(feedback, str) else None,
+            )
+            await uow.submission_reviews.set_feedback(
+                prepared.build.id, feedback if isinstance(feedback, str) else None
             )
         return (Revision(command.expected[0].target, prepared.build.revision),)

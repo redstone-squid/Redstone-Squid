@@ -672,6 +672,11 @@ class PostgresVoteRepository:
             await session.flush()
         return own
 
+    async def lock_id(self, vote_session_id: int) -> None:
+        await self._active_session().scalar(
+            select(VoteSession.id).where(VoteSession.id == vote_session_id).with_for_update()
+        )
+
     async def close(self, vote_session_id: int) -> StoredVoteMutation | None:
         """Close an open session with the CANCELLED result; return None if missing or already closed."""
         session = self._active_session()

@@ -56,7 +56,6 @@ from squid.core.messages.models import Message
 from squid.core.settings.infrastructure.repository import ensure_server_settings
 from squid.core.submissions.domain.build_edit import DraftFileEdit
 from squid.core.submissions.infrastructure.edit_files import BuildFileEditor
-from squid.core.submissions.models.reviews import BuildSubmission
 from squid.core.tags.domain import TagValueType
 from squid.core.tags.infrastructure.loading import assignment_display_options, definition_display_options
 from squid.core.tags.models import (
@@ -64,7 +63,6 @@ from squid.core.tags.models import (
     TagDefinition,
     UnitDefinition,
 )
-from squid.core.voting.models import VoteSession
 
 logger = logging.getLogger(__name__)
 
@@ -613,33 +611,12 @@ class PostgresBuildRepository:
 
         await self._set_status(build, BuildStatus.REJECTED, operation="reject")
 
-    async def get_submission_for_update(self, submission_id: uuid.UUID) -> BuildSubmission | None:
-        """Lock the review target before its submission, as moderation and vote closure do."""
-        session = self._active_session()
-        target = (
-            await session.execute(
-                select(BuildSubmission.build_id, BuildSubmission.edit_vote_id).where(
-                    BuildSubmission.id == submission_id
-                )
-            )
-        ).one_or_none()
-        if target is None:
-            return None
-        await session.scalar(select(Build.id).where(Build.id == target.build_id).with_for_update())
-        if target.edit_vote_id is not None:
-            await session.scalar(select(VoteSession.id).where(VoteSession.id == target.edit_vote_id).with_for_update())
-        return await session.scalar(
-            select(BuildSubmission).where(BuildSubmission.id == submission_id).with_for_update()
-        )
+    async def lock_id(self, build_id: int) -> None:
+        await self._active_session().scalar(select(Build.id).where(Build.id == build_id).with_for_update())
 
-    async def set_status(self, build: Build, status: BuildStatus, *, feedback: str | None = None) -> None:
+    async def set_status(self, build: Build, status: BuildStatus) -> None:
         """Write a review status, including PENDING when undoing a decision."""
         await self._set_status(build, status, operation="review")
-        await self._active_session().execute(
-            update(BuildSubmission)
-            .where(BuildSubmission.build_id == build.id, BuildSubmission.edit_vote_id.is_(None))
-            .values(feedback=feedback)
-        )
 
     async def _set_status(self, build: Build, status: BuildStatus, *, operation: str) -> None:
         assert build.id is not None

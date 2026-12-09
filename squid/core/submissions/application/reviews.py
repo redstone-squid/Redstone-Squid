@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
-from typing import Literal
+from typing import Literal, Protocol
 from uuid import UUID
 
 from pydantic import JsonValue
@@ -62,3 +62,13 @@ class SubmissionListFilters:
 
 
 ALL_SUBMISSIONS = SubmissionListFilters()
+
+
+class ReviewFeedbackWriter(Protocol):
+    async def set_feedback(self, build_id: int, feedback: str | None) -> None: ...
+
+
+class SubmissionReviewRepository(ReviewFeedbackWriter, Protocol):
+    async def target(self, submission_id: UUID, account_id: int) -> tuple[int, int | None] | None: ...
+
+    async def cancel_pending(self, submission_id: UUID, account_id: int) -> None: ...

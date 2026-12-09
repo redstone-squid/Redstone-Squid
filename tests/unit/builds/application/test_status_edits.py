@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock
 import pytest
 
 from squid.core.actors import UserActor
-from squid.core.builds.application.edits import BUILD_STATUS_EDIT, BuildEditUnitOfWork, BuildStatusEdit, build_target
+from squid.core.builds.application.edits import BUILD_STATUS_EDIT, BuildReviewUnitOfWork, BuildStatusEdit, build_target
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import Door
 from squid.core.edits.domain import EditCommand, EditValues, Revision, RevisionConflictError
@@ -16,7 +16,7 @@ from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_APPROVE, BU
 
 @pytest.mark.parametrize("status", [BuildStatus.APPROVED, BuildStatus.REJECTED])
 async def test_review_captures_status_and_checks_current_permission(status: BuildStatus) -> None:
-    uow = AsyncMock(spec=BuildEditUnitOfWork)
+    uow = AsyncMock(spec=BuildReviewUnitOfWork)
     uow.builds = AsyncMock()
     uow.builds.get_for_update.return_value = Door(id=7, revision=3, submission_status=BuildStatus.PENDING)
     permissions = AsyncMock(spec=PermissionService)
@@ -37,7 +37,7 @@ async def test_review_captures_status_and_checks_current_permission(status: Buil
 
 
 async def test_review_rejects_stale_revision_and_already_decided_build() -> None:
-    uow = AsyncMock(spec=BuildEditUnitOfWork)
+    uow = AsyncMock(spec=BuildReviewUnitOfWork)
     uow.builds = AsyncMock()
     uow.builds.get_for_update.return_value = Door(id=7, revision=4, submission_status=BuildStatus.REJECTED)
     handler = BuildStatusEdit(AsyncMock(spec=PermissionService))
@@ -53,7 +53,7 @@ async def test_review_rejects_stale_revision_and_already_decided_build() -> None
 
 
 async def test_undo_requires_the_original_decision_permission() -> None:
-    uow = AsyncMock(spec=BuildEditUnitOfWork)
+    uow = AsyncMock(spec=BuildReviewUnitOfWork)
     uow.builds = AsyncMock()
     uow.builds.get_for_update.return_value = Door(id=7, revision=4, submission_status=BuildStatus.REJECTED)
     permissions = AsyncMock(spec=PermissionService)
