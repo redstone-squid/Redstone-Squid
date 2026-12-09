@@ -15,6 +15,7 @@ const VALUE_TYPES: Record<string, string | null> = {
   opening_shape: null,
   door_orientation: null,
   restriction_type: null,
+  pattern_group: "PatternGroup",
   build_status: "BuildStatusFilter",
   record_fact: "RecordFact",
   credit_role: "CreditRole",

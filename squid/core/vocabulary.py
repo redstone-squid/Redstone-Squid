@@ -17,6 +17,7 @@ from squid.core.builds.domain.opening_filter import OpeningShape
 from squid.core.builds.form import SubmissionOrigin
 from squid.core.i18n import tr
 from squid.core.records.domain.models import BuildKind, RecordCriterion, RecordFact, RecordVersionShortcut
+from squid.core.tags.domain import PatternGroup
 from squid_i18n import Text
 
 RECORD_CRITERIA: Mapping[RecordCriterion, Text] = {
@@ -57,6 +58,16 @@ RESTRICTION_TYPES: Mapping[RestrictionTypeLiteral, Text] = {
     "animated": tr(t"vocabulary-restriction-type-animated = Animation"),
     "component": tr(t"vocabulary-restriction-type-component = Components"),
     "miscellaneous": tr(t"vocabulary-restriction-type-miscellaneous = Miscellaneous"),
+}
+
+PATTERN_GROUPS: Mapping[PatternGroup, Text] = {
+    PatternGroup.DOOR_BLOCK_ARRANGEMENT: tr(
+        t"vocabulary-pattern-group-door-block-arrangement = Door block arrangement"
+    ),
+    PatternGroup.DOOR_BLOCK_COMPOSITION: tr(t"vocabulary-pattern-group-door-block-composition = Door block material"),
+    PatternGroup.HALLWAY_ARRANGEMENT: tr(t"vocabulary-pattern-group-hallway-arrangement = Hallway shape"),
+    PatternGroup.HALLWAY_COMPOSITION: tr(t"vocabulary-pattern-group-hallway-composition = Hallway material"),
+    PatternGroup.MODIFIER: tr(t"vocabulary-pattern-group-modifier = Modifiers"),
 }
 
 RECORD_FACTS: Mapping[RecordFact, Text] = {
@@ -235,6 +246,7 @@ VOCABULARY: Mapping[str, Mapping[str, Text]] = {
     "opening_shape": {shape.value: label for shape, label in OPENING_SHAPES.items()},
     "door_orientation": {str(key): label for key, label in DOOR_ORIENTATIONS.items()},
     "restriction_type": {str(key): label for key, label in RESTRICTION_TYPES.items()},
+    "pattern_group": {group.value: label for group, label in PATTERN_GROUPS.items()},
     "record_fact": {fact.value: label for fact, label in RECORD_FACTS.items()},
     "build_status": {status.name.casefold(): label for status, label in BUILD_STATUSES.items()},
     "credit_role": {role.value: label for role, label in CREDIT_ROLES.items()},

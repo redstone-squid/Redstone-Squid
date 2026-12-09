@@ -4,6 +4,7 @@ import type {
   BuildKind,
   BuildStatusFilter,
   CreditRole,
+  PatternGroup,
   RecordCriterion,
   RecordFact,
   RecordVersionShortcut,
@@ -113,6 +114,33 @@ export function restrictionTypeLabel(
   locale: Locale = getLocale(),
 ): string | undefined {
   return restrictionTypeLabels[locale][value];
+}
+
+const patternGroupLabels = {
+  en: {
+    door_block_arrangement: "Door block arrangement",
+    door_block_composition: "Door block material",
+    hallway_arrangement: "Hallway shape",
+    hallway_composition: "Hallway material",
+    modifier: "Modifiers",
+  },
+  "zh-CN": {
+    door_block_arrangement: "门方块排列",
+    door_block_composition: "门方块材质",
+    hallway_arrangement: "走廊形状",
+    hallway_composition: "走廊材质",
+    modifier: "变体",
+  },
+  "en-XA": {
+    door_block_arrangement: "[Đööŕ ƀļöçķ åŕŕåñĝéɱéñţ·········]",
+    door_block_composition: "[Đööŕ ƀļöçķ ɱåţéŕîåļ········]",
+    hallway_arrangement: "[Ĥåļļŵåý šĥåþé······]",
+    hallway_composition: "[Ĥåļļŵåý ɱåţéŕîåļ·······]",
+    modifier: "[Ṁöđîƒîéŕš····]",
+  },
+} as const satisfies Record<Locale, Record<PatternGroup, string>>;
+export function patternGroupLabel(value: PatternGroup, locale: Locale = getLocale()): string {
+  return patternGroupLabels[locale][value];
 }
 
 const recordFactLabels = {
