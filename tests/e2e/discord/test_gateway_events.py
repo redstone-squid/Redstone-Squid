@@ -1,10 +1,12 @@
 """Exercise message and reaction listeners through simulated Discord gateway events."""
 
 from dataclasses import replace
+from functools import partial
 
 import pytest
 
 from squid.bot.events.spec import extension as events_extension
+from squid.bot.starboard.debounce import EntryDebouncer
 from squid.bot.starboard.spec import extension as starboard_extension
 from squid.bot.voting.spec import extension as vote_extension
 from squid.core.accounts.domain import PrivacyNoticeReceipt
@@ -126,6 +128,7 @@ async def test_public_poll_reaction_casts_and_withdraws_a_ballot(monkeypatch: py
 
 
 async def test_starboard_reaction_records_and_withdraws_a_vote(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("squid.bot.starboard.debounce.EntryDebouncer", partial(EntryDebouncer, delay=0))
     boards, posts = Boards(), FakePosts()
     voters: list[Actor] = []
     record = AsyncCallRecorder(callback=lambda *_: (voters.append(boards.acting_actor()), record.result)[1])
@@ -162,7 +165,6 @@ async def test_starboard_reaction_records_and_withdraws_a_vote(monkeypatch: pyte
             builder.id,
         )
         assert (actor.discord_user_id, actor.guild_id, emoji) == (voter.id, env.guild.id, "⭐")
-        await env.advance_time(2)
         key = str(StarboardEntryKey(4, message.id))
         pending.assert_awaited_once_with("starboard_entry", key)
 
@@ -170,6 +172,5 @@ async def test_starboard_reaction_records_and_withdraws_a_vote(monkeypatch: pyte
         withdraw.assert_awaited_once_with(message.id, "⭐")
         withdrawn_by = voters[1].require_user()
         assert (withdrawn_by.discord_user_id, withdrawn_by.guild_id) == (voter.id, env.guild.id)
-        await env.advance_time(2)
         assert pending.await_count == 2
         assert pending.records[1] == pending.records[0]
