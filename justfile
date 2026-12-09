@@ -104,7 +104,7 @@ test:
     uv run --locked pytest -n auto
 
 test-integration:
-    uv run --locked pytest tests/integration
+    uv run --locked pytest tests/integration -n 2 --dist=loadfile
 
 fuzz-api:
     uv run --locked pytest tests/integration/api/test_draft_properties.py --no-cov
