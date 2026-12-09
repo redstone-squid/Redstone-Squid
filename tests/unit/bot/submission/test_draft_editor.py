@@ -583,10 +583,7 @@ async def test_door_editor_pages_after_adding_a_schematic() -> None:
         ui.control("submit")
         ui.control("edit-undo")
         assert any("Door type and opening" in text for text in ui.texts())
-        next_page = next(
-            key for key in ui.root.snapshot().handler_keys if "__cursor_next." in key and key.endswith("draft-sections")
-        )
-        await ui.press(next_page)
+        await ui.press(selector='Button[label="Next"]')
         assert any("door.litematic" in text for text in ui.texts())
         ui.control("edit_files")
         ui.control("infer_schematic")
@@ -976,10 +973,7 @@ async def test_credit_editor_pages_and_edits_rows_beyond_the_first_window() -> N
     child = SectionEditorScreen(ws, "identity")
     async with stage(child) as ui:
         ui.control("edit-0")
-        next_page = next(
-            key for key in ui.root.snapshot().handler_keys if "__cursor_next." in key and key.endswith("credits")
-        )
-        await ui.press(next_page)
+        await ui.press(selector='Button[label="Next"]')
         form = await ui.press_for_form("edit-5")
         await form.submit({"name": "Updated builder", "role": ["designer"]})
         saved = ws.stored_answers["credits"]

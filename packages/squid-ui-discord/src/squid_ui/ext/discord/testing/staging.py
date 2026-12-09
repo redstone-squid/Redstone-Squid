@@ -225,18 +225,42 @@ class StagedUI[ComponentT: Component[ComponentsV2Target, Request[Any, Any]]]:
             return InteractionHarness(client=self._client, user_id=actor)
         return InteractionHarness(user_id=actor, client=self._client, message_id=message_id)
 
-    async def press(self, key: str, *, user_id: int | None = None) -> InteractionHarness:
-        """Dispatch one button or form trigger through ``MessageRoot.dispatch``."""
-        control, generation, message_id = self._located(key)
-        if control.payload.get("type") != 2:
-            message = f"control {key!r} is not a button"
+    def _selected_button(self, selector: Selector[Any] | str) -> tuple[str, int, int | None]:
+        button = self.query(selector).one().node
+        if not isinstance(button, discord.ui.Button):
+            message = f"selector {selector!r} did not match a button"
+            raise TypeError(message)
+        for view, generation, message_id in self._views():
+            if view is button.view:
+                for key in self.root.snapshot().handler_keys:
+                    if control_id(self.root.id, generation, key) == button.custom_id:
+                        return key, generation, message_id
+        message = f"selected button {button.label!r} has no staged action"
+        raise ValueError(message)
+
+    @overload
+    async def press(self, key: str, *, user_id: int | None = None) -> InteractionHarness: ...
+
+    @overload
+    async def press(self, *, selector: Selector[Any] | str, user_id: int | None = None) -> InteractionHarness: ...
+
+    async def press(
+        self, key: str | None = None, *, selector: Selector[Any] | str | None = None, user_id: int | None = None
+    ) -> InteractionHarness:
+        """Press a button by semantic key or by a selector matching one delivered button."""
+        if key is not None and selector is None:
+            control, generation, message_id = self._located(key)
+            if control.payload.get("type") != 2:
+                message = f"control {key!r} is not a button"
+                raise TypeError(message)
+            key = control.key
+        elif selector is not None and key is None:
+            key, generation, message_id = self._selected_button(selector)
+        else:
+            message = "press requires exactly one of key or selector"
             raise TypeError(message)
         interaction = self._press_source(message_id, user_id)
-        await self.root.dispatch(
-            control.key,
-            cast(discord.Interaction, interaction.source),
-            generation=generation,
-        )
+        await self.root.dispatch(key, cast(discord.Interaction, interaction.source), generation=generation)
         self.assert_within_limits()
         return interaction
 

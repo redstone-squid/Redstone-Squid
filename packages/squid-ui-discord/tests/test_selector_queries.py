@@ -82,7 +82,11 @@ async def test_staged_queries_read_delivery_without_rendering_pending_state() ->
 async def test_staged_queries_resolve_again_after_delivery() -> None:
     async with testing.stage(Counter()) as staged:
         assert staged.query(select(discord.ui.Button).label("Add")).one().node.label == "Add"
-        await staged.press("add")
+        with pytest.raises(QueryError, match="found 0"):
+            await staged.press(selector='Button[label="Missing"]')
+        with pytest.raises(QueryError, match="found"):
+            await staged.press(selector="*")
+        await staged.press(selector=select(discord.ui.Button).label("Add"))
         assert staged.query('TextDisplay[content="Count 1"]').exists()
         captured = staged.index()
         container = staged.query("LayoutView", view=captured).one()

@@ -47,16 +47,8 @@ async def test_same_target_can_be_revealed_again_without_sticking_to_later_rende
         await ui.press("reveal")
         ui.control("row-2")
         assert not ui.root.presentation.pending_reveals
-        await ui.press(
-            next(
-                key for key in ui.root.snapshot().handler_keys if "__cursor_previous." in key and key.endswith("/rows")
-            )
-        )
-        await ui.press(
-            next(
-                key for key in ui.root.snapshot().handler_keys if "__cursor_previous." in key and key.endswith("/rows")
-            )
-        )
+        await ui.press(selector='Button[label="Previous"]')
+        await ui.press(selector='Button[label="Previous"]')
         ui.control("row-0")
         await ui.root.refresh()
         ui.control("row-0")
@@ -215,10 +207,7 @@ async def test_later_page_turn_supersedes_a_failed_reveal(monkeypatch: pytest.Mo
             patch.setattr(ui.root._presenter, "_deliver", fail)
             with pytest.raises(RuntimeError, match="delivery failed"):
                 await ui.press("reveal")
-        next_page = next(
-            key for key in ui.root.snapshot().handler_keys if "__cursor_next." in key and key.endswith("/rows")
-        )
-        await ui.press(next_page)
+        await ui.press(selector='Button[label="Next"]')
         ui.control("row-1")
         assert not ui.root.presentation.pending_reveals
         await ui.root.refresh()
