@@ -14,9 +14,10 @@ def test_tr_uses_and_restores_ambient_localization() -> None:
     assert current_localization() is original
 
 
-def test_tr_falls_back_to_source_string_for_unknown_locale() -> None:
-    with localization_scope(localization_for("xx-XX")):
-        assert tr(t"test-hello = Hello").resolve() == "Hello"
+def test_unknown_and_missing_locales_load_the_english_snapshot() -> None:
+    english = localization_for("en")
+    assert localization_for("xx-XX") == english
+    assert localization_for(None) == english
 
 
 def test_tr_falls_back_to_source_string_for_missing_key() -> None:
@@ -24,11 +25,6 @@ def test_tr_falls_back_to_source_string_for_missing_key() -> None:
         assert (
             tr(t"test-missing = This msgid does not exist anywhere.").resolve() == "This msgid does not exist anywhere."
         )
-
-
-def test_tr_none_locale_uses_default() -> None:
-    with localization_scope(localization_for(None)):
-        assert tr(t"test-hello = Hello").resolve() == "Hello"
 
 
 def test_negotiate_locale_exact_match() -> None:
