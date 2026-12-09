@@ -960,8 +960,7 @@ export const buildsChoices = <ThrowOnError extends boolean = false>(options?: Op
  * Tag selections default to all, creator and version selections to any. An opening keeps only doors. account_id and creator_name_id select builds with a
  * matching credit in any role; together, both must match the same credit. unattributed keeps only
  * credits under creator_name_id that no public profile owns. With submitted_by=me the caller sees their own builds in every status;
- * other unpublished listings require build.submission.view_pending permission. Text search
- * lives at /v1/search.
+ * other unpublished listings require build.submission.view_pending permission. The q parameter accepts the build search query language.
  */
 export const buildsList = <ThrowOnError extends boolean = false>(options?: Options<BuildsListData, ThrowOnError>): RequestResult<BuildsListResponses, BuildsListErrors, ThrowOnError> => (options?.client ?? client).get<BuildsListResponses, BuildsListErrors, ThrowOnError>({
     security: [
