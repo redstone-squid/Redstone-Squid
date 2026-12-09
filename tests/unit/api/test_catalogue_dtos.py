@@ -9,6 +9,7 @@ from litestar import Litestar, get
 from litestar.di import Provide
 
 from squid.api.security import ANONYMOUS
+from squid.api.v1.browser_views import TagSummary
 from squid.api.v1.search import list_search_fields
 from squid.api.v1.tags import get_tag, list_tags
 from squid.core.actors import current_acting_context
@@ -108,6 +109,7 @@ async def test_tag_dto_preserves_public_fields_and_decimal_precision() -> None:
         "group": None,
         "illustration": None,
         "example": None,
+        "family": None,
         "applies_to": ["Door"],
         "broader": [5],
     }
@@ -120,6 +122,26 @@ async def test_tag_dto_preserves_public_fields_and_decimal_precision() -> None:
     assert listing.json() == {"items": [expected], "total": 1, "next": None, "prev": None}
     schema = app.openapi_schema.to_schema()["components"]["schemas"]["TagDetail"]
     assert set(schema["properties"]) == set(details)
+
+
+def test_official_tiers_carry_their_family_and_community_tags_never_do() -> None:
+    def summary(authority: TagAuthority) -> TagSummary:
+        definition = TagDefinition(
+            id=1,
+            stable_key="full_seamless",
+            display_name="Full Seamless",
+            authority=authority,
+            semantic_kind=TagSemanticKind.RESTRICTION,
+            value_type=TagValueType.NONE,
+            moderation_status=TagModerationStatus.APPROVED,
+        )
+        definition.slug = "full-seamless"
+        return TagSummary.from_definition(definition)
+
+    family = summary(TagAuthority.OFFICIAL).family
+    assert family is not None
+    assert (family.key, family.name) == ("seamless", "Seamless")
+    assert summary(TagAuthority.USER).family is None
 
 
 async def test_rules_pages_group_before_rank_and_batch_examples() -> None:

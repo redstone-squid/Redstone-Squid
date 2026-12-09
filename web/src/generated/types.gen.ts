@@ -5306,6 +5306,7 @@ export type TagDetail = {
     record_count: number;
     illustration?: PatternIllustration | null;
     example?: PatternExample | null;
+    family?: TagFamily | null;
     broader: Array<RelatedTag>;
     narrower: Array<RelatedTag>;
     /**
@@ -5323,6 +5324,18 @@ export type TagDetail = {
 export type TagEditResponse = {
     id: number;
     revision: number;
+};
+
+/**
+ * TagFamily
+ */
+export type TagFamily = {
+    key: string;
+    name: string;
+    /**
+     * Markdown comparing the family's tiers.
+     */
+    description: string;
 };
 
 /**
@@ -5414,6 +5427,7 @@ export type TagSummary = {
     record_count: number;
     illustration?: PatternIllustration | null;
     example?: PatternExample | null;
+    family?: TagFamily | null;
     broader: Array<number>;
 };
 

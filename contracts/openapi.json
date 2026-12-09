@@ -63966,6 +63966,16 @@
               }
             ]
           },
+          "family": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TagFamily"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "broader": {
             "items": {
               "$ref": "#/components/schemas/RelatedTag"
@@ -64054,6 +64064,27 @@
           "revision"
         ],
         "title": "TagEditResponse"
+      },
+      "TagFamily": {
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string",
+            "description": "Markdown comparing the family's tiers."
+          }
+        },
+        "type": "object",
+        "required": [
+          "description",
+          "key",
+          "name"
+        ],
+        "title": "TagFamily"
       },
       "TagListSort": {
         "type": "string",
@@ -64390,6 +64421,16 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/PatternExample"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "family": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TagFamily"
               },
               {
                 "type": "null"

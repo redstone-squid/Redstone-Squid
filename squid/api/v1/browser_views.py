@@ -33,6 +33,7 @@ from squid.core.submissions.application.reviews import SubmissionDetail
 from squid.core.tags.domain import PatternGroup, RecordOperator, TagAuthority, TagSemanticKind, TagValueType
 from squid.core.tags.illustrations import PatternIllustration
 from squid.core.tags.models import TagDefinition
+from squid.core.tags.official import OFFICIAL_TAGS
 from squid.core.versions.domain import Edition
 from squid.runtime import ApiApplication
 
@@ -71,6 +72,12 @@ class RelatedTag(BaseModel):
     name: str = Field(validation_alias="display_name")
 
 
+class TagFamily(BaseModel):
+    key: str
+    name: str
+    description: str = Field(description="Markdown comparing the family's tiers.")
+
+
 class PublicTagFields(BaseModel):
     edition: Edition | None
     id: int
@@ -94,6 +101,7 @@ class PublicTagFields(BaseModel):
     record_count: int = Field(description="Current all-time records matching this tag or a subtype.")
     illustration: PatternIllustration | None = None
     example: PatternExample | None = None
+    family: TagFamily | None = None
 
     @staticmethod
     async def load_pictures(rows: Sequence[PublicTagFields], records: PublicRecordQueryService) -> None:
@@ -107,6 +115,9 @@ class PublicTagFields(BaseModel):
     def from_definition(cls, definition: TagDefinition) -> Self:
         result = cls.model_validate(definition, from_attributes=True)
         result.illustration = PatternIllustration.for_definition(definition)
+        official = OFFICIAL_TAGS.get(definition.stable_key) if definition.authority is TagAuthority.OFFICIAL else None
+        if official is not None and official.family is not None:
+            result.family = TagFamily.model_validate(official.family, from_attributes=True)
         return result
 
 

@@ -4,12 +4,6 @@ The UI is designed for what users need; these are the API changes that design re
 
 Items are grouped by area. Their numbers are stable so screen designs can refer to them.
 
-### Patterns and restrictions
-
-Patterns and restrictions get their own pages, `/patterns` and `/restrictions`, replacing the single tag glossary (screens P11, P12 and P19–P21). `/tags` keeps community tags and a search across every kind. A pattern is what a door looks like, so its page leads with a picture; a restriction is a rule, usually one tier of a family, so its page leads with the definition and the tiers.
-
-112. **Families (P19, P20).** A tier page explains its family, but tiers carry only `broader` and `narrower`. Give each restriction a nullable `family` with `key`, `name` ("Seamless") and a Markdown `description` shared by its tiers, such as the rules' seamless comparison table.
-
 ## Finished
 
 ### Patterns and restrictions
@@ -19,6 +13,7 @@ Patterns and restrictions get their own pages, `/patterns` and `/restrictions`, 
 109. **Build kinds.** `applies_to` lists the build kinds covered by a tag.
 110. **Pattern pictures.** Summaries and detail carry a nullable `illustration` with closed and open image URLs. When a pattern has no reference render, `example` supplies the newest current all-time holder with a public preview, or null when none qualifies.
 111. **Definitions.** Official tag descriptions and `rules_anchor` identify the relevant rules subsection. The rules have matching anchors.
+112. **Families.** Restriction tiers carry a nullable `family` with `key`, `name` and a Markdown `description` comparing its tiers, shared by every tier.
 
 ### Search
 
