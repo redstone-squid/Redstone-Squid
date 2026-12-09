@@ -7,6 +7,7 @@
   } from "@/navigation/builds";
   import BuildLabel from "./BuildLabel.svelte";
   import Flag from "@lucide/svelte/icons/flag";
+  import GitBranchPlus from "@lucide/svelte/icons/git-branch-plus";
   import Pencil from "@lucide/svelte/icons/pencil";
   import { groupBy } from "es-toolkit";
   import type { Snippet } from "svelte";
@@ -26,6 +27,7 @@
   import Badge from "@/ui/feedback/Badge.svelte";
   import Chip from "@/ui/feedback/Chip.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
+  import Menu from "@/ui/overlays/Menu.svelte";
   import PageHeader from "@/ui/patterns/PageHeader.svelte";
   import Section from "@/ui/patterns/Section.svelte";
   import BuildMedia from "./BuildMedia.svelte";
@@ -48,8 +50,8 @@
    * the releases it works in, its specifications, credits, downloads, and the server that
    * sponsors it. The page passes `media`, a hydrated `BuildMedia`, so only the gallery ships
    * JavaScript, and `versions`, a `BuildVersions` with its forms. The edit button posts to
-   * `/builds/{id}/edit`; Report beside it links to its own page and is offered once the build
-   * is approved.
+   * `/builds/{id}/edit`. Once the build is approved, a More menu beside it links to the
+   * iteration form, for viewers who can edit, and to the report form.
    *
    * A submission page shows the build under review with a status `notice` above the title,
    * `records` in place of the records it holds, and its review as `children` at the end.
@@ -251,16 +253,23 @@
         </form>
       {/if}
       {#if build.status === "approved"}
-        {#if build.viewer && build.viewer.edit_mode !== "unavailable"}
-          <details>
-            <summary>{m.buildIterationMore()}</summary><Link
-              href={buildIterationRoute({ id: build.id }).href()}>{m.buildIterationSubmit()}</Link
-            >
-          </details>
-        {/if}
-        <Button href={buildReportRoute({ id: build.id }).href()} icon={Flag}>
-          {m.buildReport()}
-        </Button>
+        <Menu
+          nojs
+          label={m.buildMore()}
+          trigger={{ label: m.buildMore() }}
+          items={[
+            ...(build.viewer && build.viewer.edit_mode !== "unavailable"
+              ? [
+                  {
+                    label: m.buildIterationSubmit(),
+                    href: buildIterationRoute({ id: build.id }).href(),
+                    icon: GitBranchPlus,
+                  },
+                ]
+              : []),
+            { label: m.buildReport(), href: buildReportRoute({ id: build.id }).href(), icon: Flag },
+          ]}
+        />
       {/if}
     {/snippet}
   </PageHeader>

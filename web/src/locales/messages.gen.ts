@@ -17312,7 +17312,7 @@ export function notificationsRecordRetired(
 }
 
 /** More */
-export function buildIterationMore(locale: Locale = getLocale()): string {
+export function buildMore(locale: Locale = getLocale()): string {
   switch (locale) {
     case "en":
       return "More";

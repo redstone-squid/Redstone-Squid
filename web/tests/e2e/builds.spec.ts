@@ -97,10 +97,8 @@ test.describe("signed in", () => {
 
   test("opens the iteration form through More", async ({ page }) => {
     await page.goto("/builds/1");
-    const start = page.getByRole("link", { name: m.buildIterationSubmit("en") });
-    await expect(start).toBeHidden();
-    await page.getByText(m.buildIterationMore("en"), { exact: true }).click();
-    await start.click();
+    await page.getByRole("button", { name: m.buildMore("en") }).click();
+    await page.getByRole("link", { name: m.buildIterationSubmit("en") }).click();
     await expect(page).toHaveURL(/\/builds\/1\/iterate$/);
     await expect(
       page.getByRole("textbox", { name: m.buildIterationQuestion({ id: 1 }, "en") }),
@@ -110,6 +108,7 @@ test.describe("signed in", () => {
 
   test("reports a build in the wrong category from its page", async ({ page }) => {
     await page.goto("/builds/1");
+    await page.getByRole("button", { name: m.buildMore("en") }).click();
     await page.getByRole("link", { name: m.buildReport("en") }).click();
     await page.getByRole("radio", { name: m.buildReportWrongCategory("en") }).check();
     await page

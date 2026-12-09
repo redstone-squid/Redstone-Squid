@@ -99,7 +99,7 @@ test("a moderator reads a submitted build from the queue and votes on it", async
   await expect(main.getByRole("heading", { level: 1 })).toContainText("Copper Bolt 5×5");
   await expect(main.getByText(m.creatorClaimPending("en"), { exact: true })).toBeVisible();
   // Nobody can report a build before it is approved.
-  await expect(main.getByRole("link", { name: m.buildReport("en") })).toHaveCount(0);
+  await expect(main.getByRole("button", { name: m.buildMore("en") })).toHaveCount(0);
   const review = main.getByRole("region", { name: m.submissionReviewTitle("en") });
   await expect(
     review.getByRole("button", { name: m.submissionApprove("en"), exact: true }),
