@@ -321,7 +321,7 @@ class BuildDetail(PublicBuildSummary):
             records_held=titles.held,
             records_former=titles.former,
             records_tied=titles.tied,
-            restrictions={name: list(values or ()) for name, values in build.restrictions.items()},
+            restrictions=build.display_restrictions,
             description=build.description,
             media=[BuildMedia.from_item(item) for item in PublishedMediaItem.linked(build)],
             original_message_url=build.original_link,

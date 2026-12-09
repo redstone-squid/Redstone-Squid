@@ -25,7 +25,7 @@ def format_build_category(build: Build) -> FormattedTitle:
     """
     # Grouped by restriction field, with patterns under "patterns".
     terms: defaultdict[str, list[TitleTerm]] = defaultdict(list)
-    for definition in (tag.definition for tag in build.tags):
+    for definition in (tag.definition for tag in build.display_tags):
         if definition.semantic_kind is TagSemanticKind.PATTERN:
             field = "patterns"
         elif definition.semantic_kind is TagSemanticKind.RESTRICTION:

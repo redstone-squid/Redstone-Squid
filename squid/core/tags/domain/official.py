@@ -163,6 +163,17 @@ class OfficialTags:
     def expansion(self, kind: Expansion) -> OfficialTag:
         return self._tags[self._expansions[kind]]
 
+    def broader_keys(self, keys: Iterable[str | None]) -> set[str]:
+        """Return every broader tier implied by the supplied official tags."""
+        broader: set[str] = set()
+        pending = [parent for key in keys if (tag := self.get(key)) for parent in tag.is_a]
+        while pending:
+            key = pending.pop()
+            if key not in broader:
+                broader.add(key)
+                pending.extend(self._tags[key].is_a)
+        return broader
+
     @cached_property
     def expansion_keys(self) -> frozenset[str]:
         """Keys of every expansion tag."""

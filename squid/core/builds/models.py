@@ -71,6 +71,7 @@ from squid.core.persistence.base import Base
 from squid.core.persistence.types import InstantUTC, IntEnumSmallInt, StrEnumText
 from squid.core.sponsors import PublicSponsor
 from squid.core.tags.models import TagAssignment
+from squid.core.tags.official import OFFICIAL_TAGS
 from squid.core.versions.domain import ReleaseCatalogue
 
 _SEQUENCE_SPEC_FIELDS = ("versions", "patterns", "credits", *RESTRICTION_FIELDS)
@@ -303,6 +304,12 @@ class Build(Base, kw_only=True):
         self.credits = name_credits(names, legacy=True)
 
     @property
+    def display_tags(self) -> tuple[TagAssignment, ...]:
+        """Assigned tags, omitting redundant broader tiers from public labels."""
+        broader = OFFICIAL_TAGS.broader_keys(assignment.definition.stable_key for assignment in self.tags)
+        return tuple(assignment for assignment in self.tags if assignment.definition.stable_key not in broader)
+
+    @property
     def restrictions(
         self,
     ) -> dict[
@@ -320,6 +327,15 @@ class Build(Base, kw_only=True):
             "animated_restrictions": self.animated_restrictions,
             "component_restrictions": self.component_restrictions,
             "miscellaneous_restrictions": self.miscellaneous_restrictions,
+        }
+
+    @property
+    def display_restrictions(self) -> dict[str, list[str]]:
+        """Restriction labels per bucket, including unresolved names and the most specific tiers."""
+        visible = {tag.definition.display_name for tag in self.display_tags}
+        hidden = {tag.definition.display_name for tag in self.tags} - visible
+        return {
+            name: [value for value in values or () if value not in hidden] for name, values in self.restrictions.items()
         }
 
     def urls_of(self, media_type: MediaTypeLiteral) -> tuple[str, ...]:

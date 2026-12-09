@@ -24,6 +24,7 @@ from squid.core.sponsors import PublicSponsor
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
 from squid.core.tags.models import TagAssignment, TagDefinition
 from tests.support.catalogue import catalogue_name
+from tests.support.tags import assign_tags, official_tag
 from tests.unit.api.fakes import MockBuildQueries, build_application
 
 
@@ -132,6 +133,16 @@ def test_build_summary_exposes_catalogue_card_fields_and_stable_tag_keys() -> No
     assert summary.opening_time == 8
     assert summary.closing_time == 10
     assert summary.tags[0].key == "official_seamless"
+
+
+def test_public_build_shows_only_its_most_specific_restriction() -> None:
+    build = catalogue_build(42)
+    assign_tags(build, *(official_tag(name, "wiring-placement") for name in ("Full Seamless", "Quart Seamless")))
+    detail = BuildDetail.from_domain(build, BuildRecords())
+    assert [tag.name for tag in detail.tags] == ["Full Seamless"]
+    assert detail.restrictions["wiring_placement_restrictions"] == ["Full Seamless"]
+    assert "Full Seamless" in detail.catalogue_name.inline
+    assert "Quart Seamless" not in detail.catalogue_name.inline
 
 
 @pytest.mark.parametrize(

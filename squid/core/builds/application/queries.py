@@ -275,7 +275,7 @@ class PublicBuildSummary:
                     value=assignment.presentation_value,
                     unit=assignment.presentation_unit.key if assignment.presentation_unit else None,
                 )
-                for assignment in build.tags
+                for assignment in build.display_tags
             ),
             preview=_public_preview(build),
             version_spec=build.version_spec,
