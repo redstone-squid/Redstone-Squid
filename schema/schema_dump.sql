@@ -222,7 +222,7 @@ CREATE FUNCTION public.build_history_snapshot_v1(target_build_id bigint) RETURNS
     SET "TimeZone" TO 'UTC'
     AS $$
 SELECT jsonb_build_object(
-    'build', jsonb_build_object('submission_status', b.submission_status, 'extra_info', b.extra_info, 'width', b.width, 'height', b.height, 'depth', b.depth, 'reported_volume', b.reported_volume, 'reported_volume_approximate', b.reported_volume_approximate, 'dimensions_approximate', b.dimensions_approximate, 'completion_time', b.completion_time, 'submission_time', b.submission_time, 'category', b.category, 'ai_generated', b.ai_generated, 'version_spec', b.version_spec, 'completion_at', b.completion_at, 'completion_evidence', b.completion_evidence, 'description', b.description, 'submitter_account_id', b.submitter_account_id, 'display_name', b.display_name, 'server_address', b.server_address, 'server_coordinates', b.server_coordinates, 'server_command', b.server_command, 'source_submission_draft_id', b.source_submission_draft_id, 'sponsor_installation_id', b.sponsor_installation_id, 'sponsor_display_name', b.sponsor_display_name, 'sponsor_address', b.sponsor_address, 'sponsor_description', b.sponsor_description, 'sponsor_website_url', b.sponsor_website_url),
+    'build', jsonb_build_object('submission_status', b.submission_status, 'extra_info', b.extra_info, 'retained_media_ids', b.retained_media_ids, 'width', b.width, 'height', b.height, 'depth', b.depth, 'reported_volume', b.reported_volume, 'reported_volume_approximate', b.reported_volume_approximate, 'dimensions_approximate', b.dimensions_approximate, 'completion_time', b.completion_time, 'submission_time', b.submission_time, 'category', b.category, 'ai_generated', b.ai_generated, 'version_spec', b.version_spec, 'completion_at', b.completion_at, 'completion_evidence', b.completion_evidence, 'description', b.description, 'submitter_account_id', b.submitter_account_id, 'display_name', b.display_name, 'server_address', b.server_address, 'server_coordinates', b.server_coordinates, 'server_command', b.server_command, 'source_submission_draft_id', b.source_submission_draft_id, 'sponsor_installation_id', b.sponsor_installation_id, 'sponsor_display_name', b.sponsor_display_name, 'sponsor_address', b.sponsor_address, 'sponsor_description', b.sponsor_description, 'sponsor_website_url', b.sponsor_website_url),
     'doors', (SELECT jsonb_build_object('orientation', d.orientation, 'door_width', d.door_width, 'door_height', d.door_height, 'door_depth', d.door_depth, 'expansion', d.parameterization, 'normal_opening_time', d.opening_time, 'normal_closing_time', d.closing_time, 'visible_opening_time', d.opening_visible_time, 'visible_closing_time', d.closing_visible_time, 'opening_reset_time', d.opening_reset_time, 'closing_reset_time', d.closing_reset_time, 'normal_opening_time_approximate', d.opening_time_approximate, 'normal_closing_time_approximate', d.closing_time_approximate, 'visible_opening_time_approximate', d.opening_visible_time_approximate, 'visible_closing_time_approximate', d.closing_visible_time_approximate, 'opening_reset_time_approximate', d.opening_reset_time_approximate, 'closing_reset_time_approximate', d.closing_reset_time_approximate) FROM (SELECT e.*, door.orientation, door.parameterization FROM public.entrances e JOIN public.doors door USING (build_id)) d WHERE d.build_id = b.id),
     'extenders', (SELECT jsonb_build_object('orientation', d.orientation, 'extension_length', d.extension_length, 'extender_type', d.extender_type, 'extension_time', d.extension_time, 'retraction_time', d.retraction_time, 'extension_reset_time', d.extension_reset_time, 'retraction_reset_time', d.retraction_reset_time) FROM public.extenders d WHERE d.build_id = b.id),
     'creators', COALESCE((SELECT jsonb_agg(jsonb_build_object('alias_id', a.id, 'name', a.name, 'account_id', c.account_id) ORDER BY a.id) FROM public.build_credits c JOIN public.creator_aliases a ON a.id = c.alias_id WHERE c.build_id = b.id), '[]'::jsonb),
@@ -2616,6 +2616,7 @@ CREATE TABLE public.builds (
     dimensions_approximate boolean DEFAULT false NOT NULL,
     predecessor_id bigint,
     iteration_note text,
+    retained_media_ids uuid[],
     CONSTRAINT builds_category_check CHECK ((category = ANY (ARRAY['Door'::text, 'Extender'::text, 'Utility'::text, 'Entrance'::text, 'Other'::text]))),
     CONSTRAINT builds_dimensions_precision CHECK (((NOT dimensions_approximate) OR (COALESCE(width, height, depth) IS NOT NULL))),
     CONSTRAINT builds_display_name_valid CHECK (((display_name IS NULL) OR ((display_name = btrim(display_name)) AND (display_name <> ''::text) AND (char_length(display_name) <= 120)))),
@@ -2859,11 +2860,15 @@ CREATE VIEW public.build_retained_media AS
     a.width,
     a.height,
     (p.medium_content IS NOT NULL) AS preview_ready
-   FROM ((((((public.builds b
-     JOIN public.submission_finalization_results f ON ((f.build_id = b.id)))
-     JOIN public.submission_receipt_media r ON ((r.job_id = f.job_id)))
-     JOIN public.media_uploads u ON (((u.id = r.upload_id) AND (u.draft_id = b.source_submission_draft_id))))
-     JOIN public.media_artifacts a ON ((a.upload_id = u.id)))
+   FROM ((((public.builds b
+     JOIN LATERAL ( SELECT r.upload_id
+           FROM ((public.submission_finalization_results f
+             JOIN public.submission_receipt_media r USING (job_id))
+             JOIN public.media_uploads u ON ((u.id = r.upload_id)))
+          WHERE ((f.build_id = b.id) AND (u.draft_id = b.source_submission_draft_id) AND (b.retained_media_ids IS NULL))
+        UNION ALL
+         SELECT unnest(b.retained_media_ids) AS upload_id) chosen ON (true))
+     JOIN public.media_artifacts a ON ((a.upload_id = chosen.upload_id)))
      JOIN public.media_artifact_objects o ON ((o.object_key = a.object_key)))
      LEFT JOIN public.retained_media_previews p ON ((p.artifact_id = a.id)))
   WHERE ((a.role = 'output'::text) AND (o.deleted_at IS NULL));
@@ -3538,6 +3543,8 @@ CREATE TABLE public.collections (
     revision integer NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
+    description text,
+    CONSTRAINT collections_description_length CHECK ((length(description) <= 500)),
     CONSTRAINT collections_title_length CHECK (((length(btrim(title)) >= 1) AND (length(btrim(title)) <= 160))),
     CONSTRAINT collections_visibility_check CHECK (((visibility)::text = ANY ((ARRAY['private'::character varying, 'unlisted'::character varying, 'public'::character varying])::text[])))
 );

@@ -8,10 +8,14 @@ CREATE OR REPLACE VIEW build_retained_media AS
     a.height,
     p.medium_content IS NOT NULL AS preview_ready
    FROM builds b
-     JOIN submission_finalization_results f ON f.build_id = b.id
-     JOIN submission_receipt_media r ON r.job_id = f.job_id
-     JOIN media_uploads u ON u.id = r.upload_id AND u.draft_id = b.source_submission_draft_id
-     JOIN media_artifacts a ON a.upload_id = u.id
+     JOIN LATERAL ( SELECT r.upload_id
+           FROM submission_finalization_results f
+             JOIN submission_receipt_media r USING (job_id)
+             JOIN media_uploads u ON u.id = r.upload_id
+          WHERE f.build_id = b.id AND u.draft_id = b.source_submission_draft_id AND b.retained_media_ids IS NULL
+        UNION ALL
+         SELECT unnest(b.retained_media_ids) AS upload_id) chosen ON true
+     JOIN media_artifacts a ON a.upload_id = chosen.upload_id
      JOIN media_artifact_objects o ON o.object_key = a.object_key
      LEFT JOIN retained_media_previews p ON p.artifact_id = a.id
   WHERE a.role = 'output'::text AND o.deleted_at IS NULL;
