@@ -16,6 +16,20 @@ describe("page addresses", () => {
     expect(pageHref(url, { offset: 20, cursor: null })).toBe("/records?tag=a&tag=b&page=2");
   });
 
+  it("uses the listing's page size for offsets and adjacent links", () => {
+    const url = new URL("https://catalogue.test/records/java?tag=flush&page=2");
+    const address = readPageAddress(url.searchParams, 10);
+    expect(address).toEqual({ offset: 10, page_size: 10 });
+    const links = pageLinks(url, address, {
+      total: 24,
+      prev: { offset: 0, cursor: null },
+      next: { offset: 20, cursor: null },
+    });
+    expect(links.prevHref).toBe("/records/java?tag=flush");
+    expect(links.nextHref).toBe("/records/java?tag=flush&page=3");
+    expect(links.range).toBe(m.navPageRange({ first: 11, last: 20, total: 24 }));
+  });
+
   it("numbers the ends and the current page's neighbours, eliding the rest", () => {
     const url = new URL("https://catalogue.test/records?kind=door&page=6");
     const links = pageLinks(url, readPageAddress(url.searchParams), {

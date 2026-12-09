@@ -35,7 +35,7 @@ const indexedScope = (editions: Awaited<typeof editionsRequest>) =>
     ) === true;
 if (q && !indexedScope(await editionsRequest))
   return Astro.redirect(route.at(Astro.url).update({ q: null, page: null }));
-const address = readPageAddress(Astro.url.searchParams);
+const address = readPageAddress(Astro.url.searchParams, state.view === "series" ? 10 : undefined);
 const series = (criterion: (typeof state.criteria)[number]) =>
   load(
     recordsSeries({

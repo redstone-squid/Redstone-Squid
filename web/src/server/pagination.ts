@@ -3,14 +3,14 @@ import type { PageAnchor } from "@/generated/types.gen";
 import * as m from "@/locales/messages.gen";
 import { RouteNavigation } from "@/navigation/route";
 
-const pageSize = 20;
+const defaultPageSize = 20;
 /** The API's largest offset. */
 const maxOffset = 10_000;
 
 type PageAddress = { offset: number; page_size: number };
 
 /** Explicit offset zero selects numbered pagination on the first API request. */
-export function readPageAddress(params: URLSearchParams): PageAddress {
+export function readPageAddress(params: URLSearchParams, pageSize = defaultPageSize): PageAddress {
   const page = integer(params, "page") ?? 1;
   const offset = (page - 1) * pageSize;
   return {
@@ -20,7 +20,7 @@ export function readPageAddress(params: URLSearchParams): PageAddress {
 }
 
 /** Keep filters and locale when following an offset-mode API anchor. */
-export function pageHref(url: URL, anchor: PageAnchor): string {
+export function pageHref(url: URL, anchor: PageAnchor, pageSize = defaultPageSize): string {
   return numberHref(url, (anchor.offset ?? 0) / pageSize + 1);
 }
 
@@ -56,8 +56,8 @@ export function pageLinks(
   }
   return {
     last: last > 0 ? { page: last, href: numberHref(url, last) } : null,
-    prevHref: listing.prev ? pageHref(url, listing.prev) : null,
-    nextHref: listing.next ? pageHref(url, listing.next) : null,
+    prevHref: listing.prev ? pageHref(url, listing.prev, page_size) : null,
+    nextHref: listing.next ? pageHref(url, listing.next, page_size) : null,
     pages,
     range:
       listing.total > 0
