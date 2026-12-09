@@ -38,6 +38,18 @@ export function navRecords(locale: Locale = getLocale()): string {
   }
 }
 
+/** Rules */
+export function navRules(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Rules";
+    case "zh-CN":
+      return "规则";
+    case "en-XA":
+      return "[" + "Ŕûļéš" + "··]";
+  }
+}
+
 /** Search */
 export function navSearch(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -18348,5 +18360,591 @@ export function collectionShareFailed(locale: Locale = getLocale()): string {
       return "无法复制链接";
     case "en-XA":
       return "[" + "Çöûļđñ’ţ çöþý ţĥé ļîñķ" + "·········]";
+  }
+}
+
+/** Patterns */
+export function tagsPatterns(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Patterns";
+    case "zh-CN":
+      return "样式";
+    case "en-XA":
+      return "[" + "Þåţţéŕñš" + "····]";
+  }
+}
+
+/** Restrictions */
+export function tagsRestrictions(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Restrictions";
+    case "zh-CN":
+      return "限制";
+    case "en-XA":
+      return "[" + "Ŕéšţŕîçţîöñš" + "·····]";
+  }
+}
+
+/** Community tags */
+export function tagsCommunity(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Community tags";
+    case "zh-CN":
+      return "社区标签";
+    case "en-XA":
+      return "[" + "Çöɱɱûñîţý ţåĝš" + "······]";
+  }
+}
+
+/** Tag listings */
+export function tagsListings(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Tag listings";
+    case "zh-CN":
+      return "标签列表";
+    case "en-XA":
+      return "[" + "Ţåĝ ļîšţîñĝš" + "·····]";
+  }
+}
+
+/** Door rules */
+export function tagsDoorRules(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Door rules";
+    case "zh-CN":
+      return "门规则";
+    case "en-XA":
+      return "[" + "Đööŕ ŕûļéš" + "····]";
+  }
+}
+
+/** Tags */
+export function tagsBreadcrumbs(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Tags";
+    case "zh-CN":
+      return "标签";
+    case "en-XA":
+      return "[" + "Ţåĝš" + "··]";
+  }
+}
+
+/** What a door looks like. A title combines the patterns its door has. */
+export function tagsPatternsDescription(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "What a door looks like. A title combines the patterns its door has.";
+    case "zh-CN":
+      return "门的外观。标题会列出门具有的样式。";
+    case "en-XA":
+      return (
+        "[" +
+        "Ŵĥåţ å đööŕ ļööķš ļîķé. Å ţîţļé çöɱƀîñéš ţĥé þåţţéŕñš îţš đööŕ ĥåš." +
+        "···························]"
+      );
+  }
+}
+
+/** Rules about how a build is made. Most come in tiers, and a build that meets a tier also meets every tier below it. */
+export function tagsRestrictionsDescription(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Rules about how a build is made. Most come in tiers, and a build that meets a tier also meets every tier below it.";
+    case "zh-CN":
+      return "关于作品构造方式的规则。大多数限制分为多个等级，满足某一等级的作品也满足其下所有等级。";
+    case "en-XA":
+      return (
+        "[" +
+        "Ŕûļéš åƀöûţ ĥöŵ å ƀûîļđ îš ɱåđé. Ṁöšţ çöɱé îñ ţîéŕš, åñđ å ƀûîļđ ţĥåţ ɱééţš å ţîéŕ åļšö ɱééţš éṽéŕý ţîéŕ ƀéļöŵ îţ." +
+        "··············································]"
+      );
+  }
+}
+
+/** Tags members proposed and staff approved. They describe builds but never decide a record. */
+export function tagsCommunityDescription(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Tags members proposed and staff approved. They describe builds but never decide a record.";
+    case "zh-CN":
+      return "由成员提议、经管理员批准的标签。它们用于描述作品，但不决定纪录。";
+    case "en-XA":
+      return (
+        "[" +
+        "Ţåĝš ɱéɱƀéŕš þŕöþöšéđ åñđ šţåƒƒ åþþŕöṽéđ. Ţĥéý đéšçŕîƀé ƀûîļđš ƀûţ ñéṽéŕ đéçîđé å ŕéçöŕđ." +
+        "····································]"
+      );
+  }
+}
+
+/** Filter by name or alias */
+export function tagsFilter(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Filter by name or alias";
+    case "zh-CN":
+      return "按名称或别名筛选";
+    case "en-XA":
+      return "[" + "Ƒîļţéŕ ƀý ñåɱé öŕ åļîåš" + "··········]";
+  }
+}
+
+/** Filter */
+export function tagsFilterSubmit(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Filter";
+    case "zh-CN":
+      return "筛选";
+    case "en-XA":
+      return "[" + "Ƒîļţéŕ" + "···]";
+  }
+}
+
+/** Clear filter */
+export function tagsFilterClear(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Clear filter";
+    case "zh-CN":
+      return "清除筛选";
+    case "en-XA":
+      return "[" + "Çļéåŕ ƒîļţéŕ" + "·····]";
+  }
+}
+
+/** No tags match “{ $query }” */
+export function tagsNoMatches(
+  args: { query: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "No tags match “" + formatValue(locale, args.query) + "”";
+    case "zh-CN":
+      return "没有与“" + formatValue(locale, args.query) + "”匹配的标签";
+    case "en-XA":
+      return "[" + "Ñö ţåĝš ɱåţçĥ “" + formatValue(locale, args.query) + "”" + "·······]";
+  }
+}
+
+/** Show all */
+export function tagsShowAll(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Show all";
+    case "zh-CN":
+      return "显示全部";
+    case "en-XA":
+      return "[" + "Šĥöŵ åļļ" + "····]";
+  }
+}
+
+/** Entrances */
+export function tagsEntrances(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Entrances";
+    case "zh-CN":
+      return "入口";
+    case "en-XA":
+      return "[" + "Éñţŕåñçéš" + "····]";
+  }
+}
+
+/** { $count -> [one] { NUMBER($count) } build *[other] { NUMBER($count) } builds } */
+export function tagsBuildCount(args: { count: number }, locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return select(
+        locale,
+        args.count,
+        {
+          one: formatNumber(locale, args.count) + " build",
+          other: formatNumber(locale, args.count) + " builds",
+        },
+        "other",
+      );
+    case "zh-CN":
+      return select(
+        locale,
+        args.count,
+        { other: formatNumber(locale, args.count) + " 个作品" },
+        "other",
+      );
+    case "en-XA":
+      return (
+        "[" +
+        select(
+          locale,
+          args.count,
+          {
+            one: formatNumber(locale, args.count) + " ƀûîļđ",
+            other: formatNumber(locale, args.count) + " ƀûîļđš",
+          },
+          "other",
+        ) +
+        "···]"
+      );
+  }
+}
+
+/** Example: { $build } */
+export function tagsExample(
+  args: { build: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Example: " + formatValue(locale, args.build);
+    case "zh-CN":
+      return "示例：" + formatValue(locale, args.build);
+    case "en-XA":
+      return "[" + "Éẋåɱþļé: " + formatValue(locale, args.build) + "····]";
+  }
+}
+
+/** Example: */
+export function tagsExamplePrefix(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Example:";
+    case "zh-CN":
+      return "示例：";
+    case "en-XA":
+      return "[" + "Éẋåɱþļé:" + "····]";
+  }
+}
+
+/** { $name }, closed */
+export function tagsPictureClosed(
+  args: { name: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return formatValue(locale, args.name) + ", closed";
+    case "zh-CN":
+      return formatValue(locale, args.name) + "（关闭）";
+    case "en-XA":
+      return "[" + formatValue(locale, args.name) + ", çļöšéđ" + "····]";
+  }
+}
+
+/** { $name }, open */
+export function tagsPictureOpen(
+  args: { name: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return formatValue(locale, args.name) + ", open";
+    case "zh-CN":
+      return formatValue(locale, args.name) + "（打开）";
+    case "en-XA":
+      return "[" + formatValue(locale, args.name) + ", öþéñ" + "···]";
+  }
+}
+
+/** No picture yet */
+export function tagsNoPicture(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "No picture yet";
+    case "zh-CN":
+      return "暂无图片";
+    case "en-XA":
+      return "[" + "Ñö þîçţûŕé ýéţ" + "······]";
+  }
+}
+
+/** Tiers of { $family } */
+export function tagsTiersOf(
+  args: { family: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Tiers of " + formatValue(locale, args.family);
+    case "zh-CN":
+      return formatValue(locale, args.family) + "的等级";
+    case "en-XA":
+      return "[" + "Ţîéŕš öƒ " + formatValue(locale, args.family) + "····]";
+  }
+}
+
+/** For { $kinds } builds */
+export function tagsAppliesTo(
+  args: { kinds: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "For " + formatValue(locale, args.kinds) + " builds";
+    case "zh-CN":
+      return "适用于" + formatValue(locale, args.kinds) + "作品";
+    case "en-XA":
+      return "[" + "Ƒöŕ " + formatValue(locale, args.kinds) + " ƀûîļđš" + "·····]";
+  }
+}
+
+/** Search builds with { $name } */
+export function tagsSearchBuilds(
+  args: { name: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Search builds with " + formatValue(locale, args.name);
+    case "zh-CN":
+      return "搜索带有" + formatValue(locale, args.name) + "的作品";
+    case "en-XA":
+      return "[" + "Šéåŕçĥ ƀûîļđš ŵîţĥ " + formatValue(locale, args.name) + "········]";
+  }
+}
+
+/** Follow new records */
+export function tagsFollow(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Follow new records";
+    case "zh-CN":
+      return "关注新纪录";
+    case "en-XA":
+      return "[" + "Ƒöļļöŵ ñéŵ ŕéçöŕđš" + "········]";
+  }
+}
+
+/** Following */
+export function tagsFollowing(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Following";
+    case "zh-CN":
+      return "已关注";
+    case "en-XA":
+      return "[" + "Ƒöļļöŵîñĝ" + "····]";
+  }
+}
+
+/** Stop following new records */
+export function tagsUnfollow(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Stop following new records";
+    case "zh-CN":
+      return "取消关注新纪录";
+    case "en-XA":
+      return "[" + "Šţöþ ƒöļļöŵîñĝ ñéŵ ŕéçöŕđš" + "···········]";
+  }
+}
+
+/** Also called { $names } */
+export function tagsAlsoCalled(
+  args: { names: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Also called " + formatValue(locale, args.names);
+    case "zh-CN":
+      return "又称" + formatValue(locale, args.names);
+    case "en-XA":
+      return "[" + "Åļšö çåļļéđ " + formatValue(locale, args.names) + "·····]";
+  }
+}
+
+/** Where { $name } is used */
+export function tagsRelated(args: { name: string | number }, locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Where " + formatValue(locale, args.name) + " is used";
+    case "zh-CN":
+      return formatValue(locale, args.name) + "的使用情况";
+    case "en-XA":
+      return "[" + "Ŵĥéŕé " + formatValue(locale, args.name) + " îš ûšéđ" + "······]";
+  }
+}
+
+/** { $count -> [one] build *[other] builds } */
+export function tagsRelatedBuilds(args: { count: number }, locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return select(locale, args.count, { one: "build", other: "builds" }, "other");
+    case "zh-CN":
+      return select(locale, args.count, { other: "作品" }, "other");
+    case "en-XA":
+      return "[" + select(locale, args.count, { one: "ƀûîļđ", other: "ƀûîļđš" }, "other") + "···]";
+  }
+}
+
+/** { $count -> [one] record *[other] records } */
+export function tagsRelatedRecords(args: { count: number }, locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return select(locale, args.count, { one: "record", other: "records" }, "other");
+    case "zh-CN":
+      return select(locale, args.count, { other: "纪录" }, "other");
+    case "en-XA":
+      return (
+        "[" + select(locale, args.count, { one: "ŕéçöŕđ", other: "ŕéçöŕđš" }, "other") + "···]"
+      );
+  }
+}
+
+/** Definition */
+export function tagsDefinition(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Definition";
+    case "zh-CN":
+      return "定义";
+    case "en-XA":
+      return "[" + "Đéƒîñîţîöñ" + "····]";
+  }
+}
+
+/** No definition yet. The door rules describe it. */
+export function tagsNoDefinition(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "No definition yet. The door rules describe it.";
+    case "zh-CN":
+      return "暂无定义。请参阅门规则。";
+    case "en-XA":
+      return "[" + "Ñö đéƒîñîţîöñ ýéţ. Ţĥé đööŕ ŕûļéš đéšçŕîƀé îţ." + "···················]";
+  }
+}
+
+/** A { $name } build also counts as { $tiers }. */
+export function tagsAlsoCounts(
+  args: { name: string | number; tiers: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return (
+        "A " +
+        formatValue(locale, args.name) +
+        " build also counts as " +
+        formatValue(locale, args.tiers) +
+        "."
+      );
+    case "zh-CN":
+      return (
+        formatValue(locale, args.name) + "作品同时也算作" + formatValue(locale, args.tiers) + "。"
+      );
+    case "en-XA":
+      return (
+        "[" +
+        "Å " +
+        formatValue(locale, args.name) +
+        " ƀûîļđ åļšö çöûñţš åš " +
+        formatValue(locale, args.tiers) +
+        "." +
+        "··········]"
+      );
+  }
+}
+
+/** This tier */
+export function tagsThisTier(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "This tier";
+    case "zh-CN":
+      return "当前等级";
+    case "en-XA":
+      return "[" + "Ţĥîš ţîéŕ" + "····]";
+  }
+}
+
+/** Newest builds */
+export function tagsNewestBuilds(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Newest builds";
+    case "zh-CN":
+      return "最新作品";
+    case "en-XA":
+      return "[" + "Ñéŵéšţ ƀûîļđš" + "······]";
+  }
+}
+
+/** All builds */
+export function tagsAllBuilds(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "All builds";
+    case "zh-CN":
+      return "全部作品";
+    case "en-XA":
+      return "[" + "Åļļ ƀûîļđš" + "····]";
+  }
+}
+
+/** No builds have this tag yet. */
+export function tagsNoBuilds(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "No builds have this tag yet.";
+    case "zh-CN":
+      return "还没有作品带有此标签。";
+    case "en-XA":
+      return "[" + "Ñö ƀûîļđš ĥåṽé ţĥîš ţåĝ ýéţ." + "············]";
+  }
+}
+
+/** Records */
+export function tagsRecords(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Records";
+    case "zh-CN":
+      return "纪录";
+    case "en-XA":
+      return "[" + "Ŕéçöŕđš" + "···]";
+  }
+}
+
+/** All records */
+export function tagsAllRecords(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "All records";
+    case "zh-CN":
+      return "全部纪录";
+    case "en-XA":
+      return "[" + "Åļļ ŕéçöŕđš" + "·····]";
+  }
+}
+
+/** No records have this tag yet. */
+export function tagsNoRecords(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "No records have this tag yet.";
+    case "zh-CN":
+      return "还没有纪录带有此标签。";
+    case "en-XA":
+      return "[" + "Ñö ŕéçöŕđš ĥåṽé ţĥîš ţåĝ ýéţ." + "············]";
+  }
+}
+
+/** No community tags yet. */
+export function tagsCommunityEmpty(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "No community tags yet.";
+    case "zh-CN":
+      return "还没有社区标签。";
+    case "en-XA":
+      return "[" + "Ñö çöɱɱûñîţý ţåĝš ýéţ." + "·········]";
   }
 }

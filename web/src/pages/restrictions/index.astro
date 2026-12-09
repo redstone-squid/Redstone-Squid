@@ -1,0 +1,19 @@
+---
+import RestrictionRulebook from "@/features/catalogue/RestrictionRulebook.svelte";
+import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
+import * as m from "@/locales/messages.gen";
+import { restrictionsRoute } from "@/navigation/tags";
+import { loadOfficialTags } from "@/server/tags";
+
+const { q } = restrictionsRoute.read(Astro.url);
+const { tags, matches } = await loadOfficialTags(Astro, "restriction", q);
+---
+
+<CatalogueLayout
+  title={m.tagsRestrictions()}
+  description={m.tagsRestrictionsDescription()}
+  canonicalPath={restrictionsRoute.path}
+  noindex={q !== ""}
+>
+  <RestrictionRulebook restrictions={tags} {matches} {q} />
+</CatalogueLayout>

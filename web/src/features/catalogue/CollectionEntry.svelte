@@ -12,7 +12,7 @@
   } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
   import { creatorRoute } from "@/navigation/accounts";
-  import { tagRoute } from "@/navigation/builds";
+  import { tagRoute } from "@/navigation/tags";
   import Button from "@/ui/actions/Button.svelte";
   import Text from "@/ui/content/Text.svelte";
   import Avatar from "@/ui/data/Avatar.svelte";

@@ -1,6 +1,7 @@
 site-name = 红石鱿鱼
 nav-builds = 作品
 nav-records = 纪录
+nav-rules = 规则
 nav-search = 搜索
 nav-clear-search = 清除搜索
 nav-search-builds = 搜索作品
@@ -2113,3 +2114,54 @@ collections-create-short = 创建
 collection-share = 复制链接
 collection-share-copied = 已复制链接
 collection-share-failed = 无法复制链接
+
+## Patterns, restrictions and tags
+
+tags-patterns = 样式
+tags-restrictions = 限制
+tags-community = 社区标签
+tags-listings = 标签列表
+tags-door-rules = 门规则
+tags-breadcrumbs = 标签
+tags-patterns-description = 门的外观。标题会列出门具有的样式。
+tags-restrictions-description = 关于作品构造方式的规则。大多数限制分为多个等级，满足某一等级的作品也满足其下所有等级。
+tags-community-description = 由成员提议、经管理员批准的标签。它们用于描述作品，但不决定纪录。
+tags-filter = 按名称或别名筛选
+tags-filter-submit = 筛选
+tags-filter-clear = 清除筛选
+tags-no-matches = 没有与“{ $query }”匹配的标签
+tags-show-all = 显示全部
+tags-entrances = 入口
+tags-build-count = { $count ->
+   *[other] { NUMBER($count) } 个作品
+}
+tags-example = 示例：{ $build }
+tags-example-prefix = 示例：
+tags-picture-closed = { $name }（关闭）
+tags-picture-open = { $name }（打开）
+tags-no-picture = 暂无图片
+tags-tiers-of = { $family }的等级
+tags-applies-to = 适用于{ $kinds }作品
+tags-search-builds = 搜索带有{ $name }的作品
+tags-follow = 关注新纪录
+tags-following = 已关注
+tags-unfollow = 取消关注新纪录
+tags-also-called = 又称{ $names }
+tags-related = { $name }的使用情况
+tags-related-builds = { $count ->
+   *[other] 作品
+}
+tags-related-records = { $count ->
+   *[other] 纪录
+}
+tags-definition = 定义
+tags-no-definition = 暂无定义。请参阅门规则。
+tags-also-counts = { $name }作品同时也算作{ $tiers }。
+tags-this-tier = 当前等级
+tags-newest-builds = 最新作品
+tags-all-builds = 全部作品
+tags-no-builds = 还没有作品带有此标签。
+tags-records = 纪录
+tags-all-records = 全部纪录
+tags-no-records = 还没有纪录带有此标签。
+tags-community-empty = 还没有社区标签。

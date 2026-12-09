@@ -5,6 +5,7 @@ import { pick } from "es-toolkit";
 import { routeCollections } from "./collections";
 import { routeDrafts } from "./drafts";
 import { creatorFollow, routeSettings } from "./settings";
+import { routeTags } from "./tags";
 
 import type {
   BuildDetail,
@@ -1191,12 +1192,8 @@ async function routeRequest(request: Request): Promise<Response> {
     return new Response(null, { status: 204 });
   }
 
-  if (url.pathname === "/v1/tags/lookup") {
-    if (["zero-tick", "old-name"].includes(url.searchParams.get("slug") ?? "")) {
-      return json({ name: "Zero tick", slug: "zero-tick" });
-    }
-    return problem(request, 404, "not_found");
-  }
+  const tagged = routeTags(request, url, problem);
+  if (tagged !== undefined) return tagged;
 
   if (url.pathname === "/v1/builds") return json(buildPage(url) satisfies BuildsListResponse);
   if (url.pathname === "/v1/builds/choices") {

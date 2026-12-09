@@ -3,6 +3,7 @@ import { searchRoute } from "@/features/catalogue/search-route";
 import { buildsRoute } from "@/features/catalogue/builds-route";
 import { draftsRoute } from "@/navigation/builds";
 import { aboutRoute, homeRoute } from "@/navigation/site";
+import { patternsRoute, restrictionsRoute, tagsRoute } from "@/navigation/tags";
 import HeaderSearch from "./HeaderSearch.astro";
 import Logo from "@/ui/favicon.svg";
 import ArrowUpRight from "@lucide/svelte/icons/arrow-up-right";
@@ -31,12 +32,15 @@ const apiOrigin = new URL(config.apiBaseUrl).origin;
 // `Astro.csp` is undefined under `astro dev`, which applies no policy.
 if (apiOrigin !== Astro.url.origin) Astro.csp?.insertDirective(`connect-src ${apiOrigin}`);
 const activePath = unprefixedPath(Astro.url.pathname);
-// Each link marks the section under its path as current.
+// Each link marks the sections under its paths as current; Rules spans the three tag listings.
 const nav = [
-  [m.navBuilds, buildsRoute],
-  [m.navRecords, recordsEntry],
-  [m.navAbout, aboutRoute],
+  [m.navBuilds, buildsRoute, []],
+  [m.navRecords, recordsEntry, []],
+  [m.navRules, patternsRoute, [restrictionsRoute.path, tagsRoute.path]],
+  [m.navAbout, aboutRoute, []],
 ] as const;
+const isCurrent = (paths: readonly string[]) =>
+  paths.some((path) => activePath === path || activePath.startsWith(`${path}/`));
 const palette = {
   apiBaseUrl: config.apiBaseUrl,
   commands: (
@@ -76,10 +80,10 @@ const palette = {
           label={m.navPrimary()}
           menuLabel={m.navMenu()}
           home={{ label: m.siteName(), href: homeRoute.href() }}
-          links={nav.map(([label, route]) => ({
+          links={nav.map(([label, route, sections]) => ({
             label: label(),
             href: route.href(),
-            current: activePath === route.path || activePath.startsWith(`${route.path}/`),
+            current: isCurrent([route.path, ...sections]),
           }))}
         >
           <Logo class="size-8" width="32" height="32" aria-hidden="true" />

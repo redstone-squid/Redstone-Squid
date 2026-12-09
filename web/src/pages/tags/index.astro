@@ -1,0 +1,19 @@
+---
+import CommunityTags from "@/features/catalogue/CommunityTags.svelte";
+import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
+import * as m from "@/locales/messages.gen";
+import { tagsRoute } from "@/navigation/tags";
+import { loadCommunityTags } from "@/server/tags";
+
+const { q } = tagsRoute.read(Astro.url);
+const { community, official } = await loadCommunityTags(Astro, q);
+---
+
+<CatalogueLayout
+  title={m.tagsCommunity()}
+  description={m.tagsCommunityDescription()}
+  canonicalPath={tagsRoute.path}
+  noindex={q !== ""}
+>
+  <CommunityTags {community} {official} {q} />
+</CatalogueLayout>

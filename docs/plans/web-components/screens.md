@@ -134,7 +134,7 @@ Each screen lists only the fields that say something: *Goal*, *Layout* (reading 
 - *Actions:* look up a width, open a holder, share. Staff can refresh or register.
 - *Data:* item 15, `records/ranges/door/{id}`, `…/at/{width}`, `records/lookup`, option sources (item 16).
 
-Patterns and restrictions mean different things, so each has its own pages. A pattern is what a door looks like, so its pages lead with pictures. A restriction is a rule, usually one tier of a family, so its pages lead with definitions and tiers. The header's "Rules" menu holds Patterns, Restrictions and the door rules. Linking title words to these pages is deferred.
+Patterns and restrictions mean different things, so each has its own pages. A pattern is what a door looks like, so its pages lead with pictures. A restriction is a rule, usually one tier of a family, so its pages lead with definitions and tiers. The header's "Rules" link opens Patterns, and tabs move between Patterns, Restrictions and community tags. The door rules are a Google Doc whose headings can't be linked, so every rules link opens its top. Linking title words to these pages is deferred.
 
 **P11. Patterns `/patterns?q=`**
 - *Goal:* recognise a pattern by sight and find its name.
@@ -142,12 +142,12 @@ Patterns and restrictions mean different things, so each has its own pages. A pa
 - *Needs:*
   - A card shows the closed and open pictures side by side, the name and the build count. Without an illustration it shows the example build's preview, captioned "Example: *build*". With neither, a name-only placeholder in the same frame keeps the grid even.
   - Modifiers (Vertical, Reversed, Inverted, Dual, Slab-Shifted) are plain rows saying what they change, since a picture of one alone means nothing.
-  - The filter matches names and aliases, narrows as you type and hides empty sections, or submits `q` without JS.
+  - The filter submits `q`, matching names and aliases, and hides the sections it empties.
 - *Data:* `tags?kind=pattern&sort=rules` (items 107, 109, 110).
 
 **P12. Pattern `/patterns/[slug]`**
 - *Goal:* see what one pattern looks like and find builds that use it.
-- *Layout:* breadcrumbs to its group, the name and aliases, then the closed and open pictures large, the definition with its rules link, its modifier variants (Dual Funnel, alias Vault), `RelatedLinks` for builds and records, then previews side by side when wide: the six newest builds and up to ten records.
+- *Layout:* breadcrumbs to its group, the name and aliases, `RelatedLinks` for builds and records, then the closed and open pictures large, the definition with the door rules link, then previews side by side when wide: the six newest builds and up to ten records.
 - *States:* without an illustration, the example build stands in, captioned and linked; with neither, the definition leads. A stale slug or another kind's slug redirects.
 - *Actions:* search builds with this pattern (primary), follow new records with it, Add to collection.
 - *Data:* `tags/lookup`, `builds?tag_slug=`, `records?tag_slug=` (items 22, 108, 110, 111).
@@ -155,7 +155,7 @@ Patterns and restrictions mean different things, so each has its own pages. A pa
 **P19. Restrictions `/restrictions?q=`**
 - *Goal:* look up what a restriction requires and how its tiers differ.
 - *Layout:* filter box, then one section per restriction type in rules order (wiring placement, animated, component, miscellaneous), each opening with one line on what the type limits. Rows follow.
-- *Needs:* a row is a family: its name, its tiers strongest first as links ("Super › Full › Semi › Quart"), and the first line of its definition. A restriction outside any family is a row of its own. Rows say which build kinds they cover when not every kind. The filter matches tier names and aliases and keeps the whole family row.
+- *Needs:* a row is a family: its name, its tiers strongest first as links ("Super › Full › Semi › Quart"), and the first line of its definition. A restriction outside any family is a row of its own. Rows say which build kinds they cover when not doors alone. The filter matches tier names and aliases and keeps the whole family row.
 - *Data:* `tags?kind=restriction&sort=rules` (items 107–109, 112).
 
 **P20. Restriction `/restrictions/[slug]`**
@@ -169,7 +169,7 @@ Patterns and restrictions mean different things, so each has its own pages. A pa
 **P21. Tags `/tags?q=`**
 - *Goal:* find any tag by name, and browse community tags.
 - *Layout:* a filter box searching every kind, links to P11 and P19, then community tags as an alphabetical list, marked as proposed by members, with build counts and descriptions when written. While filtering, matches are grouped by kind and link to their pages.
-- `/tags/[slug]` redirects to P12 or P20 for official tags; a community tag's page is P21 filtered to it, since it defines no record.
+- A community tag's row links to its builds: it decides no record, so it has no page. `/tags/[slug]` redirects to P12 or P20, or to P21 filtered to a community tag.
 - *Data:* `tags?authority=user` (items 21, 65).
 
 Creator pages are about people: `/creators/[id]` takes a public account ID. A name printed on builds is not a person, since nobody may own it yet or several people may share it, so it has its own page at `/credits/[name]`. "Account" appears only in sign-in and settings.

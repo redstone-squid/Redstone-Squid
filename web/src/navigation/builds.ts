@@ -16,4 +16,3 @@ export const submissionRoute = defineDynamicRoute("/submissions/:id", {
 });
 export const myBuildsRoute = defineRoute("/me/builds");
 export const mySubmissionsRoute = defineRoute("/me/submissions");
-export const tagRoute = defineDynamicRoute("/tags/:slug");

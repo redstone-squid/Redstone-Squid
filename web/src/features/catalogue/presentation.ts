@@ -1,5 +1,6 @@
 import { creditedNameRoute, creatorRoute } from "@/navigation/accounts";
-import { buildRoute, tagRoute } from "@/navigation/builds";
+import { buildRoute } from "@/navigation/builds";
+import { tagRoute } from "@/navigation/tags";
 import type {
   BuildCategory,
   BuildKind,

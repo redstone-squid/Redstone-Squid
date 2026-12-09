@@ -1,6 +1,7 @@
 site-name = Redstone Squid
 nav-builds = Builds
 nav-records = Records
+nav-rules = Rules
 nav-search = Search
 nav-clear-search = Clear search
 nav-search-builds = Search builds
@@ -2211,3 +2212,57 @@ collections-create-short = Create
 collection-share = Copy link
 collection-share-copied = Link copied
 collection-share-failed = Couldn’t copy the link
+
+## Patterns, restrictions and tags
+
+tags-patterns = Patterns
+tags-restrictions = Restrictions
+tags-community = Community tags
+tags-listings = Tag listings
+tags-door-rules = Door rules
+tags-breadcrumbs = Tags
+tags-patterns-description = What a door looks like. A title combines the patterns its door has.
+tags-restrictions-description = Rules about how a build is made. Most come in tiers, and a build that meets a tier also meets every tier below it.
+tags-community-description = Tags members proposed and staff approved. They describe builds but never decide a record.
+tags-filter = Filter by name or alias
+tags-filter-submit = Filter
+tags-filter-clear = Clear filter
+tags-no-matches = No tags match “{ $query }”
+tags-show-all = Show all
+tags-entrances = Entrances
+tags-build-count = { $count ->
+    [one] { NUMBER($count) } build
+   *[other] { NUMBER($count) } builds
+}
+tags-example = Example: { $build }
+tags-example-prefix = Example:
+tags-picture-closed = { $name }, closed
+tags-picture-open = { $name }, open
+tags-no-picture = No picture yet
+tags-tiers-of = Tiers of { $family }
+tags-applies-to = For { $kinds } builds
+tags-search-builds = Search builds with { $name }
+tags-follow = Follow new records
+tags-following = Following
+tags-unfollow = Stop following new records
+tags-also-called = Also called { $names }
+tags-related = Where { $name } is used
+tags-related-builds = { $count ->
+    [one] build
+   *[other] builds
+}
+tags-related-records = { $count ->
+    [one] record
+   *[other] records
+}
+tags-definition = Definition
+tags-no-definition = No definition yet. The door rules describe it.
+tags-also-counts = A { $name } build also counts as { $tiers }.
+tags-this-tier = This tier
+tags-newest-builds = Newest builds
+tags-all-builds = All builds
+tags-no-builds = No builds have this tag yet.
+tags-records = Records
+tags-all-records = All records
+tags-no-records = No records have this tag yet.
+tags-community-empty = No community tags yet.

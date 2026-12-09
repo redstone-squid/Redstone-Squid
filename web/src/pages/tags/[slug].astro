@@ -1,21 +1,15 @@
 ---
-import { tagRoute } from "@/navigation/builds";
 import { tagsLookup } from "@/generated/sdk.gen";
-import PlaceholderPage from "@/layouts/PlaceholderPage.astro";
+import { officialTagRoute, tagsRoute } from "@/navigation/tags";
 import { load } from "@/server/api";
 
+// Stored links name a tag by slug alone; send them to the page for its kind.
 const slug = Astro.params.slug;
 if (!slug) return Astro.rewrite("/404");
 const tag = await load(tagsLookup({ client: Astro.locals.api, query: { slug } }));
-if (slug !== tag.slug) {
-  return new Response(null, {
-    status: 302,
-    headers: {
-      Location: tagRoute({ slug: tag.slug }).from(Astro.url),
-      "Cache-Control": "no-store",
-    },
-  });
-}
+const target = officialTagRoute(tag)?.from(Astro.url) ?? tagsRoute.href({ query: { q: tag.name } });
+return new Response(null, {
+  status: 302,
+  headers: { Location: target, "Cache-Control": "no-store" },
+});
 ---
-
-<PlaceholderPage title={() => tag.name} />

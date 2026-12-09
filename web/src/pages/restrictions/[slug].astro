@@ -1,0 +1,35 @@
+---
+import CollectionPicker from "@/features/catalogue/CollectionPicker.svelte";
+import TagPage from "@/features/catalogue/TagPage.svelte";
+import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
+import { addToCollectionRoute } from "@/navigation/accounts";
+import { loadTagPage } from "@/server/tags";
+
+const page = await loadTagPage(Astro, Astro.params.slug ?? "", "restriction");
+if (page instanceof Response) return page;
+---
+
+<CatalogueLayout
+  title={page.tag.name}
+  description={page.tag.description ?? undefined}
+  canonicalPath={page.canonicalPath}
+>
+  <TagPage
+    tag={page.tag}
+    builds={page.builds}
+    records={page.records}
+    family={page.family}
+    signInHref={page.signInHref}
+  >
+    <CollectionPicker
+      slot="collections"
+      client:idle
+      target={{ kind: "tag", id: page.tag.id }}
+      fallbackHref={addToCollectionRoute.href({
+        query: { tag: page.tag.id, return: page.canonicalPath },
+      })}
+      apiBaseUrl={Astro.locals.config.apiBaseUrl}
+      signedIn={Boolean(Astro.locals.session?.user)}
+    />
+  </TagPage>
+</CatalogueLayout>

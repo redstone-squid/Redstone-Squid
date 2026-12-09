@@ -1,0 +1,19 @@
+---
+import PatternGallery from "@/features/catalogue/PatternGallery.svelte";
+import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
+import * as m from "@/locales/messages.gen";
+import { patternsRoute } from "@/navigation/tags";
+import { loadOfficialTags } from "@/server/tags";
+
+const { q } = patternsRoute.read(Astro.url);
+const { tags, matches } = await loadOfficialTags(Astro, "pattern", q);
+---
+
+<CatalogueLayout
+  title={m.tagsPatterns()}
+  description={m.tagsPatternsDescription()}
+  canonicalPath={patternsRoute.path}
+  noindex={q !== ""}
+>
+  <PatternGallery patterns={tags} {matches} {q} />
+</CatalogueLayout>
