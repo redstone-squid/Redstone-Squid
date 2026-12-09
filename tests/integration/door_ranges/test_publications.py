@@ -43,6 +43,13 @@ from tests.unit.records.application.test_expansion_regions import branch, family
 ADMIN = ActingContext.direct(UserActor(account_id=7, is_bot_owner=True))
 
 
+class InProcessAnalyzer:
+    async def analyze(self, sources: Sequence[CandidateBuild], query: DoorRangeQuery) -> DoorLineAnalysis:
+        return analyze_door_widths(
+            sources, height=query.height, depth=query.depth, minimum=query.minimum, maximum=query.maximum
+        )
+
+
 async def test_snapshots_are_immutable_and_old_workers_cannot_replace_newer_attempts(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
@@ -546,7 +553,7 @@ async def test_publications_and_listings_name_tags_and_summarize_holders(
         RangePublicationService,
         PermissionService(uow_factory=factory),
         uow_factory=factory,
-        analyzer=SubprocessRangeAnalyzer(),
+        analyzer=InProcessAnalyzer(),
         builds=public_builds(factory),
         live_lookups=anyio.CapacityLimiter(2),
         publishing=anyio.CapacityLimiter(1),
@@ -589,7 +596,7 @@ async def test_correcting_an_opening_updates_the_catalogue_and_registered_ranges
         RangePublicationService,
         PermissionService(uow_factory=factory),
         uow_factory=factory,
-        analyzer=SubprocessRangeAnalyzer(),
+        analyzer=InProcessAnalyzer(),
         builds=NoPublicBuilds(),
         live_lookups=anyio.CapacityLimiter(2),
         publishing=anyio.CapacityLimiter(1),
