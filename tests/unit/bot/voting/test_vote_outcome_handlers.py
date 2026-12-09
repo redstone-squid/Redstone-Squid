@@ -7,6 +7,7 @@ import discord
 import pytest
 from whenever import Instant
 
+from squid.bot.app import MessageLookup
 from squid.bot.voting.event_handlers import DeleteVotedMessageHandler
 from squid.core.builds.application import BuildService
 from squid.core.events import DomainEvent
@@ -140,12 +141,12 @@ async def test_a_delete_log_session_does_not_touch_builds() -> None:
 async def test_an_approved_delete_log_vote_deletes_its_target() -> None:
     message = MessageHarness()
     bot = _bot(_snapshot(kind=VoteKind.DELETE_LOG, target=DELETE_TARGET))
-    bot.get_or_fetch_message = AsyncCallRecorder(result=message)
+    bot.lookup_message = AsyncCallRecorder(result=MessageLookup(cast(discord.Message, message)))
 
     await DeleteVotedMessageHandler(bot).handle(_event(), context=TEST_WORKER)
 
     message.delete.assert_awaited_once()
-    bot.get_or_fetch_message.assert_awaited_once_with(8, 7)
+    bot.lookup_message.assert_awaited_once_with(8, 7)
 
 
 async def test_an_already_deleted_target_is_not_an_error() -> None:
@@ -153,35 +154,46 @@ async def test_an_already_deleted_target_is_not_an_error() -> None:
     message = MessageHarness()
     message.delete.side_effect = discord.NotFound(cast(Any, SimpleNamespace(status=404, reason="gone")), "gone")
     bot = _bot(_snapshot(kind=VoteKind.DELETE_LOG, target=DELETE_TARGET))
-    bot.get_or_fetch_message = AsyncCallRecorder(result=message)
+    bot.lookup_message = AsyncCallRecorder(result=MessageLookup(cast(discord.Message, message)))
 
     await DeleteVotedMessageHandler(bot).handle(_event(), context=TEST_WORKER)
 
 
 async def test_a_denied_delete_log_vote_deletes_nothing() -> None:
     bot = _bot(_snapshot(kind=VoteKind.DELETE_LOG, result=VoteSessionResult.DENIED, target=DELETE_TARGET))
-    bot.get_or_fetch_message = AsyncCallRecorder()
+    bot.lookup_message = AsyncCallRecorder()
 
     await DeleteVotedMessageHandler(bot).handle(_event(), context=TEST_WORKER)
 
-    bot.get_or_fetch_message.assert_not_awaited()
+    bot.lookup_message.assert_not_awaited()
 
 
 async def test_a_build_session_is_not_deleted_by_the_delete_handler() -> None:
     bot = _bot(_snapshot(kind=VoteKind.BUILD, target=BuildVoteTarget(42)))
-    bot.get_or_fetch_message = AsyncCallRecorder()
+    bot.lookup_message = AsyncCallRecorder()
 
     await DeleteVotedMessageHandler(bot).handle(_event(), context=TEST_WORKER)
 
-    bot.get_or_fetch_message.assert_not_awaited()
+    bot.lookup_message.assert_not_awaited()
 
 
 async def test_a_missing_session_is_skipped_by_both_handlers() -> None:
     bot = _bot(None)
-    bot.get_or_fetch_message = AsyncCallRecorder()
+    bot.lookup_message = AsyncCallRecorder()
 
     await ApplyBuildVoteOutcomeHandler(bot.application.votes, bot.application.builds).handle(_event())
     await DeleteVotedMessageHandler(bot).handle(_event(), context=TEST_WORKER)
 
     bot.application.builds.approve.assert_not_awaited()
-    bot.get_or_fetch_message.assert_not_awaited()
+    bot.lookup_message.assert_not_awaited()
+
+
+async def test_an_inaccessible_delete_target_keeps_the_delivery_pending() -> None:
+    bot = _bot(_snapshot(kind=VoteKind.DELETE_LOG, target=DELETE_TARGET))
+    bot.lookup_message = AsyncCallRecorder(result=MessageLookup(None))
+
+    with pytest.raises(RuntimeError, match="Cannot verify Discord message"):
+        await DeleteVotedMessageHandler(bot).handle(_event(), context=TEST_WORKER)
+
+    bot.lookup_message = AsyncCallRecorder(result=MessageLookup(None, gone=True))
+    await DeleteVotedMessageHandler(bot).handle(_event(), context=TEST_WORKER)

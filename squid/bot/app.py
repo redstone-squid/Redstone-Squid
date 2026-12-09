@@ -116,6 +116,13 @@ class MessageLookup:
     gone: bool = False
     """True when Discord says the message or its channel no longer exists."""
 
+    def require_known(self, channel_id: int, message_id: int) -> discord.Message | None:
+        """Return the message or a confirmed absence for a retryable operation."""
+        if self.message is None and not self.gone:
+            detail = f"Cannot verify Discord message {message_id} in channel {channel_id}"
+            raise RuntimeError(detail)
+        return self.message
+
 
 class RedstoneSquid(Bot):
     """Discord client owning transport services, UI sessions, and supervised jobs.

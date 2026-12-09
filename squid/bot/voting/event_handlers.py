@@ -55,7 +55,8 @@ class DeleteVotedMessageHandler:
         target = snapshot.target
         if not isinstance(target, DeleteLogVoteTarget):
             return
-        message = await self.bot.get_or_fetch_message(target.channel_id, target.message_id)
+        lookup = await self.bot.lookup_message(target.channel_id, target.message_id)
+        message = lookup.require_known(target.channel_id, target.message_id)
         if message is None:
             return
         # An already-deleted target is the expected state on redelivery.

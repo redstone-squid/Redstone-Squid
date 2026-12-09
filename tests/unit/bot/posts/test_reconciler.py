@@ -13,7 +13,7 @@ import pytest
 from whenever import Instant
 
 import squid_ui.ext.discord as sd
-from squid.bot.app import RedstoneSquid
+from squid.bot.app import MessageLookup, RedstoneSquid
 from squid.bot.posts.reconciler import PostReconciler
 from squid.bot.posts.renderer import DesiredPost
 from squid.bot.posts.submission_renderer import SubmissionStatusRenderer
@@ -239,6 +239,13 @@ class FakeBot:
         self.application = bot_application(posts=FakePosts(), messages=FakeMessages(), settings=RuntimeSettingsStub())
         serve(self, self.application)
 
+    async def lookup_message(self, channel_id: int, message_id: int) -> MessageLookup:
+        channel = self.channels.get(channel_id)
+        if channel is None:
+            return MessageLookup(None)
+        message = channel.messages.get(message_id)
+        return MessageLookup(cast(discord.Message | None, message), gone=message is None)
+
     async def get_or_fetch_messageable_channel(self, channel_id: int) -> FakeChannel | None:
         return self.channels.get(channel_id)
 
@@ -386,3 +393,22 @@ async def test_a_hand_deleted_post_returns_when_the_renderer_asks() -> None:
     await reconciler.reconcile("build", "42", 8)
 
     assert len(channels[0].sent) == 2
+
+
+async def test_an_unreachable_retired_post_is_tracked_until_deletion() -> None:
+    channel = FakeChannel(1)
+    renderer = FakeRenderer([channel])
+    reconciler = _reconciler([channel], renderer)
+    await reconciler.reconcile("build", "42", 1)
+    posted = next(iter(channel.messages.values()))
+    renderer.channels = None
+    reconciler.bot.channels.clear()
+
+    with pytest.raises(RuntimeError, match="Cannot verify Discord message"):
+        await reconciler.reconcile("build", "42", 2)
+    assert posted.id in reconciler.bot.application.posts.posts
+
+    reconciler.bot.channels[channel.id] = channel
+    await reconciler.reconcile("build", "42", 2)
+    assert posted.deleted
+    assert posted.id not in reconciler.bot.application.posts.posts

@@ -72,9 +72,7 @@ class PostReconciler[BotT: squid.bot.app.RedstoneSquid]:
     async def reconcile(self, resource_kind: ResourceKind, resource_key: str, generation: int) -> None:
         """Apply one renderer snapshot using `generation` to skip already-current edits.
 
-        Missing renderers and unreachable destinations are skipped. Deletion also
-        tolerates missing messages and denied access. Other transport or persistence
-        errors propagate; the durable caller can retry the resource.
+        Access failures on tracked messages propagate so the queue can retry them.
         """
         renderer = self._renderers.get(resource_kind)
         if renderer is None:
@@ -147,8 +145,7 @@ class PostReconciler[BotT: squid.bot.app.RedstoneSquid]:
         """Return whether the post needs no replacement after applying this generation.
 
         An already-current revision returns `True` without checking Discord.
-        Otherwise an unavailable message returns `False`; this includes missing
-        channels and denied access, not only deleted messages.
+        A confirmed deletion returns `False` so the renderer can choose whether to repost.
         """
         if post.applied_revision >= generation:
             return True
@@ -166,25 +163,16 @@ class PostReconciler[BotT: squid.bot.app.RedstoneSquid]:
         message = await self._fetch(post)
         if message is not None:
             # Already gone is the expected state on a retry.
-            with contextlib.suppress(discord.NotFound, discord.Forbidden):
+            with contextlib.suppress(discord.NotFound):
                 await message.delete()
         await self.bot.current_application().posts.forget(post.message_id)
 
     async def _fetch(self, post: DiscordPost) -> discord.Message | None:
-        """Fetch a recorded message, returning `None` when unavailable.
-
-        Discord `NotFound` suppresses the post and marks the message deleted.
-        An unavailable channel or `Forbidden` returns without changing those rows.
-        """
-        channel = await self.bot.get_or_fetch_messageable_channel(post.channel_id)
-        if channel is None:
-            return None
-        try:
-            return await channel.fetch_message(post.message_id)
-        except discord.NotFound:
+        """Suppress confirmed deletions and keep inaccessible posts available for retry."""
+        lookup = await self.bot.lookup_message(post.channel_id, post.message_id)
+        message = lookup.require_known(post.channel_id, post.message_id)
+        if message is None:
             application = self.bot.current_application()
             await application.posts.suppress(post.message_id)
             await application.messages.mark_deleted(post.message_id)
-            return None
-        except discord.Forbidden:
-            return None
+        return message
