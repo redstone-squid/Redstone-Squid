@@ -66,7 +66,7 @@ async def test_public_values_and_incompatible_assignment_units(
     assert projection.document_data["restrictions"] == ("Delay",)
     assert any(value.field == f"tag:{definition.id}" and value.value == Decimal(20) for value in projection.values)
 
-    loaded = await transact(factory, lambda uow: uow.builds.get_by_id(build.id))
+    loaded = await transact(factory, lambda uow: uow.builds.get(build.id))
     assert loaded is not None
     summary = await transact(factory, lambda uow: uow.builds.get_public_summaries([build.id]))
     for tag in (
@@ -83,7 +83,7 @@ async def test_public_values_and_incompatible_assignment_units(
         lambda uow: uow.builds.save(edited),
         commit=True,
     )
-    loaded = await transact(factory, lambda uow: uow.builds.get_by_id(build.id))
+    loaded = await transact(factory, lambda uow: uow.builds.get(build.id))
     assert loaded is not None
     assert loaded.tags[0].display_unit is None
     assert loaded.tags[0].value == Decimal(20)

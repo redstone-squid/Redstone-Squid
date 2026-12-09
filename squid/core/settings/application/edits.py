@@ -111,7 +111,7 @@ async def _guild_values(uow: GuildSettingsUnitOfWork, row: ServerSetting) -> Gui
     for kind in VoteKind:
         voting[kind] = VoteConfiguration(
             await uow.votes.get_emoji_preset(guild_id, kind),
-            tuple(sorted(await uow.votes.get_role_weights(guild_id, kind), key=lambda weight: weight.role_id)),
+            tuple(sorted(await uow.votes.list_role_weights(guild_id, kind), key=lambda weight: weight.role_id)),
         )
     return GuildSettings(
         **{name: getattr(row, name) for name in CHANNEL_FIELDS.values()}, locale=row.locale, voting=voting

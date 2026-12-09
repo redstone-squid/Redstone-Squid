@@ -17,7 +17,7 @@ from squid.core.accounts.domain import IdentityProvider
 from squid.core.accounts.infrastructure.attribution import attributed_credits
 from squid.core.accounts.models import Account, AccountIdentity
 from squid.core.builds.domain import BuildStatus, CreditRole
-from squid.core.builds.infrastructure.repository import BuildRepository
+from squid.core.builds.infrastructure.repository import PostgresBuildRepository
 from squid.core.builds.models import Build
 from squid.core.catalogue.domain.titles import CatalogueName, FormattedTitle, StoredTitleTerm
 from squid.core.events.models import DomainEvent
@@ -632,7 +632,7 @@ class PostgresNotificationRepository:
         return decision == SubmissionStatus.CANCELLED
 
     async def _materialize_staff_submission(self, session: AsyncSession, event: DomainEvent) -> None:
-        build = await BuildRepository(self._active_session).get_by_id(event.aggregate_id)
+        build = await PostgresBuildRepository(self._active_session).get(event.aggregate_id)
         if build is None or build.submission_status != BuildStatus.PENDING:
             return
         staff_account_ids = (
@@ -666,7 +666,7 @@ class PostgresNotificationRepository:
         )
 
     async def _materialize_build_outcome(self, session: AsyncSession, event: DomainEvent) -> None:
-        build = await BuildRepository(self._active_session).get_by_id(event.aggregate_id)
+        build = await PostgresBuildRepository(self._active_session).get(event.aggregate_id)
         expected_status = BuildStatus.APPROVED if event.event_type == "build.confirmed" else BuildStatus.REJECTED
         if (
             build is None
@@ -810,7 +810,7 @@ class PostgresNotificationRepository:
         grouped = {build_id: tuple(titles.values()) for build_id, titles in gains.items()}
         recipients_by_build = await self._record_gain_recipients(session, grouped)
         candidates: list[NotificationCandidate] = []
-        holders = await BuildRepository(self._active_session).get_many(sorted(recipients_by_build))
+        holders = await PostgresBuildRepository(self._active_session).get_many(sorted(recipients_by_build))
         snapshots = {
             build.id: NotifiedBuild.snapshot(build)
             for build in holders

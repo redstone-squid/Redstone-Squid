@@ -31,13 +31,15 @@ logger = logging.getLogger(__name__)
 class ErrorReportRepository(Protocol):
     """Persistence required to store a report and find it again."""
 
-    async def save(self, report: ErrorReport) -> None: ...
+    async def add(self, report: ErrorReport) -> None: ...
 
-    async def find(self, reference: str, *, now: Instant, prefix: bool = False) -> ErrorReport | None: ...
+    async def find_latest_matching(
+        self, reference: str, *, now: Instant, prefix: bool = False
+    ) -> ErrorReport | None: ...
 
     async def count_matching(self, reference: str, *, now: Instant, prefix: bool = False) -> int: ...
 
-    async def list_recent(
+    async def page_recent(
         self, *, selector: PageSelector, page_size: int, now: Instant, filters: ErrorReportFilters = EVERY_REPORT
     ) -> Page[ErrorReport]: ...
 
@@ -131,7 +133,7 @@ class ErrorReportService:
             )
             with anyio.fail_after(STORE_TIMEOUT_SECONDS):
                 async with self._uow_factory() as uow:
-                    await uow.error_reports.save(report)
+                    await uow.error_reports.add(report)
                     await uow.commit()
         except (TimeoutError, DatabaseUnavailableError) as failure:
             # The failure being reported already carries the traceback worth reading.
@@ -151,7 +153,7 @@ class ErrorReportService:
         async with self._uow_factory() as uow:
             normalized = self.normalize(reference)
             now = self._now()
-            report = await uow.error_reports.find(normalized, now=now, prefix=prefix)
+            report = await uow.error_reports.find_latest_matching(normalized, now=now, prefix=prefix)
             if report is None:
                 raise ErrorReportNotFoundError(context={"reference": normalized})
             matches = await uow.error_reports.count_matching(normalized, now=now, prefix=prefix)
@@ -164,7 +166,7 @@ class ErrorReportService:
         await self._permissions.require(self._actor, DIAGNOSTICS_ERROR_READ)
         now = self._now()
         async with self._uow_factory() as uow:
-            return await uow.error_reports.list_recent(selector=selector, page_size=page_size, now=now, filters=filters)
+            return await uow.error_reports.page_recent(selector=selector, page_size=page_size, now=now, filters=filters)
 
     @property
     def retention_hours(self) -> int:

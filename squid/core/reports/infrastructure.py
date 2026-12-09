@@ -18,7 +18,7 @@ from squid.core.reports.models import CatalogueReport, ReportGroup
 _GROUP = (CatalogueReport.kind, func.coalesce(CatalogueReport.build_id, CatalogueReport.record_id))
 
 
-class CatalogueReportRepository:
+class PostgresCatalogueReportRepository:
     def __init__(self, active_session: Callable[[], AsyncSession]) -> None:
         self._active_session = active_session
 

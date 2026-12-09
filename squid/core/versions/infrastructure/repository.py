@@ -20,7 +20,7 @@ _UNIQUE_VIOLATION = "23505"
 _FOREIGN_KEY_VIOLATION = "23503"
 
 
-class VersionRepository:
+class PostgresVersionRepository:
     """Stage versions and query the catalog in the caller's transaction."""
 
     def __init__(self, active_session: Callable[[], AsyncSession]) -> None:

@@ -314,7 +314,7 @@ class TestIdentityVisibilityAndUnlink:
         )
         assert not hidden.is_public
 
-        reloaded = await transact(repository, lambda uow: uow.accounts.get_by_id(account.id))
+        reloaded = await transact(repository, lambda uow: uow.accounts.get(account.id))
         assert reloaded is not None
         assert not reloaded.identities[0].is_public
 
@@ -360,7 +360,7 @@ class TestIdentityVisibilityAndUnlink:
         assert removed is not None
         assert removed.provider is IdentityProvider.JAVA
 
-        reloaded = await transact(repository, lambda uow: uow.accounts.get_by_id(account.id))
+        reloaded = await transact(repository, lambda uow: uow.accounts.get(account.id))
         assert reloaded is not None
         assert [identity.provider for identity in reloaded.identities] == [IdentityProvider.DISCORD]
 
@@ -383,7 +383,7 @@ class TestIdentityVisibilityAndUnlink:
             )
             is None
         )
-        reloaded = await transact(repository, lambda uow: uow.accounts.get_by_id(stranger.id))  # type: ignore[arg-type]
+        reloaded = await transact(repository, lambda uow: uow.accounts.get(stranger.id))  # type: ignore[arg-type]
         assert reloaded is not None
         assert len(reloaded.identities) == 1
 
@@ -441,7 +441,7 @@ class TestIdentityVisibilityAndUnlink:
 
         assert sum(isinstance(outcome, AccountIdentityValue) for outcome in outcomes) == 1
         assert sum(isinstance(outcome, LastIdentityError) for outcome in outcomes) == 1
-        reloaded = await transact(repository, lambda uow: uow.accounts.get_by_id(account_id))
+        reloaded = await transact(repository, lambda uow: uow.accounts.get(account_id))
         assert reloaded is not None
         (remaining,) = reloaded.identities
         assert remaining.id is not None
@@ -544,6 +544,6 @@ class TestIdentityVisibilityAndUnlink:
             commit=True,
         )
 
-        reloaded = await transact(repository, lambda uow: uow.accounts.get_by_id(account.id))
+        reloaded = await transact(repository, lambda uow: uow.accounts.get(account.id))
         assert reloaded is not None
         assert reloaded.identities[0].avatar_key == "deadbeef"

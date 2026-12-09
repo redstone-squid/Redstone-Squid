@@ -76,7 +76,7 @@ class BuildService:
 
     async def get(self, build_id: int) -> Build | None:
         async with self._uow_factory() as uow:
-            build = await uow.builds.get_by_id(build_id)
+            build = await uow.builds.get(build_id)
             if build is None or not await visible_builds(
                 (build,), self._actor, self._permissions, editing=True, uow=uow
             ):
@@ -190,7 +190,7 @@ class BuildService:
     async def pending_version_results(self, build_id: int) -> list[PendingVersionResults]:
         """Unconfirmed results on a build anyone can see. They do not change the build's releases."""
         async with self._uow_factory() as uow:
-            build = await uow.builds.get_by_id(build_id)
+            build = await uow.builds.get(build_id)
             if build is None or not await visible_builds((build,), self._actor, self._permissions, uow=uow):
                 raise BuildNotFoundError(build_id)
             return await uow.builds.pending_version_results(build_id)
@@ -198,7 +198,7 @@ class BuildService:
     async def may_settle_version_results(self, build_id: int) -> bool:
         """Whether the caller maintains or moderates the build, so may confirm members' results."""
         async with self._uow_factory() as uow:
-            build = await uow.builds.get_by_id(build_id)
+            build = await uow.builds.get(build_id)
             return build is not None and await self._settles_results(build, self._actor, uow)
 
     async def pending_version_result_page(self, selector: PageSelector, page_size: int) -> Page[PendingVersionResults]:

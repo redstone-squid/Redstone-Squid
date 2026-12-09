@@ -14,7 +14,7 @@ from squid.core.messages.models import Message
 from squid.core.settings.infrastructure.repository import ensure_server_settings
 
 
-class MessageRepository:
+class PostgresMessageRepository:
     """Read and update stored messages in the caller's transaction."""
 
     def __init__(self, active_session: Callable[[], AsyncSession]) -> None:
@@ -90,6 +90,6 @@ class MessageRepository:
         result = cast(CursorResult[Any], await session.execute(statement))
         return bool(result.rowcount)
 
-    async def get_by_id(self, message_id: int) -> Message | None:
+    async def get(self, message_id: int) -> Message | None:
         session = self._active_session()
         return await session.scalar(select(Message).where(Message.id == message_id))

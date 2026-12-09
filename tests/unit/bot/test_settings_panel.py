@@ -91,7 +91,7 @@ class FakeSettingsService(SettingsService):
     async def guild_snapshot(self, guild_id: int) -> tuple[GuildSettings, int]:
         voting = {}
         for kind in VoteKind:
-            weights = await self.votes.get_role_weights(guild_id, kind)
+            weights = await self.votes.list_role_weights(guild_id, kind)
             voting[kind] = VoteConfiguration(None, tuple(weight for weight in weights if weight.kind == kind))
         return GuildSettings(
             **{name: self.stored.get(key) for key, name in CHANNEL_FIELDS.items()}, locale=self.locale, voting=voting
@@ -122,7 +122,7 @@ class FakeVoteService(VoteService):
         return EmojiPreset(guild_id, kind, VoteMenu(()))
 
     @override
-    async def get_role_weights(self, guild_id: int, kind: VoteKind) -> tuple[RoleWeight, ...]:
+    async def list_role_weights(self, guild_id: int, kind: VoteKind) -> tuple[RoleWeight, ...]:
         del guild_id, kind
         if self.role_weight_error is not None:
             raise self.role_weight_error

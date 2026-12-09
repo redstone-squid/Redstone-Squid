@@ -59,7 +59,7 @@ from squid.core.accounts.models import VerificationAttempt as VerificationAttemp
 from squid.core.accounts.models import VerificationCode as VerificationCodeModel
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.history import HistoryActor
-from squid.core.builds.infrastructure.repository import BuildRepository
+from squid.core.builds.infrastructure.repository import PostgresBuildRepository
 from squid.core.builds.models import Build, BuildCredit
 from squid.core.edits.domain import Revision
 from squid.core.edits.revisions import flush_revision
@@ -101,7 +101,7 @@ async def _current_owners(session: AsyncSession, credit_ids: Collection[uuid.UUI
     return {credit_id: owner for credit_id, owner in rows}
 
 
-class AccountRepository:
+class PostgresAccountRepository:
     """Store accounts, external identities, creator credits, and verification codes.
 
     Methods share the caller's transaction and do not commit. Callers must roll back
@@ -161,21 +161,21 @@ class AccountRepository:
     async def flush_edit_revision(self, account: Account, expected: Revision) -> Revision:
         return await flush_revision(self._active_session(), account, expected)
 
-    async def get_by_id(self, account_id: int) -> Account | None:
+    async def get(self, account_id: int) -> Account | None:
         """Return an account by internal identifier."""
         session = self._active_session()
-        model = await session.get(Account, account_id)
-        return None if model is None else await self._load_account(session, model)
+        account = await session.get(Account, account_id)
+        return None if account is None else await self._load_account(session, account)
 
-    async def get_many(self, account_ids: Sequence[int]) -> dict[int, Account]:
+    async def map_by_id(self, account_ids: Sequence[int]) -> dict[int, Account]:
         """Return known accounts and their identities in at most two queries."""
         session = self._active_session()
         if not account_ids:
             return {}
-        models = (
+        accounts = (
             await session.scalars(select(Account).where(Account.id.in_(set(account_ids))).order_by(Account.id))
         ).all()
-        return await self._load_accounts(session, models)
+        return await self._load_accounts(session, accounts)
 
     async def account_id_for_identity(self, provider: IdentityProvider, subject: str) -> int | None:
         return await self._active_session().scalar(
@@ -773,7 +773,7 @@ class AccountRepository:
         credit_ids = {uuid.UUID(key) for claim in claims for key in claim.selected_credits}
         owners = await _current_owners(session, credit_ids)
         build_ids = sorted({item["build_id"] for claim in claims for item in claim.selected_credits.values()})
-        builds = {build.id: build for build in await BuildRepository(self._active_session).get_many(build_ids)}
+        builds = {build.id: build for build in await PostgresBuildRepository(self._active_session).get_many(build_ids)}
         account_ids = {claim.account_id for claim in claims} | {owner for owner in owners.values() if owner is not None}
         people = {
             account_id: HistoryActor(name, public_id)

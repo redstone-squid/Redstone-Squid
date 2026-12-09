@@ -15,7 +15,7 @@ from squid.core.edits.domain import EditTarget, Revision
 from squid.core.tags.models import TagAlias, TagDefinition
 
 
-class RestrictionRepository:
+class PostgresRestrictionRepository:
     """Convert official tag rows into restriction application values."""
 
     def __init__(self, active_session: Callable[[], AsyncSession]):

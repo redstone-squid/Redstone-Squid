@@ -117,7 +117,7 @@ async def test_listing_filters_sorts_and_reports_holder_facts(
             translated = await records.list_published_records(filters=smallest, page_size=5)
             assert {r.title_id for r in translated.items} == {first.title_id, second.title_id}
             assert any("编织" in record.name.inline for record in translated.items)
-            build = await uow.builds.get_by_id(small_id)
+            build = await uow.builds.get(small_id)
             assert build is not None
             assert "编织" in build.catalogue_name.inline
             (summary,) = await uow.builds.get_public_summaries([small_id])

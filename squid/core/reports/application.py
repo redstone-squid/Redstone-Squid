@@ -189,7 +189,7 @@ class CatalogueReports:
         records = {g.record_id: await self.records.get(g.record_id) for g in groups if g.record_id is not None}
         reporter_ids = {r.reporter_id for g in groups for r in g.reports if r.reporter_id is not None}
         async with self._uow_factory() as uow:
-            reporters = await uow.accounts.get_many(list(reporter_ids))
+            reporters = await uow.accounts.map_by_id(list(reporter_ids))
         cases = []
         for g in groups:
             build = None if g.build_id is None else builds.get(g.build_id)

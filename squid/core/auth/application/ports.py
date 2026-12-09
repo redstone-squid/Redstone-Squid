@@ -57,7 +57,7 @@ class WebSessionRepository(Protocol):
 class ApiKeyRepository(Protocol):
     """Persistence operations required by :class:`ApiKeyService`."""
 
-    async def add(
+    async def create(
         self,
         *,
         key_id: str,
@@ -119,7 +119,7 @@ class ImpersonationRepository(Protocol):
 
 
 class ImpersonationAccounts(Protocol):
-    async def get_by_id(self, account_id: int) -> Account | None: ...
+    async def get(self, account_id: int) -> Account | None: ...
 
 
 class ImpersonationUnitOfWork(PermissionUnitOfWork, AttributedUnitOfWork, Protocol):

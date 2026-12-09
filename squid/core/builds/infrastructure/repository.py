@@ -221,7 +221,7 @@ def _public_summary_from_selected_row(
         raise DataIntegrityError(msg, context={"build_id": row["id"]}) from exc
 
 
-class BuildRepository:
+class PostgresBuildRepository:
     """Load and save build entities within the caller's transaction."""
 
     __slots__ = ("_active_session", "_loader")
@@ -233,15 +233,15 @@ class BuildRepository:
     async def apply_files(self, build: Build, files: DraftFileEdit, author_account_id: int) -> None:
         await BuildFileEditor(self._active_session).apply(build, files, author_account_id)
 
-    async def get_by_id(self, build_id: int) -> Build | None:
+    async def get(self, build_id: int) -> Build | None:
         """Load a build and its related display facts, or return None if missing."""
         session = self._active_session()
-        stmt = select(Build).where(Build.id == build_id).options(*_mapper_load_options())
-        result = await session.execute(stmt)
-        sql_build = result.unique().scalar_one_or_none()
-        if sql_build is None:
+        statement = select(Build).where(Build.id == build_id).options(*_mapper_load_options())
+        result = await session.execute(statement)
+        build = result.unique().scalar_one_or_none()
+        if build is None:
             return None
-        return await self._loader.load(session, sql_build)
+        return await self._loader.load(session, build)
 
     async def get_for_update(self, build_id: int) -> Build | None:
         """Load a build and hold its row lock until the caller's transaction ends."""
@@ -1381,7 +1381,7 @@ class BuildRepository:
             return
 
         if store_snapshots:
-            await BuildRepository._store_source_snapshots(build, session)
+            await PostgresBuildRepository._store_source_snapshots(build, session)
 
         await session.execute(
             pg_insert(BuildSourceMessage).values(

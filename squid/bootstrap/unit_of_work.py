@@ -5,7 +5,7 @@ from functools import cached_property
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm.exc import StaleDataError
 
-from squid.core.accounts.infrastructure.repository import AccountRepository
+from squid.core.accounts.infrastructure.repository import PostgresAccountRepository
 from squid.core.actors import ActingContext
 from squid.core.auth.infrastructure.repository import PostgresApiKeyRepository
 from squid.core.auth.infrastructure.sessions import PostgresImpersonationRepository, PostgresWebSessionRepository
@@ -13,8 +13,8 @@ from squid.core.auth.infrastructure.viewer import PostgresViewerRepository
 from squid.core.builds.infrastructure.embeddings import PostgresBuildIndex
 from squid.core.builds.infrastructure.history import BuildHistoryQueries
 from squid.core.builds.infrastructure.locks import PostgresBuildLockRepository
-from squid.core.builds.infrastructure.repository import BuildRepository
-from squid.core.builds.infrastructure.restrictions import RestrictionRepository
+from squid.core.builds.infrastructure.repository import PostgresBuildRepository
+from squid.core.builds.infrastructure.restrictions import PostgresRestrictionRepository
 from squid.core.builds.infrastructure.tags import PostgresBuildTags
 from squid.core.cli_auth.repository import PostgresCliAuthorizationRepository
 from squid.core.collections.infrastructure.favourites import PostgresFavouriteRepository
@@ -29,7 +29,7 @@ from squid.core.idempotency.infrastructure.crypto import IdempotencyResponseCiph
 from squid.core.idempotency.infrastructure.repository import PostgresIdempotencyRepository
 from squid.core.media.infrastructure.image_mirrors import PostgresImageMirrorRepository
 from squid.core.media.infrastructure.repository import PostgresMediaJobRepository
-from squid.core.messages.infrastructure.repository import MessageRepository
+from squid.core.messages.infrastructure.repository import PostgresMessageRepository
 from squid.core.minecraft_auth.infrastructure.repository import PostgresMinecraftAuthorizationRepository
 from squid.core.notifications.infrastructure.repository import PostgresNotificationRepository
 from squid.core.permissions.infrastructure.repository import (
@@ -38,7 +38,7 @@ from squid.core.permissions.infrastructure.repository import (
 )
 from squid.core.persistence.provenance import PostgresWorkActivityRepository
 from squid.core.persistence.unit_of_work import SessionUnitOfWork
-from squid.core.posts.infrastructure.repository import PostRepository
+from squid.core.posts.infrastructure.repository import PostgresPostRepository
 from squid.core.records.infrastructure.candidates import PostgresRecordCandidateRepository
 from squid.core.records.infrastructure.diagnostics import PostgresRecordDiagnostics
 from squid.core.records.infrastructure.doors.region_publications import PostgresDoorRecordRegions
@@ -47,7 +47,7 @@ from squid.core.records.infrastructure.publication import PostgresRecordPublicat
 from squid.core.records.infrastructure.queries import PostgresRecordQueries
 from squid.core.records.infrastructure.queue import PostgresRecordQueue
 from squid.core.records.infrastructure.settings import PostgresRecordSettings
-from squid.core.reports.infrastructure import CatalogueReportRepository
+from squid.core.reports.infrastructure import PostgresCatalogueReportRepository
 from squid.core.schematics.infrastructure.jobs import PostgresSchematicJobRepository
 from squid.core.schematics.infrastructure.preview_publisher import PostgresSchematicPreviewRepository
 from squid.core.schematics.infrastructure.render_jobs import PostgresSchematicRenderJobRepository
@@ -69,8 +69,8 @@ from squid.core.suggestions.infrastructure.repository import PostgresSuggestionR
 from squid.core.sync.infrastructure.repository import PostgresDiscordSyncQueue
 from squid.core.tags.infrastructure.repository import PostgresTagDefinitionRepository
 from squid.core.unit_of_work import EventFact
-from squid.core.versions.infrastructure.repository import VersionRepository
-from squid.core.voting.infrastructure.repository import VoteRepository
+from squid.core.versions.infrastructure.repository import PostgresVersionRepository
+from squid.core.voting.infrastructure.repository import PostgresVoteRepository
 
 
 class SqlAlchemyUnitOfWork(SessionUnitOfWork):
@@ -125,16 +125,16 @@ class SqlAlchemyUnitOfWork(SessionUnitOfWork):
         return PostgresSettingsRepository(self._active_session)
 
     @cached_property
-    def messages(self) -> MessageRepository:
-        return MessageRepository(self._active_session)
+    def messages(self) -> PostgresMessageRepository:
+        return PostgresMessageRepository(self._active_session)
 
     @cached_property
-    def posts(self) -> PostRepository:
-        return PostRepository(self._active_session)
+    def posts(self) -> PostgresPostRepository:
+        return PostgresPostRepository(self._active_session)
 
     @cached_property
-    def versions(self) -> VersionRepository:
-        return VersionRepository(self._active_session)
+    def versions(self) -> PostgresVersionRepository:
+        return PostgresVersionRepository(self._active_session)
 
     @cached_property
     def tags(self) -> PostgresTagDefinitionRepository:
@@ -169,11 +169,11 @@ class SqlAlchemyUnitOfWork(SessionUnitOfWork):
         return PostgresCollectionRepository(self._active_session, self.builds)
 
     @cached_property
-    def accounts(self) -> AccountRepository:
+    def accounts(self) -> PostgresAccountRepository:
         if self._verification_code_pepper is None:
             message = "Account verification requires a configured pepper."
             raise InvalidStateError(message)
-        return AccountRepository(self._active_session, self._verification_code_pepper)
+        return PostgresAccountRepository(self._active_session, self._verification_code_pepper)
 
     @cached_property
     def cli_authorization(self) -> PostgresCliAuthorizationRepository:
@@ -200,8 +200,8 @@ class SqlAlchemyUnitOfWork(SessionUnitOfWork):
         return PostgresNotificationRepository(self._active_session)
 
     @cached_property
-    def votes(self) -> VoteRepository:
-        return VoteRepository(self._active_session)
+    def votes(self) -> PostgresVoteRepository:
+        return PostgresVoteRepository(self._active_session)
 
     @cached_property
     def record_settings(self) -> PostgresRecordSettings:
@@ -248,8 +248,8 @@ class SqlAlchemyUnitOfWork(SessionUnitOfWork):
         return BuildHistoryQueries(self._active_session)
 
     @cached_property
-    def builds(self) -> BuildRepository:
-        return BuildRepository(self._active_session, media_base_url=self._media_base_url)
+    def builds(self) -> PostgresBuildRepository:
+        return PostgresBuildRepository(self._active_session, media_base_url=self._media_base_url)
 
     @cached_property
     def build_locks(self) -> PostgresBuildLockRepository:
@@ -284,8 +284,8 @@ class SqlAlchemyUnitOfWork(SessionUnitOfWork):
         return PostgresInferenceRunRepository(self._active_session)
 
     @cached_property
-    def catalogue_reports(self) -> CatalogueReportRepository:
-        return CatalogueReportRepository(self._active_session)
+    def catalogue_reports(self) -> PostgresCatalogueReportRepository:
+        return PostgresCatalogueReportRepository(self._active_session)
 
     @cached_property
     def image_mirrors(self) -> PostgresImageMirrorRepository:
@@ -296,8 +296,8 @@ class SqlAlchemyUnitOfWork(SessionUnitOfWork):
         return PostgresMediaJobRepository(self._active_session)
 
     @cached_property
-    def restrictions(self) -> RestrictionRepository:
-        return RestrictionRepository(self._active_session)
+    def restrictions(self) -> PostgresRestrictionRepository:
+        return PostgresRestrictionRepository(self._active_session)
 
     @cached_property
     def build_tags(self) -> PostgresBuildTags:

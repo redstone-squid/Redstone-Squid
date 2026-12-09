@@ -145,7 +145,7 @@ class AccountService:
     async def get_account_by_id(self, account_id: int) -> Account | None:
         """Return an account by its internal identifier."""
         async with self._uow_factory() as uow:
-            return await uow.accounts.get_by_id(account_id)
+            return await uow.accounts.get(account_id)
 
     async def catalogue_preferences(self) -> Sequence[CataloguePreference]:
         async with self._uow_factory() as uow:
@@ -163,7 +163,7 @@ class AccountService:
     async def get_accounts(self, account_ids: Sequence[int]) -> dict[int, Account]:
         """Return accounts with their identities, omitting unknown IDs and batching the reads."""
         async with self._uow_factory() as uow:
-            return await uow.accounts.get_many(account_ids)
+            return await uow.accounts.map_by_id(account_ids)
 
     async def get_or_create_identity(
         self, provider: IdentityProvider, subject: str, *, consent: PrivacyNoticeReceipt | None = None
@@ -356,7 +356,7 @@ class AccountService:
     @staticmethod
     async def _merge_preview(uow: AccountUnitOfWork, absorbed_account_id: int) -> MergePreview | None:
         """Summarize what merging an account would move, or None if the account is gone."""
-        absorbed = await uow.accounts.get_by_id(absorbed_account_id)
+        absorbed = await uow.accounts.get(absorbed_account_id)
         # ORM identity columns may still be None before flush.
         if absorbed is None or absorbed.public_account_id is None:  # pyright: ignore[reportUnnecessaryComparison]
             return None
@@ -563,7 +563,7 @@ class AccountService:
         """Return every identity linked to the account, including hidden ones."""
         account_id = self._actor.require_account_id()
         async with self._uow_factory() as uow:
-            account = await uow.accounts.get_by_id(account_id)
+            account = await uow.accounts.get(account_id)
             if account is None:
                 raise AccountNotFoundError(account_id)
             return account.identities
@@ -660,7 +660,7 @@ class AccountService:
             self._uow_factory() as uow,
             uow.builds.editing(actor=account_id, operation="edit", source="alias_claim"),
         ):
-            account = await uow.accounts.get_by_id(account_id)
+            account = await uow.accounts.get(account_id)
             if account is None or account.id is None:  # pyright: ignore[reportUnnecessaryComparison]
                 raise AccountNotFoundError(account_id)
             try:

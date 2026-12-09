@@ -77,7 +77,7 @@ class _VoteSessionModelRepository(SQLAlchemyAsyncRepository[VoteSession]):
     model_type = VoteSession
 
 
-class VoteRepository:
+class PostgresVoteRepository:
     """Store voting sessions, their ballots, and the messages that display them in PostgreSQL.
 
     VoteService supplies eligibility decisions and ballot weights. This
@@ -430,7 +430,7 @@ class VoteRepository:
         row = await session.scalar(statement)
         return None if row is None else await self._to_snapshot(session, row)
 
-    async def get_by_id(self, vote_session_id: int) -> VoteSessionSnapshot | None:
+    async def get(self, vote_session_id: int) -> VoteSessionSnapshot | None:
         session = self._active_session()
         row = await _VoteSessionModelRepository(session=session, load=list(_LOAD_MENU)).get_one_or_none(
             id=vote_session_id
@@ -826,7 +826,7 @@ class VoteRepository:
             ],
         )
 
-    async def get_role_weights(self, guild_id: int, kind: VoteKind) -> Sequence[RoleWeight]:
+    async def list_role_weights(self, guild_id: int, kind: VoteKind) -> Sequence[RoleWeight]:
         session = self._active_session()
         rows = (
             await session.scalars(
@@ -941,7 +941,7 @@ class VoteRepository:
             _voter(vote): vote.weight * (-1 if choice is VoteChoice.DENY else 1) for vote, choice, _ in vote_rows
         }
 
-        target, poll = await VoteRepository._load_target(session, row)
+        target, poll = await PostgresVoteRepository._load_target(session, row)
 
         return VoteSessionSnapshot(
             id=row.id,

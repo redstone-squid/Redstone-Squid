@@ -64,4 +64,4 @@ class MessageService:
     async def get(self, message_id: int) -> Message | None:
         """Return a stored message, including deleted ones, or None if unknown."""
         async with self._uow_factory() as uow:
-            return await uow.messages.get_by_id(message_id)
+            return await uow.messages.get(message_id)

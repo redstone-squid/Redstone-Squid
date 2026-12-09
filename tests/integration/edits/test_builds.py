@@ -169,7 +169,7 @@ async def test_moderator_changes_category_in_place_and_archives_old_timings(
     with pytest.raises(RevisionConflictError):
         await edits.execute(EditCommand(BUILD_CATEGORY_EDIT, command.expected, request))
     async with factory() as uow:
-        extender = await uow.builds.get_by_id(door.id)
+        extender = await uow.builds.get(door.id)
         assert isinstance(extender, Extender)
         assert extender.extension_length == 5
         assert extender.orientation is None
@@ -218,7 +218,7 @@ async def test_reclassifying_an_entrance_preserves_shared_measurements(
         result = await edits.execute(EditCommand(BUILD_CATEGORY_EDIT, (revision,), request))
         (revision,) = result.outcome.revisions
         async with factory() as uow:
-            build = await uow.builds.get_by_id(entrance.id)
+            build = await uow.builds.get(entrance.id)
             assert type(build) is expected_type
             assert isinstance(build, Entrance)
             assert build.category.value == category
@@ -586,7 +586,7 @@ async def test_submitter_withdraws_a_pending_build_without_a_rejection_notice(
     assert current is not None
     assert current.submission_status is BuildStatus.REJECTED
     async with factory() as uow:
-        vote = await uow.votes.get_by_id(vote_id)
+        vote = await uow.votes.get(vote_id)
     assert vote is not None
     assert vote.result is VoteSessionResult.CANCELLED
     with pytest.raises(SubmissionNotPendingError):
@@ -623,7 +623,7 @@ async def test_submitter_withdraws_a_pending_edit_by_cancelling_its_vote(
 
     assert (result.submission.kind, result.submission.status) == ("edit", "cancelled")
     async with factory() as uow:
-        vote = await uow.votes.get_by_id(vote_id)
+        vote = await uow.votes.get(vote_id)
     assert vote is not None
     assert vote.result is VoteSessionResult.CANCELLED
 
@@ -840,13 +840,13 @@ async def test_build_events_and_vector_share_the_content_transaction(
         await uow.commit()
 
     async with factory() as uow, uow.builds.editing(actor=actor.require_account_id(), source="test"):
-        draft = await uow.builds.get_by_id(build.id)
+        draft = await uow.builds.get(build.id)
         assert draft is not None
         draft.description = "rolled back"
         await uow.builds.save(draft)
 
     async with factory() as uow, uow.builds.editing(actor=actor.require_account_id(), source="test"):
-        current = await uow.builds.get_by_id(build.id)
+        current = await uow.builds.get(build.id)
         assert current is not None
         assert not await uow.build_vectors.needs_vector(build.id)
         current.description = "committed"
@@ -863,7 +863,7 @@ async def test_build_events_and_vector_share_the_content_transaction(
         ]
         edited = next(item.event for item in deliveries if item.event.event_type == "build.edited")
         assert edited.payload == {"revision": current.revision}
-        saved = await uow.builds.get_by_id(build.id)
+        saved = await uow.builds.get(build.id)
         assert saved is not None
         assert await uow.build_vectors.needs_vector(build.id)
         assert await uow.build_vectors.fill_missing(build.id, saved.revision, vector)

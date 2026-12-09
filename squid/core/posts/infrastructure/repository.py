@@ -13,7 +13,7 @@ from squid.core.posts.domain import PostReference, ResourceKind, Surface
 from squid.core.posts.models import DiscordPost, DiscordPostSend
 
 
-class PostRepository:
+class PostgresPostRepository:
     """Read and update post records in the caller's transaction."""
 
     def __init__(self, active_session: Callable[[], AsyncSession]) -> None:

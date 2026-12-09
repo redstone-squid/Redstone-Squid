@@ -241,7 +241,7 @@ async def test_taking_a_build_down_rejects_it_and_closes_its_reports(
         (ReportKind.INCORRECT_DATA, ReportStatus.ACTIONED),
     }
     async with factory() as uow:
-        stored = await uow.builds.get_by_id(build.id)
+        stored = await uow.builds.get(build.id)
     assert stored is not None
     assert stored.submission_status is BuildStatus.REJECTED
 

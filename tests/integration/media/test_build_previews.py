@@ -172,7 +172,7 @@ async def test_link_and_retained_previews_reach_the_same_gallery(
         commit=True,
     )
 
-    loaded = await transact(factory, lambda uow: uow.builds.get_by_id(build.id))
+    loaded = await transact(factory, lambda uow: uow.builds.get(build.id))
     assert loaded is not None
     gallery = await media.gallery(loaded)
     assert [item.thumbnail_url for item in gallery] == [
@@ -207,14 +207,14 @@ async def test_video_only_builds_are_previewed_by_their_thumbnail(
     claim = await transact(factory, lambda uow: uow.media_jobs.claim_retained_preview(), commit=True)
     assert claim is not None
     assert claim.sha256 == sha256(b"thumbnail").hexdigest()
-    loaded = await transact(factory, lambda uow: uow.builds.get_by_id(build.id))
+    loaded = await transact(factory, lambda uow: uow.builds.get(build.id))
     assert loaded is not None
     assert PublicBuildSummary.from_build(loaded).preview is None
 
     await transact(
         factory, lambda uow: uow.media_jobs.store_retained_previews(claim, b"square", b"medium"), commit=True
     )
-    loaded = await transact(factory, lambda uow: uow.builds.get_by_id(build.id))
+    loaded = await transact(factory, lambda uow: uow.builds.get(build.id))
     assert loaded is not None
     preview = PublicBuildSummary.from_build(loaded).preview
     assert preview is not None

@@ -380,10 +380,10 @@ async def test_source_messages_commit_with_build_and_survive_run_retention(
         actor=WorkerActor(worker_name="submission-finalization"),
     ).execute(claim, now=Instant.now())
     assert isinstance(result, FinalizedBuild)
-    saved = await transact(builds, lambda uow: uow.builds.get_by_id(result.build_id))
+    saved = await transact(builds, lambda uow: uow.builds.get(result.build_id))
     assert saved is not None
     assert saved.source_messages == (MessageRef(123456, channel_id=456),)
-    stored = await transact(builds, lambda uow: uow.messages.get_by_id(123456))
+    stored = await transact(builds, lambda uow: uow.messages.get(123456))
     assert stored is not None
     assert stored.content == "Original inferred facts"
 

@@ -10,7 +10,7 @@ from whenever import Instant
 from squid.core.accounts.domain import CreditRetention, IdentityProvider, PrivacyNoticeReceipt
 from squid.core.accounts.errors import AccountDeletionBlockedError
 from squid.core.accounts.infrastructure.account_deletion import delete_account
-from squid.core.accounts.infrastructure.repository import AccountRepository
+from squid.core.accounts.infrastructure.repository import PostgresAccountRepository
 from squid.core.accounts.models import Account, AccountIdentity, AccountProfile
 from squid.core.auth.models.sessions import WebSession
 from squid.core.builds.domain import BuildStatus
@@ -96,7 +96,7 @@ async def test_deletion_keeps_credited_names_but_nothing_that_identifies_the_acc
             assert [creator["name"] for creator in historical_creators].count("Deleted account") == 2
         live_credits = cast(list[dict[str, object]], snapshots[-1]["credits"])
         assert [credit["name"] for credit in live_credits] == ["Red", "Redstoner", "Coauthor"]
-        repository = AccountRepository(lambda: session, verification_code_pepper="test-pepper")
+        repository = PostgresAccountRepository(lambda: session, verification_code_pepper="test-pepper")
         assert await repository.account_id_for_public_id(tombstone.public_account_id) is None
 
 

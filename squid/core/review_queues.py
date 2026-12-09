@@ -145,13 +145,24 @@ class CatalogueReportQueue(ReviewQueue):
 class VersionResultQueue(ReviewQueue):
     @override
     async def _pending(self, sources: QueueSources, selector: PageSelector, page_size: int) -> Page[ReviewItem]:
-        results = await sources.builds.pending_version_result_page(selector, page_size)
-        builds = {b.id: b for b in await sources.build_queries.get_summaries([r.build_id for r in results.items])}
+        pending_results_page = await sources.builds.pending_version_result_page(selector, page_size)
+        summaries_by_build_id = {
+            summary.id: summary
+            for summary in await sources.build_queries.get_summaries(
+                [pending_result.build_id for pending_result in pending_results_page.items]
+            )
+        }
         items = tuple(
-            ReviewItem(f"{r.build_id}:{r.version}", "build", str(r.build_id), r.version, builds.get(r.build_id))
-            for r in results.items
+            ReviewItem(
+                f"{pending_result.build_id}:{pending_result.version}",
+                "build",
+                str(pending_result.build_id),
+                pending_result.version,
+                summaries_by_build_id.get(pending_result.build_id),
+            )
+            for pending_result in pending_results_page.items
         )
-        return Page(items, results.total, results.next, results.prev)
+        return Page(items, pending_results_page.total, pending_results_page.next, pending_results_page.prev)
 
 
 REVIEW_QUEUES = (

@@ -361,7 +361,7 @@ class BuildQueryRepository(Protocol):
 
     async def creator_builds(self, filters: BuildListFilters) -> CreatorBuilds: ...
 
-    async def get_by_id(self, build_id: int) -> Build | None: ...
+    async def get(self, build_id: int) -> Build | None: ...
 
     async def get_many(self, build_ids: Sequence[int]) -> list[Build]: ...
 
@@ -506,7 +506,7 @@ class BuildQueryService:
         lookup does not reveal builds awaiting review.
         """
         async with self._uow_factory() as uow:
-            build = await uow.builds.get_by_id(build_id)
+            build = await uow.builds.get(build_id)
             if build is None or build.submission_status is not BuildStatus.APPROVED:
                 raise BuildNotFoundError(build_id)
             return build
@@ -514,7 +514,7 @@ class BuildQueryService:
     async def iterations(self, build: Build) -> tuple[tuple[int, ...], tuple[MeasurementChange, ...]]:
         async with self._uow_factory() as uow:
             successors = tuple(await uow.builds.approved_successors(build.id))
-            parent = await uow.builds.get_by_id(build.predecessor_id) if build.predecessor_id else None
+            parent = await uow.builds.get(build.predecessor_id) if build.predecessor_id else None
         if parent is None or parent.submission_status is not BuildStatus.APPROVED:
             return successors, ()
         before = iteration_measurements(parent)

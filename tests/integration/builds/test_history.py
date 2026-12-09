@@ -107,7 +107,7 @@ async def test_scope_closes_flushes_and_does_not_leak(sessions: async_sessionmak
     build_id = await seed(sessions)
     async with SqlAlchemyUnitOfWork(sessions, TEST_WORKER) as uow:
         async with uow.builds.editing(actor="test_worker", source="test"):
-            build = await uow.builds.get_by_id(build_id)
+            build = await uow.builds.get(build_id)
             assert build is not None
             build.description = "flushed on exit"
         await uow.commit()
@@ -138,7 +138,7 @@ async def test_noops_bookkeeping_rollback_and_direct_sql(sessions: async_session
     async with SqlAlchemyUnitOfWork(sessions, TEST_WORKER) as uow:
         with pytest.raises(ValueError, match="cancel"):  # noqa: PT012 -- verify rollback when a scope body fails
             async with uow.builds.editing(actor="test_worker", source="test"):
-                build = await uow.builds.get_by_id(build_id)
+                build = await uow.builds.get(build_id)
                 assert build is not None
                 build.description = "rolled back"
                 await uow.builds.save(build)
@@ -172,7 +172,7 @@ async def test_immutability(sessions: async_sessionmaker[AsyncSession], table: s
 async def test_concurrent_edits_record_only_the_winner(sessions: async_sessionmaker[AsyncSession]) -> None:
     build_id = await seed(sessions)
     async with SqlAlchemyUnitOfWork(sessions, TEST_WORKER) as uow:
-        original = await uow.builds.get_by_id(build_id)
+        original = await uow.builds.get(build_id)
         assert original is not None
     results: list[str] = []
 

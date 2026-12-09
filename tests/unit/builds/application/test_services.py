@@ -86,9 +86,9 @@ class FakeBuildRepository(FakeBuildEditing):
         self.denied.append(build)
 
     async def get_for_update(self, build_id: int) -> Build | None:
-        return await self.get_by_id(build_id)
+        return await self.get(build_id)
 
-    async def get_by_id(self, build_id: int) -> Build | None:
+    async def get(self, build_id: int) -> Build | None:
         if self.build is not None and self.build.id == build_id:
             return self.build
         return None

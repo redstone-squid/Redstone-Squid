@@ -17,7 +17,7 @@ from squid.core.accounts.domain import (
     PrivacyNoticeReceipt,
 )
 from squid.core.accounts.errors import AccountNotFoundError
-from squid.core.accounts.infrastructure.repository import AccountRepository
+from squid.core.accounts.infrastructure.repository import PostgresAccountRepository
 from squid.core.accounts.models import AccountIdentity as AccountIdentityValue
 from squid.core.accounts.models import MergeTicket as AccountMergeTicketModel
 from squid.core.actors import UserActor
@@ -192,14 +192,14 @@ async def test_failed_merge_restores_the_ticket_and_account_resources(
 
     service = partial(AccountService, unused_lookup, lambda: 123456, uow_factory=repository)
     code, _ticket = await service(actor=UserActor(account_id=absorbed.id)).create_merge_code()
-    merge = AccountRepository.merge
+    merge = PostgresAccountRepository.merge
 
-    async def fail_after_merge(self: AccountRepository, surviving_id: int, absorbed_id: int) -> AccountMerge:
+    async def fail_after_merge(self: PostgresAccountRepository, surviving_id: int, absorbed_id: int) -> AccountMerge:
         await merge(self, surviving_id, absorbed_id)
         raise RuntimeError("fail after transferring account resources")
 
     with monkeypatch.context() as patch:
-        patch.setattr(AccountRepository, "merge", fail_after_merge)
+        patch.setattr(PostgresAccountRepository, "merge", fail_after_merge)
         with pytest.raises(RuntimeError, match="transferring account resources"):
             await service(actor=UserActor(account_id=survivor.id)).complete_merge(code)
 

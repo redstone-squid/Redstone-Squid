@@ -15,7 +15,7 @@ from squid.core.accounts.infrastructure.attribution import public_account_ids
 from squid.core.accounts.models import Account, AccountIdentity, AccountProfile
 from squid.core.builds.application.queries import PublicBuildSummary
 from squid.core.builds.domain.models import BuildStatus
-from squid.core.builds.infrastructure.repository import BuildRepository
+from squid.core.builds.infrastructure.repository import PostgresBuildRepository
 from squid.core.builds.models import Build
 from squid.core.collections.models import Collection, CollectionEntry, CollectionVisibility
 from squid.core.collections.service import (
@@ -69,7 +69,7 @@ async def public_people(session: AsyncSession, account_ids: set[int]) -> dict[in
 
 
 class PostgresCollectionRepository:
-    def __init__(self, active_session: Callable[[], AsyncSession], builds: BuildRepository):
+    def __init__(self, active_session: Callable[[], AsyncSession], builds: PostgresBuildRepository):
         self._active_session = active_session
         self._builds = builds
 

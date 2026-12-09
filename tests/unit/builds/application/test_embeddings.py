@@ -34,7 +34,7 @@ class FakeVectorIndex(FakeBuildEditing):
     def __init__(self, build: Build) -> None:
         self.build = build
 
-    async def get_by_id(self, build_id: int) -> Build | None:
+    async def get(self, build_id: int) -> Build | None:
         return self.build if self.build.id == build_id else None
 
     async def needs_vector(self, build_id: int) -> bool:

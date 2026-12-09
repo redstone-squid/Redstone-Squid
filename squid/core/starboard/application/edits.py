@@ -125,7 +125,7 @@ class StarboardOperations:
         self, uow: StarboardEditUnitOfWork, command: EditCommand, *, missing: bool = False
     ) -> tuple[StarboardConfig | None, Revision]:
         """Lock the board and check its revision. A board that does not exist yet has revision 0."""
-        row = await uow.starboards.get_by_id(self.identity(command), for_update=True, include_archived=True)
+        row = await uow.starboards.get(self.identity(command), for_update=True, include_archived=True)
         revision = require_revision(command.expected[0], 0 if row is None else row.revision)
         if row is None and not missing:
             msg = "Starboard not found."
@@ -150,9 +150,7 @@ class StarboardEdit(FieldCommand[StarboardEditUnitOfWork, StarboardConfig, Board
         StarboardOperations.__init__(self, permissions)
 
         async def load(uow: StarboardEditUnitOfWork, command: EditCommand) -> StarboardConfig:
-            row = await uow.starboards.get_by_id(
-                int(command.expected[0].target.key), for_update=True, include_archived=True
-            )
+            row = await uow.starboards.get(int(command.expected[0].target.key), for_update=True, include_archived=True)
             if row is None or row.archived:
                 raise NotFoundError
             return row
@@ -195,7 +193,7 @@ class StarboardEdit(FieldCommand[StarboardEditUnitOfWork, StarboardConfig, Board
         await StarboardOperations.authorize_board(self, uow, actor, root.guild_id, nodes or {STARBOARD_BOARD_EDIT})
         normalized = after.config(root.id)
         await uow.starboards.lock_names(root.guild_id)
-        collision = await uow.starboards.get(root.guild_id, normalized.name)
+        collision = await uow.starboards.get_by_name(root.guild_id, normalized.name)
         if collision is not None and collision.id != root.id:
             msg = "A starboard with this name already exists."
             raise ConflictError(msg)
@@ -236,7 +234,7 @@ class StarboardCreation(StarboardOperations):
                 raise ConflictError(msg)
         if after.present:
             await uow.starboards.lock_names(after.guild_id)
-            collision = await uow.starboards.get(after.guild_id, normalized.name)
+            collision = await uow.starboards.get_by_name(after.guild_id, normalized.name)
             if collision is not None and collision.id != self.identity(command):
                 msg = "A starboard with this name already exists."
                 raise ConflictError(msg)

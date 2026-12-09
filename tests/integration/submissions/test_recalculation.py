@@ -96,7 +96,7 @@ async def test_approval_commits_once_and_preserves_build_identity(
     assert replay == result
     saved = await transact(
         partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER),
-        lambda uow: uow.builds.get_by_id(build.id or 0),
+        lambda uow: uow.builds.get(build.id or 0),
     )
     assert saved is not None
     assert saved.width == 9
@@ -133,7 +133,7 @@ async def test_permission_is_rechecked_inside_approval_transaction(
         await revision_service(repository, policy)(actor=actor)._approve_prepared(proposal, build)
     saved = await transact(
         partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER),
-        lambda uow: uow.builds.get_by_id(build.id or 0),
+        lambda uow: uow.builds.get(build.id or 0),
     )
     assert saved is not None
     assert saved.width == 3
@@ -158,7 +158,7 @@ async def test_failed_receipt_rolls_back_the_build_edit(
         await revision_service(repository, policy)(actor=actor)._approve_prepared(proposal, build)
     saved = await transact(
         partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER),
-        lambda uow: uow.builds.get_by_id(build.id or 0),
+        lambda uow: uow.builds.get(build.id or 0),
     )
     assert saved is not None
     assert saved.width == 3

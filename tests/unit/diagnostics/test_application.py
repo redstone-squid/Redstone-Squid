@@ -40,21 +40,21 @@ class FakeRepository:
         self._failing = failing
         self._delay = delay
 
-    async def save(self, report: ErrorReport) -> None:
+    async def add(self, report: ErrorReport) -> None:
         if self._failing:
             msg = "the database is down"
             raise RuntimeError(msg)
         await anyio.sleep(self._delay)
         self.saved.append(report)
 
-    async def find(self, reference: str, *, now: Instant, prefix: bool = False) -> ErrorReport | None:
+    async def find_latest_matching(self, reference: str, *, now: Instant, prefix: bool = False) -> ErrorReport | None:
         matches = self._matching(reference, now, prefix=prefix)
         return matches[0] if matches else None
 
     async def count_matching(self, reference: str, *, now: Instant, prefix: bool = False) -> int:
         return len(self._matching(reference, now, prefix=prefix))
 
-    async def list_recent(
+    async def page_recent(
         self, *, selector: PageSelector, page_size: int, now: Instant, filters: ErrorReportFilters = EVERY_REPORT
     ) -> Page[ErrorReport]:
         newest_first = sorted(self._unexpired(now, filters), key=lambda report: report.occurred_at, reverse=True)

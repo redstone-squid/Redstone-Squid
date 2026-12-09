@@ -187,7 +187,7 @@ class FakeVoteRepository:
     async def get_by_message(self, message_id: int) -> VoteSessionSnapshot | None:
         return self.session
 
-    async def get_by_id(self, vote_session_id: int) -> VoteSessionSnapshot | None:
+    async def get(self, vote_session_id: int) -> VoteSessionSnapshot | None:
         return self.session
 
     async def list_open(self, kind: VoteKind) -> Sequence[VoteSessionSnapshot]:
@@ -280,7 +280,7 @@ class FakeVoteRepository:
     async def set_emoji_preset(self, preset: EmojiPreset) -> None:
         pass
 
-    async def get_role_weights(self, guild_id: int, kind: VoteKind) -> Sequence[RoleWeight]:
+    async def list_role_weights(self, guild_id: int, kind: VoteKind) -> Sequence[RoleWeight]:
         self.role_weight_lookups.append((guild_id, kind))
         return self.role_weights.get((guild_id, kind), [])
 
@@ -604,7 +604,7 @@ async def test_race_with_another_closing_vote_returns_closed_rejection() -> None
             return replace(initial, status=VoteStatus.CLOSED, result=VoteSessionResult.DENIED)
         return initial
 
-    repository.get_by_id = get_after_mutation  # type: ignore[method-assign]
+    repository.get = get_after_mutation  # type: ignore[method-assign]
     result = await service.cast_vote(12, "deny", emoji="👎")
 
     assert result.rejection is VoteRejection.CLOSED

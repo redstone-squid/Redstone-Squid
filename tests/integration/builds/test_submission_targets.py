@@ -28,7 +28,7 @@ from squid.core.builds.domain.compatibility import CompatibilityChoice, PendingV
 from squid.core.builds.domain.credits import Credit, CreditKind, CreditRole
 from squid.core.builds.errors import InvalidBuildError
 from squid.core.builds.form import SubmissionOrigin
-from squid.core.builds.infrastructure.repository import BuildRepository
+from squid.core.builds.infrastructure.repository import PostgresBuildRepository
 from squid.core.builds.models import Build, BuildLink, Door, Extender
 from squid.core.cache import TtlCache
 from squid.core.errors import DataIntegrityError
@@ -91,7 +91,7 @@ class NoApprovedTags:
         return ()
 
 
-class PublicSummaryOnlyBuildRepository(BuildRepository):
+class PublicSummaryOnlyBuildRepository(PostgresBuildRepository):
     """Fail if the public read model falls back to aggregate hydration."""
 
     @override
@@ -121,7 +121,7 @@ async def test_repository_round_trips_and_updates_every_manifest_category(
         assert build.revision == 1
 
     loaded = [
-        await transact(repository, lambda uow, build=build: uow.builds.get_by_id(build.id))
+        await transact(repository, lambda uow, build=build: uow.builds.get(build.id))
         for build in builds
         # ORM identity columns may still be None before flush.
         if build.id is not None  # pyright: ignore[reportUnnecessaryComparison]
@@ -156,7 +156,7 @@ async def test_repository_round_trips_and_updates_every_manifest_category(
             lambda uow, build=build: uow.builds.save(build),
             commit=True,
         )
-        reloaded = await transact(repository, lambda uow, build=build: uow.builds.get_by_id(build.id))
+        reloaded = await transact(repository, lambda uow, build=build: uow.builds.get(build.id))
         assert reloaded is not None
         assert reloaded.description == f"Updated {category.value}"
         assert reloaded.revision == 2
@@ -190,7 +190,7 @@ async def test_repository_round_trips_immutable_public_sponsor_snapshot(
         commit=True,
     )
     assert build.id is not None
-    loaded = await transact(repository, lambda uow: uow.builds.get_by_id(build.id))
+    loaded = await transact(repository, lambda uow: uow.builds.get(build.id))
 
     assert loaded is not None
     assert loaded.sponsor == sponsor
@@ -339,7 +339,7 @@ async def test_submission_target_persists_only_the_exact_canonical_source_versio
     )
 
     assert isinstance(result, FinalizedBuild)
-    persisted = await transact(repository, lambda uow: uow.builds.get_by_id(result.build_id))
+    persisted = await transact(repository, lambda uow: uow.builds.get(result.build_id))
     assert persisted is not None
     assert persisted.versions == ["Java 1.21.0"]
 
@@ -791,7 +791,7 @@ async def test_account_merge_transfers_submission_and_minecraft_authorization_ow
     assert challenge == (survivor.id, java_uuid, installation_id)
     assert grant == (survivor.id, java_uuid, installation_id)
     assert java_identity_owner == survivor.id
-    assert await transact(accounts, lambda uow: uow.accounts.get_by_id(absorbed.id)) is None
+    assert await transact(accounts, lambda uow: uow.accounts.get(absorbed.id)) is None
 
 
 async def test_account_merge_rewrites_pending_payloads_and_fences_claimed_work(
@@ -1014,7 +1014,7 @@ async def test_account_merge_refuses_to_bless_a_conflicting_finalization_digest(
     with pytest.raises(DataIntegrityError, match="integrity check"):
         await transact(accounts, lambda uow: uow.accounts.merge(survivor.id, absorbed.id), commit=True)
 
-    assert await transact(accounts, lambda uow: uow.accounts.get_by_id(absorbed.id)) is not None
+    assert await transact(accounts, lambda uow: uow.accounts.get(absorbed.id)) is not None
     async with migrated_session_factory() as session:
         draft_owner = await session.scalar(
             select(SubmissionDraft.owner_account_id).where(SubmissionDraft.id == draft_id)
@@ -1159,7 +1159,7 @@ async def test_account_merge_carries_permission_rules_and_keeps_the_stricter_eff
     assert role_creator == survivor.id
     assert pattern_author == survivor.id
     assert audit == (survivor.id, survivor.id)
-    assert await transact(accounts, lambda uow: uow.accounts.get_by_id(absorbed.id)) is None
+    assert await transact(accounts, lambda uow: uow.accounts.get(absorbed.id)) is None
 
 
 async def test_imported_door_with_unknown_facts_commits_and_reloads(
@@ -1195,7 +1195,7 @@ async def test_imported_door_with_unknown_facts_commits_and_reloads(
     )
 
     assert isinstance(result, FinalizedBuild)
-    loaded = await transact(factory, lambda uow: uow.builds.get_by_id(result.build_id))
+    loaded = await transact(factory, lambda uow: uow.builds.get(result.build_id))
     assert isinstance(loaded, Door)
     assert loaded.door_dimensions == (None, 3, None)
     assert loaded.orientation is None
@@ -1242,7 +1242,7 @@ async def test_external_links_and_separate_timings_survive_durable_finalization(
         SubmissionBuildPreparation(builds, NoApprovedTags(), versions), migrated_session_factory, payload
     )
     assert isinstance(result, FinalizedBuild)
-    loaded = await transact(factory, lambda uow: uow.builds.get_by_id(result.build_id))
+    loaded = await transact(factory, lambda uow: uow.builds.get(result.build_id))
     assert isinstance(loaded, Door)
     assert set(loaded.image_urls) == {"https://imgur.com/a/example"}
     assert set(loaded.video_urls) == {"https://youtu.be/example"}
@@ -1308,7 +1308,7 @@ async def test_ingested_versions_and_restriction_categories_survive_durable_fina
         SubmissionBuildPreparation(builds, NoApprovedTags(), versions), migrated_session_factory, payload
     )
     assert isinstance(result, FinalizedBuild)
-    loaded = await transact(factory, lambda uow: uow.builds.get_by_id(result.build_id))
+    loaded = await transact(factory, lambda uow: uow.builds.get(result.build_id))
     assert loaded is not None
     assert loaded.versions == ["Java 1.21.0", "Java 1.21.1"]
     assert loaded.version_spec == "Java 1.21+"
@@ -1340,11 +1340,11 @@ async def test_version_lookup_handles_empty_duplicate_and_missing_names(
 ) -> None:
     await seed_account_and_version(migrated_session_factory)
     async with migrated_session_factory() as session:
-        assert await BuildRepository._get_versions(session, []) == []
-        versions = await BuildRepository._get_versions(session, ["Java 1.21.0", "Java 1.21.0"])
+        assert await PostgresBuildRepository._get_versions(session, []) == []
+        versions = await PostgresBuildRepository._get_versions(session, ["Java 1.21.0", "Java 1.21.0"])
         assert len(versions) == 1
         with pytest.raises(InvalidBuildError, match=r"Java 1.21.99"):
-            await BuildRepository._get_versions(session, ["Java 1.21.0", "Java 1.21.99"])
+            await PostgresBuildRepository._get_versions(session, ["Java 1.21.0", "Java 1.21.99"])
 
 
 async def test_review_outcome_notifies_every_maintainer(
@@ -1499,7 +1499,7 @@ async def test_compatibility_tracks_attestations_failures_and_breaking_releases(
         await uow.commit()
 
     async with repository() as uow:
-        loaded = await uow.builds.get_by_id(saved.id)
+        loaded = await uow.builds.get(saved.id)
         assert loaded is not None
         assert loaded.versions == [starting_version]
         assert loaded.effective_version_names == [starting_version, "Java 1.21.1"]
@@ -1528,7 +1528,7 @@ async def test_compatibility_tracks_attestations_failures_and_breaking_releases(
         await uow.commit()
 
     async with repository() as uow:
-        loaded = await uow.builds.get_by_id(saved.id)
+        loaded = await uow.builds.get(saved.id)
         assert loaded is not None
         assert loaded.effective_version_names == [starting_version, "Java 1.21.3", "Java 1.21.4"]
         evidence = {item.version: item for item in loaded.compatibility_evidence}
@@ -1549,7 +1549,7 @@ async def test_compatibility_tracks_attestations_failures_and_breaking_releases(
         )
         await uow.commit()
     async with repository() as uow:
-        loaded = await uow.builds.get_by_id(saved.id)
+        loaded = await uow.builds.get(saved.id)
         assert loaded is not None
         assert "Java 1.21.4" in (loaded.effective_version_names or ())
         assert await uow.builds.pending_version_results(saved.id) == [
@@ -1567,7 +1567,7 @@ async def test_compatibility_tracks_attestations_failures_and_breaking_releases(
         await uow.commit()
     assert set(reporters) == set(others)
     async with repository() as uow:
-        loaded = await uow.builds.get_by_id(saved.id)
+        loaded = await uow.builds.get(saved.id)
         assert loaded is not None
         assert loaded.effective_version_names == [starting_version, "Java 1.21.3"]
         assert await uow.builds.pending_version_results(saved.id) == []
@@ -1598,6 +1598,6 @@ async def test_beta_compatibility_stops_at_exclusions_and_the_release_boundary(
         saved = build.copy_for_edit()
         await transact(repository, lambda uow, saved=saved: uow.builds.save(saved), commit=True)
         async with repository() as uow:
-            loaded = await uow.builds.get_by_id(saved.id)
+            loaded = await uow.builds.get(saved.id)
             assert loaded is not None
             assert loaded.effective_version_names == expected

@@ -282,15 +282,15 @@ class FakeAccountRepository:
         )
 
     async def lock_for_edit(self, account_id: int) -> Account:
-        account = await self.get_by_id(account_id)
+        account = await self.get(account_id)
         if account is None:
             raise AccountNotFoundError(account_id)
         return account
 
-    async def get_by_id(self, account_id: int) -> Account | None:
+    async def get(self, account_id: int) -> Account | None:
         return self.accounts.get(account_id)
 
-    async def get_many(self, account_ids: Sequence[int]) -> dict[int, Account]:
+    async def map_by_id(self, account_ids: Sequence[int]) -> dict[int, Account]:
         return {
             account_id: account for account_id in account_ids if (account := self.accounts.get(account_id)) is not None
         }

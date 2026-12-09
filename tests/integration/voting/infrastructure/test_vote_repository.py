@@ -197,7 +197,7 @@ async def cast_ballot(
     weight: float,
 ) -> StoredVoteMutation | None:
     """Resolve the option the way VoteService does, then cast through the repository."""
-    snapshot = await transact(repository, lambda uow: uow.votes.get_by_id(session_id))
+    snapshot = await transact(repository, lambda uow: uow.votes.get(session_id))
     assert snapshot is not None
     option = snapshot.menu.option(option_id)
     assert option is not None
@@ -239,8 +239,8 @@ async def test_vote_aggregates_are_persisted_by_repository(
         commit=True,
     )
 
-    build = await transact(repository, lambda uow: uow.votes.get_by_id(build_session_id))
-    delete = await transact(repository, lambda uow: uow.votes.get_by_id(delete_session_id))
+    build = await transact(repository, lambda uow: uow.votes.get(build_session_id))
+    delete = await transact(repository, lambda uow: uow.votes.get(delete_session_id))
 
     assert build is not None
     assert delete is not None
@@ -355,7 +355,7 @@ async def test_custom_vote_options_are_persisted_in_order(repository: UnitOfWork
         commit=True,
     )
 
-    snapshot = await transact(repository, lambda uow: uow.votes.get_by_id(vote_session_id))
+    snapshot = await transact(repository, lambda uow: uow.votes.get(vote_session_id))
 
     assert snapshot is not None
     assert snapshot.menu == menu
@@ -387,7 +387,7 @@ async def test_selecting_the_stored_option_again_keeps_the_ballot(
     """A recount selects rather than toggles, so repeating it cannot withdraw a ballot."""
     session_id, _ = await seed_delete_log_vote(async_session_factory, pass_threshold=10, fail_threshold=-10)
     await cast_ballot(repository, session_id, 7, "approve", "👍", 1.0)
-    snapshot = await transact(repository, lambda uow: uow.votes.get_by_id(session_id))
+    snapshot = await transact(repository, lambda uow: uow.votes.get(session_id))
     assert snapshot is not None
     option = snapshot.menu.option("approve")
     assert option is not None
@@ -429,7 +429,7 @@ async def test_threshold_closure_freezes_the_deciding_ballot(
     assert mutation.session.result is expected_result
 
     assert await cast_ballot(repository, session_id, 8, "deny", "👎", 4.0) is None
-    assert await transact(repository, lambda uow: uow.votes.get_by_id(session_id)) == mutation.session
+    assert await transact(repository, lambda uow: uow.votes.get(session_id)) == mutation.session
 
 
 async def test_concurrent_votes_report_exactly_one_closure(
@@ -449,7 +449,7 @@ async def test_concurrent_votes_report_exactly_one_closure(
     assert mutations[0].just_closed
     assert sum(result is None for result in results) == 1
 
-    snapshot = await transact(repository, lambda uow: uow.votes.get_by_id(session_id))
+    snapshot = await transact(repository, lambda uow: uow.votes.get(session_id))
     assert snapshot is not None
     assert snapshot.status is VoteStatus.CLOSED
     assert len(snapshot.votes) == 1
@@ -471,7 +471,7 @@ async def test_generic_poll_persists_choices_tallies_and_due_closure(
 
     await cast_ballot(repository, session_id, 7, "one", "1️⃣", 3)
     await cast_ballot(repository, session_id, 8, "two", "2️⃣", 1)
-    snapshot = await transact(repository, lambda uow: uow.votes.get_by_id(session_id))
+    snapshot = await transact(repository, lambda uow: uow.votes.get(session_id))
 
     assert snapshot is not None
     assert snapshot.poll is not None
@@ -488,7 +488,7 @@ async def test_generic_poll_persists_choices_tallies_and_due_closure(
     assert closed.session.status is VoteStatus.CLOSED
     assert await transact(repository, lambda uow: uow.votes.list_due(Instant.now())) == []
     assert await cast_ballot(repository, session_id, 8, "one", "1️⃣", 4) is None
-    assert await transact(repository, lambda uow: uow.votes.get_by_id(session_id)) == closed.session
+    assert await transact(repository, lambda uow: uow.votes.get(session_id)) == closed.session
 
 
 async def test_generic_polls_store_null_thresholds_rather_than_sentinels(
@@ -535,7 +535,7 @@ async def test_a_poll_in_a_guild_without_settings_creates_the_settings_row(
 
     async with async_session_factory() as session:
         assert await session.get(ServerSetting, unseen_guild_id) is not None
-    snapshot = await transact(repository, lambda uow: uow.votes.get_by_id(session_id))
+    snapshot = await transact(repository, lambda uow: uow.votes.get(session_id))
     assert snapshot is not None
     assert snapshot.poll is not None
     assert snapshot.poll.guild_id == unseen_guild_id
@@ -557,7 +557,7 @@ async def test_a_poll_can_be_created_before_it_belongs_to_any_guild(
         attach=False,
     )
 
-    snapshot = await transact(repository, lambda uow: uow.votes.get_by_id(session_id))
+    snapshot = await transact(repository, lambda uow: uow.votes.get(session_id))
 
     assert snapshot is not None
     assert snapshot.poll is not None
@@ -642,7 +642,7 @@ async def test_a_poll_shown_in_two_places_tracks_both_locations(
         await record_vote_message(session, message_id=8_002, channel_id=CHANNEL_ID + 1)
     await transact(repository, lambda uow: uow.votes.attach_message(session_id, 8_002), commit=True)
 
-    snapshot = await transact(repository, lambda uow: uow.votes.get_by_id(session_id))
+    snapshot = await transact(repository, lambda uow: uow.votes.get(session_id))
     assert snapshot is not None
     assert sorted(message.id for message in snapshot.messages) == sorted((message_id, 8_002))
 
@@ -737,7 +737,7 @@ async def test_kind_and_subtype_can_transition_atomically(
             .values(choice=VoteChoice.GENERIC, label=VoteSessionOption.identifier)
         )
 
-    transitioned = await transact(repository, lambda uow: uow.votes.get_by_id(vote_session_id))
+    transitioned = await transact(repository, lambda uow: uow.votes.get(vote_session_id))
     assert transitioned is not None
     assert transitioned.kind is VoteKind.GENERIC
     assert transitioned.poll is not None
@@ -810,7 +810,7 @@ async def test_changing_only_the_kind_cannot_strand_the_existing_subtype(
                 {"id": vote_session_id},
             )
 
-    unchanged = await transact(repository, lambda uow: uow.votes.get_by_id(vote_session_id))
+    unchanged = await transact(repository, lambda uow: uow.votes.get(vote_session_id))
     assert unchanged is not None
     assert unchanged.kind is VoteKind.BUILD
 
@@ -821,7 +821,7 @@ async def test_ballot_keeps_the_card_and_alias_it_was_cast_with(
 ) -> None:
     session_id, _ = await seed_delete_log_vote(async_session_factory, pass_threshold=2)
     await cast_ballot(repository, session_id, 7, "approve", "✅", 1.0)
-    snapshot = await transact(repository, lambda uow: uow.votes.get_by_id(session_id))
+    snapshot = await transact(repository, lambda uow: uow.votes.get(session_id))
     assert snapshot is not None
     selection = snapshot.selection_for(Voter.account(7))
     assert selection is not None
@@ -931,7 +931,7 @@ async def test_an_account_takes_over_the_ballot_its_discord_identity_cast(
     async with async_session_factory.begin() as session:
         session.add(AccountIdentity(account_id=account_id, provider=IdentityProvider.DISCORD, subject="70"))
     session_id, _ = await seed_delete_log_vote(async_session_factory, pass_threshold=10, fail_threshold=-10)
-    snapshot = await transact(repository, lambda uow: uow.votes.get_by_id(session_id))
+    snapshot = await transact(repository, lambda uow: uow.votes.get(session_id))
     assert snapshot is not None
     approve, deny = snapshot.menu.option("approve"), snapshot.menu.option("deny")
     assert approve is not None
@@ -1010,7 +1010,7 @@ async def test_review_preserves_collected_ballots_and_rejects_stale_decisions(
         menu=generic_menu(GUILD_ID),
     )
     await cast_ballot(repository, session_id, 7, "one", "1️⃣", 3)
-    snapshot = await transact(repository, lambda uow: uow.votes.get_by_id(session_id))
+    snapshot = await transact(repository, lambda uow: uow.votes.get(session_id))
     assert snapshot
     counting = await transact(
         repository, lambda uow: uow.votes.transition_poll(snapshot, VoteStatus.COUNTING, claim=True), commit=True
@@ -1120,7 +1120,7 @@ async def test_review_listing_hides_sessions_the_account_voted_in(
         )
 
     voted, unvoted = await build_vote(), await build_vote()
-    snapshot = await transact(repository, lambda uow: uow.votes.get_by_id(voted))
+    snapshot = await transact(repository, lambda uow: uow.votes.get(voted))
     assert snapshot is not None
     option = snapshot.menu.option("approve")
     assert option is not None
@@ -1159,7 +1159,7 @@ async def test_ballots_carry_their_voters_public_names_but_not_hidden_ones(
     await cast_ballot(repository, session_id, shown, "approve", "👍", 1.0)
     await cast_ballot(repository, session_id, hidden, "deny", "👎", 1.0)
 
-    snapshot = await transact(repository, lambda uow: uow.votes.get_by_id(session_id))
+    snapshot = await transact(repository, lambda uow: uow.votes.get(session_id))
 
     assert snapshot is not None
     assert [(item.voter.account_id, item.display_name) for item in snapshot.selections] == [

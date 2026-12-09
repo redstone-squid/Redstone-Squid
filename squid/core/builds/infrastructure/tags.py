@@ -10,7 +10,7 @@ from squid.core.builds.application.tags import TagResolution
 from squid.core.builds.domain import normalize_tag_name
 from squid.core.builds.domain.models import RestrictionTypeLiteral
 from squid.core.builds.errors import AliasAlreadyAddedError, AliasInUseError, RestrictionNotFoundError
-from squid.core.builds.infrastructure.restrictions import RestrictionRepository, get_restriction_id
+from squid.core.builds.infrastructure.restrictions import PostgresRestrictionRepository, get_restriction_id
 from squid.core.tags.domain import TagSemanticKind
 from squid.core.tags.infrastructure.loading import definition_display_options
 from squid.core.tags.models import TagAlias, TagApplicability, TagAssignment, TagDefinition
@@ -44,7 +44,7 @@ class PostgresBuildTags:
         definition = await session.get(TagDefinition, restriction_id)
         if definition is None:
             raise RestrictionNotFoundError(str(restriction_id))
-        await RestrictionRepository(self._active_session).add_alias(definition.display_name, alias)
+        await PostgresRestrictionRepository(self._active_session).add_alias(definition.display_name, alias)
 
     async def add_restriction_alias(self, name_or_alias: str, alias: str) -> None:
         rid = await self.get_restriction_id(name_or_alias)

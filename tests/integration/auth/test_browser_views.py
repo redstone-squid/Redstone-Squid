@@ -9,7 +9,7 @@ from whenever import Instant
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.domain import IdentityProvider
-from squid.core.accounts.infrastructure.repository import AccountRepository
+from squid.core.accounts.infrastructure.repository import PostgresAccountRepository
 from squid.core.accounts.models import Account
 from squid.core.actors import ActingContext, UserActor
 from squid.core.auth.application.viewer import SessionCounts, ViewerQueries
@@ -56,7 +56,7 @@ async def test_browser_reads_and_links_are_scoped_to_the_account(
             account_id=owner.id, kind=SubscriptionKind.CREATOR, creator_id=other.public_account_id
         )
         session.add(subscription)
-        accounts = AccountRepository(lambda: session, "test-pepper")
+        accounts = PostgresAccountRepository(lambda: session, "test-pepper")
         assert await accounts.link_browser_identity(owner.id, IdentityProvider.DISCORD, "123")
         assert await accounts.link_browser_identity(owner.id, IdentityProvider.DISCORD, "123")
         assert not await accounts.link_browser_identity(other.id, IdentityProvider.DISCORD, "123")

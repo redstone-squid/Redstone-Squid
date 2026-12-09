@@ -112,7 +112,7 @@ async def test_creation_retains_identity_and_revision_and_refuses_name_reuse(
     with pytest.raises(ConflictError):
         await executor(actor=ACTOR).execute(redone.receipt.redo(undone_again.outcome.revisions))
     async with factory() as uow:
-        tombstone = await uow.starboards.get_by_id(identity, include_archived=True)
+        tombstone = await uow.starboards.get(identity, include_archived=True)
         assert tombstone is not None
         assert tombstone.archived
         assert tombstone.revision == 4
@@ -200,7 +200,7 @@ async def test_first_vote_and_creation_undo_cannot_both_win(
             "⭐",
         )
     async with factory() as uow:
-        stored = await uow.starboards.get_by_id(identity, include_archived=True)
+        stored = await uow.starboards.get(identity, include_archived=True)
         assert stored is not None
         if isinstance(undo_results[0], EditResult):
             assert stored.archived

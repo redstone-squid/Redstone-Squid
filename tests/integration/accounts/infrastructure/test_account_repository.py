@@ -288,7 +288,7 @@ async def test_unlink_removes_all_java_identities(repository: UnitOfWorkFactory[
             )
             is not None
         )
-    reloaded = await transact(repository, lambda uow: uow.accounts.get_by_id(account.id))
+    reloaded = await transact(repository, lambda uow: uow.accounts.get(account.id))
     assert reloaded is not None
     assert all(identity.provider is not IdentityProvider.JAVA for identity in reloaded.identities)
 

@@ -276,7 +276,7 @@ class PostgresStarboardRepository:
             await flush_revision(session, row, expected)
         return bool(rows)
 
-    async def get_by_id(
+    async def get(
         self, starboard_id: int, *, for_update: bool = False, include_archived: bool = False
     ) -> StarboardConfig | None:
         session = self._active_session()
@@ -344,7 +344,7 @@ class PostgresStarboardRepository:
         return await self._get_by_id(session, starboard_id)
 
     async def delete(self, guild_id: int, name: str) -> bool:
-        row = await self.get(guild_id, name, for_update=True)
+        row = await self.get_by_name(guild_id, name, for_update=True)
         if row is None:
             return False
         row.archived = True
@@ -362,7 +362,7 @@ class PostgresStarboardRepository:
         ).all()
         return await self._configs(session, rows)
 
-    async def get(self, guild_id: int, name: str, *, for_update: bool = False) -> StarboardConfig | None:
+    async def get_by_name(self, guild_id: int, name: str, *, for_update: bool = False) -> StarboardConfig | None:
         session = self._active_session()
         statement = select(StarboardConfig).where(
             StarboardConfig.guild_id == guild_id,

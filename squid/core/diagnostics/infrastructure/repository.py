@@ -25,12 +25,12 @@ class PostgresErrorReportRepository(ErrorReportRepository):
         self._active_session = active_session
 
     @override
-    async def save(self, report: ErrorReport) -> None:
+    async def add(self, report: ErrorReport) -> None:
         session = self._active_session()
         session.add(report)
 
     @override
-    async def find(self, reference: str, *, now: Instant, prefix: bool = False) -> ErrorReport | None:
+    async def find_latest_matching(self, reference: str, *, now: Instant, prefix: bool = False) -> ErrorReport | None:
         session = self._active_session()
         return await session.scalar(
             select(ErrorReport)
@@ -50,7 +50,7 @@ class PostgresErrorReportRepository(ErrorReportRepository):
         return total or 0
 
     @override
-    async def list_recent(
+    async def page_recent(
         self, *, selector: PageSelector, page_size: int, now: Instant, filters: ErrorReportFilters = EVERY_REPORT
     ) -> Page[ErrorReport]:
         order = KeysetOrder("newest", ErrorReport.occurred_at, ErrorReport.id, descending=True)

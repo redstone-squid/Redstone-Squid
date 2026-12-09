@@ -57,7 +57,7 @@ class ImpersonationService:
         async with self.factory() as uow:
             operator = uow.context.operator
             await self._authorize(operator, uow)
-            account = await uow.accounts.get_by_id(target_id)
+            account = await uow.accounts.get(target_id)
             if account is None:
                 msg = "Unknown target account."
                 raise NotFoundError(msg)
@@ -86,7 +86,7 @@ class ImpersonationService:
             session = await uow.impersonation.locked(session_id, operator.require_account_id(), binding)
             if session is None or session.revoked_at is not None or session.expires_at <= Instant.now():
                 raise AuthorizationError
-            account = await uow.accounts.get_by_id(session.target_id)
+            account = await uow.accounts.get(session.target_id)
             if account is None:
                 raise AuthorizationError
             if (

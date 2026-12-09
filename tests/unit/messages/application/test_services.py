@@ -39,7 +39,7 @@ class FakeMessageRepository:
             self.edited_at[message_id] = edited_at
         return True
 
-    async def get_by_id(self, message_id: int) -> Message | None:
+    async def get(self, message_id: int) -> Message | None:
         snapshot = self.snapshots.get(message_id)
         if snapshot is None:
             return None

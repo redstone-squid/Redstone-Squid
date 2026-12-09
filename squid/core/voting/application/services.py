@@ -89,7 +89,7 @@ class VoteService:
         self._actor = actor
         self._uow_factory = uow_factory
         self._permissions = PermissionService(uow_factory=uow_factory)
-        self._policy = policy or RoleVoteWeightPolicy(lambda guild, kind: self.get_role_weights(guild, kind))
+        self._policy = policy or RoleVoteWeightPolicy(lambda guild, kind: self.list_role_weights(guild, kind))
         self._build_owner_guild_id = build_owner_guild_id
 
     def _owner_guild_id(self, snapshot: VoteSessionSnapshot) -> int | None:
@@ -320,7 +320,7 @@ class VoteService:
 
     async def get_session(self, vote_session_id: int) -> VoteSessionSnapshot | None:
         async with self._uow_factory() as uow:
-            return await uow.votes.get_by_id(vote_session_id)
+            return await uow.votes.get(vote_session_id)
 
     async def get_session_for_message(self, message_id: int) -> VoteSessionSnapshot | None:
         """Return the session a Discord card displays, so the bot can turn a message into a session."""
@@ -512,7 +512,7 @@ class VoteService:
         *,
         review_action: str | None = None,
     ) -> VoteRejection | None:
-        current = await uow.votes.get_by_id(snapshot.id)
+        current = await uow.votes.get(snapshot.id)
         if (
             current is None
             or current.poll is None
@@ -653,7 +653,7 @@ class VoteService:
             await uow.votes.lock_configuration(guild_id)
             result = VoteConfiguration(
                 await uow.votes.get_emoji_preset(guild_id, kind),
-                tuple(sorted(await uow.votes.get_role_weights(guild_id, kind), key=lambda weight: weight.role_id)),
+                tuple(sorted(await uow.votes.list_role_weights(guild_id, kind), key=lambda weight: weight.role_id)),
             )
             await uow.commit()
             return result
@@ -690,6 +690,6 @@ class VoteService:
             )
         return EmojiPreset(guild_id, kind, menu)
 
-    async def get_role_weights(self, guild_id: int, kind: VoteKind) -> Sequence[RoleWeight]:
+    async def list_role_weights(self, guild_id: int, kind: VoteKind) -> Sequence[RoleWeight]:
         async with self._uow_factory() as uow:
-            return await uow.votes.get_role_weights(guild_id, kind)
+            return await uow.votes.list_role_weights(guild_id, kind)

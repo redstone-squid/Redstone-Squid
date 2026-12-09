@@ -62,7 +62,7 @@ class SubmissionServices:
     media_jobs: MediaProcessingJobService | None
     suggestions: SuggestionService
     tags: TagService
-    version_service: VersionService
+    versions: VersionService
     minecraft_installations: InstallationCredentialService | None
     server_releases: TtlCache[str, str | None]
     attempts: Callable[[ActingContext], SubmissionServices]
@@ -133,7 +133,7 @@ class SubmissionServices:
             self.artifacts,
             uow_factory=self.uow_factory,
             ingestor=self.schematics,
-            inference=SchematicSubmissionInference(self.forms, self.version_service),
+            inference=SchematicSubmissionInference(self.forms, self.versions),
             max_bytes=self.max_schematic_bytes,
             actor=self.context.effective,
         )
@@ -164,7 +164,7 @@ class SubmissionServices:
     def finalization_worker(self) -> SubmissionFinalizationWorker:
         return SubmissionFinalizationWorker(
             BuildSubmissionExecutor(
-                SubmissionBuildPreparation(self.builds, self.tags, self.version_service),
+                SubmissionBuildPreparation(self.builds, self.tags, self.versions),
                 drafts=self.drafts,
                 uow_factory=self.uow_factory,
                 actor=self.context.effective,

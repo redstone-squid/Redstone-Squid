@@ -15,7 +15,7 @@ from squid.core.records.application.ports import (
     RecordDiagnosticsRepository,
     RecordPublicationRepository,
     RecordQueryRepository,
-    RecordQueueRepository,
+    RecordQueue,
     RecordSettingsRepository,
 )
 from tests.support.unit_of_work import PublishingFakeUnitOfWork
@@ -45,7 +45,7 @@ class FakeDoorRegionReader(DoorRegionReader):
 
 class RecordStore(
     RecordSettingsRepository,
-    RecordQueueRepository,
+    RecordQueue,
     RecordPublicationRepository,
     RecordQueryRepository,
     RecordDiagnosticsRepository,

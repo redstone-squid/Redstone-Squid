@@ -39,7 +39,7 @@ from squid.core.builds.domain import (
 from squid.core.builds.domain.compatibility import CompatibilityChoice
 from squid.core.builds.domain.credits import name_credits
 from squid.core.builds.errors import InvalidBuildError
-from squid.core.builds.infrastructure.repository import BuildRepository
+from squid.core.builds.infrastructure.repository import PostgresBuildRepository
 from squid.core.builds.models import BUILD_CLASS_BY_CATEGORY, Build, BuildLink, Door, Entrance, Extender, OtherBuild
 from squid.core.cache import TtlCache
 from squid.core.errors import InvalidStateError, ValidationError
@@ -296,7 +296,7 @@ async def test_round_trip_is_identity_for_known_tags(
     await _resolve_and_save(migrated_session_factory, repository, build)
     assert build.id is not None
 
-    loaded = await transact(repository, lambda uow: uow.builds.get_by_id(build.id))
+    loaded = await transact(repository, lambda uow: uow.builds.get(build.id))
     assert loaded is not None
     _assert_round_trip(build, loaded)
     links, tags = tuple(loaded.links), tuple(loaded.tags)
@@ -344,7 +344,7 @@ async def test_attachment_enrichment_evidence_round_trips_as_nested_json(
     await _resolve_and_save(migrated_session_factory, repository, build)
     assert build.id is not None
 
-    loaded = await transact(repository, lambda uow: uow.builds.get_by_id(build.id))
+    loaded = await transact(repository, lambda uow: uow.builds.get(build.id))
 
     assert loaded is not None
     assert loaded.extra_info == build.extra_info
@@ -365,7 +365,7 @@ async def test_loaded_status_is_a_status_member(
     await _resolve_and_save(migrated_session_factory, repository, build)
     assert build.id is not None
 
-    loaded = await transact(repository, lambda uow: uow.builds.get_by_id(build.id))
+    loaded = await transact(repository, lambda uow: uow.builds.get(build.id))
     assert loaded is not None
     assert loaded.submission_status is BuildStatus.PENDING
 
@@ -374,7 +374,7 @@ async def test_loaded_status_is_a_status_member(
         lambda uow: uow.builds.approve(loaded),
         commit=True,
     )
-    reloaded = await transact(repository, lambda uow: uow.builds.get_by_id(build.id))
+    reloaded = await transact(repository, lambda uow: uow.builds.get(build.id))
     assert reloaded is not None
     assert reloaded.submission_status is BuildStatus.APPROVED
 
@@ -427,7 +427,7 @@ async def test_update_round_trip_preserves_category_fields(
         build.extension_time = 30
     await _resolve_and_save(migrated_session_factory, repository, build)
 
-    loaded = await transact(repository, lambda uow: uow.builds.get_by_id(build.id))
+    loaded = await transact(repository, lambda uow: uow.builds.get(build.id))
     assert loaded is not None
     _assert_round_trip(build, loaded)
 
@@ -439,7 +439,7 @@ async def test_credit_ids_follow_credits_through_edits(
     repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     build = _make_build(BuildCategory.UTILITY, account_id)
     await _resolve_and_save(migrated_session_factory, repository, build)
-    loaded = await transact(repository, lambda uow: uow.builds.get_by_id(build.id))
+    loaded = await transact(repository, lambda uow: uow.builds.get(build.id))
     assert loaded is not None
     alice, bob = loaded.credits
     assert alice.credit_id is not None
@@ -447,7 +447,7 @@ async def test_credit_ids_follow_credits_through_edits(
     edited = loaded.copy_for_edit()
     edited.credits = [bob, *name_credits(["Charlie"])]
     await _resolve_and_save(migrated_session_factory, repository, edited)
-    saved = await transact(repository, lambda uow: uow.builds.get_by_id(build.id))
+    saved = await transact(repository, lambda uow: uow.builds.get(build.id))
     assert saved is not None
     assert saved.credits[0].credit_id == bob.credit_id
     assert saved.credits[1].credit_id not in {None, alice.credit_id, bob.credit_id}
@@ -467,13 +467,13 @@ async def test_approval_and_claims_attribute_only_selected_credits(
     first = _make_build(BuildCategory.UTILITY, account_id)
     first.credits = [replace(name_credits(["Shared"])[0], proposed_account_id=public_id)]
     await _resolve_and_save(migrated_session_factory, factory, first)
-    pending = await transact(factory, lambda uow: uow.builds.get_by_id(first.id))
+    pending = await transact(factory, lambda uow: uow.builds.get(first.id))
     assert pending is not None
     assert pending.credits[0].account_id is None
     assert pending.credits[0].proposed_account_id == public_id
     assert not pending.is_maintainer(creator.id)
     await transact(factory, lambda uow: uow.builds.approve(first), commit=True)
-    approved = await transact(factory, lambda uow: uow.builds.get_by_id(first.id))
+    approved = await transact(factory, lambda uow: uow.builds.get(first.id))
     assert approved is not None
     assert approved.credits[0].account_id == public_id
     claim = await transact(
@@ -492,8 +492,8 @@ async def test_approval_and_claims_attribute_only_selected_credits(
         ),
         commit=True,
     )
-    claimed = await transact(factory, lambda uow: uow.builds.get_by_id(first.id))
-    other = await transact(factory, lambda uow: uow.builds.get_by_id(second.id))
+    claimed = await transact(factory, lambda uow: uow.builds.get(first.id))
+    other = await transact(factory, lambda uow: uow.builds.get(second.id))
     assert claimed is not None
     assert claimed.credits[0].account_id is not None
     assert claimed.credits[0].account_id != public_id
@@ -515,7 +515,7 @@ async def test_approval_and_claims_attribute_only_selected_credits(
         assert len((await uow.builds.creator_builds(name_filter)).build_ids) == 2
         assert list(await uow.suggestions.creators("Shared", limit=5)) == ["Shared"]
         assert not await uow.suggestions.creator_profiles("Shared", limit=5)
-        hidden = await uow.builds.get_by_id(first.id)
+        hidden = await uow.builds.get(first.id)
         assert hidden is not None
         assert hidden.credits[0].account_id is None
 
@@ -571,7 +571,7 @@ async def test_credit_ownership_moves_unlinked_credits_to_the_owner_once_claimed
         await _resolve_and_save(migrated_session_factory, factory, build)
         await transact(factory, lambda uow, build=build: uow.builds.approve(build), commit=True)
         builds.append(build)
-    unowned = await transact(factory, lambda uow: uow.builds.get_by_id(builds[1].id))
+    unowned = await transact(factory, lambda uow: uow.builds.get(builds[1].id))
     assert unowned is not None
     credit_id = unowned.credits[0].credit_id
     assert credit_id is not None
@@ -731,7 +731,7 @@ async def test_alias_resolves_to_canonical_display_name(
 
     # apply_build_tags rewrote the field to the canonical display name.
     assert build.component_restrictions == ["Observerless"]
-    loaded = await transact(repository, lambda uow: uow.builds.get_by_id(build.id))
+    loaded = await transact(repository, lambda uow: uow.builds.get(build.id))
     assert loaded is not None
     assert loaded.component_restrictions == ["Observerless"]
 
@@ -769,7 +769,7 @@ async def test_source_messages_round_trip(
     )
     assert frozen.id is not None
 
-    loaded = await transact(repository, lambda uow: uow.builds.get_by_id(frozen.id))
+    loaded = await transact(repository, lambda uow: uow.builds.get(frozen.id))
     assert loaded is not None
     assert loaded.submission_time == request_time
     assert loaded.completion_time is None
@@ -781,7 +781,7 @@ async def test_source_messages_round_trip(
     assert loaded.source_message_content == "the original submission text"
     # The submission link points at the request, not at a trailing image.
     assert loaded.original_link == f"https://discord.com/channels/4000/5000/{request_id}"
-    stored = await transact(repository, lambda uow: uow.messages.get_by_id(request_id))
+    stored = await transact(repository, lambda uow: uow.messages.get(request_id))
     assert stored is not None
     assert stored.author_id == 7000
     assert stored.content == "the original submission text"
@@ -808,7 +808,7 @@ async def test_saving_a_build_keeps_newer_source_message_content(
     )
     assert build.id is not None
 
-    loaded = await transact(repository, lambda uow: uow.builds.get_by_id(build.id))
+    loaded = await transact(repository, lambda uow: uow.builds.get(build.id))
     assert loaded is not None
     await transact(repository, lambda uow: uow.messages.record_edit(6100, "edited", Instant.now()), commit=True)
     edited = loaded.copy_for_edit()
@@ -819,10 +819,10 @@ async def test_saving_a_build_keeps_newer_source_message_content(
         commit=True,
     )
 
-    stored = await transact(repository, lambda uow: uow.messages.get_by_id(6100))
+    stored = await transact(repository, lambda uow: uow.messages.get(6100))
     assert stored is not None
     assert stored.content == "edited"
-    reloaded = await transact(repository, lambda uow: uow.builds.get_by_id(build.id))
+    reloaded = await transact(repository, lambda uow: uow.builds.get(build.id))
     assert reloaded is not None
     assert reloaded.description == "changed"
     assert reloaded.source_message_content == "edited"
@@ -836,7 +836,7 @@ async def test_saving_a_build_keeps_newer_source_message_content(
     await transact(repository, lambda uow: uow.messages.mark_deleted(6100, Instant.now()), commit=True)
     async with migrated_session_factory() as session:
         assert (await session.execute(generation)).scalar_one() > before_delete
-    reloaded = await transact(repository, lambda uow: uow.builds.get_by_id(build.id))
+    reloaded = await transact(repository, lambda uow: uow.builds.get(build.id))
     assert reloaded is not None
     assert reloaded.source_message_content is None
     assert reloaded.original_link == "https://discord.com/channels/4000/5000/6100"
@@ -875,7 +875,7 @@ async def test_one_message_can_source_several_builds(
     assert evidence.link == shared.link
     assert evidence.build_ids == tuple(sorted(build_ids))
     for build_id in build_ids:
-        loaded = await transact(repository, lambda uow, build_id=build_id: uow.builds.get_by_id(build_id))
+        loaded = await transact(repository, lambda uow, build_id=build_id: uow.builds.get(build_id))
         assert loaded is not None
         assert [message.id for message in loaded.source_messages] == [8000]
 
@@ -910,7 +910,7 @@ async def test_unknown_restriction_is_recorded_at_edit_time_and_round_trips(
         commit=True,
     )
     assert build.id is not None
-    loaded = await transact(repository, lambda uow: uow.builds.get_by_id(build.id))
+    loaded = await transact(repository, lambda uow: uow.builds.get(build.id))
     assert loaded is not None
     _assert_round_trip(build, loaded)
 
@@ -928,7 +928,7 @@ async def test_ambiguous_restriction_is_recorded_as_unknown(
     await _resolve_and_save(migrated_session_factory, repository, build)
     assert build.id is not None
 
-    loaded = await transact(repository, lambda uow: uow.builds.get_by_id(build.id))
+    loaded = await transact(repository, lambda uow: uow.builds.get(build.id))
     assert loaded is not None
     assert loaded.component_restrictions == []
     assert loaded.extra_info.get("unknown_restrictions") == {"component_restrictions": [AMBIGUOUS_ALIAS]}
@@ -955,7 +955,7 @@ async def test_save_persists_tags_verbatim_without_mutating_input(
     assert build.tags == []
 
     assert build.id is not None
-    loaded = await transact(repository, lambda uow: uow.builds.get_by_id(build.id))
+    loaded = await transact(repository, lambda uow: uow.builds.get(build.id))
     assert loaded is not None
     assert loaded.tags == []
     assert loaded.patterns == []
@@ -987,7 +987,7 @@ async def test_apply_build_tags_defaults_door_pattern(
         commit=True,
     )
     assert build.id is not None
-    loaded = await transact(repository, lambda uow: uow.builds.get_by_id(build.id))
+    loaded = await transact(repository, lambda uow: uow.builds.get(build.id))
     assert loaded is not None
     assert loaded.patterns == ["Regular"]
 
@@ -1006,7 +1006,7 @@ async def test_replacing_links_of_one_media_type_moves_a_shared_url(
     await _resolve_and_save(migrated_session_factory, repository, build)
 
     assert build.id is not None
-    loaded = await transact(repository, lambda uow: uow.builds.get_by_id(build.id))
+    loaded = await transact(repository, lambda uow: uow.builds.get(build.id))
     assert loaded is not None
     assert loaded.image_urls == ()
     assert loaded.video_urls == ("https://example.com/dual.png",)
@@ -1031,7 +1031,7 @@ async def test_an_unknown_door_size_stays_unknown_through_save_and_reload(
     await _resolve_and_save(migrated_session_factory, repository, build)
     assert build.id is not None
 
-    loaded = await transact(repository, lambda uow: uow.builds.get_by_id(build.id))
+    loaded = await transact(repository, lambda uow: uow.builds.get(build.id))
     assert isinstance(loaded, Door)
     assert loaded.door_dimensions == (None, None, None)
     _assert_round_trip(build, loaded)
@@ -1185,7 +1185,7 @@ async def test_round_trip_property(
     await _resolve_and_save(session_factory, repository, build)
     assert build.id is not None
 
-    loaded = await transact(repository, lambda uow: uow.builds.get_by_id(build.id))
+    loaded = await transact(repository, lambda uow: uow.builds.get(build.id))
     assert loaded is not None
     _assert_round_trip(build, loaded)
 
@@ -1220,7 +1220,7 @@ async def test_detached_build_preview_changes_only_on_explicit_save(
     repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     submitted = _make_build(BuildCategory.DOOR, account_id)
     await _resolve_and_save(migrated_session_factory, repository, submitted)
-    loaded = await transact(repository, lambda uow: uow.builds.get_by_id(submitted.id))
+    loaded = await transact(repository, lambda uow: uow.builds.get(submitted.id))
     assert loaded is not None
     assert_loaded_detached(loaded)
     assert_loaded_detached(loaded, attributes={"links", "tags"})
@@ -1237,7 +1237,7 @@ async def test_detached_build_preview_changes_only_on_explicit_save(
     assert "https://example.com/preview.png" not in loaded.image_urls
     assert loaded.tags[0].evidence != "preview evidence"
 
-    unchanged = await transact(repository, lambda uow: uow.builds.get_by_id(loaded.id))
+    unchanged = await transact(repository, lambda uow: uow.builds.get(loaded.id))
     assert unchanged is not None
     assert unchanged.width == loaded.width
     assert unchanged.revision == loaded.revision
@@ -1247,7 +1247,7 @@ async def test_detached_build_preview_changes_only_on_explicit_save(
         lambda uow: uow.builds.save(preview),
         commit=True,
     )
-    saved = await transact(repository, lambda uow: uow.builds.get_by_id(loaded.id))
+    saved = await transact(repository, lambda uow: uow.builds.get(loaded.id))
     assert saved is not None
     assert saved.width == preview.width
     assert saved.extra_info.get("unknown_patterns") == ["preview only"]
@@ -1272,7 +1272,7 @@ async def test_source_read_preserves_unclassified_links(
     )
 
     async with build_edit_session(migrated_session_factory) as session:
-        loaded = await BuildRepository(lambda: session).get_by_source_submission_draft_id(draft_id)
+        loaded = await PostgresBuildRepository(lambda: session).get_by_source_submission_draft_id(draft_id)
         assert loaded is not None
         assert not session.dirty
 
@@ -1304,7 +1304,7 @@ async def test_tracked_status_change_advances_the_revision_once(
         assert tracked.submission_status is BuildStatus.APPROVED
         await uow.commit()
     async with SqlAlchemyUnitOfWork(migrated_session_factory, TEST_WORKER) as uow:
-        loaded = await uow.builds.get_by_id(build.id)
+        loaded = await uow.builds.get(build.id)
         assert loaded is not None
         assert loaded.revision == previous_revision + 1
         assert loaded.submission_status is BuildStatus.APPROVED
@@ -1318,7 +1318,7 @@ async def test_showcase_tags_are_replaced_by_key_beside_resolved_restrictions(
     build = _make_build(BuildCategory.UTILITY, account_id)
     await _resolve_and_save(migrated_session_factory, repository, build)
     assert build.id is not None
-    loaded = await transact(repository, lambda uow: uow.builds.get_by_id(build.id))
+    loaded = await transact(repository, lambda uow: uow.builds.get(build.id))
     assert loaded is not None
     restrictions = loaded.restrictions
 
@@ -1329,7 +1329,7 @@ async def test_showcase_tags_are_replaced_by_key_beside_resolved_restrictions(
     await replace_showcase_tags(loaded, [ShowcaseTag("compact")], tags)
     await _resolve_and_save(migrated_session_factory, repository, loaded)
 
-    reloaded = await transact(repository, lambda uow: uow.builds.get_by_id(build.id))
+    reloaded = await transact(repository, lambda uow: uow.builds.get(build.id))
     assert reloaded is not None
     showcase = [
         tag.definition.stable_key for tag in reloaded.tags if tag.definition.semantic_kind is TagSemanticKind.SHOWCASE
@@ -1361,7 +1361,7 @@ async def test_edition_edit_rechecks_assigned_tags(migrated_session_factory: asy
     build.version_spec = "Java"
     with pytest.raises(InvalidBuildError, match=r"Observerless .*Bedrock only"):
         await _resolve_and_save(migrated_session_factory, repository, build)
-    loaded = await transact(repository, lambda uow: uow.builds.get_by_id(build.id))
+    loaded = await transact(repository, lambda uow: uow.builds.get(build.id))
     assert loaded is not None
     assert loaded.version_spec is None
     assert not loaded.compatibility_evidence

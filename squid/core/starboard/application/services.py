@@ -158,7 +158,7 @@ class StarboardService:
 
     async def snapshot(self, starboard_id: int) -> StarboardSnapshot | None:
         async with self._uow_factory() as uow:
-            config = await uow.starboards.get_by_id(starboard_id, for_update=True)
+            config = await uow.starboards.get(starboard_id, for_update=True)
             if config is None:
                 return None
             return StarboardSnapshot.capture(config, dict(await uow.starboards.role_multipliers(starboard_id)))
@@ -174,7 +174,7 @@ class StarboardService:
 
     async def get(self, guild_id: int, name: str) -> StarboardConfig | None:
         async with self._uow_factory() as uow:
-            return await uow.starboards.get(guild_id, name)
+            return await uow.starboards.get_by_name(guild_id, name)
 
     async def entry_state(self, starboard_id: int, origin_message_id: int) -> EntryState | None:
         """Return one entry's config, origin and score, for rendering."""

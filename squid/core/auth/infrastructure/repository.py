@@ -16,7 +16,7 @@ class PostgresApiKeyRepository:
     def __init__(self, active_session: Callable[[], AsyncSession]) -> None:
         self._active_session = active_session
 
-    async def add(
+    async def create(
         self,
         *,
         key_id: str,
@@ -29,7 +29,7 @@ class PostgresApiKeyRepository:
     ) -> ApiKey:
         """Insert and return an API credential."""
         session = self._active_session()
-        model = ApiKey(
+        api_key = ApiKey(
             key_id=key_id,
             secret_hash=secret_hash,
             label=label,
@@ -38,10 +38,10 @@ class PostgresApiKeyRepository:
             created_by_account_id=created_by_account_id,
             expires_at=expires_at,
         )
-        session.add(model)
+        session.add(api_key)
         await session.flush()
-        await session.refresh(model)
-        return model
+        await session.refresh(api_key)
+        return api_key
 
     async def get_by_key_id(self, key_id: str) -> ApiKey | None:
         """Return the credential matching its indexed public ID."""

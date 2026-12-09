@@ -175,7 +175,7 @@ async def test_typed_credits_keep_same_names_separate_and_resolve_verified_subje
     )
     await transact(repository, lambda uow: uow.builds.save(build), commit=True)
     assert build.id is not None
-    loaded = await transact(repository, lambda uow: uow.builds.get_by_id(build.id))
+    loaded = await transact(repository, lambda uow: uow.builds.get(build.id))
     assert loaded is not None
     assert loaded.credits == credits
     async with migrated_session_factory() as session:

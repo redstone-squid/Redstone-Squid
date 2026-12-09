@@ -101,7 +101,7 @@ async def test_get_many_costs_two_queries_regardless_of_account_count(
         account_ids.append(account.id)
 
     with record_queries(async_session_factory) as statements:
-        loaded = await transact(repository, lambda uow: uow.accounts.get_many(account_ids))
+        loaded = await transact(repository, lambda uow: uow.accounts.map_by_id(account_ids))
 
     assert set(loaded) == set(account_ids)
     assert len(_selects(statements)) == 2, _selects(statements)
@@ -112,7 +112,7 @@ async def test_get_many_of_nothing_touches_the_database_not_at_all(
     async_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     with record_queries(async_session_factory) as statements:
-        assert await transact(repository, lambda uow: uow.accounts.get_many([])) == {}
+        assert await transact(repository, lambda uow: uow.accounts.map_by_id([])) == {}
 
     assert statements == []
 
@@ -138,7 +138,7 @@ async def test_get_many_returns_every_identity_it_loaded(
     assert first.id is not None
     assert second.id is not None
 
-    loaded = await transact(repository, lambda uow: uow.accounts.get_many([first.id, second.id]))
+    loaded = await transact(repository, lambda uow: uow.accounts.map_by_id([first.id, second.id]))
 
     assert {identity.subject for identity in loaded[first.id].identities} == {"1", str(2**62)}
     assert {identity.subject for identity in loaded[second.id].identities} == {"2"}
@@ -272,7 +272,7 @@ async def test_create_round_trips_at_storage_precision(
     )
     assert created.id is not None
 
-    loaded = await transact(repository, lambda uow: uow.accounts.get_by_id(created.id))
+    loaded = await transact(repository, lambda uow: uow.accounts.get(created.id))
     assert loaded is not None
     assert loaded.created_at == created.created_at.round("microsecond", mode="floor")
     assert loaded.consent == created.consent

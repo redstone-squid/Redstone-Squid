@@ -46,7 +46,7 @@ class BuildEmbeddingService:
         async with self._uow_factory() as uow:
             if not await uow.build_vectors.needs_vector(event.aggregate_id):
                 return
-            build = await uow.builds.get_by_id(event.aggregate_id)
+            build = await uow.builds.get(event.aggregate_id)
             if build is None:
                 return
             text = _embedding_text(build)
@@ -101,7 +101,7 @@ def _embedding_text(build: Build) -> str:
 
 
 class EmbeddingBuildReader(Protocol):
-    async def get_by_id(self, build_id: int) -> Build | None: ...
+    async def get(self, build_id: int) -> Build | None: ...
 
 
 class BuildVectorUnitOfWork(UnitOfWork, Protocol):

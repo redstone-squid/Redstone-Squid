@@ -68,14 +68,14 @@ async def test_message_repository_rolls_back_all_changes_and_rejects_reuse(
 
     async with factory() as uow:
         messages = uow.messages
-        loaded = await messages.get_by_id(100)
+        loaded = await messages.get(100)
         assert loaded is not None
         await messages.upsert_snapshot(MessageSnapshot(id=100, channel_id=20, author_id=30, content="refreshed"))
         assert loaded.content == "refreshed"
         await messages.record_edit(100, "abandoned", Instant.now())
         await messages.mark_deleted(100, Instant.now())
         await messages.upsert_snapshot(MessageSnapshot(id=101, channel_id=20, author_id=30))
-        changed = await messages.get_by_id(100)
+        changed = await messages.get(100)
         assert changed is not None
         assert changed.is_deleted
 
@@ -85,4 +85,4 @@ async def test_message_repository_rolls_back_all_changes_and_rejects_reuse(
     assert stored.deleted_at is None
     assert await service.get(101) is None
     with pytest.raises(InvalidStateError):
-        await messages.get_by_id(100)
+        await messages.get(100)

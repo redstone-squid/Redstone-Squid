@@ -465,11 +465,11 @@ class Services:
         )
 
     @cached_property
-    def version_service(self) -> VersionService:
+    def versions(self) -> VersionService:
         return VersionService(uow_factory=self.uow_factory, actor=self.context.effective)
 
     @cached_property
-    def embedding_service(self) -> BuildEmbeddingService:
+    def build_embeddings(self) -> BuildEmbeddingService:
         return BuildEmbeddingService(self.infra.embedding_model, uow_factory=self.uow_factory)
 
     @cached_property
@@ -481,7 +481,7 @@ class Services:
         return BuildService(
             self.build_locks,
             self.restrictions,
-            self.version_service,
+            self.versions,
             self.build_tags,
             permissions=self.permissions,
             uow_factory=self.uow_factory,
@@ -491,7 +491,7 @@ class Services:
     @cached_property
     def build_queries(self) -> BuildQueryService:
         return BuildQueryService(
-            self.embedding_service, self.permissions, uow_factory=self.uow_factory, actor=self.context.effective
+            self.build_embeddings, self.permissions, uow_factory=self.uow_factory, actor=self.context.effective
         )
 
     @cached_property
@@ -509,7 +509,7 @@ class Services:
     @cached_property
     def build_inference(self) -> BuildInferenceService:
         return BuildInferenceService(
-            self.infra.text_generator, self.build_tags, self.version_service, self.infra.inference_prompt
+            self.infra.text_generator, self.build_tags, self.versions, self.infra.inference_prompt
         )
 
     @cached_property
@@ -527,7 +527,7 @@ class Services:
         return EditExecutor(
             self.uow_factory,
             {
-                DRAFT_ATTACHMENTS: DraftAttachmentsEdit(self.submissions.drafts, self.media_job_service.limits),
+                DRAFT_ATTACHMENTS: DraftAttachmentsEdit(self.submissions.drafts, self.media_jobs.limits),
                 DRAFT_ANSWERS: DraftAnswersEdit(self.submissions.drafts),
                 ALIAS_EDIT: TagAliasEdit(self.permissions),
                 PROPOSAL_EDIT: TagProposalEdit(),
@@ -624,7 +624,7 @@ class Services:
         return PublishedBuildMedia(self.uow_factory, self.infra.artifacts, public_base_url=str(base_url))
 
     @cached_property
-    def media_job_service(self) -> MediaProcessingJobService:
+    def media_jobs(self) -> MediaProcessingJobService:
         """Build durable media metadata services even when processing is disabled."""
         return MediaProcessingJobService(
             self.infra.artifacts,
@@ -635,22 +635,22 @@ class Services:
         )
 
     @cached_property
-    def media_jobs(self) -> MediaProcessingJobService | None:
+    def enabled_media_jobs(self) -> MediaProcessingJobService | None:
         if not self.config.media.enabled:
             return None
-        return self.media_job_service
+        return self.media_jobs
 
     @cached_property
     def media_cleanup(self) -> MediaStorageCleanup:
-        return MediaStorageCleanup(self.media_job_service, self.infra.artifacts, actor=self.context.effective)
+        return MediaStorageCleanup(self.media_jobs, self.infra.artifacts, actor=self.context.effective)
 
     @cached_property
     def media_processing(self) -> MediaProcessingService:
-        return MediaProcessingService(self.infra.media_processor, limits=self.media_job_service.limits)
+        return MediaProcessingService(self.infra.media_processor, limits=self.media_jobs.limits)
 
     @cached_property
     def media_runner(self) -> MediaProcessingJobRunner | None:
-        jobs = self.media_jobs
+        jobs = self.enabled_media_jobs
         if jobs is None:
             return None
         return MediaProcessingJobRunner(
@@ -678,7 +678,7 @@ class Services:
             self.infra.artifacts,
             self.schematic_jobs,
             self.infra.schematic_resources,
-            versions=self.version_service,
+            versions=self.versions,
             permissions=self.permissions,
             uow_factory=self.uow_factory,
             actor=self.context.effective,
@@ -698,11 +698,11 @@ class Services:
             build_inference=self.build_inference,
             artifacts=self.infra.artifacts,
             schematics=self.schematics,
-            media_metadata=self.media_job_service,
-            media_jobs=self.media_jobs,
+            media_metadata=self.media_jobs,
+            media_jobs=self.enabled_media_jobs,
             suggestions=self.suggestions,
             tags=self.tags,
-            version_service=self.version_service,
+            versions=self.versions,
             minecraft_installations=(
                 self.minecraft_installations if self.config.minecraft_auth.sponsor_attribution_enabled else None
             ),
@@ -739,7 +739,7 @@ class Services:
                 repository=self.suggestion_queries,
                 cache=self.infra.suggestion_cache,
                 search=self.search,
-                versions=self.version_service,
+                versions=self.versions,
                 tags=self.tags,
                 notifications=self.notifications,
                 accounts=self.accounts,
@@ -891,14 +891,14 @@ def create_api_applications(
             collections=CollectionService(services.uow_factory, actor=context.effective),
             catalogue_reports=services.catalogue_reports,
             catalogue_exports=CatalogueExports(
-                services.snapshots, services.embedding_service, services.permissions, actor=context.effective
+                services.snapshots, services.build_embeddings, services.permissions, actor=context.effective
             ),
             account_exports=AccountExports(services.snapshots, actor=context.effective),
             impersonation=services.impersonation,
             viewer_queries=services.viewer_queries,
             record_previews=RecordPreviews(
                 services.record_computation,
-                services.version_service,
+                services.versions,
                 submissions.drafts,
                 services.viewer_queries,
                 uow_factory=services.uow_factory,
@@ -941,12 +941,12 @@ def create_api_applications(
             submission_intake=submissions.intake,
             submission_inference=submissions.inference,
             suggestions=services.suggestions,
-            media_jobs=services.media_jobs,
+            media_jobs=services.enabled_media_jobs,
             published_build_media=services.published_build_media,
             minecraft_installations=services.minecraft_installations,
             minecraft_player_authorization=services.minecraft_player_authorization,
             accounts=services.accounts,
-            versions=services.version_service,
+            versions=services.versions,
             votes=services.votes,
         )
 
@@ -999,7 +999,7 @@ def create_bot_applications(
             starboards=services.starboards,
             suggestions=services.bot_suggestions,
             accounts=services.accounts,
-            versions=services.version_service,
+            versions=services.versions,
             votes=services.votes,
             vote_cards=DiscordVoteCards,
             discord_reconciliation=DiscordReconciliationService(uow_factory=services.uow_factory),
@@ -1069,7 +1069,7 @@ def create_worker_applications(
             media_runner=services.media_runner,
             media_cleanup=services.media_cleanup,
             submission_finalization=submissions.finalization_worker,
-            embeddings=services.embedding_service,
+            embeddings=services.build_embeddings,
             search_embeddings=services.search_embeddings,
             refresh_search_index=partial(refresh_search_index, services.uow_factory, actor=context.effective),
             record_queue_health=queue_health.record,

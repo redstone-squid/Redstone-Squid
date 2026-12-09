@@ -14,14 +14,14 @@ import pytest
 
 from squid.bootstrap import Services
 from squid.core.accounts.application.services import generate_verification_code
-from squid.core.accounts.infrastructure.repository import AccountRepository
+from squid.core.accounts.infrastructure.repository import PostgresAccountRepository
 
 PEPPER = "pepper-for-tests"
 
 
-def _repository() -> AccountRepository:
+def _repository() -> PostgresAccountRepository:
     # Hashing uses only the code and pepper, so these tests do not need a database session.
-    return AccountRepository(None, PEPPER)  # type: ignore[arg-type]
+    return PostgresAccountRepository(None, PEPPER)  # type: ignore[arg-type]
 
 
 @pytest.mark.parametrize("code", ["1234567890", "1000000000", "9999999999", "0", ""])
@@ -33,7 +33,7 @@ def test_the_digest_is_a_keyed_hmac_not_a_prefixed_hash(code: str) -> None:
 
 
 def test_the_digest_depends_on_the_pepper() -> None:
-    other = AccountRepository(None, "different-pepper")  # type: ignore[arg-type]
+    other = PostgresAccountRepository(None, "different-pepper")  # type: ignore[arg-type]
 
     assert other.hash_verification_code("1234567890") != _repository().hash_verification_code("1234567890")
 

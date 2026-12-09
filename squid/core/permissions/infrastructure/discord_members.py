@@ -37,7 +37,7 @@ class AccountDiscordIds:
 
     async def discord_id_for(self, account_id: int) -> int | None:
         async with self._uow_factory() as uow:
-            account = await uow.accounts.get_by_id(account_id)
+            account = await uow.accounts.get(account_id)
         if account is None:
             return None
         identity = next(iter(account.identities_for(IdentityProvider.DISCORD)), None)

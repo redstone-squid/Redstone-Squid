@@ -100,7 +100,7 @@ class ApiKeyService:
             await self._reject_beyond_owner_authority(uow, requested, owner_account_id)
             key_id = self._urlsafe_token(API_KEY_ID_BYTES)
             secret = self._urlsafe_token(API_KEY_SECRET_BYTES)
-            key = await uow.api_keys.add(
+            key = await uow.api_keys.create(
                 key_id=key_id,
                 secret_hash=self.hash_secret(secret),
                 label=label,

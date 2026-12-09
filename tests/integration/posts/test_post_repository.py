@@ -216,7 +216,7 @@ async def test_settings_messages_and_posts_share_one_transaction(
 
     async with factory() as uow:
         assert (await uow.settings.get(4000) is not None) == commit
-        assert (await uow.messages.get_by_id(100) is not None) == commit
+        assert (await uow.messages.get(100) is not None) == commit
         assert (await uow.posts.resolve(100) is not None) == commit
 
 
