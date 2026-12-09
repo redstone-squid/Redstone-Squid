@@ -2,7 +2,7 @@
 import { readSearchState, searchRoute } from "@/features/catalogue/search-route";
 import SearchPage from "@/features/catalogue/SearchPage.svelte";
 import { ApiError } from "@/api-client/api-error";
-import { searchExecute } from "@/generated/sdk.gen";
+import { browserSessionGet, searchExecute } from "@/generated/sdk.gen";
 import type { SearchResultPage } from "@/generated/types.gen";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import * as m from "@/locales/messages.gen";
@@ -28,6 +28,10 @@ if (q !== "") {
     Astro.response.status = caught.status;
   }
 }
+const baseline = results
+  ? results.title_baseline
+  : (Astro.locals.session ?? (await load(browserSessionGet({ client: Astro.locals.api }))))
+      .title_baseline;
 ---
 
 <CatalogueLayout
@@ -43,6 +47,6 @@ if (q !== "") {
     {error}
     prevHref={results?.prev ? pageHref(Astro.url, results.prev) : null}
     nextHref={results?.next ? pageHref(Astro.url, results.next) : null}
-    baselines={Astro.locals.baselines}
+    baseline={baseline}
   />
 </CatalogueLayout>

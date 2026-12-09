@@ -45,11 +45,7 @@ const props = {
   scope: "builds" as const,
   nextHref: null,
   prevHref: null,
-  baselines: {
-    selection: null,
-    default: 1,
-    options: [{ id: 1, name: "Slime", opposite: "Slimeless", aliases: [], kinds: [] }],
-  },
+  baseline: { id: 1, name: "Slime", opposite: "Slimeless", aliases: [], kinds: [] },
 };
 afterEach(() => vi.unstubAllGlobals());
 
@@ -81,7 +77,7 @@ it("distinguishes an untouched search, invalid syntax, and an empty scoped resul
     scope: "all",
     results: null,
     query: "",
-    baselines: undefined,
+    baseline: undefined,
   });
   expect(screen.getByText(m.searchStartTitle())).toBeInTheDocument();
   await rerender({ ...props, results: null, error: "Invalid syntax" });

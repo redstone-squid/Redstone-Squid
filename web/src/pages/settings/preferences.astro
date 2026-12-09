@@ -1,6 +1,6 @@
 ---
 import Preferences from "@/features/settings/Preferences.svelte";
-import { titleBaselineSet } from "@/generated/sdk.gen";
+import { titleBaselineGet, titleBaselineSet } from "@/generated/sdk.gen";
 import SettingsLayout from "@/layouts/SettingsLayout.astro";
 import { LOCALES, PUBLIC_LOCALES, localizePath } from "@/locales/locale";
 import * as m from "@/locales/messages.gen";
@@ -10,8 +10,8 @@ import { requireSession } from "@/server/session";
 import { handleSettingsPost } from "@/server/settings";
 
 requireSession(Astro);
-const { baselines, locale, requestedPath, theme, contrast } = Astro.locals;
-if (baselines === undefined) throw new ApiError(503);
+const { locale, requestedPath, theme, contrast } = Astro.locals;
+const baselines = await load(titleBaselineGet({ client: Astro.locals.api }));
 
 const result = await handleSettingsPost(Astro, "preferences", {
   baseline: async (form) => {

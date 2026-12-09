@@ -1,6 +1,6 @@
 <script lang="ts">
   import CircleHelp from "@lucide/svelte/icons/circle-help";
-  import type { BaselinePreferences } from "@/generated/types.gen";
+  import type { BaselineRestriction } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
   import Code from "@/ui/content/Code.svelte";
   import Text from "@/ui/content/Text.svelte";
@@ -16,16 +16,15 @@
    * explanation hides behind a "?"; the help page passes `explain="inline"`.
    */
   type Props = {
-    prefs: BaselinePreferences | undefined;
+    option: BaselineRestriction | null | undefined;
     url: URL;
     query?: string;
     scope?: SearchPageScope;
     explain?: "inline" | "popover";
   };
-  let { prefs, url, query = "", scope = "all", explain = "popover" }: Props = $props();
-  const option = $derived(prefs?.options.find((o) => o.id === (prefs.selection ?? prefs.default)));
+  let { option, url, query = "", scope = "all", explain = "popover" }: Props = $props();
   const filters = $derived.by(() => {
-    if (option === undefined) return [];
+    if (!option) return [];
     const filter = `restriction:${JSON.stringify(option.name)}`;
     return [
       { query: filter, label: option.name },

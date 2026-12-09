@@ -6,7 +6,7 @@
   import BuildRow from "./BuildRow.svelte";
   import RecordRow from "./RecordRow.svelte";
   import { recordHref } from "./presentation";
-  import type { BaselinePreferences, SearchResultPage } from "@/generated/types.gen";
+  import type { BaselineRestriction, SearchResultPage } from "@/generated/types.gen";
   import { searchFieldLabel } from "@/locales/vocabulary.gen";
   import * as m from "@/locales/messages.gen";
   import Button from "@/ui/actions/Button.svelte";
@@ -36,9 +36,9 @@
     error?: string;
     prevHref: string | null;
     nextHref: string | null;
-    baselines: BaselinePreferences | undefined;
+    baseline: BaselineRestriction | null | undefined;
   };
-  let { url, query, scope, results, error, prevHref, nextHref, baselines }: Props = $props();
+  let { url, query, scope, results, error, prevHref, nextHref, baseline }: Props = $props();
 
   const title = $derived(scope === "builds" ? m.navSearchBuilds() : m.searchTitle());
   const nav = $derived(searchRoute.at(url));
@@ -82,7 +82,7 @@
       clearLabel={m.navClearSearch()}
       {error}
     />
-    <BaselineHint prefs={baselines} {url} {query} {scope} />
+    <BaselineHint option={baseline} {url} {query} {scope} />
   </Layout>
   {#if results}
     <Layout pattern="stack" gap="md">

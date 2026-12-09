@@ -1,14 +1,19 @@
 ---
 import { searchHelpRoute } from "@/features/catalogue/search-route";
+import { browserSessionGet } from "@/generated/sdk.gen";
+import { load } from "@/server/api";
 import BaselineHint from "@/features/catalogue/BaselineHint.svelte";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import * as m from "@/locales/messages.gen";
 import PageHeader from "@/ui/patterns/PageHeader.svelte";
 import Text from "@/ui/content/Text.svelte";
+const baseline = (
+  Astro.locals.session ?? (await load(browserSessionGet({ client: Astro.locals.api })))
+).title_baseline;
 ---
 
 <CatalogueLayout title={m.searchHelpTitle()} canonicalPath={searchHelpRoute.path} noindex>
   <PageHeader title={m.searchHelpTitle()} />
   <Text>{m.searchByFacts()}</Text>
-  <BaselineHint prefs={Astro.locals.baselines} url={Astro.url} explain="inline" />
+  <BaselineHint option={baseline} url={Astro.url} explain="inline" />
 </CatalogueLayout>

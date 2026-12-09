@@ -640,6 +640,13 @@ function cookie(request: Request, name: string): string | undefined {
   return undefined;
 }
 
+const baselineOption = {
+  id: 21,
+  name: "No Slime Blocks",
+  opposite: "Slimeful",
+  aliases: ["Slimeless"],
+  kinds: ["Door"],
+};
 const titleBaselines = new Map<string, number | null>();
 /** Sessions that have claimed CircuitSage's unowned credit. */
 const claimed = new Set<string>();
@@ -727,6 +734,10 @@ function session(request: Request): SessionSnapshot {
       drafts_needing_attention: 0,
       review_queue: null,
     },
+    title_baseline:
+      titleBaselines.get(cookie(request, "__Host-squid_session") ?? "") === 21
+        ? baselineOption
+        : null,
     signed_in_at: display === null ? null : new Date().toISOString(),
   };
 }
@@ -1116,15 +1127,7 @@ async function routeRequest(request: Request): Promise<Response> {
       return json({ selection }, 201);
     }
     return json({
-      options: [
-        {
-          id: 21,
-          name: "No Slime Blocks",
-          opposite: "Slimeful",
-          aliases: ["Slimeless"],
-          kinds: ["Door"],
-        },
-      ],
+      options: [baselineOption],
       default: 0,
       selection: (user === undefined ? undefined : titleBaselines.get(user)) ?? null,
     });
@@ -1374,10 +1377,11 @@ async function routeRequest(request: Request): Promise<Response> {
       return json(empty);
     }
     const build =
-      request.headers.get("Squid-Title-Baseline") === "21"
+      titleBaselines.get(cookie(request, "__Host-squid_session") ?? "") === 21
         ? { ...builds[0], catalogue_name: fixtureName("Slimeful Copper Bolt 5×5") }
         : builds[0];
     const page: SearchPage = {
+      title_baseline: session(request).title_baseline,
       normalized_query: query,
       expression: null,
       items: [

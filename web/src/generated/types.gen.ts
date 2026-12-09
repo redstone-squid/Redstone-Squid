@@ -4672,6 +4672,7 @@ export type SearchPredicate = {
  * SearchResultPage
  */
 export type SearchResultPage = {
+    title_baseline?: BaselineRestriction | null;
     items: Array<BuildSearchResult | RecordSearchResult | MetadataSearchResult>;
     total: number;
     next: PageAnchor | null;
@@ -4772,6 +4773,7 @@ export type SessionSnapshot = {
     permissions: Array<string>;
     counts: SessionCounts;
     signed_in_at: string | null;
+    title_baseline?: BaselineRestriction | null;
 };
 
 /**

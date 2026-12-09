@@ -4,10 +4,8 @@ import type { APIContext } from "astro";
 import { defineMiddleware, sequence } from "astro:middleware";
 import { DEFAULT_LOCALE, localeFromPath, localizePath, unprefixedPath } from "@/locales/locale";
 import { createApiClient, forwardedFor } from "@/server/api";
-import { apiSessionCookie } from "@/server/cookies";
 import { ApiError } from "@/api-client/api-error";
-import { clearApiSession, readPreference } from "@/server/cookies";
-import { loadBaselines } from "@/server/baselines";
+import { apiSessionCookie, clearApiSession, readPreference } from "@/server/cookies";
 import { getRuntimeConfig } from "@/server/config";
 import { loadSession } from "@/server/session";
 import { findRedirect } from "@/server/redirects";
@@ -92,24 +90,8 @@ const catalogueRequest = defineMiddleware(async (context, next) => {
       inherited.session === undefined ? await loadSession(context) : inherited.session;
     let response: Response;
     try {
-      if (
-        /^\/(?:settings|search|builds|records|creators|credits|me|submissions)(?:\/|$)/.test(
-          unprefixedPath(pathname),
-        )
-      ) {
-        const cookie = context.locals.session?.user ? apiSessionCookie(context) : undefined;
-        const prefs = await loadBaselines(context.locals.api, cookie);
-        context.locals.baselines = prefs;
-        const active = prefs.options.find(
-          (option) => option.id === (prefs.selection ?? prefs.default),
-        );
-        if (active)
-          context.locals.api.setConfig({
-            headers: {
-              "Squid-Title-Baseline": String(active.id),
-            },
-          });
-      }
+      const cookie = context.locals.session?.user ? apiSessionCookie(context) : undefined;
+      if (cookie) context.locals.api.setConfig({ headers: { Cookie: cookie } });
       response = await withRequestLocale(locale, () =>
         prefixed === undefined ? next() : next(unprefixedPath(pathname) + search),
       );
@@ -132,7 +114,6 @@ const catalogueRequest = defineMiddleware(async (context, next) => {
       }
     }
     if (
-      context.locals.baselines !== undefined ||
       context.locals.session !== null ||
       context.locals.sessionError ||
       response.status >= 400 ||
