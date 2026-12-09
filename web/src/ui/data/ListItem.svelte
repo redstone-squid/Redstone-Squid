@@ -9,6 +9,8 @@
    * `unreadLabel` before the title.
    */
   type Props = {
+    /** Lets links and redirects point at this row. */
+    id?: string;
     title: string | Snippet;
     href?: string;
     description?: string;
@@ -21,6 +23,7 @@
     children?: Snippet;
   };
   let {
+    id,
     title,
     href,
     description,
@@ -35,6 +38,7 @@
 </script>
 
 <li
+  {id}
   class={cn(
     "relative isolate flex min-w-0 items-start gap-3",
     density === "compact" ? "px-3 py-2" : "px-4 py-3",
