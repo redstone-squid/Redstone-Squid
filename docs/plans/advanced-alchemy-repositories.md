@@ -1,208 +1,112 @@
-# Advanced Alchemy repository assessment
+# Repository and service design
 
-Reviewed: 2026-11-01. Scope: persistence adapters in this codebase.
+Design proposal, audited against commit `921f39517`. The audit inventoried the concrete
+unit of work, scanned tracked Python sources for repository and service definitions, and
+traced representative calls from the API, bot and worker through application code to SQL.
+The counts below describe source structure. They do not measure traffic or database latency.
 
-Follow-up, 2026-11-02: the settings primary-key defect described below is fixed by configuring
-`id_attribute = "server_id"`. PostgreSQL regression coverage now exercises existing-row settings
-updates, locale changes and clearing, and guild removal/rejoining. The original assessment and
-pre-fix reproducer are retained below as historical evidence; the broader adoption proposal remains open.
+## The design to use
 
-Keep Advanced Alchemy and expand it selectively during the planned move to application-owned units of
-work. Do not schedule a blanket migration or require every repository to inherit from it. Audit the
-existing helpers first: settings updates already have a reproducible primary-key configuration defect.
+Give each application service a workflow its callers recognize. Give it a typed view of the
+database operations that workflow needs. Several adapters can participate in one transaction,
+and several workflows can share an adapter. Use direct SQLAlchemy by default. Use a private
+Advanced Alchemy model repository when several ordinary operations benefit from the same
+loading or querying configuration. Keep the public interface small enough that every method
+has a caller and a defined result.
 
-This is a design assessment, not an implementation decision. Runtime code and dependencies are unchanged.
-
-## Existing foundation
-
-- `uv.lock` already selects Advanced Alchemy 1.12.0 and SQLAlchemy 2.1.6.
-- BaseAsyncRepository already subclasses
-  `SQLAlchemyAsyncRepository`. Versions, settings, and voting use private model repositories built on it.
-- The [shared entity base](../../squid/core/persistence/base.py) already includes Advanced Alchemy's
-  `BasicAttributes`, alongside `MappedAsDataclass`. Adoption does not require replacing our models.
-- The [database engine](../../squid/core/persistence/engine.py) owns the session factories and uses
-  `expire_on_commit=False`. Most repositories open short sessions and return loaded, detached entities.
-- Entity unification is implemented; its second phase,
-  application-owned units of work, has not started. The current contract is documented in
-  [Entities and persistence](../models.md).
-
-Advanced Alchemy therefore adds no new dependency decision here. The question is whether broader use
-of its repository API improves the persistence code enough to justify migration and semantic review.
-
-## What the competing proposals establish
-
-The strongest case for broader adoption is a consistent set of typed model operations backed by a
-library we already use. Unified entities and existing sessions make incremental composition practical.
-Upstream can maintain ordinary bulk operations and loading machinery; our code can concentrate on
-domain-specific persistence. Neither a framework switch nor a schema migration is needed.
-
-The strongest objection is limited benefit from a separate retrofit. Diagnostics already saves a row
-with a transaction context and `session.add`. API-key creation could replace explicit commit/refresh
-calls, but still needs construction, a domain-facing adapter, and its guarded usage update. Adding model
-helper classes and configuration can consume the apparent reduction. Large repositories contain
-authorization predicates, transactions, projections, and state machines that remain our responsibility.
-
-Independent adoption, skeptical, and capability reviews converged after challenging those examples:
-evaluate helpers in the first unit-of-work slice, rather than migrating every current adapter first.
-The repeated session-factory contexts disappear when transaction ownership moves; Advanced Alchemy
-alone does not remove them. Treat it as an optional implementation tool within a consistent transaction
-architecture. Do not measure success by the proportion of repositories inheriting from one base class.
-
-## Where broader use fits
-
-| Area | Assessment |
+| When adding a method | Where it belongs |
 |---|---|
-| Versions, settings, voting model helpers | Keep the existing integration; review transaction policy as workflows move to units of work. |
-| Diagnostics and API-key entity operations | Best bounded candidates for a comparison: ordinary insertion, lookup, counts, and ordered lists. |
-| Tags, posts, messages, permissions, accounts | Consider individual ordinary entity operations; retain conditional writes, conflict policies, and projections. |
-| Builds, account merging, submission finalization | Preserve aggregate transaction boundaries, explicit loading, and revision guards. Helpers may operate inside the same session. |
-| Events, sync, schematic jobs, media jobs, notifications | Preserve queue claims, leases, fencing, and acknowledgement behavior; reuse the existing queue abstractions. |
-| Search, suggestions, records | Preserve query-specific SQL and result shapes. A generic query wrapper needs a concrete benefit. |
-| CLI and Minecraft authorization, browser sessions, idempotency | Preserve atomic consumption, reservation, expiry, and conditional state transitions. |
+| A rule computable from values already loaded | The entity or domain policy. For example, a build knows who maintains it. |
+| An actor asks to change something | The application service authorizes the operation, obtains locks through its ports, coordinates writes and events, and commits the unit of work. Editor operations that need revision checks and replay use the existing edit executor. |
+| A caller needs to display, search or export data | An application query specifies visibility and result shape. Its adapter selects the needed columns, applies predicates in SQL, and owns ordering, pagination and loading. A small feature can keep its reads and writes together. |
+| A workflow needs to load or persist an entity | Its repository exposes the operation's real semantics. A tracked entity can change in place. Add an explicit save when it coordinates other persistence work, as build saving does. |
+| A worker claims, completes or retries work | A queue adapter owns the database predicates and claim token. Commit the claim, do external work, and verify ownership in the completion transaction. Reuse `ClaimedRowQueue` where the queue's claim and acknowledgement rules fit. |
+| Two features repeat the same database mechanics | Share the SQL implementation once their contracts match. Existing examples include keyset paging, revision flushing and queue claims. Keep feature-specific return types at the call site. |
 
-These are method-level choices. A repository can benefit from an Advanced Alchemy helper for a lookup
-while keeping an explicit PostgreSQL statement for its write.
+The composition root already implements most of this design. `Services` binds services to
+an invocation and its effective actor. A workflow declares a unit-of-work protocol listing
+the adapters it needs. Each of the 59 cached adapter properties on `SqlAlchemyUnitOfWork`
+binds to the same guarded session accessor. A helper that participates in a caller's write
+receives that active unit of work. Uncommitted exit rolls back and commit ends repository
+access. These rules also apply when an adapter calls Advanced Alchemy.
+[Service composition](../../squid/bootstrap/__init__.py) ·
+[Transaction composition](../../squid/bootstrap/unit_of_work.py) ·
+[Entity and transaction conventions](../models.md)
 
-## Semantics that must survive
+**Method contracts.** For new methods, use `get` for an optional single result, qualify
+alternate keys (`get_by_message`), and say when a read takes a lock (`get_for_update`).
+Use a domain verb for a conditional write such as `consume`, `settle` or `claim`.
+For bulk and paginated reads, specify ordering, duplicate IDs, missing rows, visibility
+and totals where they matter. For example, build `get_many` repeats duplicate IDs and
+omits missing rows, while `get_builds_by_id` preserves holes. The only direct caller of
+the latter found in tracked Python is a query-count test. Revisit that contract when moving
+these reads. Existing names can move with their callers during feature work.
 
-- [Message upserts](../../squid/core/messages/infrastructure/repository.py) preserve the original
-  `observed_at`; deletion records only the first deletion time.
-- [Post writes](../../squid/core/posts/infrastructure/repository.py) advance revisions only when newer,
-  and distinguish a duplicate message ID from a conflicting live post.
-- [API-key usage updates](../../squid/core/auth/infrastructure/repository.py) include the throttling predicate
-  in the update itself. Replacing that with read, mutate, and generic update would change concurrency behavior.
-- [OAuth state consumption](../../squid/core/auth/infrastructure/sessions.py) uses `DELETE ... RETURNING`
-  so a credential is consumed once.
-- [Diagnostics lookup](../../squid/core/diagnostics/infrastructure/repository.py) chooses the newest match
-  when several reports share a short reference. A uniqueness-assuming lookup would change that contract.
-- [Account merging](../../squid/core/accounts/infrastructure/repository.py) and
-  [submission finalization](../../squid/core/submissions/infrastructure/finalization_repository.py) coordinate
-  multiple writes in a transaction. Library helpers must not commit individual steps.
-- [ClaimedRowQueue](../../squid/core/persistence/queue.py) explicitly supports caller-owned sessions after
-  an earlier implementation committed a transaction it did not own. Its
-  [integration tests](../../tests/integration/persistence/test_claimed_row_queue.py) cover rollback.
-- [Notification claims](../../squid/core/notifications/infrastructure/repository.py) return recipient
-  details in one statement, with a [query-count test](../../tests/integration/notifications/test_repository.py).
-  Loading entities and then updating each one would lose that guarantee.
+**Advanced Alchemy.** The lockfile selects 1.12.0. Voting's private
+`_VoteSessionModelRepository` uses the active session and the same relationship loads for
+lookup by ID and listing open sessions. Voting still owns the snapshot returned to callers.
+Settings and versions now use SQLAlchemy directly. A single `session.get` or `session.add`
+is already a complete implementation for many ordinary methods. Where a model helper earns
+its place, check the mapped primary key, flush/refresh and exception behavior, and keep commit
+with the application. Explicit SQL remains appropriate for conditional writes, aggregate
+projections and lock ordering. A service base that forwards CRUD would expose operations
+without deciding who may perform them.
+[Voting adapter](../../squid/core/voting/infrastructure/repository.py) ·
+[Advanced Alchemy repository guide](https://advanced-alchemy.litestar.dev/latest/usage/repositories/basics.html)
 
-## Current upstream capabilities
+## Findings across the codebase
 
-Advanced Alchemy supports existing sessions, custom SQLAlchemy expressions, model loading options,
-bulk operations, and a query repository for custom statements. Specialized SQL is compatible with using
-the library; complexity alone is not a reason to reject it.
-[Repository overview](https://advanced-alchemy.litestar.dev/latest/usage/repositories/basics.html).
+Counts refer to public methods and properties declared directly on the concrete class.
+A reason to split is two groups of callers needing different responsibilities. Method
+count alone is a poor guide, as the permissions and builds examples illustrate.
 
-Version 1.12.0 adds native PostgreSQL conflict handling to eligible `upsert_many` calls. It falls back
-when the conflict key or operation is unsuitable. That improvement does not make every method named
-"upsert" an atomic replacement for our existing conflict statements.
-[Release notes](https://advanced-alchemy.litestar.dev/latest/changelog.html).
+| Area | Finding and disposition |
+|---|---|
+| Builds | `BuildRepository` has 33 public members spanning aggregate writes, catalogue projections and compatibility reporting. Application code already distinguishes `BuildQueryService` from `BuildService`, yet both use `uow.builds`. Extract compatibility first, then give catalogue projections their own adapter. |
+| Accounts | `AccountRepository` has 52 public members and `AccountService` has 37. Public creator projections, credit claims, identity verification and account merges have distinct callers. Start with creator-profile reads or the claim review workflow. Preserve atomic ticket consumption, credit rewrites and build history when working on merges. |
+| Voting, guild settings | `VoteRepository` has 27 public members. Guild settings editors use its emoji presets and role weights, vote casting reads guild membership, and vote lifecycle methods change sessions. Extract configuration with its lock into a focused adapter shared by settings and voting. Keep membership and vote reads in the same scope when casting. |
+| Notifications, starboard | Subscription edits, inbox reads, event materialization and delivery claims share one notification adapter. Delivery is a natural worker-facing split. Starboard configuration edits and reaction recounting also have separate callers. Preserve notification recipient projection in the claim statement and starboard recount semantics. |
+| Permissions, edits, settings, tags, versions | Permission checks and administration already have separate services. Administration has 37 public members but grant, include and assignment changes depend on common authority and graph revision rules. Keep those rules together. Reuse the edit executor for reversible settings and definition changes. Keep version ordering and tag moderation decisions explicit. |
+| Records, door ranges, catalogue, collections, suggestions, search, reports | Record queries, candidates, diagnostics, publication and queues already have separate adapters. Use these as examples for catalogue reads. Keep suggestions and search as typed queries, including stable page totals. Collections combine locked edits with visible item resolution. A collection reader can consume build summaries through a narrow read port. Catalogue statistics, exports and reports may compose several readers. |
+| Submissions, schematics, media, artifacts | Drafts, finalization attempts, recalculation, intake, inference and rendering already have distinct owners. Finalization must validate the current claim and commit the resulting build with the draft transition. Media jobs mix serving content, staging, cleanup and processing. Separate content reads first if those callers grow. Binary artifact storage has its own lifecycle outside the SQL transaction. |
+| Auth, CLI authorization, Minecraft authorization, idempotency | Keep the exact consume, reserve, expiry and guarded update statements. For example, OAuth state consumption chooses the winner in the database, and API-key use is updated subject to a throttling predicate. Generic read-then-update would change concurrency behavior. |
+| Events, sync, work activity | Keep transactional event publication, claimed delivery/reconciliation, and activity queries as distinct capabilities. Worker queue health and database listeners have process-owned connections. These are valid lifetimes alongside application transactions. |
+| Messages, posts, reactions, community | Preserve the first observation/deletion of a message and the revision guards on a post. Recording a sent post and its message belongs in one transaction. Reaction policies and community relay behavior can remain application or domain services without manufacturing a model repository. |
+| Diagnostics, favourites | Keep small focused adapters. Diagnostics resolves a short reference to the newest eligible report and also computes daily counts. Generic single-row lookup and generic list pagination would obscure those contracts. |
+| Clients, shared libraries and tooling | The API and Discord handlers share core workflows. The vote-outcome worker already consumes narrow reader/writer protocols. Web, CLI and Minecraft integrations consume transport contracts. The standalone `squid-storage` PostgreSQL session store owns lease-checked saves and admission reservations, a separate persistence contract. Migrations, maintenance scripts and export snapshots have explicit database lifetimes. |
 
-Repository defaults include `auto_commit=False`, `auto_expunge=False`, `auto_refresh=True`, and
-`wrap_exceptions=True`. Migration must explicitly review refreshes, exception types, and transaction
-ownership. Existing settings/version calls that opt into automatic commits are not a template for
-multi-step application transactions.
-[Repository API](https://advanced-alchemy.litestar.dev/latest/reference/repository.html).
+## First implementation slices
 
-Inspection of the installed 1.12.0 implementation adds several practical qualifications:
+1. **Build compatibility.** Introduce `Services.build_compatibility` for reporting, viewing and
+   settling version results. Give its unit of work access to build lookup/locking, permissions,
+   and a new `version_reports` adapter. Move the report SQL, pending tallies and settlement into
+   that adapter. Both build saving and report settlement refresh compatibility and validate tag
+   editions. Give that operation one implementation callable with their active session. Preserve
+   advisory-lock order, one pending result per reporter/build/release, and reporter IDs returned
+   on settlement. Switch the HTTP endpoints, Discord feedback and submission commands, and the
+   shared review queue together. Keep the public HTTP and Discord interactions stable.
+   [Service](../../squid/core/builds/application/services.py) ·
+   [SQL](../../squid/core/builds/infrastructure/repository.py) ·
+   [Review queue](../../squid/core/review_queues.py)
+2. **Build catalogue reads.** Bind the projection methods of the existing
+   `BuildQueryRepository` to a `build_queries` adapter. The protocol also includes full entity
+   loading. Let full-detail callers share the aggregate loader and move summary/list/count/filter
+   SQL together. Migrate record preview, notifications, collections and catalogue statistics
+   according to the shape each consumes. Check approved-only visibility, requested ID order,
+   empty pages, detached results and query counts against the current implementation.
+   [Query contract](../../squid/core/builds/application/queries.py) ·
+   [Query-count tests](../../tests/integration/builds/test_build_query_counts.py)
+3. **Choose the next feature by demand.** Vote configuration is a bounded extraction with
+   an existing settings consumer. Account creator reads are a larger extraction with a public
+   visibility contract. Either can proceed independently. For each, follow the feature from
+   caller through service, unit-of-work protocol and adapter, migrate its test doubles, and
+   remove the old entry points in the same slice.
 
-- `get_or_upsert` and single-object `upsert` still look up before writing. They cannot mechanically
-  replace [idempotency reservation](../../squid/core/idempotency/infrastructure/repository.py), whose
-  `ON CONFLICT DO NOTHING RETURNING` decides the winning caller in the database.
-- `get_or_upsert(with_for_update=True)` does not pass that lock to its initial lookup; it passes it
-  to the later refresh. Audit each method's behavior rather than inferring locking from its signature.
-- `add` flushes immediately even with `auto_commit=False`. Default refresh adds another operation.
-  A unit of work must account for flush timing, generated values, and constraint-error timing.
-- The default window-count path in `get_many_and_count` returns zero when the fetched page is empty.
-  Our search has explicit beyond-the-last-page total semantics; retain its query or choose a separate
-  count and test the result.
-- Exception wrapping changes SQLAlchemy exceptions into Advanced Alchemy exceptions. Preserve existing
-  catches with `wrap_exceptions=False` where appropriate, or translate deliberately at the adapter boundary.
-
-These observations concern the installed version's source and database-free behavioral probes. They
-are not measurements of PostgreSQL throughput or a claim that every library operation has these limitations.
-
-## Audit the existing settings helper first
-
-`_ServerSettingModelRepository` inherits `id_attribute = "id"`, while `ServerSetting` has the single
-primary key `server_id`. Calling `update` raises `RepositoryError`, caused by
-`AttributeError: 'ServerSetting' object has no attribute 'id'`, before executing SQL. This affects the
-existing-row branches of `set`, `set_locale`, and `on_guild_remove`; successful insertion or lookup does
-not exercise the failing path.
-
-The failure reproduces with the locked dependencies and no running database:
-
-```python
-import anyio
-from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
-
-from squid.core.settings.infrastructure.repository import _ServerSettingModelRepository
-from squid.core.settings.models import ServerSetting
-
-
-async def main() -> None:
-    engine = create_async_engine("postgresql+asyncpg://unused:unused@localhost/unused")
-    try:
-        async with AsyncSession(engine) as session:
-            repository = _ServerSettingModelRepository(session=session)
-            await repository.update(ServerSetting(server_id=123))
-    finally:
-        await engine.dispose()
-
-
-anyio.run(main, backend="asyncio")
-```
-
-Set the helper's `id_attribute` to `"server_id"` in a separate fix and cover insert-then-update,
-locale updates, and guild removal against PostgreSQL. Review concurrent settings creation separately:
-the current lookup-then-insert paths also need an explicit conflict policy. This is an integration
-configuration defect, not evidence that Advanced Alchemy cannot support the model. No runtime fix is
-included in this assessment.
-
-## Proposed sequence and adoption criteria
-
-1. Fix and test the existing settings configuration. Audit the three current helpers for identifier,
-   commit, refresh, exception, and conflict behavior before treating them as migration examples.
-2. Build on the completed entity unification, starting with a
-   small write workflow such as version creation. Establish an explicit terminal commit, rollback on
-   exceptions/cancellation or uncommitted exit, and one session per operation. Retain the existing
-   engine, mapped entities, ports, and transport schemas.
-3. Compare direct SQLAlchemy and an Advanced Alchemy helper within that same transaction design.
-   Diagnostics lists/counts or API-key add/lookup are bounded additional candidates if the first slice
-   does not exercise enough reusable operations. Do not roll out a separate repository-wide conversion.
-4. Adopt helpers where they demonstrably remove repeated code or make loading/query contracts clearer.
-   Preserve specialized methods and SQL in the same session. Keep generic CRUD internal so callers
-   cannot bypass revision guards or other domain operations through an inherited `update` or `delete`.
-5. Expand opportunistically as workflows migrate or need substantive changes. If helpers merely wrap
-   an already short statement, keep the direct implementation. Framework services, middleware, model
-   bases, caching, and database portability are separate decisions with no demonstrated need here.
-
-For the pilot, use `auto_commit=False` and `auto_expunge=False`; choose `auto_refresh` and exception
-wrapping explicitly per operation. A retained attached entity can often be mutated and flushed by the
-unit of work without a generic repository `update` at all. Keep generated-value loading deliberate.
-
-Accept a migrated operation only when its tests establish:
-
-- The same public return values, missing-row behavior, errors, ordering, and pagination totals.
-- Correct primary keys, loaded relationships, generated values, and usable detached results.
-- Whole-operation rollback, explicit commit, and session isolation; later aggregate slices must prove
-  rollback across repositories and preserve audit/event writes in the same transaction.
-- Real PostgreSQL concurrency behavior for any conflict, revision, reservation, or claim operation touched.
-- No unnecessary queries or refreshes, using the existing `record_queries` test helper; preserve current
-  query-count contracts and distinguish measured query counts from unmeasured latency claims.
-
-There is no demonstrated project-wide performance win or quantified maintenance saving yet. The pilot
-should establish those benefits before committing to a broader migration; it can also conclude that
-direct SQLAlchemy remains clearer for a particular operation.
-
-## Verification of this assessment
-
-The locked environment imports Advanced Alchemy 1.12.0 with SQLAlchemy 2.1.6 on Python 3.14.8.
-The settings failure was reproduced with a real `AsyncSession` and guards proving that execution,
-flush, and refresh were never called. Separate database-free probes checked add defaults, initial
-lookup locking, and empty window-count results.
-
-Project-wide `just typecheck` passed with zero errors, using a writable temporary uv cache. The focused
-entity architecture, settings service, version service, and API-key repository checks passed: 230 tests.
-Those checks do not cover the settings update defect. No PostgreSQL migration or performance experiment
-was run, and no production code or dependency was changed. Installed commit hooks cover Markdown
-whitespace; `git diff --check` is also required before each commit.
+Validate moved policy with service tests and persistence behavior against PostgreSQL. For the
+first slice use the existing build service, round-trip, submission target and bot feedback
+tests. Exercise rollback of report writes and compatibility refresh together. For catalogue
+reads use the pagination and query-count tests. The existing architecture tests cover transaction
+ownership and dependency direction. A change to class structure alone gives no basis for a
+performance claim.
+[Transaction tests](../../tests/architecture/test_transactions.py) ·
+[Dependency boundaries](../../tests/architecture/test_boundaries.py)
