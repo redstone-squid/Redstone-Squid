@@ -346,7 +346,7 @@ async def title_criteria(session: AsyncSession, title_id: int) -> tuple[RecordCr
             .where(title.id == title_id)
         )
     ).all()
-    names = await _names(session, [each.id for each in titles])
+    names = _names(await title_definitions(session, [each.id for each in titles]))
     order = list(RecordCriterion)
     return tuple(
         sorted(
@@ -361,15 +361,14 @@ async def title_criteria(session: AsyncSession, title_id: int) -> tuple[RecordCr
 
 
 async def _name_standings(session: AsyncSession, standings: tuple[TitleStanding, ...]) -> tuple[TitleStanding, ...]:
-    names = await _names(session, [standing.title_id for standing in standings])
+    names = _names(await title_definitions(session, [standing.title_id for standing in standings]))
     return tuple(
         replace(standing, catalogue_name=name) if (name := names.get(standing.title_id)) is not None else standing
         for standing in standings
     )
 
 
-async def _names(session: AsyncSession, title_ids: Collection[int]) -> dict[int, CatalogueName]:
-    titles = await title_definitions(session, title_ids)
+def _names(titles: Mapping[int, tuple[TimelineTitle, RecordDefinition]]) -> dict[int, CatalogueName]:
     return {
         title.id: definition.name_for_category(title.category.identity, title.base_title)
         for title, definition in titles.values()
@@ -584,7 +583,10 @@ def standing_rows(scope: frozenset[int] | None) -> Select[TimelineTitle, dict[st
 
 
 async def describe_standings(
-    session: AsyncSession, rows: Sequence[tuple[TimelineTitle, dict[str, object], Version | None]]
+    session: AsyncSession,
+    rows: Sequence[tuple[TimelineTitle, dict[str, object], Version | None]],
+    *,
+    definitions: Mapping[int, tuple[TimelineTitle, RecordDefinition]] | None = None,
 ) -> tuple[TitleStanding, ...]:
     """Build named standings from `standing_rows`, with when each changed and when its holders began.
 
@@ -596,7 +598,9 @@ async def describe_standings(
     if not standings:
         return ()
     ids = {standing.title_id for standing in standings}
-    names = await _names(session, ids)
+    if definitions is None:
+        definitions = await title_definitions(session, ids)
+    names = _names(definitions)
     if unnamed := sorted(ids - names.keys()):
         msg = "A record title has no name."
         raise DataIntegrityError(msg, context={"record_ids": unnamed})

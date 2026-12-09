@@ -368,8 +368,9 @@ class PostgresRecordQueries:
         listing = (await self._standings(replace(filters, door_opening=ANY_DOOR_OPENING))).where(
             TimelineCurrent.category_id.in_(category_ids)
         )
-        standings = await describe_standings(session, (await session.execute(listing)).tuples().all())
-        definitions = await title_definitions(session, [standing.title_id for standing in standings])
+        rows = (await session.execute(listing)).tuples().all()
+        definitions = await title_definitions(session, {title.id for title, _, _ in rows})
+        standings = await describe_standings(session, rows, definitions=definitions)
         criteria = list(RecordCriterion)
         by_id: dict[int, list[GroupedStanding]] = defaultdict(list)
         for standing in sorted(standings, key=lambda standing: criteria.index(standing.criterion)):
