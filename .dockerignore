@@ -10,6 +10,7 @@
 **/.gradle
 **/.git
 **/.gitignore
+**/.hypothesis
 **/.kotlin
 **/.python-version
 **/.project
@@ -55,3 +56,4 @@ minecraft/
 web/
 
 native/**/target/
+packages/*/tests/
