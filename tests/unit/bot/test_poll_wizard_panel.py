@@ -86,7 +86,7 @@ async def test_wizard_finishes_publication_once() -> None:
     await complete_wizard(screen)
 
     async with sd.testing.stage(screen) as ui:
-        key = next(key for key in ui.root.snapshot().handler_keys if key.endswith("poll.finish"))
+        key = ui.control("poll.finish").key
         await ui.press(key)
         assert await screen.wait() == sd.Completed("https://discord.com/channels/1/2/3")
         assert ui.root.finished
@@ -116,8 +116,7 @@ async def test_invalid_options_return_the_wizard_to_review() -> None:
     harness = await complete_wizard(screen)
 
     async with sd.testing.stage(screen) as ui:
-        key = next(key for key in ui.root.snapshot().handler_keys if key.endswith("poll.finish"))
-        await ui.press(key)
+        await ui.press("poll.finish")
 
         assert harness.state.current == sp.REVIEW_STEP
         assert harness.state.complete is False
@@ -126,7 +125,7 @@ async def test_invalid_options_return_the_wizard_to_review() -> None:
         cast(AsyncCallRecorder, screen._publish).assert_not_awaited()
 
         cast(AsyncCallRecorder, screen._resolve_options).error = None
-        await ui.press(key)
+        await ui.press("poll.finish")
         assert await screen.wait() == sd.Completed("https://discord.com/channels/1/2/3")
 
 
@@ -146,8 +145,7 @@ def test_settings_step_uses_typed_portable_fields() -> None:
 async def test_cancelling_finishes_with_a_terminal_screen() -> None:
     screen = make_screen()
     async with sd.testing.stage(screen) as ui:
-        # Cancel sits in the wizard's last row, so its key carries the wizard's placement.
-        await ui.press(next(key for key in ui.root.snapshot().handler_keys if key.endswith(".cancel")))
+        await ui.press("cancel")
 
         assert screen.cancelled is True
         assert labels(screen.render()) == []
@@ -186,7 +184,7 @@ async def test_editing_a_prefilled_poll_preserves_settings_and_can_be_undone() -
 async def test_malformed_csv_in_editor_remains_editable() -> None:
     screen = make_screen(draft=PollDraft("Ready?", '"Red, Blue'))
     async with sd.testing.stage(screen) as ui:
-        await ui.press(next(key for key in ui.root.snapshot().handler_keys if key.endswith("poll.finish")))
+        await ui.press("poll.finish")
         assert not ui.root.finished
         assert screen.outcome is None
     cast(AsyncCallRecorder, screen._publish).assert_not_awaited()

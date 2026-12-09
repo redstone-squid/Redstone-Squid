@@ -39,7 +39,7 @@ async def test_back_reveals_the_focused_item_without_overriding_later_layout_pag
         assert any("Entry 7:" in text for text in ui.texts())
         before = ui.root.presentation.cursor("browser.items").position.page
         assert before > 0
-        await ui.press("__cursor_previous.browser.items")
+        await ui.press(selector='Button[label="Previous"]')
         assert ui.root.presentation.cursor("browser.items").position.page == before - 1
 
 

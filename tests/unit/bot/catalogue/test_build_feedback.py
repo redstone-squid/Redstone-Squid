@@ -22,17 +22,13 @@ def _door() -> Door:
     return build
 
 
-def _key(ui: object, suffix: str) -> str:
-    return next(key for key in ui.root.snapshot().handler_keys if key.endswith(suffix))  # type: ignore[attr-defined]
-
-
 async def test_report_sends_the_kind_and_its_details() -> None:
     reports = create_autospec(CatalogueReports, instance=True)
     screen = BuildReportScreen(_door(), AsyncMock(return_value=bot_application(catalogue_reports=reports)))
     async with stage(screen) as ui:
         ui.assert_within_limits()
         assert any("use Versions instead" in text for text in ui.texts())
-        form = await ui.press_for_form(_key(ui, "wrong-category"))
+        form = await ui.press_for_form("wrong-category")
         await form.submit({"category": "Extender", "note": "It pushes blocks"})
         assert any("Moderators will look at your report" in text for text in ui.texts())
     reports.submit.assert_awaited_once_with(
@@ -76,13 +72,13 @@ async def test_maintainers_settle_a_release_and_members_add_results() -> None:
         acting=AsyncMock(return_value=bot_application(builds=builds, build_queries=queries)),
     )
     async with stage(screen) as ui:
-        await ui.select(_key(ui, "decide"), ["Java 1.21.4"])
+        await ui.select("decide", ["Java 1.21.4"])
         ui.assert_within_limits()
         assert any("What is true for Java 1.21.4?" in text for text in ui.texts())
-        await ui.press(_key(ui, "fails"))
+        await ui.press("fails")
         builds.settle_version_results.assert_awaited_once_with(12, "Java 1.21.4", compatible=False)
         assert any("Updated Java 1.21.4." in text for text in ui.texts())
 
-        form = await ui.press_for_form(_key(ui, "add"))
+        form = await ui.press_for_form("add")
         await form.submit({"version": "1.21.4", "works": "works"})
     builds.report_compatibility.assert_awaited_once_with(12, "1.21.4", compatible=True)

@@ -1639,17 +1639,9 @@ async def test_expanded_search_filters_and_help_survive_expanding_a_build() -> N
         ui.control("schematic-info")
         ui.control("search.back")
         ui.assert_within_limits()
-        await ui.press(
-            next(key for key in ui.root.snapshot().handler_keys if "__cursor_next." in key and key.endswith("clauses"))
-        )
+        await ui.press(selector='Button[label="Next"]')
         ui.control("edit-2")
-        await ui.press(
-            next(
-                key
-                for key in ui.root.snapshot().handler_keys
-                if "__cursor_previous." in key and key.endswith("clauses")
-            )
-        )
+        await ui.press(selector='Button[label="Previous"]')
         await toggle_help(ui)
         for tab in ("fields", "syntax", "examples"):
             await ui.press(f"search-reference.{tab}")

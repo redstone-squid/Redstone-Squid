@@ -66,7 +66,7 @@ async def test_preview_and_direct_publication_have_identical_settings(poll_conte
     cog.publisher.create_and_publish.assert_not_awaited()
 
     async with sd.testing.stage(screen) as ui:
-        await ui.press(next(key for key in ui.root.snapshot().handler_keys if key.endswith("poll.finish")))
+        await ui.press("poll.finish")
         assert isinstance(screen.outcome, sd.Completed)
         assert screen.published_url == "https://discord.com/channels/10/20"
     from_preview = cog.publisher.create_and_publish.call_args
@@ -106,7 +106,7 @@ async def test_network_permission_is_rechecked_at_publish(poll_context: tuple[An
     cog.bot.application.permissions.check.return_value = SimpleNamespace(allowed=False)
 
     async with sd.testing.stage(screen) as ui:
-        await ui.press(next(key for key in ui.root.snapshot().handler_keys if key.endswith("poll.finish")))
+        await ui.press("poll.finish")
         assert screen.outcome is None
         assert not screen.driver.machine_state.complete
     cog.publisher.create_and_publish.assert_not_awaited()

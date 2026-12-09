@@ -901,29 +901,24 @@ async def test_embedded_overview_opens_profile_editor_directly(mocker: MockerFix
     )
     async with sd.testing.stage(workspace, user_id=AUTHOR_ID) as ui:
         for tab in ("accounts", "credits", "notifications", "overview"):
-            await ui.press(next(key for key in ui.root.snapshot().handler_keys if key.endswith(f"account-tabs.{tab}")))
+            await ui.press(f"account-tabs.{tab}")
         overview = workspace._overview
         assert isinstance(overview, AccountOverview)
         assert not isinstance(overview, sd.Screen)
-        edit_key = next(key for key in ui.root.snapshot().handler_keys if key.endswith("edit_page"))
-        await ui.press(edit_key)
+        await ui.press("edit_page")
 
         assert overview._profile_editor is not None
 
         draft = overview._profile_editor
-        cancel_key = next(key for key in ui.root.snapshot().handler_keys if key.endswith("cancel-profile-edit"))
-        await ui.press(cancel_key)
+        await ui.press("cancel-profile-edit")
         assert overview._profile_editor is None
         assert ACCOUNT_ID not in accounts.repository.profiles
 
-        edit_key = next(key for key in ui.root.snapshot().handler_keys if key.endswith("edit_page"))
-        await ui.press(edit_key)
+        await ui.press("edit_page")
         assert overview._profile_editor is not None
         assert overview._profile_editor is not draft
         assert not overview._profile_editor.history.entries
-        await ui.press(
-            next(key for key in ui.root.snapshot().handler_keys if key.endswith("account-tabs.notifications"))
-        )
+        await ui.press("account-tabs.notifications")
         notifications.editor_snapshot.assert_awaited_with()
         assert any("Your inbox is empty" in content for content in ui.texts())
 
@@ -988,9 +983,7 @@ async def test_account_focus_before_and_after_load_preserves_user_selection(mock
     async with sd.testing.stage(workspace, user_id=AUTHOR_ID) as ui:
         assert workspace._tabs is not None
         assert workspace._tabs.machine_state.selected == "credits"
-        await ui.press(
-            next(key for key in ui.root.snapshot().handler_keys if key.endswith("account-tabs.notifications"))
-        )
+        await ui.press("account-tabs.notifications")
         await workspace._rebuild()
         assert workspace._tabs.machine_state.selected == "notifications"
         del accounts.repository.accounts[ACCOUNT_ID]

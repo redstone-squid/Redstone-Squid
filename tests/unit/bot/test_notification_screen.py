@@ -253,10 +253,10 @@ async def test_inbox_items_can_be_marked_read_and_unread_without_typing_ids() ->
 async def test_mounted_inbox_updates_summary_without_undo() -> None:
     harness = make_screen()
     async with stage(harness.screen) as ui:
-        inbox_key = next(key for key in ui.root.snapshot().handler_keys if key.endswith(".inbox"))
-        read_key = next(key for key in ui.root.snapshot().handler_keys if key.endswith(".mark_selected_read"))
-        await ui.select(inbox_key, ["3"])
-        await ui.press(read_key)
+        tab_key = ui.control("notification-tabs.inbox").key
+        (inbox_menu,) = (key for key in ui.root.snapshot().handler_keys if key.endswith(".inbox") and key != tab_key)
+        await ui.select(inbox_menu, ["3"])
+        await ui.press("mark_selected_read")
         assert harness.screen.inbox.unread_count == 0
         assert harness.screen.inbox.selected_inbox_ids == ("3",)
         assert harness.screen.subscriptions.selected_ids == ()
@@ -265,15 +265,11 @@ async def test_mounted_inbox_updates_summary_without_undo() -> None:
         assert not any(key.endswith(("edit-undo", "edit-redo")) for key in handler_keys)
         assert not any(key.endswith(".follow-creator") for key in handler_keys)
         assert not any(key.endswith(".web") for key in handler_keys)
-        await ui.press(
-            next(key for key in ui.root.snapshot().handler_keys if key.endswith("notification-tabs.following"))
-        )
+        await ui.press("notification-tabs.following")
         assert any(key.endswith(".follow-creator") for key in ui.root.snapshot().handler_keys)
-        await ui.press(
-            next(key for key in ui.root.snapshot().handler_keys if key.endswith("notification-tabs.delivery"))
-        )
+        await ui.press("notification-tabs.delivery")
         assert any(key.endswith(".web") for key in ui.root.snapshot().handler_keys)
-        await ui.press(next(key for key in ui.root.snapshot().handler_keys if key.endswith("notification-tabs.inbox")))
+        await ui.press("notification-tabs.inbox")
         assert harness.screen.inbox.selected_inbox_ids == ("3",)
 
 
@@ -308,13 +304,13 @@ async def test_follows_after_the_first_page_can_be_selected_and_named() -> None:
     )
     async with stage(screen.subscriptions) as ui:
         await ui.select("unfollow-0", ["1"])
-        await ui.press("__cursor_next.$/follows")
+        await ui.press(selector='Button[label="Next"]')
         shown = ui.control("unfollow-25").payload["options"]
         assert [option["value"] for option in shown] == [str(index) for index in range(26, 32)]
         assert any(option["label"] == "Last builder" for option in shown)
         await ui.select("unfollow-25", ["31"])
         assert screen.subscriptions.selected_ids == ("1", "31")
-        await ui.press("__cursor_previous.$/follows")
+        await ui.press(selector='Button[label="Previous"]')
         assert screen.subscriptions.selected_ids == ("1", "31")
         await ui.select("unfollow-0", [])
         assert screen.subscriptions.selected_ids == ("31",)
@@ -380,9 +376,7 @@ async def test_inbox_hides_action_for_notification_without_a_build() -> None:
 async def test_following_does_not_render_empty_subtext_markers() -> None:
     harness = make_screen()
     async with stage(harness.screen) as ui:
-        await ui.press(
-            next(key for key in ui.root.snapshot().handler_keys if key.endswith("notification-tabs.following"))
-        )
+        await ui.press("notification-tabs.following")
         assert not any(line.strip() == "-#" for text in ui.texts() for line in text.splitlines())
         assert any(key.endswith(".filter-tag") for key in ui.root.snapshot().handler_keys)
         assert any(key.endswith(".follow-creator") for key in ui.root.snapshot().handler_keys)

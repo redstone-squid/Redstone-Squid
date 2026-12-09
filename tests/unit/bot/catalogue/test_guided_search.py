@@ -92,7 +92,7 @@ async def test_long_queries_paginate_removable_clauses() -> None:
     screen = editor(" AND ".join(f"width:{index}" for index in range(8)))
     async with stage(screen) as ui:
         for _ in range(3):
-            await ui.press("__cursor_next.$/clauses")
+            await ui.press(selector='Button[label="Next"]')
         await ui.press("remove-7")
         assert len(screen.clauses) == 7
 
@@ -384,7 +384,7 @@ async def test_panels_keep_filter_rows_and_survive_filter_edits(monkeypatch: pyt
         assert ui.control("field").payload["style"] == 3
         assert ui.control("sort").payload["style"] == 3
         picker = screen.sort_picker
-        await ui.press("__cursor_next.$/clauses")
+        await ui.press(selector='Button[label="Next"]')
         form = await ui.press_for_form("edit-2")
         await form.submit({"value": "8", "operator": "0"})
         assert screen.query.text == "width:3 AND height:5 AND depth:8"
