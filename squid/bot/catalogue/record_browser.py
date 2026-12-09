@@ -1,5 +1,6 @@
 """Published records and links to their holder builds."""
 
+from collections import Counter
 from collections.abc import Awaitable, Callable
 from typing import TYPE_CHECKING
 
@@ -11,12 +12,13 @@ import squid_ui_widgets as sp
 from squid.bot.catalogue.record_display import record_result_line, record_standings
 from squid.bot.catalogue.rows import catalogue_row
 from squid.bot.follows import follow_control
-from squid.bot.ui import tr, truncate_display_text
+from squid.bot.ui import tr
 from squid.core.notifications.domain import SubscriptionKind, SubscriptionTarget
 from squid.core.pagination import PageSelector
 from squid.core.records.application.read_models import PublicRecordSummary, RecordListFilters, RecordListSort
 from squid.core.records.domain.models import RecordVersionShortcut
 from squid_i18n import md_tr
+from squid_reactivity import computed
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.sources import batch_fingerprint
 
@@ -62,8 +64,30 @@ class RecordSource:
         return batch_fingerprint(batch.items, lambda record: str(record.record_id))
 
 
-def _record_label(record: PublicRecordSummary) -> str:
-    return truncate_display_text(record.catalogue_name.inline, 100)
+class RecordSession(sp.BrowseSession[PublicRecordSummary]):
+    @computed
+    def labels(self) -> dict[int, str]:
+        """Keep qualifiers visible and identify ambiguous names on this page."""
+        if self.snapshot is None:
+            return {}
+        names = {r.record_id: r.catalogue_name.inline for r in self.snapshot.loaded.batch.items}
+        labels = {key: self._compact(name, 100) for key, name in names.items()}
+        counts = Counter(labels.values())
+        for key, label in labels.items():
+            if counts[label] > 1:
+                prefix = f"#{key} "
+                labels[key] = prefix + self._compact(names[key], 100 - len(prefix))
+        return labels
+
+    @staticmethod
+    def _compact(name: str, limit: int) -> str:
+        if len(name) <= limit:
+            return name
+        tail = limit // 2
+        return name[: limit - tail - 1].rstrip() + "…" + name[-tail:].lstrip()
+
+    def label(self, record: PublicRecordSummary) -> str:
+        return self.labels[record.record_id]
 
 
 def record_browser(
@@ -102,14 +126,18 @@ def record_browser(
             ),
         )
 
-    return sp.Browser(
+    session = RecordSession(
         RecordSource(client, version_scope),
-        key="records",
         identity=lambda record: str(record.record_id),
-        label=_record_label,
-        summary=lambda record: catalogue_row(record.catalogue_name.inline, record_result_line(record)),
-        detail=detail,
         fetch_size=CATALOGUE_PAGE_SIZE,
+    )
+    return sp.Browser(
+        session,
+        key="records",
+        label=session.label,
+        summary=lambda record: catalogue_row(session.label(record), record_result_line(record)),
+        detail=detail,
+        overflow=sp.PageOverflow.KEEP,
         show_fetch_size=True,
         title=tr(t"record-browse-title = Records"),
         empty=tr(t"record-browse-empty = No published records are available."),

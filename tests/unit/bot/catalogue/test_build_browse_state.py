@@ -652,7 +652,13 @@ async def test_long_record_titles_fit_picker_controls_and_timeout(browser: str, 
             await ui.press("record-tools")
             if browser == "titles":
                 await ui.press("records-tabs.titles")
-        assert any(title in text for text in ui.texts())
+        if browser == "records":
+            options = ui.control("records.open").payload["options"]
+            assert len({option["label"] for option in options}) == count
+            for option in options:
+                assert any(option["label"] in text for text in ui.texts())
+        else:
+            assert any(title in text for text in ui.texts())
         ui.assert_within_limits()
         await ui.root.handle_timeout()
         ui.assert_within_limits()
