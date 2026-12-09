@@ -105,12 +105,15 @@ class RecordListFilters:
     """Creator names on one current holder build."""
     creator_match: SetMatchMode = SetMatchMode.ANY
     tag_match: MatchMode = MatchMode.ALL
+    measurements: tuple[tuple[str, int | None, int | None], ...] = ()
+    """Inclusive bounds applied together to a current holder build."""
 
     @property
     def narrows_records(self) -> bool:
         """Whether a filter applies to records rather than to whole categories."""
         return bool(
             self.criteria
+            or self.measurements
             or self.statuses
             or self.tag_ids
             or self.tag_slugs

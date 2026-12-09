@@ -95,6 +95,14 @@ async def test_listing_filters_sorts_and_reports_holder_facts(
         assert sorted(int(title_id) for title_id, _ in suggested) == sorted(r.title_id for r in listed)
         smallest = RecordListFilters(criteria=(RecordCriterion.SMALLEST,), version_scope=RecordVersionShortcut.ALL_TIME)
         assert await records.count_published_records(filters=smallest) == 2
+        bounded = replace(smallest, measurements=(("volume", 32, 32), ("opening_time", 10, 10)))
+        assert await records.count_published_records(filters=bounded) == 1
+        assert (
+            await records.count_published_records(
+                filters=replace(bounded, measurements=(("retraction_time", 0, None),))
+            )
+            == 0
+        )
         by_title = await records.list_published_records(sort=RecordListSort.TITLE, filters=smallest, page_size=1)
         (first,) = by_title.items
         assert by_title.next is not None

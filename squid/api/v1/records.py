@@ -114,6 +114,22 @@ def record_filters(
     creator_match: FromQuery[SetMatchMode] = SetMatchMode.ANY,
     version: FromQuery[str | None] = None,
     tag_match: FromQuery[MatchMode] = MatchMode.ALL,
+    width_min: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
+    width_max: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
+    height_min: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
+    height_max: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
+    depth_min: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
+    depth_max: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
+    volume_min: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
+    volume_max: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
+    opening_time_min: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
+    opening_time_max: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
+    closing_time_min: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
+    closing_time_max: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
+    extension_time_min: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
+    extension_time_max: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
+    retraction_time_min: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
+    retraction_time_max: FromQuery[Annotated[int, Meta(ge=0)] | None] = None,
 ) -> RecordListFilters:
     return RecordListFilters(
         version_scope=version_scope,
@@ -130,6 +146,20 @@ def record_filters(
         creator_name_ids=tuple(dict.fromkeys(creator_name_id or ())),
         creator_match=creator_match,
         tag_match=tag_match,
+        measurements=tuple(
+            (name, low, high)
+            for name, low, high in (
+                ("width", width_min, width_max),
+                ("height", height_min, height_max),
+                ("depth", depth_min, depth_max),
+                ("volume", volume_min, volume_max),
+                ("opening_time", opening_time_min, opening_time_max),
+                ("closing_time", closing_time_min, closing_time_max),
+                ("extension_time", extension_time_min, extension_time_max),
+                ("retraction_time", retraction_time_min, retraction_time_max),
+            )
+            if low is not None or high is not None
+        ),
         version=version,
     )
 

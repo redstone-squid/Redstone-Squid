@@ -43,7 +43,7 @@ from squid.core.builds.domain import (
 )
 from squid.core.builds.domain.opening_filter import suggested_openings
 from squid.core.builds.infrastructure.listing import door_opening_conditions
-from squid.core.builds.models import Build, BuildCredit
+from squid.core.builds.models import Build, BuildCredit, Entrance, Extender
 from squid.core.filters import MatchMode, SetMatchMode
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector, offset_page
 from squid.core.persistence.paging import KeysetOrder
@@ -756,6 +756,36 @@ class PostgresRecordQueries:
             statement = statement.where(category.only_tags(tag_ids))
         if filters.unrestricted:
             statement = statement.where(func.cardinality(category.restriction_ids) == 0)
+        if filters.measurements:
+            entrance, extender = Entrance.__table__, Extender.__table__
+            columns = {
+                "width": Build.width,
+                "height": Build.height,
+                "depth": Build.depth,
+                "volume": Build.catalogue_volume_order(),
+                "opening_time": entrance.c.normal_opening_time,
+                "closing_time": entrance.c.normal_closing_time,
+                "extension_time": extender.c.extension_time,
+                "retraction_time": extender.c.retraction_time,
+            }
+            holder = (
+                select(TimelineOutcomeBuild.build_id)
+                .join(Build, Build.id == TimelineOutcomeBuild.build_id)
+                .outerjoin(entrance, entrance.c.build_id == Build.id)
+                .outerjoin(extender, extender.c.build_id == Build.id)
+                .where(
+                    TimelineOutcomeBuild.outcome_id == current.outcome_id,
+                    ~TimelineOutcomeBuild.tied,
+                    Build.submission_status == BuildStatus.APPROVED,
+                )
+                .correlate(current)
+            )
+            for name, low, high in filters.measurements:
+                if low is not None:
+                    holder = holder.where(columns[name] >= low)
+                if high is not None:
+                    holder = holder.where(columns[name] <= high)
+            statement = statement.where(holder.exists())
         if filters.creator_name_ids:
             statement = statement.where(_holder_has_creators(filters.creator_name_ids, filters.creator_match))
         if filters.door_orientations:
