@@ -27,6 +27,13 @@ Unfinished items come first, then finished ones, each grouped by area. Numbers a
 97. **Draft limit (S1).** S1 should disable the category cards at the draft limit, but the API doesn't say what the limit is. Return it, or a `can_create` flag, with the draft list. Until then S1 shows the create error.
 81. **Media and schematics on edit drafts (S2, after launch).** Edit drafts carry public answers only, so adding a video or schematic to an approved build needs the bot. Let edit drafts add and remove media and schematics through the same review rules.
 
+### Catalogue collections
+
+103. **Collection headers (P18, A10, P13).** `CollectionSummary` has only title, visibility and revision. Add the owner (public ID, display name, avatar; null when the profile is hidden), the entry count (visible entries only, for anyone but the owner), `updated_at`, an optional plain-text description up to 500 characters, and up to four thumbnails from the first build entries. Order the owner's list by `updated_at` and page both lists with item 55's envelope so A10 and P13 can show totals.
+104. **Entry cards (P18).** An entry resolves to a bare `title`, and records to bare `holder_build_ids`, so P18 can neither draw rows nor link them: record routes need the edition and slug, tag routes the slug. Return each target's card instead: a build summary as listings return it; for a record, its name, edition, slug, criterion, deciding value and holders as build mentions; a creator's avatar and name; a tag's slug, kind and definition. Leave unavailable entries out for anyone but the owner, who keeps them with a null target.
+105. **Membership for the picker (P5, P8, P12, P13).** The picker must show which of the viewer's collections hold an item. Accept a target on `GET /v1/collections` (`build_id=`, `record_id=`, `creator_id=` or `tag_id=`) and return the matching `entry_id` on each summary, or null. Reject a target already in the collection with 409 so checking twice is harmless; nothing prevents duplicates today. Let `POST /v1/collections` take a first entry, so "New collection" in the picker never leaves an empty list behind a failed add.
+106. **Bound a collection (P18).** P18 reads a collection whole, and nothing limits its entries. Cap entries at 500 and collections per account at 200, each answering 409 with its own code.
+
 ### Review queue
 
 98. **When a review opened (M1).** `ReviewVoteSummary` has no time, so the Builds tab can't say how long a build has waited. Return the session's `created_at`.

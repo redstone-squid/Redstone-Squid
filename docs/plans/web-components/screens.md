@@ -76,7 +76,7 @@ Each screen lists only the fields that say something: *Goal*, *Layout* (reading 
 - *States:*
   - Pending or rejected: `builds/{id}` answers 404. For a signed-in viewer the page tries `submissions/{id}` and redirects to S3 if that succeeds; otherwise it is a 404. Notification links keep working and pending builds stay hidden.
   - No media: the facts span the width.
-- *Actions:* download (primary), share (copies the link; one action, not two). Edit and "Suggest a correction" are one button labelled by `viewer.edit_mode` that posts to M4; it is primary for owners and staff. Anonymous visitors get "Suggest a correction", which links to sign-in.
+- *Actions:* download (primary), save, share (copies the link; one action, not two). "Add to collection…" sits in the overflow (see A11). Edit and "Suggest a correction" are one button labelled by `viewer.edit_mode` that posts to M4; it is primary for owners and staff. Anonymous visitors get "Suggest a correction", which links to sign-in.
 - Following lives on P13 and voting on S3. Previews render automatically; video generation stays off the web for now.
 - *Data:* `builds/{id}` (items 7, 59), `builds/{id}/schematics` (item 42).
 
@@ -159,6 +159,7 @@ Creator pages are about people: `/creators/[id]` takes a public account ID. A na
      - About: bio, links, linked Discord and Minecraft names, and "Also credited as" names that differ from the display name, each linking to its P17. Left out when empty.
      - Activity: first build, busiest year and records ever held, the facts the counts don't give.
      - Frequent collaborators: up to six creators credited on the same builds, with the shared build count (item 84).
+     - Collections: the person's public collections (P18) with their entry counts, six at most, then "All *N* collections" expanding in place.
   3. Records held as compact cards (the record's two-line name), six at most, the rest behind a "Show N more" disclosure. A line under them counts records held in the past.
   4. Builds, newest first: on the first unfiltered page a builds-per-year chart (chart 5) with quiet years as zeros, then cards with a table toggle (`view=table`) and numbered pages.
 - *States:* a hidden profile exposes only its ID, so the page says the profile is hidden and shows no counts or builds; credits keep the printed name. A merged account redirects to the account it merged into. Hidden profiles and any query are `noindex`.
@@ -176,6 +177,31 @@ Creator pages are about people: `/creators/[id]` takes a public account ID. A na
 - *Hidden profiles:* their credits count under "No public profile", so no segment shows which builds one hidden person owns. They are not offered for claiming.
 - *Actions:* "Ask to be credited" (primary while credits remain that nobody owns or the viewer has asked for; anonymous visitors go to sign-in and come back to the confirmation). It opens `claim=1`, which explains that a moderator decides which of the unlinked builds are the viewer's, and later builds under the name aren't included, with "Send request" and "Cancel". Afterwards the header says the request awaits review and links to Credits.
 - *Data:* `creator-aliases/summary` (`owners`, `unlinked_credits`, `viewer.pending_credit_ids`), `builds?creator_name_id=` with `account_id=` or `unattributed=true` (items 87, 101), claims (items 24–26).
+
+**P18. Collection `/collections/[id]?edit=`**
+- *Goal:* read a list someone curated and open what is in it. For the owner, shape the list.
+- A collection is an ordered, annotated list of builds, records, creators and tags. Saved builds (A11) are the private one-click bookmark; collections are what people arrange, explain and share.
+- *Layout:*
+  1. Header: the title, "by *owner*" linking to P13, the entry count and "updated *date*". The owner also sees a visibility badge. A description follows when written.
+  2. Entries in the owner's order, one column at reading width on every screen. The order is the point, so entries are never grouped or sorted by kind.
+- *Needs:*
+  - Each entry is its target's catalogue row, followed by the owner's note in full, line breaks kept.
+  - Build: thumbnail, catalogue name, creators and headline number, as on P4's rows.
+  - Record: the record's two-line name, deciding number, and its holder, one per line when shared (the `HOLDER_LIMIT` rule).
+  - Creator: avatar and name. Tag: name and its definition's first line.
+  - Builds are the common case, so only the other kinds carry a small kind label.
+- *States:*
+  - Empty: the owner sees how to add things (Add to collection on build, record, creator and tag pages) and a link to P4; others see "Nothing here yet".
+  - A target that stopped being public: the owner sees "No longer available" with the note and Remove; others don't see the entry, and it leaves their count.
+  - Private and not the owner: 404, as for a missing collection. Unlisted collections and edit mode are `noindex`.
+  - A hidden owner profile shows no byline.
+- *Actions:* "Edit" for the owner (primary), with Share and Delete in the overflow. Others get Share. Delete confirms by name and says the entries go with it while the builds stay.
+- *Edit mode (`edit=1`, owner only):* the page keeps its reading layout and gains controls in place:
+  - Title, description and visibility at the top, saved in place. Visibility is Private ("Only you"), Unlisted ("Anyone with the link") or Public ("Shown on your profile"). When the owner's profile is hidden, Public's hint says it is not listed anywhere.
+  - Each entry gets a drag handle, a note field saved on blur, and a menu with Move up, Move down, Move to top, Move to bottom and Remove. Remove shows "Removed · Undo", which restores the entry at its old place.
+  - "Done" returns to the reading view. Without JavaScript each control is a POST form to this page.
+  - A 412 (the list changed in another tab) reloads the list with a notice.
+- *Data:* `collections/{id}`, its entry routes, items 103–106.
 
 **P14. Content pages: `/about`, `/rules`, `/privacy`, `/terms`**
 - `/about`: what Squid is, how records work, the four ways to submit (web, Discord bot, CLI, Minecraft plugin) and the community. The plugin part lists servers with a public profile (name, copyable address, description, website), only when any exist; S1's plugin hint links there (item 49). This replaces a sponsors page, which an unlaunched site would leave empty.
@@ -269,6 +295,27 @@ Settings is a set of short pages under `/settings`; [settings.md](settings.md) o
   - Delete account: what is erased and what stays, a choice to keep the user's credits as plain names or remove them, a suggestion to download first, and typed confirmation.
 - *States:* deletion is blocked while submissions or votes the user opened are pending; show the counts with a link to A5. If the sign-in is too old, "Sign in again" (A1 `reauth`) returns here. After deletion the user lands on P1, signed out, with a notice.
 - *Data:* item 28, `/v1/title-baseline`.
+
+**A10. Collections `/me/collections`**
+- *Goal:* find one's lists and start a new one.
+- *Layout:* a header with "New collection" (primary), then cards: "Saved builds" first with its count, linking to A11, then collections, most recently updated first. A card shows the title, entry count, visibility, "updated *date*" and up to four thumbnails from its first builds.
+- *Actions:* "New collection" asks for a title and visibility (Private by default) and opens the new list in P18's edit mode. Without JavaScript it is a form on `/me/collections/new`.
+- *Empty state:* says what collections are for and offers "New collection"; the Saved builds card stays.
+- The account menu links here after My builds.
+- *Data:* `GET /v1/collections`, `GET /v1/accounts/me/favourites` for the count, item 103.
+
+**A11. Saved builds `/me/saved?view=&cursor=`**
+- *Goal:* get back to builds the user bookmarked.
+- *Layout:* build cards, newest save first, with a table toggle and previous and next pages.
+- *Needs:* each card can be unsaved in place, with "Removed · Undo".
+- *Empty state:* "Save builds from their page to find them here", with a link to P4.
+- *Data:* `GET/PUT/DELETE /v1/accounts/me/favourites`.
+
+**Saving and adding to collections (P5, P8, P12, P13)**
+- P5 shows "Save" beside the download: a toggle that bookmarks the build to A11 at once (optimistic). P5, P8, P12 and P13 put "Add to collection…" in their overflow menu.
+- "Add to collection…" opens a picker listing the viewer's collections, each checked when it holds the item. Checking adds the item at the end and unchecking removes it, at once. A filter box appears past eight collections. "New collection" names a list inline and creates it with the item in it. Notes are written on P18.
+- Without JavaScript, and for anonymous visitors after sign-in, both actions go to `/collections/add?build=|record=|creator=|tag=`, which shows the same checkboxes as one form.
+- *Data:* item 105, `GET /v1/accounts/me/favourites/matching`.
 
 ## Device link flows
 

@@ -748,6 +748,14 @@ The primitives each one composes are listed after the arrow.
 - `TagGlossary`: SearchBox, List, Section per kind.
 - `TagChip`: Chip.
 
+**`features/catalogue`: collections** (they render build, record, creator and tag rows, so they live with the catalogue)
+
+- `CollectionHeader`: PageHeader, Avatar, Badge, Menu.
+- `CollectionEntry`: one row per target kind plus the note; in edit mode a drag handle, TextareaField and Menu.
+- `CollectionCard`: Card, Image, Badge.
+- `CollectionPicker`: Popover, CheckField list, TextField, Button.
+- `SaveButton`: Button toggle, optimistic.
+
 **`features/creators`**
 
 - `CreatorHeader`: PageHeader, Avatar, Link list, Badge.
