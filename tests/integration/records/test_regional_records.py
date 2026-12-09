@@ -15,7 +15,14 @@ from squid.core.records.application import RecordComputationService
 from squid.core.records.application.doors.live import DoorRecordQuery
 from squid.core.records.application.doors.queries import DoorPointQuery, DoorRecordQueryService
 from squid.core.records.application.read_models import RecordListFilters
-from squid.core.tags.models import TagAuthority, TagDefinition, TagModerationStatus, TagSemanticKind, TagValueType
+from squid.core.tags.models import (
+    TagAuthority,
+    TagDefinition,
+    TagModerationStatus,
+    TagRelation,
+    TagSemanticKind,
+    TagValueType,
+)
 from tests.support.build_edits import build_edit_session
 from tests.support.database import TEST_WORKER
 
@@ -141,6 +148,7 @@ async def test_expandable_catalogue_lists_open_and_inherited_categories(
         session.add_all(tags)
         await session.flush()
         generic, infinite = (tag.id for tag in tags)
+        session.add(TagRelation(source_tag_id=infinite, relation_kind="is_a", target_tag_id=generic))
         submitter_id = submitter.id
         fixed = Door(
             submitter_account_id=submitter_id,
