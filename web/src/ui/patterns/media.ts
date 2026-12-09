@@ -10,6 +10,8 @@ export type MediaItem = {
   thumb?: { src: string; width: number; height: number };
   error?: string;
   primary?: boolean;
+  /** False until the server has registered an in-flight upload. */
+  removable?: boolean;
 };
 
 /**

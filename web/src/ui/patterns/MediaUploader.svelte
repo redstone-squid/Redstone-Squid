@@ -112,6 +112,7 @@
             <Button
               size="sm"
               variant="quiet"
+              {disabled}
               data-undo
               aria-describedby={`${id}-${item.id}`}
               onclick={() => act(item.id, onUndoRemove, "remove")}>{labels.undo}</Button
@@ -154,6 +155,7 @@
               {#if item.status === "failed"}
                 <Button
                   size="sm"
+                  {disabled}
                   aria-describedby={`${id}-${item.id}`}
                   onclick={() => onRetry(item.id)}>{labels.retry}</Button
                 >
@@ -163,6 +165,7 @@
                   size="sm"
                   variant="quiet"
                   iconOnly
+                  {disabled}
                   icon={Star}
                   label={labels.setPrimary(item.name)}
                   onclick={() => onSetPrimary(item.id)}
@@ -173,6 +176,7 @@
                 variant="quiet"
                 iconOnly
                 icon={Trash}
+                disabled={disabled || item.removable === false}
                 data-remove
                 label={labels.remove(item.name)}
                 onclick={() => act(item.id, onRemove, "undo")}

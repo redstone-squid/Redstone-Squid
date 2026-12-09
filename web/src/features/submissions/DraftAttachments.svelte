@@ -93,7 +93,15 @@
   const pendingFor = (schematic: boolean) =>
     [...local].flatMap(([id, item]) =>
       item.schematic === schematic && !listed(id)
-        ? [{ id, name: item.file.name, status: item.status, error: item.error }]
+        ? [
+            {
+              id,
+              name: item.file.name,
+              status: item.status,
+              error: item.error,
+              removable: item.status === "failed",
+            },
+          ]
         : [],
     );
   const listed = (id: string) =>
