@@ -33,7 +33,7 @@ class Message(Base):
     )
     """The guild the message was sent in, or NULL in DMs."""
     content: Mapped[str | None] = mapped_column(Text, default=None)
-    """Never exposed through the API. Retained for offline build inference and edit views."""
+    """Retained for build inference and authorized correction review."""
     created_at: Mapped[Instant | None] = mapped_column(InstantUTC(), default=None)
     """When Discord created the message, denormalised from the snowflake."""
     observed_at: Mapped[Instant] = mapped_column(

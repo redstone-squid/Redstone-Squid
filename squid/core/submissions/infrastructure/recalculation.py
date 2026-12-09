@@ -53,7 +53,7 @@ class PostgresRecalculationProposals:
         messages = await session.scalars(select(Message).where(Message.id.in_(message_ids)))
         return {
             m.id: CorrectionSource(
-                m.content,
+                None if m.is_deleted else m.content,
                 MessageRef(m.id, m.channel_id, m.guild_id).link if m.guild_id else None,
                 tuple(builds.get(m.id, ())),
             )
