@@ -2285,9 +2285,9 @@ export const recordsGet = <ThrowOnError extends boolean = false>(options: Option
  *
  * By default every selected tag must match. With tag_match=any, one suffices. Tags match patterns and restrictions
  * on the record and showcase tags on current holders' builds. With exact_tags, the record must have no other pattern or
- * restriction. any_pattern_slug keeps records with at least one of those patterns, unrestricted
- * those without restrictions, and creator_name_id those whose current holders credit any of the
- * names, or every name with creator_match=all.
+ * restriction. pattern_match compares pattern_slug with the category's patterns. creator_match compares
+ * creator_name_id with the credits on one current holder build. Both accept any (default), all, or exact.
+ * unrestricted keeps categories without restrictions.
  * An opening or door orientation keeps only door records.
  * Retired records are not listed; search finds them with `record_state:retired`.
  * Door evidence is left out, so it is always null here; read it from the record.

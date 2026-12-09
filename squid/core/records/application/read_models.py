@@ -9,7 +9,7 @@ from typing import Self
 from squid.core.builds.application.queries import PublicBuildMention, PublicBuildSummary
 from squid.core.builds.domain import ANY_DOOR_OPENING, DoorOpeningFilter, DoorOrientationLiteral, RestrictionTypeLiteral
 from squid.core.catalogue.domain.titles import CatalogueName
-from squid.core.filters import MatchMode
+from squid.core.filters import MatchMode, SetMatchMode
 from squid.core.records.application.metrics import RecordHolderSummary, RecordMetric
 from squid.core.records.application.standings import RecordHolderPeriod, RecordStatus, TitleStanding
 from squid.core.records.domain import BuildKind, CandidateGap, RecordCriterion, RecordVersionShortcut
@@ -97,13 +97,13 @@ class RecordListFilters:
     """A release ID, an edition-specific alias, or all_time."""
     exact_tags: bool = False
     """Also require every type and restriction of the record to be one of the given tags or patterns."""
-    any_pattern_slugs: tuple[str, ...] = ()
-    """Keeps records with at least one of these patterns."""
+    pattern_slugs: tuple[str, ...] = ()
+    pattern_match: SetMatchMode = SetMatchMode.ANY
     unrestricted: bool = False
     """Keeps records without restrictions."""
     creator_name_ids: tuple[int, ...] = ()
-    """Keeps records whose current holders' builds credit any of these creator names."""
-    creator_match: MatchMode = MatchMode.ANY
+    """Creator names on one current holder build."""
+    creator_match: SetMatchMode = SetMatchMode.ANY
     tag_match: MatchMode = MatchMode.ALL
 
     @property
@@ -116,7 +116,7 @@ class RecordListFilters:
             or self.tag_slugs
             or self.exact_tags
             or self.door_orientations
-            or self.any_pattern_slugs
+            or self.pattern_slugs
             or self.unrestricted
             or self.creator_name_ids
         )

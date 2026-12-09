@@ -46,7 +46,7 @@ from squid.core.door_ranges.application.ports import RangeListFilters
 from squid.core.door_ranges.application.snapshots import RangePublication, RangeRegistration
 from squid.core.errors import ValidationError
 from squid.core.exports import ExportFormat
-from squid.core.filters import MatchMode
+from squid.core.filters import MatchMode, SetMatchMode
 from squid.core.pagination import ChronologicalSort, PageSelector
 from squid.core.permissions.domain.catalogue import RECORD_ENTRY_INSPECT, RECORD_ENTRY_REBUILD
 from squid.core.records.application.doors.live import DoorRecordQuery
@@ -107,10 +107,11 @@ def record_filters(
     tag_slug: FromQuery[list[str] | None] = None,
     door_orientation: FromQuery[list[DoorOrientationLiteral] | None] = None,
     exact_tags: FromQuery[bool] = False,
-    any_pattern_slug: FromQuery[list[str] | None] = None,
+    pattern_match: FromQuery[SetMatchMode] = SetMatchMode.ANY,
+    pattern_slug: FromQuery[list[str] | None] = None,
     unrestricted: FromQuery[bool] = False,
     creator_name_id: FromQuery[list[Annotated[int, Meta(ge=1)]] | None] = None,
-    creator_match: FromQuery[MatchMode] = MatchMode.ANY,
+    creator_match: FromQuery[SetMatchMode] = SetMatchMode.ANY,
     version: FromQuery[str | None] = None,
     tag_match: FromQuery[MatchMode] = MatchMode.ALL,
 ) -> RecordListFilters:
@@ -123,7 +124,8 @@ def record_filters(
         door_opening=door_opening,
         door_orientations=tuple(dict.fromkeys(door_orientation or ())),
         exact_tags=exact_tags,
-        any_pattern_slugs=tuple(dict.fromkeys(any_pattern_slug or ())),
+        pattern_match=pattern_match,
+        pattern_slugs=tuple(dict.fromkeys(pattern_slug or ())),
         unrestricted=unrestricted,
         creator_name_ids=tuple(dict.fromkeys(creator_name_id or ())),
         creator_match=creator_match,
@@ -218,9 +220,9 @@ async def list_records(
 
     By default every selected tag must match. With tag_match=any, one suffices. Tags match patterns and restrictions
     on the record and showcase tags on current holders' builds. With exact_tags, the record must have no other pattern or
-    restriction. any_pattern_slug keeps records with at least one of those patterns, unrestricted
-    those without restrictions, and creator_name_id those whose current holders credit any of the
-    names, or every name with creator_match=all.
+    restriction. pattern_match compares pattern_slug with the category's patterns. creator_match compares
+    creator_name_id with the credits on one current holder build. Both accept any (default), all, or exact.
+    unrestricted keeps categories without restrictions.
     An opening or door orientation keeps only door records.
     Retired records are not listed; search finds them with `record_state:retired`.
     Door evidence is left out, so it is always null here; read it from the record.

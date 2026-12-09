@@ -38,7 +38,7 @@ from squid.core.door_ranges.application.analysis import (
 from squid.core.door_ranges.application.ports import RangeListFilters
 from squid.core.door_ranges.application.publication import RangePublicationService
 from squid.core.door_ranges.application.snapshots import RangeAttempt, RangePublication, RangeRegistration
-from squid.core.filters import MatchMode
+from squid.core.filters import SetMatchMode
 from squid.core.pagination import Page, PageAnchor, PageCursor, PageSelector
 from squid.core.records.application import PublicRecordQueryService
 from squid.core.records.application.metrics import MetricUnit, RecordMetric
@@ -146,7 +146,7 @@ async def test_record_choices_serialize_options_and_pass_filters() -> None:
             "/choices",
             params={
                 "opening": "2+x1-3, tall",
-                "any_pattern_slug": ["full", "funnel"],
+                "pattern_slug": ["full", "funnel"],
                 "unrestricted": "true",
                 "creator_name_id": [7, 8],
                 "creator_match": "all",
@@ -166,10 +166,10 @@ async def test_record_choices_serialize_options_and_pass_filters() -> None:
     kwargs = records.choices.call_args.kwargs
     assert kwargs["filters"] == RecordListFilters(
         door_opening=DoorOpeningFilter.parse("2+x1-3, tall"),
-        any_pattern_slugs=("full", "funnel"),
+        pattern_slugs=("full", "funnel"),
         unrestricted=True,
         creator_name_ids=(7, 8),
-        creator_match=MatchMode.ALL,
+        creator_match=SetMatchMode.ALL,
     )
 
 

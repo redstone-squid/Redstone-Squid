@@ -21611,7 +21611,19 @@
             "allowReserved": false
           },
           {
-            "name": "any_pattern_slug",
+            "name": "pattern_match",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/SetMatchMode"
+            },
+            "description": "Compare a selection with the values on one candidate.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "pattern_slug",
             "in": "query",
             "schema": {
               "oneOf": [
@@ -21668,8 +21680,9 @@
             "name": "creator_match",
             "in": "query",
             "schema": {
-              "$ref": "#/components/schemas/MatchMode"
+              "$ref": "#/components/schemas/SetMatchMode"
             },
+            "description": "Compare a selection with the values on one candidate.",
             "required": false,
             "deprecated": false,
             "allowEmptyValue": false,
@@ -22095,7 +22108,7 @@
           "records"
         ],
         "summary": "ListRecords",
-        "description": "List current record results with their visible holders.\n\nBy default every selected tag must match. With tag_match=any, one suffices. Tags match patterns and restrictions\non the record and showcase tags on current holders' builds. With exact_tags, the record must have no other pattern or\nrestriction. any_pattern_slug keeps records with at least one of those patterns, unrestricted\nthose without restrictions, and creator_name_id those whose current holders credit any of the\nnames, or every name with creator_match=all.\nAn opening or door orientation keeps only door records.\nRetired records are not listed; search finds them with `record_state:retired`.\nDoor evidence is left out, so it is always null here; read it from the record.",
+        "description": "List current record results with their visible holders.\n\nBy default every selected tag must match. With tag_match=any, one suffices. Tags match patterns and restrictions\non the record and showcase tags on current holders' builds. With exact_tags, the record must have no other pattern or\nrestriction. pattern_match compares pattern_slug with the category's patterns. creator_match compares\ncreator_name_id with the credits on one current holder build. Both accept any (default), all, or exact.\nunrestricted keeps categories without restrictions.\nAn opening or door orientation keeps only door records.\nRetired records are not listed; search finds them with `record_state:retired`.\nDoor evidence is left out, so it is always null here; read it from the record.",
         "operationId": "records_list",
         "parameters": [
           {
@@ -22263,7 +22276,19 @@
             "allowReserved": false
           },
           {
-            "name": "any_pattern_slug",
+            "name": "pattern_match",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/SetMatchMode"
+            },
+            "description": "Compare a selection with the values on one candidate.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "pattern_slug",
             "in": "query",
             "schema": {
               "oneOf": [
@@ -22320,8 +22345,9 @@
             "name": "creator_match",
             "in": "query",
             "schema": {
-              "$ref": "#/components/schemas/MatchMode"
+              "$ref": "#/components/schemas/SetMatchMode"
             },
+            "description": "Compare a selection with the values on one candidate.",
             "required": false,
             "deprecated": false,
             "allowEmptyValue": false,
@@ -22750,7 +22776,19 @@
             "allowReserved": false
           },
           {
-            "name": "any_pattern_slug",
+            "name": "pattern_match",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/SetMatchMode"
+            },
+            "description": "Compare a selection with the values on one candidate.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "pattern_slug",
             "in": "query",
             "schema": {
               "oneOf": [
@@ -22807,8 +22845,9 @@
             "name": "creator_match",
             "in": "query",
             "schema": {
-              "$ref": "#/components/schemas/MatchMode"
+              "$ref": "#/components/schemas/SetMatchMode"
             },
+            "description": "Compare a selection with the values on one candidate.",
             "required": false,
             "deprecated": false,
             "allowEmptyValue": false,
@@ -23209,7 +23248,19 @@
             "allowReserved": false
           },
           {
-            "name": "any_pattern_slug",
+            "name": "pattern_match",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/SetMatchMode"
+            },
+            "description": "Compare a selection with the values on one candidate.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "pattern_slug",
             "in": "query",
             "schema": {
               "oneOf": [
@@ -23266,8 +23317,9 @@
             "name": "creator_match",
             "in": "query",
             "schema": {
-              "$ref": "#/components/schemas/MatchMode"
+              "$ref": "#/components/schemas/SetMatchMode"
             },
+            "description": "Compare a selection with the values on one candidate.",
             "required": false,
             "deprecated": false,
             "allowEmptyValue": false,
@@ -23584,7 +23636,19 @@
             "allowReserved": false
           },
           {
-            "name": "any_pattern_slug",
+            "name": "pattern_match",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/SetMatchMode"
+            },
+            "description": "Compare a selection with the values on one candidate.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "pattern_slug",
             "in": "query",
             "schema": {
               "oneOf": [
@@ -23641,8 +23705,9 @@
             "name": "creator_match",
             "in": "query",
             "schema": {
-              "$ref": "#/components/schemas/MatchMode"
+              "$ref": "#/components/schemas/SetMatchMode"
             },
+            "description": "Compare a selection with the values on one candidate.",
             "required": false,
             "deprecated": false,
             "allowEmptyValue": false,
@@ -24034,7 +24099,19 @@
             "allowReserved": false
           },
           {
-            "name": "any_pattern_slug",
+            "name": "pattern_match",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/SetMatchMode"
+            },
+            "description": "Compare a selection with the values on one candidate.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "pattern_slug",
             "in": "query",
             "schema": {
               "oneOf": [
@@ -24091,8 +24168,9 @@
             "name": "creator_match",
             "in": "query",
             "schema": {
-              "$ref": "#/components/schemas/MatchMode"
+              "$ref": "#/components/schemas/SetMatchMode"
             },
+            "description": "Compare a selection with the values on one candidate.",
             "required": false,
             "deprecated": false,
             "allowEmptyValue": false,
@@ -59399,6 +59477,17 @@
           "id"
         ],
         "title": "SessionUser"
+      },
+      "SetMatchMode": {
+        "type": "string",
+        "enum": [
+          "any",
+          "all",
+          "exact"
+        ],
+        "title": "SetMatchMode",
+        "description": "Compare a selection with the values on one candidate.",
+        "default": "any"
       },
       "SetRecordVersionAlias": {
         "properties": {

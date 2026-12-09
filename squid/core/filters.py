@@ -14,3 +14,11 @@ class MatchMode(StrEnum):
         if self is MatchMode.ANY:
             return (values,)
         return tuple((value,) for value in values)
+
+
+class SetMatchMode(StrEnum):
+    """Compare a selection with the values on one candidate."""
+
+    ANY = "any"
+    ALL = "all"
+    EXACT = "exact"

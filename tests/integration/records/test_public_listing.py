@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 from functools import partial
 
 import anyio
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from whenever import Instant
 
@@ -13,7 +14,7 @@ from squid.core.accounts.models import Account, CreatorAlias
 from squid.core.actors import ActingContext, AnonymousActor
 from squid.core.builds.domain import BuildStatus, DoorOpeningFilter, DoorOrientationLiteral
 from squid.core.builds.models import BuildCredit, Door
-from squid.core.filters import MatchMode
+from squid.core.filters import MatchMode, SetMatchMode
 from squid.core.i18n import localization_for
 from squid.core.pagination import PageSelector
 from squid.core.records.application import RecordComputationService
@@ -29,6 +30,7 @@ from squid.core.records.application.read_models import (
 from squid.core.records.application.standings import RecordStatus
 from squid.core.records.domain import BuildKind, RecordCriterion, RecordVersionShortcut
 from squid.core.records.domain.categories import DoorShape
+from squid.core.records.timeline_models import TimelineOutcomeBuild
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
 from squid.core.tags.models import TagAssignment, TagDefinition, TagTranslation
 from squid_i18n import localization_scope
@@ -392,13 +394,12 @@ async def test_pattern_restriction_showcase_and_creator_filters(
 
     # The funnel door also holds its plain category, since it meets each subset of its restrictions.
     assert await holders() == sorted([ids["full"], ids["funnel"], ids["funnel"], ids["trapdoor"]])
-    assert await holders(replace(smallest, any_pattern_slugs=(full.slug,))) == sorted([ids["full"], ids["trapdoor"]])
+    assert await holders(replace(smallest, pattern_slugs=(full.slug,))) == sorted([ids["full"], ids["trapdoor"]])
     assert (
-        await holders(replace(smallest, any_pattern_slugs=(full.slug, funnel.slug, "no-such-pattern")))
-        == await holders()
+        await holders(replace(smallest, pattern_slugs=(full.slug, funnel.slug, "no-such-pattern"))) == await holders()
     )
-    assert await holders(replace(smallest, any_pattern_slugs=("no-such-pattern",))) == []
-    assert await holders(replace(smallest, any_pattern_slugs=(no_slime.slug,))) == []
+    assert await holders(replace(smallest, pattern_slugs=("no-such-pattern",))) == []
+    assert await holders(replace(smallest, pattern_slugs=(no_slime.slug,))) == []
     assert await holders(replace(smallest, unrestricted=True)) == sorted([ids["full"], ids["funnel"], ids["trapdoor"]])
     assert await holders(replace(smallest, tag_slugs=(silent.slug,))) == [ids["full"]]
     assert await holders(replace(smallest, creator_name_ids=(bob.id,))) == sorted(
@@ -409,7 +410,15 @@ async def test_pattern_restriction_showcase_and_creator_filters(
     assert await holders(replace(alternatives, tag_match=MatchMode.ALL)) == []
     both = replace(smallest, creator_name_ids=(alice.id, bob.id))
     assert await holders(both) == await holders()
-    assert await holders(replace(both, creator_match=MatchMode.ALL)) == [ids["trapdoor"]]
+    assert await holders(replace(both, creator_match=SetMatchMode.ALL)) == [ids["trapdoor"]]
+
+    assert await holders(replace(both, creator_match=SetMatchMode.EXACT)) == [ids["trapdoor"]]
+    assert await holders(replace(smallest, creator_name_ids=(alice.id,), creator_match=SetMatchMode.EXACT)) == [
+        ids["full"]
+    ]
+    exact_funnel = replace(smallest, pattern_slugs=(funnel.slug,), pattern_match=SetMatchMode.EXACT)
+    assert await holders(exact_funnel) == [ids["funnel"], ids["funnel"]]
+    assert await holders(replace(exact_funnel, pattern_slugs=(funnel.slug, no_slime.slug))) == []
 
     async with factory() as uow:
         alternatives = replace(smallest, tag_ids=(no_slime.id,), tag_match=MatchMode.ANY)
@@ -427,9 +436,7 @@ async def test_pattern_restriction_showcase_and_creator_filters(
         everything = await uow.record_queries.record_category_choices(filters=smallest)
         assert everything.tags == (RecordFilterOption(silent.slug, "Silent"),)
         assert RecordFilterOption(no_slime.slug, "Slimeless", "component") in everything.restrictions
-        one = await uow.record_queries.record_category_choices(
-            filters=replace(smallest, any_pattern_slugs=(full.slug,))
-        )
+        one = await uow.record_queries.record_category_choices(filters=replace(smallest, pattern_slugs=(full.slug,)))
         assert {option.value for option in one.patterns} == {full.slug, funnel.slug}
         # Patterns the other filters rule out stay listed, unavailable.
         silent_only = await uow.record_queries.record_category_choices(
@@ -439,6 +446,17 @@ async def test_pattern_restriction_showcase_and_creator_filters(
             (full.slug, True),
             (funnel.slug, False),
         }
+
+    # Give Alice's solo record a second holder credited only to Bob.
+    async with sessions.begin() as session:
+        outcomes = await session.scalars(
+            select(TimelineOutcomeBuild.outcome_id).where(TimelineOutcomeBuild.build_id == ids["full"])
+        )
+        session.add_all(
+            TimelineOutcomeBuild(outcome_id=outcome, build_id=ids["funnel"], tied=False) for outcome in outcomes
+        )
+    for mode in (SetMatchMode.ALL, SetMatchMode.EXACT):
+        assert await holders(replace(both, creator_match=mode)) == [ids["trapdoor"]]
 
 
 async def test_reclassifying_a_holder_keeps_the_java_record_id(

@@ -44,7 +44,7 @@ from squid.core.builds.domain import (
 from squid.core.builds.domain.opening_filter import suggested_openings
 from squid.core.builds.infrastructure.listing import door_opening_conditions
 from squid.core.builds.models import Build, BuildCredit
-from squid.core.filters import MatchMode
+from squid.core.filters import MatchMode, SetMatchMode
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector, offset_page
 from squid.core.persistence.paging import KeysetOrder
 from squid.core.records.application.metrics import holder_metrics
@@ -515,7 +515,7 @@ class PostgresRecordQueries:
         expandable = OFFICIAL_TAGS.expansion(Expansion.EXPANDABLE).key
         subtypes = {tag.id for tag in tags if tag.stable_key in OFFICIAL_TAGS.expansion_keys - {expandable}}
         expandable_ids = {tag.id for tag in tags if tag.stable_key == expandable}
-        pattern_filters = replace(tag_filters, any_pattern_slugs=())
+        pattern_filters = replace(tag_filters, pattern_slugs=())
         restriction_filters = replace(tag_filters, unrestricted=False)
         found: dict[RecordListFilters, tuple[set[int], set[int]]] = {}
         for each in (scope, pattern_filters, restriction_filters):
@@ -735,24 +735,29 @@ class PostgresRecordQueries:
             tag_conditions.append(matches)
         for group in filters.tag_match.groups(tuple(tag_conditions)):
             statement = statement.where(or_(*group))
-        if filters.any_pattern_slugs:
-            kinds = await self._tag_kinds((), filters.any_pattern_slugs, partial=True) or {}
+        if filters.pattern_slugs:
+            mode = filters.pattern_match
+            kinds = await self._tag_kinds((), filters.pattern_slugs, partial=mode is SetMatchMode.ANY)
+            if not kinds:
+                return statement.where(false())
             patterns = [tag_id for tag_id, kind in kinds.items() if kind is TagSemanticKind.PATTERN]
-            statement = statement.where(or_(false(), *(category.has_tag(id_) for id_ in patterns)))
+            if not patterns or (mode is not SetMatchMode.ANY and len(patterns) != len(kinds)):
+                return statement.where(false())
+            if mode is SetMatchMode.ANY:
+                statement = statement.where(category.type_ids.overlap(patterns))
+            else:
+                statement = statement.where(category.type_ids.contains(patterns))
+                if mode is SetMatchMode.EXACT:
+                    statement = statement.where(
+                        category.type_ids.contained_by(patterns), func.cardinality(category.type_names) == 0
+                    )
             tag_ids.extend(patterns)
         if filters.exact_tags:
             statement = statement.where(category.only_tags(tag_ids))
         if filters.unrestricted:
             statement = statement.where(func.cardinality(category.restriction_ids) == 0)
         if filters.creator_name_ids:
-            credited = (
-                select(TimelineOutcomeBuild.build_id)
-                .join(BuildCredit, BuildCredit.build_id == TimelineOutcomeBuild.build_id)
-                .where(TimelineOutcomeBuild.outcome_id == current.outcome_id, ~TimelineOutcomeBuild.tied)
-                .correlate(current)
-            )
-            for group in filters.creator_match.groups(filters.creator_name_ids):
-                statement = statement.where(credited.where(BuildCredit.alias_id.in_(group)).exists())
+            statement = statement.where(_holder_has_creators(filters.creator_name_ids, filters.creator_match))
         if filters.door_orientations:
             statement = statement.where(category.orientation.in_(filters.door_orientations))
         return statement
@@ -789,6 +794,29 @@ class PostgresRecordQueries:
         if not partial and (len(by_slug) < len(set(slugs)) or len(found) < len(wanted)):
             return None
         return {tag_id: found[tag_id] for tag_id in wanted if tag_id in found}
+
+
+def _holder_has_creators(names: Sequence[int], mode: SetMatchMode) -> ColumnElement[bool]:
+    """Compare the selection with credits on a single current holder build."""
+    holder = (
+        select(TimelineOutcomeBuild.build_id)
+        .where(TimelineOutcomeBuild.outcome_id == TimelineCurrent.outcome_id, ~TimelineOutcomeBuild.tied)
+        .correlate(TimelineCurrent)
+    )
+    credit = (
+        select(BuildCredit.id)
+        .where(BuildCredit.build_id == TimelineOutcomeBuild.build_id)
+        .correlate(TimelineOutcomeBuild)
+    )
+    if mode is SetMatchMode.ANY:
+        holder = holder.where(credit.where(BuildCredit.alias_id.in_(names)).exists())
+    else:
+        for name in names:
+            holder = holder.where(credit.where(BuildCredit.alias_id == name).exists())
+        if mode is SetMatchMode.EXACT:
+            extra = or_(BuildCredit.alias_id.is_(None), BuildCredit.alias_id.not_in(names))
+            holder = holder.where(~credit.where(extra).exists())
+    return holder.exists()
 
 
 def _holder_has_tag(tag_id: int) -> ColumnElement[bool]:
