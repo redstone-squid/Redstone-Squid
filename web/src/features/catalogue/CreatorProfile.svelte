@@ -1,14 +1,21 @@
 <script lang="ts">
-  import { creatorRoute, settingRoute } from "@/navigation/accounts";
+  import {
+    addToCollectionRoute,
+    collectionRoute,
+    creatorRoute,
+    settingRoute,
+  } from "@/navigation/accounts";
   import Bell from "@lucide/svelte/icons/bell";
   import Blocks from "@lucide/svelte/icons/blocks";
   import History from "@lucide/svelte/icons/history";
   import Trophy from "@lucide/svelte/icons/trophy";
   import BellOff from "@lucide/svelte/icons/bell-off";
   import EyeOff from "@lucide/svelte/icons/eye-off";
+  import ListPlus from "@lucide/svelte/icons/list-plus";
   import Pencil from "@lucide/svelte/icons/pencil";
   import type { ComponentProps } from "svelte";
   import type {
+    CollectionSummary,
     CreatorStats,
     IdentityProvider,
     PublicAccountDetail,
@@ -30,6 +37,7 @@
   import PageHeader from "@/ui/patterns/PageHeader.svelte";
   import RelatedLinks from "@/ui/patterns/RelatedLinks.svelte";
   import Section from "@/ui/patterns/Section.svelte";
+  import Disclosure from "@/ui/data/Disclosure.svelte";
   import SplitLayout from "@/ui/patterns/SplitLayout.svelte";
   import CreatorBuilds from "./CreatorBuilds.svelte";
   import CreatorRecords from "./CreatorRecords.svelte";
@@ -54,8 +62,19 @@
     pagination: Omit<ComponentProps<typeof Pagination>, "labels"> | null;
     signInHref: string;
     moderation: { etag: string; confirming: boolean } | null;
+    collections?: { items: CollectionSummary[]; total: number } | null;
   };
-  let { url, profile, stats, builds, view, pagination, signInHref, moderation }: Props = $props();
+  let {
+    url,
+    profile,
+    stats,
+    builds,
+    view,
+    pagination,
+    signInHref,
+    moderation,
+    collections = null,
+  }: Props = $props();
 
   const nav = $derived(creatorRoute({ id: profile.id }).at(url));
   const name = $derived(profile.display_name ?? profile.aliases?.[0]?.name ?? m.creatorUnnamed());
@@ -149,6 +168,12 @@
         >
       </form>
     {/if}
+    <Button
+      href={addToCollectionRoute.href({
+        query: { creator: profile.id, return: creatorRoute({ id: profile.id }).href() },
+      })}
+      icon={ListPlus}>{m.collectionsAddAction()}</Button
+    >
     {#if moderation !== null && !moderation.confirming}
       <Button href={nav.update({ confirm: "clear" })} variant="quiet">{m.creatorClear()}</Button>
     {/if}
@@ -252,6 +277,33 @@
         </Layout>
       </Section>
     {/if}
+    {#if collections && collections.items.length > 0}
+      <Section title={m.collectionsTitle()} surface>
+        <Layout pattern="stack" gap="sm">
+          {@render collectionLinks(collections.items.slice(0, 6))}
+          {#if collections.items.length > 6}
+            <Disclosure summary={m.creatorAllCollections({ count: collections.total })}>
+              {@render collectionLinks(collections.items.slice(6))}
+            </Disclosure>
+          {/if}
+        </Layout>
+      </Section>
+    {/if}
+  </Layout>
+{/snippet}
+
+{#snippet collectionLinks(items: CollectionSummary[])}
+  <Layout as="ul" pattern="stack" gap="sm">
+    {#each items as collection (collection.id)}
+      <Layout as="li" pattern="stack" gap="none">
+        <Link href={collectionRoute({ id: collection.id }).href()} variant="standalone"
+          >{collection.title}</Link
+        >
+        <Text size="sm" tone="muted"
+          >{m.collectionEntryCount({ count: collection.entry_count })}</Text
+        >
+      </Layout>
+    {/each}
   </Layout>
 {/snippet}
 

@@ -1,0 +1,18 @@
+---
+import AddToCollection from "@/features/catalogue/AddToCollection.svelte";
+import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
+import * as m from "@/locales/messages.gen";
+import { loadAddToCollection } from "@/server/collections";
+
+const page = await loadAddToCollection(Astro);
+if (page instanceof Response) return page;
+if (page.failure) Astro.response.status = page.failure.status;
+---
+
+<CatalogueLayout title={m.collectionsAdd()} noindex>
+  <AddToCollection
+    collections={page.collections}
+    back={page.back}
+    failure={page.failure?.message ?? null}
+  />
+</CatalogueLayout>

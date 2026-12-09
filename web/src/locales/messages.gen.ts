@@ -17673,3 +17673,620 @@ export function commonUndo(locale: Locale = getLocale()): string {
       return "[" + "Ûñđö" + "··]";
   }
 }
+
+/** Cancel */
+export function commonCancel(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Cancel";
+    case "zh-CN":
+      return "取消";
+    case "en-XA":
+      return "[" + "Çåñçéļ" + "···]";
+  }
+}
+
+/** by { $name } */
+export function collectionBy(
+  args: { name: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "by " + formatValue(locale, args.name);
+    case "zh-CN":
+      return "由 " + formatValue(locale, args.name) + " 整理";
+    case "en-XA":
+      return "[" + "ƀý " + formatValue(locale, args.name) + "··]";
+  }
+}
+
+/** { $count -> [one] { $count } item *[other] { $count } items } */
+export function collectionEntryCount(
+  args: { count: number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return select(
+        locale,
+        args.count,
+        {
+          one: formatNumber(locale, args.count) + " item",
+          other: formatNumber(locale, args.count) + " items",
+        },
+        "other",
+      );
+    case "zh-CN":
+      return formatNumber(locale, args.count) + " 项";
+    case "en-XA":
+      return (
+        "[" +
+        select(
+          locale,
+          args.count,
+          {
+            one: formatNumber(locale, args.count) + " îţéɱ",
+            other: formatNumber(locale, args.count) + " îţéɱš",
+          },
+          "other",
+        ) +
+        "···]"
+      );
+  }
+}
+
+/** Updated { DATETIME($date, dateStyle: "medium") } */
+export function collectionUpdated(
+  args: { date: Date | string },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Updated " + formatDateTime(locale, args.date, { dateStyle: "medium" });
+    case "zh-CN":
+      return "更新于 " + formatDateTime(locale, args.date, { dateStyle: "medium" });
+    case "en-XA":
+      return (
+        "[" + "Ûþđåţéđ " + formatDateTime(locale, args.date, { dateStyle: "medium" }) + "····]"
+      );
+  }
+}
+
+/** Edit */
+export function collectionEdit(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Edit";
+    case "zh-CN":
+      return "编辑";
+    case "en-XA":
+      return "[" + "Éđîţ" + "··]";
+  }
+}
+
+/** Done */
+export function collectionDone(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Done";
+    case "zh-CN":
+      return "完成";
+    case "en-XA":
+      return "[" + "Đöñé" + "··]";
+  }
+}
+
+/** Delete collection */
+export function collectionDelete(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Delete collection";
+    case "zh-CN":
+      return "删除合集";
+    case "en-XA":
+      return "[" + "Đéļéţé çöļļéçţîöñ" + "·······]";
+  }
+}
+
+/** Delete { $title }? */
+export function collectionDeleteConfirm(
+  args: { title: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Delete " + formatValue(locale, args.title) + "?";
+    case "zh-CN":
+      return "删除 " + formatValue(locale, args.title) + "？";
+    case "en-XA":
+      return "[" + "Đéļéţé " + formatValue(locale, args.title) + "?" + "····]";
+  }
+}
+
+/** Its items and notes go with it. The builds, records, creators and tags stay in the catalogue. */
+export function collectionDeleteConsequence(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Its items and notes go with it. The builds, records, creators and tags stay in the catalogue.";
+    case "zh-CN":
+      return "其中的条目和备注会一并删除。作品、纪录、创作者和标签仍保留在目录中。";
+    case "en-XA":
+      return (
+        "[" +
+        "Îţš îţéɱš åñđ ñöţéš ĝö ŵîţĥ îţ. Ţĥé ƀûîļđš, ŕéçöŕđš, çŕéåţöŕš åñđ ţåĝš šţåý îñ ţĥé çåţåļöĝûé." +
+        "······································]"
+      );
+  }
+}
+
+/** Removed { $title }. */
+export function collectionRemoved(
+  args: { title: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Removed " + formatValue(locale, args.title) + ".";
+    case "zh-CN":
+      return "已移除 " + formatValue(locale, args.title) + "。";
+    case "en-XA":
+      return "[" + "Ŕéɱöṽéđ " + formatValue(locale, args.title) + "." + "····]";
+  }
+}
+
+/** Collection settings */
+export function collectionSettings(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Collection settings";
+    case "zh-CN":
+      return "合集设置";
+    case "en-XA":
+      return "[" + "Çöļļéçţîöñ šéţţîñĝš" + "········]";
+  }
+}
+
+/** Title */
+export function collectionTitle(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Title";
+    case "zh-CN":
+      return "标题";
+    case "en-XA":
+      return "[" + "Ţîţļé" + "··]";
+  }
+}
+
+/** Description */
+export function collectionDescription(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Description";
+    case "zh-CN":
+      return "简介";
+    case "en-XA":
+      return "[" + "Đéšçŕîþţîöñ" + "·····]";
+  }
+}
+
+/** Who can see it */
+export function collectionVisibility(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Who can see it";
+    case "zh-CN":
+      return "谁可以查看";
+    case "en-XA":
+      return "[" + "Ŵĥö çåñ šéé îţ" + "······]";
+  }
+}
+
+/** Private */
+export function collectionPrivate(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Private";
+    case "zh-CN":
+      return "私密";
+    case "en-XA":
+      return "[" + "Þŕîṽåţé" + "···]";
+  }
+}
+
+/** Unlisted */
+export function collectionUnlisted(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Unlisted";
+    case "zh-CN":
+      return "不公开列出";
+    case "en-XA":
+      return "[" + "Ûñļîšţéđ" + "····]";
+  }
+}
+
+/** Public */
+export function collectionPublic(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Public";
+    case "zh-CN":
+      return "公开";
+    case "en-XA":
+      return "[" + "Þûƀļîç" + "···]";
+  }
+}
+
+/** Only you */
+export function collectionPrivateHint(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Only you";
+    case "zh-CN":
+      return "仅自己";
+    case "en-XA":
+      return "[" + "Öñļý ýöû" + "····]";
+  }
+}
+
+/** Anyone with the link */
+export function collectionUnlistedHint(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Anyone with the link";
+    case "zh-CN":
+      return "任何拥有链接的人";
+    case "en-XA":
+      return "[" + "Åñýöñé ŵîţĥ ţĥé ļîñķ" + "········]";
+  }
+}
+
+/** Shown on your profile */
+export function collectionPublicHint(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Shown on your profile";
+    case "zh-CN":
+      return "显示在你的个人主页上";
+    case "en-XA":
+      return "[" + "Šĥöŵñ öñ ýöûŕ þŕöƒîļé" + "·········]";
+  }
+}
+
+/** Your profile is hidden, so this isn’t listed anywhere. Anyone with the link can see it. */
+export function collectionPublicHiddenHint(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Your profile is hidden, so this isn’t listed anywhere. Anyone with the link can see it.";
+    case "zh-CN":
+      return "你的个人主页已隐藏，因此这个合集不会在任何地方列出。拥有链接的人仍可查看。";
+    case "en-XA":
+      return (
+        "[" +
+        "Ýöûŕ þŕöƒîļé îš ĥîđđéñ, šö ţĥîš îšñ’ţ ļîšţéđ åñýŵĥéŕé. Åñýöñé ŵîţĥ ţĥé ļîñķ çåñ šéé îţ." +
+        "···································]"
+      );
+  }
+}
+
+/** Save settings */
+export function collectionSave(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Save settings";
+    case "zh-CN":
+      return "保存设置";
+    case "en-XA":
+      return "[" + "Šåṽé šéţţîñĝš" + "······]";
+  }
+}
+
+/** Nothing here yet */
+export function collectionEmpty(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Nothing here yet";
+    case "zh-CN":
+      return "这里还没有内容";
+    case "en-XA":
+      return "[" + "Ñöţĥîñĝ ĥéŕé ýéţ" + "·······]";
+  }
+}
+
+/** Add builds, records, creators and tags with “Add to collection” on their pages. */
+export function collectionEmptyOwner(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Add builds, records, creators and tags with “Add to collection” on their pages.";
+    case "zh-CN":
+      return "在作品、纪录、创作者和标签页面使用“添加到合集”来添加内容。";
+    case "en-XA":
+      return (
+        "[" +
+        "Åđđ ƀûîļđš, ŕéçöŕđš, çŕéåţöŕš åñđ ţåĝš ŵîţĥ “Åđđ ţö çöļļéçţîöñ” öñ ţĥéîŕ þåĝéš." +
+        "································]"
+      );
+  }
+}
+
+/** Record */
+export function collectionKindRecord(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Record";
+    case "zh-CN":
+      return "纪录";
+    case "en-XA":
+      return "[" + "Ŕéçöŕđ" + "···]";
+  }
+}
+
+/** Creator */
+export function collectionKindCreator(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Creator";
+    case "zh-CN":
+      return "创作者";
+    case "en-XA":
+      return "[" + "Çŕéåţöŕ" + "···]";
+  }
+}
+
+/** Tag */
+export function collectionKindTag(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Tag";
+    case "zh-CN":
+      return "标签";
+    case "en-XA":
+      return "[" + "Ţåĝ" + "··]";
+  }
+}
+
+/** No longer available */
+export function collectionUnavailable(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "No longer available";
+    case "zh-CN":
+      return "已不可用";
+    case "en-XA":
+      return "[" + "Ñö ļöñĝéŕ åṽåîļåƀļé" + "········]";
+  }
+}
+
+/** Note */
+export function collectionNote(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Note";
+    case "zh-CN":
+      return "备注";
+    case "en-XA":
+      return "[" + "Ñöţé" + "··]";
+  }
+}
+
+/** Save note */
+export function collectionNoteSave(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Save note";
+    case "zh-CN":
+      return "保存备注";
+    case "en-XA":
+      return "[" + "Šåṽé ñöţé" + "····]";
+  }
+}
+
+/** Move { $title } up */
+export function collectionMoveUp(
+  args: { title: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Move " + formatValue(locale, args.title) + " up";
+    case "zh-CN":
+      return "上移 " + formatValue(locale, args.title);
+    case "en-XA":
+      return "[" + "Ṁöṽé " + formatValue(locale, args.title) + " ûþ" + "····]";
+  }
+}
+
+/** Move { $title } down */
+export function collectionMoveDown(
+  args: { title: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Move " + formatValue(locale, args.title) + " down";
+    case "zh-CN":
+      return "下移 " + formatValue(locale, args.title);
+    case "en-XA":
+      return "[" + "Ṁöṽé " + formatValue(locale, args.title) + " đöŵñ" + "····]";
+  }
+}
+
+/** Remove { $title } */
+export function collectionRemove(
+  args: { title: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Remove " + formatValue(locale, args.title);
+    case "zh-CN":
+      return "移除 " + formatValue(locale, args.title);
+    case "en-XA":
+      return "[" + "Ŕéɱöṽé " + formatValue(locale, args.title) + "···]";
+  }
+}
+
+/** Collections */
+export function collectionsTitle(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Collections";
+    case "zh-CN":
+      return "合集";
+    case "en-XA":
+      return "[" + "Çöļļéçţîöñš" + "·····]";
+  }
+}
+
+/** New collection */
+export function collectionsNew(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "New collection";
+    case "zh-CN":
+      return "新建合集";
+    case "en-XA":
+      return "[" + "Ñéŵ çöļļéçţîöñ" + "······]";
+  }
+}
+
+/** Or start a new collection */
+export function collectionsNewOr(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Or start a new collection";
+    case "zh-CN":
+      return "或新建一个合集";
+    case "en-XA":
+      return "[" + "Öŕ šţåŕţ å ñéŵ çöļļéçţîöñ" + "··········]";
+  }
+}
+
+/** It starts private, with this item in it. */
+export function collectionsNewHint(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "It starts private, with this item in it.";
+    case "zh-CN":
+      return "新合集默认为私密，并包含此项。";
+    case "en-XA":
+      return "[" + "Îţ šţåŕţš þŕîṽåţé, ŵîţĥ ţĥîš îţéɱ îñ îţ." + "················]";
+  }
+}
+
+/** Create collection */
+export function collectionsCreate(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Create collection";
+    case "zh-CN":
+      return "创建合集";
+    case "en-XA":
+      return "[" + "Çŕéåţé çöļļéçţîöñ" + "·······]";
+  }
+}
+
+/** No collections yet */
+export function collectionsEmpty(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "No collections yet";
+    case "zh-CN":
+      return "还没有合集";
+    case "en-XA":
+      return "[" + "Ñö çöļļéçţîöñš ýéţ" + "········]";
+  }
+}
+
+/** Collections are lists you arrange and annotate: the best compact doors, a creator’s finest work, builds to try. Keep them private or share them. */
+export function collectionsEmptyDetail(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Collections are lists you arrange and annotate: the best compact doors, a creator’s finest work, builds to try. Keep them private or share them.";
+    case "zh-CN":
+      return "合集是你自己整理并添加备注的列表：最紧凑的门、某位创作者的佳作、想试试的作品。可以设为私密，也可以分享。";
+    case "en-XA":
+      return (
+        "[" +
+        "Çöļļéçţîöñš åŕé ļîšţš ýöû åŕŕåñĝé åñđ åññöţåţé: ţĥé ƀéšţ çöɱþåçţ đööŕš, å çŕéåţöŕ’š ƒîñéšţ ŵöŕķ, ƀûîļđš ţö ţŕý. Ķééþ ţĥéɱ þŕîṽåţé öŕ šĥåŕé ţĥéɱ." +
+        "··························································]"
+      );
+  }
+}
+
+/** Add to collection */
+export function collectionsAdd(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Add to collection";
+    case "zh-CN":
+      return "添加到合集";
+    case "en-XA":
+      return "[" + "Åđđ ţö çöļļéçţîöñ" + "·······]";
+  }
+}
+
+/** Add to collection… */
+export function collectionsAddAction(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Add to collection…";
+    case "zh-CN":
+      return "添加到合集…";
+    case "en-XA":
+      return "[" + "Åđđ ţö çöļļéçţîöñ…" + "········]";
+  }
+}
+
+/** Save */
+export function collectionsSave(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Save";
+    case "zh-CN":
+      return "保存";
+    case "en-XA":
+      return "[" + "Šåṽé" + "··]";
+  }
+}
+
+/** Find a collection */
+export function collectionsFilter(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Find a collection";
+    case "zh-CN":
+      return "查找合集";
+    case "en-XA":
+      return "[" + "Ƒîñđ å çöļļéçţîöñ" + "·······]";
+  }
+}
+
+/** No collection matches. */
+export function collectionsFilterEmpty(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "No collection matches.";
+    case "zh-CN":
+      return "没有匹配的合集。";
+    case "en-XA":
+      return "[" + "Ñö çöļļéçţîöñ ɱåţçĥéš." + "·········]";
+  }
+}
+
+/** All { $count } collections */
+export function creatorAllCollections(
+  args: { count: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "All " + formatValue(locale, args.count) + " collections";
+    case "zh-CN":
+      return "全部 " + formatValue(locale, args.count) + " 个合集";
+    case "en-XA":
+      return "[" + "Åļļ " + formatValue(locale, args.count) + " çöļļéçţîöñš" + "·······]";
+  }
+}

@@ -20,6 +20,7 @@ import type {
   RecordMetric,
   ReleaseRange,
   SeriesRecord,
+  CollectionVisibility,
 } from "@/generated/types.gen";
 import { groupBy } from "es-toolkit";
 import { formatList } from "@/locales/format";
@@ -474,3 +475,11 @@ export const tableLabels = () => ({
 /** "Waiting 3 days" since `date`, for items in the review queue. */
 export const waitingSince = (date: string): string =>
   m.reviewWaiting({ days: Math.max(0, Math.floor((Date.now() - Date.parse(date)) / 86_400_000)) });
+
+const collectionVisibilityLabels = {
+  private: m.collectionPrivate,
+  unlisted: m.collectionUnlisted,
+  public: m.collectionPublic,
+} satisfies Record<CollectionVisibility, () => string>;
+export const collectionVisibilityLabel = (visibility: CollectionVisibility): string =>
+  collectionVisibilityLabels[visibility]();

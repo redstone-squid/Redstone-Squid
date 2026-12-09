@@ -1,5 +1,7 @@
 <script lang="ts">
   import Flag from "@lucide/svelte/icons/flag";
+  import ListPlus from "@lucide/svelte/icons/list-plus";
+  import { addToCollectionRoute } from "@/navigation/accounts";
   import { groupBy } from "es-toolkit";
   import type { Snippet } from "svelte";
   import type { CatalogueName, FrontierPoint, RecordView, ReleaseRun } from "@/generated/types.gen";
@@ -38,6 +40,7 @@
     metricValue,
     recordHref,
     recordMeasurements,
+    recordDestination,
     recordReportHref,
     releaseNumber,
     releaseRangeText,
@@ -228,6 +231,12 @@
       {/if}
     {/snippet}
     {#snippet actions()}
+      <Button
+        href={addToCollectionRoute.href({
+          query: { record: record.record_id, return: recordDestination(record).href() },
+        })}
+        icon={ListPlus}>{m.collectionsAddAction()}</Button
+      >
       <Button href={recordReportHref(record)} icon={Flag}>
         {m.recordReport()}
       </Button>

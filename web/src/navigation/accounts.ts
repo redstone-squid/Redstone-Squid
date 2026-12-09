@@ -40,3 +40,27 @@ export const favouritesRoute = defineRoute("/me/favourites", {
   cursor: text,
   removed: integer,
 });
+
+/** A collection. `edit=1` shows its owner the editing controls. */
+export const collectionRoute = defineDynamicRoute("/collections/:id", {
+  edit: oneOf(["1"]),
+  confirm: oneOf(["delete"]),
+});
+
+/** The visitor's collections, with their favourites first. */
+export const myCollectionsRoute = defineRoute("/me/collections");
+
+/** The form that names and creates a collection, for visitors without JavaScript. */
+export const newCollectionRoute = defineRoute("/me/collections/new");
+
+/**
+ * Which of the visitor's collections hold one catalogue item, named by exactly one of `build`,
+ * `record`, `creator` and `tag`. Saving returns to `return`, the item's page.
+ */
+export const addToCollectionRoute = defineRoute("/collections/add", {
+  return: text,
+  build: integer,
+  record: integer,
+  creator: text,
+  tag: integer,
+});

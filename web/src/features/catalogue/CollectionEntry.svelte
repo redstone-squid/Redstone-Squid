@@ -1,0 +1,176 @@
+<script lang="ts">
+  import ArrowDown from "@lucide/svelte/icons/arrow-down";
+  import ArrowUp from "@lucide/svelte/icons/arrow-up";
+  import Trash2 from "@lucide/svelte/icons/trash-2";
+  import type {
+    CollectionItem,
+    CollectionPerson,
+    CollectionRecord,
+    CollectionTag,
+    PublicBuildSummary,
+  } from "@/generated/types.gen";
+  import * as m from "@/locales/messages.gen";
+  import { creatorRoute } from "@/navigation/accounts";
+  import { tagRoute } from "@/navigation/builds";
+  import Button from "@/ui/actions/Button.svelte";
+  import Text from "@/ui/content/Text.svelte";
+  import Avatar from "@/ui/data/Avatar.svelte";
+  import ListItem from "@/ui/data/ListItem.svelte";
+  import TextareaField from "@/ui/forms/TextareaField.svelte";
+  import Layout from "@/ui/layout/Layout.svelte";
+  import BuildLabel from "./BuildLabel.svelte";
+  import BuildPreview from "./BuildPreview.svelte";
+  import CreatorLinks from "./CreatorLinks.svelte";
+  import RecordHolder from "./RecordHolder.svelte";
+  import { buildHref, buildName, holderBuild, recordHref } from "./presentation";
+
+  /**
+   * One entry of a collection as its catalogue row, with the owner's note under it. Builds are
+   * the common case, so only records, creators and tags name their kind. An entry whose item
+   * stopped being public reaches only the owner, as "No longer available".
+   *
+   * `edit` adds the owner's controls, each a POST form to the collection page: the note, Move
+   * up and Move down (`up` and `down` are the entries to move before, or `end`; undefined at
+   * either end), and Remove, which carries what the page needs to offer the entry back.
+   */
+  type Props = {
+    entry: CollectionItem;
+    edit?: { etag: string | null; up?: string; down?: string; next: string | null };
+  };
+  let { entry, edit }: Props = $props();
+
+  const target = $derived(entry.target);
+  const build = $derived(target?.kind === "build" ? (entry.card as PublicBuildSummary) : null);
+  const record = $derived(target?.kind === "record" ? (entry.card as CollectionRecord) : null);
+  const person = $derived(target?.kind === "creator" ? (entry.card as CollectionPerson) : null);
+  const tag = $derived(target?.kind === "tag" ? (entry.card as CollectionTag) : null);
+  const recordLink = $derived(
+    record && target ? { ...record, record_id: Number(target.id) } : null,
+  );
+  const title = $derived(
+    build
+      ? buildName(build)
+      : record
+        ? record.catalogue_name.inline
+        : person
+          ? (person.display_name ?? m.creatorUnnamed())
+          : tag
+            ? tag.name
+            : m.collectionUnavailable(),
+  );
+  const href = $derived(
+    build
+      ? buildHref(build.id)
+      : recordLink
+        ? recordHref(recordLink)
+        : person
+          ? creatorRoute({ id: person.id }).href()
+          : tag
+            ? tagRoute({ slug: tag.slug }).href()
+            : undefined,
+  );
+  const kindLabel = $derived(
+    record
+      ? m.collectionKindRecord()
+      : person
+        ? m.collectionKindCreator()
+        : tag
+          ? m.collectionKindTag()
+          : null,
+  );
+</script>
+
+{#snippet buildTitle()}{#if build}<BuildLabel {build} />{/if}{/snippet}
+{#snippet leading()}
+  {#if build}
+    <BuildPreview href={buildHref(build.id)} {build} thumbnail="wide" class="w-24 rounded-xs" />
+  {:else if record?.holders[0]}
+    <BuildPreview build={holderBuild(record.holders[0])} thumbnail="wide" class="w-24 rounded-xs" />
+  {:else if person}
+    <Avatar src={person.avatar_url} name={title} />
+  {/if}
+{/snippet}
+{#snippet headline()}
+  {#if record?.deciding_value}
+    <Text as="span" size="sm" weight="semibold" numeric>{record.deciding_value.display}</Text>
+  {/if}
+{/snippet}
+
+<ListItem
+  id={`entry-${entry.id}`}
+  title={build ? buildTitle : title}
+  {href}
+  description={tag?.definition?.split("\n")[0]}
+  leading={build || record?.holders[0] || person ? leading : undefined}
+  trailing={record?.deciding_value ? headline : undefined}
+>
+  {#if kindLabel}<Text size="xs" tone="muted">{kindLabel}</Text>{/if}
+  {#if build && build.creators.length > 0}<CreatorLinks creators={build.creators} />{/if}
+  {#if record && record.holders.length > 0}
+    <RecordHolder holders={record.holders.map(holderBuild)} linked={false} />
+  {/if}
+  {#if edit}
+    <Layout pattern="stack" gap="xs">
+      <form method="post">
+        <input type="hidden" name="action" value="note" />
+        <input type="hidden" name="etag" value={edit.etag ?? ""} />
+        <input type="hidden" name="entry_id" value={entry.id} />
+        <Layout pattern="stack" gap="xs">
+          <TextareaField
+            name="note"
+            label={m.collectionNote()}
+            value={entry.note ?? ""}
+            maxlength={4000}
+            autosize
+          />
+          <Button type="submit" size="sm">{m.collectionNoteSave()}</Button>
+        </Layout>
+      </form>
+      <form method="post">
+        <input type="hidden" name="etag" value={edit.etag ?? ""} />
+        <input type="hidden" name="entry_id" value={entry.id} />
+        <input type="hidden" name="kind" value={target?.kind ?? ""} />
+        <input type="hidden" name="target" value={target?.id ?? ""} />
+        <input type="hidden" name="title" value={title} />
+        <input type="hidden" name="note" value={entry.note ?? ""} />
+        <input type="hidden" name="restore_before" value={edit.next ?? ""} />
+        <Layout pattern="cluster" gap="xs">
+          <Button
+            type="submit"
+            name="move"
+            value={edit.up}
+            disabled={edit.up === undefined}
+            icon={ArrowUp}
+            iconOnly
+            size="sm"
+            variant="quiet"
+            label={m.collectionMoveUp({ title })}
+          />
+          <Button
+            type="submit"
+            name="move"
+            value={edit.down}
+            disabled={edit.down === undefined}
+            icon={ArrowDown}
+            iconOnly
+            size="sm"
+            variant="quiet"
+            label={m.collectionMoveDown({ title })}
+          />
+          <Button
+            type="submit"
+            name="action"
+            value="remove"
+            icon={Trash2}
+            iconOnly
+            size="sm"
+            variant="quiet"
+            label={m.collectionRemove({ title })}
+          />
+        </Layout>
+      </form>
+    </Layout>
+  {:else if entry.note !== null}
+    <Text class="whitespace-pre-line">{entry.note}</Text>
+  {/if}
+</ListItem>

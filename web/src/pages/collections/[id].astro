@@ -1,0 +1,30 @@
+---
+import { ApiError } from "@/api-client/api-error";
+import CollectionPage from "@/features/catalogue/CollectionPage.svelte";
+import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
+import { collectionRoute } from "@/navigation/accounts";
+import { loadCollection } from "@/server/collections";
+
+const id = Astro.params.id ?? "";
+if (!/^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i.test(id)) throw new ApiError(404);
+const page = await loadCollection(Astro, id);
+if (page instanceof Response) return page;
+if (page.failure) Astro.response.status = page.failure.status;
+---
+
+<CatalogueLayout
+  title={page.collection.title}
+  description={page.collection.description ?? undefined}
+  canonicalPath={collectionRoute({ id }).path}
+  noindex={page.noindex}
+>
+  <CollectionPage
+    collection={page.collection}
+    etag={page.etag}
+    owned={page.owned}
+    editing={page.editing}
+    confirmingDelete={page.confirmingDelete}
+    failure={page.failure?.message ?? null}
+    removed={page.removed}
+  />
+</CatalogueLayout>

@@ -5,9 +5,11 @@
     buildEditRoute,
     buildReportRoute,
   } from "@/navigation/builds";
+  import { addToCollectionRoute } from "@/navigation/accounts";
   import BuildLabel from "./BuildLabel.svelte";
   import Flag from "@lucide/svelte/icons/flag";
   import GitBranchPlus from "@lucide/svelte/icons/git-branch-plus";
+  import ListPlus from "@lucide/svelte/icons/list-plus";
   import Pencil from "@lucide/svelte/icons/pencil";
   import Star from "@lucide/svelte/icons/star";
   import { groupBy } from "es-toolkit";
@@ -299,6 +301,13 @@
                   },
                 ]
               : []),
+            {
+              label: m.collectionsAddAction(),
+              href: addToCollectionRoute.href({
+                query: { build: build.id, return: buildRoute({ id: build.id }).href() },
+              }),
+              icon: ListPlus,
+            },
             { label: m.buildReport(), href: buildReportRoute({ id: build.id }).href(), icon: Flag },
           ]}
         />

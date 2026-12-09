@@ -5,6 +5,7 @@ import {
   accountCreatorStats,
   accountProfileClear,
   accountProfileGet,
+  accountPublicCollections,
   accountPublicGet,
   buildsList,
   creatorCreditClaim,
@@ -119,10 +120,18 @@ export async function loadAccountPage(context: Context, id: string) {
       builds: null,
       pagination: null,
       moderation: null,
+      collections: null,
     };
 
-  const [stats, listing, editor] = await Promise.all([
+  const [stats, collections, listing, editor] = await Promise.all([
     load(accountCreatorStats({ client, path: { account_id: profile.id } })),
+    load(
+      accountPublicCollections({
+        client,
+        path: { account_id: profile.id },
+        query: { page_size: 50 },
+      }),
+    ),
     buildPage(context, { account_id: [profile.id] }),
     // Clearing sends the revision staff saw, so a later edit by the owner is not lost.
     canModerate
@@ -133,7 +142,7 @@ export async function loadAccountPage(context: Context, id: string) {
   const etag = editor?.data === undefined ? null : editor.response?.headers.get("ETag");
   const moderation =
     etag == null ? null : { etag, confirming: creatorRoute.read(context.url).confirm === "clear" };
-  return { ...page, stats, ...listing, moderation };
+  return { ...page, stats, ...listing, collections, moderation };
 }
 
 /**

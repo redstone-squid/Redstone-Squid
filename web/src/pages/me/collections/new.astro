@@ -1,0 +1,22 @@
+---
+import CollectionSettingsForm from "@/features/catalogue/CollectionSettingsForm.svelte";
+import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
+import * as m from "@/locales/messages.gen";
+import { myCollectionsRoute } from "@/navigation/accounts";
+import { requireSession } from "@/server/session";
+import Layout from "@/ui/layout/Layout.svelte";
+import PageHeader from "@/ui/patterns/PageHeader.svelte";
+
+// The form posts to the collections page, which creates the collection and opens it to edit.
+requireSession(Astro);
+---
+
+<CatalogueLayout title={m.collectionsNew()} noindex>
+  <Layout pattern="stack" gap="xl">
+    <PageHeader title={m.collectionsNew()} />
+    <CollectionSettingsForm
+      action={myCollectionsRoute.href()}
+      submitLabel={m.collectionsCreate()}
+    />
+  </Layout>
+</CatalogueLayout>

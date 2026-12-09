@@ -2,6 +2,7 @@ import { text as readText } from "node:stream/consumers";
 import { createServer } from "node:http";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { pick } from "es-toolkit";
+import { routeCollections } from "./collections";
 import { routeDrafts } from "./drafts";
 import { creatorFollow, routeSettings } from "./settings";
 
@@ -779,6 +780,21 @@ async function routeRequest(request: Request): Promise<Response> {
   if (drafted !== undefined) return drafted;
   const settings = await routeSettings(request, url, signedIn, problem);
   if (settings !== undefined) return settings;
+  if (
+    url.pathname.startsWith("/v1/collections") &&
+    request.method !== "GET" &&
+    !csrfMatches(request)
+  )
+    return problem(request, 403, "FORBIDDEN");
+  const collected = await routeCollections(
+    request,
+    url,
+    signedIn,
+    session(request).user,
+    builds,
+    problem,
+  );
+  if (collected !== undefined) return collected;
 
   const profileId = "00000000-0000-4000-8000-000000000007";
   const hiddenProfileId = "00000000-0000-4000-8000-000000000008";
