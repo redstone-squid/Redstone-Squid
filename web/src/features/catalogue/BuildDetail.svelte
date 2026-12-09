@@ -24,7 +24,8 @@
   import List from "@/ui/data/List.svelte";
   import ListItem from "@/ui/data/ListItem.svelte";
   import StatGroup from "@/ui/data/StatGroup.svelte";
-  import Badge from "@/ui/feedback/Badge.svelte";
+  import { buildsRoute } from "./builds-route";
+  import { BUILD_KINDS } from "./records-route";
   import Chip from "@/ui/feedback/Chip.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import Menu from "@/ui/overlays/Menu.svelte";
@@ -65,6 +66,7 @@
     children?: Snippet;
   };
   let { build, media, versions, notice, records: recordsSection, children }: Props = $props();
+  const kind = $derived(BUILD_KINDS.find((kind) => kind === build.category.toLowerCase()));
   const subtitle = $derived(build.catalogue_name.formal.second_line);
   const details = $derived(build.details);
   const timings = $derived.by(() => {
@@ -227,10 +229,13 @@
     {#snippet title()}<BuildLabel {build} formal />{/snippet}
     {#snippet meta()}
       {#if build.author_name}<Text as="span" size="sm">{build.author_name}</Text>{/if}
-      <Text as="span" size="sm" tone="muted">{categoryLabel(build.category)}</Text>
-      {#if (build.records_held ?? []).length > 0}
-        <Badge tone="success"
-          >{m.buildRecordCount({ count: (build.records_held ?? []).length })}</Badge
+      {#if kind}
+        <Link href={buildsRoute.href({ query: { kind } })}>{categoryLabel(build.category)}</Link>
+      {:else}
+        <Text as="span" size="sm" tone="muted">{categoryLabel(build.category)}</Text>
+      {/if}
+      {#if build.records_held?.length && !recordsSection}
+        <Link href="#build-records">{m.buildRecordCount({ count: build.records_held.length })}</Link
         >
       {/if}
     {/snippet}
@@ -366,7 +371,7 @@
   {#if recordsSection}
     {@render recordsSection()}
   {:else if records.length > 0}
-    <Section title={m.buildRecords()}>
+    <Section id="build-records" title={m.buildRecords()}>
       <List>
         {#each records as { record, former } (record.record_id)}
           <RecordRow {record} {former} />

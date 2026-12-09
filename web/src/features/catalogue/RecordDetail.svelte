@@ -45,7 +45,7 @@
     timingMethods,
     valueText,
   } from "./presentation";
-  import { CRITERION_COLUMNS } from "./records-route";
+  import { CRITERION_COLUMNS, recordsRoute } from "./records-route";
 
   /**
    * A record's page: the number that decides it and its holder, the builds tied with it,
@@ -204,9 +204,18 @@
             : m.recordRetired()}</Text
         >
       {/if}
+      <Link
+        href={recordsRoute(record.edition).href({
+          query: {
+            kind: record.build_kind,
+            criterion: [record.criterion],
+            scope: requestedScope ?? String(version ?? "all_time"),
+            view: "series",
+          },
+        })}>{kind} · {recordCriterionLabel(record.criterion)}</Link
+      >
       <MetaList
         items={[
-          kind,
           editionLabel(record.edition),
           record.release ? releaseNumber(record.release) : versionScopeLabel("all_time"),
         ]}
