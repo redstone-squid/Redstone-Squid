@@ -7,6 +7,7 @@ from collections.abc import Sequence
 from datetime import datetime
 from typing import Any
 from typing import cast as type_cast
+from uuid import UUID
 
 from sqlalchemy import (
     BigInteger,
@@ -38,6 +39,15 @@ from squid.core.persistence.base import Base
 from squid.core.persistence.types import InstantUTC
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape, ExtenderShape
 from squid.core.versions.domain import Edition
+
+
+class RecordListingRevision(Base, kw_only=True):
+    """A source table's revision for cached record catalogue reads."""
+
+    __tablename__ = "record_listing_revisions"
+
+    source: Mapped[str] = mapped_column(Text, primary_key=True)
+    revision: Mapped[UUID] = mapped_column(server_default=func.gen_random_uuid(), init=False)
 
 
 class RecordCategory(Base, kw_only=True):
