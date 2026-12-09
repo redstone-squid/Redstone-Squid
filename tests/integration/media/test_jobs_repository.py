@@ -2,7 +2,7 @@
 
 import asyncio
 import hashlib
-from collections.abc import AsyncGenerator, Awaitable, Callable
+from collections.abc import Awaitable, Callable
 from datetime import timedelta
 from functools import partial
 from pathlib import Path
@@ -13,7 +13,7 @@ from uuid import UUID, uuid4
 import pytest
 from sqlalchemy import delete as sql_delete
 from sqlalchemy import func, select, update
-from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from whenever import Instant
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
@@ -37,17 +37,12 @@ from squid.core.media.models import (
     MediaArtifactObjectRecord,
     MediaArtifactPublicationRecord,
     MediaArtifactRecord,
-    MediaDraftReference,
     MediaProcessingJobRecord,
-    MediaUploadRecord,
 )
-from squid.core.persistence.base import Base
 from squid.core.submissions.domain import DraftStatus
 from squid.core.submissions.models.entities import SubmissionDraft
-from squid.core.submissions.models.intake import SubmissionSuppliedAttachment
 from squid.core.unit_of_work import UnitOfWorkFactory
 from tests.support.database import TEST_WORKER
-from tests.support.schema import model_tables
 from tests.support.unit_of_work import transact
 
 pytestmark = pytest.mark.asyncio
@@ -56,36 +51,14 @@ DRAFT_ID = UUID("84ab2da9-c27e-4d37-98c6-973bcc92f5e4")
 OTHER_DRAFT_ID = UUID("95bc3eba-d38f-4e48-a9d7-a84cda03f6e5")
 UPLOAD_ID = UUID("75043a53-05ae-4097-bbf4-4eae1d6b088c")
 LIMITS = MediaLimits()
-_TABLES = model_tables(
-    Account,
-    SubmissionDraft,
-    SubmissionSuppliedAttachment,
-    MediaUploadRecord,
-    MediaProcessingJobRecord,
-    MediaDraftReference,
-    MediaArtifactRecord,
-    MediaArtifactObjectRecord,
-    MediaArtifactPublicationRecord,
-)
 
 
-@pytest.fixture(autouse=True)
-async def media_job_tables(async_engine: AsyncEngine) -> AsyncGenerator[None]:
-    async with async_engine.begin() as connection:
-        await connection.run_sync(Base.metadata.create_all, tables=_TABLES)
-    try:
-        yield
-    finally:
-        async with async_engine.begin() as connection:
-            await connection.run_sync(Base.metadata.drop_all, tables=tuple(reversed(_TABLES)))
-
-
-@pytest.fixture(autouse=True)
-async def submission_draft(
-    media_job_tables: None,
-    async_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    await create_submission_draft(async_session_factory)
+@pytest.fixture
+async def async_session_factory(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> async_sessionmaker[AsyncSession]:
+    await create_submission_draft(migrated_session_factory)
+    return migrated_session_factory
 
 
 async def create_submission_draft(
