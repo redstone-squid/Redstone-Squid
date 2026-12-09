@@ -39,7 +39,6 @@ from squid.core.submissions.domain.finalization import (
 from squid_i18n import Text, md_tr
 from squid_reactivity import Transaction
 from squid_ui.content.text import TextLike, md
-from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.interactions import PressHandler
 from squid_ui.pages import InitialPage
 
@@ -156,7 +155,7 @@ class AnswerWorkspace(Protocol):
 
     def section(self, section_id: str) -> FormSection | None: ...
 
-    def history_controls(self) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request], ...]:
+    def history_controls(self) -> tuple[sd.ScreenNode, ...]:
         """Undo and Redo for the changes made in this editor."""
         ...
 
@@ -196,7 +195,7 @@ class SectionEditorScreen(sd.Screen[None]):
         }
 
     @override
-    def render(self) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request], ...]:
+    def render(self) -> tuple[sd.ScreenNode, ...]:
         ws = self.workspace
         section = ws.section(self.section_id)
         if (closed := closed_detail(self, ws)) is not None:
@@ -278,7 +277,7 @@ class SectionEditorScreen(sd.Screen[None]):
             lines.append(tr(t"draft-options-empty = No matching choices. Clear the search to see all choices."))
             return [*header, search]
         multiple = field.value_kind in {ValueKind.STRING_LIST, ValueKind.SHOWCASE_TAG_LIST}
-        windows: list[sl.LayoutNode[ComponentsV2Target, sd.Request]] = []
+        windows: list[sd.ScreenNode] = []
         for start in range(0, len(options), PICKER_PAGE_SIZE):
             shown = options[start : start + PICKER_PAGE_SIZE]
             visible = tuple(option.value for option in shown)
@@ -367,9 +366,7 @@ class SectionEditorScreen(sd.Screen[None]):
         self.complete(event, None)
 
 
-def closed_detail(
-    screen: sd.Screen[None], ws: AnswerWorkspace
-) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request], ...] | None:
+def closed_detail(screen: sd.Screen[None], ws: AnswerWorkspace) -> tuple[sd.ScreenNode, ...] | None:
     """The final view of an editor message once it is closed, or once its answers can no longer change."""
     if screen.outcome is not None:
         return (sl.status(tr(t"editor-detail-closed = Done. You can dismiss this message.")),)

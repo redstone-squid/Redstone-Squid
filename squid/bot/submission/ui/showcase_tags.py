@@ -67,13 +67,13 @@ class ShowcaseTagEditor(sl.Component[ComponentsV2Target, sd.Request]):
         return {option.value: option for option in self.workspace.option_sets.get(self.field.option_source or "", ())}
 
     @override
-    def render(self) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request], ...]:
+    def render(self) -> tuple[sd.ScreenNode, ...]:
         tags = read_answer(self.workspace.answers.get(self.field.id))
         options = self.options
         valued = [tag for tag in tags if (option := options.get(tag.key)) is not None and option.value_type]
         plain = [tag for tag in tags if tag not in valued]
         lines = [*((tags_text(plain, options),) if plain else ()), *(tags_text((tag,), options) for tag in valued)]
-        nodes: list[sl.LayoutNode[ComponentsV2Target, sd.Request]] = [sl.paragraph(Text.join("\n", lines)).truncate()]
+        nodes: list[sd.ScreenNode] = [sl.paragraph(Text.join("\n", lines)).truncate()]
         if valued:
             # One menu, rather than a paged list of buttons, keeps the message a fixed size beside the
             # paged picker. It holds 25 options, so tags that still need a value come first.

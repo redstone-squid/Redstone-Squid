@@ -92,7 +92,14 @@ from squid_ui.ext.discord.commands import (
 )
 from squid_ui.ext.discord.config import Config, ErrorObserver, ErrorPolicy, ErrorRenderer
 from squid_ui.ext.discord.conformance import conform
-from squid_ui.ext.discord.contracts import Audience, LocalizationResolver, Private, RequestSource, Visibility
+from squid_ui.ext.discord.contracts import (
+    Audience,
+    LocalizationResolver,
+    Private,
+    RequestSource,
+    ScreenNode,
+    Visibility,
+)
 from squid_ui.ext.discord.delivery import (
     MessageDestination,
     deliver_to,
@@ -347,6 +354,7 @@ __all__ = [
     "ScopeKind",
     "Screen",
     "ScreenCancelReason",
+    "ScreenNode",
     "ScreenResultEvent",
     "SelectionEvent",
     "Sent",

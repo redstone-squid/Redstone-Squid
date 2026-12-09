@@ -25,7 +25,7 @@ router = AppRoutes()
 class SavedDraftsScreen(sd.Screen):
     """Keep saved drafts and inference runs reachable across Discord message pages."""
 
-    def __init__(self, nodes: Sequence[sl.LayoutNode[ComponentsV2Target, sd.Request]]) -> None:
+    def __init__(self, nodes: Sequence[sd.ScreenNode]) -> None:
         self.nodes = tuple(nodes)
 
     @router.route("/drafts")
@@ -45,7 +45,7 @@ class SavedDraftsScreen(sd.Screen):
         else:
             drafts = list(await application.submission_drafts.list_active())
         runs = await application.submission_inference.list_active(inbox=inbox)
-        nodes: list[sl.LayoutNode[ComponentsV2Target, sd.Request]] = [
+        nodes: list[sd.ScreenNode] = [
             sl.cluster(
                 sl.paragraph(_draft_line(draft)),
                 sl.action_row(

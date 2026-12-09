@@ -19,7 +19,6 @@ from squid.core.edits.domain import EditValues, RevisionConflictError
 from squid.core.i18n import tr
 from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_RECLASSIFY
 from squid_i18n import Text
-from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 if TYPE_CHECKING:
     from squid.bot.app import RedstoneSquid
@@ -63,14 +62,14 @@ class BuildCategoryEditor(sd.Screen[int]):
         return cls(build, client, actor, refresh)
 
     @override
-    def render(self) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request], ...]:
+    def render(self) -> tuple[sd.ScreenNode, ...]:
         if self.outcome is not None:
             return (sl.status(tr(t"build-category-saved = Build category changed.")),)
         current = self.build.category.value
         build_id = self.build.id
         change = self.change
         saved = Text.join("\n", (tr(t"build-category-current = Current category: {current}"), *_facts(self.build)))
-        nodes: list[sl.LayoutNode[ComponentsV2Target, sd.Request]] = [
+        nodes: list[sd.ScreenNode] = [
             sl.heading(tr(t"build-category-heading = Change category for build #{build_id}")),
             sl.paragraph(saved),
         ]

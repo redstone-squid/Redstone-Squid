@@ -103,9 +103,7 @@ class AttachmentReview(sd.Screen[None]):
         if build is None:
             return (sl.note("End of the attachment queue. Open /build issues to start again."),)
         failures = build.extra_info.get("attachment_failures", [])
-        nodes: list[sl.LayoutNode[ComponentsV2Target, sd.Request]] = [
-            sl.heading(f"Attachment review · #{build.id} {build_label(build).resolve()}")
-        ]
+        nodes: list[sd.ScreenNode] = [sl.heading(f"Attachment review · #{build.id} {build_label(build).resolve()}")]
         if failures:
             item = failures[self.index]
             issue = attachment_issue_line(item)

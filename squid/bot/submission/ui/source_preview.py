@@ -7,7 +7,6 @@ import squid_ui.ext.discord as sd
 from squid.bot.message_preview import message_preview
 from squid.bot.routes import AppRequest, AppRoutes, ScreenUnavailable
 from squid.bot.ui import truncate_display_text
-from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 router = AppRoutes()
 
@@ -31,7 +30,7 @@ async def preview_build_source(request: AppRequest, channel_id: int, message_id:
         raise ScreenUnavailable(unavailable) from error
 
     excerpt = truncate_display_text(" ".join(message.content.split()), 300)
-    card: sl.LayoutNode[ComponentsV2Target, sd.Request] = sl.section(
+    card: sd.ScreenNode = sl.section(
         *message_preview(content=sl.plain(excerpt) if excerpt else None, jump_url=message.jump_url),
         title=sl.heading("Original message preview"),
     )

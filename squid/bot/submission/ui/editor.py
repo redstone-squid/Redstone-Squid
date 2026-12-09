@@ -13,7 +13,6 @@ import squid_ui as sl
 import squid_ui.ext.discord as sd
 from squid.bot.submission.ui.sections import AnswerWorkspace, SectionEditorScreen, modal_chunks, present_chunk_form
 from squid.core.i18n import tr
-from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 
 @dataclass(frozen=True)
@@ -31,12 +30,10 @@ class BuildEditorScreen[ResultT, WorkspaceT: AnswerWorkspace](sd.Screen[ResultT]
 
     def __init__(self, workspace: WorkspaceT) -> None:
         self.workspace = workspace
-        self._section_rows: dict[str, tuple[EditorSection, sl.LayoutNode[ComponentsV2Target, sd.Request]]] = {}
+        self._section_rows: dict[str, tuple[EditorSection, sd.ScreenNode]] = {}
 
-    def section_overview(
-        self, sections: Sequence[EditorSection]
-    ) -> list[sl.LayoutNode[ComponentsV2Target, sd.Request]]:
-        rows: dict[str, tuple[EditorSection, sl.LayoutNode[ComponentsV2Target, sd.Request]]] = {}
+    def section_overview(self, sections: Sequence[EditorSection]) -> list[sd.ScreenNode]:
+        rows: dict[str, tuple[EditorSection, sd.ScreenNode]] = {}
         for section in sections:
             previous = self._section_rows.get(section.key)
             if previous is not None and previous[0] == section:

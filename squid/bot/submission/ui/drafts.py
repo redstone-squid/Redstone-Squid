@@ -81,7 +81,6 @@ from squid_i18n import NUMBER, Text, md_tr
 from squid_reactivity import Topic, Transaction
 from squid_ui.content.text import TextLike, md
 from squid_ui.ext.discord.modal import FileField
-from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 if TYPE_CHECKING:
     from squid.bot.app import RedstoneSquid
@@ -252,7 +251,7 @@ class DraftWorkspace(sl.Reactive):
     def editable(self) -> bool:
         return self.loaded and self.phase in EDITABLE_PHASES
 
-    def history_controls(self) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request], ...]:
+    def history_controls(self) -> tuple[sd.ScreenNode, ...]:
         return self.edits.controls()
 
     @property
@@ -593,7 +592,7 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
         return screen
 
     @override
-    def render(self) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request], ...]:
+    def render(self) -> tuple[sd.ScreenNode, ...]:
         ws = self.workspace
         if self.expired:
             # The message can no longer be edited, so replace progress that would go stale.
@@ -799,7 +798,7 @@ class FilesEditorScreen(sd.Screen[None]):
         self.workspace = workspace
 
     @override
-    def render(self) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request], ...]:
+    def render(self) -> tuple[sd.ScreenNode, ...]:
         ws = self.workspace
         if (closed := closed_detail(self, ws)) is not None:
             return closed
@@ -941,7 +940,7 @@ class DraftEditorsScreen(sd.Screen[None]):
         self.names = names
 
     @override
-    def render(self) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request], ...]:
+    def render(self) -> tuple[sd.ScreenNode, ...]:
         ws = self.workspace
         if self.left:
             return (sl.status(tr(t"draft-editors-left = You left this draft. You can dismiss this message.")),)
@@ -1042,7 +1041,7 @@ class BuildPreviewScreen(sd.Screen[None]):
         self.workspace = workspace
 
     @sl.resource
-    async def card(self) -> sl.LayoutNode[ComponentsV2Target, sd.Request] | None:
+    async def card(self) -> sd.ScreenNode | None:
         """The rendered card, or None while the answers its title needs are missing."""
         ws = self.workspace
         answers = ws.manifest.visible_answers(ws.category, ws.draft.snapshot.answers, origin=ws.draft.origin)
@@ -1055,7 +1054,7 @@ class BuildPreviewScreen(sd.Screen[None]):
         return ws.render_card(build.copy_for_edit(source_messages=ws.draft.source_messages))
 
     @override
-    def render(self) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request], ...]:
+    def render(self) -> tuple[sd.ScreenNode, ...]:
         intro = sl.paragraph(
             md_tr(
                 t"draft-editor-preview-intro = **Preview** · This is the card others will see once you submit. "

@@ -20,10 +20,11 @@ if TYPE_CHECKING:
 type RequestSource = discord.Interaction[Any] | commands.Context[Any] | discord.Message | Replyable
 
 
+type ScreenNode[ClientT: discord.Client = discord.Client] = LayoutNode[ComponentsV2Target, Request[Any, ClientT]]
+
+
 type DocumentContent[ClientT: discord.Client = discord.Client] = (
-    Document[ComponentsV2Target, Request[Any, ClientT]]
-    | LayoutNode[ComponentsV2Target, Request[Any, ClientT]]
-    | Sequence[LayoutNode[ComponentsV2Target, Request[Any, ClientT]]]
+    Document[ComponentsV2Target, Request[Any, ClientT]] | ScreenNode[ClientT] | Sequence[ScreenNode[ClientT]]
 )
 
 

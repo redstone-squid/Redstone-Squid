@@ -16,7 +16,6 @@ from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.form import DOOR_GEOMETRY_SECTION_ID
 from squid.core.i18n import tr
 from squid_i18n import Text
-from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 if TYPE_CHECKING:
     from squid.bot.submission.ui.build_edit import BuildEditWorkspace
@@ -103,7 +102,7 @@ class DoorSizeEditor(SectionEditorScreen):
         self._edit_workspace = workspace
 
     @override
-    def render(self) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request], ...]:
+    def render(self) -> tuple[sd.ScreenNode, ...]:
         workspace = self._edit_workspace
         if (closed := closed_detail(self, workspace)) is not None:
             return closed
@@ -205,7 +204,7 @@ class AdvancedExpandableSize(sd.Screen[None]):
         self.workspace = workspace
 
     @override
-    def render(self) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request], ...]:
+    def render(self) -> tuple[sd.ScreenNode, ...]:
         current = self.workspace.expansion or DoorParameterization()
         rows: list[Any] = [
             sl.heading(tr(t"expandable-size-advanced-title = Advanced expandable size")),

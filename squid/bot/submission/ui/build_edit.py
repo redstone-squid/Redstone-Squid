@@ -165,7 +165,7 @@ class BuildEditWorkspace(sl.Reactive):
     def editable(self) -> bool:
         return True
 
-    def history_controls(self) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request], ...]:
+    def history_controls(self) -> tuple[sd.ScreenNode, ...]:
         return history_controls(self.history)
 
     async def load_options(self, fields: Iterable[FormField]) -> None:
@@ -296,7 +296,7 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
         client: RedstoneSquid,
         workspace: BuildEditWorkspace,
         *,
-        node: sl.LayoutNode[ComponentsV2Target, sd.Request] | None = None,
+        node: sd.ScreenNode | None = None,
         authorize: Callable[[], Awaitable[bool]],
         actor: Callable[[], Awaitable[Actor]],
         render_build: CardRenderer,
@@ -309,7 +309,7 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
         if build.id is None:  # pyright: ignore[reportUnnecessaryComparison]
             message = "only saved builds can be edited"
             raise ValueError(message)
-        self._seed: tuple[Build, sl.LayoutNode[ComponentsV2Target, sd.Request] | None] | None = (build, node)
+        self._seed: tuple[Build, sd.ScreenNode | None] | None = (build, node)
         self._changes = changes
         self._build_id: int = build.id
         self._base_revision = build.revision
@@ -322,7 +322,7 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
         self.session_id = session_id
 
     @sl.resource(pending=sl.resources.PendingMode.ATOMIC)
-    async def projection(self) -> tuple[Build, sl.LayoutNode[ComponentsV2Target, sd.Request] | None]:
+    async def projection(self) -> tuple[Build, sd.ScreenNode | None]:
         """Load the edited build and keep its preview current with the build topic."""
         if self._changes is not None:
             self._changes.watch()
@@ -335,7 +335,7 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
             raise LookupError(message)
         return latest, self._render_build(latest)
 
-    def _current(self) -> tuple[Build, sl.LayoutNode[ComponentsV2Target, sd.Request] | None]:
+    def _current(self) -> tuple[Build, sd.ScreenNode | None]:
         if self._seed is not None:
             return self._seed
         state = self.projection.status
@@ -364,7 +364,7 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
         ws = self.workspace
         if self.build.category.value.lower() != ws.category:
             return self._restart(_CATEGORY_CHANGED)
-        nodes: list[sl.LayoutNode[ComponentsV2Target, sd.Request]] = []
+        nodes: list[sd.ScreenNode] = []
         if self._recovered:
             nodes.append(
                 sl.status(
@@ -446,7 +446,7 @@ class BuildEditScreen(BuildEditorScreen[int, BuildEditWorkspace]):
             nodes.extend(self.controller.controls())
         return nodes
 
-    def _restart(self, reason: TextLike) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request], ...]:
+    def _restart(self, reason: TextLike) -> tuple[sd.ScreenNode, ...]:
         # Route registration imports the editor through opening.py, so resolve the route here.
         from squid.bot.submission.ui import controls as build_controls
 
@@ -717,11 +717,11 @@ class BuildEditPreview(sd.Screen[None]):
 
     policy = sd.ResponseSpec(audience="personal", timeout=600, session=sd.SessionSpec("build-preview"))
 
-    def __init__(self, node: sl.LayoutNode[ComponentsV2Target, sd.Request]) -> None:
+    def __init__(self, node: sd.ScreenNode) -> None:
         self.node = node
 
     @override
-    def render(self) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request], ...]:
+    def render(self) -> tuple[sd.ScreenNode, ...]:
         return (
             self.node,
             sl.actions(

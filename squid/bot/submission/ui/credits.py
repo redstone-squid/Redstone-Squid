@@ -43,11 +43,11 @@ class CreditEditor(sl.Component[ComponentsV2Target, sd.Request]):
         self.field_id = field_id
 
     @override
-    def render(self) -> tuple[sl.LayoutNode[ComponentsV2Target, sd.Request], ...]:
+    def render(self) -> tuple[sd.ScreenNode, ...]:
         credits = tuple(read_credits(self.workspace.answers.get(self.field_id, [])))
         revision = self.workspace.revision
-        nodes: list[sl.LayoutNode[ComponentsV2Target, sd.Request]] = [sl.heading(tr(t"credits-title = Credits"))]
-        rows: list[sl.LayoutNode[ComponentsV2Target, sd.Request]] = []
+        nodes: list[sd.ScreenNode] = [sl.heading(tr(t"credits-title = Credits"))]
+        rows: list[sd.ScreenNode] = []
         for index, credit in enumerate(credits):
             profile_id = credit.proposed_account_id
             rows.append(
