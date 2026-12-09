@@ -3,7 +3,6 @@
 import asyncio
 import copy
 import runpy
-from collections.abc import AsyncGenerator
 from dataclasses import replace
 from functools import partial
 from uuid import UUID
@@ -12,7 +11,7 @@ import pytest
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
 from sqlalchemy import select, text, update
-from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import Session
 from whenever import Instant
 
@@ -24,10 +23,8 @@ from squid.core.builds.form import SubmissionOrigin
 from squid.core.errors import DataIntegrityError
 from squid.core.media.domain import MediaKind
 from squid.core.media.domain.jobs import MediaJobStatus
-from squid.core.media.models import MediaDraftReference, MediaProcessingJobRecord, MediaUploadRecord
+from squid.core.media.models import MediaProcessingJobRecord, MediaUploadRecord
 from squid.core.pagination import FIRST_PAGE
-from squid.core.persistence.alembic_entities import current_entities
-from squid.core.persistence.base import Base
 from squid.core.submissions.application import DraftPreparationSnapshot, StoredDraft
 from squid.core.submissions.domain import (
     DraftChange,
@@ -56,61 +53,25 @@ from squid.core.submissions.infrastructure.finalization_repository import (
 )
 from squid.core.submissions.models.entities import (
     SubmissionDraft,
-    SubmissionDraftChange,
-    SubmissionDraftEditor,
 )
 from squid.core.submissions.models.finalization import (
     SubmissionFinalizationInput,
     SubmissionFinalizationJob,
     SubmissionFinalizationResult,
 )
-from squid.core.submissions.models.intake import SubmissionSuppliedAttachment
-from squid.core.submissions.models.reviews import BuildSubmission
-from squid.core.submissions.models.schematics import DraftSchematicLink, DraftSchematicSource
 from squid.core.submissions.payload_integrity import submission_payload_digest
 from tests.support.database import TEST_WORKER
-from tests.support.schema import model_tables
 from tests.support.unit_of_work import transact
 
 pytestmark = pytest.mark.asyncio
 
 DRAFT_ID = UUID("00000000-0000-4000-8000-000000000501")
 NOW = Instant.parse_iso("2026-08-11T18:00:00Z")
-_TABLES = model_tables(
-    BuildSubmission,
-    Account,
-    SubmissionDraft,
-    SubmissionSuppliedAttachment,
-    SubmissionDraftEditor,
-    SubmissionDraftChange,
-    DraftSchematicSource,
-    DraftSchematicLink,
-    MediaUploadRecord,
-    MediaProcessingJobRecord,
-    MediaDraftReference,
-    SubmissionFinalizationJob,
-    SubmissionFinalizationInput,
-    SubmissionFinalizationResult,
-)
-
-
-@pytest.fixture(autouse=True)
-async def finalization_tables(async_engine: AsyncEngine) -> AsyncGenerator[None]:
-    async with async_engine.begin() as connection:
-        await connection.run_sync(Base.metadata.create_all, tables=_TABLES)
-    try:
-        yield
-    finally:
-        async with async_engine.begin() as connection:
-            await connection.run_sync(Base.metadata.drop_all, tables=tuple(reversed(_TABLES)))
-            await connection.execute(
-                text("DROP FUNCTION IF EXISTS public.reject_submission_finalization_input_update()")
-            )
 
 
 @pytest.fixture
-async def stored_draft(async_session_factory: async_sessionmaker[AsyncSession]) -> StoredDraft:
-    async with async_session_factory.begin() as session:
+async def stored_draft(migrated_session_factory: async_sessionmaker[AsyncSession]) -> StoredDraft:
+    async with migrated_session_factory.begin() as session:
         account = Account()
         session.add(account)
         await session.flush()
@@ -130,7 +91,7 @@ async def stored_draft(async_session_factory: async_sessionmaker[AsyncSession]) 
         expires_at=NOW.add(days=7, days_assumed_24h_ok=True),
     )
     await transact(
-        partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER),
+        partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER),
         lambda uow: uow.submission_drafts.create(draft),
         commit=True,
     )
@@ -165,9 +126,9 @@ def _payload(draft: StoredDraft, *media_upload_ids: UUID) -> NormalizedSubmissio
 
 async def test_enqueue_claim_fence_and_completion_are_atomic(
     stored_draft: StoredDraft,
-    async_session_factory: async_sessionmaker[AsyncSession],
+    migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    repository = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     payload = _payload(stored_draft)
     expires_at = NOW.add(days=7, days_assumed_24h_ok=True)
 
@@ -201,7 +162,7 @@ async def test_enqueue_claim_fence_and_completion_are_atomic(
 
     assert first.job_id == replay.job_id
     assert claim.payload == payload
-    async with async_session_factory.begin() as session:
+    async with migrated_session_factory.begin() as session:
         assert await PostgresFinalizationJobRepository(lambda: session).complete(stale, result, now=NOW) is False
         assert await PostgresFinalizationJobRepository(lambda: session).complete(claim, result, now=NOW) is True
 
@@ -209,7 +170,7 @@ async def test_enqueue_claim_fence_and_completion_are_atomic(
     assert completed is not None
     assert completed.status is FinalizationJobStatus.COMPLETED
     assert completed.result == result
-    async with async_session_factory() as session:
+    async with migrated_session_factory() as session:
         draft_status = await session.scalar(select(SubmissionDraft.status).where(SubmissionDraft.id == DRAFT_ID))
         receipt = await session.get(SubmissionFinalizationResult, first.job_id)
     assert draft_status == DraftStatus.SUBMITTED.value
@@ -219,9 +180,9 @@ async def test_enqueue_claim_fence_and_completion_are_atomic(
 
 async def test_claim_refuses_a_payload_with_a_conflicting_digest(
     stored_draft: StoredDraft,
-    async_session_factory: async_sessionmaker[AsyncSession],
+    migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    repository = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     await transact(
         repository,
         lambda uow: uow.finalization_jobs.enqueue(
@@ -233,7 +194,7 @@ async def test_claim_refuses_a_payload_with_a_conflicting_digest(
         ),
         commit=True,
     )
-    async with async_session_factory.begin() as session:
+    async with migrated_session_factory.begin() as session:
         await session.execute(
             update(SubmissionFinalizationJob)
             .where(SubmissionFinalizationJob.draft_id == DRAFT_ID)
@@ -243,7 +204,7 @@ async def test_claim_refuses_a_payload_with_a_conflicting_digest(
     with pytest.raises(DataIntegrityError, match="payload integrity"):
         await transact(repository, lambda uow: uow.finalization_jobs.claim(now=NOW, limit=1), commit=True)
 
-    async with async_session_factory() as session:
+    async with migrated_session_factory() as session:
         job = await session.scalar(
             select(SubmissionFinalizationJob).where(SubmissionFinalizationJob.draft_id == DRAFT_ID)
         )
@@ -286,12 +247,12 @@ async def _store_media(
 
 async def test_enqueue_rechecks_exact_completed_media_set_after_assessment(
     stored_draft: StoredDraft,
-    async_session_factory: async_sessionmaker[AsyncSession],
+    migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    repository = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     media_id = UUID("00000000-0000-4000-8000-000000000511")
     payload_before_concurrent_upload = _payload(stored_draft)
-    await _store_media(async_session_factory, media_id, MediaJobStatus.COMPLETED)
+    await _store_media(migrated_session_factory, media_id, MediaJobStatus.COMPLETED)
 
     with pytest.raises(DraftArtifactsChangedError):
         await transact(
@@ -307,7 +268,7 @@ async def test_enqueue_rechecks_exact_completed_media_set_after_assessment(
         )
 
     assert await transact(repository, lambda uow: uow.finalization_jobs.get(DRAFT_ID)) is None
-    async with async_session_factory() as session:
+    async with migrated_session_factory() as session:
         status = await session.scalar(select(SubmissionDraft.status).where(SubmissionDraft.id == DRAFT_ID))
     assert status == DraftStatus.EDITING.value
 
@@ -315,12 +276,12 @@ async def test_enqueue_rechecks_exact_completed_media_set_after_assessment(
 @pytest.mark.parametrize("status", [MediaJobStatus.PENDING, MediaJobStatus.DEAD, MediaJobStatus.DISCARDED, None])
 async def test_enqueue_requires_every_payload_media_id_to_remain_completed(
     stored_draft: StoredDraft,
-    async_session_factory: async_sessionmaker[AsyncSession],
+    migrated_session_factory: async_sessionmaker[AsyncSession],
     status: MediaJobStatus | None,
 ) -> None:
-    repository = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     media_id = UUID("00000000-0000-4000-8000-000000000512")
-    await _store_media(async_session_factory, media_id, status)
+    await _store_media(migrated_session_factory, media_id, status)
 
     with pytest.raises(DraftArtifactsChangedError):
         await transact(
@@ -338,11 +299,11 @@ async def test_enqueue_requires_every_payload_media_id_to_remain_completed(
 
 async def test_enqueue_accepts_an_exact_completed_media_snapshot(
     stored_draft: StoredDraft,
-    async_session_factory: async_sessionmaker[AsyncSession],
+    migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    repository = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     media_id = UUID("00000000-0000-4000-8000-000000000513")
-    await _store_media(async_session_factory, media_id, MediaJobStatus.COMPLETED)
+    await _store_media(migrated_session_factory, media_id, MediaJobStatus.COMPLETED)
 
     result = await transact(
         repository,
@@ -361,10 +322,10 @@ async def test_enqueue_accepts_an_exact_completed_media_snapshot(
 
 async def test_delete_and_enqueue_race_cannot_remove_a_processing_draft(
     stored_draft: StoredDraft,
-    async_session_factory: async_sessionmaker[AsyncSession],
+    migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    finalizations = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
-    drafts = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
+    finalizations = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
+    drafts = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     # Let both transactions settle: whichever loses must report the resulting draft state.
     enqueue_result, delete_result = await asyncio.gather(
         transact(
@@ -398,9 +359,9 @@ async def test_delete_and_enqueue_race_cannot_remove_a_processing_draft(
 
 async def test_preparation_attention_can_be_repaired_without_changing_revision(
     stored_draft: StoredDraft,
-    async_session_factory: async_sessionmaker[AsyncSession],
+    migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    repository = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     expires_at = NOW.add(days=7, days_assumed_24h_ok=True)
     issue = SubmissionAttentionIssue("schematic", SubmissionAttentionReason.SCHEMATIC_PROCESSING)
 
@@ -437,7 +398,7 @@ async def test_preparation_attention_can_be_repaired_without_changing_revision(
     assert pending.issues == ()
     assert pending.attempt_number == 1
     current = await transact(
-        partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER),
+        partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER),
         lambda uow: uow.submission_drafts.get(DRAFT_ID),
     )
     assert current is not None
@@ -447,9 +408,9 @@ async def test_preparation_attention_can_be_repaired_without_changing_revision(
 
 async def test_retry_retains_failed_payload_and_rejects_its_stale_completion(
     stored_draft: StoredDraft,
-    async_session_factory: async_sessionmaker[AsyncSession],
+    migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    repository = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     expiry = NOW.add(days=7, days_assumed_24h_ok=True)
     payload = _payload(stored_draft)
     first = await transact(
@@ -481,7 +442,7 @@ async def test_retry_retains_failed_payload_and_rejects_its_stale_completion(
     )
 
     assert second.job_id != first.job_id
-    async with async_session_factory.begin() as session:
+    async with migrated_session_factory.begin() as session:
         assert (
             await PostgresFinalizationJobRepository(lambda: session).complete(claim, FinalizedBuild(41), now=NOW)
             is False
@@ -510,7 +471,7 @@ async def test_retry_retains_failed_payload_and_rejects_its_stale_completion(
     assert retained is not None
     assert retained.issues == (issue,)
     assert await transact(repository, lambda uow: uow.finalization_jobs.get_attempt(UUID(int=1), first.job_id)) is None
-    async with async_session_factory() as session:
+    async with migrated_session_factory() as session:
         previous = await session.get(SubmissionFinalizationJob, first.job_id)
         current = await session.get(SubmissionFinalizationJob, second.job_id)
         previous_input = await session.get(SubmissionFinalizationInput, first.job_id)
@@ -533,9 +494,9 @@ async def test_retry_retains_failed_payload_and_rejects_its_stale_completion(
 
 async def test_repeated_preparation_issue_does_not_append_history(
     stored_draft: StoredDraft,
-    async_session_factory: async_sessionmaker[AsyncSession],
+    migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    repository = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     expiry = NOW.add(days=7, days_assumed_24h_ok=True)
     issues = (SubmissionAttentionIssue("creators", SubmissionAttentionReason.REQUIRED),)
     first = await transact(
@@ -562,9 +523,9 @@ async def test_repeated_preparation_issue_does_not_append_history(
 
 async def test_status_translates_malformed_attention_entries_to_data_integrity_error(
     stored_draft: StoredDraft,
-    async_session_factory: async_sessionmaker[AsyncSession],
+    migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    repository = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     await transact(
         repository,
         lambda uow: uow.finalization_jobs.record_preparation_attention(
@@ -576,7 +537,7 @@ async def test_status_translates_malformed_attention_entries_to_data_integrity_e
         ),
         commit=True,
     )
-    async with async_session_factory.begin() as session:
+    async with migrated_session_factory.begin() as session:
         # Deliberately bypass the typed shape to test corrupt persisted JSON.
         await session.execute(
             update(SubmissionDraft).where(SubmissionDraft.id == DRAFT_ID).values(preparation_issues=[42])  # pyrefly: ignore[bad-argument-type]
@@ -584,16 +545,16 @@ async def test_status_translates_malformed_attention_entries_to_data_integrity_e
 
     with pytest.raises(DataIntegrityError, match="attention issues"):
         await transact(
-            partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER),
+            partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER),
             lambda uow: uow.submission_drafts.get(DRAFT_ID),
         )
 
 
 async def test_unexpected_failures_dead_letter_without_deleting_draft(
     stored_draft: StoredDraft,
-    async_session_factory: async_sessionmaker[AsyncSession],
+    migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    repository = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     expires_at = NOW.add(days=7, days_assumed_24h_ok=True)
     await transact(
         repository,
@@ -643,7 +604,7 @@ async def test_unexpected_failures_dead_letter_without_deleting_draft(
     assert snapshot is not None
     assert snapshot.status is FinalizationJobStatus.DEAD
     assert snapshot.issues == (SubmissionAttentionIssue("submission", SubmissionAttentionReason.RETRY_EXHAUSTED),)
-    async with async_session_factory() as session:
+    async with migrated_session_factory() as session:
         draft = await session.get(SubmissionDraft, DRAFT_ID)
     assert draft is not None
     assert draft.status is DraftStatus.NEEDS_ATTENTION
@@ -651,9 +612,9 @@ async def test_unexpected_failures_dead_letter_without_deleting_draft(
 
 async def test_attachment_wait_reservation_recovers_and_never_creates_an_attempt(
     stored_draft: StoredDraft,
-    async_session_factory: async_sessionmaker[AsyncSession],
+    migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    jobs = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
+    jobs = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     await transact(
         jobs,
         lambda uow: uow.finalization_jobs.record_preparation_attention(
@@ -691,7 +652,7 @@ async def test_attachment_wait_reservation_recovers_and_never_creates_an_attempt
     )
     assert attempts.items == ()
     changed = await transact(
-        partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER),
+        partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER),
         lambda uow: uow.submission_drafts.apply_change(
             DRAFT_ID,
             stored_draft.snapshot.owner_account_id,
@@ -729,10 +690,10 @@ async def test_attachment_wait_reservation_recovers_and_never_creates_an_attempt
 @pytest.mark.parametrize("corrupt_input", [False, True])
 async def test_schema_reset_rewrites_both_payloads_and_digests_atomically(
     stored_draft: StoredDraft,
-    async_session_factory: async_sessionmaker[AsyncSession],
+    migrated_session_factory: async_sessionmaker[AsyncSession],
     corrupt_input: bool,
 ) -> None:
-    repository = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     normalized = _payload(stored_draft)
     # This reset produced schema 1, which the next migration turns into today's payloads.
     spec_migration = runpy.run_path(
@@ -759,7 +720,11 @@ async def test_schema_reset_rewrites_both_payloads_and_digests_atomically(
         ),
         commit=True,
     )
-    async with async_session_factory.begin() as session:
+    async with migrated_session_factory.begin() as session:
+        # Seed the historical payload, then restore the immutable-input trigger before migrating it.
+        await session.execute(
+            text("ALTER TABLE submission_finalization_inputs DISABLE TRIGGER submission_finalization_inputs_immutable")
+        )
         await session.execute(
             update(SubmissionFinalizationJob)
             .where(SubmissionFinalizationJob.id == job.job_id)
@@ -771,15 +736,9 @@ async def test_schema_reset_rewrites_both_payloads_and_digests_atomically(
             .values(payload=legacy, payload_sha256="0" * 64 if corrupt_input else submission_payload_digest(legacy))
         )
 
-    # create_all omits these entities. Install them after seeding the historical payloads.
-    async with async_session_factory.begin() as session:
-        for entity in current_entities():
-            if entity.signature in {
-                "reject_submission_finalization_input_update()",
-                "submission_finalization_inputs_immutable",
-            }:
-                for statement in entity.to_sql_statement_create_or_replace():
-                    await session.execute(statement)
+        await session.execute(
+            text("ALTER TABLE submission_finalization_inputs ENABLE TRIGGER submission_finalization_inputs_immutable")
+        )
 
     migration = runpy.run_path(
         "squid/core/persistence/migrations/versions/2026_11_17_1900-b8e2c6f0a4d9_reset_finalization_payload_schema.py"
@@ -791,13 +750,13 @@ async def test_schema_reset_rewrites_both_payloads_and_digests_atomically(
 
     if corrupt_input:
         with pytest.raises(RuntimeError, match="conflicting digest"):
-            async with async_session_factory.begin() as session:
+            async with migrated_session_factory.begin() as session:
                 await session.run_sync(apply, "upgrade")
     else:
-        async with async_session_factory.begin() as session:
+        async with migrated_session_factory.begin() as session:
             await session.run_sync(apply, "upgrade")
 
-    async with async_session_factory() as session:
+    async with migrated_session_factory() as session:
         retained = await session.get(SubmissionFinalizationJob, job.job_id)
         original = await session.get(SubmissionFinalizationInput, job.job_id)
         assert retained is not None
@@ -811,16 +770,16 @@ async def test_schema_reset_rewrites_both_payloads_and_digests_atomically(
             assert decode_submission(spec_migration["_rewrite"](original.payload)) == normalized
 
     if not corrupt_input:
-        async with async_session_factory.begin() as session:
+        async with migrated_session_factory.begin() as session:
             await session.run_sync(apply, "downgrade")
-        async with async_session_factory() as session:
+        async with migrated_session_factory() as session:
             for model in (SubmissionFinalizationJob, SubmissionFinalizationInput):
                 row = (await session.execute(select(model.payload, model.payload_sha256))).one()
                 assert row.payload["payload_schema"] == 8
                 assert row.payload_sha256 == submission_payload_digest(row.payload)
-        async with async_session_factory.begin() as session:
+        async with migrated_session_factory.begin() as session:
             await session.run_sync(apply, "upgrade")
-        async with async_session_factory() as session:
+        async with migrated_session_factory() as session:
             for model in (SubmissionFinalizationJob, SubmissionFinalizationInput):
                 row = (await session.execute(select(model.payload, model.payload_sha256))).one()
                 assert row.payload == current
