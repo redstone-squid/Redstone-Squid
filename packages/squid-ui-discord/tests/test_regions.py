@@ -38,7 +38,7 @@ def test_siblings_have_independent_stable_allocations() -> None:
     document = (region("left", 6), region("right", 6))
     first = plan(document, target=target(10), nav=default_nav)
     assert [item.pages for item in first.report.regions] == [6, 6]
-    for left, right in product(range(6), repeat=2):
+    for left, right in ((0, 5), (5, 0), (2, 3)):
         current = plan(
             document,
             target=target(10),

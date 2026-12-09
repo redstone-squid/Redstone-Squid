@@ -21,7 +21,7 @@ from squid_ui.selectors import select as select_node
 
 
 class JumpPages(sl.Component[DiscordTarget]):
-    count: int = sl.state(100)
+    count: int = sl.state(12)
     visible: bool = sl.state(True)
     page: int = sl.state(0)
 
@@ -68,7 +68,7 @@ async def test_jump_opens_and_updates_any_page(target, controlled: bool) -> None
         commit_classic_render(root)
     else:
         commit_render(root)
-    for number in (73, 100, 1, 1):
+    for number in (11, 12, 1, 1):
         modal = await open_jump(root)
         field = page_input(modal)
         assert field.default is not None
@@ -87,7 +87,7 @@ async def test_jump_opens_and_updates_any_page(target, controlled: bool) -> None
         assert submitted.response.is_done()
 
 
-@pytest.mark.parametrize("value", ["", "no", "1.5", "0", "-1", "101"])
+@pytest.mark.parametrize("value", ["", "no", "1.5", "0", "-1", "13"])
 async def test_invalid_page_offers_private_retry_without_moving(value: str) -> None:
     root = MessageRoot(JumpPages(), access=Everyone(), timeout=None, nav=page_jump_nav)
     commit_render(root)
@@ -103,9 +103,9 @@ async def test_invalid_page_offers_private_retry_without_moving(value: str) -> N
     await retry.callback(interaction)
     reopened = interaction.response.send_modal.await_args.args[0]
     assert page_input(reopened).default == value
-    page_input(reopened)._value = "47"
+    page_input(reopened)._value = "7"
     await reopened.on_submit(interaction_harness())
-    assert root.presentation.cursor("entries").position.page == 46
+    assert root.presentation.cursor("entries").position.page == 6
 
 
 async def test_submission_uses_refreshed_range_and_retry_survives_removed_pager() -> None:
@@ -115,7 +115,7 @@ async def test_submission_uses_refreshed_range_and_retry_survives_removed_pager(
     modal = await open_jump(root)
     component.count = 10
     commit_render(root)
-    page_input(modal)._value = "73"
+    page_input(modal)._value = "11"
     submitted = interaction_harness()
     await modal.on_submit(submitted)
     assert root.presentation.cursor("entries").position.page == 0
@@ -139,11 +139,11 @@ async def test_refreshed_form_accepts_pages_added_after_opening() -> None:
     root = MessageRoot(component, access=Everyone(), timeout=None, nav=page_jump_nav)
     commit_render(root)
     modal = await open_jump(root)
-    component.count = 100
+    component.count = 12
     commit_render(root)
-    page_input(modal)._value = "73"
+    page_input(modal)._value = "11"
     await modal.on_submit(interaction_harness())
-    assert root.presentation.cursor("entries").position.page == 72
+    assert root.presentation.cursor("entries").position.page == 10
 
 
 async def test_submission_still_checks_access() -> None:
@@ -151,7 +151,7 @@ async def test_submission_still_checks_access() -> None:
     commit_render(root)
     modal = await open_jump(root)
     root.access = Owner(999999)
-    page_input(modal)._value = "73"
+    page_input(modal)._value = "11"
     await modal.on_submit(interaction_harness())
     assert root.presentation.cursor("entries").position.page == 0
 
@@ -165,7 +165,7 @@ def test_jump_stays_in_navigation_row_and_has_current_form_binding() -> None:
     assert root.plan is not None
     field = root.plan.form_bindings["__cursor_seek.entries.jump"].spec.items[0]
     assert isinstance(field, IntField)
-    assert (field.minimum, field.maximum, field.default) == (1, 100, 1)
+    assert (field.minimum, field.maximum, field.default) == (1, 12, 1)
 
 
 async def test_two_pagers_keep_separate_forms_and_positions() -> None:
@@ -173,20 +173,20 @@ async def test_two_pagers_keep_separate_forms_and_positions() -> None:
         @override
         def render(self):
             return sl.stack(
-                Lines(tuple(f"Left {index}" for index in range(100))).paged(key="left", page_size=1),
-                Lines(tuple(f"Right {index}" for index in range(100))).paged(key="right", page_size=1),
+                Lines(tuple(f"Left {index}" for index in range(3))).paged(key="left", page_size=1),
+                Lines(tuple(f"Right {index}" for index in range(3))).paged(key="right", page_size=1),
             )
 
     root = MessageRoot(TwoPagers(), access=Everyone(), timeout=None, nav=page_jump_nav)
     commit_render(root)
     left = await open_jump(root, "__cursor_seek.left.jump")
     right = await open_jump(root, "__cursor_seek.right.jump")
-    page_input(left)._value = "73"
+    page_input(left)._value = "3"
     await left.on_submit(interaction_harness())
-    page_input(right)._value = "42"
+    page_input(right)._value = "2"
     await right.on_submit(interaction_harness())
-    assert root.presentation.cursor("left").position.page == 72
-    assert root.presentation.cursor("right").position.page == 41
+    assert root.presentation.cursor("left").position.page == 2
+    assert root.presentation.cursor("right").position.page == 1
 
 
 @pytest.mark.parametrize("page,pages,seekable", [(None, 100, True), (0, None, True), (0, 1, True), (0, 100, False)])
@@ -228,17 +228,15 @@ async def test_cached_jump_form_calls_the_current_page_owner() -> None:
 
     for handler in (first, second):
         result = plan(
-            Lines(tuple(str(index) for index in range(100))).paged(
-                key="entries", page_size=1, page=0, on_change=handler
-            ),
+            Lines(tuple(str(index) for index in range(3))).paged(key="entries", page_size=1, page=0, on_change=handler),
             target=DISCORD_V2_DPY27,
             nav=page_jump_nav,
             cache=cache,
         )
     # Shared pagination keeps live bindings fresh; structural cache reuse is phase 5.
     assert result.certificate is CertificateScope.FAMILY
-    await result.form_bindings["__cursor_seek.entries.jump"].on_submit(engine.submit_event({"page": 73}))
-    assert seen == [("second", 72)]
+    await result.form_bindings["__cursor_seek.entries.jump"].on_submit(engine.submit_event({"page": 3}))
+    assert seen == [("second", 2)]
 
 
 async def test_mounted_jump_uses_host_labels_and_parse_errors() -> None:

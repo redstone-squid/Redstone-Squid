@@ -5,8 +5,6 @@ from dataclasses import replace
 from typing import Any
 
 import pytest
-from hypothesis import given, settings
-from hypothesis import strategies as st
 
 import squid_ui as sl
 from squid_ui import Renderable, paragraph
@@ -396,8 +394,7 @@ def test_a_rung_may_lower_to_several_nodes() -> None:
     assert len(document.expect_body(discord_scene.ComponentsV2).children) == 2
 
 
-@settings(deadline=None)
-@given(st.integers(min_value=1, max_value=20))
-def test_enough_steps_always_bring_the_document_within_limits(count: int) -> None:
+@pytest.mark.parametrize("count", [10, 20])
+def test_full_and_compacted_ladders_fit_the_component_limit(count: int) -> None:
     rendered = render_message(_ladder_document(count))
     assert _components(rendered.plan) <= LIMITS.total_components

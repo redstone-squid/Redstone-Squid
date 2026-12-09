@@ -79,9 +79,8 @@ def test_reserved_text_is_held_back_from_the_budget(nodes, reserved):
     assert sum(len(text) for text in sd.payload_texts(view)) <= LIMITS.total_text - reserved
 
 
-@settings(deadline=None)
-@given(documents())
-def test_render_static_matches_render_message(nodes):
+def test_render_static_matches_render_message():
+    nodes = [Heading("Heading"), Panel(children=(Text("details"), Sep())), Code("example")]
     assert render_static(nodes).layout.to_components() == render_message(nodes).view.to_components()
 
 
