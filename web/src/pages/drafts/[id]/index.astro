@@ -7,6 +7,8 @@ import { finalizedPath } from "@/features/submissions/finalization";
 import FinalizationProgress from "@/features/submissions/FinalizationProgress.svelte";
 import {
   buildsGet,
+  buildSchematicsList,
+  submissionFormCurrent,
   submissionDraftGet,
   submissionDraftRecordPreview,
   submissionFinalizationGet,
@@ -15,7 +17,13 @@ import {
   submissionMediaList,
   submissionSchematicList,
 } from "@/generated/sdk.gen";
-import type { DraftPreparationResponse, SubmissionAttemptResponse } from "@/generated/types.gen";
+import type {
+  BuildSchematicsListResponse,
+  DraftPreparationResponse,
+  SubmissionAttemptResponse,
+  SchematicSummary,
+  PageAnchor,
+} from "@/generated/types.gen";
 import { unwrap } from "@/api-client/api-error";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import * as m from "@/locales/messages.gen";
@@ -58,8 +66,26 @@ const sources = [
     ),
   ),
 ];
-const editing = draft.source_build_id != null;
-const [options, build, files, records] = await Promise.all([
+const sourceId = draft.source_build_id;
+const editing = sourceId != null;
+async function publishedSchematics(buildId: number) {
+  const all: SchematicSummary[] = [];
+  let anchor: PageAnchor | null = null;
+  do {
+    const page: BuildSchematicsListResponse = await load(
+      buildSchematicsList({
+        client,
+        headers,
+        path: { build_id: buildId },
+        query: { page_size: 50, ...anchor },
+      }),
+    );
+    all.push(...page.items);
+    anchor = page.next;
+  } while (anchor !== null);
+  return all;
+}
+const [options, build, files, records, schematics, submitManifest] = await Promise.all([
   Promise.all(
     sources.map(async (source) => {
       const set = await load(
@@ -68,20 +94,28 @@ const [options, build, files, records] = await Promise.all([
       return [source, set.options] as const;
     }),
   ).then(Object.fromEntries),
-  editing ? load(buildsGet({ client, headers, path: { build_id: draft.source_build_id! } })) : null,
-  editing
-    ? undefined
-    : Promise.all([
-        load(submissionSchematicList({ client, headers, path })),
-        load(submissionMediaList({ client, headers, path })),
-      ]).then(([schematics, media]) => ({ schematics, media })),
+  editing ? load(buildsGet({ client, headers, path: { build_id: sourceId } })) : null,
+  Promise.all([
+    load(submissionSchematicList({ client, headers, path })),
+    load(submissionMediaList({ client, headers, path })),
+  ]).then(([schematics, media]) => ({ schematics, media })),
   editing ? null : load(submissionDraftRecordPreview({ client, headers, path })),
+  editing ? publishedSchematics(sourceId) : [],
+  editing ? load(submissionFormCurrent({ client })) : null,
 ]);
 const edit = build
   ? {
       name: buildName(build),
       href: buildRoute({ id: build.id }).href(),
       mode: build.viewer?.edit_mode ?? "propose",
+      media: build.media.filter((item) => item.upload_id != null),
+      schematics,
+      sharing:
+        submitManifest?.common_sections
+          .flatMap((section) => section.fields)
+          .filter((field) =>
+            ["schematic_visibility", "schematic_license", "rights_attestation"].includes(field.id),
+          ) ?? [],
     }
   : undefined;
 const name = typeof draft.answers.display_name === "string" ? draft.answers.display_name : "";

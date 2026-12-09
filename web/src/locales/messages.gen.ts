@@ -15663,6 +15663,37 @@ export function draftTagValueLabel(
   }
 }
 
+/** Published schematic #{ $id } */
+export function draftPublishedSchematic(
+  args: { id: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Published schematic #" + formatValue(locale, args.id);
+    case "zh-CN":
+      return "已发布的投影 #" + formatValue(locale, args.id);
+    case "en-XA":
+      return "[" + "Þûƀļîšĥéđ šçĥéɱåţîç #" + formatValue(locale, args.id) + "·········]";
+  }
+}
+
+/** Wait for uploads and removals to finish. Remove or retry any failed files before submitting. */
+export function draftFilesPending(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Wait for uploads and removals to finish. Remove or retry any failed files before submitting.";
+    case "zh-CN":
+      return "请等待上传和移除完成。提交前请移除或重试失败的文件。";
+    case "en-XA":
+      return (
+        "[" +
+        "Ŵåîţ ƒöŕ ûþļöåđš åñđ ŕéɱöṽåļš ţö ƒîñîšĥ. Ŕéɱöṽé öŕ ŕéţŕý åñý ƒåîļéđ ƒîļéš ƀéƒöŕé šûƀɱîţţîñĝ." +
+        "·····································]"
+      );
+  }
+}
+
 /** Schematic and media */
 export function draftFilesTitle(locale: Locale = getLocale()): string {
   switch (locale) {

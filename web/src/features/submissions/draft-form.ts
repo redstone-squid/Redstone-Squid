@@ -124,15 +124,10 @@ export class DraftForm {
   readonly #owners: ReadonlyMap<string, DraftField>;
   readonly #options: OptionSets;
 
-  /**
-   * @param editable - For an edit draft, the public answers it started from. Only those fields
-   *   can change: the server leaves private ones, such as credits, out of edit drafts.
-   */
   constructor(
     manifest: FormManifestResponse,
     draft: Pick<StoredDraftResponse, "category" | "origin">,
     options: OptionSets,
-    editable?: Answers | null,
   ) {
     const category = manifest.categories.find((item) => item.code === draft.category);
     const byId = new Map(
@@ -146,8 +141,7 @@ export class DraftForm {
         fields: section.fields.filter(
           (field) =>
             field.id !== "ai_generated" && // Older pinned manifests still have the retired question.
-            field.origins.includes(draft.origin) &&
-            (editable == null || field.id in editable),
+            field.origins.includes(draft.origin),
         ),
       }))
       .filter((section) => section.fields.length > 0);

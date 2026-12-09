@@ -67,9 +67,9 @@ function acceptChanges(draft: StoredDraftResponse) {
 }
 
 describe("DraftForm", () => {
-  const form = (editable?: StoredDraftResponse["answers"]) => {
+  const form = () => {
     const { manifest, options, draft } = scenarios.submission;
-    return new DraftForm(manifest, draft, options, editable);
+    return new DraftForm(manifest, draft, options);
   };
 
   it("shows a conditional field only while its rule holds", () => {
@@ -78,12 +78,11 @@ describe("DraftForm", () => {
     expect(form().visible(license, { schematic_visibility: "public_download" })).toBe(true);
   });
 
-  it("keeps an edit draft to the public answers it started from, in the category's order", () => {
-    const edit = form({ description: "x", opening_time: 8 });
-    expect(edit.sections.flatMap((s) => s.fields.map((f) => f.id))).toEqual([
-      "opening_time",
-      "description",
-    ]);
+  it("shows all fields in the edit manifest, including unanswered public fields", () => {
+    const { manifest, draft, options } = scenarios.edit;
+    const edit = new DraftForm(manifest, draft, options);
+    expect(edit.field("capture_width")).toBeDefined();
+    expect(edit.field("credits")).toBeUndefined();
   });
 
   it("reports out-of-bounds values with the field's limits", () => {
@@ -202,7 +201,61 @@ describe("DraftEditor", () => {
       /8 gt.*7 gt/,
     );
     expect(screen.getByRole("button", { name: "Submit changes for review" })).toBeVisible();
-    expect(screen.queryByRole("heading", { name: "Schematic and media" })).toBeNull();
+    expect(screen.getByRole("heading", { name: "Schematic and media" })).toBeVisible();
+  });
+
+  it("submits selected removals and an explicit license for added schematics", async () => {
+    const { edit, draft, manifest, options } = scenarios.edit;
+    let sent: unknown;
+    server.use(
+      http.post(`${drafts}/attempts`, async ({ request }) => {
+        sent = await request.json();
+        return HttpResponse.json({ status: "needs_attention", issues: [] }, { status: 202 });
+      }),
+    );
+    render(DraftEditor, {
+      baseUrl,
+      categoryLabel: "Door",
+      draft,
+      manifest,
+      options,
+      files: scenarios.submission.files,
+      edit: {
+        ...edit,
+        media: [{ kind: "video", url: "/old-video", upload_id: "old-video", alt: "Demonstration" }],
+        sharing: scenarios.submission.manifest.common_sections.flatMap((s) => s.fields),
+      },
+    });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("checkbox", { name: "Remove Demonstration" }));
+    const changes = screen.getByRole("table", { name: /Changes to/ });
+    expect(within(changes).getByText("Demonstration")).toBeVisible();
+    expect(within(changes).getByText("copper-bolt.schem")).toBeVisible();
+    await user.selectOptions(
+      screen.getByRole("combobox", { name: "Who can download the schematic" }),
+      "public_download",
+    );
+    await user.click(screen.getByRole("button", { name: "Submit changes for review" }));
+    expect(sent).toBeUndefined();
+    await user.selectOptions(
+      screen.getByRole("combobox", { name: "Schematic license" }),
+      "cc_by_4_0",
+    );
+    await user.click(screen.getByRole("checkbox", { name: /permission to distribute/ }));
+    await user.click(screen.getByRole("button", { name: "Submit changes for review" }));
+    await vi.waitFor(() =>
+      expect(sent).toMatchObject({
+        files: {
+          remove_media: ["old-video"],
+          remove_schematics: [],
+          schematic_policy: {
+            visibility: "public_download",
+            license: "cc_by_4_0",
+            rights_attested: true,
+          },
+        },
+      }),
+    );
   });
 
   it("lets only the owner submit a shared draft", () => {

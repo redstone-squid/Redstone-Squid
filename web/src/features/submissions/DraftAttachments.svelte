@@ -1,5 +1,6 @@
 <script lang="ts" module>
   /** A schematic measurement as the form would show it. */
+  export type AttachmentSelection = { media: string[]; schematics: string[]; unsettled: boolean };
   export type Suggestion = { label: string; value: string };
 </script>
 
@@ -129,7 +130,7 @@
               : m.draftImageName({ n: index + 1 })),
           status: live(MEDIA_STATUS[item.status], item.id),
           thumb: preview && {
-            src: new URL(preview.url, baseUrl === "" ? location.origin : baseUrl).href,
+            src: baseUrl === "" ? preview.url : new URL(preview.url, baseUrl).href,
             width: preview.width,
             height: preview.height,
           },
@@ -143,6 +144,18 @@
       (item) => item.status === "uploading" || item.status === "processing",
     ),
   );
+  /** The files selected for this edit, with pending uploads and undoable removals settled before submit. */
+  export function selection(): AttachmentSelection {
+    return {
+      media: mediaItems.filter((item) => item.status !== "removed").map((item) => item.name),
+      schematics: schematicItems
+        .filter((item) => item.status !== "removed")
+        .map((item) => item.name),
+      unsettled:
+        removing.size > 0 ||
+        [...mediaItems, ...schematicItems].some((item) => item.status !== "ready"),
+    };
+  }
   const primary = $derived(
     schematics.find((item) => item.primary && item.state === "ready" && !item.discarded),
   );
@@ -248,7 +261,6 @@
   }
 
   async function discard(id: string): Promise<void> {
-    removing.delete(id);
     const schematic = schematics.some((item) => item.id === id);
     try {
       await api.mutate(
@@ -269,6 +281,8 @@
       await refresh();
     } catch (caught) {
       error = errorMessage(ApiError.from(caught));
+    } finally {
+      removing.delete(id);
     }
   }
 

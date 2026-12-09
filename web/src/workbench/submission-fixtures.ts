@@ -412,6 +412,19 @@ export function doorManifest(): FormManifestResponse {
               value: "public_download",
             },
           }),
+          field(
+            "rights_attestation",
+            "I have permission to distribute this schematic under the selected license.",
+            "boolean",
+            {
+              required: true,
+              visible_when: {
+                field_id: "schematic_visibility",
+                operator: "equals",
+                value: "public_download",
+              },
+            },
+          ),
         ],
       },
     ],
@@ -528,10 +541,25 @@ export function draftEditorScenarios() {
     opening_time: 8,
     closing_time: 10,
   };
+  const publicEdit = (sections: FormManifestResponse["common_sections"]) =>
+    sections.map((section) => ({
+      ...section,
+      fields: section.fields.filter(
+        (field) => field.id in published || field.id === "capture_width",
+      ),
+    }));
   return {
     submission: { manifest, options, files, draft: storedDraft() },
     edit: {
-      manifest,
+      manifest: {
+        ...manifest,
+        common_sections: publicEdit(manifest.common_sections),
+        categories: manifest.categories.map((category) => ({
+          ...category,
+          sections: publicEdit(category.sections),
+        })),
+      },
+      files: draftAttachmentScenarios().empty,
       options,
       draft: storedDraft({
         source_build_id: 1,

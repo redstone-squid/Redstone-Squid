@@ -1,6 +1,13 @@
 <script lang="ts" module>
   /** The published build an edit draft changes, and how its changes are reviewed. */
-  export type EditTarget = { name: string; href: string; mode: BuildEditMode };
+  export type EditTarget = {
+    name: string;
+    href: string;
+    mode: BuildEditMode;
+    media?: BuildMedia[];
+    schematics?: SchematicSummary[];
+    sharing?: FormFieldResponse[];
+  };
 </script>
 
 <script lang="ts">
@@ -17,6 +24,11 @@
   } from "@/generated/sdk.gen";
   import type {
     BuildEditMode,
+    BuildMedia,
+    SchematicSummary,
+    FormFieldResponse,
+    SubmissionSchematicLicense,
+    SubmissionSchematicVisibility,
     DraftMediaListResponse,
     DraftSchematicResponse,
     FormManifestResponse,
@@ -24,6 +36,7 @@
     StoredDraftResponse,
     SubmissionAttentionIssueResponse,
   } from "@/generated/types.gen";
+  import { formatList } from "@/locales/format";
   import * as m from "@/locales/messages.gen";
   import { submissionOriginLabel } from "@/locales/vocabulary.gen";
   import Button from "@/ui/actions/Button.svelte";
@@ -38,6 +51,8 @@
   import type { SaveState } from "@/ui/feedback/save-state";
   import ErrorSummary from "@/ui/forms/ErrorSummary.svelte";
   import TextareaField from "@/ui/forms/TextareaField.svelte";
+  import CheckField from "@/ui/forms/CheckField.svelte";
+  import SelectField from "@/ui/forms/SelectField.svelte";
   import FormActions from "@/ui/forms/FormActions.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import { swapRegion } from "@/ui/lib/page-swap";
@@ -45,7 +60,7 @@
   import PageHeader from "@/ui/patterns/PageHeader.svelte";
   import Section from "@/ui/patterns/Section.svelte";
   import SplitLayout from "@/ui/patterns/SplitLayout.svelte";
-  import DraftAttachments from "./DraftAttachments.svelte";
+  import DraftAttachments, { type AttachmentSelection } from "./DraftAttachments.svelte";
   import DraftField from "./DraftField.svelte";
   import {
     DraftForm,
@@ -66,7 +81,7 @@
    * order, with autosave. A panel beside the form (after it on narrow screens) counts required
    * answers, links to what still blocks submitting, holds the submit button, and shows the
    * record preview. An edit draft
-   * (`edit` set) shows its changes to the build instead of files and records. `records` is the
+   * (`edit` set) shows its file and answer changes instead of the record preview. `records` is the
    * server-rendered record preview, a `data-swap="records"` region that is fetched again from
    * `recordsUrl` after each save, along with the title generated from the saved answers.
    *
@@ -100,7 +115,7 @@
     generatedTitle,
   }: Props = $props();
 
-  const form = new DraftForm(manifest, draft, options, draft.source_answers);
+  const form = new DraftForm(manifest, draft, options);
   const api = new BrowserApi(baseUrl);
   const sync = new DraftSync(draft, {
     transport: draftTransport(api, draft.id),
@@ -294,6 +309,44 @@
   );
 
   let comment = $state("");
+  let removedMedia = $state<string[]>([]);
+  let removedSchematics = $state<number[]>([]);
+  let sharing = $state<SubmissionSchematicVisibility>("reviewer_only");
+  let license = $state<SubmissionSchematicLicense | null>(null);
+  let attested = $state(false);
+  let attachments = $state<{ selection(): AttachmentSelection }>();
+  const additions = $derived(attachments?.selection());
+  const newSchematics = $derived((additions?.schematics.length ?? 0) > 0);
+  const visibilityField = $derived(
+    edit?.sharing?.find((field) => field.id === "schematic_visibility"),
+  );
+  const licenseField = $derived(edit?.sharing?.find((field) => field.id === "schematic_license"));
+  const rightsField = $derived(edit?.sharing?.find((field) => field.id === "rights_attestation"));
+  const publishedMedia = $derived(
+    (edit?.media ?? []).flatMap((item, index) =>
+      item.upload_id == null
+        ? []
+        : [
+            {
+              id: item.upload_id,
+              url: item.url,
+              name:
+                item.alt ??
+                (item.kind === "video"
+                  ? m.draftVideoName({ n: index + 1 })
+                  : m.draftImageName({ n: index + 1 })),
+            },
+          ],
+    ),
+  );
+  const publishedSchematics = $derived(
+    (edit?.schematics ?? []).map((item) => ({
+      id: item.id,
+      url: item.download_url,
+      name: m.draftPublishedSchematic({ id: item.id }),
+    })),
+  );
+  const publicDownload = $derived(newSchematics && sharing === "public_download");
 
   async function submit(): Promise<void> {
     attempted = true;
@@ -307,12 +360,38 @@
       summaryKey += 1;
       return;
     }
+    if (edit && additions?.unsettled === true) {
+      failure = m.draftFilesPending();
+      return;
+    }
+    if (edit && publicDownload && (license == null || !attested)) {
+      failure = m.draftIssueSummary({
+        field: (license != null ? rightsField : licenseField)?.label ?? m.draftSchematic(),
+        message: m.draftIssueRequired(),
+      });
+      return;
+    }
     submitting = true;
     try {
       const { data } = await api.mutate(
         (headers) =>
           submissionFinalizationStart({
-            ...(edit && comment.trim() ? { body: { comment: comment.trim() } } : {}),
+            ...(edit
+              ? {
+                  body: {
+                    comment: present(comment) ?? null,
+                    files: {
+                      remove_media: removedMedia,
+                      remove_schematics: removedSchematics,
+                      schematic_policy: {
+                        visibility: publicDownload ? "public_download" : "reviewer_only",
+                        license: publicDownload ? license : null,
+                        rights_attested: publicDownload && attested,
+                      },
+                    },
+                  },
+                }
+              : {}),
             client: api.client,
             headers,
             path: { draft_id: draft.id },
@@ -407,7 +486,31 @@
   const expiresSoon = $derived(
     expiresAt !== null && Date.parse(expiresAt) - Date.now() < 24 * 60 * 60 * 1000,
   );
-  const changes = $derived(edit ? form.changes(draft.source_answers ?? {}, values) : []);
+  const changes = $derived.by(() => {
+    if (!edit) return [];
+    const rows = form.changes(draft.source_answers ?? {}, values);
+    for (const [label, removed, added] of [
+      [
+        m.draftMedia(),
+        publishedMedia.filter((item) => removedMedia.includes(item.id)),
+        additions?.media ?? [],
+      ],
+      [
+        m.draftSchematic(),
+        publishedSchematics.filter((item) => removedSchematics.includes(item.id)),
+        additions?.schematics ?? [],
+      ],
+    ] as const) {
+      if (removed.length > 0 || added.length > 0)
+        rows.push({
+          label,
+          before: removed.length > 0 ? formatList(removed.map((item) => item.name)) : null,
+          after: added.length > 0 ? formatList([...added]) : null,
+          kind: removed.length === 0 ? "added" : added.length === 0 ? "removed" : "changed",
+        });
+    }
+    return rows;
+  });
   const primaryLabel = edit
     ? {
         direct: m.draftPublishChanges,
@@ -558,7 +661,57 @@
     <Layout pattern="stack" gap="xl">
       {#if files}
         <Section id={FILES_ANCHOR} title={m.draftFilesTitle()} surface>
+          {#each publishedMedia as item (item.id)}
+            <Layout pattern="cluster" gap="sm">
+              <CheckField
+                disabled={readonly || !owner}
+                label={m.draftFileRemove({ name: item.name })}
+                checked={removedMedia.includes(item.id)}
+                onchange={() => {
+                  removedMedia = !removedMedia.includes(item.id)
+                    ? [...removedMedia, item.id]
+                    : removedMedia.filter((id) => id !== item.id);
+                }}
+              />
+              <Link href={item.url}>{item.name}</Link>
+            </Layout>
+          {/each}
+          {#each publishedSchematics as item (item.id)}
+            <Layout pattern="cluster" gap="sm">
+              <CheckField
+                disabled={readonly || !owner}
+                label={m.draftFileRemove({ name: item.name })}
+                checked={removedSchematics.includes(item.id)}
+                onchange={() => {
+                  removedSchematics = !removedSchematics.includes(item.id)
+                    ? [...removedSchematics, item.id]
+                    : removedSchematics.filter((id) => id !== item.id);
+                }}
+              />
+              <Link href={item.url}>{item.name}</Link>
+            </Layout>
+          {/each}
+          {#if owner && newSchematics && visibilityField && licenseField && rightsField}
+            <SelectField
+              disabled={readonly}
+              label={visibilityField.label}
+              hint={visibilityField.help_text ?? undefined}
+              options={visibilityField.options}
+              bind:value={sharing}
+            />
+            {#if sharing === "public_download"}
+              <SelectField
+                disabled={readonly}
+                label={licenseField.label}
+                options={licenseField.options}
+                placeholder={licenseField.label}
+                bind:value={license}
+              />
+              <CheckField disabled={readonly} label={rightsField.label} bind:checked={attested} />
+            {/if}
+          {/if}
           <DraftAttachments
+            bind:this={attachments}
             {baseUrl}
             draftId={draft.id}
             editable={!readonly}
