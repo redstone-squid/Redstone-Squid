@@ -89,6 +89,7 @@ class Build(Base, kw_only=True):
     __tablename__ = "builds"
     __table_args__ = (
         Index("builds_submitter_idx", "submitter_account_id"),
+        Index("builds_predecessor_idx", "predecessor_id", postgresql_where=text("predecessor_id IS NOT NULL")),
         CheckConstraint("submission_status = ANY (ARRAY[0, 1, 2])", name="check_status"),
         CheckConstraint(
             "(locked_at IS NULL AND lock_token IS NULL AND lock_expires_at IS NULL) OR "
