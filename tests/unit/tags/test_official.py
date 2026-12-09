@@ -37,6 +37,7 @@ _EXPANSIONS = [_tag(kind.value, expansion=kind) for kind in Expansion]
     [
         ([*_EXPANSIONS, _tag("a", name="Same"), _tag("b", name="same")], "share a name"),
         ([*_EXPANSIONS, _tag("a", is_a=("missing",))], "unknown tag"),
+        ([*_EXPANSIONS, _tag("a"), _tag("b", is_a=("a",))], "share a family"),
         ([*_EXPANSIONS, _tag("a", expansion=Expansion.FINITE)], "More than one"),
         (_EXPANSIONS[:2], "No official tag declares expansion"),
     ],

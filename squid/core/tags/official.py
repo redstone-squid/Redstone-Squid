@@ -7,7 +7,95 @@ Edit this list to add, rename, rerank or retire an official tag. Retire a tag wi
 """
 
 from squid.core.tags.domain import PatternGroup, RecordOperator, TagSemanticKind
-from squid.core.tags.domain.official import Expansion, OfficialTag, OfficialTags, Trait
+from squid.core.tags.domain.official import Expansion, OfficialFamily, OfficialTag, OfficialTags, Trait
+
+SEAMLESS = OfficialFamily(
+    key="seamless",
+    name="Seamless",
+    description="""A seamless door hides its circuitry from the hallway. Each tier hides it at more moments,
+and a door that meets a tier meets every tier below it.
+
+| Tier | Front of the closed door | Open | Closed | Opening and closing |
+| :--- | :---: | :---: | :---: | :---: |
+| Super Seamless | Hidden | Hidden | Hidden | Hidden |
+| Full Seamless | Hidden | Hidden | Hidden | |
+| Semi Seamless | Hidden | Hidden | | |
+| Quart Seamless | Hidden | | | |
+
+Some tiers cannot be combined with some patterns: Quart Seamless rules out Glass, Hidden Sand and
+Hidden Lamp.""",
+)
+SYNC = OfficialFamily(
+    key="sync",
+    name="Sync",
+    description="""A synchronous door is symmetrical, and its door blocks move in sections, such as by
+their distance from the nearest wall.
+
+- **Super Sync** is Full Sync with the fewest door block movements, using the pattern's supreme
+  layout when it has one.
+- **Full Sync** moves every block of each section in unison, and is fully symmetrical where
+  possible or uses a named layout such as Spiral or Shutter.
+- **Semi Sync** moves the last section in unison, or is symmetrical.""",
+)
+TRAPDOOR = OfficialFamily(
+    key="trapdoor",
+    name="Trapdoor",
+    description="""The closed door blocks lie level with the outer surface. Titles name a trapdoor by its
+orientation, as a floor, ceiling or wall trapdoor, rather than listing it among the restrictions.
+
+- **Full Trapdoor** also keeps all circuitry at or behind that surface.
+- **Trapdoor** asks only that the door blocks don't project beyond it.""",
+)
+FLUSH = OfficialFamily(
+    key="flush",
+    name="Flush",
+    description="""The door blocks protrude one block in front of the circuitry, which stays at or behind the
+outer surface.
+
+- **Flush** keeps all circuitry at or behind the surface.
+- **Semi Flush** also allows circuitry at or below the floor. Skydoors can't be Semi Flush.""",
+)
+DELUXE = OfficialFamily(
+    key="deluxe",
+    name="Deluxe",
+    description="""The door blocks protrude two blocks in front of the circuitry, which stays at or behind the
+outer surface.
+
+- **Deluxe** keeps all circuitry at or behind the surface.
+- **Semi Deluxe** also allows circuitry at or below the floor. Skydoors can't be Semi Deluxe.""",
+)
+HIPSTER = OfficialFamily(
+    key="hipster",
+    name="Hipster",
+    description="""A hipster door hides its circuitry beyond one surface of the hallway, in both the open and
+closed states. Each surface has two tiers.
+
+- **Full** floor, ceiling or wall hipster keeps all circuitry behind that surface.
+- **Semi** also allows circuitry on the surface itself. Skydoors can't be Semi Floor or Semi
+  Ceiling Hipster.
+
+Every floor hipster door is also Semi Flush.""",
+)
+EXPANDABLE = OfficialFamily(
+    key="expandable",
+    name="Expandable",
+    description="""Repeating sets of layers makes one larger door that opens and closes together, with only
+minor changes to the original wiring. One input on the original wiring controls every layer.
+
+- **Infinitely Expandable** doors can grow without limit, ignoring the world border.
+- **Finitely Expandable** doors reach a limit, of at least 8.
+- **Expandable** says neither.""",
+)
+TILEABLE = OfficialFamily(
+    key="tileable",
+    name="Tileable",
+    description="""Like expandable doors, but each repeated set of layers, a tile, is independent and has its own
+input.
+
+- **Full Tileable** tiles never affect their neighbours.
+- **Semi Tileable** tiles affect their neighbours only when they operate at the same time.
+- **Tileable** says neither.""",
+)
 
 OFFICIAL_TAGS = OfficialTags(
     (
@@ -546,6 +634,7 @@ OFFICIAL_TAGS = OfficialTags(
         ),
         OfficialTag(
             key="super_sync",
+            family=SYNC,
             name="Super Sync",
             kind=TagSemanticKind.RESTRICTION,
             restriction="animated",
@@ -563,6 +652,7 @@ OFFICIAL_TAGS = OfficialTags(
         ),
         OfficialTag(
             key="full_sync",
+            family=SYNC,
             name="Full Sync",
             kind=TagSemanticKind.RESTRICTION,
             restriction="animated",
@@ -579,6 +669,7 @@ OFFICIAL_TAGS = OfficialTags(
         ),
         OfficialTag(
             key="semi_sync",
+            family=SYNC,
             name="Semi Sync",
             kind=TagSemanticKind.RESTRICTION,
             restriction="animated",
@@ -986,6 +1077,7 @@ OFFICIAL_TAGS = OfficialTags(
         ),
         OfficialTag(
             key="super_seamless",
+            family=SEAMLESS,
             name="Super Seamless",
             kind=TagSemanticKind.RESTRICTION,
             restriction="wiring-placement",
@@ -1002,6 +1094,7 @@ OFFICIAL_TAGS = OfficialTags(
         ),
         OfficialTag(
             key="full_seamless",
+            family=SEAMLESS,
             name="Full Seamless",
             kind=TagSemanticKind.RESTRICTION,
             restriction="wiring-placement",
@@ -1016,6 +1109,7 @@ OFFICIAL_TAGS = OfficialTags(
         ),
         OfficialTag(
             key="semi_seamless",
+            family=SEAMLESS,
             name="Semi Seamless",
             kind=TagSemanticKind.RESTRICTION,
             restriction="wiring-placement",
@@ -1030,6 +1124,7 @@ OFFICIAL_TAGS = OfficialTags(
         ),
         OfficialTag(
             key="quart_seamless",
+            family=SEAMLESS,
             name="Quart Seamless",
             kind=TagSemanticKind.RESTRICTION,
             restriction="wiring-placement",
@@ -1055,6 +1150,7 @@ OFFICIAL_TAGS = OfficialTags(
         ),
         OfficialTag(
             key="full_trapdoor",
+            family=TRAPDOOR,
             name="Full Trapdoor",
             kind=TagSemanticKind.RESTRICTION,
             traits=frozenset({Trait.TRAPDOOR}),
@@ -1072,6 +1168,7 @@ OFFICIAL_TAGS = OfficialTags(
         ),
         OfficialTag(
             key="trapdoor",
+            family=TRAPDOOR,
             name="Trapdoor",
             kind=TagSemanticKind.RESTRICTION,
             traits=frozenset({Trait.TRAPDOOR}),
@@ -1085,6 +1182,7 @@ OFFICIAL_TAGS = OfficialTags(
         ),
         OfficialTag(
             key="semi_flush",
+            family=FLUSH,
             name="Semi Flush",
             kind=TagSemanticKind.RESTRICTION,
             restriction="wiring-placement",
@@ -1100,6 +1198,7 @@ OFFICIAL_TAGS = OfficialTags(
         ),
         OfficialTag(
             key="flush",
+            family=FLUSH,
             name="Flush",
             kind=TagSemanticKind.RESTRICTION,
             restriction="wiring-placement",
@@ -1116,6 +1215,7 @@ OFFICIAL_TAGS = OfficialTags(
         ),
         OfficialTag(
             key="semi_deluxe",
+            family=DELUXE,
             name="Semi Deluxe",
             kind=TagSemanticKind.RESTRICTION,
             restriction="wiring-placement",
@@ -1130,6 +1230,7 @@ OFFICIAL_TAGS = OfficialTags(
         ),
         OfficialTag(
             key="deluxe",
+            family=DELUXE,
             name="Deluxe",
             kind=TagSemanticKind.RESTRICTION,
             restriction="wiring-placement",
@@ -1145,6 +1246,7 @@ OFFICIAL_TAGS = OfficialTags(
         ),
         OfficialTag(
             key="full_floor_hipster",
+            family=HIPSTER,
             name="Full Floor Hipster",
             kind=TagSemanticKind.RESTRICTION,
             orientation="Hipster",
@@ -1160,6 +1262,7 @@ OFFICIAL_TAGS = OfficialTags(
         ),
         OfficialTag(
             key="full_ceiling_hipster",
+            family=HIPSTER,
             name="Full Ceiling Hipster",
             kind=TagSemanticKind.RESTRICTION,
             restriction="wiring-placement",
@@ -1173,6 +1276,7 @@ OFFICIAL_TAGS = OfficialTags(
         ),
         OfficialTag(
             key="full_wall_hipster",
+            family=HIPSTER,
             name="Full Wall Hipster",
             kind=TagSemanticKind.RESTRICTION,
             restriction="wiring-placement",
@@ -1186,6 +1290,7 @@ OFFICIAL_TAGS = OfficialTags(
         ),
         OfficialTag(
             key="semi_floor_hipster",
+            family=HIPSTER,
             name="Semi Floor Hipster",
             kind=TagSemanticKind.RESTRICTION,
             orientation="Semi Hipster",
@@ -1199,6 +1304,7 @@ OFFICIAL_TAGS = OfficialTags(
         ),
         OfficialTag(
             key="semi_ceiling_hipster",
+            family=HIPSTER,
             name="Semi Ceiling Hipster",
             kind=TagSemanticKind.RESTRICTION,
             restriction="wiring-placement",
@@ -1211,6 +1317,7 @@ OFFICIAL_TAGS = OfficialTags(
         ),
         OfficialTag(
             key="semi_wall_hipster",
+            family=HIPSTER,
             name="Semi Wall Hipster",
             kind=TagSemanticKind.RESTRICTION,
             restriction="wiring-placement",
@@ -1223,6 +1330,7 @@ OFFICIAL_TAGS = OfficialTags(
         ),
         OfficialTag(
             key="infinitely_expandable",
+            family=EXPANDABLE,
             name="Infinitely Expandable",
             kind=TagSemanticKind.RESTRICTION,
             expansion=Expansion.INFINITE,
@@ -1237,6 +1345,7 @@ OFFICIAL_TAGS = OfficialTags(
         ),
         OfficialTag(
             key="finitely_expandable",
+            family=EXPANDABLE,
             name="Finitely Expandable",
             kind=TagSemanticKind.RESTRICTION,
             expansion=Expansion.FINITE,
@@ -1251,6 +1360,7 @@ OFFICIAL_TAGS = OfficialTags(
         ),
         OfficialTag(
             key="expandable",
+            family=EXPANDABLE,
             name="Expandable",
             kind=TagSemanticKind.RESTRICTION,
             expansion=Expansion.EXPANDABLE,
@@ -1267,6 +1377,7 @@ OFFICIAL_TAGS = OfficialTags(
         ),
         OfficialTag(
             key="full_tileable",
+            family=TILEABLE,
             name="Full Tileable",
             kind=TagSemanticKind.RESTRICTION,
             traits=frozenset({Trait.TILEABLE}),
@@ -1281,6 +1392,7 @@ OFFICIAL_TAGS = OfficialTags(
         ),
         OfficialTag(
             key="semi_tileable",
+            family=TILEABLE,
             name="Semi Tileable",
             kind=TagSemanticKind.RESTRICTION,
             traits=frozenset({Trait.TILEABLE}),
@@ -1295,6 +1407,7 @@ OFFICIAL_TAGS = OfficialTags(
         ),
         OfficialTag(
             key="tileable",
+            family=TILEABLE,
             name="Tileable",
             kind=TagSemanticKind.RESTRICTION,
             traits=frozenset({Trait.TILEABLE}),

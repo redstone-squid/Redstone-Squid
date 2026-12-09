@@ -48,6 +48,21 @@ class Expansion(StrEnum):
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class OfficialFamily:
+    """Restriction tiers explained together, such as Super, Full, Semi and Quart Seamless.
+
+    A family may hold several tier chains, as the hipster family holds floor, ceiling and wall.
+
+    Attributes:
+        description: Markdown comparing the tiers, shared by every tier's page.
+    """
+
+    key: str
+    name: str
+    description: str
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class OfficialTag:
     """One official tag definition.
 
@@ -60,7 +75,8 @@ class OfficialTag:
         edition: The only edition the tag applies to, or None for both.
         opposite: Names for the absence of the tag, preferred title wording first.
         aliases: Alternate names that resolve to the tag. Staff may add more at runtime.
-        is_a: Keys of the broader tags this one is a kind of.
+        is_a: Keys of the broader tags this one is a kind of, in the same family.
+        family: The family whose tiers this restriction belongs to.
         orientation: Replaces a "Door" orientation in titles, as "Hipster" does for a floor
             hipster door.
         archived: A retired tag. Its row stays so builds and links keep resolving.
@@ -87,6 +103,7 @@ class OfficialTag:
     aliases: tuple[str, ...] = ()
     translations: tuple[tuple[str, str], ...] = ()
     is_a: tuple[str, ...] = ()
+    family: OfficialFamily | None = None
     implies: tuple[str, ...] = ()
     incompatible: tuple[str, ...] = ()
     traits: frozenset[Trait] = field(default_factory=frozenset)
@@ -118,6 +135,10 @@ class OfficialTags:
             for target in (*tag.is_a, *tag.implies, *tag.incompatible):
                 if target not in self._tags:
                     msg = f"Official tag {tag.key!r} relates to unknown tag {target!r}."
+                    raise ValueError(msg)
+            for parent in tag.is_a:
+                if tag.family is None or tag.family != self._tags[parent].family:
+                    msg = f"Official tag {tag.key!r} and its broader tier {parent!r} must share a family."
                     raise ValueError(msg)
             if tag.archived:
                 continue
