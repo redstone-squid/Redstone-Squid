@@ -2145,3 +2145,15 @@ build-iteration-changes = What changed
 build-iteration-list = Iterations
 build-iteration-new = Newly documented
 build-iteration-build = Build #{ $id }
+favourites-title = Favourites
+favourites-count = { $count ->
+    [one] { $count } build
+   *[other] { $count } builds
+}
+favourites-add = Favourite
+favourites-added = Favourited
+favourites-remove = Remove
+favourites-removed = Removed { $title } from your favourites.
+favourites-empty = Favourite builds from their page to find them here.
+favourites-browse = Browse builds
+common-undo = Undo

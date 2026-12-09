@@ -1,0 +1,19 @@
+---
+import FavouriteBuilds from "@/features/catalogue/FavouriteBuilds.svelte";
+import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
+import * as m from "@/locales/messages.gen";
+import { loadFavourites } from "@/server/favourites";
+
+const page = await loadFavourites(Astro);
+if (page instanceof Response) return page;
+---
+
+<CatalogueLayout title={m.favouritesTitle()} noindex>
+  <FavouriteBuilds
+    builds={page.listing}
+    view={page.view}
+    viewLinks={page.viewLinks}
+    pagination={page.pagination}
+    undo={page.undo}
+  />
+</CatalogueLayout>

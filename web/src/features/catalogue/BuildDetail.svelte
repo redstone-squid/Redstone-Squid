@@ -9,6 +9,7 @@
   import Flag from "@lucide/svelte/icons/flag";
   import GitBranchPlus from "@lucide/svelte/icons/git-branch-plus";
   import Pencil from "@lucide/svelte/icons/pencil";
+  import Star from "@lucide/svelte/icons/star";
   import { groupBy } from "es-toolkit";
   import type { Snippet } from "svelte";
   import type { BuildDetail, CreditRole } from "@/generated/types.gen";
@@ -52,20 +53,31 @@
    * sponsors it. The page passes `media`, a hydrated `BuildMedia`, so only the gallery ships
    * JavaScript, and `versions`, a `BuildVersions` with its forms. The edit button posts to
    * `/builds/{id}/edit`. Once the build is approved, a More menu beside it links to the
-   * iteration form, for viewers who can edit, and to the report form.
+   * iteration form, for viewers who can edit, and to the report form. `favourite` is whether
+   * the viewer has favourited the build, or where anonymous visitors sign in to do so; the
+   * toggle posts to the page itself.
    *
    * A submission page shows the build under review with a status `notice` above the title,
    * `records` in place of the records it holds, and its review as `children` at the end.
    */
   type Props = {
     build: BuildDetail;
+    favourite?: boolean | { signInHref: string };
     media?: Snippet;
     versions?: Snippet;
     notice?: Snippet;
     records?: Snippet;
     children?: Snippet;
   };
-  let { build, media, versions, notice, records: recordsSection, children }: Props = $props();
+  let {
+    build,
+    favourite,
+    media,
+    versions,
+    notice,
+    records: recordsSection,
+    children,
+  }: Props = $props();
   const kind = $derived(BUILD_KINDS.find((kind) => kind === build.category.toLowerCase()));
   const subtitle = $derived(build.catalogue_name.formal.second_line);
   const details = $derived(build.details);
@@ -249,6 +261,21 @@
         >
           {m.buildOriginalMessage()}
         </Button>
+      {/if}
+      {#if build.status === "approved" && typeof favourite === "object"}
+        <Button href={favourite.signInHref} icon={Star}>{m.favouritesAdd()}</Button>
+      {:else if build.status === "approved" && favourite !== undefined}
+        <form method="post">
+          <input type="hidden" name="build_id" value={build.id} />
+          <Button
+            type="submit"
+            name="favourite"
+            value={favourite === true ? "remove" : "add"}
+            icon={Star}
+          >
+            {favourite === true ? m.favouritesAdded() : m.favouritesAdd()}
+          </Button>
+        </form>
       {/if}
       {#if build.viewer && build.viewer.edit_mode !== "unavailable"}
         <form method="post" action={buildEditRoute({ id: build.id }).href()}>

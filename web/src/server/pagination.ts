@@ -78,3 +78,14 @@ export function pageLinks(
     };
   }
 }
+
+/** Previous and next links for a cursor listing, keeping its other query fields. */
+export function cursorLinks(
+  url: URL,
+  listing: { prev: PageAnchor | null; next: PageAnchor | null },
+) {
+  const nav = new RouteNavigation<{ cursor: string; page: number }>(url);
+  const href = (anchor: PageAnchor | null) =>
+    anchor?.cursor == null ? null : nav.update({ cursor: anchor.cursor, page: null });
+  return { prevHref: href(listing.prev), nextHref: href(listing.next) };
+}

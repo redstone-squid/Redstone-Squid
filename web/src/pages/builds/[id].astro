@@ -15,12 +15,13 @@ import { formatList } from "@/locales/format";
 import * as m from "@/locales/messages.gen";
 import { load } from "@/server/api";
 import { apiSessionCookie } from "@/server/cookies";
-import { writeHeaders } from "@/server/session";
+import { isFavourite, writeFavourite } from "@/server/favourites";
+import { signInHref, writeHeaders } from "@/server/session";
 import { ApiError } from "@/api-client/api-error";
 import { errorMessage } from "@/api-client/mutation";
 
-// The version forms post here: members add results, and maintainers and moderators settle
-// waiting ones. Each POST redirects back with `done` naming the notice to show.
+// The favourite toggle and the version forms post here: members add results, and maintainers
+// and moderators settle waiting ones. Version forms redirect back with `done` naming the notice.
 const id = Number(Astro.params.id);
 if (!Number.isSafeInteger(id) || id < 1) throw new ApiError(404);
 const client = Astro.locals.api;
@@ -33,6 +34,10 @@ if (Astro.request.method === "POST") {
   const writes = writeHeaders(Astro);
   if (!writes) throw new ApiError(401);
   const form = await Astro.request.formData();
+  if (form.has("favourite")) {
+    await writeFavourite(Astro, form);
+    return Astro.redirect(route.href(), 303);
+  }
   const text = (name: string) => {
     const value = form.get(name);
     return typeof value === "string" ? value.trim() : "";
@@ -77,9 +82,10 @@ if (Astro.request.method === "POST") {
     Astro.response.status = error.status;
   }
 }
-const [build, results] = await Promise.all([
+const [build, results, favourite] = await Promise.all([
   load(buildsGet({ client, path: { build_id: id }, headers })),
   load(buildsPendingVersionResults({ client, path: { build_id: id }, headers })),
+  isFavourite(Astro, id),
 ]);
 const { done, version } = route.read(Astro.url);
 const notices = {
@@ -112,7 +118,10 @@ const schematic = primary
   canonicalPath={route.path}
   image={buildShareImage(build)}
 >
-  <BuildDetail {build}>
+  <BuildDetail
+    {build}
+    favourite={favourite ?? { signInHref: signInHref(Astro.locals.requestedPath) }}
+  >
     <BuildMedia
       slot="media"
       client:visible

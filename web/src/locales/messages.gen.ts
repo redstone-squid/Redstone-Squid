@@ -17536,3 +17536,140 @@ export function buildIterationBuild(
       return "[" + "Ɓûîļđ #" + formatValue(locale, args.id) + "···]";
   }
 }
+
+/** Favourites */
+export function favouritesTitle(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Favourites";
+    case "zh-CN":
+      return "收藏";
+    case "en-XA":
+      return "[" + "Ƒåṽöûŕîţéš" + "····]";
+  }
+}
+
+/** { $count -> [one] { $count } build *[other] { $count } builds } */
+export function favouritesCount(args: { count: number }, locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return select(
+        locale,
+        args.count,
+        {
+          one: formatNumber(locale, args.count) + " build",
+          other: formatNumber(locale, args.count) + " builds",
+        },
+        "other",
+      );
+    case "zh-CN":
+      return formatNumber(locale, args.count) + " 个作品";
+    case "en-XA":
+      return (
+        "[" +
+        select(
+          locale,
+          args.count,
+          {
+            one: formatNumber(locale, args.count) + " ƀûîļđ",
+            other: formatNumber(locale, args.count) + " ƀûîļđš",
+          },
+          "other",
+        ) +
+        "···]"
+      );
+  }
+}
+
+/** Favourite */
+export function favouritesAdd(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Favourite";
+    case "zh-CN":
+      return "收藏";
+    case "en-XA":
+      return "[" + "Ƒåṽöûŕîţé" + "····]";
+  }
+}
+
+/** Favourited */
+export function favouritesAdded(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Favourited";
+    case "zh-CN":
+      return "已收藏";
+    case "en-XA":
+      return "[" + "Ƒåṽöûŕîţéđ" + "····]";
+  }
+}
+
+/** Remove */
+export function favouritesRemove(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Remove";
+    case "zh-CN":
+      return "移除";
+    case "en-XA":
+      return "[" + "Ŕéɱöṽé" + "···]";
+  }
+}
+
+/** Removed { $title } from your favourites. */
+export function favouritesRemoved(
+  args: { title: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return "Removed " + formatValue(locale, args.title) + " from your favourites.";
+    case "zh-CN":
+      return "已将 " + formatValue(locale, args.title) + " 移出收藏。";
+    case "en-XA":
+      return (
+        "[" +
+        "Ŕéɱöṽéđ " +
+        formatValue(locale, args.title) +
+        " ƒŕöɱ ýöûŕ ƒåṽöûŕîţéš." +
+        "············]"
+      );
+  }
+}
+
+/** Favourite builds from their page to find them here. */
+export function favouritesEmpty(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Favourite builds from their page to find them here.";
+    case "zh-CN":
+      return "在作品页面收藏作品后，可以在这里找到它们。";
+    case "en-XA":
+      return "[" + "Ƒåṽöûŕîţé ƀûîļđš ƒŕöɱ ţĥéîŕ þåĝé ţö ƒîñđ ţĥéɱ ĥéŕé." + "·····················]";
+  }
+}
+
+/** Browse builds */
+export function favouritesBrowse(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Browse builds";
+    case "zh-CN":
+      return "浏览作品";
+    case "en-XA":
+      return "[" + "Ɓŕöŵšé ƀûîļđš" + "······]";
+  }
+}
+
+/** Undo */
+export function commonUndo(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Undo";
+    case "zh-CN":
+      return "撤销";
+    case "en-XA":
+      return "[" + "Ûñđö" + "··]";
+  }
+}

@@ -1,5 +1,5 @@
 import { integer, oneOf, text } from "./query";
-import { defineDynamicRoute } from "./route";
+import { defineDynamicRoute, defineRoute } from "./route";
 
 const creatorListing = { view: oneOf(["table"]), page: integer };
 
@@ -29,4 +29,14 @@ export const settingRoute = defineDynamicRoute("/settings/:section", {
   page: integer,
   auth_error: text,
   merge_offer: text,
+});
+
+/**
+ * The visitor's favourite builds, newest first. After a removal, `removed` names the build so
+ * the page can offer to put it back.
+ */
+export const favouritesRoute = defineRoute("/me/favourites", {
+  view: oneOf(["table"]),
+  cursor: text,
+  removed: integer,
 });

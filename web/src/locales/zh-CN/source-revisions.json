@@ -1997,5 +1997,14 @@
   "build-iteration-changes": "d98d37da4964b2e81cfcde2ccfe29fc6800a7a2dd9d64096fbcfa75698fee147",
   "build-iteration-list": "a62094cb439adf9cd243420a910b3d9ef83bfbc07e16d222832d28abfd579a43",
   "build-iteration-new": "86d43d8254999474e4e4a46b155a7dc91cb3725d48014a66185409315f5d7e01",
-  "build-iteration-build": "3a8492ad1cf3229ce4091fa56d4070fec1d2e42d791c60b58368234f716da714"
+  "build-iteration-build": "3a8492ad1cf3229ce4091fa56d4070fec1d2e42d791c60b58368234f716da714",
+  "favourites-title": "68835348286b5d90cf92549ddc6b31a1d014a8914e70ff3c7f4f7afc83eafdf0",
+  "favourites-count": "309fe871336b6313a083ac6ec3421299f9595529e16ccd7ea56fba3af157b878",
+  "favourites-add": "16a1dc4c05212587410110e2b0151e85abf77f81ca862e17ad5c4506852baac0",
+  "favourites-added": "f81ed681608f330d192ffa11e8d7d6ef52cca9b032a86325b86f67704dbd1f20",
+  "favourites-remove": "cf207deedad742e1f4ae54c180501eceb0f5192f2d772a6c5b2edf74d21c7c2b",
+  "favourites-removed": "40b2f5326bbfd90ec25e01b6d861cdd724c8e60a2b37ac0419b52962eeb46686",
+  "favourites-empty": "501aba60a142070732b88697a790cd3d4a10e6efd7375bad66bbbb78d1e274b8",
+  "favourites-browse": "847157572f014e2cb1955fd347c58a73e604c8cb81fa1486066475950d733af7",
+  "common-undo": "422849b8182b0450a0ac0e6007b5fe26d562389a25a4c7fb8aa9710ac21d23b0"
 }

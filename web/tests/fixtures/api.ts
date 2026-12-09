@@ -655,6 +655,8 @@ const claimed = new Set<string>();
 /** Each session's read notifications, by ID, and whether it turned its inbox on. */
 const notificationsRead = new Map<string, Set<number>>();
 const inboxTurnedOn = new Set<string>();
+/** Each session's favourite build IDs, newest first. */
+const favourites = new Map<string, number[]>();
 const directMessages = new Map<string, boolean>();
 
 /**
@@ -1057,6 +1059,23 @@ async function routeRequest(request: Request): Promise<Response> {
       can_approve: false,
       can_reject: false,
     });
+  if (url.pathname.startsWith("/v1/accounts/me/favourites")) {
+    if (signedIn === null) return problem(request, 401, "AUTHENTICATION_REQUIRED");
+    const saved = favourites.get(signedIn) ?? [];
+    if (url.pathname === "/v1/accounts/me/favourites/matching") {
+      const asked = new Set(url.searchParams.getAll("build_ids").map(Number));
+      return json(saved.filter((id) => asked.has(id)));
+    }
+    if (url.pathname === "/v1/accounts/me/favourites") {
+      const items = saved.flatMap((id) => builds.filter((build) => build.id === id));
+      return json({ items, total: items.length, next: null, prev: null });
+    }
+    if (!csrfMatches(request)) return problem(request, 403, "FORBIDDEN");
+    const id = Number(url.pathname.split("/").at(-1));
+    const rest = saved.filter((other) => other !== id);
+    favourites.set(signedIn, request.method === "DELETE" ? rest : [id, ...rest]);
+    return new Response(null, { status: 204 });
+  }
   if (url.pathname === "/v1/accounts/me/builds")
     return json({
       items: [

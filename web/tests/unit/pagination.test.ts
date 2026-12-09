@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as m from "@/locales/messages.gen";
-import { pageHref, pageLinks, readPageAddress } from "@/server/pagination";
+import { cursorLinks, pageHref, pageLinks, readPageAddress } from "@/server/pagination";
 
 const params = (search: string) => new URLSearchParams(search);
 
@@ -86,5 +86,24 @@ describe("page addresses", () => {
     document.documentElement.lang = "zh-CN";
     const url = new URL("https://catalogue.test/records?cursor=old");
     expect(pageHref(url, { offset: 20, cursor: null })).toBe("/zh-cn/records?page=2");
+  });
+});
+
+describe("cursor links", () => {
+  it("follows the API's cursors, keeping the view and dropping a stale page number", () => {
+    const url = new URL("https://catalogue.test/me/favourites?view=table&page=2&cursor=b");
+    expect(
+      cursorLinks(url, {
+        prev: { cursor: "a", offset: null },
+        next: { cursor: "c", offset: null },
+      }),
+    ).toEqual({
+      prevHref: "/me/favourites?view=table&cursor=a",
+      nextHref: "/me/favourites?view=table&cursor=c",
+    });
+    expect(cursorLinks(url, { prev: null, next: null })).toEqual({
+      prevHref: null,
+      nextHref: null,
+    });
   });
 });
