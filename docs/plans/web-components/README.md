@@ -57,7 +57,7 @@ container directly (`API_INTERNAL_URL`) and forwards each visitor's address in
 ## Status and resuming
 
 Phases 0 to 7 are done, along with scoped style blocks and motion (the workbench's
-`motion` page). Phase 8 (screens) has A1, the header's account entry, P7 without its recently broken strip, follow action and search link, and P13 and P17 without the past records list (item 83). Collections ship as P18, A10 and A11; P12 has no "Add to collection…" until the tag page exists. Every §2 component exists; the
+`motion` page). Phase 8 (screens) has A1, the header's account entry, P7 without its recently broken strip, follow action and search link, and P13 and P17 without the past records list (item 83). Collections ship as P18, A10 and A11; P12 and P20 have no "Add to collection…" until those pages exist. Every §2 component exists; the
 "Need → Use" table in `web/src/ui/README.md` lists them. `src/ui/lib`, `src/api-client` and
 `features/submissions/draft-sync.ts` wait for their screens.
 
@@ -170,7 +170,7 @@ were built here, ahead of their phases.
 1. P7 and P8, using existing data, then API 11–14.
 2. P5, needs API 5–6.
 3. P2, P3 and P4, need API 18–20.
-4. P12 and P11, need API 21–22 and 65.
+4. P11, P12, P19, P20 and P21, need API 21–22, 65 and 107–112.
 5. P13 and P17, need API 24–25.
 6. A1 and the header, need API 1 and 3.
 7. A6 and A7, need API 29–31.

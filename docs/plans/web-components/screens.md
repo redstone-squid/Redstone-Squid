@@ -31,7 +31,7 @@ Each screen lists only the fields that say something: *Goal*, *Layout* (reading 
 - *Needs:*
   - Autocomplete while typing (JS). A rejected query shows its message under the box, marked at `context.position`, with each suggestion as a link that applies it.
   - Chips come from `filters`; each links to its `without` query.
-  - The all scope groups by build (`group_by_build`): a build and its matching records are one card ("Holds 3 matching records"). Tag and creator hits are a "Did you mean" row linking to P12 and the creator's page, not a tab: they are lookups, not results.
+  - The all scope groups by build (`group_by_build`): a build and its matching records are one card ("Holds 3 matching records"). Tag and creator hits are a "Did you mean" row linking to their tag page (P12, P20 or P21) and the creator's page, not a tab: they are lookups, not results.
   - A curated panel, not one control per field; rare fields are what the query language is for. Records: kind, criterion, version scope (all-time default), restrictions and types, door size. Controls write query clauses.
   - Sort: relevance when the query has free text, otherwise newest, plus the scope's sortable fields.
   - Records: a table with `metric` columns and the title pinned. No column hiding.
@@ -44,7 +44,7 @@ Each screen lists only the fields that say something: *Goal*, *Layout* (reading 
 - *Needs:*
   - Recipes first: about eight common questions as runnable queries. Most people edit an example instead of reading grammar.
   - Syntax: words and `"phrases"`, `field:value`, `<`/`>=` comparisons, `[3 TO 5]` ranges, comma alternatives, `AND`/`OR`/`NOT`, parentheses, and units (`gt`, `s`, blocks).
-  - Field reference by `group`: label, aliases, type and unit, scopes, sortable, and examples as links. Tag-backed fields link to P12 instead of repeating the definition.
+  - Field reference by `group`: label, aliases, type and unit, scopes, sortable, and examples as links. Tag-backed fields link to their tag page instead of repeating the definition.
 - *Data:* item 18.
 
 **P4. Builds `/builds?q=&kind=&opening=&tag=&min_time=&max_time=&min_build_width=&max_build_width=&version=&creator=&sort=&page=`**
@@ -70,7 +70,7 @@ Each screen lists only the fields that say something: *Goal*, *Layout* (reading 
   - Headline numbers: opening and closing times (and visible times for doors), extension and retraction for extenders, size, and volume.
   - Download: the primary schematic's format, file size and license. Other schematics and world downloads are listed under it.
   - Records: current records with their deciding number. A record held in both version scopes appears once. Former records go under a "Previously held (N)" disclosure.
-  - Specifications: versions as written (no "up to date" badge, since version data is too sparse), orientation, tags linking to P12, and credits other than creators.
+  - Specifications: versions as written (no "up to date" badge, since version data is too sparse), orientation, tags linking to their pages (P12, P20 or P21), and credits other than creators.
   - "More" disclosures: the door expansion for expandable doors, and block composition (chart 3).
   - Footer line: submitted, approved, and "last edited *date* by *name*", which links to P6. A sponsor shows here as "Submitted from *server*" with a copyable address.
 - *States:*
@@ -134,20 +134,43 @@ Each screen lists only the fields that say something: *Goal*, *Layout* (reading 
 - *Actions:* look up a width, open a holder, share. Staff can refresh or register.
 - *Data:* item 15, `records/ranges/door/{id}`, `…/at/{width}`, `records/lookup`, option sources (item 16).
 
-**P11. Tags `/tags?kind=`**
-- *Goal:* look up what a restriction, type or showcase tag means.
-- *Layout:* filter box and kind tabs, then an alphabetical list, two columns wide. A kind fits on one page.
-- *Needs:* name, aliases, the definition when written, build count, and record count for restrictions and types. Showcase tags are marked as community tags. The filter narrows as you type, or submits `q` without JS.
-- *Data:* items 21, 65. Content: only four tags have descriptions, and every door tag's `rules_anchor` points at the top of the door rules, so definitions and anchors need writing.
+Patterns and restrictions mean different things, so each has its own pages. A pattern is what a door looks like, so its pages lead with pictures. A restriction is a rule, usually one tier of a family, so its pages lead with definitions and tiers. The header's "Rules" menu holds Patterns, Restrictions and the door rules. Linking title words to these pages is deferred.
 
-**P12. Tag `/tags/[slug]`**
-- *Goal:* understand one tag and jump to where it is used.
+**P11. Patterns `/patterns?q=`**
+- *Goal:* recognise a pattern by sight and find its name.
+- *Layout:* filter box, then one section per rules group in rules order (door block arrangement, door block composition, hallway arrangement, hallway composition), each a grid of cards. Then modifiers and entrance patterns.
 - *Needs:*
-  - Description, aliases, opposite names, unit for valued tags, and the door-rules link, which stands in for a missing description.
-  - `RelatedLinks` for builds and records (records only for restriction and type tags), opening P4 or P2 with `tag:"name"`.
-  - Previews, side by side when wide: the six newest builds and up to ten records. No paginated list of its own.
-- *Actions:* search with this tag (primary); follow new records with it (not for showcase tags, which define no record). Staff: add a restriction alias (item 23).
-- *Data:* items 11, 21, 22, 59.
+  - A card shows the closed and open pictures side by side, the name and the build count. Without an illustration it shows the example build's preview, captioned "Example: *build*". With neither, a name-only placeholder in the same frame keeps the grid even.
+  - Modifiers (Vertical, Reversed, Inverted, Dual, Slab-Shifted) are plain rows saying what they change, since a picture of one alone means nothing.
+  - The filter matches names and aliases, narrows as you type and hides empty sections, or submits `q` without JS.
+- *Data:* `tags?kind=pattern&sort=rules` (items 107, 109, 110).
+
+**P12. Pattern `/patterns/[slug]`**
+- *Goal:* see what one pattern looks like and find builds that use it.
+- *Layout:* breadcrumbs to its group, the name and aliases, then the closed and open pictures large, the definition with its rules link, its modifier variants (Dual Funnel, alias Vault), `RelatedLinks` for builds and records, then previews side by side when wide: the six newest builds and up to ten records.
+- *States:* without an illustration, the example build stands in, captioned and linked; with neither, the definition leads. A stale slug or another kind's slug redirects.
+- *Actions:* search builds with this pattern (primary), follow new records with it, Add to collection.
+- *Data:* `tags/lookup`, `builds?tag_slug=`, `records?tag_slug=` (items 22, 108, 110, 111).
+
+**P19. Restrictions `/restrictions?q=`**
+- *Goal:* look up what a restriction requires and how its tiers differ.
+- *Layout:* filter box, then one section per restriction type in rules order (wiring placement, animated, component, miscellaneous), each opening with one line on what the type limits. Rows follow.
+- *Needs:* a row is a family: its name, its tiers strongest first as links ("Super › Full › Semi › Quart"), and the first line of its definition. A restriction outside any family is a row of its own. Rows say which build kinds they cover when not every kind. The filter matches tier names and aliases and keeps the whole family row.
+- *Data:* `tags?kind=restriction&sort=rules` (items 107–109, 112).
+
+**P20. Restriction `/restrictions/[slug]`**
+- *Goal:* understand one tier by comparing it with the rest of its family, and find where it is used.
+- Titles and chips link to a tier, so each tier has a page, laid out as its family.
+- *Layout:* breadcrumbs to its type and family, the tier's name, the ladder with this tier marked, and one line naming what it also counts as ("Full Seamless doors also count as Semi and Quart Seamless"). Then the family's definition, such as the seamless comparison table, with this tier's row marked; then `RelatedLinks` and the same previews as P12.
+- *States:* a restriction outside any family shows its own definition, with no ladder. Counts include stronger tiers, matching the lists they open.
+- *Actions:* as on P12. Staff: add an alias (item 23).
+- *Data:* `tags/lookup`, `tags?kind=restriction` for the whole family, `builds?tag_slug=`, `records?tag_slug=` (items 22, 108, 111, 112).
+
+**P21. Tags `/tags?q=`**
+- *Goal:* find any tag by name, and browse community tags.
+- *Layout:* a filter box searching every kind, links to P11 and P19, then community tags as an alphabetical list, marked as proposed by members, with build counts and descriptions when written. While filtering, matches are grouped by kind and link to their pages.
+- `/tags/[slug]` redirects to P12 or P20 for official tags; a community tag's page is P21 filtered to it, since it defines no record.
+- *Data:* `tags?authority=user` (items 21, 65).
 
 Creator pages are about people: `/creators/[id]` takes a public account ID. A name printed on builds is not a person, since nobody may own it yet or several people may share it, so it has its own page at `/credits/[name]`. "Account" appears only in sign-in and settings.
 
@@ -311,8 +334,8 @@ Settings is a set of short pages under `/settings`; [settings.md](settings.md) o
 - *Empty state:* "Favourite builds from their page to find them here", with a link to P4.
 - *Data:* `GET/PUT/DELETE /v1/accounts/me/favourites`.
 
-**Favouriting and adding to collections (P5, P8, P12, P13)**
-- P5 shows a "Favourite" star toggle beside the download that adds the build to A11 at once (optimistic). It is not called Save, which would blur it with adding to a collection. P5, P8, P12 and P13 show an "Add to collection…" button.
+**Favouriting and adding to collections (P5, P8, P12, P13, P20)**
+- P5 shows a "Favourite" star toggle beside the download that adds the build to A11 at once (optimistic). It is not called Save, which would blur it with adding to a collection. P5, P8, P12, P13 and P20 show an "Add to collection…" button.
 - "Add to collection…" opens a picker listing the viewer's collections, each checked when it holds the item. Checking adds the item at the end and unchecking removes it, at once. A filter box appears past eight collections. "New collection" names a list inline and creates it with the item in it. Notes are written on P18.
 - Without JavaScript, and for anonymous visitors after sign-in, both actions go to `/collections/add?build=|record=|creator=|tag=`, which shows the same checkboxes as one form.
 - *Data:* item 105, `GET /v1/accounts/me/favourites/matching`.
@@ -421,7 +444,7 @@ Before launch: X2, plus X3 and X4 (M1 tabs) and X5 (on P13). Later, since Discor
 - No delete or "clear all": reports expire, and deleting destroys evidence. Item 44.
 
 **X3. Tag proposals (M1 tab)**
-- Name, value type, proposer and date, pending by default. Approve, reject (with a confirm), and archive an approved tag, each sending the revision shown. Restriction aliases are a staff action on P12. Items 23, 79.
+- Name, value type, proposer and date, pending by default. Approve, reject (with a confirm), and archive an approved tag, each sending the revision shown. Restriction aliases are a staff action on P20. Items 23, 79.
 
 **X4. Alias claims (M1 tab)**
 - Claimant, name, credit count and date. A row expands into the claimed credits (build, role, current owner) with checkboxes, and the claimant's linked identities as evidence. Approve the selected credits ("Replace current owner" sends `reassign`, after a confirm), or reject. Items 26, 80.
