@@ -547,7 +547,20 @@ async def test_many_valued_showcase_tags_render_within_discord_limits() -> None:
     options = tuple(ChoiceOption(f"tag_{index}", f"Tag {index}", "text") for index in range(26))
     screen = editor(_door(), showcase_only=True)
     child = _showcase_editor(screen, options)
-    tags = [{"key": option.value, "value": "x" * 160} for option in options]
+    tags = [{"key": option.value, "value": "x" * 32} for option in options]
+    tags[0]["value"] = "x" * 101
+    del tags[-1]["value"]
     assert screen.workspace.prefill({"showcase_tags": tags}) is None
 
-    assert "Tag 0: " in _payload(child)
+    limits = replace(sd.V2_LIMITS, total_text=768)
+    target = replace(sd.DISCORD_V2_DPY27, limits=limits)
+    view = commit_render(sd.MessageRoot(child, target=target, access=sd.Owner(7), timeout=None))
+    assert_within_limits(view, limits=limits)
+    assert any("Tag 0: " in text for text in payload_texts(view))
+    (menu,) = (
+        item
+        for item in view.walk_children()
+        if isinstance(item, discord.ui.Select) and item.placeholder == "Set a tag's value…"
+    )
+    assert [option.label for option in menu.options] == ["Tag 25", *(f"Tag {index}" for index in range(24))]
+    assert menu.options[1].description == "x" * 100

@@ -39,6 +39,7 @@ from squid.core.tags.models import TagAssignment, TagDefinition
 from squid_i18n import source_text
 from squid_ui.ext.discord import SessionSpec
 from squid_ui.ext.discord.delivery import DeliveryResult
+from squid_ui.ext.discord.limits import Axis
 from squid_ui.ext.discord.messages.payload import MessagePayload
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.ext.discord.testing import (
@@ -518,15 +519,17 @@ def test_build_card_escapes_inline_title_and_fits_a_long_description(display_bui
     build = replace(
         display_build,
         extra_info={"unknown_restrictions": {"component_restrictions": ["*Custom*\nrestriction"]}},
-        description="Uses *two* observers. " + "x" * 4_000 + " End of description.",
+        description="Uses *two* observers. " + "x" * 510 + " End of description.",
     )
 
-    presentation = render_payload([build_card_module.build_card(build)])
+    available = 512
+    reservation = sd.ResourceCost({Axis.DISPLAY_TEXT: sd.V2_LIMITS.total_text - available})
+    presentation = render_payload([build_card_module.build_card(build)], reservation=reservation)
     payload = str(presentation.layout.to_components())
     assert repr(r"\*Custom\* restriction")[1:-1] in payload
     assert "Uses *two* observers." in payload
     assert "End of description." not in payload
-    assert_within_limits(presentation.layout)
+    assert_within_limits(presentation.layout, limits=replace(sd.V2_LIMITS, total_text=available))
 
 
 def test_build_card_credits_the_sponsoring_server_and_website(display_build: Build) -> None:
