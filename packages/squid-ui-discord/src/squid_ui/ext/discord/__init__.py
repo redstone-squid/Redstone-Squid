@@ -161,7 +161,6 @@ from squid_ui.ext.discord.messages.payload import (
 )
 from squid_ui.ext.discord.messages.root import (
     MessageRoot,
-    owner_message_root,
 )
 from squid_ui.ext.discord.messages.scheduler import (
     MessageRootScheduler,
@@ -412,7 +411,6 @@ __all__ = [
     "on_submit",
     "on_toggle",
     "open_devtools",
-    "owner_message_root",
     "prefix_command",
     "primitives",
     "render_item",

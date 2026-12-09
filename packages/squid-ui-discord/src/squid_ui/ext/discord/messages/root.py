@@ -25,7 +25,7 @@ from squid_ui.content.text import Localization, TextLike
 from squid_ui.errors import LayoutSearchExhaustedError, UnsolvableLayoutError
 from squid_ui.ext.discord import delivery as deliver
 from squid_ui.ext.discord._shutdown import Shutdown
-from squid_ui.ext.discord.access import AccessPolicy, Owner
+from squid_ui.ext.discord.access import AccessPolicy
 from squid_ui.ext.discord.actions import ActionResponder
 from squid_ui.ext.discord.adapter import require_discord_py_target
 from squid_ui.ext.discord.capabilities import DiscordAdapterCapability
@@ -857,12 +857,3 @@ class MessageRoot[
             await self.on_error(interaction, error, source)
             return
         logger.error("unhandled component error in %s", source, exc_info=error)
-
-
-def owner_message_root(
-    component: Component[ComponentsV2Target, Request[Any, Any]],
-    user_id: int,
-    **options: Unpack[MessageRootBehaviorOptions],
-) -> MessageRoot:
-    """Construct a V2 mount whose controls belong to one Discord user."""
-    return MessageRoot(component, access=Owner(user_id), **options)

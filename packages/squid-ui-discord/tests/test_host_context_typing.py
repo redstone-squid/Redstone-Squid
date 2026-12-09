@@ -25,7 +25,7 @@ async def check(
     runtime: sd.DiscordUIRuntime,
 ) -> None:
     sd.MessageRoot(portable, access=sd.Everyone())
-    sd.MessageRoot(matching, access=sd.Everyone())
+    sd.MessageRoot(matching, access=sd.Owner(1))
     sd.render_static(portable)
     sd.render_static(matching)
     runtime.mount(portable, access=sd.Everyone())
@@ -35,7 +35,6 @@ async def check(
     sd.MessageRoot(wrong, access=sd.Everyone(), target=sd.DISCORD_V2_DPY27)  # reject
     sd.MessageRoot(wrong, access=sd.Everyone(), config=sd.MessageRootConfig())  # reject
     sd.MessageRoot(wrong_classic, access=sd.Everyone(), target=sd.DISCORD_V1_DPY27)  # reject
-    sd.owner_message_root(wrong, 1)  # reject
     sd.MessageRootDefaults().mount(wrong, access=sd.Everyone())  # reject
     runtime.mount(wrong, access=sd.Everyone())  # reject
     sd.render_message(wrong_node)  # reject

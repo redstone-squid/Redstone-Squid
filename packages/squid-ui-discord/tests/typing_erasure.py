@@ -11,7 +11,7 @@ import discord
 
 import squid_ui as sl
 from squid_ui.authoring.semantic import DocumentLike
-from squid_ui.ext.discord import Everyone, MessageRoot, owner_message_root
+from squid_ui.ext.discord import Everyone, MessageRoot, Owner
 from squid_ui.ext.discord.emoji import discord_emoji
 from squid_ui.ext.discord.limits import LIMITS, Axis
 from squid_ui.ext.discord.messages.root import AnyMessageRoot
@@ -36,14 +36,12 @@ class V2Panel(sl.Component[ComponentsV2Target]):
 # --- the erased aliases hold a mount or component for any render target -----------------------------
 
 classic_mount = MessageRoot(ClassicPanel(), access=Everyone(), target=classic())
-v2_mount = MessageRoot(V2Panel(), access=Everyone())
+v2_mount = MessageRoot(V2Panel(), access=Owner(7))
 
 # The mount target is part of the component contract, not an independent runtime option.
 MessageRoot(ClassicPanel(), access=Everyone())  # pyright: ignore[reportArgumentType]  # pyrefly: ignore[bad-argument-type]
 MessageRoot(V2Panel(), access=Everyone(), target=classic())  # pyright: ignore[reportCallIssue, reportArgumentType]  # pyrefly: ignore[no-matching-overload]
 MessageRoot(ClassicPanel(), access=Everyone(), target=v2())  # pyright: ignore[reportCallIssue, reportArgumentType]  # pyrefly: ignore[no-matching-overload]
-owner_message_root(V2Panel(), 7)
-owner_message_root(ClassicPanel(), 7)  # pyright: ignore[reportArgumentType]  # pyrefly: ignore[bad-argument-type]
 
 
 def takes_any_mount(mount: AnyMessageRoot) -> None: ...
