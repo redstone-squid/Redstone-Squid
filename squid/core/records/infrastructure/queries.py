@@ -12,7 +12,6 @@ from sqlalchemy import (
     Select,
     String,
     and_,
-    any_,
     exists,
     false,
     func,
@@ -90,9 +89,7 @@ from squid.core.records.timeline_models import (
 )
 from squid.core.search.infrastructure.repository import PostgresSearchBackend
 from squid.core.tags.domain import TagModerationStatus, TagSemanticKind
-from squid.core.tags.domain.official import Expansion
 from squid.core.tags.models import TagAssignment, TagDefinition, TagRelation, TagSlug
-from squid.core.tags.official import OFFICIAL_TAGS
 from squid.core.versions.domain import Edition
 from squid.core.versions.models import Version
 
@@ -715,32 +712,15 @@ class PostgresRecordQueries:
         for tag_id, kind in kinds.items():
             if kind is TagSemanticKind.SHOWCASE:
                 tag_conditions.append(_holder_has_tag(tag_id))
-        has_expansion_subtype = (
-            select(TagDefinition.id)
-            .where(
-                TagDefinition.id == any_(category.restriction_ids),
-                TagDefinition.stable_key.in_(
-                    OFFICIAL_TAGS.expansion_keys - {OFFICIAL_TAGS.expansion(Expansion.EXPANDABLE).key}
-                ),
-                ~TagDefinition.withdrawn,
-            )
-            .correlate(category)
-            .exists()
-        )
-        for tag_id in dict.fromkeys(tag_ids):
-            matches = category.has_tag(tag_id)
-            if not filters.exact_tags:
-                generic_expansion = (
-                    select(TagDefinition.id)
-                    .where(
-                        TagDefinition.id == tag_id,
-                        TagDefinition.stable_key == OFFICIAL_TAGS.expansion(Expansion.EXPANDABLE).key,
-                        ~TagDefinition.withdrawn,
-                    )
-                    .exists()
-                )
-                matches = or_(
-                    matches, and_(category.build_kind == BuildKind.DOOR, generic_expansion, has_expansion_subtype)
+        for tag_id in tag_ids:
+            if filters.exact_tags:
+                matches = category.has_tag(tag_id)
+            else:
+                subtypes = TagRelation.subtype_ids(
+                    select(TagDefinition.id).where(TagDefinition.id == tag_id)
+                ).subquery()
+                matches = (
+                    select(subtypes.c.tag_id).where(category.has_tag(subtypes.c.tag_id)).correlate(category).exists()
                 )
             tag_conditions.append(matches)
         for group in filters.tag_match.groups(tuple(tag_conditions)):
@@ -863,10 +843,12 @@ def _holder_has_tag(tag_id: int) -> ColumnElement[bool]:
     """Whether a holder's build of the correlated current standing carries `tag_id` or a subtype of it."""
     return (
         select(TimelineOutcomeBuild.build_id)
-        .join(TagAssignment, TagAssignment.build_id == TimelineOutcomeBuild.build_id)
+        .join(Build, Build.id == TimelineOutcomeBuild.build_id)
+        .join(TagAssignment, TagAssignment.build_id == Build.id)
         .where(
             TimelineOutcomeBuild.outcome_id == TimelineCurrent.outcome_id,
             ~TimelineOutcomeBuild.tied,
+            Build.submission_status == BuildStatus.APPROVED,
             TagAssignment.tag_id.in_(
                 TagRelation.subtype_ids(select(TagDefinition.id).where(TagDefinition.id == tag_id))
             ),

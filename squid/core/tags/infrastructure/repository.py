@@ -14,10 +14,10 @@ from squid.core.builds.history import HistoryActor
 from squid.core.builds.models import Build
 from squid.core.edits.domain import Revision
 from squid.core.edits.revisions import flush_revision
-from squid.core.records.infrastructure.reads import RecordCategory, TimelineCurrent, TimelineTitle
+from squid.core.records.timeline_models import RecordCategory, TimelineCurrent, TimelineOutcomeBuild
 from squid.core.tags.application import TagDefinitionRepository, TagProposal
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
-from squid.core.tags.models import TagAlias, TagApplicability, TagAssignment, TagDefinition, TagSlug
+from squid.core.tags.models import TagAlias, TagApplicability, TagAssignment, TagDefinition, TagRelation, TagSlug
 
 
 class PostgresTagDefinitionRepository(TagDefinitionRepository):
@@ -83,37 +83,70 @@ class PostgresTagDefinitionRepository(TagDefinitionRepository):
         )
 
     @staticmethod
-    def _public_query() -> Select[TagDefinition]:
+    def _public_query(roots: Select[int]) -> Select[TagDefinition]:
+        subtypes = TagRelation.subtype_pairs(roots)
         builds = (
-            select(func.count(TagAssignment.build_id.distinct()))
+            select(subtypes.c.ancestor_id, func.count(TagAssignment.build_id.distinct()).label("total"))
+            .join(TagAssignment, TagAssignment.tag_id == subtypes.c.tag_id)
             .join(Build, Build.id == TagAssignment.build_id)
-            .where(TagAssignment.tag_id == TagDefinition.id, Build.submission_status == BuildStatus.APPROVED)
-            .correlate(TagDefinition)
-            .scalar_subquery()
+            .where(Build.submission_status == BuildStatus.APPROVED)
+            .group_by(subtypes.c.ancestor_id)
+            .subquery()
         )
-        # Count each title once, at its all-time standing.
+        # Patterns and restrictions describe the category. Showcase tags describe its current holders.
+        categories = (
+            select(
+                TimelineCurrent.title_id,
+                func.unnest(RecordCategory.type_ids + RecordCategory.restriction_ids).label("tag_id"),
+            )
+            .join(RecordCategory, RecordCategory.id == TimelineCurrent.category_id)
+            .where(TimelineCurrent.releases.is_(None))
+        )
+        showcases = (
+            select(TimelineCurrent.title_id, TagAssignment.tag_id)
+            .join(TimelineOutcomeBuild, TimelineOutcomeBuild.outcome_id == TimelineCurrent.outcome_id)
+            .join(Build, Build.id == TimelineOutcomeBuild.build_id)
+            .join(TagAssignment, TagAssignment.build_id == Build.id)
+            .join(TagDefinition, TagDefinition.id == TagAssignment.tag_id)
+            .where(
+                TimelineCurrent.releases.is_(None),
+                ~TimelineOutcomeBuild.tied,
+                Build.submission_status == BuildStatus.APPROVED,
+                TagDefinition.semantic_kind == TagSemanticKind.SHOWCASE,
+            )
+        )
+        memberships = categories.union_all(showcases).subquery()
         records = (
-            select(func.count())
-            .select_from(TimelineCurrent)
-            .join(TimelineTitle, TimelineTitle.id == TimelineCurrent.title_id)
-            .join(RecordCategory, RecordCategory.id == TimelineTitle.category_id)
-            .where(TimelineCurrent.releases.is_(None), RecordCategory.has_tag(TagDefinition.id))
-            .correlate(TagDefinition)
-            .scalar_subquery()
+            select(subtypes.c.ancestor_id, func.count(memberships.c.title_id.distinct()).label("total"))
+            .join(memberships, memberships.c.tag_id == subtypes.c.tag_id)
+            .group_by(subtypes.c.ancestor_id)
+            .subquery()
         )
-        return select(TagDefinition).options(
-            selectinload(TagDefinition.aliases),
-            with_expression(TagDefinition.build_count, builds),
-            with_expression(TagDefinition.record_count, records),
+        public = (TagDefinition.moderation_status == TagModerationStatus.APPROVED) & ~TagDefinition.withdrawn
+        return (
+            select(TagDefinition)
+            .where(TagDefinition.id.in_(roots))
+            .execution_options(populate_existing=True)
+            .outerjoin(builds, builds.c.ancestor_id == TagDefinition.id)
+            .outerjoin(records, records.c.ancestor_id == TagDefinition.id)
+            .options(
+                selectinload(TagDefinition.aliases),
+                selectinload(TagDefinition.applicabilities),
+                selectinload(TagDefinition.broader_tags.and_(public)),
+                with_expression(TagDefinition.build_count, func.coalesce(builds.c.total, 0)),
+                with_expression(TagDefinition.record_count, func.coalesce(records.c.total, 0)),
+            )
         )
 
     @override
     async def get(self, tag_id: int | str) -> TagDefinition | None:
-        statement = self._public_query()
+        public = (TagDefinition.moderation_status == TagModerationStatus.APPROVED) & ~TagDefinition.withdrawn
+        roots = select(TagDefinition.id)
         if isinstance(tag_id, str):
-            statement = statement.join(TagSlug, TagSlug.tag_id == TagDefinition.id).where(TagSlug.slug == tag_id)
+            roots = roots.join(TagSlug, TagSlug.tag_id == TagDefinition.id).where(TagSlug.slug == tag_id)
         else:
-            statement = statement.where(TagDefinition.id == tag_id)
+            roots = roots.where(TagDefinition.id == tag_id)
+        statement = self._public_query(roots).options(selectinload(TagDefinition.narrower_tags.and_(public)))
         return await self._active_session().scalar(statement)
 
     @override
@@ -167,22 +200,23 @@ class PostgresTagDefinitionRepository(TagDefinitionRepository):
         self, *, kind: TagSemanticKind | None = None, authority: TagAuthority | None = None, q: str = ""
     ) -> Sequence[TagDefinition]:
         session = self._active_session()
-        statement = self._public_query().where(
+        roots = select(TagDefinition.id).where(
             TagDefinition.moderation_status == TagModerationStatus.APPROVED, TagDefinition.withdrawn.is_(False)
         )
         if kind is not None:
-            statement = statement.where(TagDefinition.semantic_kind == kind)
+            roots = roots.where(TagDefinition.semantic_kind == kind)
         if authority is not None:
-            statement = statement.where(TagDefinition.authority == authority)
+            roots = roots.where(TagDefinition.authority == authority)
         prefix = " ".join(q.casefold().split())
         if prefix:
-            statement = statement.where(
+            roots = roots.where(
                 or_(
                     TagDefinition.normalized_name.startswith(prefix, autoescape=True),
                     TagDefinition.aliases.any(TagAlias.normalized_alias.startswith(prefix, autoescape=True)),
                 )
             )
-        return (await session.scalars(statement.order_by(TagDefinition.normalized_name, TagDefinition.id))).all()
+        statement = self._public_query(roots).order_by(TagDefinition.normalized_name, TagDefinition.id)
+        return (await session.scalars(statement)).all()
 
     @override
     async def set_status(self, tag_id: int, status: TagModerationStatus) -> TagDefinition | None:

@@ -32,7 +32,7 @@ from squid.core.records.domain import BuildKind, RecordCriterion, RecordVersionS
 from squid.core.records.domain.categories import DoorShape
 from squid.core.records.timeline_models import TimelineOutcomeBuild
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
-from squid.core.tags.models import TagAssignment, TagDefinition, TagTranslation
+from squid.core.tags.models import TagAssignment, TagDefinition, TagRelation, TagTranslation
 from squid_i18n import localization_scope
 from tests.support.build_edits import build_edit_session
 from tests.support.database import TEST_WORKER
@@ -74,6 +74,26 @@ async def test_listing_filters_sorts_and_reports_holder_facts(
         small.tags.append(TagAssignment(pattern))
         session.add_all([pattern, small, large])
         await session.flush()
+        ancestors = [
+            TagDefinition(
+                stable_key=key,
+                display_name=key.title(),
+                authority=TagAuthority.OFFICIAL,
+                semantic_kind=TagSemanticKind.PATTERN,
+                value_type=TagValueType.NONE,
+                moderation_status=TagModerationStatus.APPROVED,
+            )
+            for key in ("textile", "decorated")
+        ]
+        session.add_all(ancestors)
+        await session.flush()
+        textile, decorated = ancestors
+        session.add_all(
+            [
+                TagRelation(source_tag_id=pattern.id, relation_kind="is_a", target_tag_id=textile.id),
+                TagRelation(source_tag_id=textile.id, relation_kind="is_a", target_tag_id=decorated.id),
+            ]
+        )
         small_id = small.id
 
     factory = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
@@ -89,6 +109,15 @@ async def test_listing_filters_sorts_and_reports_holder_facts(
         matching = await records.count_published_records(filters=RecordListFilters(tag_slugs=(pattern.slug,)))
         assert matching > 0
         assert glossary.record_count == matching
+        assert glossary.broader_ids == [textile.id]
+        for ancestor in ancestors:
+            entry = await uow.tags.get(ancestor.id)
+            assert entry is not None
+            assert entry.build_count == 1
+            inherited_count = await records.count_published_records(filters=RecordListFilters(tag_ids=(ancestor.id,)))
+            assert entry.record_count == inherited_count == matching
+            if ancestor.id == decorated.id:
+                assert [tag.id for tag in entry.narrower_tags] == [textile.id]
         # Suggestions offer each title once, by the ID its record page uses.
         suggested = await uow.suggestions.record_titles("", limit=100)
         listed = (await records.list_published_records(page_size=100)).items

@@ -16,6 +16,7 @@ from enum import StrEnum
 
 from sqlalchemy import (
     ARRAY,
+    CTE,
     BigInteger,
     Boolean,
     CheckConstraint,
@@ -38,6 +39,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column, query_expression, relationship
 from whenever import Instant
 
+from squid.core.builds.domain.models import RESTRICTIONS, BuildCategory
 from squid.core.edits.revisions import Revisioned
 from squid.core.pagination import Page, PageSelector, collection_page
 from squid.core.persistence.base import Base
@@ -219,6 +221,44 @@ class TagDefinition(SlugMixin, AuditTimestampsMixin, Revisioned, Base, kw_only=T
     assignments: Mapped[list[TagAssignment]] = relationship(
         back_populates="definition", default_factory=list, lazy="raise_on_sql", repr=False
     )
+
+    broader_tags: Mapped[list[TagDefinition]] = relationship(
+        secondary=lambda: TagRelation.__table__,
+        primaryjoin=lambda: TagDefinition.id == TagRelation.source_tag_id,
+        secondaryjoin=lambda: (TagDefinition.id == TagRelation.target_tag_id) & (TagRelation.relation_kind == "is_a"),
+        order_by=lambda: (TagDefinition.normalized_name, TagDefinition.id),
+        viewonly=True,
+        lazy="raise_on_sql",
+        init=False,
+        repr=False,
+    )
+    narrower_tags: Mapped[list[TagDefinition]] = relationship(
+        secondary=lambda: TagRelation.__table__,
+        primaryjoin=lambda: TagDefinition.id == TagRelation.target_tag_id,
+        secondaryjoin=lambda: (TagDefinition.id == TagRelation.source_tag_id) & (TagRelation.relation_kind == "is_a"),
+        order_by=lambda: (TagDefinition.normalized_name, TagDefinition.id),
+        viewonly=True,
+        lazy="raise_on_sql",
+        init=False,
+        repr=False,
+    )
+
+    @property
+    def broader_ids(self) -> list[int]:
+        return [tag.id for tag in self.broader_tags]
+
+    @property
+    def applies_to(self) -> list[BuildCategory]:
+        if not self.applicabilities and self.semantic_kind == TagSemanticKind.SHOWCASE:
+            return list(BuildCategory)
+        return sorted(BuildCategory(item.build_kind) for item in self.applicabilities)
+
+    @property
+    def rules_order(self) -> tuple[int, bool, int, str]:
+        groups: tuple[str, ...] = (*PatternGroup, *RESTRICTIONS)
+        group = self.pattern_group or self.restriction_type
+        section = groups.index(group) if group is not None and group in groups else len(groups)
+        return section, self.title_rank is None, self.title_rank or 0, self.normalized_name
 
     @property
     def alias_names(self) -> list[str]:
@@ -465,16 +505,20 @@ class TagRelation(Base, kw_only=True):
     )
 
     @classmethod
-    def subtype_ids(cls, roots: Select[int]) -> Select[int]:
-        """Return the requested tags and every subtype reachable from them."""
-        descendants = roots.cte(recursive=True)
-        # A distinct union handles multiple paths and terminates even if a relationship forms a cycle.
-        descendants = descendants.union(
-            select(cls.source_tag_id)
-            .join(descendants, cls.target_tag_id == descendants.c[0])
+    def subtype_pairs(cls, roots: Select[int]) -> CTE:
+        """Pair each root with itself and each reachable subtype, once per pair."""
+        root = roots.subquery().c[0]
+        descendants = select(root.label("ancestor_id"), root.label("tag_id")).cte(recursive=True)
+        return descendants.union(
+            select(descendants.c.ancestor_id, cls.source_tag_id)
+            .join(cls, cls.target_tag_id == descendants.c.tag_id)
             .where(cls.relation_kind == "is_a")
         )
-        return select(descendants.c[0])
+
+    @classmethod
+    def subtype_ids(cls, roots: Select[int]) -> Select[int]:
+        """Return the requested tags and every subtype reachable from them."""
+        return select(cls.subtype_pairs(roots).c.tag_id)
 
 
 class TagRecordThreshold(Base, kw_only=True):
@@ -530,6 +574,7 @@ def display_conversion_scale(canonical: UnitDefinition | None, display: UnitDefi
 class TagListSort(StrEnum):
     ID = "id"
     DISPLAY = "display"
+    RULES = "rules"
 
     def page(self, rows: Sequence[TagDefinition], *, selector: PageSelector, page_size: int) -> Page[TagDefinition]:
         return collection_page(
@@ -538,6 +583,6 @@ class TagListSort(StrEnum):
             page_size=page_size,
             sort=self,
             identifier=lambda row: row.id,
-            display_key=lambda row: (row.normalized_name,),
-            key_types=(str,),
+            display_key=lambda row: row.rules_order if self is TagListSort.RULES else (row.normalized_name,),
+            key_types=(int, bool, int, str) if self is TagListSort.RULES else (str,),
         )
