@@ -99,6 +99,7 @@ from squid.core.tags.models import (
 from squid.core.versions.domain import ReleaseCatalogue
 from squid.core.versions.infrastructure.catalogue import ReleaseSnapshot
 from squid.core.versions.models import Version
+from squid.core.voting.models import VoteSession
 
 logger = logging.getLogger(__name__)
 
@@ -1302,8 +1303,21 @@ class BuildRepository:
         await self._set_status(build, BuildStatus.REJECTED, operation="reject")
 
     async def get_submission_for_update(self, submission_id: uuid.UUID) -> BuildSubmission | None:
-        """Lock a submitted build or edit for a lifecycle change."""
-        return await self._session().scalar(
+        """Lock the review target before its submission, as moderation and vote closure do."""
+        session = self._session()
+        target = (
+            await session.execute(
+                select(BuildSubmission.build_id, BuildSubmission.edit_vote_id).where(
+                    BuildSubmission.id == submission_id
+                )
+            )
+        ).one_or_none()
+        if target is None:
+            return None
+        await session.scalar(select(Build.id).where(Build.id == target.build_id).with_for_update())
+        if target.edit_vote_id is not None:
+            await session.scalar(select(VoteSession.id).where(VoteSession.id == target.edit_vote_id).with_for_update())
+        return await session.scalar(
             select(BuildSubmission).where(BuildSubmission.id == submission_id).with_for_update()
         )
 

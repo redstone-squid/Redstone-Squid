@@ -61,6 +61,7 @@ from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagValueTy
 from squid.core.versions.application import VersionService
 from squid.core.voting.application.services import VoteService
 from squid.core.voting.domain import BuildEditVoteTarget, VoteChoice, VoteKind, Voter, VoteSessionResult
+from squid.core.voting.models import VoteSession
 from squid.worker.events import ApplyBuildVoteOutcomeHandler
 from tests.support.build_edits import build_edit_session
 from tests.support.database import TEST_WORKER, acting_as
@@ -607,6 +608,56 @@ async def test_submitter_withdraws_a_pending_edit_by_cancelling_its_vote(
         vote = await uow.votes.get_by_id(vote_id)
     assert vote is not None
     assert vote.result is VoteSessionResult.CANCELLED
+
+
+@pytest.mark.parametrize("edit", [False, True], ids=["build", "edit-vote"])
+async def test_withdrawal_waits_for_review_target_before_locking_submission(
+    migrated_session_factory: async_sessionmaker[AsyncSession], edit: bool
+) -> None:
+    sessions = migrated_session_factory
+    _, _, owner, build = await setup(sessions)
+    factory = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
+    permissions = PermissionService(uow_factory=factory)
+    reviews = SubmissionReviews(
+        ViewerQueries(factory, permissions, actor=owner), AsyncMock(), factory, permissions, actor=owner
+    )
+    async with sessions() as session:
+        submission_id = await session.scalar(select(BuildSubmission.id).where(BuildSubmission.build_id == build.id))
+    assert submission_id is not None
+    target = select(Build.id).where(Build.id == build.id)
+    if edit:
+        submission_id = uuid4()
+        async with factory() as uow:
+            vote_id = await uow.votes.create_build_edit_session(
+                author_account_id=owner.require_account_id(),
+                pass_threshold=3,
+                fail_threshold=-3,
+                target=BuildEditVoteTarget(
+                    build.id, build.revision, {"description": "new"}, (), submission_id=submission_id
+                ),
+                submitter_account_id=owner.require_account_id(),
+            )
+            await uow.commit()
+        target = select(VoteSession.id).where(VoteSession.id == vote_id)
+
+    with anyio.fail_after(10):
+        async with anyio.create_task_group() as group, sessions.begin() as moderator:
+            await moderator.scalar(target.with_for_update())
+            pid = await moderator.scalar(text("SELECT pg_backend_pid()"))
+            group.start_soon(reviews.withdraw, submission_id)
+            waiting = text("SELECT EXISTS (SELECT FROM pg_stat_activity WHERE :pid = ANY(pg_blocking_pids(pid)))")
+            while True:
+                async with sessions() as observer:
+                    if await observer.scalar(waiting, {"pid": pid}):
+                        break
+                await anyio.sleep(0.01)
+            # Moderation can now update its submission while withdrawal waits for the target.
+            assert (
+                await moderator.scalar(
+                    select(BuildSubmission.id).where(BuildSubmission.id == submission_id).with_for_update(nowait=True)
+                )
+                == submission_id
+            )
 
 
 async def test_review_undo_redo_preserves_history_and_rejects_stale_decisions(
