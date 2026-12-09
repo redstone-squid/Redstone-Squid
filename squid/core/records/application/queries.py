@@ -45,16 +45,22 @@ from squid.core.versions.domain import Edition
 CHOICES_TTL_SECONDS = 300.0
 _CHOICES_LIMIT = 512
 
+type RecordChoiceCache = OrderedDict[tuple[RecordListFilters, Hashable], tuple[float, RecordCategoryChoices]]
+
 
 class PublicRecordQueryService:
     """Combine records with their holders' public build summaries."""
 
-    def __init__(self, builds: RecordBuildReader, *, uow_factory: UnitOfWorkFactory[PublicRecordUnitOfWork]) -> None:
+    def __init__(
+        self,
+        builds: RecordBuildReader,
+        *,
+        uow_factory: UnitOfWorkFactory[PublicRecordUnitOfWork],
+        choices: RecordChoiceCache | None = None,
+    ) -> None:
         self._uow_factory = uow_factory
         self._builds = builds
-        self._choices: OrderedDict[tuple[RecordListFilters, Hashable], tuple[float, RecordCategoryChoices]] = (
-            OrderedDict()
-        )
+        self._choices: RecordChoiceCache = OrderedDict() if choices is None else choices
 
     async def build_titles(self, build_id: int) -> BuildRecords:
         """Return the titles a build holds, ties or held; a build that is not approved has none."""

@@ -1,3 +1,4 @@
+from collections import OrderedDict
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import replace
 from datetime import UTC, datetime
@@ -833,7 +834,7 @@ async def test_public_record_categories_name_each_category_in_one_scope() -> Non
 @pytest.mark.asyncio
 async def test_choices_are_cached_until_a_publication_or_expiry(monkeypatch: pytest.MonkeyPatch) -> None:
     runs = FakeRuns()
-    service = PublicRecordQueryService(FakePublicBuilds(()), uow_factory=lambda: RecordQueryScope(runs))
+    choices: queries.RecordChoiceCache = OrderedDict()
     doors = RecordListFilters(build_kinds=(BuildKind.DOOR,))
     now = 1000.0
     monkeypatch.setattr(queries, "monotonic", lambda: now)
@@ -848,6 +849,9 @@ async def test_choices_are_cached_until_a_publication_or_expiry(monkeypatch: pyt
     monkeypatch.setattr(FakeRuns, "record_category_choices", counted)
 
     async def read(filters: RecordListFilters = doors) -> None:
+        service = PublicRecordQueryService(
+            FakePublicBuilds(()), uow_factory=lambda: RecordQueryScope(runs), choices=choices
+        )
         await service.choices(filters=filters)
 
     await read()

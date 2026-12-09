@@ -11,6 +11,7 @@ before the database so their shutdown work can still use a database connection.
 
 import logging
 import math
+from collections import OrderedDict
 from collections.abc import Callable, Sequence
 from contextlib import AsyncExitStack
 from functools import cached_property, partial
@@ -139,6 +140,7 @@ from squid.core.records.application import (
 )
 from squid.core.records.application.doors.queries import DoorRecordQueryService
 from squid.core.records.application.preview import CandidateCache, RecordPreviews
+from squid.core.records.application.queries import RecordChoiceCache
 from squid.core.reports.application import CatalogueReports
 from squid.core.schematics.application import SchematicJobService, SchematicRenderJobService, SchematicService
 from squid.core.search.application import SearchEmbeddingService, SearchService
@@ -258,6 +260,10 @@ class Infrastructure:
     @cached_property
     def build_lock_tracker(self) -> BuildLockTracker:
         return BuildLockTracker()
+
+    @cached_property
+    def record_choices(self) -> RecordChoiceCache:
+        return OrderedDict()
 
     @cached_property
     def record_compute_limiter(self) -> anyio.CapacityLimiter:
@@ -596,7 +602,9 @@ class Services:
 
     @cached_property
     def public_records(self) -> PublicRecordQueryService:
-        return PublicRecordQueryService(self.build_queries, uow_factory=self.uow_factory)
+        return PublicRecordQueryService(
+            self.build_queries, uow_factory=self.uow_factory, choices=self.infra.record_choices
+        )
 
     @cached_property
     def door_record_queries(self) -> DoorRecordQueryService:
