@@ -119,7 +119,9 @@ async def test_mixed_collection_through_rest(
         assert published.status_code == 200, published.text
         listing = await visitor.get(discovery_path)
         assert listing.status_code == 200, listing.text
-        assert listing.json()["items"] == [{key: value for key, value in published.json().items() if key != "entries"}]
+        assert listing.json()["items"] == [
+            {key: value for key, value in published.json().items() if key not in {"entries", "owned"}}
+        ]
         assert (await visitor.get(discovery_path, params={"offset": 1})).json()["items"] == []
 
         unshared = await client.put(path, json={"title": "Examples", "visibility": "private"})
@@ -136,6 +138,10 @@ async def test_mixed_collection_through_rest(
         assert all(entry["target"] for entry in shared)
         assert len(shared) == 3
         assert (await client.get(path)).json()["entries"][-1]["target"] is None
+        # A hidden profile hides the owner, but its owner can still tell the collection is theirs.
+        assert (await client.get(path)).json()["owner"] is None
+        assert (await client.get(path)).json()["owned"] is True
+        assert (await visitor.get(path)).json()["owned"] is False
 
         before = await client.get(path)
         async with sessions.begin() as session:

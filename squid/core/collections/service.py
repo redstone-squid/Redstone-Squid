@@ -120,6 +120,8 @@ class CollectionItem:
 @dataclass(frozen=True)
 class CollectionDetail(CollectionSummary):
     entries: tuple[CollectionItem, ...]
+    # Whether the caller owns the collection. Owners with hidden profiles have no `owner`.
+    owned: bool
 
     def summary(self) -> CollectionSummary:
         return CollectionSummary(**{field.name: getattr(self, field.name) for field in fields(CollectionSummary)})

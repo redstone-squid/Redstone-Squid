@@ -240,6 +240,7 @@ class PostgresCollectionRepository:
             tuple(b.preview for b in builds[:4] if b.preview),
             None,
             items,
+            owned,
         )
 
     async def get(self, collection_id: UUID, *, editing: bool) -> Collection | None:

@@ -47359,6 +47359,9 @@
               "$ref": "#/components/schemas/CollectionItem"
             },
             "type": "array"
+          },
+          "owned": {
+            "type": "boolean"
           }
         },
         "type": "object",
@@ -47368,6 +47371,7 @@
           "entry_count",
           "entry_id",
           "id",
+          "owned",
           "owner",
           "revision",
           "thumbnails",

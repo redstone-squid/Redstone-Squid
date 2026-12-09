@@ -808,6 +808,7 @@ export type CollectionDetail = {
     thumbnails: Array<PublicBuildPreview>;
     entry_id: string | null;
     entries: Array<CollectionItem>;
+    owned: boolean;
 };
 
 /**
