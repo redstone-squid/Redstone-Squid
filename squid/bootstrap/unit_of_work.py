@@ -166,7 +166,7 @@ class SqlAlchemyUnitOfWork(SessionUnitOfWork):
 
     @cached_property
     def collections(self) -> PostgresCollectionRepository:
-        return PostgresCollectionRepository(self._active_session)
+        return PostgresCollectionRepository(self._active_session, self.builds)
 
     @cached_property
     def accounts(self) -> AccountRepository:

@@ -6,6 +6,8 @@ CREATE TABLE public.collections (
     revision integer NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
+    description text,
+    CONSTRAINT collections_description_length CHECK ((length(description) <= 500)),
     CONSTRAINT collections_title_length CHECK (((length(btrim(title)) >= 1) AND (length(btrim(title)) <= 160))),
     CONSTRAINT collections_visibility_check CHECK (((visibility)::text = ANY ((ARRAY['private'::character varying, 'unlisted'::character varying, 'public'::character varying])::text[])))
 );

@@ -1,7 +1,7 @@
 """Ordered collections of public catalogue items."""
 
-from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
+from datetime import datetime
 from typing import Annotated, Literal, Protocol
 from uuid import UUID
 
@@ -9,9 +9,18 @@ from pydantic import BaseModel, ConfigDict, Field
 from whenever import Instant
 
 from squid.core.actors import Actor
+from squid.core.builds.application.queries import PublicBuildMention, PublicBuildSummary
+from squid.core.builds.domain.models import PublicBuildPreview
+from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.collections.models import Collection, CollectionEntry, CollectionVisibility
 from squid.core.errors import ConflictError, ErrorCode, NotFoundError, StaleRevisionError, ValidationError
+from squid.core.i18n import tr
+from squid.core.pagination import Page, PageSelector
+from squid.core.records.application.metrics import RecordMetric
+from squid.core.records.domain import RecordCriterion
+from squid.core.tags.domain import TagSemanticKind
 from squid.core.unit_of_work import UnitOfWork, UnitOfWorkFactory
+from squid.core.versions.domain import Edition
 
 
 class CatalogueTarget(BaseModel):
@@ -31,6 +40,7 @@ class CollectionSettings(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     title: Annotated[str, Field(min_length=1, max_length=160)]
+    description: Annotated[str | None, Field(max_length=500)] = None
     visibility: CollectionVisibility = CollectionVisibility.PRIVATE
 
 
@@ -61,11 +71,42 @@ class RemoveEntry:
 
 
 @dataclass(frozen=True)
+class CollectionPerson:
+    id: UUID
+    display_name: str | None
+    avatar_url: str | None
+
+
+@dataclass(frozen=True)
+class CollectionRecord:
+    catalogue_name: CatalogueName
+    edition: Edition
+    slug: str
+    criterion: RecordCriterion
+    deciding_value: RecordMetric | None
+    holders: tuple[PublicBuildMention, ...]
+
+
+@dataclass(frozen=True)
+class CollectionTag:
+    name: str
+    slug: str
+    kind: TagSemanticKind
+    definition: str | None
+
+
+@dataclass(frozen=True)
 class CollectionSummary:
     id: UUID
     title: str
     visibility: CollectionVisibility
     revision: int
+    owner: CollectionPerson | None
+    description: str | None
+    updated_at: datetime
+    entry_count: int
+    thumbnails: tuple[PublicBuildPreview, ...]
+    entry_id: UUID | None
 
 
 @dataclass(frozen=True)
@@ -73,13 +114,15 @@ class CollectionItem:
     id: UUID
     note: str | None
     target: CollectionTarget | None
-    title: str | None
-    holder_build_ids: tuple[int, ...] = ()
+    card: PublicBuildSummary | CollectionRecord | CollectionPerson | CollectionTag | None
 
 
 @dataclass(frozen=True)
 class CollectionDetail(CollectionSummary):
     entries: tuple[CollectionItem, ...]
+
+    def summary(self) -> CollectionSummary:
+        return CollectionSummary(**{field.name: getattr(self, field.name) for field in fields(CollectionSummary)})
 
 
 def collection_title(settings: CollectionSettings) -> str:
@@ -95,11 +138,17 @@ class CollectionRepository(Protocol):
     def add(self, collection: Collection) -> None: ...
     async def delete(self, row: Collection) -> None: ...
     async def remove_entry(self, collection: Collection, entry: CollectionEntry) -> None: ...
-    async def list_owned(self, owner: int, offset: int, limit: int) -> tuple[CollectionSummary, ...]: ...
-    async def list_public(self, owner: UUID, offset: int, limit: int) -> tuple[CollectionSummary, ...]: ...
+    async def list_page(
+        self,
+        owner: int | UUID,
+        viewer: int | None,
+        selector: PageSelector,
+        page_size: int,
+        target: CollectionTarget | None,
+    ) -> Page[CollectionSummary]: ...
+    async def detail(self, row: Collection, *, owned: bool) -> CollectionDetail: ...
     async def get(self, collection_id: UUID, *, editing: bool) -> Collection | None: ...
     async def entries(self, collection_id: UUID) -> list[CollectionEntry]: ...
-    async def resolve(self, entries: Sequence[CollectionEntry]) -> tuple[CollectionItem, ...]: ...
     async def append(
         self, collection_id: UUID, position: int, target: CollectionTarget, note: str | None
     ) -> CollectionEntry: ...
@@ -119,26 +168,36 @@ class CollectionService:
         async with self._uow_factory() as uow:
             owner = self._actor.require_account_id()
             if await uow.collections.lock_owner_and_count(owner) >= 200:
-                raise ConflictError(code=ErrorCode.COLLECTION_LIMIT)
+                raise ConflictError(
+                    tr(t"collection-limit = You can have up to 200 collections."), code=ErrorCode.COLLECTION_LIMIT
+                )
             row = Collection(
                 owner_account_id=owner,
                 title=collection_title(settings),
                 visibility=settings.visibility,
+                description=settings.description,
             )
             uow.collections.add(row)
             if settings.first_entry is not None:
                 first = settings.first_entry
                 await uow.collections.append(row.id, 0, first.target, first.note)
+            result = await uow.collections.detail(row, owned=True)
             await uow.commit()
-            return CollectionSummary(row.id, row.title, row.visibility, row.revision)
+            return result.summary()
 
-    async def list_owned(self, offset: int, limit: int) -> tuple[CollectionSummary, ...]:
+    async def list_owned(
+        self, selector: PageSelector, page_size: int, target: CollectionTarget | None
+    ) -> Page[CollectionSummary]:
+        owner = self._actor.require_account_id()
         async with self._uow_factory() as uow:
-            return await uow.collections.list_owned(self._actor.require_account_id(), offset, limit)
+            return await uow.collections.list_page(owner, owner, selector, page_size, target)
 
-    async def list_public(self, owner: UUID, offset: int, limit: int) -> tuple[CollectionSummary, ...]:
+    async def list_public(
+        self, owner: UUID, selector: PageSelector, page_size: int, *, include_private: bool
+    ) -> Page[CollectionSummary]:
+        viewer = self._actor.linked_account_id if include_private else None
         async with self._uow_factory() as uow:
-            return await uow.collections.list_public(owner, offset, limit)
+            return await uow.collections.list_page(owner, viewer, selector, page_size, None)
 
     async def get(self, collection_id: UUID, *, include_private: bool) -> CollectionDetail:
         async with self._uow_factory() as uow:
@@ -148,9 +207,8 @@ class CollectionService:
                 and (not include_private or row.owner_account_id != self._actor.linked_account_id)
             ):
                 raise NotFoundError
-            entries = await uow.collections.entries(collection_id)
-            return CollectionDetail(
-                row.id, row.title, row.visibility, row.revision, await uow.collections.resolve(entries)
+            return await uow.collections.detail(
+                row, owned=include_private and row.owner_account_id == self._actor.linked_account_id
             )
 
     @staticmethod
@@ -183,19 +241,21 @@ class CollectionService:
                 case CollectionSettings():
                     row.title = collection_title(change)
                     row.visibility = change.visibility
+                    row.description = change.description
                 case AddEntry():
                     if len(entries) >= 500:
-                        raise ConflictError(code=ErrorCode.COLLECTION_ENTRY_LIMIT)
+                        raise ConflictError(
+                            tr(t"collection-entry-limit = A collection can hold up to 500 entries."),
+                            code=ErrorCode.COLLECTION_ENTRY_LIMIT,
+                        )
                     position = entries[-1].position + 1 if entries else 0
-                    entry = await uow.collections.append(collection_id, position, change.target, change.note)
-                    entries.append(entry)
+                    await uow.collections.append(collection_id, position, change.target, change.note)
                 case _:
                     entry = by_id.get(change.entry_id)
                     if entry is None:
                         raise NotFoundError
                     match change:
                         case RemoveEntry():
-                            entries.remove(entry)
                             await uow.collections.remove_entry(row, entry)
                         case EditNote():
                             entry.note = change.note
@@ -212,8 +272,6 @@ class CollectionService:
             if not isinstance(change, RemoveEntry):
                 row.revision += 1
                 row.updated_at = Instant.now()
-            result = CollectionDetail(
-                row.id, row.title, row.visibility, row.revision, await uow.collections.resolve(entries)
-            )
+            result = await uow.collections.detail(row, owned=True)
             await uow.commit()
             return result

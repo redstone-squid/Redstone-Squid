@@ -18,7 +18,10 @@ class Collection(AuditTimestampsMixin, Base, kw_only=True):
     """An account's ordered catalogue collection."""
 
     __tablename__ = "collections"
-    __table_args__ = (CheckConstraint("length(btrim(title)) BETWEEN 1 AND 160", name="collections_title_length"),)
+    __table_args__ = (
+        CheckConstraint("length(btrim(title)) BETWEEN 1 AND 160", name="collections_title_length"),
+        CheckConstraint("length(description) <= 500", name="collections_description_length"),
+    )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default_factory=uuid4)
     owner_account_id: Mapped[int] = mapped_column(ForeignKey("accounts.id", ondelete="CASCADE"), index=True)
@@ -33,6 +36,7 @@ class Collection(AuditTimestampsMixin, Base, kw_only=True):
         ),
         default=CollectionVisibility.PRIVATE,
     )
+    description: Mapped[str | None] = mapped_column(Text, default=None)
     revision: Mapped[int] = mapped_column(default=1)
 
 

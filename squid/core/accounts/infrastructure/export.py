@@ -52,8 +52,15 @@ SECTIONS = (
     ),
     Section(
         "collections",
-        {"id": "id", "title": "string", "public": "boolean", "created_at": "timestamp", "updated_at": "timestamp"},
-        "SELECT id, title, visibility, created_at, updated_at FROM collections WHERE owner_account_id = :account ORDER BY id",
+        {
+            "id": "id",
+            "title": "string",
+            "description": "string?",
+            "visibility": "string",
+            "created_at": "timestamp",
+            "updated_at": "timestamp",
+        },
+        "SELECT id, title, description, visibility, created_at, updated_at FROM collections WHERE owner_account_id = :account ORDER BY id",
     ),
     Section(
         "collection_entries",

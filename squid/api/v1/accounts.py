@@ -41,7 +41,7 @@ from squid.api.dependencies import (
 from squid.api.errors import responses
 from squid.api.exports import FormatParam, export_contract, export_response
 from squid.api.idempotency import edit_operation_id, reserve_edit_request, reserve_idempotent_request
-from squid.api.pagination import CursorParam, OffsetParam, Page, PageSizeParam, resolve_selector
+from squid.api.pagination import CursorParam, ListResponse, OffsetParam, Page, PageSizeParam, resolve_selector
 from squid.api.revisions import EDIT_ETAG, RevisionRequiredError, expected_revision, revision_etag
 from squid.api.security import Caller, requires
 from squid.api.v1.auth import signed_out_response
@@ -656,16 +656,24 @@ async def get_public_account(
     operation_id="account_public_collections",
     security=[ANONYMOUS, WEB, DEVICE],
     opt=contract(cli=transport_only()),
-    responses=responses(422, 503),
+    responses=responses(400, 422, 503),
+    response_class=ListResponse,
 )
 async def public_collections(
     account_id: FromPath[UUID],
     application: Application,
-    offset: Annotated[int, QueryParameter(ge=0)] = 0,
-    limit: Annotated[int, QueryParameter(ge=1, le=100)] = 50,
-) -> tuple[CollectionSummary, ...]:
-    """List an account's public collections, newest first. Hidden profiles return an empty list."""
-    return await application.collections.list_public(account_id, offset, limit)
+    caller: CurrentCaller,
+    page_size: PageSizeParam = 20,
+    offset: OffsetParam = None,
+    cursor: CursorParam = None,
+    sort: FromQuery[ChronologicalSort] = ChronologicalSort.NEWEST,
+) -> Page[CollectionSummary]:
+    """Page public collections by last edit. Hidden profiles return an empty page."""
+    include_private = caller.account_id is not None and await caller.allows(application.permissions, ACCOUNT_SELF_READ)
+    selector = resolve_selector(offset=offset, cursor=cursor, sort=sort)
+    return Page.from_domain(
+        await application.collections.list_public(account_id, selector, page_size, include_private=include_private)
+    )
 
 
 @post(

@@ -1,107 +1,77 @@
 """Ordered collections of public catalogue items."""
 
+import re
+import unicodedata
 from collections import defaultdict
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 from uuid import UUID
 
-from sqlalchemy import Select, func, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from squid.core.accounts.domain.profiles import avatar_url_for
 from squid.core.accounts.infrastructure.attribution import public_account_ids
-from squid.core.accounts.models import Account, AccountProfile
+from squid.core.accounts.models import Account, AccountIdentity, AccountProfile
+from squid.core.builds.application.queries import PublicBuildSummary
 from squid.core.builds.domain.models import BuildStatus
 from squid.core.builds.infrastructure.repository import BuildRepository
 from squid.core.builds.models import Build
 from squid.core.collections.models import Collection, CollectionEntry, CollectionVisibility
 from squid.core.collections.service import (
     CatalogueTarget,
+    CollectionDetail,
     CollectionItem,
+    CollectionPerson,
+    CollectionRecord,
     CollectionSummary,
+    CollectionTag,
     CollectionTarget,
     CreatorTarget,
 )
 from squid.core.errors import ConflictError, ErrorCode, NotFoundError
-from squid.core.records.infrastructure.reads import TimelineCurrent, TimelineOutcomeBuild, title_definitions
+from squid.core.i18n import tr
+from squid.core.pagination import ChronologicalSort, Page, PageSelector
+from squid.core.records.application.metrics import holder_metrics
+from squid.core.records.application.standings import StandingOutcome
+from squid.core.records.domain import RecordCriterion, RecordFact
+from squid.core.records.infrastructure.reads import (
+    RecordDefinition,
+    TimelineCurrent,
+    TimelineOutcome,
+    build_title_counts,
+    title_definitions,
+)
 from squid.core.tags.domain.models import TagModerationStatus
 from squid.core.tags.models import TagDefinition
 
 
-async def resolve_entries(session: AsyncSession, entries: Sequence[CollectionEntry]) -> tuple[CollectionItem, ...]:
-    """Resolve each kind in batches. Unpublished targets retain only the curator's note."""
-    build_ids = {row.build_id for row in entries if row.build_id is not None}
-    builds = await BuildRepository(lambda: session).get_public_mentions(tuple(build_ids))
-    build_names = {build.build_id: build.catalogue_name.inline for build in builds}
-    record_ids = {row.record_id for row in entries if row.record_id is not None}
-    records = await title_definitions(session, record_ids)
-    holders: dict[int, list[int]] = defaultdict(list)
-    if records:
-        for record_id, build_id in await session.execute(
-            select(TimelineCurrent.title_id, TimelineOutcomeBuild.build_id)
-            .join(TimelineOutcomeBuild, TimelineOutcomeBuild.outcome_id == TimelineCurrent.outcome_id)
-            .join(Build, Build.id == TimelineOutcomeBuild.build_id)
-            .where(
-                TimelineCurrent.title_id.in_(records.keys()),
-                TimelineCurrent.releases.is_(None),
-                TimelineOutcomeBuild.tied.is_(False),
-                Build.submission_status == BuildStatus.APPROVED,
-            )
-            .order_by(TimelineOutcomeBuild.build_id)
-        ):
-            holders[record_id].append(build_id)
-    tag_ids = {row.tag_id for row in entries if row.tag_id is not None}
-    tags = (
-        {
-            key: name
-            for key, name in await session.execute(
-                select(TagDefinition.id, TagDefinition.display_name).where(
-                    TagDefinition.id.in_(tag_ids),
-                    TagDefinition.withdrawn.is_(False),
-                    TagDefinition.moderation_status == TagModerationStatus.APPROVED,
-                )
-            )
-        }
-        if tag_ids
-        else {}
+async def public_people(session: AsyncSession, account_ids: set[int]) -> dict[int, CollectionPerson]:
+    if not account_ids:
+        return {}
+    rows = await session.execute(
+        select(Account, AccountProfile.display_name, AccountIdentity)
+        .outerjoin(AccountProfile, AccountProfile.account_id == Account.id)
+        .outerjoin(
+            AccountIdentity,
+            and_(
+                AccountIdentity.id == AccountProfile.avatar_identity_id,
+                AccountIdentity.account_id == Account.id,
+                AccountIdentity.is_public,
+            ),
+        )
+        .where(Account.id.in_(account_ids), Account.deleted_at.is_(None), AccountProfile.hidden.is_not(True))
     )
-    creator_ids = {row.creator_id for row in entries if row.creator_id is not None}
-    creators = (
-        {
-            key: (public_id, name)
-            for key, public_id, name in await session.execute(
-                select(Account.id, Account.public_account_id, AccountProfile.display_name)
-                .outerjoin(AccountProfile, AccountProfile.account_id == Account.id)
-                .where(Account.id.in_(creator_ids), Account.deleted_at.is_(None), AccountProfile.hidden.is_not(True))
-            )
-        }
-        if creator_ids
-        else {}
-    )
-    items = []
-    for row in entries:
-        target: CatalogueTarget | CreatorTarget | None = None
-        name = None
-        holder_ids = ()
-        if row.build_id is not None and row.build_id in build_names:
-            target = CatalogueTarget(kind="build", id=row.build_id)
-            name = build_names[row.build_id]
-        elif row.record_id is not None and row.record_id in records:
-            title, definition = records[row.record_id]
-            target = CatalogueTarget(kind="record", id=row.record_id)
-            name = definition.name_for_category(title.category.identity, title.base_title).inline
-            holder_ids = tuple(holders[row.record_id])
-        elif row.tag_id is not None and row.tag_id in tags:
-            target = CatalogueTarget(kind="tag", id=row.tag_id)
-            name = tags[row.tag_id]
-        elif row.creator_id is not None and row.creator_id in creators:
-            public_id, name = creators[row.creator_id]
-            target = CreatorTarget(kind="creator", id=public_id)
-        items.append(CollectionItem(row.id, row.note, target, name, holder_ids))
-    return tuple(items)
+    return {
+        account.id: CollectionPerson(account.public_account_id, name, avatar_url_for(identity) if identity else None)
+        for account, name, identity in rows
+    }
 
 
 class PostgresCollectionRepository:
-    def __init__(self, session: Callable[[], AsyncSession]):
+    def __init__(self, session: Callable[[], AsyncSession], builds: BuildRepository):
         self._session = session
+        self._builds = builds
 
     async def lock_owner_and_count(self, owner: int) -> int:
         session = self._session()
@@ -125,30 +95,152 @@ class PostgresCollectionRepository:
         await session.flush()
         await session.refresh(collection, ["revision", "updated_at"])
 
-    async def list_owned(self, owner: int, offset: int, limit: int) -> tuple[CollectionSummary, ...]:
-        return await self._list(select(Collection).where(Collection.owner_account_id == owner), offset, limit)
-
-    async def list_public(self, owner: UUID, offset: int, limit: int) -> tuple[CollectionSummary, ...]:
-        ids = public_account_ids()
-        statement = (
-            select(Collection)
-            .join(Account, Account.id == Collection.owner_account_id)
-            .join(ids, ids.c.account_id == Account.id)
-            .outerjoin(AccountProfile, AccountProfile.account_id == Account.id)
-            .where(
-                ids.c.public_id == owner,
-                Account.deleted_at.is_(None),
-                AccountProfile.hidden.is_not(True),
-                Collection.visibility == CollectionVisibility.PUBLIC,
+    async def list_page(
+        self,
+        owner: int | UUID,
+        viewer: int | None,
+        selector: PageSelector,
+        page_size: int,
+        target: CollectionTarget | None,
+    ) -> Page[CollectionSummary]:
+        statement = select(Collection)
+        if isinstance(owner, UUID):
+            ids = public_account_ids()
+            statement = (
+                statement.join(Account, Account.id == Collection.owner_account_id)
+                .join(ids, ids.c.account_id == Account.id)
+                .outerjoin(AccountProfile, AccountProfile.account_id == Account.id)
+                .where(
+                    ids.c.public_id == owner,
+                    Account.deleted_at.is_(None),
+                    AccountProfile.hidden.is_not(True),
+                    Collection.visibility == CollectionVisibility.PUBLIC,
+                )
             )
+        else:
+            statement = statement.where(Collection.owner_account_id == owner)
+        rows = (await self._session().scalars(statement)).all()
+        page = (selector.sort or ChronologicalSort.NEWEST).page(
+            rows,
+            selector=selector,
+            page_size=page_size,
+            identifier=lambda row: row.id,
+            created_at=lambda row: row.updated_at,
+            id_type=UUID,
         )
-        return await self._list(statement, offset, limit)
+        summaries = await self._summaries(page.items, viewer, target)
+        return Page(tuple(summaries), page.total, page.next, page.prev)
 
-    async def _list(self, statement: Select[Collection], offset: int, limit: int) -> tuple[CollectionSummary, ...]:
-        rows = await self._session().scalars(
-            statement.order_by(Collection.created_at.desc(), Collection.id).offset(offset).limit(limit)
+    async def _summaries(
+        self, rows: Sequence[Collection], viewer: int | None, target: CollectionTarget | None
+    ) -> list[CollectionSummary]:
+        """Only hydrate the first four visible builds in each header."""
+        if not rows:
+            return []
+        session = self._session()
+        owner_ids = {row.owner_account_id for row in rows}
+        people = await public_people(session, owner_ids)
+        e = CollectionEntry
+        available_build = (
+            select(Build.id).where(Build.id == e.build_id, Build.submission_status == BuildStatus.APPROVED).exists()
         )
-        return tuple(CollectionSummary(row.id, row.title, row.visibility, row.revision) for row in rows)
+        available_tag = (
+            select(TagDefinition.id)
+            .where(
+                TagDefinition.id == e.tag_id,
+                ~TagDefinition.withdrawn,
+                TagDefinition.moderation_status == TagModerationStatus.APPROVED,
+            )
+            .exists()
+        )
+        available_record = select(RecordDefinition.id).where(RecordDefinition.record_id == e.record_id).exists()
+        available_creator = (
+            select(Account.id)
+            .outerjoin(AccountProfile, AccountProfile.account_id == Account.id)
+            .where(Account.id == e.creator_id, Account.deleted_at.is_(None), AccountProfile.hidden.is_not(True))
+            .exists()
+        )
+        visible = or_(available_build, available_tag, available_record, available_creator)
+        ids = [row.id for row in rows]
+        owned = [row.id for row in rows if row.owner_account_id == viewer]
+        counts = dict(
+            (
+                await session.execute(
+                    select(e.collection_id, func.count())
+                    .where(e.collection_id.in_(ids), or_(e.collection_id.in_(owned), visible))
+                    .group_by(e.collection_id)
+                )
+            ).all()
+        )
+        matches: dict[UUID, UUID] = {}
+        if target is not None:
+            predicate = getattr(e, f"{target.kind}_id") == target.id
+            if isinstance(target, CreatorTarget):
+                public_ids = public_account_ids()
+                predicate = e.creator_id.in_(select(public_ids.c.account_id).where(public_ids.c.public_id == target.id))
+            for collection_id, entry_id in await session.execute(
+                select(e.collection_id, e.id).where(e.collection_id.in_(ids), predicate).order_by(e.position)
+            ):
+                matches.setdefault(collection_id, entry_id)
+        ranked = (
+            select(
+                e.collection_id,
+                e.build_id,
+                func.row_number().over(partition_by=e.collection_id, order_by=e.position).label("ordinal"),
+            )
+            .where(e.collection_id.in_(ids), available_build)
+            .subquery()
+        )
+        first = (
+            await session.execute(
+                select(ranked.c.collection_id, ranked.c.build_id)
+                .where(ranked.c.ordinal <= 4)
+                .order_by(ranked.c.ordinal)
+            )
+        ).all()
+        previews = {
+            b.build_id: b.preview for b in await self._builds.get_public_mentions(tuple({key for _, key in first}))
+        }
+        thumbnails = defaultdict(list)
+        for collection_id, build_id in first:
+            if preview := previews.get(build_id):
+                thumbnails[collection_id].append(preview)
+        return [
+            CollectionSummary(
+                row.id,
+                row.title,
+                row.visibility,
+                row.revision,
+                people.get(row.owner_account_id),
+                row.description,
+                row.updated_at.to_stdlib(),
+                counts.get(row.id, 0),
+                tuple(thumbnails[row.id]),
+                matches.get(row.id),
+            )
+            for row in rows
+        ]
+
+    async def detail(self, row: Collection, *, owned: bool) -> CollectionDetail:
+        session = self._session()
+        await session.flush()
+        entries = await self.entries(row.id)
+        items = tuple(item for item in await self.resolve(entries) if owned or item.target is not None)
+        builds = [item.card for item in items if isinstance(item.card, PublicBuildSummary)]
+        people = await public_people(session, {row.owner_account_id})
+        return CollectionDetail(
+            row.id,
+            row.title,
+            row.visibility,
+            row.revision,
+            people.get(row.owner_account_id),
+            row.description,
+            row.updated_at.to_stdlib(),
+            len(items),
+            tuple(b.preview for b in builds[:4] if b.preview),
+            None,
+            items,
+        )
 
     async def get(self, collection_id: UUID, *, editing: bool) -> Collection | None:
         return await self._session().get(Collection, collection_id, with_for_update={"read": not editing})
@@ -163,7 +255,86 @@ class PostgresCollectionRepository:
         )
 
     async def resolve(self, entries: Sequence[CollectionEntry]) -> tuple[CollectionItem, ...]:
-        return await resolve_entries(self._session(), entries)
+        build_ids = {row.build_id for row in entries if row.build_id is not None}
+        session = self._session()
+        builds = self._builds
+        counts = await build_title_counts(session, build_ids)
+        summaries = {
+            build.id: replace(build, record_summary=counts.get(build.id, build.record_summary))
+            for build in await builds.get_public_summaries(tuple(build_ids))
+        }
+        record_ids = {row.record_id for row in entries if row.record_id is not None}
+        records = await title_definitions(session, record_ids)
+        record_cards = {}
+        if records:
+            outcomes = {
+                key: StandingOutcome.from_payload(payload)
+                for key, payload in await session.execute(
+                    select(TimelineCurrent.title_id, TimelineOutcome.payload)
+                    .join(TimelineOutcome, TimelineOutcome.id == TimelineCurrent.outcome_id)
+                    .where(TimelineCurrent.title_id.in_(records.keys()), TimelineCurrent.releases.is_(None))
+                )
+            }
+            holder_ids = {holder.build_id for outcome in outcomes.values() for holder in outcome.holders}
+            mentions = {b.build_id: b for b in await builds.get_public_mentions(tuple(holder_ids))}
+            for key, (title, definition) in records.items():
+                name = definition.name_for_category(title.category.identity, title.base_title)
+                slug = re.sub(
+                    r"[^a-z0-9]+",
+                    "-",
+                    "".join(
+                        c for c in unicodedata.normalize("NFKD", name.inline) if not unicodedata.combining(c)
+                    ).lower(),
+                ).strip("-")
+                criterion = RecordCriterion(title.base_title)
+                holders = [h for h in outcomes.get(key, StandingOutcome()).holders if h.build_id in mentions]
+                primary = criterion.comparison_fields(title.category.identity.kind)[0]
+                metric_name = {RecordFact.FIXED_VOLUME: "volume", RecordFact.COMPLETION_AT: "completion_at"}.get(
+                    primary, f"{primary}_time"
+                )
+                metrics = holder_metrics(title.build_kind, holders[0].measurement) if holders else {}
+                record_cards[key] = CollectionRecord(
+                    name,
+                    title.category.identity.edition,
+                    slug,
+                    criterion,
+                    metrics.get(metric_name),
+                    tuple(mentions[h.build_id] for h in holders),
+                )
+        tag_ids = {row.tag_id for row in entries if row.tag_id is not None}
+        tags = (
+            {
+                tag.id: CollectionTag(tag.display_name, tag.slug, tag.semantic_kind, tag.description)
+                for tag in await session.scalars(
+                    select(TagDefinition).where(
+                        TagDefinition.id.in_(tag_ids),
+                        TagDefinition.withdrawn.is_(False),
+                        TagDefinition.moderation_status == TagModerationStatus.APPROVED,
+                    )
+                )
+            }
+            if tag_ids
+            else {}
+        )
+        people = await public_people(session, {row.creator_id for row in entries if row.creator_id is not None})
+        items = []
+        for row in entries:
+            target: CollectionTarget | None = None
+            card: PublicBuildSummary | CollectionRecord | CollectionTag | CollectionPerson | None = None
+            if row.build_id is not None and row.build_id in summaries:
+                target = CatalogueTarget(kind="build", id=row.build_id)
+                card = summaries[row.build_id]
+            elif row.record_id is not None and row.record_id in record_cards:
+                target = CatalogueTarget(kind="record", id=row.record_id)
+                card = record_cards[row.record_id]
+            elif row.tag_id is not None and row.tag_id in tags:
+                target = CatalogueTarget(kind="tag", id=row.tag_id)
+                card = tags[row.tag_id]
+            elif row.creator_id is not None and row.creator_id in people:
+                card = people[row.creator_id]
+                target = CreatorTarget(kind="creator", id=card.id)
+            items.append(CollectionItem(row.id, row.note, target, card))
+        return tuple(items)
 
     async def append(
         self, collection_id: UUID, position: int, target: CollectionTarget, note: str | None
@@ -191,6 +362,9 @@ class PostgresCollectionRepository:
             .limit(1)
         )
         if await self._session().scalar(duplicate) is not None:
-            raise ConflictError(code=ErrorCode.COLLECTION_DUPLICATE_ENTRY)
+            raise ConflictError(
+                tr(t"collection-duplicate-entry = This item is already in the collection."),
+                code=ErrorCode.COLLECTION_DUPLICATE_ENTRY,
+            )
         self._session().add(entry)
         return entry

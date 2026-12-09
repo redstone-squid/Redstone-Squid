@@ -1,6 +1,7 @@
 from dataclasses import replace
 from functools import partial
 from types import SimpleNamespace
+from uuid import UUID
 
 import anyio
 import httpx
@@ -16,6 +17,7 @@ from squid.core.accounts.models import Account, AccountProfile
 from squid.core.actors import AnonymousActor
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import Door
+from squid.core.collections.models import Collection, CollectionEntry
 from squid.core.collections.service import CollectionService
 from squid.core.records.application import RecordComputationService
 from squid.core.records.domain import BuildKind
@@ -77,7 +79,7 @@ async def test_mixed_collection_through_rest(
         assert created.json()["visibility"] == "private"
         path = f"/collections/{created.json()['id']}"
         discovery_path = f"/accounts/{owner.public_account_id}/collections"
-        assert (await client.get("/collections")).json()[0]["id"] == created.json()["id"]
+        assert (await client.get("/collections")).json()["items"][0]["id"] == created.json()["id"]
         targets = [
             ("build", door.id),
             ("record", record.title_id),
@@ -89,7 +91,15 @@ async def test_mixed_collection_through_rest(
             assert added.status_code == 200, added.text
         detail = (await client.get(path)).json()
         assert [e["target"] for e in detail["entries"]] == [{"kind": k, "id": v} for k, v in targets]
-        assert detail["entries"][1]["holder_build_ids"] == [door.id]
+        assert [h["build_id"] for h in detail["entries"][1]["card"]["holders"]] == [door.id]
+        duplicate = await client.post(f"{path}/entries", json={"target": {"kind": "build", "id": door.id}})
+        assert duplicate.status_code == 409
+        listing = (await client.get("/collections", params={"build_id": door.id})).json()
+        assert listing["items"][0]["entry_id"] == detail["entries"][0]["id"]
+        assert listing["items"][0]["entry_count"] == 4
+        assert detail["entries"][0]["card"]["id"] == door.id
+        assert detail["entries"][1]["card"]["slug"]
+        assert detail["entries"][3]["card"]["slug"] == "woven"
         first, _, _, last = [e["id"] for e in detail["entries"]]
         moved = await client.put(f"{path}/entries/{last}/position", json={"before_entry_id": first})
         assert [e["note"] for e in moved.json()["entries"]] == ["tag", "build", "record", "creator"]
@@ -98,33 +108,34 @@ async def test_mixed_collection_through_rest(
         )
         assert stale.status_code == 412
         assert (await visitor.get(path)).status_code == 404
-        assert (await visitor.get(discovery_path)).json() == []
+        assert (await visitor.get(discovery_path)).json()["items"] == []
 
         unlisted = await client.put(path, json={"title": "Examples", "visibility": "unlisted"})
         assert unlisted.status_code == 200, unlisted.text
         assert (await visitor.get(path)).json()["visibility"] == "unlisted"
-        assert (await visitor.get(discovery_path)).json() == []
+        assert (await visitor.get(discovery_path)).json()["items"] == []
 
         published = await client.put(path, json={"title": "Examples", "visibility": "public"})
         assert published.status_code == 200, published.text
         listing = await visitor.get(discovery_path)
         assert listing.status_code == 200, listing.text
-        assert listing.json() == [{key: published.json()[key] for key in ("id", "title", "visibility", "revision")}]
-        assert (await visitor.get(discovery_path, params={"offset": 1})).json() == []
+        assert listing.json()["items"] == [{key: value for key, value in published.json().items() if key != "entries"}]
+        assert (await visitor.get(discovery_path, params={"offset": 1})).json()["items"] == []
 
         unshared = await client.put(path, json={"title": "Examples", "visibility": "private"})
         assert unshared.status_code == 200, unshared.text
         assert (await visitor.get(path)).status_code == 404
-        assert (await visitor.get(discovery_path)).json() == []
+        assert (await visitor.get(discovery_path)).json()["items"] == []
 
         published = await client.put(path, json={"title": "Examples", "visibility": "public"})
         assert published.status_code == 200, published.text
         async with sessions.begin() as session:
             session.add(AccountProfile(account_id=owner.id, hidden=True))
-        assert (await visitor.get(discovery_path)).json() == []
+        assert (await visitor.get(discovery_path)).json()["items"] == []
         shared = (await visitor.get(path)).json()["entries"]
-        assert shared[-1]["target"] is None
-        assert shared[-1]["title"] is None
+        assert all(entry["target"] for entry in shared)
+        assert len(shared) == 3
+        assert (await client.get(path)).json()["entries"][-1]["target"] is None
 
         before = await client.get(path)
         async with sessions.begin() as session:
@@ -140,3 +151,43 @@ async def test_mixed_collection_through_rest(
         assert removed.status_code == 200
         assert removed.json()["revision"] == after.json()["revision"] + 1
         assert (await client.get(path)).headers["etag"] == removed.headers["etag"]
+
+        invalid = await client.post(
+            "/collections", json={"title": "Missing", "first_entry": {"target": {"kind": "build", "id": 2**62}}}
+        )
+        assert invalid.status_code == 404
+        assert (await client.get("/collections")).json()["total"] == 1
+        new = await client.post(
+            "/collections",
+            json={
+                "title": "One",
+                "description": "An example.",
+                "first_entry": {"target": {"kind": "build", "id": door.id}},
+            },
+        )
+        assert new.status_code == 201
+        assert new.json()["entry_count"] == 1
+        assert new.json()["description"] == "An example."
+        latest = (await client.get("/collections", params={"page_size": 1})).json()
+        assert latest["total"] == 2
+        assert latest["items"][0]["id"] == new.json()["id"]
+        next_page = (
+            await client.get("/collections", params={"page_size": 1, "cursor": latest["next"]["cursor"]})
+        ).json()
+        assert next_page["items"][0]["id"] == created.json()["id"]
+
+        # Existing collections can contain duplicate targets from before the write limit.
+        async with sessions.begin() as session:
+            session.add_all(Collection(owner_account_id=owner.id, title="Existing") for _ in range(198))
+            session.add_all(
+                CollectionEntry(collection_id=UUID(new.json()["id"]), position=position, build_id=door.id)
+                for position in range(1, 500)
+            )
+        limit = await client.post("/collections", json={"title": "Overflow"})
+        assert limit.status_code == 409
+        assert limit.json()["code"] == "COLLECTION_LIMIT"
+        entry_limit = await client.post(
+            f"/collections/{new.json()['id']}/entries", json={"target": {"kind": "record", "id": record.title_id}}
+        )
+        assert entry_limit.status_code == 409
+        assert entry_limit.json()["code"] == "COLLECTION_ENTRY_LIMIT"

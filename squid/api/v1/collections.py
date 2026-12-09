@@ -5,26 +5,31 @@ from uuid import UUID
 
 from litestar import Response, Router, delete, get, post, put
 from litestar.di import NamedDependency, Provide
-from litestar.params import FromPath, HeaderParameter, JSONBody, QueryParameter, SkipValidation
+from litestar.params import FromPath, FromQuery, HeaderParameter, JSONBody, QueryParameter, SkipValidation
 from pydantic import BaseModel, Field
 
 from squid.api.contract import ANONYMOUS, DEVICE, WEB, WEB_WRITE, contract, transport_only
 from squid.api.dependencies import Application, CurrentCaller
 from squid.api.errors import responses
 from squid.api.idempotency import reserve_idempotent_request
+from squid.api.pagination import CursorParam, OffsetParam, Page, PageSizeParam, resolve_selector
 from squid.api.revisions import EDIT_ETAG, expected_revision, revision_etag
 from squid.api.security import requires
 from squid.core.collections.service import (
     AddEntry,
+    CatalogueTarget,
     CollectionCreate,
     CollectionDetail,
     CollectionSettings,
     CollectionSummary,
+    CreatorTarget,
     EditNote,
     MoveEntry,
     RemoveEntry,
 )
 from squid.core.edits.domain import EditTarget, Revision
+from squid.core.errors import ValidationError
+from squid.core.pagination import ChronologicalSort
 from squid.core.permissions.domain.catalogue import ACCOUNT_SELF_MANAGE, ACCOUNT_SELF_READ
 
 IfMatch = Annotated[str | None, HeaderParameter(name="If-Match")]
@@ -50,7 +55,7 @@ def precondition(collection_id: UUID, if_match: str | None) -> int | None:
 @get(
     "/",
     operation_id="collections_list",
-    responses=responses(401, 403, 422, 503),
+    responses=responses(400, 401, 403, 422, 503),
     security=[WEB, DEVICE],
     opt=contract(cli=transport_only()),
     guards=[requires(ACCOUNT_SELF_READ)],
@@ -58,11 +63,30 @@ def precondition(collection_id: UUID, if_match: str | None) -> int | None:
 async def list_collections(
     application: Application,
     caller: CurrentCaller,
-    offset: Annotated[int, QueryParameter(ge=0)] = 0,
-    limit: Annotated[int, QueryParameter(ge=1, le=100)] = 50,
-) -> tuple[CollectionSummary, ...]:
-    """List the caller's collections, newest first."""
-    return await application.collections.list_owned(offset, limit)
+    page_size: PageSizeParam = 20,
+    offset: OffsetParam = None,
+    cursor: CursorParam = None,
+    sort: FromQuery[ChronologicalSort] = ChronologicalSort.NEWEST,
+    build_id: Annotated[int | None, QueryParameter(ge=1, le=2**63 - 1)] = None,
+    record_id: Annotated[int | None, QueryParameter(ge=1, le=2**63 - 1)] = None,
+    creator_id: FromQuery[UUID | None] = None,
+    tag_id: Annotated[int | None, QueryParameter(ge=1, le=2**63 - 1)] = None,
+) -> Page[CollectionSummary]:
+    """List collections by last edit, optionally showing membership of one target."""
+    if sum(value is not None for value in (build_id, record_id, creator_id, tag_id)) > 1:
+        msg = "Select at most one collection target."
+        raise ValidationError(msg)
+    target = None
+    if build_id is not None:
+        target = CatalogueTarget(kind="build", id=build_id)
+    elif record_id is not None:
+        target = CatalogueTarget(kind="record", id=record_id)
+    elif creator_id is not None:
+        target = CreatorTarget(kind="creator", id=creator_id)
+    elif tag_id is not None:
+        target = CatalogueTarget(kind="tag", id=tag_id)
+    selector = resolve_selector(offset=offset, cursor=cursor, sort=sort)
+    return Page.from_domain(await application.collections.list_owned(selector, page_size, target))
 
 
 @get(
