@@ -19,9 +19,16 @@
   import FilterButton from "@/ui/patterns/FilterButton.svelte";
   import FilterPanel from "@/ui/patterns/FilterPanel.svelte";
   import SearchBox from "@/ui/patterns/SearchBox.svelte";
+  import TextField from "@/ui/forms/TextField.svelte";
+  import FieldGroup from "@/ui/forms/FieldGroup.svelte";
+  import { metricLabel } from "./presentation";
+  import { searchFieldLabel } from "@/locales/vocabulary.gen";
   import OpeningFilter from "./OpeningFilter.svelte";
   import {
     DOOR_TYPES,
+    boundsFor,
+    measurementsFor,
+    type Bound,
     hasFilters,
     NO_FILTERS,
     readRecordsState,
@@ -178,6 +185,11 @@
     creator: exhausted(choices.creators),
     tags: exhausted(choices.tags),
   });
+  const measures = $derived(measurementsFor(filters.kind));
+  const measureGroups = $derived([
+    { title: m.recordsFilterSize(), fields: measures.size, unit: m.recordsFilterBlocks() },
+    { title: m.recordsFilterSpeed(), fields: measures.speed, unit: m.recordsFilterTicks() },
+  ]);
   const any = { value: "", label: m.recordsFilterAny() };
 </script>
 
@@ -402,6 +414,36 @@
   >
     {@render panel(["tag"], m.recordsTagsTitle(), tagFields)}
   </FilterButton>
+  {#each measureGroups.filter((group) => group.fields.length > 0) as group (group.title)}
+    {@const bounds = boundsFor(group.fields)}
+    {@const destination = form(bounds)}
+    <FilterButton
+      label={group.title}
+      active={bounds.some((key) => filters.measurements[key] !== undefined)}
+      clearHref={go(Object.fromEntries(bounds.map((key) => [key, null])))}
+      labels={{ clear: m.recordsFilterClear({ filter: group.title }) }}
+    >
+      <FilterPanel {...destination} title={group.title} applyLabel={m.recordsFilterApply()}>
+        {#each group.fields as field (field)}
+          {@const label = searchFieldLabel(field) ?? metricLabel(field)}
+          <FieldGroup {label} layout="row" compound>
+            {#each ["min", "max"] as end (end)}
+              {@const key = `${field}_${end}` as Bound}
+              <TextField
+                name={key}
+                label={end === "min" ? m.recordsFilterMinimum() : m.recordsFilterMaximum()}
+                value={String(filters.measurements[key] ?? "")}
+                suffix={group.unit}
+                width="sm"
+                inputmode="numeric"
+                pattern="[0-9]+"
+              />
+            {/each}
+          </FieldGroup>
+        {/each}
+      </FilterPanel>
+    </FilterButton>
+  {/each}
   {#if hasFilters(filters)}
     <Link href={go(NO_FILTERS)} variant="standalone">{m.recordsClearFilters()}</Link>
   {/if}

@@ -42,6 +42,7 @@ describe("records page", () => {
         ),
       ),
     ).toEqual({
+      measurements: {},
       edition: "Java",
       kind: "door",
       scope: "all_time",

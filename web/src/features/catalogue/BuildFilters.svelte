@@ -1,7 +1,8 @@
 <script lang="ts">
-  import type { OpeningChoice } from "@/generated/types.gen";
+  import type { BuildTagChoices, OpeningChoice } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
   import { formatList } from "@/locales/format";
+  import Text from "@/ui/content/Text.svelte";
   import Link from "@/ui/content/Link.svelte";
   import ChoiceGroup from "@/ui/forms/ChoiceGroup.svelte";
   import FilterBar from "@/ui/patterns/FilterBar.svelte";
@@ -10,15 +11,9 @@
   import { buildsRoute, readBuildsState } from "./builds-route";
   import OpeningFilter from "./OpeningFilter.svelte";
 
-  /**
-   * The builds page's filters, as on the records page: the door opening on a row of its own,
-   * and the tags a tag page sent the visitor with. The tags pill shows only those tags, so it
-   * appears only when some are chosen, until the API offers tag choices (api-gaps item 102).
-   */
   type Props = {
     url: URL;
-    /** Names of the chosen tags by slug; a tag missing here shows its slug. */
-    tagNames: Record<string, string>;
+    choices: BuildTagChoices;
     /** Suggested door openings; empty unless the page lists doors. */
     openings: OpeningChoice[];
     /** Why the API rejected the opening expression; the listing then ignores it. */
@@ -31,7 +26,7 @@
   let url = $state(props.url);
   // svelte-ignore state_referenced_locally
   let data = $state({
-    tagNames: props.tagNames,
+    choices: props.choices,
     openings: props.openings,
     openingError: props.openingError,
   });
@@ -41,7 +36,14 @@
   // Changing what is listed starts again from the first page.
   const go = (changes: Parameters<typeof nav.update>[0]) => nav.update({ ...changes, page: null });
   const tagForm = $derived(nav.form(["tag"], { page: null }));
-  const named = (slug: string) => data.tagNames[slug] ?? slug;
+  const groups = $derived([
+    { title: m.recordsFilterPattern(), options: data.choices.patterns },
+    { title: m.recordsFilterRestrictions(), options: data.choices.restrictions },
+    { title: m.buildsTags(), options: data.choices.tags },
+  ]);
+  const known = $derived(
+    new Map(groups.flatMap(({ options }) => options.map((o) => [o.value, o.name] as const))),
+  );
 </script>
 
 <FilterBar
@@ -61,31 +63,51 @@
       href={(opening) => go({ opening })}
     />
   {/if}
-  {#if filters.tags.length > 0}
+  {#each groups as group (group.title)}
+    {@const selected = filters.tags.filter(
+      (slug) =>
+        group.options.some((o) => o.value === slug) ||
+        (!known.has(slug) && group.title === m.buildsTags()),
+    )}
+    {@const others = filters.tags.filter((slug) => !selected.includes(slug))}
+    {@const options = [
+      ...selected.filter((slug) => !known.has(slug)).map((value) => ({ value, label: value })),
+      ...group.options.map((o) => ({
+        value: o.value,
+        label: o.name,
+        disabled: !o.available && !selected.includes(o.value),
+      })),
+    ]}
     <FilterButton
-      label={m.buildsTags()}
-      value={formatList(filters.tags.map(named))}
-      active
-      clearHref={go({ tag: null })}
-      labels={{ clear: m.buildsRemoveFilter({ filter: m.buildsTags() }) }}
+      label={group.title}
+      value={selected.length > 0
+        ? formatList(selected.map((slug) => known.get(slug) ?? slug))
+        : m.recordsFilterAny()}
+      active={selected.length > 0}
+      muted={!group.options.some((option) => option.available)}
+      clearHref={go({ tag: others })}
+      labels={{ clear: m.buildsRemoveFilter({ filter: group.title }) }}
     >
       <FilterPanel
         action={tagForm.action}
-        hidden={tagForm.hidden}
-        title={m.buildsTags()}
+        hidden={[...tagForm.hidden, ...others.map((value): [string, string] => ["tag", value])]}
+        title={group.title}
         applyLabel={m.buildsApply()}
       >
         <ChoiceGroup
           type="checkbox"
           name="tag"
-          label={m.buildsTags()}
+          label={group.title}
           labelVisibility="hidden"
-          options={filters.tags.map((slug) => ({ value: slug, label: named(slug) }))}
-          value={filters.tags}
+          {options}
+          value={selected}
         />
+        {#if !group.options.some((option) => option.available)}
+          <Text size="sm" tone="muted">{m.recordsFilterNoneLeft()}</Text>
+        {/if}
       </FilterPanel>
     </FilterButton>
-  {/if}
+  {/each}
   {#if filters.opening !== "" || filters.tags.length > 0}
     <Link href={go({ opening: null, tag: null })} variant="standalone"
       >{m.buildsClearFilters()}</Link

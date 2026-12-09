@@ -26,6 +26,7 @@ import type {
   PublicBuildSummary,
   SearchResultPage as SearchPage,
   BuildsListResponse,
+  BuildsChoicesResponse,
   BuildsOpeningsResponse,
   RecordsListResponse,
   BuildSchematicsListResponse,
@@ -1163,7 +1164,13 @@ async function routeRequest(request: Request): Promise<Response> {
   }
 
   if (url.pathname === "/v1/builds") return json(buildPage(url) satisfies BuildsListResponse);
-  if (url.pathname === "/v1/builds/choices") return json(recordChoices(url));
+  if (url.pathname === "/v1/builds/choices") {
+    return json({
+      patterns: filterOptions.patterns.map((option) => ({ ...option, available: true })),
+      restrictions: filterOptions.restrictions.map((option) => ({ ...option, available: true })),
+      tags: filterOptions.tags.map((option) => ({ ...option, available: true })),
+    } satisfies BuildsChoicesResponse);
+  }
   if (url.pathname === "/v1/builds/openings")
     return json([
       { expression: "5x5", builds: 1 },

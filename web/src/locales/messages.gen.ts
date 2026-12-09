@@ -2789,6 +2789,78 @@ export function recordsTagsTitle(locale: Locale = getLocale()): string {
   }
 }
 
+/** Build size */
+export function recordsFilterSize(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Build size";
+    case "zh-CN":
+      return "机器尺寸";
+    case "en-XA":
+      return "[" + "Ɓûîļđ šîžé" + "····]";
+  }
+}
+
+/** Speed */
+export function recordsFilterSpeed(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Speed";
+    case "zh-CN":
+      return "速度";
+    case "en-XA":
+      return "[" + "Šþééđ" + "··]";
+  }
+}
+
+/** blocks */
+export function recordsFilterBlocks(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "blocks";
+    case "zh-CN":
+      return "方块";
+    case "en-XA":
+      return "[" + "ƀļöçķš" + "···]";
+  }
+}
+
+/** game ticks */
+export function recordsFilterTicks(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "game ticks";
+    case "zh-CN":
+      return "游戏刻";
+    case "en-XA":
+      return "[" + "ĝåɱé ţîçķš" + "····]";
+  }
+}
+
+/** Minimum */
+export function recordsFilterMinimum(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Minimum";
+    case "zh-CN":
+      return "最小值";
+    case "en-XA":
+      return "[" + "Ṁîñîɱûɱ" + "···]";
+  }
+}
+
+/** Maximum */
+export function recordsFilterMaximum(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Maximum";
+    case "zh-CN":
+      return "最大值";
+    case "en-XA":
+      return "[" + "Ṁåẋîɱûɱ" + "···]";
+  }
+}
+
 /** Door type */
 export function recordsFilterDoorType(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -9990,18 +10062,6 @@ export function reviewCount(args: { count: number }, locale: Locale = getLocale(
       return formatNumber(locale, args.count);
     case "en-XA":
       return "[" + formatNumber(locale, args.count) + "]";
-  }
-}
-
-/** { NUMBER($count) }+ */
-export function reviewCountMore(args: { count: number }, locale: Locale = getLocale()): string {
-  switch (locale) {
-    case "en":
-      return formatNumber(locale, args.count) + "+";
-    case "zh-CN":
-      return formatNumber(locale, args.count) + "+";
-    case "en-XA":
-      return "[" + formatNumber(locale, args.count) + "+" + "·]";
   }
 }
 

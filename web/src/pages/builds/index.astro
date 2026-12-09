@@ -3,7 +3,7 @@ import BuildFilters from "@/features/catalogue/BuildFilters.svelte";
 import { buildsQuery, buildsRoute, readBuildsState } from "@/features/catalogue/builds-route";
 import BuildsPage from "@/features/catalogue/BuildsPage.svelte";
 import { ApiError } from "@/api-client/api-error";
-import { buildsList, buildsOpenings, tagsLookup } from "@/generated/sdk.gen";
+import { buildsChoices, buildsList, buildsOpenings } from "@/generated/sdk.gen";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import * as m from "@/locales/messages.gen";
 import { load } from "@/server/api";
@@ -19,7 +19,7 @@ const listingFor = () =>
 // listing ignores it. The page is still a whole listing, so it answers 200: the filters swap
 // it in place, and the browser would log a 400 as an error.
 let openingError: string | undefined;
-const [listing, openings, ...tags] = await Promise.all([
+const [listing, openings] = await Promise.all([
   listingFor().catch((caught: unknown) => {
     if (!(caught instanceof ApiError) || caught.status !== 400 || state.opening === "")
       throw caught;
@@ -35,12 +35,14 @@ const [listing, openings, ...tags] = await Promise.all([
         }),
       )
     : [],
-  // Chips and search clauses name the chosen tags. An unknown slug keeps its slug.
-  ...state.tags.map(async (slug) => {
-    const { data } = await tagsLookup({ client: Astro.locals.api, query: { slug } });
-    return [slug, data?.name ?? slug] as const;
-  }),
 ]);
+const choices = await load(buildsChoices({ client: Astro.locals.api, query: buildsQuery(state) }));
+const tagNames = Object.fromEntries(
+  [...choices.patterns, ...choices.restrictions, ...choices.tags].map(({ value, name }) => [
+    value,
+    name,
+  ]),
+);
 const { last, ...pagination } = pageLinks(Astro.url, address, listing);
 // An old link, or a listing that shrank, can ask for a page past the end.
 const pastEnd = listing.items.length === 0 && last !== null;
@@ -56,17 +58,10 @@ if (pastEnd) Astro.response.status = 404;
     url={Astro.url}
     {state}
     {listing}
-    tagNames={Object.fromEntries(tags)}
+    {tagNames}
     {pagination}
     lastPage={pastEnd ? last : null}
   >
-    <BuildFilters
-      slot="filters"
-      client:idle
-      url={Astro.url}
-      tagNames={Object.fromEntries(tags)}
-      {openings}
-      {openingError}
-    />
+    <BuildFilters slot="filters" client:idle url={Astro.url} {choices} {openings} {openingError} />
   </BuildsPage>
 </CatalogueLayout>

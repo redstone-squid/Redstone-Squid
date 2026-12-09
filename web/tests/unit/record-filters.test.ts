@@ -67,6 +67,14 @@ it("submits the latest typed query with the active filters and starts on page on
   });
 });
 
+it("keeps size bounds across kinds and sends timings for that kind", () => {
+  const values = query(
+    "kind=extender&width_min=1&volume_max=240&retraction_time_min=0&opening_time_max=3",
+  );
+  expect(values).toMatchObject({ width_min: 1, volume_max: 240, retraction_time_min: 0 });
+  expect(values).not.toHaveProperty("opening_time_max");
+});
+
 it("asks the API for any chosen pattern unless the visitor wants all of them", () => {
   expect(query("pattern=regular&pattern=funnel")).toMatchObject({
     pattern_slug: ["regular", "funnel"],

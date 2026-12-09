@@ -111,6 +111,30 @@ const SORTS = ["catalogue", "recently_changed"] as const satisfies readonly Reco
 export const RECORD_VIEWS = ["series", "grid"] as const;
 export type RecordsView = (typeof RECORD_VIEWS)[number];
 
+const SIZE = ["width", "height", "depth", "volume"] as const;
+const ENTRANCE_SPEED = ["opening_time", "closing_time"] as const;
+const EXTENDER_SPEED = ["extension_time", "retraction_time"] as const;
+const MEASUREMENTS = [...SIZE, ...ENTRANCE_SPEED, ...EXTENDER_SPEED] as const;
+export type Measurement = (typeof MEASUREMENTS)[number];
+export type Bound = `${Measurement}_${"min" | "max"}`;
+export const boundsFor = (measures: readonly Measurement[]): Bound[] =>
+  measures.flatMap((m) => [`${m}_min`, `${m}_max`] as const);
+export function measurementsFor(kind: RecordsKind) {
+  const speed =
+    kind === "all"
+      ? [...ENTRANCE_SPEED, ...EXTENDER_SPEED]
+      : kind === "extender"
+        ? EXTENDER_SPEED
+        : kind === "utility"
+          ? []
+          : ENTRANCE_SPEED;
+  return { size: SIZE, speed };
+}
+const bounds = boundsFor(MEASUREMENTS);
+const boundFields = Object.fromEntries(bounds.map((key) => [key, integer])) as Record<
+  Bound,
+  typeof integer
+>;
 export type RecordsState = {
   edition: Edition;
   kind: RecordsKind;
@@ -138,10 +162,12 @@ export type RecordsState = {
   /** Creator name IDs on one current holder build. */
   creators: string[];
   creatorMatch: SetMatchMode;
+  measurements: Partial<Record<Bound, number>>;
 };
 
 /** A query update that removes every filter, keeping the kind, scope, view and sort. */
 export const NO_FILTERS = {
+  ...Object.fromEntries(bounds.map((key) => [key, null])),
   opening: null,
   door_type: null,
   pattern: null,
@@ -156,6 +182,7 @@ export const NO_FILTERS = {
 /** Whether `state` narrows the listing beyond its kind and scope. */
 export function hasFilters(state: RecordsState): boolean {
   return (
+    Object.keys(state.measurements).length > 0 ||
     state.opening !== "" ||
     state.doorType !== null ||
     state.patterns.length > 0 ||
@@ -169,6 +196,7 @@ export function hasFilters(state: RecordsState): boolean {
 const listing = defineDynamicRoute(
   "/records/:edition",
   {
+    ...boundFields,
     q: trimmedText,
     kind: oneOf(RECORD_KINDS),
     scope: scalar(readRecordScope),
@@ -208,8 +236,15 @@ export function readRecordsState(edition: Edition, params: URLSearchParams): Rec
   const query = recordsRoute(edition).read(params);
   const kind = query.kind ?? "door";
   const view = kind === "all" ? "grid" : (query.view ?? "series");
+  const { size, speed } = measurementsFor(kind);
+  const measurements: RecordsState["measurements"] = {};
+  for (const bound of boundsFor([...size, ...speed])) {
+    const value = query[bound];
+    if (value !== undefined && value >= 0) measurements[bound] = value;
+  }
   const restrictions = [...new Set(query.restriction)];
   return {
+    measurements,
     edition,
     kind,
     scope: query.scope,
@@ -232,6 +267,7 @@ export function readRecordsState(edition: Edition, params: URLSearchParams): Rec
 export function recordsFilterQuery(state: RecordsState) {
   const tags = [...state.restrictions, ...state.tags];
   return {
+    ...state.measurements,
     edition: state.edition,
     version: state.scope,
     build_kind: state.kind === "all" ? undefined : [state.kind],

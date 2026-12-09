@@ -7,11 +7,15 @@ it("shows the builds page's opening and tags, each removable on its own", () => 
   const url = new URL("https://catalogue.test/builds?kind=door&opening=3x3&tag=zero-tick&page=2");
   render(BuildFilters, {
     url,
-    tagNames: { "zero-tick": "Zero tick" },
+    choices: {
+      patterns: [],
+      restrictions: [],
+      tags: [{ value: "zero-tick", name: "Zero tick", available: true, restriction_type: null }],
+    },
     openings: [{ expression: "3x3", builds: 4 }],
   });
 
-  expect(screen.getByRole("searchbox", { name: m.doorOpeningLabel() })).toHaveValue("3x3");
+  expect(screen.getByRole("textbox", { name: m.doorOpeningLabel() })).toHaveValue("3x3");
   expect(screen.getByRole("link", { name: m.doorOpeningAny() })).toHaveAttribute(
     "href",
     "/builds?kind=door&tag=zero-tick",
