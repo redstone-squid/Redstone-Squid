@@ -4,6 +4,18 @@ The UI is designed for what users need; these are the API changes that design re
 
 Items are grouped by area. Their numbers are stable so screen designs can refer to them.
 
+### Patterns and restrictions
+
+Patterns and restrictions get their own pages, `/patterns` and `/restrictions`, replacing the single glossary on P11 and P12. `/tags` keeps community tags and a search across every kind. A pattern is what a door looks like, so its page leads with a picture; a restriction is a rule, usually one tier of a family, so its page leads with the definition and the tiers.
+
+107. **Groups and rules order.** The pages follow the door rules' sections, but only restrictions carry one (`restriction_type`). Give each pattern a `group`: door block arrangement, door block composition, hallway arrangement, hallway composition, or modifier (Vertical, Reversed, Inverted, Dual, Slab-Shifted, which change another pattern). Add a `rules` sort to `GET /v1/tags` that orders by group, then the official `rank`, so tiers and patterns appear as the rules list them.
+108. **Tier families.** Most restrictions are tiers: Super, Full, Semi and Quart Seamless; Super, Full and Semi Sync; the hipster and flush tiers. A higher tier implies the lower one, so declare each as `is_a` the tier below, as Expandable already is. Tag detail returns `broader` and `narrower` tags (`id`, `slug`, `name`), and list entries their `broader` IDs, so the page can draw a family without loading every tag.
+    - `is_a` already widens the record and build filters to subtypes, so `build_count` and `record_count` must count the same way, or a tag page's counts disagree with the lists they link to. `record_count` counts exact tags today.
+    - Open: how builds, titles and filter choices present implied tiers. A Full Seamless build should not also show a Semi Seamless chip.
+109. **Build kinds per tag.** Return `applies_to` (Door, Entrance, Extender, Utility, Other) on tag summaries. `/patterns` lists entrance patterns apart, and restriction rows say which build kinds they cover.
+110. **Pattern pictures.** Return a nullable `illustration` with closed and open images, rendered by the schematic pipeline from a small reference schematic per pattern that git owns beside `official.py`. Until a pattern has one, return `example`: the current record holder build's preview, with the build's ID and name for the caption.
+111. **Definitions.** Only four official tags have a description, and every pattern's `rules_anchor` points at §2.1. Fill the descriptions from rules §2.1.2 and §2.1.4–2.1.7, and point each anchor at its subsection, which needs anchors added to the rules.
+
 ## Finished
 
 ### Search
