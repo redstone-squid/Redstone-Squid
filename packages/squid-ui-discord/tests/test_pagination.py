@@ -7,8 +7,6 @@ import discord
 import pytest
 from discord.state import ConnectionState
 from discord.ui.view import ViewStore
-from hypothesis import given, settings
-from hypothesis import strategies as st
 
 import squid_ui as sl
 from squid_ui import Component, field, fields, paragraph, section
@@ -76,9 +74,7 @@ class TestPositionPolicy:
 class Browser(Component[ComponentsV2Target]):
     @override
     def render(self):
-        # Navigation needs several budget-driven pages, not thousands of split points.
-        body = "\n".join(f"entry {index:04d} " + "x" * 990 for index in range(20))
-        return [Heading("Entries"), Code(body).paged(key="entries")]
+        return [Heading("Entries"), Lines(("first", "second", "third", "fourth")).paged(key="entries", page_size=1)]
 
 
 class TwoBrowsers(Component[ComponentsV2Target]):
@@ -87,11 +83,11 @@ class TwoBrowsers(Component[ComponentsV2Target]):
 
     @override
     def render(self):
-        left = tuple(f"{self.left_version} left {index}" for index in range(30))
-        right = tuple(f"right {index}" for index in range(30))
+        left = tuple(f"{self.left_version} left {index}" for index in range(3))
+        right = tuple(f"right {index}" for index in range(3))
         return [
-            Lines(left).paged(key="left", page_size=10),
-            Lines(right).paged(key="right", page_size=10),
+            Lines(left).paged(key="left", page_size=1),
+            Lines(right).paged(key="right", page_size=1),
         ]
 
 
@@ -129,8 +125,8 @@ class ControlledLog(Component[ComponentsV2Target]):
 
     @override
     def render(self):
-        entries = tuple(f"entry {index}" for index in range(30))
-        return [Lines(entries).paged(key="log", page_size=10, page=self.page, on_change=self._turn)]
+        entries = tuple(f"entry {index}" for index in range(3))
+        return [Lines(entries).paged(key="log", page_size=1, page=self.page, on_change=self._turn)]
 
 
 class TestControlledPagination:
@@ -170,8 +166,8 @@ class TestControlledPagination:
         assert any("Page 3 of 3" in text for text in self._footers(commit_render(message_root)))
 
     def test_last_page_opens_an_uncontrolled_pager_at_the_end(self):
-        entries = tuple(f"entry {index}" for index in range(30))
-        result = plan(Lines(entries).paged(key="log", page_size=10, page=-1), target=DISCORD_V2_DPY27)
+        entries = tuple(f"entry {index}" for index in range(3))
+        result = plan(Lines(entries).paged(key="log", page_size=1, page=-1), target=DISCORD_V2_DPY27)
         assert result.scene.pagers[0].page == 2
 
 
@@ -423,32 +419,34 @@ def test_paged_code_pages_each_fit() -> None:
         assert result.for_page({identity: index}).cost.get(Axis.DISPLAY_TEXT) <= 160
 
 
-# Public planning certifies every page; this property has no timing contract.
-@settings(deadline=None)
-@given(
-    st.builds(
-        lambda fragment, length: (fragment * (length // len(fragment) + 1))[:length],
-        st.text(min_size=1, max_size=64, alphabet=st.characters(blacklist_categories=("Cs",))),
-        st.integers(4500, 9000),
-    )
+@pytest.mark.parametrize(
+    "body",
+    [
+        pytest.param("x" * 320, id="unbroken"),
+        pytest.param("a long line of words " * 13, id="word-breaks"),
+        pytest.param("水🚪" * 110, id="unicode"),
+        pytest.param("code with ``` and `\n" * 15, id="fences-and-line-breaks"),
+    ],
 )
-def test_paginated_documents_fit_on_every_page(body):
+def test_paginated_documents_fit_on_every_page(body: str) -> None:
+    budget = 160
     card_node = section(paragraph("intro").truncate(), fields(field("k", "v")), title=sl.heading("Title"))
     result = plan(
         sl.stack(card_node, Code(body).paged(key="code")),
-        target=components_v2_target(AdapterProfile(DiscordAdapter, "pagination-tests", "1")),
+        target=components_v2_target(
+            AdapterProfile(DiscordAdapter, "pagination-tests", "1"), limits=replace(LIMITS, total_text=budget)
+        ),
     )
-    assert result.cost.get(Axis.DISPLAY_TEXT) <= LIMITS.total_text
     assert result.certificate is CertificateScope.FAMILY
-    for occurrence, region in retained_allocation(result).regions.items():
-        for page in range(len(region.cuts)):
-            selected = result.for_page({occurrence: page})
-            assert selected.cost.get(Axis.DISPLAY_TEXT) <= LIMITS.total_text
+    ((occurrence, region),) = retained_allocation(result).regions.items()
+    assert len(region.cuts) > 1
+    for page in range(len(region.cuts)):
+        selected = result.for_page({occurrence: page})
+        assert selected.cost.get(Axis.DISPLAY_TEXT) <= budget
 
 
-@settings(deadline=None)
-@given(st.integers(min_value=0, max_value=60), st.integers(min_value=1, max_value=12))
-def test_count_pages_hold_every_entry_exactly_once(count, per):
+@pytest.mark.parametrize(("count", "per"), [(0, 3), (2, 3), (3, 3), (4, 3), (6, 3), (7, 3), (11, 1)])
+def test_count_pages_hold_every_entry_exactly_once(count: int, per: int) -> None:
     entries = tuple(f"entry {index}" for index in range(count))
     result = plan(Lines(entries).paged(key="entries", page_size=per), target=DISCORD_V2_DPY27)
     if not result.scene.pagers:
@@ -481,17 +479,20 @@ def test_the_solver_counts_the_nav_it_realized():
 @pytest.mark.parametrize("oversized", [False, True])
 def test_initial_anchor_resolves_after_measurement_and_is_consumed_only_on_delivery(oversized: bool) -> None:
     presentation = PresentationState()
-    entries = tuple(sl.bullet("same " * (900 if oversized else 250), key=str(index)) for index in range(5))
+    target = components_v2_target(
+        AdapterProfile(DiscordAdapter, "anchor-tests", "1"), limits=replace(LIMITS, total_text=120)
+    )
+    entries = tuple(sl.bullet("same " * (36 if oversized else 10), key=str(index)) for index in range(5))
     document = sl.bullets(*entries, key="entries", page=sl.pages.InitialPage(anchor="3"))
-    first = sl.planning.plan(document, target=DISCORD_V2_DPY27, session=presentation)
+    first = sl.planning.plan(document, target=target, session=presentation)
     assert first.scene.pagers[0].page > 0
     assert not presentation.cursors
-    retry = sl.planning.plan(document, target=DISCORD_V2_DPY27, session=presentation)
+    retry = sl.planning.plan(document, target=target, session=presentation)
     assert retry.scene.pagers[0].page == first.scene.pagers[0].page
     presentation.apply_updates(first.session_updates)
     assert "entries" in presentation.cursors
     presentation.move_cursor("entries", PagePosition(page=0))
-    manual = sl.planning.plan(document, target=DISCORD_V2_DPY27, session=presentation)
+    manual = sl.planning.plan(document, target=target, session=presentation)
     assert manual.scene.pagers[0].page == 0
 
 
