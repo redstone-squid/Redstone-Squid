@@ -27,8 +27,9 @@ happen.
   transaction. Search documents, record standings and Discord posts must follow every change, so
   triggers suit them. The queues coalesce by key (one pending sync per post), which an
   append-only event log does not.
-- Domain events stay for facts a consumer must see once each, in order, such as a submission
-  needing review. They do not replace the derived-data queues.
+- Domain events record individual facts, such as a submission needing review. Delivery is
+  at least once. A later event can succeed while an earlier one awaits retry, so handlers
+  must tolerate replay and check revisions when their effects depend on order.
 - Python code does not enqueue derived-data work that a trigger already covers.
 - Notifications already follow this split. The `core` event consumer turns events into inbox
   rows and queues one `notification_deliveries` row per DM. DMs stay a queue: one event fans out
