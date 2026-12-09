@@ -194,6 +194,11 @@ class PointEvaluation:
     configurations: tuple[PointConfiguration, ...]
     diagnostics: tuple[ExpansionDiagnostic, ...] = ()
 
+    @property
+    def competes(self) -> bool:
+        """Whether some branch is supported or unresolved here, as record categories count families."""
+        return any(c.status in (PointStatus.SUPPORTED, PointStatus.UNRESOLVED) for c in self.configurations)
+
 
 def _inverse(opening: tuple[Formula, ...], count: int) -> tuple[tuple[Fraction, ...], ...]:
     """Find a rational left inverse of the affine map using Gaussian elimination.

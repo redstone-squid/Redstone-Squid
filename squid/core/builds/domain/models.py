@@ -170,6 +170,8 @@ class BuildListFilters:
     unattributed: bool = False
     """Match only credits under `creator_name_ids` that no public account owns."""
     door_opening: DoorOpeningFilter = ANY_DOOR_OPENING
+    door_families: tuple[int, ...] = ()
+    """Door families competing at an exact `door_opening`, resolved by the repository rather than asked for."""
 
     account_match: MatchMode = MatchMode.ANY
     creator_match: SetMatchMode = SetMatchMode.ANY

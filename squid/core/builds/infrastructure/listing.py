@@ -113,13 +113,18 @@ def filter_build_listing[S: Select[*tuple[Any, ...]]](
         func.coalesce(entrance.c.door_depth, 1),
         flippable=door.c.orientation.in_(FLIPPABLE_ORIENTATIONS),
     ):
-        statement = statement.where(
-            Build.category == BuildCategory.DOOR,
+        fixed = (
             select(entrance.c.build_id)
             .join(door, door.c.build_id == entrance.c.build_id)
             .where(entrance.c.build_id == Build.id, *conditions)
-            .exists(),
         )
+        if filters.door_opening.exact is None:
+            matches = fixed.exists()
+        else:
+            # As in record categories, a family's stored size is only a sample of the sizes it builds.
+            fixed = fixed.where(door.c.parameterization.is_(None))
+            matches = or_(fixed.exists(), Build.id.in_(filters.door_families))
+        statement = statement.where(Build.category == BuildCategory.DOOR, matches)
     assigned = (
         select(TagAssignment.tag_id)
         .join(TagDefinition, TagDefinition.id == TagAssignment.tag_id)

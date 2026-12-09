@@ -108,6 +108,11 @@ class DoorOpeningFilter:
     def is_any(self) -> bool:
         return self.grid is None and not self.conditions
 
+    @property
+    def exact(self) -> Opening | None:
+        """The one opening kept, when the expression names every side including depth, such as `3x3x1`."""
+        return self.grid.origin if self.grid is not None and not self.grid.steps and not self.conditions else None
+
     def contains(self, opening: Opening, *, flippable: bool = False) -> bool:
         """Whether `opening` matches, or with `flippable`, matches with width and height swapped."""
         width, height, depth = opening

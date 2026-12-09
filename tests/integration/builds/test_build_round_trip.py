@@ -54,6 +54,7 @@ from squid.core.versions.models import Version
 from tests.support.build_edits import build_edit_session
 from tests.support.build_edits import transact_build_edit as transact
 from tests.support.database import TEST_WORKER
+from tests.support.expansion import expansion_document
 
 # Canonical display names of the official tags seeded below, one per
 # restriction type plus two patterns. Tests that expect a clean round trip
@@ -1102,6 +1103,36 @@ async def test_listing_filters_doors_by_opening(
         OpeningChoice("wide", 2),
         OpeningChoice("tall", 1),
     )
+
+
+async def test_exact_opening_lists_families_where_they_compete(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    """An exact opening keeps a family at the sizes it builds and ignores its sample size."""
+    account_id = await _seed_catalogue(migrated_session_factory)
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
+    family = _make_build(BuildCategory.DOOR, account_id)
+    assert isinstance(family, Door)
+    # The test family builds widths 2, 3, 5, 6, ... and odd heights, so its 4x4 sample never competes.
+    family.door_width, family.door_height, family.orientation = 4, 4, "Door"
+    family.parameterization = expansion_document()
+    family.submission_status = BuildStatus.APPROVED
+    await _resolve_and_save(migrated_session_factory, repository, family)
+
+    async def listed(expression: str) -> bool:
+        filters = BuildListFilters(door_opening=DoorOpeningFilter.parse(expression))
+        async with repository() as uow:
+            page = await uow.build_queries.list_page(
+                statuses=frozenset({BuildStatus.APPROVED}), filters=filters, page_size=10
+            )
+        return [build.id for build in page.items] == [family.id]
+
+    assert await listed("3x3x1")
+    assert await listed("6x5x1")
+    assert not await listed("4x4x1")
+    assert not await listed("4x3x1")
+    # Ranges still read the stored size.
+    assert await listed("4x4")
 
 
 # --- Property-based round trip -----------------------------------------------

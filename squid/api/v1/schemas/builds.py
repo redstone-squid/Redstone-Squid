@@ -47,7 +47,8 @@ def door_opening_filter(
         QueryParameter(
             description=(
                 "Door openings as an expression, such as 3x3, 3+x3+, nx(n+1) or wide, with any limits "
-                "after commas, as in nxn, n>=3. Skydoors and trapdoors also match the opening flipped."
+                "after commas, as in nxn, n>=3. Skydoors and trapdoors also match the opening flipped. "
+                "An exact opening with its depth, such as 3x3x1, also matches door families that build it."
             ),
             examples=[Example(value="3x3"), Example(value="nx(n+1), n>=3")],
         ),

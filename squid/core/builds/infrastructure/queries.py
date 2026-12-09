@@ -48,6 +48,7 @@ from squid.core.builds.domain import (
     RestrictionTypeLiteral,
     UnresolvedTags,
 )
+from squid.core.builds.domain.expansion_evaluation import NormalizedExpansion
 from squid.core.builds.errors import InvalidBuildError
 from squid.core.builds.infrastructure.listing import count_opening_choices, filter_build_listing
 from squid.core.builds.infrastructure.loading import BuildLoader
@@ -181,6 +182,7 @@ class PostgresBuildQueries:
         submitter_account_id: int | None,
         filters: BuildListFilters,
     ) -> S:
+        filters = await self._with_door_families(filters)
         if filters.query:
             request = SearchRequest(
                 filters.query,
@@ -192,6 +194,24 @@ class PostgresBuildQueries:
         return filter_build_listing(
             statement, statuses=statuses, submitter_account_id=submitter_account_id, filters=filters
         )
+
+    async def _with_door_families(self, filters: BuildListFilters) -> BuildListFilters:
+        """`filters` with the families that compete at its exact opening, if it names one."""
+        opening = filters.door_opening.exact
+        if opening is None:
+            return filters
+        width, height, depth = opening
+        rows = await self._active_session().execute(
+            select(Door.id, Door.orientation, Door.parameterization).where(Door.parameterization.is_not(None))
+        )
+        families = []
+        for build_id, orientation, parameterization in rows:
+            assert parameterization is not None
+            expansion = NormalizedExpansion.from_source(parameterization)
+            flipped = orientation in FLIPPABLE_ORIENTATIONS and expansion.evaluate((height, width, depth)).competes
+            if flipped or expansion.evaluate(opening).competes:
+                families.append(build_id)
+        return replace(filters, door_families=tuple(families))
 
     async def get_summaries(self, build_ids: Sequence[int]) -> Sequence[ListedBuild]:
         """Summarize builds of any status in requested order, repeating duplicate IDs and omitting missing rows."""
@@ -540,7 +560,7 @@ class PostgresBuildQueries:
             submitter_account_id=submitter_account_id,
             filters=BuildListFilters(query=filters.query),
         )
-        filters = replace(filters, query="")
+        filters = replace(await self._with_door_families(filters), query="")
 
         def candidates(selection: BuildListFilters) -> Select[int]:
             return filter_build_listing(
