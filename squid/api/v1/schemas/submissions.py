@@ -510,6 +510,7 @@ class DraftSummaryResponse(StrictSchema):
 class DraftListResponse(StrictSchema):
     """Bounded active drafts one authenticated account owns or edits."""
 
+    limit: int
     drafts: list[DraftSummaryResponse] = Field(max_length=10)
 
 

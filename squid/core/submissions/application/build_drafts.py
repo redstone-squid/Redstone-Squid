@@ -21,6 +21,7 @@ from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.credits import Credit
 from squid.core.builds.errors import BuildNotFoundError
 from squid.core.builds.form import SubmissionOrigin
+from squid.core.builds.form.manifest import PRIVATE_EDIT_FIELDS
 from squid.core.builds.models import Build
 from squid.core.edits.domain import EditCommand, EditValues, Revision, RevisionConflictError
 from squid.core.errors import AuthorizationError, JSONValue, ValidationError
@@ -85,7 +86,7 @@ class BuildDraftEditor:
     def public_answers(build: Build) -> BuildAnswers:
         saved = BuildAnswers.of(build)
         # Credits retain provider subjects; server directions may also be private.
-        for key in ("credits", "server_ip", "coordinates", "command_to_get_to_build"):
+        for key in PRIVATE_EDIT_FIELDS:
             saved.answers.pop(key, None)
         return saved
 

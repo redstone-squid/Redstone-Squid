@@ -708,6 +708,10 @@ class MockSubmissionDrafts(SubmissionDraftService):
         """Hold no repository; nothing here reaches one."""
 
     @override
+    async def capacity(self) -> int:
+        return 10
+
+    @override
     async def list_active(self, *, limit: int = 10) -> tuple[StoredDraft, ...]:
         return ()
 

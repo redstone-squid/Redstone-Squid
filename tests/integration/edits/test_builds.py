@@ -891,7 +891,8 @@ async def test_finalize_edit_draft_once_or_retain_it_on_revision_conflict(
     manifest = await registry.edit(locale="en")
     caps = frozenset(f.required_capability for f in manifest.fields_for("other") if f.required_capability)
     draft = await editor(actor=actor).create(build.id, "other", caps, "en")
-    stale = await editor(actor=actor).create(build.id, "other", caps, "en")
+    resumed = await editor(actor=actor).create(build.id, "other", caps, "en")
+    assert resumed.snapshot.id == draft.snapshot.id
     change = DraftChange(
         0,
         "web:browser",
@@ -926,11 +927,16 @@ async def test_finalize_edit_draft_once_or_retain_it_on_revision_conflict(
         assert result.review_vote_id is None
         assert saved.display_name == "New name"
         assert not saved.ai_generated
+        stale = await editor(actor=actor).create(build.id, "other", caps, "en")
+        async with factory() as uow, uow.builds.editing(actor="review", source="test"):
+            published = await uow.builds.get_for_update(build.id)
+            assert published is not None
+            published.display_name = "Different name"
+            await uow.commit()
         with pytest.raises(RevisionConflictError) as conflict:
             await editor(actor=actor).finish(stale.snapshot.id, "en")
         assert conflict.value.public_context["changes"] == [
-            {"field": "details_verified", "before": False, "after": None},
-            {"field": "display_name", "before": None, "after": "New name"},
+            {"field": "display_name", "before": "New name", "after": "Different name"},
         ]
         assert (await drafts(actor=actor).get_accessible(stale.snapshot.id)).snapshot == stale.snapshot
         described = DraftChange(
@@ -942,8 +948,8 @@ async def test_finalize_edit_draft_once_or_retain_it_on_revision_conflict(
         changed = (await drafts(actor=actor).apply_change(stale.snapshot.id, described, locale="en")).draft
         rebased = await editor(actor=actor).rebase(stale.snapshot.id, changed.snapshot.revision)
         assert rebased.edit_source is not None
-        assert rebased.edit_source.revision == saved.revision
-        assert rebased.snapshot.answers["display_name"] == "New name"
+        assert rebased.edit_source.revision > saved.revision
+        assert rebased.snapshot.answers["display_name"] == "Different name"
         assert rebased.snapshot.answers["description"] == "Faster"
         assert (await editor(actor=actor).finish(stale.snapshot.id, "en")).review_vote_id is None
 

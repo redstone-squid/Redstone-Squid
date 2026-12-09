@@ -462,6 +462,9 @@ class SubmissionDraftService:
             await uow.commit()
             return result
 
+    async def capacity(self) -> int:
+        return await self._capacity.limit_for(self._actor.require_account_id())
+
     async def list_active(self, *, limit: int = 10) -> tuple[StoredDraft, ...]:
         """List a bounded newest-first view of the unexpired active drafts an account owns or edits."""
         account_id = self._actor.require_account_id()

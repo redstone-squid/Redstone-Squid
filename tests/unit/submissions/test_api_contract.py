@@ -148,6 +148,10 @@ class FakeDrafts(ActorBound, SubmissionDraftCommands):
         return offset_page((), offset=selector.offset, page_size=page_size)
 
     @override
+    async def capacity(self) -> int:
+        return 10
+
+    @override
     async def list_active(self, *, limit: int = 10) -> tuple[StoredDraft, ...]:
         actor = self.acting_actor()
         account_id = actor.require_account_id()
@@ -469,6 +473,7 @@ async def test_submission_routes_map_forms_and_owned_draft_operations() -> None:
     assert upgrade_response.status_code == 200
     assert upgrade_response.json()["draft"]["schema_revision"] == 2
     assert list_response.json() == {
+        "limit": 10,
         "drafts": [
             {
                 "id": draft_id,
@@ -488,7 +493,7 @@ async def test_submission_routes_map_forms_and_owned_draft_operations() -> None:
                 "updated_at": "2026-08-11T12:00:00Z",
                 "expires_at": "2026-08-18T12:00:00Z",
             }
-        ]
+        ],
     }
     assert get_response.json()["answers"] == {"display_name": "Compact door"}
     assert submit_response.status_code == 202

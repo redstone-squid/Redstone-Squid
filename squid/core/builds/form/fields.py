@@ -542,7 +542,7 @@ class FormManifest:
                         message = f"Invalid input fields for {category.code}.{item.id}.{rule.id}: {rule.depends_on!r}"
                         raise ValidationError(message)
 
-    def for_purpose(self, purpose: FormPurpose) -> Self:
+    def for_purpose(self, purpose: FormPurpose, *, exclude: frozenset[str] = frozenset()) -> Self:
         """Return the form for one task: only its fields, with edit rules applied when editing.
 
         Sections left without fields are dropped, so a submission client never sees an empty
@@ -552,7 +552,7 @@ class FormManifest:
             item.id
             for section in (*self.common_sections, *(s for c in self.categories for s in c.sections))
             for item in section.fields
-            if purpose in item.purposes
+            if purpose in item.purposes and item.id not in exclude
         )
         common = _sections_for(self.common_sections, purpose, asked)
         categories: list[CategoryForm] = []
@@ -791,7 +791,9 @@ def _sections_for(
 ) -> tuple[FormSection, ...]:
     projected: list[FormSection] = []
     for section in sections:
-        fields = tuple(item.for_purpose(purpose, kept) for item in section.fields if purpose in item.purposes)
+        fields = tuple(
+            item.for_purpose(purpose, kept) for item in section.fields if item.id in kept and purpose in item.purposes
+        )
         if not fields:
             continue
         title = section.edit_title if purpose is FormPurpose.EDIT and section.edit_title is not None else section.title

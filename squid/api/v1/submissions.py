@@ -121,6 +121,8 @@ class SubmissionDraftCommands(Protocol):
         source_installation_id: UUID | None = None,
     ) -> StoredDraft: ...
 
+    async def capacity(self) -> int: ...
+
     async def list_active(self, *, limit: int = 10) -> tuple[StoredDraft, ...]: ...
 
     async def attention_inbox(
@@ -355,7 +357,8 @@ async def list_drafts(drafts: Drafts, context: SubmissionContext) -> DraftListRe
     active = await drafts.list_active()
     account_id = context.effective.require_account_id()
     return DraftListResponse(
-        drafts=[DraftSummaryResponse.from_domain(draft, await drafts.progress(draft), account_id) for draft in active]
+        limit=await drafts.capacity(),
+        drafts=[DraftSummaryResponse.from_domain(draft, await drafts.progress(draft), account_id) for draft in active],
     )
 
 
