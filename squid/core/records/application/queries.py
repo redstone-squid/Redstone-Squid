@@ -80,7 +80,10 @@ class PublicRecordQueryService:
                 selector=selector, sort=sort, filters=filters, page_size=page_size
             )
         holder_ids = tuple(dict.fromkeys(build_id for record in page.items for build_id in record.holder_build_ids))
-        builds = {build.id: build for build in await self._builds.get_public_summaries(holder_ids)}
+        builds = {
+            build.id: build
+            for build in await self._builds.get_public_summaries(holder_ids, include_record_counts=False)
+        }
         items = tuple(PublicRecordSummary.from_standing(standing, builds) for standing in page.items)
         return Page(items, page.total, page.next, page.prev)
 
@@ -182,7 +185,9 @@ class PublicRecordQueryService:
                 id for change in changes for id in (*change.holder_build_ids, *change.previous_holder_build_ids)
             )
         )
-        builds = {build.id: build for build in await self._builds.get_public_summaries(ids)}
+        builds = {
+            build.id: build for build in await self._builds.get_public_summaries(ids, include_record_counts=False)
+        }
         return tuple(change.with_builds(builds) for change in changes)
 
     async def get(

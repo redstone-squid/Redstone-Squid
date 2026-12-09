@@ -339,7 +339,9 @@ class FakePublicBuilds:
     async def get_public_mentions(self, build_ids: Sequence[int]) -> Sequence[PublicBuildMention]:
         return tuple(PublicBuildMention.from_summary(build) for build in await self.get_public_summaries(build_ids))
 
-    async def get_public_summaries(self, build_ids: Sequence[int]) -> Sequence[PublicBuildSummary]:
+    async def get_public_summaries(
+        self, build_ids: Sequence[int], *, include_record_counts: bool = True
+    ) -> Sequence[PublicBuildSummary]:
         self.requests.append(tuple(build_ids))
         return tuple(self.summaries[build_id] for build_id in build_ids if build_id in self.summaries)
 

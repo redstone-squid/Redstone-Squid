@@ -542,10 +542,13 @@ class BuildQueryService:
         async with self._uow_factory() as uow:
             return await uow.builds.get_public_mentions(build_ids)
 
-    async def get_public_summaries(self, build_ids: Sequence[int]) -> Sequence[PublicBuildSummary]:
-        """Return confirmed public summaries in requested order, omitting unavailable IDs."""
+    async def get_public_summaries(
+        self, build_ids: Sequence[int], *, include_record_counts: bool = True
+    ) -> Sequence[PublicBuildSummary]:
+        """Return approved summaries in requested order, optionally including title counts."""
         async with self._uow_factory() as uow:
-            return await self._with_record_counts(uow, await uow.builds.get_public_summaries(build_ids))
+            summaries = await uow.builds.get_public_summaries(build_ids)
+            return await self._with_record_counts(uow, summaries) if include_record_counts else summaries
 
     async def get_public_links(self, build_id: int) -> PublicBuildLinks:
         """Return the links of an approved build; any other build has none."""
