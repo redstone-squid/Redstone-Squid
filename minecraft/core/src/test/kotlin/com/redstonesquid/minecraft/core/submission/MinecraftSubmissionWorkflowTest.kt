@@ -18,6 +18,8 @@ import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.ScheduledThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import org.junit.jupiter.api.Test
@@ -157,6 +159,7 @@ class MinecraftSubmissionWorkflowTest {
             secretStore = authorizedFabricStore(playerId),
             approvalFallbackUri = URI("https://fallback.example.test/link"),
             callbackExecutor = Executor(Runnable::run),
+            scheduler = ImmediateRetryScheduler(),
             clock = Clock.fixed(now, ZoneOffset.UTC),
         ).use { workflow ->
             workflow.submit(playerId, "en-US", "door") {}
@@ -298,6 +301,7 @@ class MinecraftSubmissionWorkflowTest {
             secretStore = store,
             approvalFallbackUri = URI("https://fallback.example.test/link"),
             callbackExecutor = callbackExecutor,
+            scheduler = ImmediateRetryScheduler(),
             clock = Clock.fixed(now, ZoneOffset.UTC),
         )
         val completed = CountDownLatch(1)
@@ -347,6 +351,7 @@ class MinecraftSubmissionWorkflowTest {
             secretStore = store,
             approvalFallbackUri = URI("https://fallback.example.test/link"),
             callbackExecutor = Executor(Runnable::run),
+            scheduler = ImmediateRetryScheduler(),
             clock = Clock.fixed(now, ZoneOffset.UTC),
         )
         val exhausted = CountDownLatch(1)
@@ -400,6 +405,7 @@ class MinecraftSubmissionWorkflowTest {
             secretStore = store,
             approvalFallbackUri = URI("https://fallback.example.test/link"),
             callbackExecutor = Executor(Runnable::run),
+            scheduler = ImmediateRetryScheduler(),
             clock = Clock.fixed(now, ZoneOffset.UTC),
         )
         val exhausted = CountDownLatch(1)
@@ -455,6 +461,7 @@ class MinecraftSubmissionWorkflowTest {
             secretStore = store,
             approvalFallbackUri = URI("https://fallback.example.test/link"),
             callbackExecutor = Executor(Runnable::run),
+            scheduler = ImmediateRetryScheduler(),
             clock = Clock.fixed(now, ZoneOffset.UTC),
         )
         val exhausted = CountDownLatch(1)
@@ -500,6 +507,7 @@ class MinecraftSubmissionWorkflowTest {
             secretStore = store,
             approvalFallbackUri = URI("https://fallback.example.test/link"),
             callbackExecutor = callbackExecutor,
+            scheduler = ImmediateRetryScheduler(),
             clock = Clock.fixed(now, ZoneOffset.UTC),
         )
         val reported = CountDownLatch(1)
@@ -608,6 +616,12 @@ class MinecraftSubmissionWorkflowTest {
         workflow.setField(playerId, "en-US", "description", "stale edit", messages::add)
         assertTrue(messages.any { it == "No synchronized draft is active. Use /squid submit <category> first." })
         workflow.close()
+    }
+
+    // Keep retries asynchronous so the callback-executor assertions still exercise thread handoff.
+    private class ImmediateRetryScheduler : ScheduledThreadPoolExecutor(1) {
+        override fun schedule(command: Runnable, delay: Long, unit: TimeUnit): ScheduledFuture<*> =
+            super.schedule(command, 0, unit)
     }
 
     private fun workflow(
