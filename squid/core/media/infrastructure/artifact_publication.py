@@ -178,18 +178,14 @@ class PostgresArtifactPublicationRepository:
         session = self._session()
         await self._revoke_expired(session, limit=limit)
         await self._reconcile_objects(session)
-        live_reference = exists(
-            select(MediaArtifactRecord.id)
-            .join(
-                MediaProcessingJobRecord,
-                MediaProcessingJobRecord.upload_id == MediaArtifactRecord.upload_id,
-            )
-            .where(
-                MediaArtifactRecord.object_key == MediaArtifactObjectRecord.object_key,
-                MediaProcessingJobRecord.status != MediaJobStatus.DISCARDED,
-            )
-            .correlate(MediaArtifactObjectRecord)
+        live_keys = (
+            select(MediaArtifactRecord.object_key)
+            .join(MediaProcessingJobRecord, MediaProcessingJobRecord.upload_id == MediaArtifactRecord.upload_id)
+            .where(MediaProcessingJobRecord.status != MediaJobStatus.DISCARDED)
+            .distinct()
+            .subquery()
         )
+        live_reference = exists().where(live_keys.c.object_key == MediaArtifactObjectRecord.object_key)
         publication_pending = exists(
             select(MediaArtifactPublicationRecord.object_key)
             .where(MediaArtifactPublicationRecord.object_key == MediaArtifactObjectRecord.object_key)
