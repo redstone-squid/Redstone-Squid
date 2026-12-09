@@ -5764,22 +5764,6 @@
       "squid/bot/voting/poll_wizard.py:467"
     ]
   },
-  "bot-voting-poll-wizard-poll-published": {
-    "fingerprint": "480a18741dd780eab982077fe406f6e4b751a3ee10e06177eff1aa47fa23018a",
-    "attributes": [],
-    "has_value": true,
-    "arguments": [
-      {
-        "name": "published_url",
-        "function": null,
-        "options": []
-      }
-    ],
-    "locations": [
-      "squid/bot/voting/cog.py:213",
-      "squid/bot/voting/poll_wizard.py:462"
-    ]
-  },
   "bot-voting-poll-wizard-poll-settings": {
     "fingerprint": "5fcf22f7f2647e473cfa5005e863ab160397b46e9737fb6fae759649661346db",
     "attributes": [],
@@ -5868,7 +5852,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/voting/cog.py:336"
+      "squid/bot/voting/cog.py:335"
     ]
   },
   "bot-voting-vote-deletion-vote-opened": {
@@ -5877,25 +5861,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/voting/cog.py:369"
-    ]
-  },
-  "bot-voting-vote-getting-information": {
-    "fingerprint": "70228f6df5192e902761c5fc79865670d0c724d12c58cd06e08637e5efdd2b41",
-    "attributes": [],
-    "has_value": true,
-    "arguments": [],
-    "locations": [
-      "squid/bot/voting/cog.py:349"
-    ]
-  },
-  "bot-voting-vote-working": {
-    "fingerprint": "4310da49e101b8f83b5ea4d7aeb1fdfe1ddf0813a444392a3e85fc45fdbac9d9",
-    "attributes": [],
-    "has_value": true,
-    "arguments": [],
-    "locations": [
-      "squid/bot/voting/cog.py:348"
+      "squid/bot/voting/cog.py:347"
     ]
   },
   "bot-voting-vote-you-may-no-longer-publish-a-poll": {
@@ -5904,7 +5870,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/voting/cog.py:175"
+      "squid/bot/voting/cog.py:174"
     ]
   },
   "browse-query-all-builds": {
@@ -9656,7 +9622,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/voting/cog.py:109"
+      "squid/bot/voting/cog.py:108"
     ]
   },
   "command-poll-name": {
@@ -9665,7 +9631,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/voting/cog.py:108"
+      "squid/bot/voting/cog.py:107"
     ]
   },
   "command-poll-review-help": {
@@ -9674,7 +9640,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/voting/cog.py:222"
+      "squid/bot/voting/cog.py:221"
     ]
   },
   "command-poll-review-name": {
@@ -9683,7 +9649,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/voting/cog.py:221"
+      "squid/bot/voting/cog.py:220"
     ]
   },
   "command-recalculate-build-name": {
@@ -10153,7 +10119,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/voting/cog.py:329"
+      "squid/bot/voting/cog.py:328"
     ]
   },
   "connection-counts": {
@@ -15304,7 +15270,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/media/errors.py:280"
+      "squid/core/media/errors.py:272"
     ]
   },
   "media-keep-attachment-locally": {
@@ -15337,7 +15303,7 @@
       }
     ],
     "locations": [
-      "squid/core/media/application/jobs.py:591"
+      "squid/core/media/application/jobs.py:582"
     ]
   },
   "media-media-artifact-dimensions": {
@@ -15355,7 +15321,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/media/application/jobs.py:364"
+      "squid/core/media/application/jobs.py:368"
     ]
   },
   "media-media-batch-totals": {
@@ -15382,7 +15348,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/media/application/jobs.py:1015"
+      "squid/core/media/application/jobs.py:1006"
     ]
   },
   "media-media-dimensions-positive": {
@@ -15442,7 +15408,7 @@
       }
     ],
     "locations": [
-      "squid/core/media/application/jobs.py:506"
+      "squid/core/media/application/jobs.py:497"
     ]
   },
   "media-media-job-heartbeat": {
@@ -15451,7 +15417,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/media/application/jobs.py:681"
+      "squid/core/media/application/jobs.py:672"
     ]
   },
   "media-media-object-keys": {
@@ -15460,7 +15426,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/media/application/jobs.py:1009"
+      "squid/core/media/application/jobs.py:1000"
     ]
   },
   "media-media-processing-temporarily": {
@@ -15478,7 +15444,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/media/application/jobs.py:678"
+      "squid/core/media/application/jobs.py:669"
     ]
   },
   "media-media-sha-lowercase": {
@@ -15487,7 +15453,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/media/application/jobs.py:1002"
+      "squid/core/media/application/jobs.py:993"
     ]
   },
   "media-media-source-byte": {
@@ -15511,7 +15477,7 @@
       }
     ],
     "locations": [
-      "squid/core/media/application/jobs.py:557"
+      "squid/core/media/application/jobs.py:548"
     ]
   },
   "media-media-source-normalized": {
@@ -15529,7 +15495,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/media/application/jobs.py:929"
+      "squid/core/media/application/jobs.py:920"
     ]
   },
   "media-media-upload-draft": {
@@ -15554,8 +15520,8 @@
       }
     ],
     "locations": [
-      "squid/core/media/application/jobs.py:406",
-      "squid/core/media/application/jobs.py:908"
+      "squid/core/media/application/jobs.py:410",
+      "squid/core/media/application/jobs.py:899"
     ]
   },
   "media-media-upload-exists": {
@@ -15589,7 +15555,7 @@
     "arguments": [],
     "locations": [
       "squid/core/media/application/jobs.py:113",
-      "squid/core/media/application/jobs.py:903"
+      "squid/core/media/application/jobs.py:894"
     ]
   },
   "media-media-uploads-staged": {
@@ -15598,7 +15564,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/media/application/jobs.py:900"
+      "squid/core/media/application/jobs.py:891"
     ]
   },
   "media-normalized-artifact-dimensions": {
@@ -15634,7 +15600,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/media/errors.py:269"
+      "squid/core/media/errors.py:261"
     ]
   },
   "media-normalized-media-source": {
@@ -15652,7 +15618,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/media/errors.py:260"
+      "squid/core/media/errors.py:252"
     ]
   },
   "media-normalized-video-poster": {
@@ -15679,7 +15645,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/media/errors.py:253"
+      "squid/core/media/errors.py:245"
     ]
   },
   "media-reload-draft-upload": {
@@ -17893,7 +17859,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/voting/cog.py:170"
+      "squid/bot/voting/cog.py:169"
     ]
   },
   "poll-choice-row-emoji": {
@@ -17992,7 +17958,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/voting/cog.py:118"
+      "squid/bot/voting/cog.py:117"
     ]
   },
   "poll-command-choices-name": {
@@ -18001,7 +17967,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/voting/cog.py:117"
+      "squid/bot/voting/cog.py:116"
     ]
   },
   "poll-command-duration": {
@@ -18010,7 +17976,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/voting/cog.py:122"
+      "squid/bot/voting/cog.py:121"
     ]
   },
   "poll-command-duration-name": {
@@ -18019,7 +17985,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/voting/cog.py:121"
+      "squid/bot/voting/cog.py:120"
     ]
   },
   "poll-command-network-denied": {
@@ -18028,7 +17994,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/voting/cog.py:203"
+      "squid/bot/voting/cog.py:202"
     ]
   },
   "poll-command-preview": {
@@ -18037,7 +18003,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/voting/cog.py:136"
+      "squid/bot/voting/cog.py:135"
     ]
   },
   "poll-command-preview-name": {
@@ -18046,7 +18012,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/voting/cog.py:135"
+      "squid/bot/voting/cog.py:134"
     ]
   },
   "poll-command-question": {
@@ -18055,7 +18021,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/voting/cog.py:114"
+      "squid/bot/voting/cog.py:113"
     ]
   },
   "poll-command-question-name": {
@@ -18064,7 +18030,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/voting/cog.py:113"
+      "squid/bot/voting/cog.py:112"
     ]
   },
   "poll-command-scope": {
@@ -18073,7 +18039,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/voting/cog.py:131"
+      "squid/bot/voting/cog.py:130"
     ]
   },
   "poll-command-scope-name": {
@@ -18082,7 +18048,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/voting/cog.py:130"
+      "squid/bot/voting/cog.py:129"
     ]
   },
   "poll-command-visibility": {
@@ -18091,7 +18057,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/voting/cog.py:126"
+      "squid/bot/voting/cog.py:125"
     ]
   },
   "poll-command-visibility-name": {
@@ -18100,7 +18066,23 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/voting/cog.py:125"
+      "squid/bot/voting/cog.py:124"
+    ]
+  },
+  "poll-created-in-channel": {
+    "fingerprint": "a57f09e28c19ab1046741e6d992a12e6a1f59948e4b96f57ae994f6d9c27da24",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [
+      {
+        "name": "published_url",
+        "function": null,
+        "options": []
+      }
+    ],
+    "locations": [
+      "squid/bot/voting/cog.py:212",
+      "squid/bot/voting/poll_wizard.py:462"
     ]
   },
   "poll-final-count-pending": {
@@ -18145,7 +18127,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/voting/cog.py:235"
+      "squid/bot/voting/cog.py:234"
     ]
   },
   "poll-review-action-help": {
@@ -18154,7 +18136,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/voting/cog.py:231"
+      "squid/bot/voting/cog.py:230"
     ]
   },
   "poll-review-action-inspect": {
@@ -18163,7 +18145,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/voting/cog.py:233"
+      "squid/bot/voting/cog.py:232"
     ]
   },
   "poll-review-action-name": {
@@ -18172,7 +18154,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/voting/cog.py:230"
+      "squid/bot/voting/cog.py:229"
     ]
   },
   "poll-review-action-reopen": {
@@ -18181,7 +18163,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/voting/cog.py:236"
+      "squid/bot/voting/cog.py:235"
     ]
   },
   "poll-review-action-retry": {
@@ -18190,7 +18172,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/voting/cog.py:234"
+      "squid/bot/voting/cog.py:233"
     ]
   },
   "poll-review-action-void": {
@@ -18199,7 +18181,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/voting/cog.py:237"
+      "squid/bot/voting/cog.py:236"
     ]
   },
   "poll-review-duration-help": {
@@ -18208,7 +18190,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/voting/cog.py:250"
+      "squid/bot/voting/cog.py:249"
     ]
   },
   "poll-review-duration-name": {
@@ -18217,7 +18199,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/voting/cog.py:249"
+      "squid/bot/voting/cog.py:248"
     ]
   },
   "poll-review-poll-id-help": {
@@ -18226,7 +18208,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/voting/cog.py:227"
+      "squid/bot/voting/cog.py:226"
     ]
   },
   "poll-review-poll-id-name": {
@@ -18235,7 +18217,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/voting/cog.py:226"
+      "squid/bot/voting/cog.py:225"
     ]
   },
   "poll-review-reason-help": {
@@ -18244,7 +18226,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/voting/cog.py:246"
+      "squid/bot/voting/cog.py:245"
     ]
   },
   "poll-review-reason-name": {
@@ -18253,7 +18235,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/voting/cog.py:245"
+      "squid/bot/voting/cog.py:244"
     ]
   },
   "poll-review-revision-help": {
@@ -18262,7 +18244,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/voting/cog.py:242"
+      "squid/bot/voting/cog.py:241"
     ]
   },
   "poll-review-revision-name": {
@@ -18271,7 +18253,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/voting/cog.py:241"
+      "squid/bot/voting/cog.py:240"
     ]
   },
   "poll-setup-ballot-attribution-notice": {
@@ -26418,7 +26400,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/bot/voting/cog.py:337"
+      "squid/bot/voting/cog.py:336"
     ]
   },
   "vote-message-not-open": {

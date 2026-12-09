@@ -1753,9 +1753,6 @@ bot-voting-poll-wizard-options-one-per-line = Choices (commas or one per line)
 # squid/bot/voting/poll_wizard.py:467
 bot-voting-poll-wizard-poll-cancelled = Poll cancelled.
 
-# squid/bot/voting/cog.py:213, squid/bot/voting/poll_wizard.py:462
-bot-voting-poll-wizard-poll-published = Poll published: { $published_url }
-
 # squid/bot/voting/poll_wizard.py:322
 bot-voting-poll-wizard-poll-settings = Poll settings
 
@@ -1783,19 +1780,13 @@ bot-voting-poll-wizard-visibility = Visibility
 # squid/bot/voting/poll_wizard.py:335
 bot-voting-poll-wizard-visibility-and-duration = Visibility and duration
 
-# squid/bot/voting/cog.py:336
+# squid/bot/voting/cog.py:335
 bot-voting-vote-cannot-vote-on-this-message = Cannot vote on this message
 
-# squid/bot/voting/cog.py:369
+# squid/bot/voting/cog.py:347
 bot-voting-vote-deletion-vote-opened = Deletion vote opened.
 
-# squid/bot/voting/cog.py:349
-bot-voting-vote-getting-information = Getting information...
-
-# squid/bot/voting/cog.py:348
-bot-voting-vote-working = Working
-
-# squid/bot/voting/cog.py:175
+# squid/bot/voting/cog.py:174
 bot-voting-vote-you-may-no-longer-publish-a-poll = You may no longer publish a poll to every server.
 
 # squid/bot/catalogue/browse.py:1184
@@ -2916,16 +2907,16 @@ command-paste-help = Move your selected archive message into this channel
 # squid/bot/admin_cog.py:103
 command-paste-name = paste
 
-# squid/bot/voting/cog.py:109
+# squid/bot/voting/cog.py:108
 command-poll-help = Create a poll from options or open the poll editor.
 
-# squid/bot/voting/cog.py:108
+# squid/bot/voting/cog.py:107
 command-poll-name = poll
 
-# squid/bot/voting/cog.py:222
+# squid/bot/voting/cog.py:221
 command-poll-review-help = Inspect a paused poll or confirm a review decision.
 
-# squid/bot/voting/cog.py:221
+# squid/bot/voting/cog.py:220
 command-poll-review-name = poll-review
 
 # squid/bot/submission/cog.py:74
@@ -3081,7 +3072,7 @@ command-versions-help = Browse recognized Minecraft versions
 # squid/bot/version_tracking_cog.py:115
 command-versions-name = versions
 
-# squid/bot/voting/cog.py:329
+# squid/bot/voting/cog.py:328
 command-vote-to-delete-name = Vote to Delete
 
 # squid/bot/diagnostics/cog.py:47
@@ -4642,7 +4633,7 @@ media-file-processing-failed = The media file cannot be normalized.
 # squid/core/media/application/commands.py:34
 media-image-not-accept = Image processing does not accept a poster path.
 
-# squid/core/media/errors.py:280
+# squid/core/media/errors.py:272
 media-job-claim-expired = The media job claim is no longer valid.
 
 # squid/core/media/errors.py:155
@@ -4651,13 +4642,13 @@ media-keep-attachment-locally = Keep the attachment locally and try uploading it
 # squid/core/media/application/jobs.py:180
 media-media-artifact-byte = Media artifact byte size must be positive.
 
-# squid/core/media/application/jobs.py:591
+# squid/core/media/application/jobs.py:582
 media-media-artifact-cleanup = Media artifact cleanup limit must be between 1 and { $maximum }.
 
 # squid/core/media/application/jobs.py:189
 media-media-artifact-dimensions = Media artifact dimensions must be positive.
 
-# squid/core/media/application/jobs.py:364
+# squid/core/media/application/jobs.py:368
 media-media-attempts-positive = Media processing attempts must be positive.
 
 # squid/core/media/domain/models.py:65
@@ -4666,7 +4657,7 @@ media-media-batch-totals = Media batch totals cannot be negative.
 # squid/core/media/errors.py:73
 media-media-changed-submission = Media cannot be changed while this submission draft is locked.
 
-# squid/core/media/application/jobs.py:1015
+# squid/core/media/application/jobs.py:1006
 media-media-content-types = Media content types must be 1-255 printable characters without surrounding whitespace.
 
 # squid/core/media/domain/models.py:125
@@ -4684,40 +4675,40 @@ media-media-frame-count = Media frame count cannot be negative.
 # squid/core/media/domain/models.py:128
 media-media-frame-rate = Media frame rate must be non-negative with a positive denominator.
 
-# squid/core/media/application/jobs.py:506
+# squid/core/media/application/jobs.py:497
 media-media-job-claim = Media job claim limit must be between 1 and { $maximum }.
 
-# squid/core/media/application/jobs.py:681
+# squid/core/media/application/jobs.py:672
 media-media-job-heartbeat = Media job heartbeat interval must be positive.
 
-# squid/core/media/application/jobs.py:1009
+# squid/core/media/application/jobs.py:1000
 media-media-object-keys = Media object keys must be non-empty relative paths without traversal.
 
 # squid/core/media/errors.py:182
 media-media-processing-temporarily = Media processing is temporarily unavailable.
 
-# squid/core/media/application/jobs.py:678
+# squid/core/media/application/jobs.py:669
 media-media-queue-processor = Media queue and processor limits must match.
 
-# squid/core/media/application/jobs.py:1002
+# squid/core/media/application/jobs.py:993
 media-media-sha-lowercase = Media SHA-256 values must be lowercase hexadecimal.
 
 # squid/core/media/application/jobs.py:156
 media-media-source-byte = Media source byte size must be positive.
 
-# squid/core/media/application/jobs.py:557
+# squid/core/media/application/jobs.py:548
 media-media-source-cleanup = Media source cleanup limit must be between 1 and { $maximum }.
 
 # squid/core/media/application/commands.py:29
 media-media-source-normalized = Media source, normalized output, and poster paths must be distinct.
 
-# squid/core/media/application/jobs.py:929
+# squid/core/media/application/jobs.py:920
 media-media-upload-changed = Media upload changed while it was being staged.
 
 # squid/core/media/application/jobs.py:110, squid/core/media/application/jobs.py:131
 media-media-upload-draft = Media upload and draft identifiers cannot be nil UUIDs.
 
-# squid/core/media/application/jobs.py:406, squid/core/media/application/jobs.py:908
+# squid/core/media/application/jobs.py:410, squid/core/media/application/jobs.py:899
 media-media-upload-exceeds = Media upload exceeds the { $limit }-byte source limit.
 
 # squid/core/media/errors.py:227
@@ -4726,10 +4717,10 @@ media-media-upload-exists = Media upload { $upload_id } already exists with diff
 # squid/core/media/application/jobs.py:153
 media-media-upload-identifiers = Media upload identifiers cannot be nil UUIDs.
 
-# squid/core/media/application/jobs.py:113, squid/core/media/application/jobs.py:903
+# squid/core/media/application/jobs.py:113, squid/core/media/application/jobs.py:894
 media-media-uploads-empty = Media uploads cannot be empty.
 
-# squid/core/media/application/jobs.py:900
+# squid/core/media/application/jobs.py:891
 media-media-uploads-staged = Media uploads must be staged as regular files.
 
 # squid/core/media/domain/models.py:175
@@ -4741,13 +4732,13 @@ media-normalized-artifact-sha = Normalized artifact SHA-256 must be lowercase he
 # squid/core/media/domain/models.py:208
 media-normalized-images-png = Processed images must use a supported raster format.
 
-# squid/core/media/errors.py:269
+# squid/core/media/errors.py:261
 media-normalized-media-object = A normalized media object is being cleaned up.
 
 # squid/core/media/domain/models.py:196
 media-normalized-media-source = Normalized media source size cannot be negative.
 
-# squid/core/media/errors.py:260
+# squid/core/media/errors.py:252
 media-normalized-object-unconfirmed = Object storage did not confirm a normalized media artifact.
 
 # squid/core/media/domain/models.py:202
@@ -4756,7 +4747,7 @@ media-normalized-video-poster = A normalized video must have a poster artifact.
 # squid/core/media/domain/models.py:199
 media-normalized-videos-poster = Only normalized videos have a poster artifact.
 
-# squid/core/media/errors.py:253
+# squid/core/media/errors.py:245
 media-queued-raw-media = The queued raw media object is inconsistent with its metadata.
 
 # squid/core/media/errors.py:94
@@ -5430,7 +5421,7 @@ permissions-vote-polls = Vote in polls.
 # squid/core/permissions/domain/catalogue.py:539
 permissions-votes-counted-staff = Have your votes counted at the staff weight.
 
-# squid/bot/voting/cog.py:170
+# squid/bot/voting/cog.py:169
 poll-account-changed = Your account changed. Open the poll again.
 
 # squid/bot/voting/poll_wizard.py:400
@@ -5463,44 +5454,47 @@ poll-choices-format = Separate choices with commas or line breaks; quote choices
 # squid/bot/voting/poll_wizard.py:225
 poll-choices-length = Keep the choices within 1000 characters.
 
-# squid/bot/voting/cog.py:118
+# squid/bot/voting/cog.py:117
 poll-command-choices = 2-10 choices, separated by commas or \n; default: Yes, No.
 
-# squid/bot/voting/cog.py:117
+# squid/bot/voting/cog.py:116
 poll-command-choices-name = choices
 
-# squid/bot/voting/cog.py:122
+# squid/bot/voting/cog.py:121
 poll-command-duration = How long to vote: 2h15m, 2 days, etc. Default: 24h.
 
-# squid/bot/voting/cog.py:121
+# squid/bot/voting/cog.py:120
 poll-command-duration-name = duration
 
-# squid/bot/voting/cog.py:203
+# squid/bot/voting/cog.py:202
 poll-command-network-denied = You do not have permission to publish to every server.
 
-# squid/bot/voting/cog.py:136
+# squid/bot/voting/cog.py:135
 poll-command-preview = Review and edit before publishing. Default: publish immediately.
 
-# squid/bot/voting/cog.py:135
+# squid/bot/voting/cog.py:134
 poll-command-preview-name = preview
 
-# squid/bot/voting/cog.py:114
+# squid/bot/voting/cog.py:113
 poll-command-question = Poll question; omit to open the editor.
 
-# squid/bot/voting/cog.py:113
+# squid/bot/voting/cog.py:112
 poll-command-question-name = question
 
-# squid/bot/voting/cog.py:131
+# squid/bot/voting/cog.py:130
 poll-command-scope = This server, or every server if you have permission.
 
-# squid/bot/voting/cog.py:130
+# squid/bot/voting/cog.py:129
 poll-command-scope-name = scope
 
-# squid/bot/voting/cog.py:126
+# squid/bot/voting/cog.py:125
 poll-command-visibility = Who can see votes and when results are shown.
 
-# squid/bot/voting/cog.py:125
+# squid/bot/voting/cog.py:124
 poll-command-visibility-name = visibility
+
+# squid/bot/voting/cog.py:212, squid/bot/voting/poll_wizard.py:462
+poll-created-in-channel = Poll created in { $published_url }
 
 # squid/bot/voting/controls.py:149
 poll-final-count-pending = The final count is pending.
@@ -5514,49 +5508,49 @@ poll-publish-final = One vote per person; voting again changes your choice. Publ
 # squid/bot/voting/poll_wizard.py:222
 poll-question-length = Enter a question between 1 and 300 characters.
 
-# squid/bot/voting/cog.py:235
+# squid/bot/voting/cog.py:234
 poll-review-action-finalize = Finalize
 
-# squid/bot/voting/cog.py:231
+# squid/bot/voting/cog.py:230
 poll-review-action-help = Review decision to inspect or confirm.
 
-# squid/bot/voting/cog.py:233
+# squid/bot/voting/cog.py:232
 poll-review-action-inspect = Inspect
 
-# squid/bot/voting/cog.py:230
+# squid/bot/voting/cog.py:229
 poll-review-action-name = action
 
-# squid/bot/voting/cog.py:236
+# squid/bot/voting/cog.py:235
 poll-review-action-reopen = Reopen
 
-# squid/bot/voting/cog.py:234
+# squid/bot/voting/cog.py:233
 poll-review-action-retry = Retry
 
-# squid/bot/voting/cog.py:237
+# squid/bot/voting/cog.py:236
 poll-review-action-void = Void
 
-# squid/bot/voting/cog.py:250
+# squid/bot/voting/cog.py:249
 poll-review-duration-help = Voting time to add when reopening the poll.
 
-# squid/bot/voting/cog.py:249
+# squid/bot/voting/cog.py:248
 poll-review-duration-name = duration
 
-# squid/bot/voting/cog.py:227
+# squid/bot/voting/cog.py:226
 poll-review-poll-id-help = Poll to review. Omit to list paused polls.
 
-# squid/bot/voting/cog.py:226
+# squid/bot/voting/cog.py:225
 poll-review-poll-id-name = poll_id
 
-# squid/bot/voting/cog.py:246
+# squid/bot/voting/cog.py:245
 poll-review-reason-help = Reason for finalizing, reopening, or voiding the poll.
 
-# squid/bot/voting/cog.py:245
+# squid/bot/voting/cog.py:244
 poll-review-reason-name = reason
 
-# squid/bot/voting/cog.py:242
+# squid/bot/voting/cog.py:241
 poll-review-revision-help = Count revision shown by the inspection.
 
-# squid/bot/voting/cog.py:241
+# squid/bot/voting/cog.py:240
 poll-review-revision-name = revision
 
 # squid/bot/voting/poll_wizard.py:52
@@ -7898,7 +7892,7 @@ vocabulary-version-scope-up-to-date = Current version
 # squid/bot/voting/controls.py:50
 vote-controls-mine = My vote
 
-# squid/bot/voting/cog.py:337
+# squid/bot/voting/cog.py:336
 vote-message-guild-mismatch = The message is not from this guild.
 
 # squid/bot/voting/actors.py:25
