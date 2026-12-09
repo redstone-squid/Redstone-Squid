@@ -5,18 +5,15 @@
 Work that follows a change is queued three ways:
 
 1. **Database triggers** fill derived-data queues: search projection, record recompute, door
-   ranges, Discord sync and starboard sync. There are 13 `enqueue_*` functions, about 400 lines
-   of SQL.
+   ranges, Discord sync and starboard sync.
 2. **Domain events** (`domain_events`, delivered by `DomainEventService`) carry a few event types,
    such as `build.submitted` and `build.review_requested`, to the bot.
 3. **Python** enqueues directly in a few repositories.
 
-The build triggers were already merged into one function per source table
-(`enqueue_build_change`), so the SQL is organised by what changed. Two problems remain. Few
-of these functions have an integration test that shows a change queues the right work; the
-todo list asks for one more than once. And five queues lock rows themselves instead of using
-`ClaimedRowQueue`: finalization jobs, media jobs, notifications, schematic preview publishing
-and media artifact publishing.
+Build tables share [one trigger function](../../squid/core/persistence/postgres_entities/functions/enqueue_build_change.sql).
+For a door timing edit, search and record recomputation receive the build ID.
+Discord queues one refresh for the build and one for each linked vote session,
+since review cards display a session. Each refresh can update multiple messages.
 
 ## Decision
 
@@ -24,9 +21,8 @@ Keep triggers for derived data held in the database, and keep domain events for 
 happen.
 
 - A trigger sees every writer, including migrations and admin SQL, and queues in the writer's
-  transaction. Search documents, record standings and Discord posts must follow every change, so
-  triggers suit them. The queues coalesce by key (one pending sync per post), which an
-  append-only event log does not.
+  transaction. The queues coalesce repeated requests for the same resource. Workers
+  read its current state, so two edits can reach all surfaces in a single refresh.
 - Domain events record individual facts, such as a submission needing review. Delivery is
   at least once. A later event can succeed while an earlier one awaits retry, so handlers
   must tolerate replay and check revisions when their effects depend on order.
@@ -40,9 +36,9 @@ happen.
 
 ## Phases
 
-1. **Coverage.** For each `enqueue_*` function, add one integration test per source table: change a
-   row and assert the queued work. Start with records, search and Discord sync, which have none
-   now. This closes the matching todo item.
+1. **Coverage.** Exercise the full path for representative edits. When a door loses a
+   record, verify the new holder even though its build was never edited. For the
+   remaining source tables, check which work an insert, update or deletion queues.
 2. **Python enqueues.** List the places that enqueue derived-data work in Python. Move each into
    the trigger for its source table, or record why it cannot be there.
 3. **Shared claiming.** Move the remaining self-locking queues (finalization jobs, media jobs,
