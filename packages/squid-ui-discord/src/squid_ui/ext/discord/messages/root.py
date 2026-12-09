@@ -203,24 +203,16 @@ class MessageRoot[
         if target is not None:
             resolved_config = resolved_config.replace(target=cast(Target[Any, Any, RenderTargetT, AdapterT], target))
         config = resolved_config.replace(**overrides) if overrides else resolved_config
-        chrome = config.chrome
-        localization = config.localization
-        nav = config.nav
-        scheduler = config.scheduler
-        expiry = config.expiry
-        clock = config.clock
-        acknowledgement_timeout = config.acknowledgement_timeout
-        target = config.target
         self.config = config
         """What this mount was configured with, for a replacement that should match it."""
         self.id = secrets.token_urlsafe(6)
         self.component = cast(Component[RenderTargetT, Any], component)
-        self.clock = clock
+        self.clock = config.clock
         self._born = self.clock()  # Diagnostics only; the presenter keeps the idle clock.
-        self.localization = localization
+        self.localization = config.localization
         self.palette = config.palette
-        self.chrome = localize_chrome(chrome, localization)
-        self.nav = nav if nav is not None else default_nav
+        self.chrome = localize_chrome(config.chrome, self.localization)
+        self.nav = config.nav if config.nav is not None else default_nav
         self.runtime = ComponentRuntime(
             component,
             on_invalidate=lambda: self._presenter.mark_dirty(),
@@ -228,21 +220,21 @@ class MessageRoot[
             on_service_error=self._service_failed,
             context={
                 CHROME_CONTEXT: self.chrome,
-                LOCALIZATION_CONTEXT: localization,
+                LOCALIZATION_CONTEXT: self.localization,
                 NAV_FACTORY_CONTEXT: self.nav,
             },
         )
-        if not 0 < acknowledgement_timeout < 3:
+        if not 0 < config.acknowledgement_timeout < 3:
             message = "a mount acknowledgement timeout must be greater than zero and below Discord's 3-second limit"
             raise ValueError(message)
-        self.acknowledgement_timeout = acknowledgement_timeout
+        self.acknowledgement_timeout = config.acknowledgement_timeout
         self.pending_after = config.pending_after
         """How long an action carrying `BusySpec` may run before its interim paint appears."""
-        self.guards = GuardLedger(now=clock)
+        self.guards = GuardLedger(now=self.clock)
         """Where stateful guards keep their counts; it lives and dies with this mount."""
         self.challenge = config.challenge
         """Who shows a guard's challenge and runs the press the actor approves, if anyone."""
-        self.target = target
+        target = self.target = config.target
         """The message mode this mount owns for its whole life.
 
         A mount has one target: changing it means opening a replacement mount, not swapping
@@ -267,11 +259,11 @@ class MessageRoot[
         self._actions = _Actions.of(config.middleware)
         if (profiler := config.profiler) is not None:
             self.profiler = profiler
-        elif scheduler is not None:
-            self.profiler = scheduler.profiler
+        elif config.scheduler is not None:
+            self.profiler = config.scheduler.profiler
         else:
             self.profiler = _NOOP_PROFILER
-        self.scheduler = scheduler
+        self.scheduler = config.scheduler
         subscriptions_ref: weakref.ReferenceType[Subscriptions] | None = None
 
         def collected(_reference: weakref.ReferenceType[Any]) -> None:
@@ -293,10 +285,10 @@ class MessageRoot[
         self.runtime.on_reactive_invalidate = refresh
         self._subscriptions = self.runtime.subscriptions
         subscriptions_ref = weakref.ref(self._subscriptions)
-        if isinstance(expiry, RenewEphemeral) and scheduler is None:
+        if isinstance(config.expiry, RenewEphemeral) and self.scheduler is None:
             message = "RenewEphemeral requires a scheduler to supervise mount expiry"
             raise TypeError(message)
-        self.expiry = expiry
+        self.expiry = config.expiry
         self.status: TextLike | None = None
         """Framework-drawn status appended to the document until the next accepted interaction."""
         self._unscheduled_change: str | None = None
@@ -309,18 +301,7 @@ class MessageRoot[
         self._shutdown.add_done_callback(self._lifetime.detach)
         self._acceptance_errors: list[Exception] = []
         self._hooks = _LifecycleHooks()
-        self._presenter = _Presenter[RenderTargetT](
-            self,
-            binding,
-            active=self._born,
-            committed=self._note_render_commit,
-            presented=lambda: self._hooks.notify_presented(self),
-        )
-        # What the committed generation read, what its single staged successor read, and what
-        # this mount managed to subscribe to are three different things. A mount with no bus
-        # still knows what it is looking at, which lets its own writes repaint it. A follow is
-        # acquired at stage time because a write landing between the read and subscription is
-        # lost, but only a delivered render may retire one.
+        self._presenter = _Presenter[RenderTargetT](self, binding)
 
     @property
     def handle(self) -> deliver.EditHandle | None:
@@ -386,7 +367,7 @@ class MessageRoot[
     @property
     def delivered(self) -> bool:
         """Whether Discord has shown any generation of this mount, even through a failed send."""
-        return self._presenter.publication.generation > 0
+        return self.generation > 0
 
     def _note_unscheduled_change(self, address: DependencyAddress) -> None:
         """Remember a change made outside this message's interactions while it has no scheduler.
@@ -509,10 +490,7 @@ class MessageRoot[
 
     def reset_cursor(self, key: str | None = None) -> None:
         """Forget one cursor position, or every position when key is omitted."""
-        if key is None:
-            self.presentation.reset_cursor()
-        else:
-            self.presentation.reset_cursor(key)
+        self.presentation.reset_cursor(key)
         self.invalidate()
 
     def attachment_files(self) -> list[discord.File]:
@@ -577,15 +555,9 @@ class MessageRoot[
         generation: int | None = None,
         resumed: bool = False,
     ) -> None:
-        """The funnel: finished check -> access policy -> guard -> handler -> flush.
-
-        `resumed` says an approved challenge started this press, which then re-enters here
-        from the top so every stage runs again against current truth.
-        """
+        """Dispatch a control press. An approved challenge repeats all admission checks."""
         self._report_missed_redraw("pressed")
-        await _PressDispatch(
-            self, self._presenter, self._actions, interaction, key, generation, selection=values, resumed=resumed
-        )()
+        await _PressDispatch(self, interaction, key, generation, selection=values, resumed=resumed)()
 
     async def _dispatch_screen_result(
         self, interaction: discord.Interaction, callback: Callable[[ActionEvent[Request[Any]]], Awaitable[None]]
@@ -598,7 +570,7 @@ class MessageRoot[
         if current_transaction() is not None:
             message = "screen results must run after the child action commits"
             raise RuntimeError(message)
-        dispatch = _ScreenResultDispatch(self, self._presenter, self._actions, interaction, callback)
+        dispatch = _ScreenResultDispatch(self, interaction, callback)
         await dispatch()
         return dispatch.accepted and dispatch.profile.action is ActionStatus.HANDLED
 
@@ -627,15 +599,13 @@ class MessageRoot[
         instead rejects a rebased submission whose current binding is missing or incompatible.
         """
         binding = _SubmitBinding(key, handler, mode, label=label, record=record, spec=spec, unavailable=unavailable)
-        await _SubmitDispatch(self, self._presenter, self._actions, interaction, key, generation, binding, values)()
+        await _SubmitDispatch(self, interaction, key, generation, binding, values)()
 
     async def finish_via(
         self, interaction: discord.Interaction, *, wait: bool = True, reason: CloseReason = CloseReason.CLOSED
     ) -> None:
         """Finish through this interaction, optionally waiting for cleanup and callbacks."""
-        await self._accept_finish(interaction=interaction, reason=reason)
-        if wait:
-            await self.wait()
+        await self._finish(interaction=interaction, reason=reason, wait=wait)
 
     async def schedule(self) -> None:
         """Ask for an out-of-band re-render (background state change, not an interaction).
@@ -716,9 +686,7 @@ class MessageRoot[
         panel or ``event.on_success(other_panel.finish)`` for another. Immediate closure
         is rejected there because a later rollback could not reopen the panel.
         """
-        await self._accept_finish(disable=disable, retain_routed=retain_routed, reason=reason)
-        if wait:
-            await self.wait()
+        await self._finish(disable=disable, retain_routed=retain_routed, reason=reason, wait=wait)
 
     async def wait(self) -> None:
         """Wait for accepted shutdown, including cleanup and callbacks, without initiating it.
@@ -743,13 +711,12 @@ class MessageRoot[
 
     async def dismiss(self, *, wait: bool = True, reason: CloseReason = CloseReason.CLOSED) -> None:
         """Delete the message and finish its owned work, optionally awaiting completion."""
-        await self._accept_finish(delete=True, reason=reason)
-        if wait:
-            await self.wait()
+        await self._finish(delete=True, reason=reason, wait=wait)
 
-    async def _accept_finish(
+    async def _finish(
         self,
         *,
+        wait: bool,
         disable: bool = True,
         retain_routed: bool = False,
         interaction: discord.Interaction | None = None,
@@ -766,6 +733,9 @@ class MessageRoot[
             self._accept_finish_locked(
                 disable=disable, retain_routed=retain_routed, interaction=interaction, delete=delete, reason=reason
             )
+
+        if wait:
+            await self.wait()
 
     def _accept_finish_locked(
         self,

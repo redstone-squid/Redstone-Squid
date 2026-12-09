@@ -203,10 +203,6 @@ class _Presenter[RenderTargetT: DiscordTarget]:
         self,
         root: AnyMessageRoot,
         binding: _DiscordBinding,
-        *,
-        active: float,
-        committed: Callable[[], None],
-        presented: Callable[[], None],
     ) -> None:
         self.root = root
         """The root whose configuration this presents and whose views dispatch back to it."""
@@ -218,12 +214,12 @@ class _Presenter[RenderTargetT: DiscordTarget]:
             root.runtime,
             environment=self.plan_environment,
             remaining_timeout=self.remaining_timeout,
-            committed=committed,
-            presented=presented,
+            committed=root._note_render_commit,
+            presented=lambda: root._hooks.notify_presented(root),
             track=lambda: live.track(root),
         )
         # The initial send and each accepted click move this; unattended refreshes do not.
-        self.active = active
+        self.active = root._born
         """When the root was last used, which its idle timeout counts from."""
         self.ephemeral: bool | None = None
         """Whether the delivered message is visible only to its recipient; None before delivery."""

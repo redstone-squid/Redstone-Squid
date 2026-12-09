@@ -35,7 +35,7 @@ from squid_ui.ext.discord.actions import ActionResponder
 from squid_ui.ext.discord.lifetime import DiscordUIRuntimeMissing
 from squid_ui.ext.discord.messages.candidates import _BusyPaint, _DispatchProfile, _RenewalBinding, _SubmitBinding
 from squid_ui.ext.discord.messages.contracts import ChallengeRequest
-from squid_ui.ext.discord.messages.presenter import _acknowledge, _Presenter, _unwrapped
+from squid_ui.ext.discord.messages.presenter import _acknowledge, _unwrapped
 from squid_ui.ext.discord.messages.publication import _ControlDisposition
 from squid_ui.ext.discord.messages.wiring import _EntityValues, _SelectionValues
 from squid_ui.ext.discord.request import Request, _resolve_request
@@ -199,8 +199,6 @@ class _Dispatch:
     def __init__(
         self,
         root: AnyMessageRoot,
-        presenter: _Presenter[Any],
-        actions: _Actions,
         interaction: discord.Interaction,
         key: str,
         generation: int | None,
@@ -209,8 +207,8 @@ class _Dispatch:
         resumed: bool = False,
     ) -> None:
         self.root = root
-        self.presenter = presenter
-        self.actions = actions
+        self.presenter = root._presenter
+        self.actions = root._actions
         self.interaction = interaction
         self.key = key
         self.generation = generation
@@ -681,8 +679,6 @@ class _PressDispatch(_Dispatch):
     def __init__(
         self,
         root: AnyMessageRoot,
-        presenter: _Presenter[Any],
-        actions: _Actions,
         interaction: discord.Interaction,
         key: str,
         generation: int | None,
@@ -690,9 +686,9 @@ class _PressDispatch(_Dispatch):
         selection: _SelectionValues = None,
         resumed: bool = False,
     ) -> None:
-        super().__init__(root, presenter, actions, interaction, key, generation, selection=selection, resumed=resumed)
+        super().__init__(root, interaction, key, generation, selection=selection, resumed=resumed)
         self.kind = InteractionKind.PRESS if selection is None else InteractionKind.SELECTION
-        self.control_message = presenter.message_index(interaction)
+        self.control_message = self.presenter.message_index(interaction)
 
     def live_generation(self) -> int:
         assert self.control_message is not None
@@ -816,12 +812,10 @@ class _ScreenResultDispatch(_PressDispatch):
     def __init__(
         self,
         root: AnyMessageRoot,
-        presenter: _Presenter[Any],
-        actions: _Actions,
         interaction: discord.Interaction,
         callback: Callable[[ActionEvent[Request[Any]]], Awaitable[None]],
     ) -> None:
-        super().__init__(root, presenter, actions, interaction, "screen:result", None, resumed=True)
+        super().__init__(root, interaction, "screen:result", None, resumed=True)
         self.control_message = None
         self._callback = callback
         self.accepted = False
@@ -864,15 +858,13 @@ class _SubmitDispatch(_Dispatch):
     def __init__(
         self,
         root: AnyMessageRoot,
-        presenter: _Presenter[Any],
-        actions: _Actions,
         interaction: discord.Interaction,
         key: str,
         generation: int | None,
         binding: _SubmitBinding,
         values: Mapping[str, object],
     ) -> None:
-        super().__init__(root, presenter, actions, interaction, key, generation)
+        super().__init__(root, interaction, key, generation)
         self.binding = binding
         self.values = values
         """What the reader typed, keyed by field."""
