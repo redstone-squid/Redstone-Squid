@@ -481,6 +481,7 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
             summary=_build_summary,
             detail=self._detail,
             entry_actions=self._build_actions,
+            refresh_on_back=True,
             fetch_size=CATALOGUE_PAGE_SIZE,
             show_fetch_size=True,
             title=tr(t"bot-submission-build-browse-build-catalogue = Build catalogue"),
@@ -1108,6 +1109,9 @@ class BuildBrowseScreen(sd.Screen[None, Any, RedstoneSquid]):
 
     async def _back(self, _event: sl.ActionEvent[Any]) -> None:
         self._selected = None
+        session = self._browser.session
+        if self._mode == "builds" and self._results is None and session.snapshot is not None and session.focus is None:
+            session.move("refresh", revision=session.revision)
 
 
 class BuildCreatorsScreen(sd.Screen[None, Any, RedstoneSquid]):

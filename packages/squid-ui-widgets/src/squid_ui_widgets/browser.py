@@ -73,7 +73,8 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
     when there are other items, followed by Back and `entry_actions`. Keep item
     actions to two so all five buttons fit on one Discord row.
 
-    Back returns to the list. Supply `on_back` to choose another destination and keep
+    Back returns to the list. Set `refresh_on_back` to reread the current page on return.
+    Supply `on_back` to choose another destination and keep
     the session's focus. For time-sorted lists, `chronology` labels page and item steps
     Newer and Older. Each batch is one page; `overflow` says what a page that cannot
     fit does. With `PageOverflow.KEEP`, each picker label doubles as the compact
@@ -105,6 +106,7 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
         copy: LoadingCopy = DEFAULT_LOADING_COPY,
         chronology: Chronology | None = None,
         on_back: Callable[[ActionEvent], Awaitable[None]] | None = None,
+        refresh_on_back: bool = False,
     ) -> None:
         title = None if title is None else Text(title)
         self.key = require_key(key, name="Browser.key")
@@ -131,6 +133,7 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
         self.copy = copy
         self.chronology = chronology
         self.on_back = on_back
+        self.refresh_on_back = refresh_on_back
 
     @property
     def source(self) -> BatchSource[ItemT]:
@@ -181,13 +184,15 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
     async def _back(self, event: ActionEventView) -> None:
         await self._back_at(self.session.revision, event)
 
-    async def _back_at(self, revision: int, event: ActionEventView) -> None:
+    async def _back_at(self, revision: int, event: ActionEventView, *, refresh: bool = False) -> None:
         if revision != self.session.revision:
             return
         focused = self.session.focus
         self.session.back(revision=revision)
         if focused is not None:
             event.reveal(element_ref(ListItem, focused))
+            if refresh:
+                self.session.move("refresh", revision=self.session.revision)
 
     @override
     def render(self) -> DocumentLike[RenderTargetT, ContextT]:
@@ -354,7 +359,7 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
                 ),
                 action(
                     chrome.back,
-                    self.on_back or partial(self._back_at, self.session.revision),
+                    self.on_back or partial(self._back_at, self.session.revision, refresh=self.refresh_on_back),
                     key=f"{self.key}.back",
                 ),
                 *entry_actions,

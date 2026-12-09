@@ -571,6 +571,37 @@ async def test_list_selection_and_return_keep_the_list_available() -> None:
         ui.control("builds.open")
 
 
+@pytest.mark.parametrize("open_by_id", [False, True], ids=["list-selection", "open-by-id"])
+async def test_back_shows_updated_build_on_the_same_catalogue_page(open_by_id: bool) -> None:
+    screen = _screen(initial_id=None)
+    queries = cast(AsyncMock, screen._client.current_application().build_queries)
+    build = Door(id=7, submission_status=BuildStatus.APPROVED, width=3, height=4)
+    queries.get.return_value = build
+
+    async def page(*, statuses: frozenset[BuildStatus], selector: PageSelector, page_size: int) -> Page[ListedBuild]:
+        if selector.offset == page_size:
+            return Page(items=(listed(build),), total=page_size + 1, next=None, prev=PageAnchor(offset=0))
+        assert selector.offset == 0
+        items = tuple(listed(Door(id=8 + i, submission_status=BuildStatus.APPROVED)) for i in range(page_size))
+        return Page(items=items, total=page_size + 1, next=PageAnchor(offset=page_size), prev=None)
+
+    queries.list_entries.side_effect = page
+    async with stage(screen) as ui:
+        await ui.press("builds.next")
+        assert any("3 x 4 x ?" in text for text in ui.texts())
+        if open_by_id:
+            form = await ui.press_for_form("open-id")
+            await form.submit({"id": 7})
+        else:
+            await ui.select("builds.open", ["7"])
+        assert "Build #7" in ui.texts()
+
+        build.width = 5
+        await ui.press("linked-build.back" if open_by_id else "builds.back")
+        assert any("5 x 4 x ?" in text for text in ui.texts())
+        assert any("Page 2 of 2" in text for text in ui.texts())
+
+
 async def test_records_open_holders_and_preserve_the_selected_record() -> None:
     records = AsyncMock(spec=PublicRecordQueryService)
     records.list_page.return_value = Page(
