@@ -26,7 +26,8 @@
     "i18n:check": "bun scripts/i18n/build.ts",
     "i18n:generate": "bun scripts/i18n/build.ts --write",
     "i18n:review": "bun scripts/i18n/build.ts --review --write",
-    "pwa:icons": "pwa-assets-generator --config pwa-assets.config.ts"
+    "pwa:icons": "pwa-assets-generator --config pwa-assets.config.ts",
+    "share-card": "bun scripts/share-card.ts"
   },
   "dependencies": {
     "@astrojs/node": "^11.1.15",
