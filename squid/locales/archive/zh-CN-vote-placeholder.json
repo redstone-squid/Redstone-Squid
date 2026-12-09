@@ -1,0 +1,11 @@
+{
+  "reason": "Translations from the retired Discord vote placeholder, retained for reuse.",
+  "messages": {
+    "bot-voting-vote-getting-information": "正在获取信息……",
+    "bot-voting-vote-working": "处理中"
+  },
+  "source-revisions": {
+    "bot-voting-vote-getting-information": "70228f6df5192e902761c5fc79865670d0c724d12c58cd06e08637e5efdd2b41",
+    "bot-voting-vote-working": "4310da49e101b8f83b5ea4d7aeb1fdfe1ddf0813a444392a3e85fc45fdbac9d9"
+  }
+}
