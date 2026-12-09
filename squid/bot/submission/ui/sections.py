@@ -30,6 +30,7 @@ from squid.core.builds.domain import MediaLink, ShowcaseTag
 from squid.core.builds.domain.compatibility import BuildEditions
 from squid.core.builds.domain.credits import read_credits
 from squid.core.builds.form import ChoiceOption, FormField, FormManifest, FormSection, SubmissionOrigin, ValueKind
+from squid.core.builds.form.fields import is_empty
 from squid.core.errors import JSONValue, ValidationError
 from squid.core.i18n import tr
 from squid.core.submissions.application.credit_text import format_credit, parse_credit_lines
@@ -770,10 +771,6 @@ def _as_list(value: JSONValue) -> list[str]:
     if isinstance(value, list):
         return [str(item) for item in value]
     return [] if value is None else [str(value)]
-
-
-def is_empty(value: JSONValue) -> bool:
-    return value is None or value == [] or value == ""
 
 
 def _links(value: JSONValue) -> tuple[MediaLink, ...]:

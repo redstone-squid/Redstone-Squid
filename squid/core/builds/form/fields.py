@@ -45,6 +45,10 @@ _STABLE_ID = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
 _OPTION_VALUE_TYPES = frozenset({None, "text", "numeric", "boolean"})
 
 
+def is_empty(value: JSONValue) -> bool:
+    return value is None or value == [] or value == ""
+
+
 class SubmissionOrigin(StrEnum):
     """The client or platform from which a submission draft originated."""
 

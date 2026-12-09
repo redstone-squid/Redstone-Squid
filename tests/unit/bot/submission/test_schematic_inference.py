@@ -42,10 +42,7 @@ async def test_submit_panel_infers_missing_values_without_overwriting_command_op
             DraftSchematicState.READY,
             0,
             door=detect_cycle(opened, closed, opened, {"stone", "glass"}),
-            suggestions=(
-                SchematicFieldSuggestion("capture_width", 5, "Measured bounds"),
-                SchematicFieldSuggestion("display_name", "Metadata title", "Embedded title"),
-            ),
+            suggestions=(SchematicFieldSuggestion("capture_width", 5, "Measured bounds"),),
         )
     )
     services = replace(services, submission_schematics=schematics)
@@ -61,7 +58,7 @@ async def test_submit_panel_infers_missing_values_without_overwriting_command_op
     assert report.name == f"hallways-{source_id}.json"
     assert "Hallway candidates and block coordinates" in labels(editor.render())
     assert len(editor.workspace.edits.undoable) == 1
-    schematics.suggestions.assert_awaited_once_with(drafts.current.snapshot.id, source_id)
+    schematics.suggestions.assert_awaited_once_with(drafts.current.snapshot.id, source_id, empty_only=True)
 
 
 @pytest.mark.parametrize("state", [DraftSchematicState.PENDING, DraftSchematicState.REJECTED])
@@ -92,6 +89,7 @@ async def test_discord_suggestions_cannot_overwrite_an_intervening_edit() -> Non
 
     async def suggestions(
         *_args: object,
+        empty_only: bool,
     ) -> SchematicSubmissionSuggestions:
         drafts.current = replace(
             drafts.current, snapshot=replace(drafts.current.snapshot, revision=1, answers={"display_name": "New title"})

@@ -51,7 +51,6 @@ from squid.bot.submission.ui.sections import (
     dimension_groups,
     done_row,
     form_sections,
-    is_empty,
     problem_text,
 )
 from squid.bot.utils.accounts import get_or_create_discord_account_id
@@ -59,6 +58,7 @@ from squid.core.accounts.domain import IdentityProvider
 from squid.core.actors import Actor
 from squid.core.builds.domain.compatibility import BuildEditions
 from squid.core.builds.form import ChoiceOption, FormField, FormManifest, FormSection, SubmissionOrigin
+from squid.core.builds.form.fields import is_empty
 from squid.core.errors import JSONValue, SquidError
 from squid.core.i18n import tr
 from squid.core.submissions.application import FinalizationJobSnapshot, StoredDraft
@@ -425,18 +425,14 @@ class DraftWorkspace(sl.Reactive):
                     t"draft-inference-choose-source = Add a schematic under Files and choose the main schematic first."
                 )
                 return
-            result = await schematics.suggestions(self._draft_id, primary.id)
+            result = await schematics.suggestions(self._draft_id, primary.id, empty_only=True)
             if result.state is not DraftSchematicState.READY:
                 self.notice = tr(
                     t"draft-inference-not-ready = The schematic is not ready for inference. "
                     t"Check its status under Files, then try again after processing finishes."
                 )
                 return
-            values = {
-                suggestion.field_id: suggestion.value
-                for suggestion in result.suggestions
-                if is_empty(self.draft.snapshot.answers.get(suggestion.field_id))
-            }
+            values = {suggestion.field_id: suggestion.value for suggestion in result.suggestions}
             self.notice = ""
             await self.save_values(transaction, values, base_revision=result.draft_revision)
             if self.notice:

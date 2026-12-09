@@ -6,6 +6,7 @@ from uuid import UUID
 
 from squid.core.builds.domain.credits import name_credits
 from squid.core.builds.form import GROUPED_CONTROLS_REVISION, match_choice
+from squid.core.builds.form.fields import is_empty
 from squid.core.errors import JSONValue
 from squid.core.schematics.domain.doors.detection import DoorDetection
 from squid.core.schematics.domain.models import SchematicAnalysis, SchematicMetrics
@@ -95,7 +96,13 @@ class SchematicSubmissionInference:
         return tuple(detections.values())
 
     async def suggest(
-        self, draft: StoredDraft, upload_id: UUID, state: DraftSchematicState, analysis: SchematicAnalysis | None
+        self,
+        draft: StoredDraft,
+        upload_id: UUID,
+        state: DraftSchematicState,
+        analysis: SchematicAnalysis | None,
+        *,
+        empty_only: bool = False,
     ) -> SchematicSubmissionSuggestions:
         if analysis is None or state is not DraftSchematicState.READY:
             return SchematicSubmissionSuggestions(upload_id, state, draft.snapshot.revision)
@@ -178,6 +185,8 @@ class SchematicSubmissionInference:
         suggestions: list[SchematicFieldSuggestion] = []
         if manifest is not None:
             for candidate in candidates:
+                if empty_only and not is_empty(draft.snapshot.answers.get(candidate.field_id)):
+                    continue
                 answers = {**draft.snapshot.answers, candidate.field_id: candidate.value}
                 errors = manifest.validate_answers(
                     draft.snapshot.category, answers, origin=draft.origin, require_complete=False

@@ -56,6 +56,9 @@ async def test_suggestions_preserve_player_answers_and_leave_semantic_fields_unk
     )
     result = await inference.suggest(draft, uuid4(), DraftSchematicState.READY, analysis)
     values = {suggestion.field_id: suggestion.value for suggestion in result.suggestions}
+    empty = await inference.suggest(draft, result.upload_id, DraftSchematicState.READY, analysis, empty_only=True)
+    assert empty.draft_revision == draft.snapshot.revision
+    assert {s.field_id for s in empty.suggestions} == values.keys() - {"capture_width"}
     assert values["capture_width"] == 3
     assert values["display_name"] == "My door"
     assert values["source_version"] == "source-java"

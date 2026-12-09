@@ -166,7 +166,9 @@ class DraftSchematicService:
             await self._drafts.get_accessible_in(uow, draft_id, actor)
             return await uow.draft_schematics.list(draft_id)
 
-    async def suggestions(self, draft_id: UUID, upload_id: UUID) -> SchematicSubmissionSuggestions:
+    async def suggestions(
+        self, draft_id: UUID, upload_id: UUID, *, empty_only: bool = False
+    ) -> SchematicSubmissionSuggestions:
         """Read private evidence for one retained file without changing the draft."""
         actor = self._actor
         async with self._uow_factory() as uow:
@@ -185,7 +187,7 @@ class DraftSchematicService:
         if self._inference is None:
             message = "Schematic submission inference is unavailable."
             raise InvalidStateError(message)
-        return await self._inference.suggest(draft, source.id, source.state, analysis)
+        return await self._inference.suggest(draft, source.id, source.state, analysis, empty_only=empty_only)
 
     async def select_primary(self, draft_id: UUID, upload_id: UUID) -> None:
         """Choose one retained source explicitly when several schematics are attached."""
