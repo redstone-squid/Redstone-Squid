@@ -90,7 +90,6 @@ async function readCollection(context: Context, id: string) {
 type Removed = { target: Target; note: string | null; title: string; before: string | null };
 
 export async function loadCollection(context: Context, id: string) {
-  const user = context.locals.session?.user ?? null;
   let failure: Failure | null = null;
   let removed: Removed | null = null;
 
@@ -197,8 +196,7 @@ export async function loadCollection(context: Context, id: string) {
   }
 
   const { collection, etag } = await readCollection(context, id);
-  // Hidden profiles have no owner on the response, so their owners can't edit from here yet.
-  const owned = user !== null && collection.owner?.id === user.id;
+  const { owned } = collection;
   const { edit, confirm } = collectionRoute.read(context.url);
   return {
     collection,

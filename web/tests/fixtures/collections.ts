@@ -15,7 +15,7 @@ import type {
  * the revision as the API does. Entries resolve builds from the fixture catalogue; other kinds
  * resolve to nothing, as if they had stopped being public.
  */
-type Stored = Omit<CollectionDetail, "entries" | "entry_id"> & {
+type Stored = Omit<CollectionDetail, "entries" | "entry_id" | "owned"> & {
   session: string;
   entries: Pick<CollectionItem, "id" | "note" | "target">[];
 };
@@ -67,6 +67,7 @@ export async function routeCollections(
       {
         ...summary(stored),
         entries: resolved(stored, stored.session === session),
+        owned: stored.session === session,
       } satisfies CollectionDetail,
       status,
       { ETag: etag(stored) },
@@ -99,7 +100,7 @@ export async function routeCollections(
           summary(
             stored,
             stored.entries.find(
-              (entry) => entry.target?.kind === kind && String(entry.target.id) === id,
+              (entry) => entry.target?.kind === kind && String(entry.target?.id) === id,
             )?.id ?? null,
           ),
         ),
