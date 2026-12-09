@@ -53,7 +53,7 @@ it("submits the latest typed query with the active filters and starts on page on
     apiBaseUrl,
     searchable: true,
   });
-  const input = screen.getByRole<HTMLInputElement>("searchbox", { name: m.navSearch() });
+  const input = screen.getByRole<HTMLInputElement>("searchbox", { name: m.recordsSearch() });
   const form = input.form;
   if (!form) throw new Error("Missing records search form");
   const submit = vi.spyOn(form, "requestSubmit").mockImplementation(() => undefined);
@@ -69,12 +69,13 @@ it("submits the latest typed query with the active filters and starts on page on
 
 it("asks the API for any chosen pattern unless the visitor wants all of them", () => {
   expect(query("pattern=regular&pattern=funnel")).toMatchObject({
-    any_pattern_slug: ["regular", "funnel"],
+    pattern_slug: ["regular", "funnel"],
     tag_slug: undefined,
   });
   expect(query("pattern=regular&pattern=funnel&pattern_match=all&tag=silent")).toMatchObject({
-    any_pattern_slug: undefined,
-    tag_slug: ["regular", "funnel", "silent"],
+    pattern_slug: ["regular", "funnel"],
+    pattern_match: "all",
+    tag_slug: ["silent"],
   });
 });
 
@@ -84,8 +85,8 @@ it("asks for records by any chosen creator unless the visitor wants all of them"
     creator_match: undefined,
   });
   expect(query("creator=1&creator=2&creator_match=all").creator_match).toBe("all");
-  // With one creator, any and all are the same question.
-  expect(query("creator=1&creator_match=all").creator_match).toBeUndefined();
+  expect(query("creator=1&creator_match=exact").creator_match).toBe("exact");
+  expect(query("pattern=funnel&pattern_match=exact").pattern_match).toBe("exact");
 });
 
 it("lets chosen restrictions override unrestricted and ignores a malformed creator", () => {
@@ -149,7 +150,7 @@ it.each([
 
 it("offers no door filters on the extender tab", () => {
   renderFilters("kind=extender", { ...choices, openings: [], door_orientations: [] });
-  expect(screen.queryByRole("searchbox", { name: m.doorOpeningLabel() })).toBeNull();
+  expect(screen.queryByRole("textbox", { name: m.doorOpeningLabel() })).toBeNull();
   expect(screen.queryByRole("link", { name: m.recordsClearFilters() })).toBeNull();
 });
 
@@ -166,7 +167,7 @@ it("asks for every kind's choices and offers no door filters on the All tab", as
 
   await expect.poll(() => asked.length).toBe(1);
   expect(asked[0]?.searchParams.has("build_kind")).toBe(false);
-  expect(screen.queryByRole("searchbox", { name: m.doorOpeningLabel() })).toBeNull();
+  expect(screen.queryByRole("textbox", { name: m.doorOpeningLabel() })).toBeNull();
   expect(
     screen.queryByRole("button", { name: new RegExp(`^${m.recordsFilterDoorType()}`) }),
   ).toBeNull();
@@ -187,7 +188,7 @@ it("shows the chosen filters before the choices arrive", () => {
   expect(
     screen.getByRole("link", { name: m.recordsFilterClear({ filter: m.recordsTags() }) }),
   ).toHaveAttribute("href", "/records/java?opening=3x3");
-  expect(screen.getByRole("searchbox", { name: m.doorOpeningLabel() })).toHaveValue("3x3");
+  expect(screen.getByRole("textbox", { name: m.doorOpeningLabel() })).toHaveValue("3x3");
   expect(
     screen.getByRole("button", { name: `${m.recordsFilterCreator()} ${m.recordsFilterAny()}` }),
   ).toBeVisible();

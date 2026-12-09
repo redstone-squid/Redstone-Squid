@@ -222,6 +222,7 @@ records-filter-pattern-count = { NUMBER($count) } 种样式
 records-filter-match = 匹配方式
 records-filter-match-any = 满足任一
 records-filter-match-all = 全部满足
+records-filter-match-exact = 恰好为所选项
 records-filter-restrictions = 限制
 records-filter-unrestricted = 仅无限制
 records-filter-restriction-count = { NUMBER($count) } 项限制

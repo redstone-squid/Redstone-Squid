@@ -238,6 +238,7 @@ records-filter-pattern-count = { NUMBER($count) } patterns
 records-filter-match = Match
 records-filter-match-any = Any of these
 records-filter-match-all = All of these
+records-filter-match-exact = Exactly these
 records-filter-restrictions = Restrictions
 records-filter-unrestricted = Unrestricted only
 records-filter-restriction-count = { NUMBER($count) } restrictions

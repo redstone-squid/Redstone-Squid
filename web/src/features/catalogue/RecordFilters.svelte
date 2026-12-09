@@ -54,7 +54,7 @@
     queryError?: string;
   };
   let props: Props = $props();
-  type NameOptions = { match?: "any" | "all"; name?: (value: string) => string };
+  type NameOptions = { match?: RecordsState["patternMatch"]; name?: (value: string) => string };
 
   // The bar keeps its own address, since swapping the results doesn't reload it. It asks for
   // the choices of what the page listed, so a rejected opening or a series' fallback criterion
@@ -219,15 +219,16 @@
   {@render note(empty.doorType)}
 {/snippet}
 
-{#snippet match(name: string, value: "any" | "all")}
+{#snippet match(name: string, value: RecordsState["patternMatch"])}
   <SegmentedControl
     mode="radio"
     label={m.recordsFilterMatch()}
     {name}
-    value={value === "all" ? "all" : ""}
+    value={value === "any" ? "" : value}
     items={[
       { value: "", label: m.recordsFilterMatchAny() },
       { value: "all", label: m.recordsFilterMatchAll() },
+      { value: "exact", label: m.recordsFilterMatchExact() },
     ]}
   />
 {/snippet}

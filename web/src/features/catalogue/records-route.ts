@@ -4,6 +4,7 @@ import type {
   RecordCriterion,
   RecordEditionReleases,
   RecordView,
+  SetMatchMode,
 } from "@/generated/types.gen";
 import { integer, oneOf, repeated, scalar, text, trimmedText } from "@/navigation/query";
 import { defineDynamicRoute, defineRoute } from "@/navigation/route";
@@ -126,21 +127,17 @@ export type RecordsState = {
   /** The door type to list; null for any, and always null for other kinds. */
   doorType: DoorType | null;
   sort: RecordCategorySort;
-  /** Pattern slugs; `patternMatch` says whether a record needs any or all of them. */
   patterns: string[];
-  patternMatch: "any" | "all";
+  patternMatch: SetMatchMode;
   /** Lists only records without restrictions. Ignored when `restrictions` names any. */
   unrestricted: boolean;
   /** Restriction slugs, every one of which a record must have. */
   restrictions: string[];
   /** Other tag slugs, such as showcase labels, every one of which a record must have. */
   tags: string[];
-  /**
-   * Creator name IDs credited on the current holder; `creatorMatch` says whether it needs any or
-   * all of them.
-   */
+  /** Creator name IDs on one current holder build. */
   creators: string[];
-  creatorMatch: "any" | "all";
+  creatorMatch: SetMatchMode;
 };
 
 /** A query update that removes every filter, keeping the kind, scope, view and sort. */
@@ -181,12 +178,12 @@ const listing = defineDynamicRoute(
     door_type: oneOf(DOOR_TYPES),
     sort: oneOf(SORTS),
     pattern: repeated,
-    pattern_match: oneOf(["all"]),
+    pattern_match: oneOf(["all", "exact"]),
     restrictions: oneOf(["none"]),
     restriction: repeated,
     tag: repeated,
     creator: repeatedIds,
-    creator_match: oneOf(["all"]),
+    creator_match: oneOf(["all", "exact"]),
     page: integer,
   },
   ({ recordScope }, { edition }) =>
@@ -233,8 +230,7 @@ export function readRecordsState(edition: Edition, params: URLSearchParams): Rec
 
 /** The records API's filter parameters for `state`, as `/categories` and `/choices` take them. */
 export function recordsFilterQuery(state: RecordsState) {
-  const all = state.patternMatch === "all" ? state.patterns : [];
-  const tags = [...all, ...state.restrictions, ...state.tags];
+  const tags = [...state.restrictions, ...state.tags];
   return {
     edition: state.edition,
     version: state.scope,
@@ -243,11 +239,12 @@ export function recordsFilterQuery(state: RecordsState) {
     opening: state.opening === "" ? undefined : state.opening,
     door_orientation: state.doorType === null ? undefined : [state.doorType],
     tag_slug: tags.length > 0 ? tags : undefined,
-    any_pattern_slug:
-      state.patternMatch === "any" && state.patterns.length > 0 ? state.patterns : undefined,
+    pattern_slug: state.patterns.length > 0 ? state.patterns : undefined,
+    pattern_match:
+      state.patterns.length > 0 && state.patternMatch !== "any" ? state.patternMatch : undefined,
     unrestricted: state.unrestricted || undefined,
     creator_name_id: state.creators.length > 0 ? state.creators.map(Number) : undefined,
     creator_match:
-      state.creatorMatch === "all" && state.creators.length > 1 ? ("all" as const) : undefined,
+      state.creators.length > 0 && state.creatorMatch !== "any" ? state.creatorMatch : undefined,
   };
 }

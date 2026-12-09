@@ -331,7 +331,7 @@ describe("records page", () => {
       href: (opening: string | null) => nav.update({ opening, page: null }),
     });
 
-    expect(screen.getByRole("searchbox", { name: m.doorOpeningLabel() })).toHaveValue("4+x4+");
+    expect(screen.getByRole("textbox", { name: m.doorOpeningLabel() })).toHaveValue("4+x4+");
     expect(screen.getByText("Write limits such as n>=3.")).toBeVisible();
     const picks = screen.getByRole("navigation", { name: m.doorOpeningSuggestions() });
     expect(

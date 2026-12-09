@@ -2903,6 +2903,18 @@ export function recordsFilterMatchAll(locale: Locale = getLocale()): string {
   }
 }
 
+/** Exactly these */
+export function recordsFilterMatchExact(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Exactly these";
+    case "zh-CN":
+      return "恰好为所选项";
+    case "en-XA":
+      return "[" + "Éẋåçţļý ţĥéšé" + "······]";
+  }
+}
+
 /** Restrictions */
 export function recordsFilterRestrictions(locale: Locale = getLocale()): string {
   switch (locale) {
