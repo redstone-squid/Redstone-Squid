@@ -299,6 +299,13 @@ async def test_round_trip_is_identity_for_known_tags(
     loaded = await transact(repository, lambda uow: uow.builds.get_by_id(build.id))
     assert loaded is not None
     _assert_round_trip(build, loaded)
+    links, tags = tuple(loaded.links), tuple(loaded.tags)
+    assert links
+    assert tags
+    spec = loaded.spec()
+    loaded.apply_spec(spec)
+    for before, after in ((links, loaded.links), (tags, loaded.tags)):
+        assert all(original is current for original, current in zip(before, after, strict=True))
 
 
 async def test_attachment_enrichment_evidence_round_trips_as_nested_json(

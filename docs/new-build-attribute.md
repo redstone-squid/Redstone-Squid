@@ -5,7 +5,9 @@
    [migration](new-migration.md) for the column and any backfill. Inserts and updates use the same entity;
    there is no domain-to-ORM field map to extend.
 2. If people or inference supply it, add it to `BuildSpec` (or `DoorSpec`, `EntranceSpec`, `ExtenderSpec`) in
-   `squid/core/builds/domain/spec.py` and list directly copied fields in `_DIRECT_SPEC_FIELDS`. Map fields needing conversion in `Build.spec` and `Build.apply_spec`. Inference,
+   `squid/core/builds/domain/spec.py`.
+   Common fields map by name in both directions. Register list-backed tuple fields in `_SEQUENCE_SPEC_FIELDS`.
+   For custom conversions, add the field to `_SPECIAL_SPEC_FIELDS` and handle both directions in `Build`. Inference,
    submission and editing all go through the spec, and the edit API takes the same names in `BuildChanges`.
    Stored specs and pending edits are JSON, so a renamed or reshaped field needs a data migration.
 3. If the form asks for it, add the field to the manifest in `squid/core/builds/form/manifest.py` (a new

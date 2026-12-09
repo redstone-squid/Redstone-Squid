@@ -58,6 +58,7 @@ from squid.core.builds.domain.credits import (
 from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.domain.models import PublicBuildPreview, freeze_fields, frozen_field
 from squid.core.builds.domain.spec import BuildSpec, DoorSpec, EntranceSpec, ExtenderSpec, MediaLink
+from squid.core.builds.domain.tags import RESTRICTION_FIELDS
 from squid.core.builds.errors import InvalidBuildError
 from squid.core.builds.persistence_types import DoorParameterizationJSON
 from squid.core.catalogue.domain.baseline import display_baseline
@@ -72,18 +73,12 @@ from squid.core.sponsors import PublicSponsor
 from squid.core.tags.models import TagAssignment
 from squid.core.versions.domain import ReleaseCatalogue
 
-_DIRECT_SPEC_FIELDS = (
-    "display_name",
-    "description",
-    "dimensions",
-    "dimensions_approximate",
-    "reported_volume",
-    "reported_volume_approximate",
-    "version_spec",
-    "completion_time",
-    "server_address",
-    "server_coordinates",
-    "server_command",
+_SEQUENCE_SPEC_FIELDS = ("versions", "patterns", "credits", *RESTRICTION_FIELDS)
+_SPECIAL_SPEC_FIELDS = {"category", "unresolved", "links", "details"}
+_DIRECT_SPEC_FIELDS = tuple(
+    item.name
+    for item in fields(BuildSpec)
+    if item.name not in _SEQUENCE_SPEC_FIELDS and item.name not in _SPECIAL_SPEC_FIELDS
 )
 
 
@@ -502,16 +497,11 @@ class Build(Base, kw_only=True):
 
     def spec(self) -> BuildSpec:
         """The build's editable fields. Links are grouped by media type."""
+        values = {name: getattr(self, name) for name in _DIRECT_SPEC_FIELDS}
+        values.update((name, tuple(getattr(self, name) or ())) for name in _SEQUENCE_SPEC_FIELDS)
         return BuildSpec(
             category=self.category,
-            versions=tuple(self.versions),
-            patterns=tuple(self.patterns),
-            wiring_placement_restrictions=tuple(self.wiring_placement_restrictions or ()),
-            animated_restrictions=tuple(self.animated_restrictions or ()),
-            component_restrictions=tuple(self.component_restrictions or ()),
-            miscellaneous_restrictions=tuple(self.miscellaneous_restrictions or ()),
             unresolved=UnresolvedTags.read(self.extra_info),
-            credits=tuple(self.credits),
             links=tuple(
                 MediaLink(link.url, media_type)
                 for media_type in get_args(MediaTypeLiteral)
@@ -519,7 +509,7 @@ class Build(Base, kw_only=True):
                 if link.media_type == media_type
             ),
             details=self._details_spec(),
-            **{name: getattr(self, name) for name in _DIRECT_SPEC_FIELDS},
+            **values,
         )
 
     def apply_spec(self, spec: BuildSpec) -> None:
@@ -538,7 +528,7 @@ class Build(Base, kw_only=True):
         for name in _DIRECT_SPEC_FIELDS:
             if getattr(spec, name) != getattr(current, name):
                 setattr(self, name, getattr(spec, name))
-        for name in ("versions", "patterns", "credits", *spec.restrictions):
+        for name in _SEQUENCE_SPEC_FIELDS:
             if getattr(spec, name) != getattr(current, name):
                 setattr(self, name, list(getattr(spec, name)))
         if spec.unresolved != current.unresolved:

@@ -1,5 +1,6 @@
 """Build edit documents over a saved build's state."""
 
+from dataclasses import fields
 from decimal import Decimal
 
 import pytest
@@ -16,6 +17,17 @@ from squid.core.tags.models import TagAssignment, TagDefinition
 
 def _edit(build: Door | Entrance | Extender | Utility, changes: dict) -> None:
     build.apply_spec(BuildState.of(build).edited(changes).spec)
+
+
+def test_common_spec_fields_match_the_build_representation() -> None:
+    build = Utility()
+    spec = build.spec()
+    for item in fields(spec):
+        if item.name in {"category", "links", "details", "unresolved"}:
+            continue
+        stored = getattr(build, item.name)
+        expected = tuple(stored) if isinstance(stored, list) else stored
+        assert getattr(spec, item.name) == expected, item.name
 
 
 def test_omitted_fields_stay_and_supplied_nulls_clear() -> None:
