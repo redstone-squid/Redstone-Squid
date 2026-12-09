@@ -13,10 +13,13 @@ from typing import Literal
 from typing import cast as type_cast
 
 from sqlalchemy import (
+    ARRAY,
+    BigInteger,
     DateTime,
     Integer,
     Select,
     and_,
+    any_,
     cast,
     false,
     func,
@@ -448,29 +451,26 @@ async def build_title_counts(session: AsyncSession, build_ids: Collection[int]) 
     if not build_ids:
         return {}
     builds = TimelineOutcomeBuild
-    appearances = (
-        select(TimelineCurrent.title_id, true().label("current"))
-        .where(TimelineCurrent.outcome_id == builds.outcome_id)
-        .correlate(builds)
-        .union_all(
-            select(TimelinePeriod.title_id, false())
-            .where(TimelinePeriod.outcome_id == builds.outcome_id)
-            .correlate(builds)
-        )
-        .lateral()
+    holders = select(builds.build_id, builds.outcome_id).where(builds.build_id.in_(build_ids), ~builds.tied).cte()
+    # Look up the page's outcomes in batches. Unrestricted joins can scan both timelines for a small page.
+    outcome_ids = cast(select(func.array_agg(func.distinct(holders.c.outcome_id))).scalar_subquery(), ARRAY(BigInteger))
+    current = select(TimelineCurrent.outcome_id, TimelineCurrent.title_id, true().label("current")).where(
+        TimelineCurrent.outcome_id == any_(outcome_ids)
     )
+    past = select(TimelinePeriod.outcome_id, TimelinePeriod.title_id, false()).where(
+        TimelinePeriod.outcome_id == any_(outcome_ids)
+    )
+    appearances = current.union_all(past).subquery()
     titles = (
-        select(builds.build_id, appearances.c.title_id, func.bool_or(appearances.c.current).label("current"))
-        .join_from(builds, appearances, true())
-        .where(builds.build_id.in_(build_ids), ~builds.tied)
-        .group_by(builds.build_id, appearances.c.title_id)
+        select(holders.c.build_id, appearances.c.title_id, func.bool_or(appearances.c.current).label("current"))
+        .join_from(holders, appearances, holders.c.outcome_id == appearances.c.outcome_id)
+        .group_by(holders.c.build_id, appearances.c.title_id)
         .subquery()
     )
-    # A title can have many definition revisions. Probe once per grouped title.
-    definition = select(RecordDefinition.record_id).where(RecordDefinition.record_id == titles.c.title_id).limit(1)
+    definition = select(RecordDefinition.record_id).where(RecordDefinition.record_id == titles.c.title_id)
     rows = await session.execute(
         select(titles.c.build_id, func.count().filter(titles.c.current), func.count().filter(~titles.c.current))
-        .where(definition.scalar_subquery().is_not(None))
+        .where(definition.exists())
         .group_by(titles.c.build_id)
     )
     return {build_id: BuildRecordSummary(current, former) for build_id, current, former in rows}
