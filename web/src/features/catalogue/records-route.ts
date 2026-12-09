@@ -1,5 +1,6 @@
 import type {
   BuildKind,
+  ContenderSearch,
   RecordCategorySort,
   RecordCriterion,
   RecordEditionReleases,
@@ -110,6 +111,14 @@ export const CRITERION_COLUMNS = [
 export const DOOR_TYPES = ["Door", "Skydoor", "Trapdoor"] as const;
 type DoorType = (typeof DOOR_TYPES)[number];
 
+/** Extender directions in choice order. */
+export const EXTENDER_DIRECTIONS = [
+  "Horizontal",
+  "Upward",
+  "Downward",
+] as const satisfies readonly NonNullable<ContenderSearch["extender_direction"]>[];
+type ExtenderDirection = (typeof EXTENDER_DIRECTIONS)[number];
+
 const SORTS = ["catalogue", "recently_changed"] as const satisfies readonly RecordCategorySort[];
 
 /**
@@ -120,9 +129,10 @@ export const RECORD_VIEWS = ["series", "grid"] as const;
 export type RecordsView = (typeof RECORD_VIEWS)[number];
 
 const SIZE = ["width", "height", "depth", "volume"] as const;
+const EXTENDER_SIZE = ["length", ...SIZE] as const;
 const ENTRANCE_SPEED = ["opening_time", "closing_time"] as const;
 const EXTENDER_SPEED = ["extension_time", "retraction_time"] as const;
-const MEASUREMENTS = [...SIZE, ...ENTRANCE_SPEED, ...EXTENDER_SPEED] as const;
+const MEASUREMENTS = [...EXTENDER_SIZE, ...ENTRANCE_SPEED, ...EXTENDER_SPEED] as const;
 export type Measurement = (typeof MEASUREMENTS)[number];
 export type Bound = `${Measurement}_${"min" | "max"}`;
 export const boundsFor = (measures: readonly Measurement[]): Bound[] =>
@@ -136,7 +146,7 @@ export function measurementsFor(kind: RecordsKind) {
         : kind === "utility"
           ? []
           : ENTRANCE_SPEED;
-  return { size: SIZE, speed };
+  return { size: kind === "extender" ? EXTENDER_SIZE : SIZE, speed };
 }
 const bounds = boundsFor(MEASUREMENTS);
 const boundFields = Object.fromEntries(bounds.map((key) => [key, integer])) as Record<
@@ -148,6 +158,8 @@ export type CatalogueFilters = {
   opening: string;
   /** The door type to list; null for any, and always null for other kinds. */
   doorType: DoorType | null;
+  /** The extender direction to list; null for any, and always null for other kinds. */
+  direction: ExtenderDirection | null;
   patterns: string[];
   patternMatch: SetMatchMode;
   /** Lists only records without restrictions. Ignored when `restrictions` names any. */
@@ -181,6 +193,7 @@ export const NO_FILTERS = {
   ...Object.fromEntries(bounds.map((key) => [key, null])),
   opening: null,
   door_type: null,
+  direction: null,
   pattern: null,
   pattern_match: null,
   restrictions: null,
@@ -196,6 +209,7 @@ export function hasFilters(state: CatalogueFilters): boolean {
     Object.keys(state.measurements).length > 0 ||
     state.opening !== "" ||
     state.doorType !== null ||
+    state.direction !== null ||
     state.patterns.length > 0 ||
     state.unrestricted ||
     state.restrictions.length > 0 ||
@@ -209,6 +223,7 @@ export const filterFields = {
   q: trimmedText,
   opening: trimmedText,
   door_type: oneOf(DOOR_TYPES),
+  direction: oneOf(EXTENDER_DIRECTIONS),
   pattern: repeated,
   pattern_match: oneOf(["all", "exact"]),
   restrictions: oneOf(["none"]),
@@ -277,6 +292,7 @@ export function readCatalogueFilters(
     measurements,
     opening: kind === "door" ? query.opening : "",
     doorType: kind === "door" ? (query.door_type ?? null) : null,
+    direction: kind === "extender" ? (query.direction ?? null) : null,
     patterns: [...new Set(query.pattern)],
     patternMatch: query.pattern_match ?? "any",
     unrestricted: restrictions.length === 0 && query.restrictions === "none",
@@ -304,6 +320,7 @@ export function catalogueFilterQuery(state: CatalogueFilters) {
     ...state.measurements,
     opening: state.opening === "" ? undefined : state.opening,
     door_orientation: state.doorType === null ? undefined : [state.doorType],
+    extender_direction: state.direction === null ? undefined : [state.direction],
     tag_slug: tags.length > 0 ? tags : undefined,
     pattern_slug: state.patterns.length > 0 ? state.patterns : undefined,
     pattern_match:

@@ -4,10 +4,10 @@
   import type { RelatedLink } from "./related-links";
 
   /**
-   * Counts of a page's related records, such as a build's versions or a creator's records
-   * held, as a strip of links under the `PageHeader`. A screen shows the same items in the same
-   * order whatever the data, so a zero count still renders; leave an item out only on pages
-   * where it can never apply. Keep labels to one or two words ("versions", "past holders");
+   * Links to a page's related records, such as a build's versions or a creator's records held,
+   * as a strip under the `PageHeader`, each with its count when one is known. A screen shows the
+   * same items in the same order whatever the data, so a zero count still renders; leave an item
+   * out only on pages where it can never apply. Keep labels to one or two words ("versions", "past holders");
    * the page already says what they relate to. Verbs belong in the `PageHeader` actions.
    */
   type Props = {
@@ -40,11 +40,13 @@
             </span>
           {/if}
           <span class="min-w-0 wrap-break-word">{item.label}</span>
-          <!-- The whitespace before the count keeps "versions 3" apart in the link's name. -->
-          <span
-            class="ms-auto shrink-0 rounded-xs bg-surface-muted px-1.5 tabular-nums group-hover:bg-surface"
-            >{item.count}</span
-          >
+          {#if item.count !== undefined}
+            <!-- The whitespace before the count keeps "versions 3" apart in the link's name. -->
+            <span
+              class="ms-auto shrink-0 rounded-xs bg-surface-muted px-1.5 tabular-nums group-hover:bg-surface"
+              >{item.count}</span
+            >
+          {/if}
         </a>
       </li>
     {/each}

@@ -1676,6 +1676,18 @@ export function storyRelatedZeroCounts(locale: Locale = getLocale()): string {
   }
 }
 
+/** build record category, where no count is known */
+export function storyRelatedWithoutCounts(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "build record category, where no count is known";
+    case "zh-CN":
+      return "作品纪录类别，没有已知计数";
+    case "en-XA":
+      return "[" + "ƀûîļđ ŕéçöŕđ çåţéĝöŕý, ŵĥéŕé ñö çöûñţ îš ķñöŵñ" + "···················]";
+  }
+}
+
 /** Related to this creator */
 export function storyRelatedToCreator(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -1813,6 +1825,9 @@ export function storyDefaultTone(locale: Locale = getLocale()): string {
 }
 
 export {
+  buildCategoryRecord,
+  catalogueCategoryBuilds,
+  catalogueCategoryLinks,
   navAbout,
   navBuilds,
   navClearSearch,

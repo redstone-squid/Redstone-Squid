@@ -11,6 +11,7 @@ from squid.core.builds.domain.credits import CreditRole
 from squid.core.builds.domain.models import (
     BuildStatus,
     DoorOrientationLiteral,
+    ExtenderDirectionLiteral,
     RestrictionTypeLiteral,
 )
 from squid.core.builds.domain.opening_filter import OpeningShape
@@ -51,6 +52,12 @@ DOOR_ORIENTATIONS: Mapping[DoorOrientationLiteral, Text] = {
     "Door": tr(t"vocabulary-door-orientation-door = Door"),
     "Skydoor": tr(t"vocabulary-door-orientation-skydoor = Skydoor"),
     "Trapdoor": tr(t"vocabulary-door-orientation-trapdoor = Trapdoor"),
+}
+
+EXTENDER_DIRECTIONS: Mapping[ExtenderDirectionLiteral, Text] = {
+    "Horizontal": tr(t"vocabulary-extender-direction-horizontal = Horizontal"),
+    "Upward": tr(t"vocabulary-extender-direction-upward = Upward"),
+    "Downward": tr(t"vocabulary-extender-direction-downward = Downward"),
 }
 
 RESTRICTION_TYPES: Mapping[RestrictionTypeLiteral, Text] = {
@@ -245,6 +252,7 @@ VOCABULARY: Mapping[str, Mapping[str, Text]] = {
     "version_scope": {scope.value: label for scope, label in VERSION_SCOPES.items()},
     "opening_shape": {shape.value: label for shape, label in OPENING_SHAPES.items()},
     "door_orientation": {str(key): label for key, label in DOOR_ORIENTATIONS.items()},
+    "extender_direction": {str(key): label for key, label in EXTENDER_DIRECTIONS.items()},
     "restriction_type": {str(key): label for key, label in RESTRICTION_TYPES.items()},
     "pattern_group": {group.value: label for group, label in PATTERN_GROUPS.items()},
     "record_fact": {fact.value: label for fact, label in RECORD_FACTS.items()},

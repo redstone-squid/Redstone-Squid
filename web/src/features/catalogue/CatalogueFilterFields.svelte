@@ -10,7 +10,11 @@
   } from "@/generated/types.gen";
   import { formatAlternatives, formatList } from "@/locales/format";
   import * as m from "@/locales/messages.gen";
-  import { doorOrientationLabel, restrictionTypeLabel } from "@/locales/vocabulary.gen";
+  import {
+    doorOrientationLabel,
+    extenderDirectionLabel,
+    restrictionTypeLabel,
+  } from "@/locales/vocabulary.gen";
   import Link from "@/ui/content/Link.svelte";
   import Text from "@/ui/content/Text.svelte";
   import ChoiceGroup from "@/ui/forms/ChoiceGroup.svelte";
@@ -26,6 +30,7 @@
   import OpeningFilter from "./OpeningFilter.svelte";
   import {
     DOOR_TYPES,
+    EXTENDER_DIRECTIONS,
     type CatalogueFilters,
     filterFields,
     boundsFor,
@@ -41,7 +46,12 @@
     kind: Parameters<typeof measurementsFor>[0];
     choices: Pick<
       RecordCategoryChoices,
-      "patterns" | "creators" | "tags" | "restrictions" | "door_orientations"
+      | "patterns"
+      | "creators"
+      | "tags"
+      | "restrictions"
+      | "door_orientations"
+      | "extender_directions"
     > & { openings: (OpeningChoice | string)[] };
     pending?: boolean;
     failed?: boolean;
@@ -139,6 +149,7 @@
     !pending && list.every((option) => option.available === false);
   const empty = $derived({
     doorType: !pending && choices.door_orientations.length === 0,
+    direction: !pending && choices.extender_directions.length === 0,
     pattern: exhausted(choices.patterns),
     restrictions: exhausted(choices.restrictions),
     creator: exhausted(choices.creators),
@@ -188,6 +199,27 @@
     ]}
   />
   {@render note(empty.doorType)}
+{/snippet}
+
+{#snippet directionFields()}
+  <ChoiceGroup
+    name="direction"
+    label={m.recordsFilterDirection()}
+    labelVisibility="hidden"
+    value={filters.direction ?? ""}
+    options={[
+      any,
+      ...EXTENDER_DIRECTIONS.map((direction) => ({
+        value: direction,
+        label: extenderDirectionLabel(direction) ?? direction,
+        disabled:
+          !pending &&
+          !choices.extender_directions.includes(direction) &&
+          direction !== filters.direction,
+      })),
+    ]}
+  />
+  {@render note(empty.direction)}
 {/snippet}
 
 {#snippet match(name: string, value: CatalogueFilters["patternMatch"])}
@@ -304,6 +336,20 @@
     {@render panel(["door_type"], m.recordsFilterDoorType(), doorTypeFields)}
   </FilterButton>
 {/if}
+{#if kind === "extender"}
+  <FilterButton
+    label={m.recordsFilterDirection()}
+    value={filters.direction === null
+      ? m.recordsFilterAny()
+      : (extenderDirectionLabel(filters.direction) ?? filters.direction)}
+    active={filters.direction !== null}
+    muted={empty.direction}
+    clearHref={go({ direction: null })}
+    labels={{ clear: m.recordsFilterClear({ filter: m.recordsFilterDirection() }) }}
+  >
+    {@render panel(["direction"], m.recordsFilterDirection(), directionFields)}
+  </FilterButton>
+{/if}
 <FilterButton
   label={m.recordsFilterPattern()}
   value={filters.patterns.length === 0
@@ -370,7 +416,8 @@
   >
     <FilterPanel {...destination} title={group.title} applyLabel={m.recordsFilterApply()}>
       {#each group.fields as field (field)}
-        {@const label = searchFieldLabel(field) ?? metricLabel(field)}
+        {@const label =
+          searchFieldLabel(field === "length" ? "extender_length" : field) ?? metricLabel(field)}
         <FieldGroup {label} layout="row" compound>
           {#each ["min", "max"] as end (end)}
             {@const key = `${field}_${end}` as Bound}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Blocks from "@lucide/svelte/icons/blocks";
   import Flag from "@lucide/svelte/icons/flag";
   import { groupBy } from "es-toolkit";
   import type { Snippet } from "svelte";
@@ -24,6 +25,7 @@
   import Tabs from "@/ui/navigation/Tabs.svelte";
   import Picker from "@/ui/overlays/Picker.svelte";
   import PageHeader from "@/ui/patterns/PageHeader.svelte";
+  import RelatedLinks from "@/ui/patterns/RelatedLinks.svelte";
   import Section from "@/ui/patterns/Section.svelte";
   import BuildCard from "./BuildCard.svelte";
   import BuildRow from "./BuildRow.svelte";
@@ -45,7 +47,8 @@
     timingMethods,
     valueText,
   } from "./presentation";
-  import { CRITERION_COLUMNS, recordsRoute } from "./records-route";
+  import { contendersHref } from "./builds-route";
+  import { CRITERION_COLUMNS } from "./records-route";
 
   /**
    * A record's page: the number that decides it and its holder, the builds tied with it,
@@ -191,51 +194,58 @@
 </script>
 
 <Layout pattern="stack" gap="xl">
-  <PageHeader
-    title={record.catalogue_name.formal.first_line}
-    description={record.catalogue_name.formal.second_line ?? undefined}
-  >
-    {#snippet meta()}
-      {#if retiredAt !== null}
-        <Text as="span" tone="muted"
-          >{lastNames.length > 0
-            ? m.recordLastHeld({
-                holders: formatList(lastNames),
-                date: lastPeriod?.held_until ?? retiredAt,
-              })
-            : m.recordRetired()}</Text
-        >
-      {/if}
-      <Link
-        href={recordsRoute(record.edition).href({
-          query: {
-            kind: record.build_kind,
-            criterion: [record.criterion],
-            scope: requestedScope ?? String(version ?? "all_time"),
-            view: "series",
-          },
-        })}>{kind} · {recordCriterionLabel(record.criterion)}</Link
-      >
-      <MetaList
+  <Layout pattern="stack" gap="md">
+    <PageHeader
+      title={record.catalogue_name.formal.first_line}
+      description={record.catalogue_name.formal.second_line ?? undefined}
+    >
+      {#snippet meta()}
+        {#if retiredAt !== null}
+          <Text as="span" tone="muted"
+            >{lastNames.length > 0
+              ? m.recordLastHeld({
+                  holders: formatList(lastNames),
+                  date: lastPeriod?.held_until ?? retiredAt,
+                })
+              : m.recordRetired()}</Text
+          >
+        {/if}
+        <MetaList
+          items={[
+            kind,
+            editionLabel(record.edition),
+            record.release ? releaseNumber(record.release) : versionScopeLabel("all_time"),
+          ]}
+        />
+        {#if record.changed_at != null}
+          <Text as="span" size="sm" tone="muted"
+            >{m.recordChanged({ date: record.changed_at })}</Text
+          >
+        {/if}
+        {#if record.refresh_pending === true}
+          <Text as="span" size="sm" tone="muted">{m.recordRefreshPending()}</Text>
+        {/if}
+      {/snippet}
+      {#snippet actions()}
+        {@render collections?.()}
+        <Button href={recordReportHref(record)} icon={Flag}>
+          {m.recordReport()}
+        </Button>
+      {/snippet}
+    </PageHeader>
+    {#if record.contenders}
+      <RelatedLinks
+        label={m.catalogueCategoryLinks()}
         items={[
-          editionLabel(record.edition),
-          record.release ? releaseNumber(record.release) : versionScopeLabel("all_time"),
+          {
+            label: m.catalogueCategoryBuilds(),
+            href: contendersHref(record.contenders),
+            icon: Blocks,
+          },
         ]}
       />
-      {#if record.changed_at != null}
-        <Text as="span" size="sm" tone="muted">{m.recordChanged({ date: record.changed_at })}</Text>
-      {/if}
-      {#if record.refresh_pending === true}
-        <Text as="span" size="sm" tone="muted">{m.recordRefreshPending()}</Text>
-      {/if}
-    {/snippet}
-    {#snippet actions()}
-      {@render collections?.()}
-      <Button href={recordReportHref(record)} icon={Flag}>
-        {m.recordReport()}
-      </Button>
-    {/snippet}
-  </PageHeader>
+    {/if}
+  </Layout>
   {#if criterionTabs.length > 1 || versions.length > 1}
     <Layout pattern="cluster" gap="sm" justify="between" align="center">
       {#if criterionTabs.length > 1}

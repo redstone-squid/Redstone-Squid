@@ -89,6 +89,18 @@ export function doorOrientationLabel(
   return doorOrientationLabels[locale][value];
 }
 
+const extenderDirectionLabels: Record<Locale, Partial<Record<string, string>>> = {
+  en: { Horizontal: "Horizontal", Upward: "Upward", Downward: "Downward" },
+  "zh-CN": { Horizontal: "水平", Upward: "向上", Downward: "向下" },
+  "en-XA": { Horizontal: "[Ĥöŕîžöñţåļ····]", Upward: "[Ûþŵåŕđ···]", Downward: "[Đöŵñŵåŕđ····]" },
+};
+export function extenderDirectionLabel(
+  value: string,
+  locale: Locale = getLocale(),
+): string | undefined {
+  return extenderDirectionLabels[locale][value];
+}
+
 const restrictionTypeLabels: Record<Locale, Partial<Record<string, string>>> = {
   en: {
     "wiring-placement": "Wiring placement",

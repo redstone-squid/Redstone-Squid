@@ -64,6 +64,7 @@
       criteria: [],
       openings: [],
       door_orientations: [],
+      extender_directions: [],
       patterns: [],
       restrictions: [],
       tags: [],

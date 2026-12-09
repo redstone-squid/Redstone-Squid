@@ -2885,6 +2885,18 @@ export function recordsFilterDoorType(locale: Locale = getLocale()): string {
   }
 }
 
+/** Direction */
+export function recordsFilterDirection(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Direction";
+    case "zh-CN":
+      return "方向";
+    case "en-XA":
+      return "[" + "Đîŕéçţîöñ" + "····]";
+  }
+}
+
 /** Any */
 export function recordsFilterAny(locale: Locale = getLocale()): string {
   switch (locale) {
@@ -11314,6 +11326,45 @@ export function buildRecords(locale: Locale = getLocale()): string {
   }
 }
 
+/** { $criterion } record */
+export function buildCategoryRecord(
+  args: { criterion: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return formatValue(locale, args.criterion) + " record";
+    case "zh-CN":
+      return formatValue(locale, args.criterion) + "纪录";
+    case "en-XA":
+      return "[" + formatValue(locale, args.criterion) + " ŕéçöŕđ" + "···]";
+  }
+}
+
+/** { $edition } { $criterion } record */
+export function buildCategoryRecordInEdition(
+  args: { criterion: string | number; edition: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return (
+        formatValue(locale, args.edition) + " " + formatValue(locale, args.criterion) + " record"
+      );
+    case "zh-CN":
+      return formatValue(locale, args.edition) + formatValue(locale, args.criterion) + "纪录";
+    case "en-XA":
+      return (
+        "[" +
+        formatValue(locale, args.edition) +
+        " " +
+        formatValue(locale, args.criterion) +
+        " ŕéçöŕđ" +
+        "····]"
+      );
+  }
+}
+
 /** { $count -> [one] 1 record *[other] { $count } records } */
 export function buildRecordCount(args: { count: number }, locale: Locale = getLocale()): string {
   switch (locale) {
@@ -12610,6 +12661,45 @@ export function catalogueExternal(locale: Locale = getLocale()): string {
       return "打开其他网站";
     case "en-XA":
       return "[" + "öþéñš åñöţĥéŕ šîţé" + "········]";
+  }
+}
+
+/** Record category */
+export function catalogueCategoryLinks(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Record category";
+    case "zh-CN":
+      return "纪录类别";
+    case "en-XA":
+      return "[" + "Ŕéçöŕđ çåţéĝöŕý" + "······]";
+  }
+}
+
+/** Builds in this category */
+export function catalogueCategoryBuilds(locale: Locale = getLocale()): string {
+  switch (locale) {
+    case "en":
+      return "Builds in this category";
+    case "zh-CN":
+      return "此类别的作品";
+    case "en-XA":
+      return "[" + "Ɓûîļđš îñ ţĥîš çåţéĝöŕý" + "··········]";
+  }
+}
+
+/** { $edition } builds in this category */
+export function catalogueCategoryBuildsInEdition(
+  args: { edition: string | number },
+  locale: Locale = getLocale(),
+): string {
+  switch (locale) {
+    case "en":
+      return formatValue(locale, args.edition) + " builds in this category";
+    case "zh-CN":
+      return formatValue(locale, args.edition) + "中此类别的作品";
+    case "en-XA":
+      return "[" + formatValue(locale, args.edition) + " ƀûîļđš îñ ţĥîš çåţéĝöŕý" + "··········]";
   }
 }
 

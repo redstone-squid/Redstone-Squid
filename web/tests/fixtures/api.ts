@@ -532,6 +532,7 @@ function recordChoices(url: URL): RecordCategoryChoices {
     criteria,
     openings: door ? ["5x5", "9x9", "nxn"] : [],
     door_orientations: door ? ["Door", "Trapdoor"] : [],
+    extender_directions: [],
     ...(matching.length > 0 ? filterOptions : noFilterOptions),
   };
 }
@@ -543,6 +544,7 @@ const noChoices: RecordCategoryChoices = {
   criteria: [],
   openings: [],
   door_orientations: [],
+  extender_directions: [],
   ...noFilterOptions,
 };
 

@@ -14,6 +14,7 @@ const VALUE_TYPES: Record<string, string | null> = {
   // Inline literals or keywords in the contract, so they have no OpenAPI type to check against.
   opening_shape: null,
   door_orientation: null,
+  extender_direction: null,
   restriction_type: null,
   pattern_group: "PatternGroup",
   build_status: "BuildStatusFilter",

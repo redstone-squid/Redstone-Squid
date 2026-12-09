@@ -9,14 +9,16 @@
   import Flag from "@lucide/svelte/icons/flag";
   import GitBranchPlus from "@lucide/svelte/icons/git-branch-plus";
   import Pencil from "@lucide/svelte/icons/pencil";
+  import Blocks from "@lucide/svelte/icons/blocks";
   import Star from "@lucide/svelte/icons/star";
+  import Trophy from "@lucide/svelte/icons/trophy";
   import { groupBy } from "es-toolkit";
   import type { Snippet } from "svelte";
   import type { BuildDetail, CreditRole } from "@/generated/types.gen";
   import { timeUnit } from "@/locales/durations";
   import { formatList } from "@/locales/format";
   import * as m from "@/locales/messages.gen";
-  import { creditRoleLabel, recordFactLabel } from "@/locales/vocabulary.gen";
+  import { creditRoleLabel, recordCriterionLabel, recordFactLabel } from "@/locales/vocabulary.gen";
   import Button from "@/ui/actions/Button.svelte";
   import DiscordLogo from "@/ui/content/DiscordLogo.svelte";
   import Link from "@/ui/content/Link.svelte";
@@ -25,12 +27,13 @@
   import List from "@/ui/data/List.svelte";
   import ListItem from "@/ui/data/ListItem.svelte";
   import StatGroup from "@/ui/data/StatGroup.svelte";
-  import { buildsRoute } from "./builds-route";
-  import { BUILD_KINDS } from "./records-route";
+  import { contendersHref } from "./builds-route";
+  import { CRITERION_COLUMNS } from "./records-route";
   import Chip from "@/ui/feedback/Chip.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import Menu from "@/ui/overlays/Menu.svelte";
   import PageHeader from "@/ui/patterns/PageHeader.svelte";
+  import RelatedLinks from "@/ui/patterns/RelatedLinks.svelte";
   import Section from "@/ui/patterns/Section.svelte";
   import BuildMedia from "./BuildMedia.svelte";
   import BuildVersions from "./BuildVersions.svelte";
@@ -41,9 +44,11 @@
     buildVolume,
     catalogueVolume,
     categoryLabel,
+    editionLabel,
     galleryItem,
     measurement,
     openingFormula,
+    recordHref,
     timing,
   } from "./presentation";
 
@@ -81,7 +86,39 @@
     records: recordsSection,
     children,
   }: Props = $props();
-  const kind = $derived(BUILD_KINDS.find((kind) => kind === build.category.toLowerCase()));
+  // The category the build competes in, per edition: its contenders, then its records in
+  // column order, held or not. Editions are named only when the build has more than one.
+  const categoryLinks = $derived.by(() => {
+    const categories = build.record_categories ?? [];
+    const named = categories.length > 1;
+    return categories.flatMap(({ edition, contenders, records = [] }) => [
+      ...(contenders
+        ? [
+            {
+              label: named
+                ? m.catalogueCategoryBuildsInEdition({ edition: editionLabel(edition) })
+                : m.catalogueCategoryBuilds(),
+              href: contendersHref(contenders),
+              icon: Blocks,
+            },
+          ]
+        : []),
+      ...records
+        .toSorted(
+          (a, b) => CRITERION_COLUMNS.indexOf(a.criterion) - CRITERION_COLUMNS.indexOf(b.criterion),
+        )
+        .map((record) => {
+          const criterion = recordCriterionLabel(record.criterion);
+          return {
+            label: named
+              ? m.buildCategoryRecordInEdition({ edition: editionLabel(edition), criterion })
+              : m.buildCategoryRecord({ criterion }),
+            href: recordHref({ ...record, edition }),
+            icon: Trophy,
+          };
+        }),
+    ]);
+  });
   const subtitle = $derived(build.catalogue_name.formal.second_line);
   const details = $derived(build.details);
   const timings = $derived.by(() => {
@@ -240,75 +277,81 @@
 </script>
 
 <Layout pattern="stack" gap="xl">
-  <PageHeader description={subtitle ?? undefined} {notice}>
-    {#snippet title()}<BuildLabel {build} formal />{/snippet}
-    {#snippet meta()}
-      {#if build.author_name}<Text as="span" size="sm">{build.author_name}</Text>{/if}
-      {#if kind}
-        <Link href={buildsRoute.href({ query: { kind } })}>{categoryLabel(build.category)}</Link>
-      {:else}
+  <Layout pattern="stack" gap="md">
+    <PageHeader description={subtitle ?? undefined} {notice}>
+      {#snippet title()}<BuildLabel {build} formal />{/snippet}
+      {#snippet meta()}
+        {#if build.author_name}<Text as="span" size="sm">{build.author_name}</Text>{/if}
         <Text as="span" size="sm" tone="muted">{categoryLabel(build.category)}</Text>
-      {/if}
-      {#if build.records_held && build.records_held.length > 0 && !recordsSection}
-        <Link href="#build-records">{m.buildRecordCount({ count: build.records_held.length })}</Link
-        >
-      {/if}
-    {/snippet}
-    {#snippet actions()}
-      {#if build.original_message_url}
-        <Button
-          href={build.original_message_url}
-          variant="discord"
-          icon={DiscordLogo}
-          externalLabel={m.catalogueExternal()}
-        >
-          {m.buildOriginalMessage()}
-        </Button>
-      {/if}
-      {#if build.status === "approved" && typeof favourite === "object"}
-        <Button href={favourite.signInHref} icon={Star}>{m.favouritesAdd()}</Button>
-      {:else if build.status === "approved" && favourite !== undefined}
-        <form method="post">
-          <input type="hidden" name="build_id" value={build.id} />
-          <Button
-            type="submit"
-            name="favourite"
-            value={favourite === true ? "remove" : "add"}
-            icon={Star}
+        {#if build.records_held && build.records_held.length > 0 && !recordsSection}
+          <Link href="#build-records"
+            >{m.buildRecordCount({ count: build.records_held.length })}</Link
           >
-            {favourite === true ? m.favouritesAdded() : m.favouritesAdd()}
+        {/if}
+      {/snippet}
+      {#snippet actions()}
+        {#if build.original_message_url}
+          <Button
+            href={build.original_message_url}
+            variant="discord"
+            icon={DiscordLogo}
+            externalLabel={m.catalogueExternal()}
+          >
+            {m.buildOriginalMessage()}
           </Button>
-        </form>
-      {/if}
-      {#if build.status === "approved"}{@render collections?.()}{/if}
-      {#if build.viewer && build.viewer.edit_mode !== "unavailable"}
-        <form method="post" action={buildEditRoute({ id: build.id }).href()}>
-          <Button type="submit" icon={Pencil}>
-            {build.viewer.edit_mode === "propose" ? m.submissionEdit() : m.submissionEditBuild()}
-          </Button>
-        </form>
-      {/if}
-      {#if build.status === "approved"}
-        <Menu
-          nojs
-          label={m.buildMore()}
-          trigger={{ label: m.buildMore() }}
-          items={[
-            ...(build.viewer && build.viewer.edit_mode !== "unavailable"
-              ? [
-                  {
-                    label: m.buildIterationSubmit(),
-                    href: buildIterationRoute({ id: build.id }).href(),
-                    icon: GitBranchPlus,
-                  },
-                ]
-              : []),
-            { label: m.buildReport(), href: buildReportRoute({ id: build.id }).href(), icon: Flag },
-          ]}
-        />
-      {/if}
-    {/snippet}
-  </PageHeader>
+        {/if}
+        {#if build.status === "approved" && typeof favourite === "object"}
+          <Button href={favourite.signInHref} icon={Star}>{m.favouritesAdd()}</Button>
+        {:else if build.status === "approved" && favourite !== undefined}
+          <form method="post">
+            <input type="hidden" name="build_id" value={build.id} />
+            <Button
+              type="submit"
+              name="favourite"
+              value={favourite === true ? "remove" : "add"}
+              icon={Star}
+            >
+              {favourite === true ? m.favouritesAdded() : m.favouritesAdd()}
+            </Button>
+          </form>
+        {/if}
+        {#if build.status === "approved"}{@render collections?.()}{/if}
+        {#if build.viewer && build.viewer.edit_mode !== "unavailable"}
+          <form method="post" action={buildEditRoute({ id: build.id }).href()}>
+            <Button type="submit" icon={Pencil}>
+              {build.viewer.edit_mode === "propose" ? m.submissionEdit() : m.submissionEditBuild()}
+            </Button>
+          </form>
+        {/if}
+        {#if build.status === "approved"}
+          <Menu
+            nojs
+            label={m.buildMore()}
+            trigger={{ label: m.buildMore() }}
+            items={[
+              ...(build.viewer && build.viewer.edit_mode !== "unavailable"
+                ? [
+                    {
+                      label: m.buildIterationSubmit(),
+                      href: buildIterationRoute({ id: build.id }).href(),
+                      icon: GitBranchPlus,
+                    },
+                  ]
+                : []),
+              {
+                label: m.buildReport(),
+                href: buildReportRoute({ id: build.id }).href(),
+                icon: Flag,
+              },
+            ]}
+          />
+        {/if}
+      {/snippet}
+    </PageHeader>
+    {#if categoryLinks.length > 0}
+      <RelatedLinks label={m.catalogueCategoryLinks()} items={categoryLinks} />
+    {/if}
+  </Layout>
   {#if build.predecessor_id}
     <Section title={m.buildIterationChanges()}>
       <Link href={buildRoute({ id: build.predecessor_id }).href()}

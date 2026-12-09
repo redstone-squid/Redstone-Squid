@@ -7469,7 +7469,7 @@
       }
     ],
     "locations": [
-      "squid/core/builds/domain/models.py:212"
+      "squid/core/builds/domain/models.py:217"
     ]
   },
   "builds-build-data-invalid": {
@@ -7610,7 +7610,7 @@
       }
     ],
     "locations": [
-      "squid/core/builds/domain/models.py:236"
+      "squid/core/builds/domain/models.py:241"
     ]
   },
   "builds-restriction-does-not-exist": {
@@ -18735,8 +18735,8 @@
       }
     ],
     "locations": [
-      "squid/core/records/application/computation/planning.py:404",
-      "squid/core/records/application/computation/planning.py:439"
+      "squid/core/records/application/computation/planning.py:407",
+      "squid/core/records/application/computation/planning.py:442"
     ]
   },
   "records-category-not-found-title": {
@@ -25363,7 +25363,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:33"
+      "squid/core/vocabulary.py:34"
     ]
   },
   "vocabulary-build-kind-entrance": {
@@ -25372,7 +25372,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:34"
+      "squid/core/vocabulary.py:35"
     ]
   },
   "vocabulary-build-kind-extender": {
@@ -25381,7 +25381,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:35"
+      "squid/core/vocabulary.py:36"
     ]
   },
   "vocabulary-build-kind-utility": {
@@ -25390,7 +25390,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:36"
+      "squid/core/vocabulary.py:37"
     ]
   },
   "vocabulary-build-status-approved": {
@@ -25399,7 +25399,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:90"
+      "squid/core/vocabulary.py:97"
     ]
   },
   "vocabulary-build-status-pending": {
@@ -25408,7 +25408,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:89"
+      "squid/core/vocabulary.py:96"
     ]
   },
   "vocabulary-build-status-rejected": {
@@ -25417,7 +25417,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:91"
+      "squid/core/vocabulary.py:98"
     ]
   },
   "vocabulary-credit-role-contributor": {
@@ -25426,7 +25426,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:98"
+      "squid/core/vocabulary.py:105"
     ]
   },
   "vocabulary-credit-role-creator": {
@@ -25435,7 +25435,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:95"
+      "squid/core/vocabulary.py:102"
     ]
   },
   "vocabulary-credit-role-designer": {
@@ -25444,7 +25444,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:96"
+      "squid/core/vocabulary.py:103"
     ]
   },
   "vocabulary-credit-role-layout": {
@@ -25453,7 +25453,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:97"
+      "squid/core/vocabulary.py:104"
     ]
   },
   "vocabulary-criterion-fastest": {
@@ -25462,7 +25462,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:25"
+      "squid/core/vocabulary.py:26"
     ]
   },
   "vocabulary-criterion-fastest-smallest": {
@@ -25471,7 +25471,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:27"
+      "squid/core/vocabulary.py:28"
     ]
   },
   "vocabulary-criterion-first": {
@@ -25480,7 +25480,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:24"
+      "squid/core/vocabulary.py:25"
     ]
   },
   "vocabulary-criterion-frontier": {
@@ -25489,7 +25489,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:28"
+      "squid/core/vocabulary.py:29"
     ]
   },
   "vocabulary-criterion-smallest": {
@@ -25498,7 +25498,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:26"
+      "squid/core/vocabulary.py:27"
     ]
   },
   "vocabulary-criterion-smallest-fastest": {
@@ -25507,7 +25507,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:29"
+      "squid/core/vocabulary.py:30"
     ]
   },
   "vocabulary-door-orientation-door": {
@@ -25516,7 +25516,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:51"
+      "squid/core/vocabulary.py:52"
     ]
   },
   "vocabulary-door-orientation-skydoor": {
@@ -25525,7 +25525,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:52"
+      "squid/core/vocabulary.py:53"
     ]
   },
   "vocabulary-door-orientation-trapdoor": {
@@ -25534,7 +25534,34 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:53"
+      "squid/core/vocabulary.py:54"
+    ]
+  },
+  "vocabulary-extender-direction-downward": {
+    "fingerprint": "a744bf428e79063a24c90adf74482a8d4cc0fc136cbb1b72569899d24d7448ce",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/vocabulary.py:60"
+    ]
+  },
+  "vocabulary-extender-direction-horizontal": {
+    "fingerprint": "359c14ff009afbaaf210471e0fae9b26e710c3a4e400a3800ae06eb085c79889",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/vocabulary.py:58"
+    ]
+  },
+  "vocabulary-extender-direction-upward": {
+    "fingerprint": "6e0fa51f343da334fcc2a138c3521b03af5ee60bee716b3feca97506927949b0",
+    "attributes": [],
+    "has_value": true,
+    "arguments": [],
+    "locations": [
+      "squid/core/vocabulary.py:59"
     ]
   },
   "vocabulary-opening-shape-square": {
@@ -25543,7 +25570,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:45"
+      "squid/core/vocabulary.py:46"
     ]
   },
   "vocabulary-opening-shape-tall": {
@@ -25552,7 +25579,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:47"
+      "squid/core/vocabulary.py:48"
     ]
   },
   "vocabulary-opening-shape-wide": {
@@ -25561,7 +25588,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:46"
+      "squid/core/vocabulary.py:47"
     ]
   },
   "vocabulary-pattern-group-door-block-arrangement": {
@@ -25570,7 +25597,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:64"
+      "squid/core/vocabulary.py:71"
     ]
   },
   "vocabulary-pattern-group-door-block-composition": {
@@ -25579,7 +25606,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:67"
+      "squid/core/vocabulary.py:74"
     ]
   },
   "vocabulary-pattern-group-hallway-arrangement": {
@@ -25588,7 +25615,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:68"
+      "squid/core/vocabulary.py:75"
     ]
   },
   "vocabulary-pattern-group-hallway-composition": {
@@ -25597,7 +25624,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:69"
+      "squid/core/vocabulary.py:76"
     ]
   },
   "vocabulary-pattern-group-modifier": {
@@ -25606,7 +25633,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:70"
+      "squid/core/vocabulary.py:77"
     ]
   },
   "vocabulary-record-fact-closing": {
@@ -25615,7 +25642,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:78"
+      "squid/core/vocabulary.py:85"
     ]
   },
   "vocabulary-record-fact-closing-reset": {
@@ -25624,7 +25651,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:81"
+      "squid/core/vocabulary.py:88"
     ]
   },
   "vocabulary-record-fact-closing-visible": {
@@ -25633,7 +25660,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:79"
+      "squid/core/vocabulary.py:86"
     ]
   },
   "vocabulary-record-fact-completion": {
@@ -25642,7 +25669,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:74"
+      "squid/core/vocabulary.py:81"
     ]
   },
   "vocabulary-record-fact-extension": {
@@ -25651,7 +25678,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:83"
+      "squid/core/vocabulary.py:90"
     ]
   },
   "vocabulary-record-fact-extension-reset": {
@@ -25661,7 +25688,7 @@
     "arguments": [],
     "locations": [
       "squid/core/builds/form/manifest.py:723",
-      "squid/core/vocabulary.py:85"
+      "squid/core/vocabulary.py:92"
     ]
   },
   "vocabulary-record-fact-opening": {
@@ -25670,7 +25697,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:76"
+      "squid/core/vocabulary.py:83"
     ]
   },
   "vocabulary-record-fact-opening-reset": {
@@ -25679,7 +25706,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:80"
+      "squid/core/vocabulary.py:87"
     ]
   },
   "vocabulary-record-fact-opening-visible": {
@@ -25688,7 +25715,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:77"
+      "squid/core/vocabulary.py:84"
     ]
   },
   "vocabulary-record-fact-retraction": {
@@ -25697,7 +25724,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:82"
+      "squid/core/vocabulary.py:89"
     ]
   },
   "vocabulary-record-fact-retraction-reset": {
@@ -25707,7 +25734,7 @@
     "arguments": [],
     "locations": [
       "squid/core/builds/form/manifest.py:728",
-      "squid/core/vocabulary.py:84"
+      "squid/core/vocabulary.py:91"
     ]
   },
   "vocabulary-record-fact-volume": {
@@ -25716,7 +25743,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:75"
+      "squid/core/vocabulary.py:82"
     ]
   },
   "vocabulary-record-state-current": {
@@ -25725,7 +25752,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:116"
+      "squid/core/vocabulary.py:123"
     ]
   },
   "vocabulary-record-state-retired": {
@@ -25734,7 +25761,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:117"
+      "squid/core/vocabulary.py:124"
     ]
   },
   "vocabulary-restriction-type-animated": {
@@ -25743,7 +25770,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:58"
+      "squid/core/vocabulary.py:65"
     ]
   },
   "vocabulary-restriction-type-component": {
@@ -25752,7 +25779,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:59"
+      "squid/core/vocabulary.py:66"
     ]
   },
   "vocabulary-restriction-type-miscellaneous": {
@@ -25761,7 +25788,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:60"
+      "squid/core/vocabulary.py:67"
     ]
   },
   "vocabulary-restriction-type-wiring-placement": {
@@ -25770,7 +25797,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:57"
+      "squid/core/vocabulary.py:64"
     ]
   },
   "vocabulary-search-build-kind-other": {
@@ -25779,7 +25806,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:111"
+      "squid/core/vocabulary.py:118"
     ]
   },
   "vocabulary-search-field-created-at": {
@@ -25788,7 +25815,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:150"
+      "squid/core/vocabulary.py:157"
     ]
   },
   "vocabulary-search-field-creator": {
@@ -25797,7 +25824,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:130"
+      "squid/core/vocabulary.py:137"
     ]
   },
   "vocabulary-search-field-criterion": {
@@ -25806,7 +25833,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:134"
+      "squid/core/vocabulary.py:141"
     ]
   },
   "vocabulary-search-field-depth": {
@@ -25815,7 +25842,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:143"
+      "squid/core/vocabulary.py:150"
     ]
   },
   "vocabulary-search-field-description": {
@@ -25824,7 +25851,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:125"
+      "squid/core/vocabulary.py:132"
     ]
   },
   "vocabulary-search-field-description-closing-reset-time": {
@@ -25833,7 +25860,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:224"
+      "squid/core/vocabulary.py:231"
     ]
   },
   "vocabulary-search-field-description-closing-time": {
@@ -25842,7 +25869,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:215"
+      "squid/core/vocabulary.py:222"
     ]
   },
   "vocabulary-search-field-description-completion-at": {
@@ -25851,7 +25878,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:208"
+      "squid/core/vocabulary.py:215"
     ]
   },
   "vocabulary-search-field-description-created-at": {
@@ -25860,7 +25887,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:209"
+      "squid/core/vocabulary.py:216"
     ]
   },
   "vocabulary-search-field-description-creator": {
@@ -25869,7 +25896,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:175"
+      "squid/core/vocabulary.py:182"
     ]
   },
   "vocabulary-search-field-description-criterion": {
@@ -25878,7 +25905,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:179"
+      "squid/core/vocabulary.py:186"
     ]
   },
   "vocabulary-search-field-description-depth": {
@@ -25887,7 +25914,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:198"
+      "squid/core/vocabulary.py:205"
     ]
   },
   "vocabulary-search-field-description-description": {
@@ -25896,7 +25923,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:168"
+      "squid/core/vocabulary.py:175"
     ]
   },
   "vocabulary-search-field-description-door-depth": {
@@ -25905,7 +25932,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:201"
+      "squid/core/vocabulary.py:208"
     ]
   },
   "vocabulary-search-field-description-door-height": {
@@ -25914,7 +25941,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:200"
+      "squid/core/vocabulary.py:207"
     ]
   },
   "vocabulary-search-field-description-door-width": {
@@ -25923,7 +25950,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:199"
+      "squid/core/vocabulary.py:206"
     ]
   },
   "vocabulary-search-field-description-extender-length": {
@@ -25932,7 +25959,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:205"
+      "squid/core/vocabulary.py:212"
     ]
   },
   "vocabulary-search-field-description-extension-reset-time": {
@@ -25941,7 +25968,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:233"
+      "squid/core/vocabulary.py:240"
     ]
   },
   "vocabulary-search-field-description-extension-time": {
@@ -25950,7 +25977,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:227"
+      "squid/core/vocabulary.py:234"
     ]
   },
   "vocabulary-search-field-description-former-holder": {
@@ -25959,7 +25986,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:191"
+      "squid/core/vocabulary.py:198"
     ]
   },
   "vocabulary-search-field-description-height": {
@@ -25968,7 +25995,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:197"
+      "squid/core/vocabulary.py:204"
     ]
   },
   "vocabulary-search-field-description-kind": {
@@ -25977,7 +26004,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:178"
+      "squid/core/vocabulary.py:185"
     ]
   },
   "vocabulary-search-field-description-name": {
@@ -25986,7 +26013,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:166"
+      "squid/core/vocabulary.py:173"
     ]
   },
   "vocabulary-search-field-description-opening-reset-time": {
@@ -25995,7 +26022,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:221"
+      "squid/core/vocabulary.py:228"
     ]
   },
   "vocabulary-search-field-description-opening-time": {
@@ -26004,7 +26031,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:211"
+      "squid/core/vocabulary.py:218"
     ]
   },
   "vocabulary-search-field-description-orientation": {
@@ -26013,7 +26040,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:202"
+      "squid/core/vocabulary.py:209"
     ]
   },
   "vocabulary-search-field-description-pattern": {
@@ -26022,7 +26049,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:174"
+      "squid/core/vocabulary.py:181"
     ]
   },
   "vocabulary-search-field-description-record-state": {
@@ -26031,7 +26058,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:188"
+      "squid/core/vocabulary.py:195"
     ]
   },
   "vocabulary-search-field-description-record-version": {
@@ -26040,7 +26067,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:185"
+      "squid/core/vocabulary.py:192"
     ]
   },
   "vocabulary-search-field-description-restriction": {
@@ -26049,7 +26076,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:170"
+      "squid/core/vocabulary.py:177"
     ]
   },
   "vocabulary-search-field-description-retraction-reset-time": {
@@ -26058,7 +26085,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:236"
+      "squid/core/vocabulary.py:243"
     ]
   },
   "vocabulary-search-field-description-retraction-time": {
@@ -26067,7 +26094,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:230"
+      "squid/core/vocabulary.py:237"
     ]
   },
   "vocabulary-search-field-description-status": {
@@ -26076,7 +26103,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:177"
+      "squid/core/vocabulary.py:184"
     ]
   },
   "vocabulary-search-field-description-subtitle": {
@@ -26085,7 +26112,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:167"
+      "squid/core/vocabulary.py:174"
     ]
   },
   "vocabulary-search-field-description-tag": {
@@ -26094,7 +26121,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:169"
+      "squid/core/vocabulary.py:176"
     ]
   },
   "vocabulary-search-field-description-tied": {
@@ -26103,7 +26130,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:194"
+      "squid/core/vocabulary.py:201"
     ]
   },
   "vocabulary-search-field-description-title": {
@@ -26112,7 +26139,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:165"
+      "squid/core/vocabulary.py:172"
     ]
   },
   "vocabulary-search-field-description-type": {
@@ -26121,7 +26148,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:173"
+      "squid/core/vocabulary.py:180"
     ]
   },
   "vocabulary-search-field-description-updated-at": {
@@ -26130,7 +26157,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:210"
+      "squid/core/vocabulary.py:217"
     ]
   },
   "vocabulary-search-field-description-version": {
@@ -26139,7 +26166,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:176"
+      "squid/core/vocabulary.py:183"
     ]
   },
   "vocabulary-search-field-description-version-scope": {
@@ -26148,7 +26175,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:182"
+      "squid/core/vocabulary.py:189"
     ]
   },
   "vocabulary-search-field-description-visible-closing-time": {
@@ -26157,7 +26184,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:218"
+      "squid/core/vocabulary.py:225"
     ]
   },
   "vocabulary-search-field-description-visible-opening-time": {
@@ -26166,7 +26193,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:212"
+      "squid/core/vocabulary.py:219"
     ]
   },
   "vocabulary-search-field-description-volume": {
@@ -26175,7 +26202,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:195"
+      "squid/core/vocabulary.py:202"
     ]
   },
   "vocabulary-search-field-description-width": {
@@ -26184,7 +26211,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:196"
+      "squid/core/vocabulary.py:203"
     ]
   },
   "vocabulary-search-field-door-depth": {
@@ -26193,7 +26220,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:146"
+      "squid/core/vocabulary.py:153"
     ]
   },
   "vocabulary-search-field-door-height": {
@@ -26202,7 +26229,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:145"
+      "squid/core/vocabulary.py:152"
     ]
   },
   "vocabulary-search-field-door-width": {
@@ -26211,7 +26238,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:144"
+      "squid/core/vocabulary.py:151"
     ]
   },
   "vocabulary-search-field-extender-length": {
@@ -26220,7 +26247,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:148"
+      "squid/core/vocabulary.py:155"
     ]
   },
   "vocabulary-search-field-former-holder": {
@@ -26229,7 +26256,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:138"
+      "squid/core/vocabulary.py:145"
     ]
   },
   "vocabulary-search-field-height": {
@@ -26238,7 +26265,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:142"
+      "squid/core/vocabulary.py:149"
     ]
   },
   "vocabulary-search-field-kind": {
@@ -26247,7 +26274,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:133"
+      "squid/core/vocabulary.py:140"
     ]
   },
   "vocabulary-search-field-name": {
@@ -26256,7 +26283,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:123"
+      "squid/core/vocabulary.py:130"
     ]
   },
   "vocabulary-search-field-orientation": {
@@ -26265,7 +26292,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:147"
+      "squid/core/vocabulary.py:154"
     ]
   },
   "vocabulary-search-field-pattern": {
@@ -26274,7 +26301,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:129"
+      "squid/core/vocabulary.py:136"
     ]
   },
   "vocabulary-search-field-record-state": {
@@ -26283,7 +26310,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:137"
+      "squid/core/vocabulary.py:144"
     ]
   },
   "vocabulary-search-field-record-version": {
@@ -26292,7 +26319,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:136"
+      "squid/core/vocabulary.py:143"
     ]
   },
   "vocabulary-search-field-restriction": {
@@ -26301,7 +26328,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:127"
+      "squid/core/vocabulary.py:134"
     ]
   },
   "vocabulary-search-field-status": {
@@ -26310,7 +26337,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:132"
+      "squid/core/vocabulary.py:139"
     ]
   },
   "vocabulary-search-field-subtitle": {
@@ -26319,7 +26346,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:124"
+      "squid/core/vocabulary.py:131"
     ]
   },
   "vocabulary-search-field-tag": {
@@ -26328,7 +26355,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:126"
+      "squid/core/vocabulary.py:133"
     ]
   },
   "vocabulary-search-field-tied": {
@@ -26337,7 +26364,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:139"
+      "squid/core/vocabulary.py:146"
     ]
   },
   "vocabulary-search-field-title": {
@@ -26346,7 +26373,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:122"
+      "squid/core/vocabulary.py:129"
     ]
   },
   "vocabulary-search-field-type": {
@@ -26355,7 +26382,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:128"
+      "squid/core/vocabulary.py:135"
     ]
   },
   "vocabulary-search-field-updated-at": {
@@ -26364,7 +26391,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:151"
+      "squid/core/vocabulary.py:158"
     ]
   },
   "vocabulary-search-field-version": {
@@ -26373,7 +26400,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:131"
+      "squid/core/vocabulary.py:138"
     ]
   },
   "vocabulary-search-field-version-scope": {
@@ -26382,7 +26409,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:135"
+      "squid/core/vocabulary.py:142"
     ]
   },
   "vocabulary-search-field-width": {
@@ -26391,7 +26418,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:141"
+      "squid/core/vocabulary.py:148"
     ]
   },
   "vocabulary-submission-origin-cli": {
@@ -26400,7 +26427,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:104"
+      "squid/core/vocabulary.py:111"
     ]
   },
   "vocabulary-submission-origin-discord": {
@@ -26409,7 +26436,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:102"
+      "squid/core/vocabulary.py:109"
     ]
   },
   "vocabulary-submission-origin-fabric": {
@@ -26418,7 +26445,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:106"
+      "squid/core/vocabulary.py:113"
     ]
   },
   "vocabulary-submission-origin-paper": {
@@ -26427,7 +26454,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:105"
+      "squid/core/vocabulary.py:112"
     ]
   },
   "vocabulary-submission-origin-web": {
@@ -26436,7 +26463,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:103"
+      "squid/core/vocabulary.py:110"
     ]
   },
   "vocabulary-version-scope-all-time": {
@@ -26445,7 +26472,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:40"
+      "squid/core/vocabulary.py:41"
     ]
   },
   "vocabulary-version-scope-up-to-date": {
@@ -26454,7 +26481,7 @@
     "has_value": true,
     "arguments": [],
     "locations": [
-      "squid/core/vocabulary.py:41"
+      "squid/core/vocabulary.py:42"
     ]
   },
   "vote-controls-mine": {

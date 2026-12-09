@@ -5,6 +5,7 @@
   import History from "@lucide/svelte/icons/history";
   import Pencil from "@lucide/svelte/icons/pencil";
   import Trophy from "@lucide/svelte/icons/trophy";
+  import { recordCriterionLabel } from "@/locales/vocabulary.gen";
   import BuildCard from "@/features/catalogue/BuildCard.svelte";
   import RecordCard from "@/features/catalogue/RecordCard.svelte";
   import Button from "@/ui/actions/Button.svelte";
@@ -187,6 +188,23 @@
           label: m.storyRelatedRecords({ count: 0 }),
           count: count(0),
           href: "#relatedlinks-tag-records",
+        },
+      ]}
+    />
+  </Variant>
+  <Variant label={m.storyRelatedWithoutCounts()}>
+    <RelatedLinks
+      label={m.catalogueCategoryLinks()}
+      items={[
+        {
+          label: m.catalogueCategoryBuilds(),
+          href: "#relatedlinks-category-builds",
+          icon: Blocks,
+        },
+        {
+          label: m.buildCategoryRecord({ criterion: recordCriterionLabel("smallest") }),
+          href: "#relatedlinks-category-record",
+          icon: Trophy,
         },
       ]}
     />

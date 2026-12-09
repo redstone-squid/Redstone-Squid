@@ -46,12 +46,16 @@
     queryError: props.queryError,
   });
   const filters = $derived(readBuildsState(url.searchParams));
+  // Kinds with records share the records page's filters.
+  const catalogueKind = $derived(
+    filters.kind === "door" || filters.kind === "extender" ? filters.kind : null,
+  );
 
-  // The release catalogue is shared by every door query and paged independently of the builds.
+  // The release catalogue is shared by every door and extender query and paged independently of the builds.
   const releases = createQuery(
     () => ({
       queryKey: ["build-filter-releases", props.apiBaseUrl],
-      enabled: filters.kind === "door",
+      enabled: catalogueKind !== null,
       staleTime: 30 * 60_000,
       queryFn: async ({ signal }) => {
         const client = new BrowserApi(props.apiBaseUrl).client;
@@ -100,11 +104,11 @@
     data = swapped;
   }}
 >
-  {#if filters.kind === "door"}
+  {#if catalogueKind !== null}
     <CatalogueFilterFields
       {url}
       {filters}
-      kind="door"
+      kind={catalogueKind}
       builds
       choices={{
         ...data.choices,
@@ -113,6 +117,7 @@
         ),
         creators: data.choices.creators ?? [],
         door_orientations: data.choices.door_orientations ?? [],
+        extender_directions: data.choices.extender_directions ?? [],
         openings: data.openings,
       }}
       searchLabel={m.navSearchBuilds()}

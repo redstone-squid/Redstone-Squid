@@ -28,6 +28,11 @@
       "Skydoor": "Skydoor",
       "Trapdoor": "Trapdoor"
     },
+    "extender_direction": {
+      "Horizontal": "Horizontal",
+      "Upward": "Upward",
+      "Downward": "Downward"
+    },
     "restriction_type": {
       "wiring-placement": "Wiring placement",
       "animated": "Animation",
@@ -197,6 +202,11 @@
       "Door": "门",
       "Skydoor": "天窗门",
       "Trapdoor": "地板门"
+    },
+    "extender_direction": {
+      "Horizontal": "水平",
+      "Upward": "向上",
+      "Downward": "向下"
     },
     "restriction_type": {
       "wiring-placement": "布线位置",
