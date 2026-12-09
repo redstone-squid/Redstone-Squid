@@ -3,10 +3,18 @@
 Read the committed queue row to verify backoff and rejection of stale claim tokens.
 """
 
+import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from squid.core.search.infrastructure.projection import SearchProjectionRepository
+
+
+@pytest.fixture(autouse=True)
+async def empty_projection_queue(migrated_session_factory: async_sessionmaker[AsyncSession]) -> None:
+    """Remove version projections enqueued by migrations in this test's database."""
+    async with migrated_session_factory.begin() as session:
+        await session.execute(text("DELETE FROM search_projection_queue"))
 
 
 async def _enqueue(session: AsyncSession, source_key: str = "42", *, attempts: int = 0) -> None:
