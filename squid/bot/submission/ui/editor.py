@@ -30,29 +30,22 @@ class BuildEditorScreen[ResultT, WorkspaceT: AnswerWorkspace](sd.Screen[ResultT]
 
     def __init__(self, workspace: WorkspaceT) -> None:
         self.workspace = workspace
-        self._section_rows: dict[str, tuple[EditorSection, sd.ScreenNode]] = {}
 
     def section_overview(self, sections: Sequence[EditorSection]) -> list[sd.ScreenNode]:
-        rows: dict[str, tuple[EditorSection, sd.ScreenNode]] = {}
-        for section in sections:
-            previous = self._section_rows.get(section.key)
-            if previous is not None and previous[0] == section:
-                rows[section.key] = previous
-                continue
-            row = sl.cluster(
+        return [
+            sl.cluster(
                 sl.paragraph(section.text),
                 sl.action_row(
                     sl.action(
                         tr(t"draft-editor-edit = Edit"),
                         partial(self._edit_section, section.key),
-                        key=f"edit_{section.key}",
+                        key="edit",
                     )
                 ),
-                key=section.key,
+                scope=section.key,
             ).unbreakable()
-            rows[section.key] = section, row
-        self._section_rows = rows
-        return [row for _, row in rows.values()]
+            for section in sections
+        ]
 
     async def _edit_section(self, section_id: str, event: sd.PressEvent) -> None:
         """Open the section's modal, or its own editor message if a modal cannot hold it."""

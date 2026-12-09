@@ -43,7 +43,7 @@ async def run() -> None:
         await screen.projection.reload()
         async with opened(screen, samples, "open editor") as ui:
             with timed(samples, "open location form"):
-                form = await ui.press_for_form("edit_links_location")
+                form = await ui.press_for_form("links_location.edit")
             with timed(samples, "submit location"):
                 await form.submit({"server_ip": "example.org"})
             assert screen.workspace.changes()

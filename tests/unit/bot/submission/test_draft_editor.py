@@ -397,8 +397,8 @@ async def test_modal_sections_open_in_place_and_keep_the_overview() -> None:
     application, drafts = setup(revision=10)
     editor = await open_editor(application, drafts)
     async with stage(editor, owner=object()) as ui:
-        first = await ui.press_for_form("edit_dimensions_versions")
-        stale = await ui.press_for_form("edit_dimensions_versions")
+        first = await ui.press_for_form("dimensions_versions.edit")
+        stale = await ui.press_for_form("dimensions_versions.edit")
         assert len(first.modal.children) == 2
         assert ui.query('TextInput[custom_id="capture_size"][required=false]', view=first.modal).exists()
         assert ui.query('TextInput[custom_id="version_compatibility"]', view=first.modal).exists()
@@ -418,7 +418,7 @@ async def test_compatibility_prompt_saves_an_exact_release() -> None:
     application, drafts = setup()
     editor = await open_editor(application, drafts)
     async with stage(editor, owner=object()) as ui:
-        await ui.press("edit_versions")
+        await ui.press("versions.edit")
         (root,) = ui.root._lifetime.roots()
         section = root.component
         assert isinstance(section, SectionEditorScreen)
@@ -457,13 +457,13 @@ async def test_door_size_may_omit_depth_but_not_width() -> None:
     application, drafts = setup("door")
     editor = await open_editor(application, drafts)
     async with stage(editor, owner=object()) as ui:
-        form = await ui.press_for_form("edit_door_geometry")
+        form = await ui.press_for_form("door_geometry.edit")
         await form.submit({"opening_size": "2 x 3", "door_orientation": "door"})
         assert "opening_depth" not in drafts.current.snapshot.answers
         assert any("Opening size: 2 x 3 x ?" in text for text in ui.texts())
         assert not any("Opening size: 2 x 3 x ? —" in text for text in ui.texts())
 
-        form = await ui.press_for_form("edit_door_geometry")
+        form = await ui.press_for_form("door_geometry.edit")
         await form.submit({"opening_size": "? x 3", "door_orientation": "door"})
         assert any("Opening size: ? x 3 x ? — ⚠️" in text for text in ui.texts())
 
@@ -692,7 +692,7 @@ async def test_pressing_edit_on_a_catalogue_section_opens_a_second_message() -> 
     application, drafts = setup("door")
     editor = await open_editor(application, drafts)
     async with sd.testing.stage(editor, owner=object()) as ui:
-        harness = await ui.press("edit_patterns")
+        harness = await ui.press("patterns.edit")
 
         (child_root,) = ui.root._lifetime.roots()
         child = child_root.component
@@ -727,9 +727,9 @@ async def test_opening_another_editor_closes_the_first() -> None:
     application, drafts = setup("door")
     editor = await open_editor(application, drafts)
     async with sd.testing.stage(editor, owner=object()) as ui:
-        await ui.press("edit_patterns")
+        await ui.press("patterns.edit")
         (first,) = ui.root._lifetime.roots()
-        await ui.press("edit_tags")
+        await ui.press("tags.edit")
 
         with anyio.fail_after(2):
             await first.wait()

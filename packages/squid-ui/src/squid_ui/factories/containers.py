@@ -22,6 +22,7 @@ from squid_ui.authoring.semantic import (
     Themed,
     Tone,
 )
+from squid_ui.authoring.traversal import namespace_keys
 from squid_ui.factories._inputs import ChildLike, _children
 from squid_ui.interactions import OpenEvent
 from squid_ui.interactions.ownership import layout_owner
@@ -44,9 +45,20 @@ def stack[RenderTargetT = RenderTarget, ContextT = object](
 def cluster[RenderTargetT = RenderTarget, ContextT = object](
     *children: ChildLike[RenderTargetT, ContextT],
     key: str | None = None,
+    scope: str | None = None,
 ) -> Cluster[RenderTargetT, ContextT]:
-    """Show related peers, such as tags, that can sit side by side or wrap."""
-    return Cluster(_children(children, "sl.cluster()"), key=key)
+    """Show related peers, such as tags, that can sit side by side or wrap.
+
+    For repeated rows, scope supplies the cluster key and prefixes its authored controls'
+    local keys. For example, scope="credits" turns an Edit button's key into "credits.edit".
+    """
+    nodes = _children(children, "sl.cluster()")
+    if scope is None:
+        return Cluster(nodes, key=key)
+    if not scope or key is not None:
+        message = "a cluster scope must be nonempty and supplies the cluster's key"
+        raise ValueError(message)
+    return Cluster(namespace_keys(nodes, scope), key=scope)
 
 
 def themed[RenderTargetT = RenderTarget, ContextT = object](

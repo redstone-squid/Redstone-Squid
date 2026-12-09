@@ -5,7 +5,7 @@ from decimal import Decimal
 from inspect import unwrap
 from types import SimpleNamespace
 from typing import Any, cast
-from unittest.mock import AsyncMock, Mock, patch
+from unittest.mock import ANY, AsyncMock, Mock, patch
 
 import discord
 import pytest
@@ -16,6 +16,7 @@ from squid.bot.catalogue.search.contextual import ContextualSearches, search_aut
 from squid.bot.submission.cog import BuildCommands
 from squid.bot.submission.ui.build_edit import BuildEditScreen
 from squid.bot.submission.ui.credits import CreditEditor
+from squid.bot.submission.ui.editor import EditorSection
 from squid.bot.submission.ui.expandable_size import DoorSizeEditor
 from squid.bot.submission.ui.sections import SectionEditorScreen, modal_chunks, present_chunk_form
 from squid.bot.utils.autocomplete import BotInteraction
@@ -70,6 +71,24 @@ async def test_every_category_renders_its_form_sections_within_discord_limits(bu
     assert screen.workspace.sections
     root = sd.MessageRoot(screen, access=sd.Owner(7), timeout=None)
     assert_within_limits(commit_render(root))
+
+
+async def test_section_buttons_follow_their_section_across_a_reorder() -> None:
+    screen = editor(_door())
+    await screen.projection.reload()
+    sections = [EditorSection("first", "First section"), EditorSection("second", "Second section")]
+    with patch.object(screen, "_sections", return_value=sections), patch.object(screen, "_edit_section") as edit:
+        async with stage(screen, owner=object()) as ui:
+            for expected in (("first", "second"), ("second", "first")):
+                visible = [text for text in ui.texts() if text in {"First section", "Second section"}]
+                assert visible == [f"{key.title()} section" for key in expected]
+                for key in expected:
+                    await ui.press(f"{key}.edit")
+                    edit.assert_awaited_with(key, ANY)
+                if expected[0] == "first":
+                    sections.reverse()
+                    ui.root.runtime.invalidate(screen)
+                    await ui.root.refresh()
 
 
 async def test_editor_renders_both_histories_when_saved_refresh_fails() -> None:
