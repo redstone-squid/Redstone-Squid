@@ -59,7 +59,16 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     --mount=type=bind,source=packages,target=packages \
     xargs -a /tmp/uv-sync-args uv sync --locked
 
-FROM ${PYTHON_IMAGE} AS runtime-base
+# typed-ffmpeg creates its package-local cache directory on first import.
+RUN .venv/bin/python -c "import ffmpeg_core.common.cache"
+
+FROM builder AS application
+WORKDIR /source
+COPY --link . .
+# Validate shipped Fluent resources and generated binding manifests.
+RUN /app/.venv/bin/squid-i18n check
+
+FROM ${PYTHON_IMAGE} AS runtime-system
 
 ARG DEBIAN_SNAPSHOT
 RUN sed -ri \
@@ -89,14 +98,16 @@ RUN adduser \
     && install -d -o appuser -g appuser -m 0750 /var/lib/app /var/lib/app/objects \
     && install -d -o appuser -g appuser -m 0700 /var/lib/app/.cache /var/lib/app/media-tmp /var/lib/app/tmp
 
-COPY --from=builder --chown=root:root /app/.venv /app/.venv
-# typed-ffmpeg creates its package-local cache directory on first import.
-RUN python -c "import ffmpeg_core.common.cache"
+EXPOSE 8000
 
-COPY --chown=root:root . .
+HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/readyz', timeout=5).read()" || exit 1
 
-# Validate shipped Fluent resources and generated binding manifests.
-RUN squid-i18n check
+CMD ["python", "-m", "squid.api.app"]
+
+FROM runtime-system AS runtime-base
+COPY --link --from=builder /app/.venv /app/.venv
+COPY --link --from=application /source/ /app/
 
 ARG GIT_COMMIT_HASH=unknown
 ENV SQUID_BUILD_COMMIT_HASH=$GIT_COMMIT_HASH \
@@ -106,16 +117,9 @@ ENV SQUID_BUILD_COMMIT_MESSAGE=$GIT_COMMIT_MESSAGE
 
 USER appuser
 
-EXPOSE 8000
+# Install OS packages before adding application layers or release metadata.
+FROM runtime-system AS runtime-media
 
-HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
-    CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/readyz', timeout=5).read()" || exit 1
-
-CMD ["python", "-m", "squid.api.app"]
-
-FROM runtime-base AS runtime-media
-
-USER root
 ARG FFMPEG_VERSION
 RUN apt-get -o Acquire::Check-Valid-Until=false update \
     && apt-get install -y --no-install-recommends "ffmpeg=${FFMPEG_VERSION}" \
@@ -123,19 +127,35 @@ RUN apt-get -o Acquire::Check-Valid-Until=false update \
     && test "$(dpkg-query --showformat='${Version}' --show ffmpeg)" = "$FFMPEG_VERSION" \
     && /usr/bin/ffmpeg -version \
     && /usr/bin/ffprobe -version
+COPY --link --from=builder /app/.venv /app/.venv
+COPY --link --from=application /source/ /app/
+
+ARG GIT_COMMIT_HASH=unknown
+ENV SQUID_BUILD_COMMIT_HASH=$GIT_COMMIT_HASH \
+    SQUID_OBSERVABILITY_RELEASE=$GIT_COMMIT_HASH
+ARG GIT_COMMIT_MESSAGE="no message"
+ENV SQUID_BUILD_COMMIT_MESSAGE=$GIT_COMMIT_MESSAGE
+
 USER appuser
 
-FROM runtime-base AS runtime-software-gpu
+FROM runtime-system AS runtime-software-gpu
 
-USER root
 RUN apt-get -o Acquire::Check-Valid-Until=false update \
     && apt-get install -y --no-install-recommends libvulkan1 mesa-vulkan-drivers \
     && rm -rf /var/lib/apt/lists/*
+COPY --link --from=builder /app/.venv /app/.venv
+COPY --link --from=application /source/ /app/
+
+ARG GIT_COMMIT_HASH=unknown
+ENV SQUID_BUILD_COMMIT_HASH=$GIT_COMMIT_HASH \
+    SQUID_OBSERVABILITY_RELEASE=$GIT_COMMIT_HASH
+ARG GIT_COMMIT_MESSAGE="no message"
+ENV SQUID_BUILD_COMMIT_MESSAGE=$GIT_COMMIT_MESSAGE
+
 USER appuser
 
-FROM runtime-base AS runtime-media-software-gpu
+FROM runtime-system AS runtime-media-software-gpu
 
-USER root
 ARG FFMPEG_VERSION
 RUN apt-get -o Acquire::Check-Valid-Until=false update \
     && apt-get install -y --no-install-recommends \
@@ -146,10 +166,19 @@ RUN apt-get -o Acquire::Check-Valid-Until=false update \
     && test "$(dpkg-query --showformat='${Version}' --show ffmpeg)" = "$FFMPEG_VERSION" \
     && /usr/bin/ffmpeg -version \
     && /usr/bin/ffprobe -version
+COPY --link --from=builder /app/.venv /app/.venv
+COPY --link --from=application /source/ /app/
+
+ARG GIT_COMMIT_HASH=unknown
+ENV SQUID_BUILD_COMMIT_HASH=$GIT_COMMIT_HASH \
+    SQUID_OBSERVABILITY_RELEASE=$GIT_COMMIT_HASH
+ARG GIT_COMMIT_MESSAGE="no message"
+ENV SQUID_BUILD_COMMIT_MESSAGE=$GIT_COMMIT_MESSAGE
+
 USER appuser
 
 FROM runtime-media-software-gpu AS runtime-video
-COPY --from=video-builder /out/squid-schematic-video /usr/local/bin/squid-schematic-video
+COPY --link --from=video-builder /out/squid-schematic-video /usr/local/bin/squid-schematic-video
 
 # Preserve the base image as the default target for local `docker build` callers.
 FROM runtime-base AS runtime
