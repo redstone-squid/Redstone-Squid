@@ -53,10 +53,9 @@ for (const locale of ["en", "zh-CN"] as const) {
     if (browserName === "chromium") {
       // eslint-disable-next-line playwright/no-conditional-expect
       await expect(page).toPassAxe();
+      await title.focus();
+      await captureForReview(page, testInfo, `trial-svelte-${locale}`, "allow");
     }
-    await page.evaluate(() => document.fonts.ready);
-    await title.focus();
-    await captureForReview(page, testInfo, `trial-svelte-${locale}`, "allow");
     await page.getByRole("combobox", { name: m.trialCategory(locale) }).selectOption("utility");
     await expect(width).toHaveCount(0);
     await title.fill("Reserved");

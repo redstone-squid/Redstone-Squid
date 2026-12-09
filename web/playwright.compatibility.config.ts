@@ -3,6 +3,7 @@ import review from "./playwright.review.config";
 
 export default defineConfig({
   ...review,
+  workers: 1,
   testMatch: "draft-trial.spec.ts",
   outputDir: "test-results/compatibility",
   reporter: [
