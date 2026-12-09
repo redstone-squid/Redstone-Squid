@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, Unpack, cast
 import discord
 from squid_reactivity.completion import Completion
 from squid_reactivity.transactions import current_transaction
+from squid_ui.authoring.semantic import LayoutNode
 from squid_ui.ext.discord._shutdown import cleanup_outside_action
 from squid_ui.ext.discord.actions import ActionResponder
 from squid_ui.ext.discord.contracts import Private
@@ -26,6 +27,9 @@ if TYPE_CHECKING:
     from squid_ui.ext.discord.facade import Scope
     from squid_ui.ext.discord.messages.root import MessageRoot
     from squid_ui.ext.discord.sessions import Session
+
+
+type ScreenNode[ClientT: discord.Client = discord.Client] = LayoutNode[ComponentsV2Target, Request[Any, ClientT]]
 
 
 class ScreenCancelReason(StrEnum):

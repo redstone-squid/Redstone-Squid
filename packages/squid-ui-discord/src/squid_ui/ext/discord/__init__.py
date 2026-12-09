@@ -97,7 +97,6 @@ from squid_ui.ext.discord.contracts import (
     LocalizationResolver,
     Private,
     RequestSource,
-    ScreenNode,
     Visibility,
 )
 from squid_ui.ext.discord.delivery import (
@@ -209,7 +208,7 @@ from squid_ui.ext.discord.runtime import (
     DiscordUIRuntimeMissing,
     install,
 )
-from squid_ui.ext.discord.screen import Cancelled, Completed, Screen, ScreenCancelReason, ScreenResultEvent
+from squid_ui.ext.discord.screen import Cancelled, Completed, Screen, ScreenCancelReason, ScreenNode, ScreenResultEvent
 from squid_ui.ext.discord.session_specs import OpenContext, ScopeKind, SessionSpec
 from squid_ui.ext.discord.sessions import (
     AdmissionSpec,
