@@ -14,9 +14,9 @@ from typing import Any
 
 from sqlalchemy import BigInteger, case, func, literal, select, union_all
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import InstrumentedAttribute, aliased, load_only
+from sqlalchemy.orm import aliased, load_only
 from sqlalchemy.sql.elements import ColumnElement
-from sqlalchemy.sql.selectable import CTE, ScalarSelect
+from sqlalchemy.sql.selectable import CTE
 
 from squid.core.pagination import MAX_PAGE_OFFSET
 from squid.core.records.infrastructure.reads import RecordCategory
@@ -104,11 +104,24 @@ class ResultPager:
         units = matches
         if ranked is not None:
             units = select(matches).where(matches.c.document_id.in_(ranked)).cte("ranked_units")
-        statement = select(units.c.unit_id, func.min(units.c.unit_title).label("title")).group_by(units.c.unit_id)
+        category_order = (
+            self.request.scope is SearchScope.RECORDS
+            and not self.request.group_by_build
+            and not isinstance(order, FieldDefinition)
+        )
+        if category_order:
+            # One record document is one result. Preserve documents whose category is missing.
+            statement = select(
+                units.c.unit_id,
+                units.c.unit_title.label("title"),
+                RecordCategory.catalogue_order.label("category_order"),
+            ).outerjoin(RecordCategory, RecordCategory.id == units.c.category_id)
+        else:
+            statement = select(units.c.unit_id, func.min(units.c.unit_title).label("title")).group_by(units.c.unit_id)
         if ranked is not None:
-            # A unit ranks as its best document, so holding more matching records does not boost a build.
+            # A grouped unit ranks as its best document.
             score = case({key: value.score for key, value in ranked.items()}, value=units.c.document_id, else_=0.0)
-            statement = statement.add_columns(func.max(score).label("order_value"))
+            statement = statement.add_columns((score if category_order else func.max(score)).label("order_value"))
         elif isinstance(order, FieldDefinition) and order.name == "title":
             statement = statement.add_columns(func.min(units.c.unit_title).label("order_value"))
         elif isinstance(order, FieldDefinition):
@@ -116,11 +129,6 @@ class ResultPager:
                 SearchValue,
                 (SearchValue.document_id == units.c.document_id) & (SearchValue.field_name == order.storage),
             ).add_columns(self._sort_value(order).label("order_value"))
-        category_order = (
-            self.request.scope is SearchScope.RECORDS
-            and not self.request.group_by_build
-            and not isinstance(order, FieldDefinition)
-        )
         requested_sizes = (
             {
                 term
@@ -132,16 +140,9 @@ class ResultPager:
             if category_order and ranked
             else set()
         )
-        if category_order:
-            category = _document_category(RecordCategory.catalogue_order)
-            statement = statement.join(SearchDocument, SearchDocument.id == units.c.unit_id).add_columns(
-                func.min(category).label("category_order")
-            )
-            if requested_sizes:
-                size = _document_category(RecordCategory.door_size)
-                statement = statement.add_columns(func.bool_or(size.in_(requested_sizes)).label("size_match"))
+        if requested_sizes:
+            statement = statement.add_columns(RecordCategory.door_size.in_(requested_sizes).label("size_match"))
         paged = statement.cte("result_units")
-        total = await self.session.scalar(select(func.count()).select_from(paged)) or 0
         ordering: list[ColumnElement[Any]] = [paged.c.title, paged.c.unit_id]
         if category_order:
             ordering.insert(0, paged.c.category_order)
@@ -161,7 +162,7 @@ class ResultPager:
                 ordering.insert(0, paged.c.size_match.desc().nulls_last())
         offset = literal(self.request.offset)
         anchor = self.request.anchor
-        if anchor is not None and total:
+        if anchor is not None:
             positions = select(paged.c.unit_id, func.row_number().over(order_by=ordering).label("position")).cte()
             target = select(SearchDocument.id).where(
                 SearchDocument.resource_kind == anchor.resource_kind, SearchDocument.source_key == anchor.source_id
@@ -174,14 +175,16 @@ class ResultPager:
             offset = case((aligned <= MAX_PAGE_OFFSET, aligned), else_=offset)
         rows = (
             await self.session.execute(
-                select(paged, offset.label("page_offset"))
+                select(paged, offset.label("page_offset"), func.count().over().label("total"))
                 .order_by(*ordering)
                 .offset(offset)
                 .limit(self.request.page_size)
             )
         ).all()
         if not rows:
-            return SearchSlice((), total, warnings)
+            total = await self.session.scalar(select(func.count()).select_from(paged)) if self.request.offset else 0
+            return SearchSlice((), total or 0, warnings)
+        total = rows[0].total
         page_offset = rows[0].page_offset
         unit_ids = [row.unit_id for row in rows]
         documents = {
@@ -352,6 +355,8 @@ class ResultPager:
             document.id.label("document_id"),
             document.normalized_title.label("unit_title"),
         ).where(predicate)
+        if not self.request.group_by_build and self.request.scope is SearchScope.RECORDS:
+            own = own.add_columns(document.document_data["category_id"].astext.cast(BigInteger).label("category_id"))
         if not self.request.group_by_build or self.request.scope is SearchScope.BUILDS:
             return own.cte("matches")
         build = aliased(SearchDocument)
@@ -480,9 +485,3 @@ class ResultPager:
     def _match(document: SearchDocument, candidate: RankedCandidate | None) -> SearchMatch:
         kind, source_id = public_identity(document)
         return SearchMatch(kind, source_id, tuple(branch.value for branch in candidate.branches) if candidate else ())
-
-
-def _document_category[T](column: InstrumentedAttribute[T]) -> ScalarSelect[T]:
-    """Read `column` of a record document's category."""
-    category_id = SearchDocument.document_data["category_id"].astext.cast(BigInteger)
-    return select(column).where(RecordCategory.id == category_id).scalar_subquery()
