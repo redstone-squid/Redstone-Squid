@@ -87,6 +87,7 @@ async def list_review_votes(
         return ReviewVoteSummary(
             **dict(detail),
             build=build,
+            created_at=session.created_at.py_datetime(),
             submitted_by=None if build is None else submitters.get(build.id),
         )
 

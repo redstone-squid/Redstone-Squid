@@ -953,6 +953,7 @@ class VoteRepository:
             fail_threshold=row.fail_threshold,
             votes=signed_votes,
             messages=vote_messages,
+            created_at=row.created_at,
             menu=VoteMenu(
                 tuple(
                     VoteOption(option.identifier, option.choice, option.label, option.multiplier, option.position)

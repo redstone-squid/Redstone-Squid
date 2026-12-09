@@ -83,6 +83,7 @@ def build_snapshot(
     if target is _INFER_TARGET:
         target = DEFAULT_DELETE_LOG_TARGET if kind is VoteKind.DELETE_LOG else DEFAULT_BUILD_TARGET
     return VoteSessionSnapshot(
+        created_at=Instant.now(),
         id=id,
         author_account_id=author_account_id,
         kind=kind,
@@ -116,6 +117,7 @@ def poll_snapshot(
 ) -> VoteSessionSnapshot:
     """Build a generic poll snapshot, which never carries thresholds."""
     return VoteSessionSnapshot(
+        created_at=Instant.now(),
         id=id,
         author_account_id=author_account_id,
         kind=VoteKind.GENERIC,

@@ -16,6 +16,7 @@ from squid.api.revisions import EDIT_ETAG, expected_revision, revision_etag
 from squid.api.security import requires
 from squid.core.collections.service import (
     AddEntry,
+    CollectionCreate,
     CollectionDetail,
     CollectionSettings,
     CollectionSummary,
@@ -95,7 +96,7 @@ async def create_collection(
     application: Application,
     caller: CurrentCaller,
     _reservation: NamedDependency[SkipValidation[None]],
-    data: JSONBody[CollectionSettings],
+    data: JSONBody[CollectionCreate],
 ) -> Response[CollectionSummary]:
     """Create a collection owned by the caller."""
     return collection_response(await application.collections.create(data), 201)

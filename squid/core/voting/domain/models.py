@@ -502,6 +502,7 @@ class VoteSessionSnapshot:
     fail_threshold: int | None
     votes: Mapping[Voter, float]
     messages: tuple[VoteMessage, ...]
+    created_at: Instant
     menu: VoteMenu
     target: VoteTarget = None
     selections: tuple[VoteSelection, ...] = ()

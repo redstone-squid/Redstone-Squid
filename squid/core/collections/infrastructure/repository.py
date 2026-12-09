@@ -4,7 +4,7 @@ from collections import defaultdict
 from collections.abc import Callable, Sequence
 from uuid import UUID
 
-from sqlalchemy import Select, select
+from sqlalchemy import Select, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from squid.core.accounts.infrastructure.attribution import public_account_ids
@@ -20,7 +20,7 @@ from squid.core.collections.service import (
     CollectionTarget,
     CreatorTarget,
 )
-from squid.core.errors import NotFoundError
+from squid.core.errors import ConflictError, ErrorCode, NotFoundError
 from squid.core.records.infrastructure.reads import TimelineCurrent, TimelineOutcomeBuild, title_definitions
 from squid.core.tags.domain.models import TagModerationStatus
 from squid.core.tags.models import TagDefinition
@@ -103,6 +103,15 @@ class PostgresCollectionRepository:
     def __init__(self, session: Callable[[], AsyncSession]):
         self._session = session
 
+    async def lock_owner_and_count(self, owner: int) -> int:
+        session = self._session()
+        await session.execute(select(Account.id).where(Account.id == owner).with_for_update())
+        return (
+            await session.execute(
+                select(func.count()).select_from(Collection).where(Collection.owner_account_id == owner)
+            )
+        ).scalar_one()
+
     def add(self, collection: Collection) -> None:
         self._session().add(collection)
 
@@ -174,5 +183,14 @@ class PostgresCollectionRepository:
                 entry.tag_id = target.id
         if (await self.resolve([entry]))[0].target is None:
             raise NotFoundError
+        target_column = getattr(CollectionEntry, f"{target.kind}_id")
+        identifier = getattr(entry, f"{target.kind}_id")
+        duplicate = (
+            select(CollectionEntry.id)
+            .where(CollectionEntry.collection_id == collection_id, target_column == identifier)
+            .limit(1)
+        )
+        if await self._session().scalar(duplicate) is not None:
+            raise ConflictError(code=ErrorCode.COLLECTION_DUPLICATE_ENTRY)
         self._session().add(entry)
         return entry

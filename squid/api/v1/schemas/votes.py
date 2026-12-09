@@ -184,4 +184,5 @@ class ReviewVoteSummary(VoteSessionDetail):
     """
 
     build: PublicBuildSummary | None
+    created_at: datetime
     submitted_by: HistoryActor | None

@@ -10,7 +10,7 @@ from whenever import Instant
 
 from squid.core.actors import Actor
 from squid.core.collections.models import Collection, CollectionEntry, CollectionVisibility
-from squid.core.errors import NotFoundError, StaleRevisionError, ValidationError
+from squid.core.errors import ConflictError, ErrorCode, NotFoundError, StaleRevisionError, ValidationError
 from squid.core.unit_of_work import UnitOfWork, UnitOfWorkFactory
 
 
@@ -37,6 +37,10 @@ class CollectionSettings(BaseModel):
 class AddEntry(BaseModel):
     target: CollectionTarget
     note: Annotated[str | None, Field(max_length=4000)] = None
+
+
+class CollectionCreate(CollectionSettings):
+    first_entry: AddEntry | None = None
 
 
 @dataclass(frozen=True)
@@ -87,6 +91,7 @@ def collection_title(settings: CollectionSettings) -> str:
 
 
 class CollectionRepository(Protocol):
+    async def lock_owner_and_count(self, owner: int) -> int: ...
     def add(self, collection: Collection) -> None: ...
     async def delete(self, row: Collection) -> None: ...
     async def remove_entry(self, collection: Collection, entry: CollectionEntry) -> None: ...
@@ -110,14 +115,20 @@ class CollectionService:
         self._actor = actor
         self._uow_factory = uow_factory
 
-    async def create(self, settings: CollectionSettings) -> CollectionSummary:
+    async def create(self, settings: CollectionCreate) -> CollectionSummary:
         async with self._uow_factory() as uow:
+            owner = self._actor.require_account_id()
+            if await uow.collections.lock_owner_and_count(owner) >= 200:
+                raise ConflictError(code=ErrorCode.COLLECTION_LIMIT)
             row = Collection(
-                owner_account_id=self._actor.require_account_id(),
+                owner_account_id=owner,
                 title=collection_title(settings),
                 visibility=settings.visibility,
             )
             uow.collections.add(row)
+            if settings.first_entry is not None:
+                first = settings.first_entry
+                await uow.collections.append(row.id, 0, first.target, first.note)
             await uow.commit()
             return CollectionSummary(row.id, row.title, row.visibility, row.revision)
 
@@ -173,6 +184,8 @@ class CollectionService:
                     row.title = collection_title(change)
                     row.visibility = change.visibility
                 case AddEntry():
+                    if len(entries) >= 500:
+                        raise ConflictError(code=ErrorCode.COLLECTION_ENTRY_LIMIT)
                     position = entries[-1].position + 1 if entries else 0
                     entry = await uow.collections.append(collection_id, position, change.target, change.note)
                     entries.append(entry)
