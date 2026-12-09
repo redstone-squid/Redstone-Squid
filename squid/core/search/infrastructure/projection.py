@@ -151,6 +151,7 @@ class TagProjectionSource:
     """Tag fields needed to build its search document."""
 
     tag_id: int
+    slug: str
     display_name: str
     semantic_kind: str
     moderation_status: str
@@ -677,6 +678,7 @@ class SearchProjectionLoader:
             return build_tag_projection(
                 TagProjectionSource(
                     tag_id=source_id,
+                    slug=definition.slug,
                     display_name=definition.display_name,
                     semantic_kind=TagSemanticKind(definition.semantic_kind).value,
                     moderation_status=definition.moderation_status,
@@ -892,6 +894,7 @@ def build_tag_projection(source: TagProjectionSource) -> SearchProjection | None
         ),
         data={
             "tag_id": source.tag_id,
+            "slug": source.slug,
             "aliases": source.aliases,
             "authority": source.authority,
             "semantic_kind": source.semantic_kind,

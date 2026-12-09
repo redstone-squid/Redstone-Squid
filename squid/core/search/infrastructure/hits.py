@@ -110,6 +110,7 @@ def document_hit(document: SearchDocument, score: float | None, *, holder_id: in
         metadata_kind=_string(data, "metadata_kind", document.resource_kind),
         description=document.description,
         score=score,
+        slug=slug if isinstance(slug := data.get("slug"), str) else None,
         aliases=_strings(data.get("aliases")),
     )
 

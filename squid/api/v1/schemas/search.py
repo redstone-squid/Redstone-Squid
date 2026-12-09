@@ -155,6 +155,7 @@ class MetadataSearchEntry(BaseModel):
     id: str
     title: str
     metadata_kind: str
+    slug: str | None
     description: str | None
     aliases: list[str]
 
@@ -164,6 +165,7 @@ class MetadataSearchEntry(BaseModel):
             id=hit.source_id,
             title=hit.title,
             metadata_kind=hit.metadata_kind,
+            slug=hit.slug,
             description=hit.description,
             aliases=list(hit.aliases),
         )

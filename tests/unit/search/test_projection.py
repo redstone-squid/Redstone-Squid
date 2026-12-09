@@ -134,6 +134,7 @@ def test_ties_are_indexed_apart_from_holders() -> None:
 def _tag_source(*, semantic_kind: str = "pattern", moderation_status: str = "approved") -> TagProjectionSource:
     return TagProjectionSource(
         tag_id=5,
+        slug="full-lacing",
         display_name="Full Lacing",
         semantic_kind=semantic_kind,
         moderation_status=moderation_status,
@@ -150,6 +151,7 @@ def test_a_tag_document_says_which_kind_of_tag_it_is(semantic_kind: str) -> None
     projection = build_tag_projection(_tag_source(semantic_kind=semantic_kind))
 
     assert projection is not None
+    assert projection.document_data["slug"] == "full-lacing"
     assert projection.document_data["metadata_kind"] == semantic_kind
     assert FieldValue(semantic_kind, "Full Lacing") in projection.values
 

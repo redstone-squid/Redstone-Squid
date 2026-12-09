@@ -103,6 +103,7 @@ class MetadataSearchHit:
     source_id: str
     title: str
     metadata_kind: str
+    slug: str | None = None
     description: str | None = None
     score: float | None = None
     aliases: tuple[str, ...] = ()
