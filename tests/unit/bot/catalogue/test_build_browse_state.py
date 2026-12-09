@@ -860,14 +860,11 @@ async def test_all_types_preserves_literal_keywords() -> None:
         assert ui.control("all-criteria").payload["style"] == 3
 
 
-async def test_iteration_link_is_behind_more() -> None:
+async def test_iteration_link_opens_the_prefilled_form() -> None:
     screen = _screen()
     screen._client.notification_site_url = "https://catalogue.example"
     async with stage(screen, owner=object()) as ui:
-        selector = 'Button[url="https://catalogue.example/builds/7/iterate"]'
-        assert not ui.query(selector).exists()
-        await ui.press("more")
-        assert ui.query(selector).exists()
+        assert ui.query('Button[url="https://catalogue.example/builds/7/iterate"]').exists()
 
 
 async def test_records_web_link_preserves_active_filters() -> None:

@@ -183,7 +183,6 @@ class _BuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
     )
     _review: BoundEdit | None = sl.state(None, opaque=True)
     _pending_review: Literal["approve", "reject"] | None = sl.state(None)
-    _more: bool = sl.state(False)
     _show_schematics: bool = sl.state(False)
 
     def __init__(
@@ -272,9 +271,6 @@ class _BuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
             nodes.append(self.schematics)
         return nodes
 
-    async def _toggle_more(self, event: sl.PressEvent) -> None:
-        self._more = not self._more
-
     async def _toggle_schematics(self, event: sl.PressEvent) -> None:
         self._show_schematics = not self._show_schematics
 
@@ -291,11 +287,9 @@ class _BuildDetail(sl.Component[ComponentsV2Target, sd.Request[Any, RedstoneSqui
                 )
             )
             if BUILD_SUBMISSION_CREATE in self.grants:
-                actions.append(sl.action("More", self._toggle_more, key="more"))
-            if self._more:
                 actions.append(
                     sl.link(
-                        "Submit an iteration",
+                        tr(t"build-browse-iterate = Submit an iteration"),
                         f"{self._client.notification_site_url}/builds/{build.id}/iterate",
                         key="iterate",
                     )
