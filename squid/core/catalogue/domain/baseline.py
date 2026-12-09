@@ -58,8 +58,19 @@ class BaselinePreferences:
 
     @property
     def effective(self) -> BaselineRestriction | None:
-        selected = self.default if self.selection is None else self.selection
-        return next((option for option in self.options if option.id == selected), None)
+        return self.resolve(self.selection)
+
+    def resolve(self, selection: int | None) -> BaselineRestriction | None:
+        """Fall back to the catalogue default when a saved restriction has retired."""
+        if selection == 0:
+            return None
+        default = None
+        for option in self.options:
+            if option.id == selection:
+                return option
+            if option.id == self.default:
+                default = option
+        return default
 
 
 display_baseline: ContextVar[BaselineRestriction | None] = ContextVar("display_baseline", default=None)

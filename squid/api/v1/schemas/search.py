@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from squid.api.pagination import PageAnchor
 from squid.core.builds.application.queries import PublicBuildSummary
+from squid.core.catalogue.domain.baseline import BaselineRestriction
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.records.application.metrics import RecordHolderSummary, RecordMetric
 from squid.core.records.domain import RecordCriterion
@@ -331,6 +332,7 @@ class SearchResultPage(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
+    title_baseline: BaselineRestriction | None = None
     items: list[SearchResult]
     total: int
     next: PageAnchor | None

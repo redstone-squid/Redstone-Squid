@@ -84,7 +84,7 @@ class PostgresWebSessionRepository(WebSessionRepository):
                 .values(last_seen_at=now)
             )
             await session.flush()
-        return WebSessionIdentity(str(web_session.id), account.id, web_session.created_at)
+        return WebSessionIdentity(str(web_session.id), account.id, web_session.created_at, account.title_baseline)
 
     @override
     async def revoke(self, token_hash: bytes, *, now: Instant) -> None:

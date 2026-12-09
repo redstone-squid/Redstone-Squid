@@ -9,11 +9,14 @@ import pytest
 from litestar import Response
 from litestar.testing import TestClient
 from pydantic import ValidationError
+from whenever import Instant
 
 from squid.api.revisions import InvalidRevisionError, expected_revision
 from squid.api.security import ANONYMOUS, UNBOUNDED, Caller
 from squid.api.v1.schemas.settings import RuntimeSettingsDetail, RuntimeSettingsPatch
 from squid.api.v1.settings import update_runtime_settings
+from squid.core.auth.application.web import WebSessionService
+from squid.core.auth.domain.sessions import WebSessionIdentity
 from squid.core.builds.application.queries import PublicBuildSummary
 from squid.core.catalogue.domain.baseline import BaselinePreferences, BaselineRestriction
 from squid.core.edits.domain import EditValues, LatestRevision, Revision
@@ -131,9 +134,8 @@ def test_missing_precondition_selects_latest_revision() -> None:
 
 def test_title_preference_only_changes_the_requested_catalogue_response(monkeypatch: pytest.MonkeyPatch) -> None:
     tag = BaselineRestriction(42, "No Glass", "Uses Glass", (), ("Door",))
-    monkeypatch.setattr(
-        RuntimeSettingsStub, "baseline_preferences", AsyncMock(return_value=BaselinePreferences((tag,), None, 0))
-    )
+    shared = AsyncMock(return_value=BaselinePreferences((tag,), None, 42))
+    monkeypatch.setattr(RuntimeSettingsStub, "baseline_preferences", shared)
     monkeypatch.setattr(
         MockBuildQueries,
         "list_summaries",
@@ -144,13 +146,19 @@ def test_title_preference_only_changes_the_requested_catalogue_response(monkeypa
             )
         ),
     )
-    app, _ = build_app()
+    web_auth = AsyncMock(spec=WebSessionService)
+    web_auth.authenticate.return_value = WebSessionIdentity("session", 1, Instant.now(), 0)
+    app, _ = build_app(web_auth=web_auth)
     with TestClient(app) as client:
-        prefs = client.get("/v1/title-baseline")
-        assert prefs.json()["options"][0]["opposite"] == "Uses Glass"
-        assert prefs.headers["Cache-Control"] == "no-store"
-        assert client.post("/v1/title-baseline", json={"selection": 42}).is_error
-        personal = client.get("/v1/builds", headers={"Squid-Title-Baseline": "42"})
-        assert personal.json()["items"][0]["catalogue_name"]["inline"] == "Uses Glass 2x2 Door"
+
+        def title(response: Any) -> str:
+            return response.json()["items"][0]["catalogue_name"]["inline"]
+
+        assert title(client.get("/v1/builds")) == "Uses Glass 2x2 Door"
+        client.cookies.set("__Host-squid_session", "member")
+        personal = client.get("/v1/builds")
+        assert title(personal) == "2x2 Door"
         assert personal.headers["Cache-Control"] == "no-store"
-        assert client.get("/v1/builds").json()["items"][0]["catalogue_name"]["inline"] == "2x2 Door"
+        web_auth.authenticate.return_value = WebSessionIdentity("session", 1, Instant.now(), 999)
+        assert title(client.get("/v1/builds")) == "Uses Glass 2x2 Door"
+        shared.assert_awaited_once_with(shared=True)

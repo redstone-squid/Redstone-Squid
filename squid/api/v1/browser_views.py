@@ -15,6 +15,7 @@ from squid.core.accounts.domain.profiles import PublicCreatorProfile
 from squid.core.auth.application.viewer import SessionCounts, SessionUser
 from squid.core.builds.domain.edit_policy import BuildEditMode
 from squid.core.builds.models import Build
+from squid.core.catalogue.domain.baseline import BaselineRestriction, display_baseline
 from squid.core.media.application.build_media import GalleryBuild, PublishedMediaItem
 from squid.core.notifications.domain import RecordSubscriptionFilter, SubscriptionKind, SubscriptionTarget, TagPredicate
 from squid.core.permissions.domain.catalogue import (
@@ -37,6 +38,8 @@ class SessionSnapshot:
     counts: SessionCounts
     signed_in_at: Instant | None
     """When this browser signed in; irreversible changes need it within ten minutes. Null without a browser session."""
+
+    title_baseline: BaselineRestriction | None = None
 
 
 @dataclass(frozen=True)
@@ -104,9 +107,15 @@ class BrowserViews:
 
     async def session(self) -> SessionSnapshot:
         if self.account_id is None:
-            return SessionSnapshot(user=None, permissions=(), counts=SessionCounts(0, 0, 0, None), signed_in_at=None)
+            return SessionSnapshot(
+                user=None,
+                permissions=(),
+                counts=SessionCounts(0, 0, 0, None),
+                signed_in_at=None,
+                title_baseline=display_baseline.get(),
+            )
         user, counts, permissions = await self.application.viewer_queries.session()
-        return SessionSnapshot(user, permissions, counts, self.caller.browser_signed_in_at)
+        return SessionSnapshot(user, permissions, counts, self.caller.browser_signed_in_at, display_baseline.get())
 
     async def build(self, build: Build, request: Request) -> BuildDetail:
         """Assemble a build page; the caller must already have checked that the viewer can see `build`."""

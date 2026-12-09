@@ -51,6 +51,7 @@ class Caller:
     cli_device_id: UUID | None = None
     cli_session_id: UUID | None = None
 
+    title_baseline: int | None = None
     browser_session_id: str | None = None
     browser_signed_in_at: Instant | None = None
     acting_context: ActingContext | None = None
@@ -242,6 +243,7 @@ async def _authenticate_caller(request: Request) -> Caller:
             kind="account",
             subject=f"account:{identity.account_id}",
             browser_session_id=identity.session_id,
+            title_baseline=identity.title_baseline,
             browser_signed_in_at=identity.signed_in_at,
             nodes=UNBOUNDED,
             account_id=identity.account_id,

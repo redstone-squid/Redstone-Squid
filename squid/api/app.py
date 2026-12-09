@@ -53,6 +53,8 @@ from squid.api.v1 import router as v1_router
 from squid.bootstrap import create_api_runtime
 from squid.config import ApiProcessConfig, RuntimeConfig, load_api_process_config, load_or_exit
 from squid.core.actors import ActingContext
+from squid.core.cache import TtlCache
+from squid.core.catalogue.domain.baseline import BaselinePreferences
 from squid.core.diagnostics.application import ErrorReportService
 from squid.core.permissions.domain.catalogue import ACCOUNT_VERIFY_RELAY
 from squid.logging_config import configure_api_logging
@@ -257,7 +259,9 @@ def create_api_app(
             DefineMiddleware(BoundedRequestBodyMiddleware),
             DefineMiddleware(CompleteIdempotentResponseMiddleware),
             DefineMiddleware(RateLimitMiddleware),
-            DefineMiddleware(CallerAuthenticationMiddleware, scopes={"http"}),
+            DefineMiddleware(
+                CallerAuthenticationMiddleware, baselines=TtlCache[str, BaselinePreferences](ttl_seconds=30)
+            ),
             DefineMiddleware(ExportMiddleware),
         ],
     )

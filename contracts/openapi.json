@@ -58924,6 +58924,16 @@
       },
       "SearchResultPage": {
         "properties": {
+          "title_baseline": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/BaselineRestriction"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "items": {
             "items": {
               "oneOf": [
@@ -59317,6 +59327,16 @@
               {
                 "type": "string",
                 "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title_baseline": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/BaselineRestriction"
               },
               {
                 "type": "null"

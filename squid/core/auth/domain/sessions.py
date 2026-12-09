@@ -18,6 +18,8 @@ class WebSessionIdentity:
     signed_in_at: Instant
     """When the sign-in that created this session finished; irreversible account changes require it to be recent."""
 
+    title_baseline: int | None = None
+
 
 # Checked in order: Edge and Opera also claim Chrome, Chrome claims Safari, and iOS and Android
 # user agents also name macOS and Linux.
