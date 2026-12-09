@@ -7,11 +7,12 @@ from litestar.di import Provide
 from litestar.params import FromPath, FromQuery, QueryParameter
 
 from squid.api.contract import ANONYMOUS, WEB, contract, transport_only
-from squid.api.dependencies import Application, CurrentCaller, Tags, get_tags
+from squid.api.dependencies import Application, CurrentCaller, PublicRecords, Tags, get_public_records, get_tags
 from squid.api.errors import responses
 from squid.api.pagination import CursorParam, ListResponse, OffsetParam, Page, PageSizeParam, resolve_selector
 from squid.api.v1 import tag_proposals
 from squid.api.v1.browser_views import BrowserViews, TagDetail, TagSummary
+from squid.api.v1.pattern_illustrations import illustration_image
 from squid.core.tags.domain import TagAuthority, TagSemanticKind
 from squid.core.tags.errors import TagNotFoundError
 from squid.core.tags.models import TagListSort
@@ -27,6 +28,7 @@ from squid.core.tags.models import TagListSort
 )
 async def list_tags(
     tags: Tags,
+    public_records: PublicRecords,
     kind: FromQuery[TagSemanticKind | None] = None,
     authority: FromQuery[TagAuthority | None] = None,
     q: Annotated[str, QueryParameter(description="Case-insensitive display name or alias prefix.")] = "",
@@ -38,7 +40,9 @@ async def list_tags(
     """List published tag definitions."""
     definitions = await tags.public_definitions(kind=kind, authority=authority, q=q)
     page = sort.page(definitions, selector=resolve_selector(offset=offset, cursor=cursor), page_size=page_size)
-    return Page[TagSummary].from_domain(page, TagSummary.from_definition)
+    response = Page[TagSummary].from_domain(page, TagSummary.from_definition)
+    await TagSummary.load_pictures(response.items, public_records)
+    return response
 
 
 @get(
@@ -76,11 +80,15 @@ async def look_up_tag(
 
 
 router = Router(
-    dependencies={"tags": Provide(get_tags, sync_to_thread=False)},
+    dependencies={
+        "tags": Provide(get_tags, sync_to_thread=False),
+        "public_records": Provide(get_public_records, sync_to_thread=False),
+    },
     path="/tags",
     tags=["tags"],
     route_handlers=[
         list_tags,
+        illustration_image,
         get_tag,
         look_up_tag,
         tag_proposals.list_proposals,

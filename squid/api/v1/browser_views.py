@@ -1,7 +1,9 @@
 """Compose the read models for browser pages from public data and the current session."""
 
+from collections.abc import Sequence
 from dataclasses import dataclass, fields, replace
 from decimal import Decimal
+from typing import Self
 
 from litestar import Request
 from pydantic import BaseModel, Field
@@ -13,6 +15,7 @@ from squid.api.v1.schemas.builds import BuildDetail, BuildMedia, BuildSchematicO
 from squid.api.v1.schemas.schematics import SchematicSummary
 from squid.core.accounts.domain.profiles import PublicCreatorProfile
 from squid.core.auth.application.viewer import SessionCounts, SessionUser
+from squid.core.builds.domain import BuildCategory
 from squid.core.builds.domain.edit_policy import BuildEditMode
 from squid.core.builds.models import Build
 from squid.core.catalogue.domain.baseline import BaselineRestriction, baseline_search_option
@@ -23,9 +26,12 @@ from squid.core.permissions.domain.catalogue import (
     BUILD_SUBMISSION_CREATE,
     BUILD_SUBMISSION_EDIT,
 )
+from squid.core.records.application.metrics import PatternExample
+from squid.core.records.application.queries import PublicRecordQueryService
 from squid.core.records.application.read_models import PublicRecordDetail, RecordViewer
 from squid.core.submissions.application.reviews import SubmissionDetail
-from squid.core.tags.domain import RecordOperator, TagAuthority, TagSemanticKind, TagValueType
+from squid.core.tags.domain import PatternGroup, RecordOperator, TagAuthority, TagSemanticKind, TagValueType
+from squid.core.tags.illustrations import PatternIllustration
 from squid.core.tags.models import TagDefinition
 from squid.core.versions.domain import Edition
 from squid.runtime import ApiApplication
@@ -59,7 +65,13 @@ class TagViewer:
     filter_subscription_id: int | None
 
 
-class TagSummary(BaseModel):
+class RelatedTag(BaseModel):
+    id: int
+    slug: str
+    name: str = Field(validation_alias="display_name")
+
+
+class PublicTagFields(BaseModel):
     edition: Edition | None
     id: int
     slug: str
@@ -69,6 +81,8 @@ class TagSummary(BaseModel):
     authority: TagAuthority
     kind: TagSemanticKind = Field(validation_alias="semantic_kind")
     value_type: TagValueType
+    group: PatternGroup | None = Field(validation_alias="pattern_group")
+    applies_to: list[BuildCategory]
     restriction_type: str | None
     record_operator: RecordOperator | None
     canonical_unit: str | None
@@ -77,19 +91,32 @@ class TagSummary(BaseModel):
     aliases: list[str] = Field(validation_alias="alias_names")
     description: str | None
     build_count: int
-    record_count: int = Field(
-        description=(
-            "Current all-time records whose title has exactly this tag. Unlike the records list's tag filter, "
-            "a tag does not count records that have only its subtypes."
-        )
-    )
+    record_count: int = Field(description="Current all-time records matching this tag or a subtype.")
+    illustration: PatternIllustration | None = None
+    example: PatternExample | None = None
+
+    @staticmethod
+    async def load_pictures(rows: Sequence[PublicTagFields], records: PublicRecordQueryService) -> None:
+        missing = [row for row in rows if row.kind is TagSemanticKind.PATTERN and row.illustration is None]
+        if missing:
+            examples = await records.pattern_examples([row.id for row in missing])
+            for row in missing:
+                row.example = examples.get(row.id)
 
     @classmethod
-    def from_definition(cls, definition: TagDefinition) -> TagSummary:
-        return cls.model_validate(definition, from_attributes=True)
+    def from_definition(cls, definition: TagDefinition) -> Self:
+        result = cls.model_validate(definition, from_attributes=True)
+        result.illustration = PatternIllustration.for_definition(definition)
+        return result
 
 
-class TagDetail(TagSummary):
+class TagSummary(PublicTagFields):
+    broader: list[int] = Field(validation_alias="broader_ids")
+
+
+class TagDetail(PublicTagFields):
+    broader: list[RelatedTag] = Field(validation_alias="broader_tags")
+    narrower: list[RelatedTag] = Field(validation_alias="narrower_tags")
     opposite_names: list[str] = Field(description="Names for the absence of this tag, preferred title wording first.")
     rules_anchor: str | None
     revision: int
@@ -213,7 +240,8 @@ class BrowserViews:
         return replace(profile, viewer=viewer)
 
     async def tag(self, definition: TagDefinition) -> TagDetail:
-        detail = TagDetail.model_validate(definition, from_attributes=True)
+        detail = TagDetail.from_definition(definition)
+        await TagDetail.load_pictures([detail], self.application.public_records)
         if self.account_id is not None:
             record_filter = RecordSubscriptionFilter(tags=(TagPredicate(definition.id),))
             sub = await self.application.viewer_queries.subscription(
