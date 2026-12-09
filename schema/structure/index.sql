@@ -16,6 +16,7 @@ SELECT pg_catalog.set_config('search_path', '', false);
 \ir public/FUNCTIONS/build_credit_accounts.sql
 \ir public/FUNCTIONS/build_history_credit_names_account.sql
 \ir public/FUNCTIONS/build_history_snapshot_v1.sql
+\ir public/TRIGGER_FUNCTIONS/bump_collection_membership_revision.sql
 \ir public/TRIGGER_FUNCTIONS/bump_permission_epoch.sql
 \ir public/FUNCTIONS/capture_build_edit.sql
 \ir public/TRIGGER_FUNCTIONS/capture_build_edit_trigger.sql
@@ -114,6 +115,8 @@ SELECT pg_catalog.set_config('search_path', '', false);
 \ir public/TABLES/creator_aliases.sql
 \ir public/SEQUENCES/creator_aliases_id_seq.sql
 \ir public/TABLES/delete_log_vote_sessions.sql
+\ir public/TABLES/discord_post_sends.sql
+\ir public/SEQUENCES/discord_post_sends_id_seq.sql
 \ir public/TABLES/discord_posts.sql
 \ir public/SEQUENCES/discord_sync_generation_seq.sql
 \ir public/TABLES/discord_sync_queue.sql

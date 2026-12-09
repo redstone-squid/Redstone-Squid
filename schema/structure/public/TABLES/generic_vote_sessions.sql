@@ -11,7 +11,10 @@ CREATE TABLE public.generic_vote_sessions (
     count_attempts integer DEFAULT 0 NOT NULL,
     unreadable_cards jsonb DEFAULT '[]'::jsonb NOT NULL,
     review_history jsonb DEFAULT '[]'::jsonb NOT NULL,
+    publication_channel_id bigint,
+    publication_guild_id bigint,
     CONSTRAINT generic_vote_sessions_network_guild_check CHECK (((scope = 'guild'::text) OR (guild_id IS NULL))),
+    CONSTRAINT generic_vote_sessions_publication_destination_check CHECK (((publication_channel_id IS NULL) = (publication_guild_id IS NULL))),
     CONSTRAINT generic_vote_sessions_scope_check CHECK ((scope = ANY (ARRAY['guild'::text, 'network'::text]))),
     CONSTRAINT generic_vote_sessions_visibility_check CHECK ((visibility = ANY (ARRAY['anonymous_live'::text, 'visible_live'::text, 'anonymous_hidden'::text])))
 );

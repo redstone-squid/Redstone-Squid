@@ -18,8 +18,6 @@ BEGIN
         enqueued_at = EXCLUDED.enqueued_at,
         available_at = EXCLUDED.available_at,
         attempts = 0,
-        claimed_at = NULL,
-        claim_token = NULL,
         dead_at = NULL,
         last_error = NULL;
 END;

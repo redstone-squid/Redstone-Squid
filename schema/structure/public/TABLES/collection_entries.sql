@@ -26,6 +26,10 @@ CREATE INDEX ix_collection_entries_record_id ON public.collection_entries USING 
 
 CREATE INDEX ix_collection_entries_tag_id ON public.collection_entries USING btree (tag_id);
 
+CREATE TRIGGER collection_entry_removed AFTER DELETE ON public.collection_entries FOR EACH ROW EXECUTE FUNCTION public.bump_collection_membership_revision();
+
+CREATE TRIGGER collection_entry_retargeted AFTER UPDATE OF build_id, record_id, creator_id, tag_id ON public.collection_entries FOR EACH ROW WHEN (((((old.build_id IS DISTINCT FROM new.build_id) OR (old.record_id IS DISTINCT FROM new.record_id)) OR (old.creator_id IS DISTINCT FROM new.creator_id)) OR (old.tag_id IS DISTINCT FROM new.tag_id))) EXECUTE FUNCTION public.bump_collection_membership_revision();
+
 ALTER TABLE ONLY public.collection_entries
     ADD CONSTRAINT collection_entries_build_id_fkey FOREIGN KEY (build_id) REFERENCES public.builds(id) ON DELETE CASCADE;
 

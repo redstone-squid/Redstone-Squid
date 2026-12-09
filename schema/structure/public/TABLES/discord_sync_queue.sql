@@ -20,8 +20,8 @@ CREATE TABLE public.discord_sync_queue (
 COMMENT ON TABLE public.discord_sync_queue IS 'A pending refresh or deletion of a resource''s Discord posts.
 
 Database triggers insert one row per resource and replace its action and
-generation when another change arrives. They also clear any existing claim,
-so a worker handling the older generation cannot acknowledge the new request.
+generation when another change arrives. A worker finishing an older generation
+releases its claim and leaves the newer request ready for publication.
 Workers read the resource''s current state and delete the row on completion.
 
 The generation is compared with each post''s applied revision. Several changes
@@ -39,8 +39,7 @@ order and the age reported by health metrics.';
 
 COMMENT ON COLUMN public.discord_sync_queue.claim_token IS 'Token generated for the current claim.
 
-Completion and failure updates require a matching token. Enqueuing another
-update clears it, preventing an older worker from acknowledging the new work.';
+Completion and failure updates require a matching token and generation.';
 
 ALTER TABLE ONLY public.discord_sync_queue
     ADD CONSTRAINT discord_sync_queue_pkey PRIMARY KEY (id);
