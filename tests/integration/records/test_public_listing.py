@@ -20,6 +20,7 @@ from squid.core.records.application import RecordComputationService
 from squid.core.records.application.metrics import MetricUnit, RecordMetric
 from squid.core.records.application.read_models import (
     DoorOpeningSize,
+    RecordCategorySort,
     RecordFilterOption,
     RecordHolderChangeKind,
     RecordListFilters,
@@ -549,6 +550,11 @@ async def test_series_group_sizes_under_one_heading(migrated_session_factory: as
             await uow.record_queries.list_record_series(selector=first.next.selector(), filters=smallest, page_size=1)
         ).items
         assert "Woven" in only.series_name.inline
+        recent = await uow.record_queries.list_record_series(
+            filters=smallest, sort=RecordCategorySort.RECENTLY_CHANGED, page_size=2
+        )
+        assert recent.total == 2
+        assert {series: len(records) for series, records in recent.items} == {key: 2, only.standing.category_id: 1}
         empty = await uow.record_queries.list_record_series(
             selector=PageSelector(offset=2), filters=smallest, page_size=1
         )

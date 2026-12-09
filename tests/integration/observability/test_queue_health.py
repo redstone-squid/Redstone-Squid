@@ -9,7 +9,6 @@ from sqlalchemy import Row, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
-from squid.core.actors import ActingContext
 from squid.worker import queue_health
 from squid.worker.queue_health import QUEUE_HEALTH_STATEMENT, PostgresQueueHealthMonitor
 from tests.support.database import TEST_WORKER
@@ -93,11 +92,14 @@ async def test_record_recompute_monitor_warns_during_backoff(
         )
     gauge = mocker.patch.object(queue_health, "record_gauge")
     monitor = PostgresQueueHealthMonitor(migrated_session_factory)
-    context = ActingContext.worker("queue-health")
+    telemetry = mocker.patch.object(queue_health, "active_telemetry", return_value=None)
 
     with caplog.at_level(WARNING, logger=queue_health.__name__):
         await monitor.record()
+        assert all(call.args[0] != "squid.search.missing_current_records" for call in gauge.call_args_list)
+        telemetry.return_value = mocker.Mock()
         await monitor.record()
+        gauge.assert_any_call("squid.search.missing_current_records", 0)
 
     gauge.assert_any_call("squid.records.pending_recompute_max_attempts", 3)
     assert sum("Record refresh queue is stalled" in message for message in caplog.messages) == 1
