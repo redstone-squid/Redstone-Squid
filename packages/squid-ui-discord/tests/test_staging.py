@@ -121,7 +121,7 @@ async def test_control_lookup_prefers_full_keys_and_requires_unique_suffixes() -
                 overflow="menu",
             )
 
-    async with sd.testing.stage(Editor(), owner=object()) as ui:
+    async with sd.testing.stage(Editor()) as ui:
         assert ui.control("add").key == "editor.add"
         assert ui.control("editor.add").key == "editor.add"
         with pytest.raises(KeyError, match="no rendered control 'missing'"):
@@ -129,7 +129,7 @@ async def test_control_lookup_prefers_full_keys_and_requires_unique_suffixes() -
         with pytest.raises(KeyError, match=r"no rendered control 'ditor\.add'"):
             ui.control("ditor.add")
 
-    async with sd.testing.stage(Parent(), owner=object()) as ui:
+    async with sd.testing.stage(Parent()) as ui:
         assert ui.control("add").key == "add"
         with pytest.raises(KeyError, match=r"ambiguous control .*first\.editor\.add, second\.editor\.add"):
             ui.control("editor.add")
@@ -148,7 +148,7 @@ async def test_long_semantic_keys_survive_native_id_shortening() -> None:
             return self.editor.keyed(namespace)
 
     parent = Parent()
-    async with sd.testing.stage(parent, owner=object()) as ui:
+    async with sd.testing.stage(parent) as ui:
         control = ui.control("editor.add")
         assert control.key == f"{namespace}.editor.add"
         assert len(control.custom_id) <= 100

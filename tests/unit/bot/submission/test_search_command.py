@@ -197,7 +197,7 @@ async def test_record_title_search_defaults_to_the_records_tab(query: str, title
     assert search.requests[0].scope is SearchScope.RECORDS
     assert search.requests[0].query == query
     assert screen._query.parsed.normalized == f"criterion:{title} AND 5x5"
-    async with stage(screen, owner=object()) as ui:
+    async with stage(screen) as ui:
         ui.assert_within_limits()
 
 
@@ -300,7 +300,7 @@ async def test_smart_search_and_sort_survive_editing_the_catalogue_query(scope: 
     assert search.requests[0].mode is SearchMode.SEMANTIC
     assert screen._results is not None
     assert screen._results._build_detail is not None
-    async with stage(screen, owner=object()) as ui:
+    async with stage(screen) as ui:
         await submit_search(ui, "kind:door", "-height")
         assert search.requests[-1].mode is SearchMode.SEMANTIC
         assert search.requests[-1].sort is not None
@@ -323,7 +323,7 @@ async def test_registered_fields_survive_opening_the_catalogue(scope: SearchTarg
     search = RecordingSearch(registry)
     screen = await _run(_cog(search), query="custom_flag:true", scope=scope)
     assert isinstance(screen, BuildBrowseScreen)
-    async with stage(screen, owner=object()) as ui:
+    async with stage(screen) as ui:
         assert "custom_flag:true" in screen._query.text
         assert search.requests[0].query == screen._query.text
         await ui.press("guided-search")
@@ -349,7 +349,7 @@ async def test_search_jump_form_preserves_the_query_and_fetches_the_requested_pa
     service = PagedSearch()
     request = SearchRequest("door width:2", page_size=5)
     screen = SearchScreen(FakeClient.serving(bot_application(search=service)), request, await service.search(request))
-    async with stage(screen, owner=object()) as ui:
+    async with stage(screen) as ui:
         form = await ui.press_for_form("search.seek.jump")
         await form.submit({"page": "37"})
         assert service.requests[-1].offset == 180
@@ -370,7 +370,7 @@ async def test_long_search_titles_fit_picker_controls_and_timeout(count: int) ->
         prev=None,
     )
     screen = SearchScreen(FakeClient.serving(bot_application(search=RecordingSearch())), SearchRequest("door"), page)
-    async with stage(screen, owner=object()) as ui:
+    async with stage(screen) as ui:
         assert any(title in text for text in ui.texts())
         ui.assert_within_limits()
         await ui.root.handle_timeout()
@@ -549,7 +549,7 @@ async def test_grouped_record_and_holder_navigation_preserves_the_search_page() 
         load_build=load,
         render_build=render,
     )
-    async with stage(screen, owner=object()) as ui:
+    async with stage(screen) as ui:
         await ui.select("search.open", ["build:42"])
         assert "Build card #42" in ui.texts()
         await ui.press("search-show-records")
@@ -584,7 +584,7 @@ async def test_a_build_card_that_fails_to_load_offers_a_retry_in_its_place() -> 
         load_build=load,
         render_build=render,
     )
-    async with stage(screen, owner=object()) as ui:
+    async with stage(screen) as ui:
         await ui.select("search.open", ["build:42"])
         assert "-# Could not load this build." in ui.texts()
         await ui.press("search-build-retry")
@@ -614,7 +614,7 @@ async def test_many_grouped_records_and_ties_remain_browsable_within_discord_lim
             SearchRequest("door", scope=SearchScope.BUILDS, group_by_build=True, related_record_limit=2),
             SearchPage((replace(hit, records=hit.records[:2], remaining_records=10),), total=1, next=None, prev=None),
         )
-        async with stage(screen, owner=object()) as ui:
+        async with stage(screen) as ui:
             assert any("+10 more records" in text for text in ui.texts())
             await ui.select("search.open", ["build:42"])
             load.assert_not_awaited()

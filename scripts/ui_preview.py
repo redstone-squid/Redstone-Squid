@@ -95,7 +95,7 @@ async def preview_app(
     async def own_session(
         token: str, factory: Callable[[], sd.Screen], *, task_status: TaskStatus[PreviewSession]
     ) -> None:
-        async with stage(factory(), owner=object()) as ui:
+        async with stage(factory()) as ui:
             session = sessions[token] = PreviewSession(ui)
             try:
                 task_status.started(session)

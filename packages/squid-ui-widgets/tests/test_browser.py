@@ -54,7 +54,7 @@ async def test_opening_builds_one_detail_component_per_entry_and_back_closes_it(
     )
     browser.session.replace(loaded)
 
-    async with stage(browser, owner=object()) as ui:
+    async with stage(browser) as ui:
         await ui.select("browser.open", ["a"])
         assert browser.opened == Entry("a", "A")
         assert built == ["a"], "one detail per open, not one per render"
@@ -118,7 +118,7 @@ async def test_navigating_keeps_the_previous_window_visible_while_the_next_is_pe
             if isinstance(row, discord.ui.ActionRow)
         ]
 
-    async with stage(browser, owner=object(), nav=sl.page_jump_nav) as ui:
+    async with stage(browser, nav=sl.page_jump_nav) as ui:
         before = controls(commit_render(ui.root))
         browser.session.move("next", revision=browser.session.revision)
 

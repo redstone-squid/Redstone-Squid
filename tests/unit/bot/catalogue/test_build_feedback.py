@@ -29,7 +29,7 @@ def _key(ui: object, suffix: str) -> str:
 async def test_report_sends_the_kind_and_its_details() -> None:
     reports = create_autospec(CatalogueReports, instance=True)
     screen = BuildReportScreen(_door(), AsyncMock(return_value=bot_application(catalogue_reports=reports)))
-    async with stage(screen, owner=object()) as ui:
+    async with stage(screen) as ui:
         ui.assert_within_limits()
         assert any("use Versions instead" in text for text in ui.texts())
         form = await ui.press_for_form(_key(ui, "wrong-category"))
@@ -53,7 +53,7 @@ async def test_versions_show_confirmed_and_waiting_results() -> None:
             )
         ),
     )
-    async with stage(screen, owner=object()) as ui:
+    async with stage(screen) as ui:
         ui.assert_within_limits()
         text = "\n".join(ui.texts())
         assert "Works in: Java 1.21.0 \N{EN DASH} 1.21.2" in text
@@ -75,7 +75,7 @@ async def test_maintainers_settle_a_release_and_members_add_results() -> None:
         may_decide=True,
         acting=AsyncMock(return_value=bot_application(builds=builds, build_queries=queries)),
     )
-    async with stage(screen, owner=object()) as ui:
+    async with stage(screen) as ui:
         await ui.select(_key(ui, "decide"), ["Java 1.21.4"])
         ui.assert_within_limits()
         assert any("What is true for Java 1.21.4?" in text for text in ui.texts())

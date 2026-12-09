@@ -42,7 +42,7 @@ class Rows(sl.Component):
 
 
 async def test_same_target_can_be_revealed_again_without_sticking_to_later_renders() -> None:
-    async with stage(Rows(), owner=object()) as ui:
+    async with stage(Rows()) as ui:
         ui.control("row-0")
         await ui.press("reveal")
         ui.control("row-2")
@@ -65,7 +65,7 @@ async def test_same_target_can_be_revealed_again_without_sticking_to_later_rende
 
 
 async def test_failed_delivery_preserves_the_request_and_old_cursor(monkeypatch: pytest.MonkeyPatch) -> None:
-    async with stage(Rows(), owner=object()) as ui:
+    async with stage(Rows()) as ui:
         old = ui.root.presentation.cursor("$/rows")
         with monkeypatch.context() as patch:
 
@@ -109,7 +109,7 @@ async def test_shared_instance_reveal_is_scoped_to_the_pressed_placement() -> No
         def render(self) -> sl.LayoutNode:
             return sl.stack(self.rows.keyed("left"), self.rows.keyed("right"))
 
-    async with stage(Screen(), owner=object()) as ui:
+    async with stage(Screen()) as ui:
         await ui.press("left.reveal")
         ui.control("left.row-2")
         ui.control("right.row-0")
@@ -162,7 +162,7 @@ async def test_latest_commands_win_per_region_and_independent_regions_move_toget
                 ),
             )
 
-    async with stage(Pair(), owner=object()) as ui:
+    async with stage(Pair()) as ui:
         await ui.press("reveal")
         ui.control("left-0")
         ui.control("right-1")
@@ -197,7 +197,7 @@ async def test_reveal_selects_both_nested_region_coordinates() -> None:
                 ),
             )
 
-    async with stage(Nested(), owner=object()) as ui:
+    async with stage(Nested()) as ui:
         assert "Introduction" in ui.texts()
         await ui.press("reveal")
         ui.control("row-2")
@@ -206,7 +206,7 @@ async def test_reveal_selects_both_nested_region_coordinates() -> None:
 
 
 async def test_later_page_turn_supersedes_a_failed_reveal(monkeypatch: pytest.MonkeyPatch) -> None:
-    async with stage(Rows(), owner=object()) as ui:
+    async with stage(Rows()) as ui:
         with monkeypatch.context() as patch:
 
             async def fail(*args: object, **kwargs: object) -> None:
@@ -230,7 +230,7 @@ async def test_absent_target_is_a_one_shot_noop() -> None:
         async def _reveal(self, event: sl.PressEvent) -> None:
             event.reveal(sl.element_ref(sl.semantic.Action, "absent"))
 
-    async with stage(Missing(), owner=object()) as ui:
+    async with stage(Missing()) as ui:
         await ui.press("reveal")
         ui.control("row-0")
         assert not ui.root.presentation.pending_reveals
@@ -254,7 +254,7 @@ async def test_reveal_can_certify_a_partial_destination() -> None:
                 ),
             )
 
-    async with stage(Partial(), owner=object()) as ui:
+    async with stage(Partial()) as ui:
         assert any("a" * 2100 in text for text in ui.texts())
         await ui.press("reveal")
         assert any("c" * 2100 in text for text in ui.texts())

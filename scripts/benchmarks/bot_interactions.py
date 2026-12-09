@@ -32,7 +32,7 @@ def timed(samples: dict[str, list[float]], label: str) -> Iterator[None]:
 async def opened(screen, samples: dict[str, list[float]], label: str) -> AsyncIterator:
     async with AsyncExitStack() as stack:
         with timed(samples, label):
-            ui = await stack.enter_async_context(stage(screen, owner=object()))
+            ui = await stack.enter_async_context(stage(screen))
         yield ui
 
 

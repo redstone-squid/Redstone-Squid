@@ -209,7 +209,7 @@ async def test_direct_build_route_reads_the_build_once_through_mount(monkeypatch
     query = cast(AsyncMock, screen._client.current_application().build_queries.get)
 
     opened = await BuildBrowseScreen.open_detail.function(BuildBrowseScreen, request, build_id=7)
-    async with stage(opened, owner=object()) as ui:
+    async with stage(opened) as ui:
         assert "Build #7" in ui.texts()
         query.assert_awaited_once_with(7)
 
@@ -226,7 +226,7 @@ async def test_direct_build_route_rejects_an_unavailable_build(monkeypatch: pyte
 
 
 async def test_back_to_builds_replaces_the_detail_with_the_catalogue() -> None:
-    async with stage(_screen(), owner=object()) as ui:
+    async with stage(_screen()) as ui:
         assert "Build #7" in ui.texts()
         # One Back: the opened build has no separate list of its own to return to.
         assert [key for key in ui.root.snapshot().handler_keys if key.endswith("back")] == [
@@ -278,7 +278,7 @@ async def test_search_opens_full_build_and_preserves_results(records: bool) -> N
     )
     service = cast(AsyncMock, screen._client.current_application().search)
     service.search.return_value = SearchPage(hits=(hit,), total=1, next=None, prev=None)
-    async with stage(screen, owner=object()) as ui:
+    async with stage(screen) as ui:
         await submit_search(ui, "door", "")
         results = screen._results
         # Choosing a result opens the full build in one step.
@@ -301,7 +301,7 @@ async def test_sort_keeps_the_focused_build_on_its_new_page(entry: str, monkeypa
     service = cast(AsyncMock, screen._client.current_application().search)
     hit = BuildSearchHit("7", catalogue_name("Door 7"), "approved")
     service.search.return_value = SearchPage((hit,), total=1, next=None, prev=None)
-    async with stage(screen, owner=object()) as ui:
+    async with stage(screen) as ui:
         if entry == "catalogue":
             await ui.select("builds.open", ["7"])
         elif entry == "search":
@@ -349,7 +349,7 @@ async def test_sort_keeps_the_focused_record_and_its_open_holder(monkeypatch: py
         holder_build_ids=(7, 9),
     )
     service.search.return_value = SearchPage((hit,), total=1, next=None, prev=None)
-    async with stage(screen, owner=object()) as ui:
+    async with stage(screen) as ui:
         await ui.select("records.open", ["1"])
         await ui.press("holder-7")
         await pick_sort(ui, "-width", monkeypatch)
@@ -382,7 +382,7 @@ def test_only_the_submitter_or_an_editor_gets_edit(submitter_account_id: int, ed
 
 @pytest.mark.parametrize("action", ["approve", "reject"])
 async def test_review_confirmation_can_open_and_cancel(action: str) -> None:
-    async with stage(_screen(status=BuildStatus.PENDING), owner=object()) as ui:
+    async with stage(_screen(status=BuildStatus.PENDING)) as ui:
         await ui.press(action)
 
         heading = f"## {action.title()} build #7?"
@@ -413,7 +413,7 @@ async def test_a_failed_review_request_does_not_leave_a_confirmation() -> None:
 
 async def test_schematic_controls_survive_opening_and_cancelling_review() -> None:
     screen = _screen(status=BuildStatus.PENDING, schematics_available=True)
-    async with stage(screen, owner=object()) as ui:
+    async with stage(screen) as ui:
         await ui.press("schematic-tools")
         ui.control("schematic-info")
         await ui.press("approve")
@@ -454,7 +454,7 @@ async def test_each_credit_opens_its_creator_page_or_searches_its_name() -> None
 
 
 async def test_open_id_through_the_discord_modal() -> None:
-    async with stage(_screen(initial_id=None), owner=object()) as ui:
+    async with stage(_screen(initial_id=None)) as ui:
         form = await ui.press_for_form("open-id")
         await form.submit({"id": "7"})
         assert "Build #7" in ui.texts()
@@ -465,13 +465,13 @@ async def test_open_id_through_the_discord_modal() -> None:
 @pytest.mark.parametrize("schematics_available", [False, True])
 async def test_schematic_tools_are_hidden_without_an_attachment(schematics_available: bool) -> None:
     screen = _screen(schematics_available=schematics_available, schematic_attached=False)
-    async with stage(screen, owner=object()) as ui:
+    async with stage(screen) as ui:
         assert "Build #7" in ui.texts()
         assert not any(key.endswith("schematic-tools") for key in ui.root.snapshot().handler_keys)
 
 
 async def test_schematic_tools_are_collapsed_on_arrival() -> None:
-    async with stage(_screen(schematics_available=True), owner=object()) as ui:
+    async with stage(_screen(schematics_available=True)) as ui:
         assert "Schematic info" not in ui.texts()
         await ui.press("schematic-tools")
         ui.control("schematic-info")
@@ -487,7 +487,7 @@ async def test_detail_navigation_uses_id_anchors_and_preserves_visibility(newer:
         next=None,
         prev=None,
     )
-    async with stage(screen, owner=object()) as ui:
+    async with stage(screen) as ui:
         await ui.press("linked-build.item-previous" if newer else "linked-build.item-next")
         assert f"Build #{8 if newer else 6}" in ui.texts()
         queries.list_page.assert_awaited_once_with(
@@ -562,7 +562,7 @@ async def test_list_selection_and_return_keep_the_list_available() -> None:
     queries = cast(AsyncMock, screen._client.current_application().build_queries)
     build = Door(id=7, submission_status=BuildStatus.APPROVED, width=3, height=4)
     queries.list_entries.return_value = Page(items=(listed(build),), total=1, next=None, prev=None)
-    async with stage(screen, owner=object()) as ui:
+    async with stage(screen) as ui:
         assert any(text.endswith("\n\u200b\u30003 x 4 x ?") for text in ui.texts())
         await ui.select("builds.open", ["7"])
         assert "Build #7" in ui.texts()
@@ -579,7 +579,7 @@ async def test_records_open_holders_and_preserve_the_selected_record() -> None:
         next=None,
         prev=None,
     )
-    async with stage(_screen(initial_id=None, records=records, initial_records=True), owner=object()) as ui:
+    async with stage(_screen(initial_id=None, records=records, initial_records=True)) as ui:
         ui.assert_within_limits()
         assert "## Records" in ui.texts()
         await ui.press("all-criteria")
@@ -599,7 +599,7 @@ async def test_records_open_holders_and_preserve_the_selected_record() -> None:
 
 async def test_missing_id_keeps_the_current_build() -> None:
     screen = _screen()
-    async with stage(screen, owner=object()) as ui:
+    async with stage(screen) as ui:
         cast(AsyncMock, screen._client.current_application().build_queries).get.return_value = None
         form = await ui.press_for_form("open-id")
         await form.submit({"id": "999"})
@@ -611,7 +611,7 @@ async def test_record_tools_load_on_request_and_return_to_builds() -> None:
     records.gaps.return_value = ()
     records.title_gaps.return_value = ()
     tools = RecordsScreen(FakeClient.serving(bot_application(records=records)), grants=grants(RECORD_ENTRY_INSPECT))
-    async with stage(_screen(initial_id=None, record_tools=tools), owner=object()) as ui:
+    async with stage(_screen(initial_id=None, record_tools=tools)) as ui:
         records.gaps.assert_not_awaited()
         await ui.press("record-tools")
         records.gaps.assert_awaited_once()
@@ -645,7 +645,7 @@ async def test_long_record_titles_fit_picker_controls_and_timeout(browser: str, 
     )
     tools = RecordsScreen(FakeClient.serving(bot_application(records=inspection)), grants=grants(RECORD_ENTRY_INSPECT))
     screen = _screen(initial_id=None, records=records, initial_records=True, record_tools=tools)
-    async with stage(screen, owner=object()) as ui:
+    async with stage(screen) as ui:
         if browser == "records":
             await ui.press("all-criteria")
         else:
@@ -667,7 +667,7 @@ async def test_long_record_titles_fit_picker_controls_and_timeout(browser: str, 
 async def test_full_build_card_fits_with_catalogue_navigation() -> None:
     screen = _screen(status=BuildStatus.PENDING, schematics_available=True)
     screen._render_build = lambda build: BuildCard(build, MediaPreviewClient())
-    async with stage(screen, owner=object()) as ui:
+    async with stage(screen) as ui:
         ui.control("linked-build.item-next")
         ui.control("schematic-tools")
         assert any("Submission ID: 7" in text for text in ui.texts())
@@ -695,7 +695,7 @@ async def test_record_tools_show_populated_diagnostics_after_a_click() -> None:
     )
     records.title_gaps.return_value = ()
     tools = RecordsScreen(FakeClient.serving(bot_application(records=records)), grants=grants(RECORD_ENTRY_INSPECT))
-    async with stage(_screen(initial_id=None, record_tools=tools), owner=object()) as ui:
+    async with stage(_screen(initial_id=None, record_tools=tools)) as ui:
         await ui.press("record-tools")
         assert "## Records missing evidence" in ui.texts()
         await ui.select("evidence-gaps.open", ["1"])
@@ -713,7 +713,7 @@ async def test_query_expression_is_submitted_from_the_guided_search(records: boo
     screen = _screen(initial_id=None)
     if records:
         screen._mode = "records"
-    async with stage(screen, owner=object()) as ui:
+    async with stage(screen) as ui:
         typed = "  door   KIND:door  "
         await submit_search(ui, typed, "-created_at")
         request = cast(AsyncMock, screen._client.current_application().search).search.call_args.args[0]
@@ -741,7 +741,7 @@ async def test_record_category_shortcut_includes_all_statuses() -> None:
     records = AsyncMock(spec=PublicRecordQueryService)
     records.list_page.return_value = Page(items=(), total=0, next=None, prev=None)
     screen = _screen(initial_id=None, records=records, initial_records=True)
-    async with stage(screen, owner=object()) as ui:
+    async with stage(screen) as ui:
         await ui.press("smallest")
         request = cast(AsyncMock, screen._client.current_application().search).search.call_args.args[0]
         assert request.query == "criterion:smallest"
@@ -766,7 +766,7 @@ async def test_record_versions_filter_browse_and_search() -> None:
     records.list_page.side_effect = list_page
     screen = _screen(initial_id=None, records=records, initial_records=True)
     service = cast(AsyncMock, screen._client.current_application().search)
-    async with stage(screen, owner=object()) as ui:
+    async with stage(screen) as ui:
         assert "• Smallest piston door\n\u200b\u3000\\#7" in ui.texts()
         assert ui.control("all_time").payload["style"] == 3
         await ui.press("up_to_date")
@@ -786,7 +786,7 @@ async def test_record_toggles_preserve_text_and_sort_and_can_be_combined_or_remo
     screen = _screen(initial_id=None)
     screen._mode = "records"
     service = cast(AsyncMock, screen._client.current_application().search)
-    async with stage(screen, owner=object()) as ui:
+    async with stage(screen) as ui:
         await submit_search(ui, 'title:"vault door"', "-created_at")
         await ui.press("smallest")
         assert ui.control("smallest").payload["style"] == 3
@@ -813,7 +813,7 @@ async def test_record_toggles_preserve_text_and_sort_and_can_be_combined_or_remo
 async def test_record_buttons_edit_typed_title_filters(query: str) -> None:
     screen = _screen(initial_id=None)
     screen._mode = "records"
-    async with stage(screen, owner=object()) as ui:
+    async with stage(screen) as ui:
         await submit_search(ui, query, "-created_at")
         assert ui.control("smallest").payload["style"] == 3
         assert ui.control("all-criteria").payload["style"] == 2
@@ -844,7 +844,7 @@ async def test_record_buttons_edit_typed_title_filters(query: str) -> None:
 async def test_record_buttons_leave_complex_title_filters_to_the_editor(query: str) -> None:
     screen = _screen(initial_id=None)
     screen._mode = "records"
-    async with stage(screen, owner=object()) as ui:
+    async with stage(screen) as ui:
         await submit_search(ui, query)
         for key in ("smallest", "fastest", "first", "all-criteria"):
             assert ui.control(key).payload["disabled"]
@@ -853,7 +853,7 @@ async def test_record_buttons_leave_complex_title_filters_to_the_editor(query: s
 async def test_all_types_preserves_literal_keywords() -> None:
     screen = _screen(initial_id=None)
     screen._mode = "records"
-    async with stage(screen, owner=object()) as ui:
+    async with stage(screen) as ui:
         await submit_search(ui, "fastest AND criterion:smallest")
         await ui.press("all-criteria")
         assert screen._query.text == "(fastest)"
@@ -863,7 +863,7 @@ async def test_all_types_preserves_literal_keywords() -> None:
 async def test_iteration_link_opens_the_prefilled_form() -> None:
     screen = _screen()
     screen._client.notification_site_url = "https://catalogue.example"
-    async with stage(screen, owner=object()) as ui:
+    async with stage(screen) as ui:
         assert ui.query('Button[url="https://catalogue.example/builds/7/iterate"]').exists()
 
 
@@ -872,7 +872,7 @@ async def test_records_web_link_preserves_active_filters() -> None:
     records.list_page.return_value = Page(items=(), total=0, next=None, prev=None)
     screen = _screen(initial_id=None, records=records, initial_records=True)
     screen._client.notification_site_url = "https://catalogue.example"
-    async with stage(screen, owner=object()) as ui:
+    async with stage(screen) as ui:
         await ui.press("smallest")
         url = "https://catalogue.example/search?scope=records&q=criterion%3Asmallest+AND+version_scope%3Aall_time"
         assert ui.query(f'Button[url="{url}"]').exists()
@@ -883,7 +883,7 @@ async def test_all_types_clears_title_filters_and_preserves_other_filters() -> N
     records.list_page.return_value = Page(items=(), total=0, next=None, prev=None)
     screen = _screen(initial_id=None, records=records, initial_records=True)
     service = cast(AsyncMock, screen._client.current_application().search)
-    async with stage(screen, owner=object()) as ui:
+    async with stage(screen) as ui:
         assert ui.control("smallest").payload["label"] == "Smallest"
         await ui.press("smallest")
         await ui.press("all-criteria")
@@ -906,7 +906,7 @@ async def test_search_help_precedes_lists_and_results_without_refetching(records
     record_service.list_page.return_value = Page(items=(), total=0, next=None, prev=None)
     screen = _screen(initial_id=None, records=record_service, initial_records=records)
     service = cast(AsyncMock, screen._client.current_application().search)
-    async with stage(screen, owner=object()) as ui:
+    async with stage(screen) as ui:
         heading = "## Records" if records else "## Build catalogue"
         await toggle_help(ui)
         assert ui.texts().index("## Search help") < ui.texts().index(heading)
@@ -931,7 +931,7 @@ async def test_search_help_precedes_lists_and_results_without_refetching(records
 async def test_record_toggles_are_visible_on_build_details() -> None:
     screen = _screen()
     screen._mode = "records"
-    async with stage(screen, owner=object()) as ui:
+    async with stage(screen) as ui:
         assert "Build #7" in ui.texts()
         for category in ("smallest", "fastest", "first"):
             ui.control(category)
@@ -944,7 +944,7 @@ async def test_record_toggles_are_visible_on_build_details() -> None:
 async def test_failed_toggle_keeps_the_previous_selection_and_results() -> None:
     screen = _screen(initial_id=None)
     screen._mode = "records"
-    async with stage(screen, owner=object()) as ui:
+    async with stage(screen) as ui:
         await ui.press("smallest")
         original_results = screen._results
         cast(AsyncMock, screen._client.current_application().search).search.side_effect = RuntimeError(
@@ -965,7 +965,7 @@ async def test_catalogue_shows_exactly_one_active_workspace() -> None:
     tools = RecordsScreen(FakeClient.serving(bot_application(records=inspection)), grants=grants(RECORD_ENTRY_INSPECT))
     screen = _screen(initial_id=None, records=records, record_tools=tools)
     keys = ("all-builds", "all-records", "record-tools")
-    async with stage(screen, owner=object()) as ui:
+    async with stage(screen) as ui:
         for selected in keys:
             if selected != "all-builds":
                 await ui.press(selected)
@@ -980,7 +980,7 @@ async def test_catalogue_shows_exactly_one_active_workspace() -> None:
 async def test_search_reference_runs_examples_and_exposes_more_than_modal_hints(records: bool) -> None:
     screen = _screen(initial_id=None)
     screen._mode = "records" if records else "builds"
-    async with stage(screen, owner=object()) as ui:
+    async with stage(screen) as ui:
         await toggle_help(ui)
         assert any((r"fastest\_smallest" if records else "completion_at") in text for text in ui.texts())
         if records:
@@ -1003,7 +1003,7 @@ async def test_search_reference_runs_examples_and_exposes_more_than_modal_hints(
 
 
 async def test_video_editor_is_inside_schematic_tools() -> None:
-    async with stage(_screen(schematics_available=True, video_enabled=True), owner=object()) as ui:
+    async with stage(_screen(schematics_available=True, video_enabled=True)) as ui:
         assert "Schematic info" not in ui.texts()
         assert "Render video" not in ui.texts()
         await ui.press("schematic-tools")
@@ -1036,7 +1036,7 @@ async def test_older_loads_pending_builds_as_the_clicker(monkeypatch: pytest.Mon
 
     queries.list_entries.side_effect = page
     config = sd.Config(defaults=HOST_DEFAULTS.replace(interaction_scope=discord_interaction_scope))
-    async with stage(screen, owner=object(), config=config) as ui:
+    async with stage(screen, config=config) as ui:
         monkeypatch.setattr(
             ui.interaction.client, "actors", Mock(resolve=AsyncMock(return_value=viewer)), raising=False
         )
@@ -1069,7 +1069,7 @@ async def test_catalogue_detail_crosses_a_service_keyset_boundary_using_its_offs
         ),
     )
     queries.get.side_effect = lambda identifier: Door(id=identifier, submission_status=BuildStatus.APPROVED)
-    async with stage(screen, owner=object()) as ui:
+    async with stage(screen) as ui:
         await ui.select("builds.open", ["13"])
         assert "Build #13" in ui.texts()
         await ui.press("builds.item-next")
@@ -1083,7 +1083,7 @@ async def test_catalogue_detail_crosses_a_service_keyset_boundary_using_its_offs
 
 async def test_search_help_precedes_the_selected_build() -> None:
     screen = _screen()
-    async with stage(screen, owner=object()) as ui:
+    async with stage(screen) as ui:
         await toggle_help(ui)
         assert ui.texts().index("## Search help") < ui.texts().index("Build #7")
         for tab in ("fields", "syntax", "examples"):
@@ -1101,7 +1101,7 @@ async def test_search_help_precedes_the_selected_build() -> None:
 async def test_help_keeps_an_open_builds_schematic_tools() -> None:
     screen = _screen(status=BuildStatus.PENDING, schematics_available=True, video_enabled=True)
     screen._render_build = lambda build: BuildCard(build, MediaPreviewClient())
-    async with stage(screen, owner=object()) as ui:
+    async with stage(screen) as ui:
         await ui.press("schematic-tools")
         ui.assert_within_limits()
         await toggle_help(ui)
@@ -1146,7 +1146,7 @@ async def test_help_with_full_catalogue_and_search_pages(records: bool) -> None:
         next=None,
         prev=None,
     )
-    async with stage(screen, owner=object()) as ui:
+    async with stage(screen) as ui:
         await toggle_help(ui)
         heading = "## Records" if records else "## Build catalogue"
         assert ui.texts().index("## Search help") < ui.texts().index(heading)
@@ -1191,7 +1191,7 @@ async def test_catalogue_jump_form_requests_the_numbered_build_page(monkeypatch:
         )
 
     queries.list_entries.side_effect = page
-    async with stage(screen, owner=object()) as ui:
+    async with stage(screen) as ui:
         form = await ui.press_for_form("builds.seek.jump")
         presenter = ui.root._presenter
         write = presenter._deliver
@@ -1212,7 +1212,7 @@ async def test_catalogue_jump_form_requests_the_numbered_build_page(monkeypatch:
 
 
 async def test_schematic_conversion_separates_releases_from_maintenance() -> None:
-    async with stage(_screen(schematics_available=True), owner=object()) as ui:
+    async with stage(_screen(schematics_available=True)) as ui:
         await ui.press("schematic-tools")
         form = await ui.press_for_form("convert")
         assert {
@@ -1235,7 +1235,7 @@ async def test_schematic_conversion_separates_releases_from_maintenance() -> Non
 async def test_live_search_keeps_editor_and_updates_results_on_every_edit() -> None:
     screen = _screen(initial_id=None)
     service = cast(AsyncMock, screen._client.current_application().search)
-    async with stage(screen, owner=object()) as ui:
+    async with stage(screen) as ui:
         interaction = await ui.press("guided-search")
         assert not interaction.sends
         editor = screen._guided
@@ -1259,7 +1259,7 @@ async def test_live_search_keeps_editor_and_updates_results_on_every_edit() -> N
 async def test_failed_live_search_preserves_query_and_results() -> None:
     screen = _screen(initial_id=None)
     service = cast(AsyncMock, screen._client.current_application().search)
-    async with stage(screen, owner=object()) as ui:
+    async with stage(screen) as ui:
         await ui.press("guided-search")
         results = screen._results
         service.search.side_effect = RuntimeError("search unavailable")
@@ -1291,7 +1291,7 @@ async def test_search_panel_and_pickers_keep_browse_controls_and_results(monkeyp
         prev=None,
     )
     screen._query = CatalogueQuery.from_text(screen._search_parser, "width:3 AND height:5")
-    async with stage(screen, owner=object()) as ui:
+    async with stage(screen) as ui:
         monkeypatch.setattr(
             ui._client, "actors", SimpleNamespace(resolve=AsyncMock(return_value=AnonymousActor())), raising=False
         )
@@ -1365,7 +1365,7 @@ async def test_records_default_to_browse_and_highlight_active_controls() -> None
     records = AsyncMock(spec=PublicRecordQueryService)
     records.list_page.return_value = Page(items=(), total=0, next=None, prev=None)
     screen = _screen(initial_id=None, records=records, initial_records=True)
-    async with stage(screen, owner=object()) as ui:
+    async with stage(screen) as ui:
         assert "## Records" in ui.texts()
         assert "## Find a record" not in ui.texts()
         assert ui.control("all-criteria").payload["style"] == 3
@@ -1394,7 +1394,7 @@ async def test_records_default_to_browse_and_highlight_active_controls() -> None
 
 async def test_collapsed_query_and_sort_share_summary_with_reset() -> None:
     screen = _screen(initial_id=None)
-    async with stage(screen, owner=object()) as ui:
+    async with stage(screen) as ui:
         await submit_search(ui, "width:3", "-height")
         await ui.press("guided-search")
         summaries = [text for text in ui.texts() if "width:3" in text]
@@ -1431,7 +1431,7 @@ async def test_expanded_editor_and_help_fit_together(records: bool) -> None:
         next=None,
         prev=None,
     )
-    async with stage(screen, owner=object()) as ui:
+    async with stage(screen) as ui:
         await ui.press("guided-search")
         form = await ui.press_for_form("advanced")
         await form.submit({"query": "kind:door AND title:door" if records else "width:3 AND height:5"})
@@ -1452,7 +1452,7 @@ async def test_editor_expansion_survives_switching_catalogue_tabs() -> None:
     records = AsyncMock(spec=PublicRecordQueryService)
     records.list_page.return_value = Page(items=(), total=0, next=None, prev=None)
     screen = _screen(initial_id=None, records=records)
-    async with stage(screen, owner=object()) as ui:
+    async with stage(screen) as ui:
         await ui.press("guided-search")
         for tab, scope in (("all-records", "records"), ("all-builds", "builds")):
             await ui.press(tab)
@@ -1472,7 +1472,7 @@ async def test_catalogue_tabs_share_filters_and_restore_local_queries_and_sort()
     records.list_page.return_value = Page(items=(), total=0, next=None, prev=None)
     screen = _screen(initial_id=None, records=records)
     service = cast(AsyncMock, screen._client.current_application().search)
-    async with stage(screen, owner=object()) as ui:
+    async with stage(screen) as ui:
         shared = '  (title:"vault door" or piston)   KIND:door  '
         await submit_search(ui, shared)
         await ui.press("all-records")
@@ -1518,7 +1518,7 @@ async def test_catalogue_keeps_mixed_boolean_groups_local_across_record_tools() 
     inspection.gaps.return_value = ()
     tools = RecordsScreen(FakeClient.serving(bot_application(records=inspection)), grants=grants(RECORD_ENTRY_INSPECT))
     screen = _screen(initial_id=None, records=records, record_tools=tools)
-    async with stage(screen, owner=object()) as ui:
+    async with stage(screen) as ui:
         build_query = "  NOT (title:door AND width:5)  "
         await submit_search(ui, build_query)
         await ui.press("record-tools")
@@ -1546,7 +1546,7 @@ async def test_shared_keywords_keep_their_meaning_when_entering_records() -> Non
     records = AsyncMock(spec=PublicRecordQueryService)
     records.list_page.return_value = Page(items=(), total=0, next=None, prev=None)
     screen = _screen(initial_id=None, records=records)
-    async with stage(screen, owner=object()) as ui:
+    async with stage(screen) as ui:
         typed = "  FASTEST   "
         await submit_search(ui, typed)
         assert screen._query.parsed.expression == TextExpression("FASTEST")
@@ -1560,7 +1560,7 @@ async def test_shared_keywords_keep_their_meaning_when_entering_records() -> Non
 
 async def test_expanded_reset_is_disabled_until_query_sort_or_categories_change() -> None:
     screen = _screen(initial_id=None)
-    async with stage(screen, owner=object()) as ui:
+    async with stage(screen) as ui:
         await ui.press("guided-search")
         assert ui.control("reset").payload["disabled"]
         form = await ui.press_for_form("advanced")
@@ -1581,7 +1581,7 @@ async def test_open_id_is_available_beside_record_tools() -> None:
     inspection.title_gaps.return_value = ()
     tools = RecordsScreen(FakeClient.serving(bot_application(records=inspection)), grants=grants(RECORD_ENTRY_INSPECT))
     screen = _screen(initial_id=None, records=records, record_tools=tools)
-    async with stage(screen, owner=object()) as ui:
+    async with stage(screen) as ui:
         await ui.press("record-tools")
         form = await ui.press_for_form("open-id")
         await form.submit({"id": "7"})
@@ -1592,7 +1592,7 @@ async def test_open_id_is_available_beside_record_tools() -> None:
 
 async def test_examples_keep_help_and_editor_in_sync() -> None:
     screen = _screen(initial_id=None)
-    async with stage(screen, owner=object()) as ui:
+    async with stage(screen) as ui:
         await toggle_help(ui)
         editor = screen._guided
         await ui.press("search-reference.examples")
@@ -1630,7 +1630,7 @@ async def test_expanded_search_filters_and_help_survive_expanding_a_build() -> N
     cast(AsyncMock, screen._client.current_application().search).search.return_value = SearchPage(
         hits=(hit,), total=1, next=None, prev=None
     )
-    async with stage(screen, owner=object()) as ui:
+    async with stage(screen) as ui:
         await toggle_help(ui)
         form = await ui.press_for_form("advanced")
         await form.submit({"query": "width:3 AND height:5 AND depth:2"})
@@ -1668,7 +1668,7 @@ async def test_records_start_unfiltered_and_reset_clears_a_field_filter() -> Non
     records.list_page.return_value = Page(items=(), total=0, next=None, prev=None)
     screen = _screen(initial_id=None, records=records, initial_records=True)
     service = cast(AsyncMock, screen._client.current_application().search)
-    async with stage(screen, owner=object()) as ui:
+    async with stage(screen) as ui:
         assert screen._query.text == ""
         await ui.press("guided-search")
         assert screen._guided is not None
@@ -1691,7 +1691,7 @@ async def test_records_start_unfiltered_and_reset_clears_a_field_filter() -> Non
 async def test_catalogue_reopens_with_field_filters_and_sort() -> None:
     accounts = AsyncMock(spec=AccountService)
     screen = _screen(initial_id=None, accounts=accounts)
-    async with stage(screen, owner=object()) as ui:
+    async with stage(screen) as ui:
         await submit_search(ui, "piston (width<=5 OR width>=10)", "-width")
     assert accounts.save_catalogue_preference.await_args is not None
     preference = CataloguePreference(account_id=1, **accounts.save_catalogue_preference.await_args.kwargs)
@@ -1717,7 +1717,7 @@ async def test_search_results_explain_the_preference_on_the_visible_screen() -> 
     baseline = BaselineRestriction(42, "No Glass", "Uses Glass", (), ("Door",))
     with display_baseline.set(TitleBaseline((baseline,))):
         screen = _screen(initial_id=None)
-        async with stage(screen, owner=object(), config=sd.Config(defaults=HOST_DEFAULTS)) as ui:
+        async with stage(screen, config=sd.Config(defaults=HOST_DEFAULTS)) as ui:
             with display_baseline.set(None):
                 await submit_search(ui, "door")
                 assert 'NOT restriction:"No Glass"' in "\n".join(ui.texts())

@@ -396,7 +396,7 @@ async def test_required_fields_are_counted_until_the_draft_is_ready() -> None:
 async def test_modal_sections_open_in_place_and_keep_the_overview() -> None:
     application, drafts = setup(revision=10)
     editor = await open_editor(application, drafts)
-    async with stage(editor, owner=object()) as ui:
+    async with stage(editor) as ui:
         first = await ui.press_for_form("dimensions_versions.edit")
         stale = await ui.press_for_form("dimensions_versions.edit")
         assert len(first.modal.children) == 2
@@ -417,7 +417,7 @@ async def test_modal_sections_open_in_place_and_keep_the_overview() -> None:
 async def test_compatibility_prompt_saves_an_exact_release() -> None:
     application, drafts = setup()
     editor = await open_editor(application, drafts)
-    async with stage(editor, owner=object()) as ui:
+    async with stage(editor) as ui:
         await ui.press("versions.edit")
         (root,) = ui.root._lifetime.roots()
         section = root.component
@@ -456,7 +456,7 @@ async def test_a_choice_in_an_editor_message_redraws_the_panel() -> None:
 async def test_door_size_may_omit_depth_but_not_width() -> None:
     application, drafts = setup("door")
     editor = await open_editor(application, drafts)
-    async with stage(editor, owner=object()) as ui:
+    async with stage(editor) as ui:
         form = await ui.press_for_form("door_geometry.edit")
         await form.submit({"opening_size": "2 x 3", "door_orientation": "door"})
         assert "opening_depth" not in drafts.current.snapshot.answers
@@ -494,7 +494,7 @@ async def test_saved_ticks_show_as_seconds_and_prefill_the_modal_losslessly() ->
         await editor.workspace.save_values(tx, {"opening_time": 7})
     assert "Opening time: 0.35s" in rendered_text(editor)
     # Six timings take two modals, so the section has its own editor message.
-    async with stage(SectionEditorScreen(editor.workspace, "door_timing"), owner=object()) as ui:
+    async with stage(SectionEditorScreen(editor.workspace, "door_timing")) as ui:
         form = await ui.press_for_form("form_door_timing_0")
         assert ui.query('TextInput[custom_id="opening_time"][default="0.35s"]', view=form.modal).exists()
     assert parse_build_ticks("0.35s") == 7
@@ -526,7 +526,7 @@ async def test_picker_shows_the_current_choice_in_the_second_menu() -> None:
     with transaction() as tx:
         await editor.workspace.save_values(tx, {"source_version": "Java 1.2"})
     child = SectionEditorScreen(editor.workspace, "versions")
-    async with stage(child, owner=object()) as ui:
+    async with stage(child) as ui:
         text = "\n".join(ui.texts())
         ui.control("pick_source_version_0")
         assert "Page 2 of 2" not in text
@@ -578,7 +578,7 @@ async def test_door_editor_pages_after_adding_a_schematic() -> None:
     with transaction() as tx:
         await editor.workspace.save_values(tx, {"display_name": "Door at spawn"})
 
-    async with stage(editor, owner=object()) as ui:
+    async with stage(editor) as ui:
         ui.control("preview")
         ui.control("submit")
         ui.control("edit-undo")
@@ -691,7 +691,7 @@ async def test_waiting_for_files_hides_processing_issues_and_submit() -> None:
 async def test_pressing_edit_on_a_catalogue_section_opens_a_second_message() -> None:
     application, drafts = setup("door")
     editor = await open_editor(application, drafts)
-    async with sd.testing.stage(editor, owner=object()) as ui:
+    async with sd.testing.stage(editor) as ui:
         harness = await ui.press("patterns.edit")
 
         (child_root,) = ui.root._lifetime.roots()
@@ -712,7 +712,7 @@ async def test_changes_made_elsewhere_redraw_the_panel_message() -> None:
     # so the panel must be scheduled to redraw rather than wait for its next interaction.
     application, drafts = setup("door")
     editor = await open_editor(application, drafts)
-    async with sd.testing.stage(editor, owner=object()) as ui:
+    async with sd.testing.stage(editor) as ui:
         with transaction() as tx:
             await editor.workspace.save_values(tx, {"display_name": "Changed elsewhere"})
         assert isinstance(ui.root.scheduler, sd.MessageRootScheduler)
@@ -726,7 +726,7 @@ async def test_changes_made_elsewhere_redraw_the_panel_message() -> None:
 async def test_opening_another_editor_closes_the_first() -> None:
     application, drafts = setup("door")
     editor = await open_editor(application, drafts)
-    async with sd.testing.stage(editor, owner=object()) as ui:
+    async with sd.testing.stage(editor) as ui:
         await ui.press("patterns.edit")
         (first,) = ui.root._lifetime.roots()
         await ui.press("tags.edit")
@@ -921,7 +921,7 @@ async def test_credit_row_edit_keeps_provider_identity_and_evidence() -> None:
         await ws.save_values(tx, {"credits": [original.to_json()]})
     child = SectionEditorScreen(ws, "identity")
     revision = ws.revision
-    async with stage(child, owner=object()) as ui:
+    async with stage(child) as ui:
         form = await ui.press_for_form("edit-0")
         await form.submit({"name": "New display", "role": ["designer"]})
     assert ws.stored_answers["credits"] == [replace(original, name="New display", role=CreditRole.DESIGNER).to_json()]
@@ -951,7 +951,7 @@ async def test_credit_reference_form_preserves_existing_evidence(
         await ws.save_values(tx, {"credits": [existing.to_json()]})
     revision = ws.revision
     child = SectionEditorScreen(ws, "identity")
-    async with stage(child, owner=object()) as ui:
+    async with stage(child) as ui:
         assert "Advanced credit lines" not in ui.texts()
         form = await ui.press_for_form("identity-reference")
         await form.submit({"kind": [kind], "reference": reference, "name": "New builder", "role": ["designer"]})
@@ -974,7 +974,7 @@ async def test_credit_editor_pages_and_edits_rows_beyond_the_first_window() -> N
     with transaction() as tx:
         await ws.save_values(tx, {"credits": [credit.to_json() for credit in credits]})
     child = SectionEditorScreen(ws, "identity")
-    async with stage(child, owner=object()) as ui:
+    async with stage(child) as ui:
         ui.control("edit-0")
         next_page = next(
             key for key in ui.root.snapshot().handler_keys if "__cursor_next." in key and key.endswith("credits")
@@ -998,7 +998,7 @@ async def test_catalogue_picker_keeps_selection_across_menus() -> None:
     options = tuple(ChoiceOption(f"restriction-{i}", f"Restriction {i}") for i in range(31))
     ws.option_sets = {**ws.option_sets, field.option_source: options}
     child = SectionEditorScreen(ws, "tags")
-    async with stage(child, owner=object()) as ui:
+    async with stage(child) as ui:
         await ui.select("pick_restrictions_0", ["restriction-0"])
         await ui.select("pick_restrictions_25", ["restriction-30"])
         assert ws.stored_answers["restrictions"] == ["restriction-0", "restriction-30"]
@@ -1045,7 +1045,7 @@ async def test_owner_invites_and_removes_editors() -> None:
 
     await editor.workspace.add_editor(333)
     await screen.load_names()
-    async with stage(screen, owner=object()) as ui:
+    async with stage(screen) as ui:
         assert any("<@333>" in text for text in ui.texts())
         assert any("<@111>" in text for text in ui.texts())
         await ui.press("remove-9")
@@ -1062,7 +1062,7 @@ async def test_an_editor_can_leave_the_draft() -> None:
     screen = DraftEditorsScreen(editor.workspace)
     await screen.load_names()
 
-    async with stage(screen, owner=object()) as ui:
+    async with stage(screen) as ui:
         assert not ui.query('[custom_id*="remove-8"]').exists()
         await ui.press("leave")
         assert any("You left this draft." in text for text in ui.texts())

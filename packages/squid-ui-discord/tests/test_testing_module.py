@@ -108,7 +108,7 @@ async def test_stage_surfaces_reported_overflow_and_preserves_live_handlers(repo
     config = squid_discord.Config(errors=squid_discord.ErrorPolicy(observe=observe))
     screen = OverflowingScreen()
     screen.reported = reported
-    async with sd.stage(screen, owner=object(), config=config) as ui:
+    async with sd.stage(screen, config=config) as ui:
         before = ui.root.snapshot().handler_keys
         generation = ui.root.generation
         with pytest.raises(UnsolvableLayoutError) as caught:

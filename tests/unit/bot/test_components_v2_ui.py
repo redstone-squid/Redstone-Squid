@@ -441,7 +441,7 @@ async def test_build_editor_commits_against_the_revision_it_presented(
         refresh_posts=AsyncCallRecorder(),
     )
 
-    async with sd.testing.stage(component, owner=object()) as ui:
+    async with sd.testing.stage(component) as ui:
         # A topic refresh must not advance the revision of the values being edited.
         component.projection.replace((replace(display_build, revision=99), sl.status("Latest card")))
         await ui.press("review")
@@ -466,7 +466,7 @@ async def test_closing_build_editor_cancels_without_saving(display_build: Build)
         refresh_posts=AsyncCallRecorder(),
     )
 
-    async with sd.testing.stage(component, owner=object()) as ui:
+    async with sd.testing.stage(component) as ui:
         await ui.press("close")
         assert await component.wait() == sd.Cancelled(sd.ScreenCancelReason.USER)
         assert ui.root.finished
@@ -491,7 +491,7 @@ async def test_build_editor_turns_a_revision_conflict_into_a_reload_choice(
         refresh_posts=AsyncCallRecorder(),
     )
 
-    async with sd.testing.stage(component, owner=object()) as ui:
+    async with sd.testing.stage(component) as ui:
         await ui.press("review")
         await ui.press("apply")
 
@@ -727,7 +727,7 @@ async def test_build_history_survives_a_failed_card_refresh(display_build: Build
         render_build=unavailable_card,
         refresh_posts=AsyncCallRecorder(),
     )
-    async with sd.testing.stage(component, owner=object()) as ui:
+    async with sd.testing.stage(component) as ui:
         await ui.press("review")
         await ui.press("apply")
         assert component.saved

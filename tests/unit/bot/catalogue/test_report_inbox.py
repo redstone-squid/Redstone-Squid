@@ -71,7 +71,7 @@ def _keys(ui: object) -> set[str]:
 async def test_a_moderator_takes_down_a_build_reported_as_not_real() -> None:
     screen, reports = _screen(_group(ReportKind.INVALID, _report(ReportKind.INVALID, note="Just a meme")))
     await screen._load()
-    async with stage(screen, owner=object()) as ui:
+    async with stage(screen) as ui:
         ui.assert_within_limits()
         text = "\n".join(ui.texts())
         assert "Not a real build, reported once" in text
@@ -90,7 +90,7 @@ async def test_a_wrong_category_offers_the_category_editor_and_pages_on() -> Non
     data = _group(ReportKind.INCORRECT_DATA, _report(ReportKind.INCORRECT_DATA, note="It is 3x3"))
     screen, reports = _screen(wrong, data)
     await screen._load()
-    async with stage(screen, owner=object()) as ui:
+    async with stage(screen) as ui:
         ui.assert_within_limits()
         assert any("**Extender** — <@555>" in text for text in ui.texts())
         assert ui.query('Button[custom_id="ui:/builds/12/category"]').exists()
@@ -104,7 +104,7 @@ async def test_a_wrong_category_offers_the_category_editor_and_pages_on() -> Non
 async def test_without_resolve_permission_reports_are_read_only() -> None:
     screen, _ = _screen(_group(ReportKind.INVALID, _report(ReportKind.INVALID)), held=())
     await screen._load()
-    async with stage(screen, owner=object()) as ui:
+    async with stage(screen) as ui:
         assert any("No details — <@555>" in text for text in ui.texts())
         assert not {"take-down", "dismiss", "fixed"} & _keys(ui)
 
@@ -124,7 +124,7 @@ async def test_a_record_report_lists_every_holder_and_links_the_record() -> None
         _group(ReportKind.BETTER_BUILD, _report(ReportKind.BETTER_BUILD, note=note)), record=record
     )
     await screen._load()
-    async with stage(screen, owner=object()) as ui:
+    async with stage(screen) as ui:
         ui.assert_within_limits()
         text = "\n".join(ui.texts())
         assert "Another build should hold this, reported once" in text

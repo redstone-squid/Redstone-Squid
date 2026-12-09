@@ -85,7 +85,7 @@ async def test_wizard_finishes_publication_once() -> None:
     screen = make_screen()
     await complete_wizard(screen)
 
-    async with sd.testing.stage(screen, owner=object()) as ui:
+    async with sd.testing.stage(screen) as ui:
         key = next(key for key in ui.root.snapshot().handler_keys if key.endswith("poll.finish"))
         await ui.press(key)
         assert await screen.wait() == sd.Completed("https://discord.com/channels/1/2/3")
@@ -115,7 +115,7 @@ async def test_invalid_options_return_the_wizard_to_review() -> None:
     screen = make_screen(failure=InvalidVoteConfigurationError("bad options"))
     harness = await complete_wizard(screen)
 
-    async with sd.testing.stage(screen, owner=object()) as ui:
+    async with sd.testing.stage(screen) as ui:
         key = next(key for key in ui.root.snapshot().handler_keys if key.endswith("poll.finish"))
         await ui.press(key)
 
@@ -145,7 +145,7 @@ def test_settings_step_uses_typed_portable_fields() -> None:
 
 async def test_cancelling_finishes_with_a_terminal_screen() -> None:
     screen = make_screen()
-    async with sd.testing.stage(screen, owner=object()) as ui:
+    async with sd.testing.stage(screen) as ui:
         # Cancel sits in the wizard's last row, so its key carries the wizard's placement.
         await ui.press(next(key for key in ui.root.snapshot().handler_keys if key.endswith(".cancel")))
 
@@ -185,7 +185,7 @@ async def test_editing_a_prefilled_poll_preserves_settings_and_can_be_undone() -
 
 async def test_malformed_csv_in_editor_remains_editable() -> None:
     screen = make_screen(draft=PollDraft("Ready?", '"Red, Blue'))
-    async with sd.testing.stage(screen, owner=object()) as ui:
+    async with sd.testing.stage(screen) as ui:
         await ui.press(next(key for key in ui.root.snapshot().handler_keys if key.endswith("poll.finish")))
         assert not ui.root.finished
         assert screen.outcome is None

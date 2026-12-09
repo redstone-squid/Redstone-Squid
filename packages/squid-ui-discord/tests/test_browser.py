@@ -12,7 +12,7 @@ async def test_detail_steps_cross_windows_and_return_to_the_containing_overview(
     browser = sp.Browser(
         list_source(("a", "b", "c")), identity=str, label=str, detail=lambda item: f"Detail {item}", fetch_size=2
     )
-    async with stage(browser, owner=object()) as ui:
+    async with stage(browser) as ui:
         await ui.select("browser.open", ["b"])
         assert "Detail b" in ui.texts()
         await ui.press("browser.item-next")
@@ -32,7 +32,7 @@ async def test_back_reveals_the_focused_item_without_overriding_later_layout_pag
         detail=lambda item: f"Detail {item}",
         fetch_size=8,
     )
-    async with stage(browser, owner=object()) as ui:
+    async with stage(browser) as ui:
         await ui.select("browser.open", ["7"])
         assert "Detail 7" in ui.texts()
         await ui.press("browser.back")
@@ -60,7 +60,7 @@ async def test_back_during_a_boundary_fetch_does_not_reopen_the_fetched_detail()
 
     source = Source()
     browser = sp.Browser(source, identity=str, label=str, detail=lambda item: f"Detail {item}", fetch_size=1)
-    async with stage(browser, owner=object()) as ui:
+    async with stage(browser) as ui:
         await ui.select("browser.open", ["a"])
         with anyio.fail_after(3):
             async with anyio.create_task_group() as tasks:
@@ -84,7 +84,7 @@ async def test_failed_back_delivery_keeps_the_reveal_pending_for_retry(monkeypat
         detail=lambda item: f"Detail {item}",
         fetch_size=8,
     )
-    async with stage(browser, owner=object()) as ui:
+    async with stage(browser) as ui:
         await ui.select("browser.open", ["7"])
         previous = ui.root.presentation.cursor("browser.items").position
         with monkeypatch.context() as patch:
@@ -117,7 +117,7 @@ def _long_entries(**options: object) -> sp.Browser[str]:
 
 
 async def test_a_page_too_big_for_one_message_continues_in_the_next() -> None:
-    async with stage(_long_entries(), owner=object(), max_messages=3) as ui:
+    async with stage(_long_entries(), max_messages=3) as ui:
         text = " ".join(ui.texts())
         assert all(f"Entry {index}:" in text for index in range(8))
         assert "Page too big to fit" not in text
@@ -125,14 +125,14 @@ async def test_a_page_too_big_for_one_message_continues_in_the_next() -> None:
 
 
 async def test_a_page_that_cannot_fit_is_split_and_says_so() -> None:
-    async with stage(_long_entries(), owner=object()) as ui:
+    async with stage(_long_entries()) as ui:
         text = " ".join(ui.texts())
         assert "Page too big to fit · part 1 of" in text
         assert "Entry 7:" not in text
 
 
 async def test_a_page_that_may_shorten_fits_in_one_message() -> None:
-    async with stage(_long_entries(overflow=sp.PageOverflow.SHORTEN), owner=object()) as ui:
+    async with stage(_long_entries(overflow=sp.PageOverflow.SHORTEN)) as ui:
         text = " ".join(ui.texts())
         assert all(f"Entry {index}:" in text for index in range(8))
         assert "…" in text

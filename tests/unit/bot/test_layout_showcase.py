@@ -49,7 +49,7 @@ def test_showcase_subcommands() -> None:
 
 
 async def test_catalogue_preview_tabs_fit_discord() -> None:
-    async with sd.testing.stage(CataloguePreview(), owner=object()) as ui:
+    async with sd.testing.stage(CataloguePreview()) as ui:
         assert any("Lowest volume" in text for text in ui.texts())
         ui.assert_within_limits()
         await ui.press("catalogue-preview.search")

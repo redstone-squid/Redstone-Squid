@@ -252,7 +252,7 @@ async def test_inbox_items_can_be_marked_read_and_unread_without_typing_ids() ->
 
 async def test_mounted_inbox_updates_summary_without_undo() -> None:
     harness = make_screen()
-    async with stage(harness.screen, owner=object()) as ui:
+    async with stage(harness.screen) as ui:
         inbox_key = next(key for key in ui.root.snapshot().handler_keys if key.endswith(".inbox"))
         read_key = next(key for key in ui.root.snapshot().handler_keys if key.endswith(".mark_selected_read"))
         await ui.select(inbox_key, ["3"])
@@ -306,7 +306,7 @@ async def test_follows_after_the_first_page_can_be_selected_and_named() -> None:
         )
         for index in range(1, 32)
     )
-    async with stage(screen.subscriptions, owner=object()) as ui:
+    async with stage(screen.subscriptions) as ui:
         await ui.select("unfollow-0", ["1"])
         await ui.press("__cursor_next.$/follows")
         shown = ui.control("unfollow-25").payload["options"]
@@ -379,7 +379,7 @@ async def test_inbox_hides_action_for_notification_without_a_build() -> None:
 
 async def test_following_does_not_render_empty_subtext_markers() -> None:
     harness = make_screen()
-    async with stage(harness.screen, owner=object()) as ui:
+    async with stage(harness.screen) as ui:
         await ui.press(
             next(key for key in ui.root.snapshot().handler_keys if key.endswith("notification-tabs.following"))
         )

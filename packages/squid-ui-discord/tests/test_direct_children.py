@@ -61,7 +61,7 @@ class Parent(sd.Screen):
 
 async def test_direct_children_load_dispatch_reorder_and_remount() -> None:
     parent = Parent()
-    async with stage(parent, owner=object()) as ui:
+    async with stage(parent) as ui:
         keys = ui.root.snapshot().handler_keys
         direct_key = next(key for key in keys if key.endswith(".increment") and key != "named.increment")
         assert parent.first.loads == parent.second.loads == 1
@@ -92,7 +92,7 @@ async def test_shared_child_loads_once_and_both_placements_dispatch_to_its_state
         def render(self) -> sl.DocumentLike[ComponentsV2Target, sd.Request]:
             return child.keyed("left"), child.keyed("right")
 
-    async with stage(Shared(), owner=object()) as ui:
+    async with stage(Shared()) as ui:
         assert child.loads == 1
         assert ui.texts() == ["10", "10"]
         await ui.press("left.increment")
@@ -115,7 +115,7 @@ async def test_shared_child_has_independent_page_cursors() -> None:
         def render(self) -> sl.DocumentLike[ComponentsV2Target, sd.Request]:
             return child.keyed("left"), child.keyed("right")
 
-    async with stage(Shared(), owner=object()) as ui:
+    async with stage(Shared()) as ui:
         await ui.press("__cursor_next.left.items")
         assert ui.root.presentation.cursor("left.items").position.page == 1
         assert ui.root.presentation.cursor("right.items").position.page == 0

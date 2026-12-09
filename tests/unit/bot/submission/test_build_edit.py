@@ -98,7 +98,7 @@ async def test_editor_renders_both_histories_when_saved_refresh_fails() -> None:
     )
     with transaction() as tx:
         await screen.workspace.save_values(tx, {"version_compatibility": "1.21"})
-    async with stage(screen, owner=object()) as ui:
+    async with stage(screen) as ui:
         await ui.press("review")
         await ui.press("apply")
 
@@ -157,7 +157,7 @@ async def test_profile_nomination_preserves_the_separately_entered_credit_name()
     profile_id = "12345678-1234-4321-8765-123456789abc"
     profile = SuggestionSource("creator_profiles", StaticProvider.labelled(((profile_id, "Alice"),)))
     workspace = editor(Door(id=1, submission_status=BuildStatus.PENDING, submitter_account_id=1)).workspace
-    async with stage(CreditEditor(workspace, "credits"), owner=object()) as ui:
+    async with stage(CreditEditor(workspace, "credits")) as ui:
         serve(
             ui.interaction.client,
             SimpleNamespace(suggestions=SuggestionService(SuggestionRegistry.of((profile,)), actor=AnonymousActor())),
@@ -181,7 +181,7 @@ async def test_search_patterns_hands_off_to_the_command_and_stages_an_undoable_r
             SuggestionSource("search_query", StaticProvider.of(("width:",))),
         )
     )
-    async with stage(screen, owner=object()) as ui:
+    async with stage(screen) as ui:
         client = ui.interaction.client
         client.contextual_searches = ContextualSearches()
         serve(client, SimpleNamespace(suggestions=SuggestionService(sources, actor=AnonymousActor())))

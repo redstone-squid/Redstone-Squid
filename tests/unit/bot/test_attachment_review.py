@@ -33,7 +33,7 @@ async def test_review_renders_preview_and_exclusion_controls() -> None:
         },
     )
 
-    async with stage(screen, owner=object()) as ui:
+    async with stage(screen) as ui:
         ui.control("preview")
         ui.control("exclude")
         ui.control("candidate")

@@ -97,7 +97,7 @@ def _child_stage(parent: Parent, ui: StagedUI[Any]) -> StagedUI[sd.Screen[str]]:
 
 async def test_child_result_uses_fresh_parent_authority_and_independent_session() -> None:
     parent = Parent()
-    async with sd.testing.stage(parent, owner=object()) as ui:
+    async with sd.testing.stage(parent) as ui:
         await ui.press("open")
         child = _child_stage(parent, ui)
         assert parent.child.parent is parent
@@ -113,7 +113,7 @@ async def test_child_result_uses_fresh_parent_authority_and_independent_session(
 
 async def test_rollback_and_failed_callback_leave_child_retryable() -> None:
     parent = Parent()
-    async with sd.testing.stage(parent, owner=object()) as ui:
+    async with sd.testing.stage(parent) as ui:
         await ui.press("open")
         child = _child_stage(parent, ui)
         parent.child.fail = True
@@ -134,7 +134,7 @@ async def test_rollback_and_failed_callback_leave_child_retryable() -> None:
 async def test_parent_can_complete_from_child_callback_without_deadlock() -> None:
     parent = Parent()
     parent.finish_in_callback = True
-    async with sd.testing.stage(parent, owner=object()) as ui:
+    async with sd.testing.stage(parent) as ui:
         await ui.press("open")
         child = _child_stage(parent, ui)
         with anyio.fail_after(2):
@@ -146,7 +146,7 @@ async def test_parent_can_complete_from_child_callback_without_deadlock() -> Non
 @pytest.mark.parametrize("explicit", [True, False])
 async def test_child_cancellation_notifies_once(explicit: bool) -> None:
     parent = Parent()
-    async with sd.testing.stage(parent, owner=object()) as ui:
+    async with sd.testing.stage(parent) as ui:
         await ui.press("open")
         child = _child_stage(parent, ui)
         if explicit:
@@ -164,7 +164,7 @@ async def test_child_cancellation_notifies_once(explicit: bool) -> None:
 @pytest.mark.parametrize("button", ["choose", "cancel"])
 async def test_a_finished_private_child_deletes_its_message(button: str) -> None:
     parent = Parent()
-    async with sd.testing.stage(parent, owner=object()) as ui:
+    async with sd.testing.stage(parent) as ui:
         await ui.press("open")
         child = _child_stage(parent, ui)
         assert child.root.ephemeral
@@ -179,7 +179,7 @@ async def test_a_finished_private_child_deletes_its_message(button: str) -> None
 async def test_opening_rollback_closes_delivered_child() -> None:
     parent = Parent()
     parent.fail_open = True
-    async with sd.testing.stage(parent, owner=object()) as ui:
+    async with sd.testing.stage(parent) as ui:
         await ui.press("open")
         with anyio.fail_after(2):
             assert await parent.child.wait() == Cancelled(ScreenCancelReason.CLOSED)
@@ -189,7 +189,7 @@ async def test_opening_rollback_closes_delivered_child() -> None:
 
 async def test_wait_rejects_action_transaction_even_after_completion() -> None:
     screen = Choice()
-    async with sd.testing.stage(screen, owner=object()) as ui:
+    async with sd.testing.stage(screen) as ui:
         await ui.press("choose")
         with transaction(), pytest.raises(RuntimeError, match="outside the action transaction"):
             await screen.wait()
@@ -204,7 +204,7 @@ async def test_closure_hook_cannot_wait_for_itself() -> None:
             await super().on_close(outcome)
 
     screen = Observed()
-    async with sd.testing.stage(screen, owner=object()) as ui:
+    async with sd.testing.stage(screen) as ui:
         with anyio.fail_after(2):
             await ui.press("choose")
             assert await screen.wait() == Completed("chosen")
@@ -215,7 +215,7 @@ async def test_closure_hook_cannot_wait_for_itself() -> None:
 )
 async def test_external_cancellation_records_reason(reason: ScreenCancelReason) -> None:
     screen = Choice()
-    async with sd.testing.stage(screen, owner=object()) as ui:
+    async with sd.testing.stage(screen) as ui:
         if reason is ScreenCancelReason.TIMEOUT:
             await ui.root.handle_timeout()
         else:
@@ -241,7 +241,7 @@ async def test_stale_and_foreign_action_events_cannot_complete_screen() -> None:
                 self.child.complete(event, "invalid")
 
     screen = Capture()
-    async with sd.testing.stage(screen, owner=object()) as ui:
+    async with sd.testing.stage(screen) as ui:
         await ui.press("open")
         with pytest.raises(RuntimeError, match="current action"):
             screen.complete(captured[0], "stale")
@@ -250,7 +250,7 @@ async def test_stale_and_foreign_action_events_cannot_complete_screen() -> None:
 
 async def test_waiter_cancellation_does_not_cancel_screen() -> None:
     screen = Choice()
-    async with sd.testing.stage(screen, owner=object()) as ui:
+    async with sd.testing.stage(screen) as ui:
         with anyio.move_on_after(0):
             await screen.wait()
         assert screen.outcome is None
@@ -269,7 +269,7 @@ async def test_parent_closure_during_child_load_fails_closed() -> None:
 
     parent = Parent()
     parent.child = SlowChoice()
-    async with sd.testing.stage(parent, owner=object()) as ui:
+    async with sd.testing.stage(parent) as ui:
         with anyio.fail_after(2):
             async with anyio.create_task_group() as tasks:
                 tasks.start_soon(ui.press, "open")
@@ -311,7 +311,7 @@ async def test_child_cleanup_precedes_parent_service_cleanup(sessionless: bool) 
     parent = ServiceOwner()
     parent.child = Borrower()
     parent.own(Service())
-    async with sd.testing.stage(parent, owner=object()) as ui:
+    async with sd.testing.stage(parent) as ui:
         await ui.press("open")
         if sessionless:
             assert parent.session is None and parent.child.session is None
@@ -331,7 +331,7 @@ async def test_rejected_opening_does_not_invoke_child_cancellation() -> None:
 
     parent = RejectedParent()
     parent.child = Exclusive()
-    async with sd.testing.stage(parent, owner=object()) as ui:
+    async with sd.testing.stage(parent) as ui:
         assert parent.opening is not None
         existing = await parent.opening.respond(Choice())
         assert isinstance(existing, sd.Presented)
@@ -352,7 +352,7 @@ async def test_parent_render_failure_after_commit_still_closes_completed_child()
             return super().render()
 
     parent = BrokenDisplay()
-    async with sd.testing.stage(parent, owner=object()) as ui:
+    async with sd.testing.stage(parent) as ui:
         await ui.press("open")
         child = _child_stage(parent, ui)
         with pytest.raises(RuntimeError, match="cannot draw accepted value"):
@@ -392,7 +392,7 @@ async def test_opening_from_a_press_replaces_the_colliding_child_after_commit() 
     # A panel cannot close inside an action's transaction, so the replaced child must close
     # once the press commits rather than failing the replacement and leaving both open.
     parent = ReopeningParent()
-    async with sd.testing.stage(parent, owner=object()) as ui:
+    async with sd.testing.stage(parent) as ui:
         await ui.press("open")
         first = parent.children[0]
         await ui.press("open")
@@ -406,7 +406,7 @@ async def test_opening_from_a_press_replaces_the_colliding_child_after_commit() 
 
 async def test_a_rolled_back_open_leaves_the_existing_child_open() -> None:
     parent = ReopeningParent()
-    async with sd.testing.stage(parent, owner=object()) as ui:
+    async with sd.testing.stage(parent) as ui:
         await ui.press("open")
         first = parent.children[0]
         parent.fail_open = True
@@ -441,7 +441,7 @@ async def test_screen_children_and_session_attachments_both_finish_before_parent
 
     parent = Parent()
     parent.child = Borrower()
-    async with sd.testing.stage(parent, owner=object()) as ui:
+    async with sd.testing.stage(parent) as ui:
         await ui.press("open")
         assert parent.session is not None
         attached = sd.MessageRoot(Attachment(), access=sd.Everyone())

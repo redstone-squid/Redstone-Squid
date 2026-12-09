@@ -122,7 +122,7 @@ async def test_inspector_captures_committed_report_and_refreshes() -> None:
     editor = Workbench(draft)
     draft.build = replace(draft.build, oversized=True)
     preview = BuildPreview(draft)
-    async with sd.testing.stage(preview, owner=object()) as ui:
+    async with sd.testing.stage(preview) as ui:
         assert ui.root.plan is not None
         codes = [event.code for event in ui.root.plan.report.events]
         await ui.press("inspect")
@@ -133,7 +133,7 @@ async def test_inspector_captures_committed_report_and_refreshes() -> None:
             assert "No layout adaptations recorded." in inspection
         assert "`squid/bot/showcase/workbench.py`" in inspection
         assert_within_limits(commit_render(ui.root))
-    async with sd.testing.stage(editor, owner=object()) as ui:
+    async with sd.testing.stage(editor) as ui:
         await ui.press("small")
         await ui.press("inspect")
         assert "undo=True" in source_text(editor.inspection)
@@ -145,7 +145,7 @@ async def test_inspector_captures_committed_report_and_refreshes() -> None:
 async def test_form_submission_is_one_undoable_edit() -> None:
     draft = BuildInput()
     editor = Workbench(draft)
-    async with sd.testing.stage(editor, owner=object()) as ui:
+    async with sd.testing.stage(editor) as ui:
         form = await ui.press_for_form("edit")
         form.assert_within_limits()
         await form.submit(
@@ -162,7 +162,7 @@ async def test_form_submission_is_one_undoable_edit() -> None:
 async def test_invalid_form_keeps_draft_and_offers_prefilled_retry() -> None:
     draft = BuildInput()
     editor = Workbench(draft)
-    async with sd.testing.stage(editor, owner=object()) as ui:
+    async with sd.testing.stage(editor) as ui:
         form = await ui.press_for_form("edit")
         attempt = await form.submit(
             {"name": "Vault door", "dimensions": "0x4x3", "ticks": "24", "description": "A wider vault door."}
@@ -187,7 +187,7 @@ async def test_tag_picker_undo_and_redo_preserve_build_fields(oversized: bool) -
     draft = BuildInput()
     draft.build = replace(draft.build, oversized=oversized)
     preview = BuildPreview(draft)
-    async with sd.testing.stage(preview, owner=object()) as ui:
+    async with sd.testing.stage(preview) as ui:
         await ui.press("tag-2")
         assert draft.tags.value == {"Flush", "Seamless"}
         with transaction():
@@ -218,7 +218,7 @@ async def test_tag_undo_preserves_remote_additions(remote_tag: str) -> None:
     document.import_update(draft.document.export_since())
     preview = BuildPreview(draft)
     try:
-        async with sd.testing.stage(preview, owner=object()) as ui:
+        async with sd.testing.stage(preview) as ui:
             await ui.press("tag-2")
             with transaction():
                 document.set("tags").add(remote_tag)
@@ -243,7 +243,7 @@ async def test_tag_undo_does_not_reverse_another_replicas_removal() -> None:
     document.import_update(draft.document.export_since())
     preview = BuildPreview(draft)
     try:
-        async with sd.testing.stage(preview, owner=object()) as ui:
+        async with sd.testing.stage(preview) as ui:
             await ui.press("tag-1")
             with transaction():
                 document.set("tags").discard("Flush")
@@ -258,7 +258,7 @@ async def test_tag_undo_does_not_reverse_another_replicas_removal() -> None:
 async def test_workbench_closes_its_replica() -> None:
     draft = BuildInput()
     editor = Workbench(draft)
-    async with sd.testing.stage(editor, owner=object()) as ui:
+    async with sd.testing.stage(editor) as ui:
         await ui.press("large")
         assert editor.history.can_undo
         assert not draft.replica.closed

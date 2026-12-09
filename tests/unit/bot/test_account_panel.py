@@ -899,7 +899,7 @@ async def test_embedded_overview_opens_profile_editor_directly(mocker: MockerFix
         request_link_confirmation=no_consent_request,
         grants=Grants(frozenset(), authorize),
     )
-    async with sd.testing.stage(workspace, owner=object(), user_id=AUTHOR_ID) as ui:
+    async with sd.testing.stage(workspace, user_id=AUTHOR_ID) as ui:
         for tab in ("accounts", "credits", "notifications", "overview"):
             await ui.press(next(key for key in ui.root.snapshot().handler_keys if key.endswith(f"account-tabs.{tab}")))
         overview = workspace._overview
@@ -985,7 +985,7 @@ async def test_account_focus_before_and_after_load_preserves_user_selection(mock
         focusable.focus("review")
     focusable.focus("accounts")
     focusable.focus("credits")
-    async with sd.testing.stage(workspace, owner=object(), user_id=AUTHOR_ID) as ui:
+    async with sd.testing.stage(workspace, user_id=AUTHOR_ID) as ui:
         assert workspace._tabs is not None
         assert workspace._tabs.machine_state.selected == "credits"
         await ui.press(

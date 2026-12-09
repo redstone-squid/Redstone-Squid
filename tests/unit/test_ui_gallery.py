@@ -39,7 +39,7 @@ async def test_recorder_captures_each_distinct_render_once(tmp_path: Path) -> No
     recorder = GalleryRecorder(module_prefix=__name__)
     uninstall = recorder.install()
     try:
-        async with sd.testing.stage(_Sample(), owner=object()) as ui:
+        async with sd.testing.stage(_Sample()) as ui:
             await ui.press("alerts")
     finally:
         uninstall()
@@ -62,7 +62,7 @@ async def test_recorder_ignores_components_outside_the_module_prefix() -> None:
     recorder = GalleryRecorder(module_prefix="squid.")
     uninstall = recorder.install()
     try:
-        async with sd.testing.stage(_Sample(), owner=object()):
+        async with sd.testing.stage(_Sample()):
             pass
     finally:
         uninstall()

@@ -122,7 +122,7 @@ async def test_navigation_policy_reaches_the_presented_pager(screen_nav, call_na
 
     config = sd.Config(responses=sd.ResponseSpec(nav=sl.page_select_nav))
     overrides = {} if call_nav is UNSET else {"nav": call_nav}
-    async with stage(Pages(), owner=object(), config=config, **overrides) as ui:
+    async with stage(Pages(), config=config, **overrides) as ui:
         assert ui.root.nav is expected
         assert ui.root.plan is not None
         assert ("__cursor_seek.rows.jump" in ui.root.plan.form_bindings) == (expected is sl.page_jump_nav)

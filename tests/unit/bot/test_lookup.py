@@ -113,7 +113,7 @@ async def test_lookup_returns_the_selected_identity_only_after_confirmation(kind
             self.value = event.value.value
 
     parent = Parent()
-    async with stage(parent, owner=object()) as ui:
+    async with stage(parent) as ui:
         interaction = await ui.press("open")
         assert parent.presented is not None, interaction.sends
         child = StagedUI(parent.presented, client=ui._client, user_id=1, interaction=ui.interaction)

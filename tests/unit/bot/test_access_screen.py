@@ -217,7 +217,7 @@ async def test_role_creation_derives_available_slug(name: str, expected: str) ->
         grants=grants(*ACCESS_NODES),
         actor=admin_actor,
     )
-    async with stage(screen, owner=object()) as ui:
+    async with stage(screen) as ui:
         await ui.press("nav-roles")
         form = await ui.press_for_form("create-role")
         await form.submit({"name": name, "rank": 0, "scope": "guild"})
@@ -245,7 +245,7 @@ async def test_rule_form_keeps_subject_and_scope_after_switching_targets() -> No
         ),
         selected=(sl.entity.EntityRef(sl.entity.EntityKind.ROLE, 99),),
     )
-    async with stage(screen, owner=object()) as ui:
+    async with stage(screen) as ui:
         original = await ui.press_for_form("custom-pattern")
         with transaction():
             await screen._change_subject(selection)
@@ -350,7 +350,7 @@ async def test_revoked_grant_cannot_confirm_review() -> None:
         grants=grants(PERM_GRANT_GUILD),
         actor=admin_actor,
     )
-    async with stage(screen, owner=object()) as ui:
+    async with stage(screen) as ui:
         form = await ui.press_for_form("custom-pattern")
         await form.submit({"operation": "allow", "pattern": "squid.perm.node.view"})
         assert "## Review access change" in ui.texts()
@@ -442,7 +442,7 @@ async def test_audit_list_and_picker_identify_role_and_recipient() -> None:
             scope_guild_id=42,
         ),
     )
-    async with stage(screen, owner=object()) as ui:
+    async with stage(screen) as ui:
         await ui.press("nav-audit")
         assert "Assigned Review Crew to Jamie · Alex" in "\n".join(ui.texts())
         assert ui.query('SelectOption[label="Assigned Review Crew to Jamie"]').exists()

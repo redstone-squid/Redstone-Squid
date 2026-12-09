@@ -188,7 +188,7 @@ async def test_failed_diagnostics_offer_a_retry_and_leave_the_other_tabs_working
         return await original_gaps(kind=kind)
 
     harness.records.gaps = gaps
-    async with stage(harness.screen, owner=object()) as ui:
+    async with stage(harness.screen) as ui:
         assert any("Could not load these diagnostics." in text for text in ui.texts())
         await ui.press("records-tabs.maintenance")
         ui.control("rebuild")

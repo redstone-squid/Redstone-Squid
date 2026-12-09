@@ -74,7 +74,7 @@ async def test_error_observer_runs_when_notice_delivery_fails() -> None:
         seen.append((error, delivery))
 
     config = sd.Config(errors=sd.ErrorPolicy(render=lambda _req, _error: sl.paragraph("Failed"), observe=observe))
-    async with sd.testing.stage(FailingPanel(), owner=object(), config=config) as ui:
+    async with sd.testing.stage(FailingPanel(), config=config) as ui:
         interaction = sd.testing.InteractionHarness(client=ui.interaction.client)
         interaction.response.send_message.error = sd.testing.http_error(403)
         with pytest.raises(Exception, match="403"):
@@ -93,7 +93,7 @@ async def test_expired_interaction_is_observed_without_a_second_response_attempt
         seen.append(failure)
 
     config = sd.Config(errors=sd.ErrorPolicy(render=lambda _req, _error: sl.paragraph("Failed"), observe=observe))
-    async with sd.testing.stage(FailingPanel(), owner=object(), config=config) as ui:
+    async with sd.testing.stage(FailingPanel(), config=config) as ui:
         interaction = sd.testing.InteractionHarness(client=ui.interaction.client)
         await ui.root.handle_error(interaction.source, error, "button")
         interaction.response.send_message.assert_not_awaited()
@@ -116,7 +116,7 @@ async def test_error_notice_stays_private_after_a_public_response() -> None:
             await super().fail(event)
 
     config = sd.Config(errors=sd.ErrorPolicy(render=lambda _req, _error: sl.paragraph("Failed")))
-    async with sd.testing.stage(AnswerThenFail(), owner=object(), config=config) as ui:
+    async with sd.testing.stage(AnswerThenFail(), config=config) as ui:
         interaction = await ui.press("fail")
         assert interaction.response.send_message.await_args.kwargs["ephemeral"] is False
         assert interaction.followup.send.await_args.kwargs["ephemeral"] is True
@@ -131,7 +131,7 @@ async def test_layout_error_keeps_the_dispatched_action_in_diagnostics() -> None
         seen.append(error)
 
     config = sd.Config(errors=sd.ErrorPolicy(render=lambda _req, _error: sl.paragraph("Failed"), observe=observe))
-    async with sd.testing.stage(FailingPanel(), owner=object(), config=config) as ui:
+    async with sd.testing.stage(FailingPanel(), config=config) as ui:
         await ui.root.handle_error(ui.interaction.source, error, "item:_WiredButton")
 
     assert seen == [error]

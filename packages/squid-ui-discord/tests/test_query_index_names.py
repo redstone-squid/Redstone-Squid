@@ -47,7 +47,7 @@ class IndexedScreen(sd.Screen[None, object]):
 
 
 async def test_staged_index_can_be_reused_for_scoping_and_order() -> None:
-    async with testing.stage(IndexedScreen(), owner=object()) as staged:
+    async with testing.stage(IndexedScreen()) as staged:
         index = staged.index()
         first, second = staged.query("TextDisplay", view=index).all()
         assert first.precedes(second)

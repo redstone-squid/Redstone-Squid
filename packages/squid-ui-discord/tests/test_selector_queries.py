@@ -66,7 +66,7 @@ class Counter(sd.Screen[None, object]):
 
 async def test_staged_queries_read_delivery_without_rendering_pending_state() -> None:
     counter = Counter()
-    async with testing.stage(counter, owner=object()) as staged:
+    async with testing.stage(counter) as staged:
         assert staged.query('TextDisplay[content="Count 0"]').exists()
         before = staged.index()
         counter.count = 10
@@ -80,7 +80,7 @@ async def test_staged_queries_read_delivery_without_rendering_pending_state() ->
 
 
 async def test_staged_queries_resolve_again_after_delivery() -> None:
-    async with testing.stage(Counter(), owner=object()) as staged:
+    async with testing.stage(Counter()) as staged:
         assert staged.query(select(discord.ui.Button).label("Add")).one().node.label == "Add"
         await staged.press("add")
         assert staged.query('TextDisplay[content="Count 1"]').exists()

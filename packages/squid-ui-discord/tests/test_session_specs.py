@@ -98,7 +98,7 @@ async def test_session_policy_is_applied_through_the_scope_opening_path() -> Non
         def render(self) -> sl.LayoutNode:
             return sl.heading("Lobby")
 
-    async with squid_ui.ext.discord.testing.stage(Panel(), owner=object(), user_id=7, timeout=None) as ui:
+    async with squid_ui.ext.discord.testing.stage(Panel(), user_id=7, timeout=None) as ui:
         session = ui.result.session
         assert session is not None
         assert session.capacity == 4

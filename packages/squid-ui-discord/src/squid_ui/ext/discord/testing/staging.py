@@ -311,21 +311,23 @@ def _owner_config(owner: object, configured: Config | None) -> Config:
 
 
 @asynccontextmanager
-async def stage[OwnerT, ComponentT: Component[ComponentsV2Target, Request[Any, Any]]](
+async def stage[ComponentT: Component[ComponentsV2Target, Request[Any, Any]]](
     content: ComponentT,
     *,
-    owner: OwnerT,
+    owner: object | None = None,
     user_id: int = 1,
     config: Config | None = None,
     **overrides: Unpack[ResponseOverrides],
 ) -> AsyncGenerator[StagedUI[ComponentT]]:
     """Present a component in an isolated UI runtime for the context's lifetime.
 
-    For example, ``async with stage(screen, owner=cog) as ui`` lets a test call
+    For example, ``async with stage(screen) as ui`` lets a test call
     ``await ui.press("save")`` and inspect ``ui.texts()``. Exit closes the runtime and
     its message roots, even if an assertion fails.
     """
     client = commands.Bot(command_prefix="!", intents=discord.Intents.none())
+    if owner is None:
+        owner = object()
     configured = _owner_config(owner, config)
     layout_errors: list[LayoutError] = []
 

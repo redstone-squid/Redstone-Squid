@@ -12,7 +12,7 @@ async def test_candidate_menus_share_a_page_when_they_fit() -> None:
     run_id = uuid4()
     candidates = tuple(InferenceCandidate(uuid4(), run_id, 7, BuildSpec(), ()) for _ in range(31))
     screen = InferenceCandidatesScreen(run_id, candidates)
-    async with stage(screen, owner=object()) as ui:
+    async with stage(screen) as ui:
         first = ui.control("candidate-0").payload["options"]
         assert [option["value"] for option in first] == [str(item.id) for item in candidates[:25]]
         await ui.select("candidate-0", [str(candidates[0].id)])

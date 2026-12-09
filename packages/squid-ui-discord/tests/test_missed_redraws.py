@@ -34,7 +34,7 @@ def missed(caplog: pytest.LogCaptureFixture) -> list[str]:
 
 async def test_a_press_on_a_message_left_behind_is_reported(caplog: pytest.LogCaptureFixture) -> None:
     shared = Shared()
-    async with sd.testing.stage(Counter(shared), owner=object()) as ui:
+    async with sd.testing.stage(Counter(shared)) as ui:
         shared.count = 5
         await ui.press("bump")
 
@@ -45,7 +45,7 @@ async def test_a_press_on_a_message_left_behind_is_reported(caplog: pytest.LogCa
 
 async def test_closing_a_message_left_behind_is_reported(caplog: pytest.LogCaptureFixture) -> None:
     shared = Shared()
-    async with sd.testing.stage(Counter(shared), owner=object()):
+    async with sd.testing.stage(Counter(shared)):
         shared.count = 5
 
     (message,) = missed(caplog)
@@ -53,7 +53,7 @@ async def test_closing_a_message_left_behind_is_reported(caplog: pytest.LogCaptu
 
 
 async def test_changes_from_the_message_itself_are_not_reported(caplog: pytest.LogCaptureFixture) -> None:
-    async with sd.testing.stage(Counter(Shared()), owner=object()) as ui:
+    async with sd.testing.stage(Counter(Shared())) as ui:
         await ui.press("bump")
         await ui.press("bump")
 
@@ -62,7 +62,7 @@ async def test_changes_from_the_message_itself_are_not_reported(caplog: pytest.L
 
 async def test_an_explicit_refresh_catches_the_message_up(caplog: pytest.LogCaptureFixture) -> None:
     shared = Shared()
-    async with sd.testing.stage(Counter(shared), owner=object()) as ui:
+    async with sd.testing.stage(Counter(shared)) as ui:
         shared.count = 5
         await ui.root.refresh()
         assert any("Count 5" in text for text in ui.texts())
@@ -73,7 +73,7 @@ async def test_an_explicit_refresh_catches_the_message_up(caplog: pytest.LogCapt
 
 async def test_live_updates_redraw_instead_of_reporting(caplog: pytest.LogCaptureFixture) -> None:
     shared = Shared()
-    async with sd.testing.stage(Counter(shared), owner=object(), live_updates=True) as ui:
+    async with sd.testing.stage(Counter(shared), live_updates=True) as ui:
         shared.count = 5
         assert isinstance(ui.root.scheduler, sd.MessageRootScheduler)
         await ui.root.scheduler.wait_idle()

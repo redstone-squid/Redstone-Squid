@@ -140,7 +140,7 @@ def test_link_consent_card_names_every_stored_value_and_credit_outcome(
 
 async def test_cancel_and_privacy_never_record_consent() -> None:
     cancel_prompt = LinkConfirmation.from_preview(user_id=USER_ID, preview=LinkPreview(JAVA_UUID, "Notch"))
-    async with sd.testing.stage(cancel_prompt, owner=object(), user_id=USER_ID) as ui:
+    async with sd.testing.stage(cancel_prompt, user_id=USER_ID) as ui:
         await ui.press("cancel")
         outcome = await cancel_prompt.wait()
         assert outcome == sd.Cancelled(sd.ScreenCancelReason.USER)
@@ -225,7 +225,7 @@ def _prompt_of(panel: _Gate) -> sd.MessageRoot | None:
 
 async def test_asking_for_consent_from_a_handler_leaves_the_panel_free() -> None:
     panel = _Gate()
-    async with sd.testing.stage(panel, owner=object(), user_id=USER_ID) as ui:
+    async with sd.testing.stage(panel, user_id=USER_ID) as ui:
         with anyio.fail_after(5):
             await ui.press("ask")
             assert _prompt_of(panel) is not None
@@ -235,7 +235,7 @@ async def test_asking_for_consent_from_a_handler_leaves_the_panel_free() -> None
 
 async def test_the_prompt_carries_the_answer_back_with_fresh_parent_authority() -> None:
     panel = _Gate()
-    async with sd.testing.stage(panel, owner=object(), user_id=USER_ID) as ui:
+    async with sd.testing.stage(panel, user_id=USER_ID) as ui:
         await ui.press("ask")
         prompt = _prompt_of(panel)
         assert prompt is not None
@@ -251,7 +251,7 @@ async def test_the_prompt_carries_the_answer_back_with_fresh_parent_authority() 
 @pytest.mark.parametrize("cause", ["closure", "cancel", "timeout", "parent-close"])
 async def test_an_uncompleted_prompt_runs_cleanup_once(cause: str) -> None:
     panel = _Gate()
-    async with sd.testing.stage(panel, owner=object(), user_id=USER_ID) as ui:
+    async with sd.testing.stage(panel, user_id=USER_ID) as ui:
         await ui.press("ask")
         prompt = _prompt_of(panel)
         assert prompt is not None
@@ -271,7 +271,7 @@ async def test_an_uncompleted_prompt_runs_cleanup_once(cause: str) -> None:
 
 async def test_rejected_prompt_leaves_cleanup_to_the_caller_once() -> None:
     panel = _Gate()
-    async with sd.testing.stage(panel, owner=object(), user_id=USER_ID) as ui:
+    async with sd.testing.stage(panel, user_id=USER_ID) as ui:
         await ui.press("ask")
         prompt = _prompt_of(panel)
         assert prompt is not None
@@ -297,7 +297,7 @@ async def test_failed_parent_work_does_not_publish_consent_and_can_retry() -> No
                 raise RuntimeError("business write failed")
 
     panel = FailingGate()
-    async with sd.testing.stage(panel, owner=object(), user_id=USER_ID) as ui:
+    async with sd.testing.stage(panel, user_id=USER_ID) as ui:
         await ui.press("ask")
         prompt = _prompt_of(panel)
         assert prompt is not None

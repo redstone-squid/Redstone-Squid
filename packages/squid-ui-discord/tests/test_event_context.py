@@ -84,7 +84,7 @@ async def test_frontend_branch_and_portable_fallback_are_selected_before_dispatc
         def render(self) -> sl.LayoutNode:
             return node
 
-    async with sd.testing.stage(Panel(), owner=object()) as ui:
+    async with sd.testing.stage(Panel()) as ui:
         await ui.press("press")
     assert seen == ["discord"]
 
@@ -206,6 +206,6 @@ async def test_cached_generated_handlers_select_current_native_callbacks() -> No
         def render(self) -> sl.LayoutNode:
             return document(sl.handlers(second_branch))
 
-    async with sd.testing.stage(Panel(), owner=object()) as ui:
+    async with sd.testing.stage(Panel()) as ui:
         await ui.select("choices", ("a",))
     assert seen == ["second"]
