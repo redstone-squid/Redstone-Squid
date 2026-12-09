@@ -154,6 +154,12 @@ class MemoryMediaJobs:
         self.heartbeat_calls = 0
         self.artifact_cleanup_calls = 0
 
+    async def stage_source(self, upload: MediaUploadMetadata) -> None:
+        self.artifact_objects[upload.source_object_key] = False
+
+    async def finish_source_staging(self, object_key: str) -> None:
+        del self.artifact_objects[object_key]
+
     async def enqueue(
         self,
         upload: MediaUploadMetadata,
@@ -164,12 +170,13 @@ class MemoryMediaJobs:
         del authorization
         existing = self.states.get(upload.id)
         if existing is not None:
-            if replace(existing.upload, created_at=None, raw_deleted_at=None) != upload:
-                raise MediaUploadConflictError(
-                    upload.id,
-                    existing_source_object_key=existing.upload.source_object_key,
-                    existing_status=existing.status,
+            if (
+                replace(
+                    existing.upload, source_object_key=upload.source_object_key, created_at=None, raw_deleted_at=None
                 )
+                != upload
+            ):
+                raise MediaUploadConflictError(upload.id)
             return MediaEnqueueOutcome(created=False, status=existing.status)
         totals = MediaBatchTotals(
             image_count=sum(

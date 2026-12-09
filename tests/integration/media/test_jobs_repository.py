@@ -19,20 +19,29 @@ from whenever import Instant
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.models import Account
 from squid.core.actors import WorkerActor
+from squid.core.artifacts import ArtifactMetadata
 from squid.core.artifacts.infrastructure import LocalArtifactStore
 from squid.core.builds.form import SubmissionOrigin
 from squid.core.media.application.jobs import (
     MediaArtifactCleanupInProgressError,
     MediaArtifactCleanupOutcome,
+    MediaDraftUploadAuthorization,
     MediaProcessingJobService,
     MediaUploadConflictError,
     MediaUploadMetadata,
+    MediaUploadSubmission,
     StoredMediaArtifact,
     TerminalMediaSource,
 )
 from squid.core.media.domain import MediaKind, MediaLimits
 from squid.core.media.domain.jobs import MediaArtifactRole, MediaJobStatus
-from squid.core.media.errors import MediaDraftNotFoundError, MediaDraftStateConflictError, MediaLimitExceededError
+from squid.core.media.errors import (
+    MediaDraftNotFoundError,
+    MediaDraftRevisionConflictError,
+    MediaDraftStateConflictError,
+    MediaJobArtifactError,
+    MediaLimitExceededError,
+)
 from squid.core.media.models import (
     MediaArtifactObjectRecord,
     MediaArtifactPublicationRecord,
@@ -152,6 +161,66 @@ async def test_identical_enqueue_is_retry_safe_but_mismatched_metadata_conflicts
     assert snapshot is not None
     assert snapshot.status is MediaJobStatus.PENDING
     assert snapshot.upload.source_sha256 == metadata.source_sha256
+
+
+async def test_stale_replay_preserves_the_registered_raw_source(
+    async_session_factory: async_sessionmaker[AsyncSession], tmp_path: Path
+) -> None:
+    store = LocalArtifactStore(tmp_path)
+    factory = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
+    jobs = MediaProcessingJobService(store, uow_factory=factory, actor=WorkerActor(worker_name="test"))
+    async with async_session_factory() as session:
+        draft = await session.get_one(SubmissionDraft, DRAFT_ID)
+        authority = MediaDraftUploadAuthorization(draft.owner_account_id, draft.revision)
+    submission = MediaUploadSubmission(DRAFT_ID, MediaKind.IMAGE, b"photo", "image/jpeg", UPLOAD_ID)
+    await jobs.submit(submission, authorization=authority)
+    async with async_session_factory.begin() as session:
+        await session.execute(update(SubmissionDraft).values(revision=SubmissionDraft.revision + 1))
+    with pytest.raises(MediaDraftRevisionConflictError):
+        await jobs.submit(submission, authorization=authority)
+    job = await jobs.get(UPLOAD_ID)
+    assert job is not None
+    assert await store.get(job.upload.source_object_key, max_bytes=8) == b"photo"
+
+
+async def test_abandoned_raw_source_is_recovered_by_object_cleanup(
+    async_session_factory: async_sessionmaker[AsyncSession], tmp_path: Path
+) -> None:
+    factory = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
+    store = LocalArtifactStore(tmp_path)
+    jobs = MediaProcessingJobService(store, uow_factory=factory, actor=WorkerActor(worker_name="test"))
+    metadata = upload()
+    await transact(factory, lambda uow: uow.media_jobs.stage_source(metadata), commit=True)
+    await store.put(metadata.source_object_key, b"raw-image", content_type=metadata.source_content_type)
+    assert (await jobs.cleanup_artifacts()).attempted == 0
+    async with async_session_factory.begin() as session:
+        await session.execute(update(MediaArtifactObjectRecord).values(available_at=func.now()))
+    assert (await jobs.cleanup_artifacts()).deleted == 1
+    assert await store.stat(metadata.source_object_key) is None
+
+
+async def test_expired_raw_write_cannot_publish_after_cleanup(
+    async_session_factory: async_sessionmaker[AsyncSession], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = LocalArtifactStore(tmp_path)
+    factory = partial(SqlAlchemyUnitOfWork, async_session_factory, TEST_WORKER)
+    jobs = MediaProcessingJobService(store, uow_factory=factory, actor=WorkerActor(worker_name="test"))
+    write = store.put
+    written = []
+
+    async def finish_late(key: str, data: bytes, *, content_type: str) -> ArtifactMetadata:
+        async with async_session_factory.begin() as session:
+            await session.execute(update(MediaArtifactObjectRecord).values(available_at=func.now()))
+        assert (await jobs.cleanup_artifacts()).deleted == 1
+        written.append(key)
+        return await write(key, data, content_type=content_type)
+
+    monkeypatch.setattr(store, "put", finish_late)
+    with pytest.raises(MediaJobArtifactError, match="expired"):
+        await jobs.submit(MediaUploadSubmission(DRAFT_ID, MediaKind.IMAGE, b"photo", "image/jpeg", UPLOAD_ID))
+    assert await jobs.get(UPLOAD_ID) is None
+    assert len(written) == 1
+    assert await store.stat(written[0]) is None
 
 
 async def test_reclaim_uses_a_new_token_and_stale_worker_cannot_complete(

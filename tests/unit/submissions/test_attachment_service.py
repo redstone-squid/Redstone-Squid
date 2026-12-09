@@ -144,11 +144,7 @@ async def test_authorize_then_register_revalidates_owner_and_revision_and_consum
 
 async def test_register_cleans_staged_bytes_and_localizes_private_upload_conflicts(tmp_path: Path) -> None:
     jobs = FakeJobs()
-    jobs.submit_error = MediaUploadConflictError(
-        UPLOAD_ID,
-        existing_source_object_key="media/raw/private-object-key",
-        existing_status=MediaJobStatus.PENDING,
-    )
+    jobs.submit_error = MediaUploadConflictError(UPLOAD_ID)
     service = DraftAttachmentService(FakeDrafts(_draft(), []), jobs)
     source = tmp_path / "source"
     source.write_bytes(b"png")
@@ -161,7 +157,6 @@ async def test_register_cleans_staged_bytes_and_localizes_private_upload_conflic
         )
 
     assert raised.value.public_context == {"upload_id": str(UPLOAD_ID)}
-    assert "private-object-key" not in str(raised.value.public_context)
     assert not source.exists()
 
 

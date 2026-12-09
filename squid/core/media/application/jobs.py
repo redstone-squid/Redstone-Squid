@@ -281,6 +281,10 @@ class ArtifactCleanupClaim:
 class MediaJobRepository(Protocol):
     """Durable metadata and claim-fenced queue operations."""
 
+    async def stage_source(self, upload: MediaUploadMetadata) -> None: ...
+
+    async def finish_source_staging(self, object_key: str) -> None: ...
+
     async def enqueue(
         self,
         upload: MediaUploadMetadata,
@@ -409,8 +413,21 @@ class MediaProcessingJobService:
                 )
             digest = hashlib.sha256(submission.source).hexdigest()
         upload_id = submission.upload_id or uuid4()
-        object_key = f"media/raw/{upload_id}/{digest}"
+        # Every attempt owns its bytes until registration transfers them to a new job.
+        object_key = f"media/raw/{upload_id}/{uuid4()}"
         content_type = submission.source_content_type
+        upload = MediaUploadMetadata(
+            id=upload_id,
+            draft_id=submission.draft_id,
+            kind=submission.kind,
+            source_content_type=content_type,
+            source_byte_size=byte_size,
+            source_sha256=digest,
+            source_object_key=object_key,
+        )
+        async with self._uow_factory() as uow:
+            await uow.media_jobs.stage_source(upload)
+            await uow.commit()
         if isinstance(submission, StagedMediaUploadSubmission):
             stored = await self._artifacts.put_path(
                 object_key, submission.source_path, content_type=content_type, max_bytes=self._limits.max_source_bytes
@@ -421,51 +438,25 @@ class MediaProcessingJobService:
             await self._artifacts.delete(object_key)
             msg = "Object storage did not confirm the staged media upload."
             raise MediaJobArtifactError(msg)
-        return await self._register(
-            MediaUploadMetadata(
-                id=upload_id,
-                draft_id=submission.draft_id,
-                kind=submission.kind,
-                source_content_type=content_type,
-                source_byte_size=byte_size,
-                source_sha256=digest,
-                source_object_key=object_key,
-            ),
-            authorization=authorization,
-        )
-
-    async def _register(
-        self,
-        upload: MediaUploadMetadata,
-        *,
-        authorization: MediaDraftUploadAuthorization | None,
-    ) -> UUID:
-        """Register immutable staged metadata and reconcile terminal replays."""
-        object_key = upload.source_object_key
-        upload_id = upload.id
         try:
             async with self._uow_factory() as uow:
                 outcome = await uow.media_jobs.enqueue(upload, self._limits, authorization=authorization)
-                await uow.commit()
+                if outcome.created:
+                    await uow.media_jobs.finish_source_staging(object_key)
+                    await uow.commit()
+                    return upload_id
         except (
+            MediaJobArtifactError,
             MediaLimitExceededError,
             MediaDraftNotFoundError,
             MediaDraftRevisionConflictError,
             MediaDraftStateConflictError,
+            MediaUploadConflictError,
         ):
             await self._artifacts.delete(object_key)
             raise
-        except MediaUploadConflictError as error:
-            same_key = hmac.compare_digest(error.existing_source_object_key, object_key)
-            if not same_key or error.existing_status in {MediaJobStatus.COMPLETED, MediaJobStatus.DEAD}:
-                await self._artifacts.delete(object_key)
-            if same_key and error.existing_status in {MediaJobStatus.COMPLETED, MediaJobStatus.DEAD}:
-                await self.mark_source_deleted(TerminalMediaSource(upload_id, object_key))
-            raise
-        if outcome.status in {MediaJobStatus.COMPLETED, MediaJobStatus.DEAD, MediaJobStatus.DISCARDED}:
-            source = TerminalMediaSource(upload_id, object_key)
-            await self._artifacts.delete(object_key)
-            await self.mark_source_deleted(source)
+        # The existing job owns a different raw object. Its state and bytes survive this replay.
+        await self._artifacts.delete(object_key)
         return upload_id
 
     async def get(self, upload_id: UUID) -> MediaJobSnapshot | None:

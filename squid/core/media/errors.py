@@ -234,17 +234,9 @@ class MediaUploadConflictError(ConflictError):
 
     default_resource = "media_upload"
 
-    def __init__(
-        self,
-        upload_id: UUID,
-        *,
-        existing_source_object_key: str,
-        existing_status: object,
-    ) -> None:
+    def __init__(self, upload_id: UUID) -> None:
         super().__init__(_upload_conflict_message(upload_id))
         self.upload_id = upload_id
-        self.existing_source_object_key = existing_source_object_key
-        self.existing_status = existing_status
 
 
 class MediaJobSourceError(DataIntegrityError):

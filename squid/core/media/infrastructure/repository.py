@@ -5,7 +5,7 @@ from dataclasses import replace
 from typing import Any, cast, override
 from uuid import UUID, uuid4
 
-from sqlalchemy import and_, bindparam, column, exists, func, or_, select, table, text, update
+from sqlalchemy import and_, bindparam, column, delete, exists, func, insert, or_, select, table, text, update
 from sqlalchemy.engine import CursorResult
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import with_expression
@@ -14,6 +14,7 @@ from whenever import Instant
 from squid.core.builds.domain import BuildStatus
 from squid.core.media.application.image_mirrors import RetainedPreviewClaim
 from squid.core.media.application.jobs import (
+    MEDIA_ARTIFACT_PUBLICATION_LEASE,
     ArtifactCleanupClaim,
     ClaimedMediaJob,
     MediaDraftUploadAuthorization,
@@ -33,11 +34,13 @@ from squid.core.media.errors import (
     MediaDraftNotFoundError,
     MediaDraftRevisionConflictError,
     MediaDraftStateConflictError,
+    MediaJobArtifactError,
     MediaLimitExceededError,
 )
 from squid.core.media.infrastructure.artifact_publication import PostgresArtifactPublicationRepository
 from squid.core.media.infrastructure.references import media_for_draft, retained_elsewhere
 from squid.core.media.models import (
+    MediaArtifactObjectRecord,
     MediaArtifactRecord,
     MediaDraftReference,
     MediaProcessingJobRecord,
@@ -174,6 +177,36 @@ class PostgresMediaJobRepository(MediaJobRepository):
             {"id": claim.artifact_id, "attempts": claim.attempts, "square": square, "medium": medium},
         )
 
+    async def stage_source(self, upload: MediaUploadMetadata) -> None:
+        """Let the object sweeper recover this attempt if the uploader dies before registration."""
+        await self._session().execute(
+            insert(MediaArtifactObjectRecord).values(
+                object_key=upload.source_object_key,
+                byte_size=upload.source_byte_size,
+                sha256=upload.source_sha256,
+                first_upload_id=upload.id,
+                last_upload_id=upload.id,
+                available_at=database_now(after=MEDIA_ARTIFACT_PUBLICATION_LEASE),
+            )
+        )
+
+    async def finish_source_staging(self, object_key: str) -> None:
+        """Transfer cleanup to the upload row in the same commit that makes the job runnable."""
+        key = await self._session().scalar(
+            delete(MediaArtifactObjectRecord)
+            .where(
+                MediaArtifactObjectRecord.object_key == object_key,
+                MediaArtifactObjectRecord.available_at > func.now(),
+                MediaArtifactObjectRecord.attempts == 0,
+                MediaArtifactObjectRecord.cleanup_claim_token.is_(None),
+                MediaArtifactObjectRecord.deleted_at.is_(None),
+            )
+            .returning(MediaArtifactObjectRecord.object_key)
+        )
+        if key is None:
+            msg = "Raw upload expired during registration."
+            raise MediaJobArtifactError(msg)
+
     @override
     async def enqueue(
         self,
@@ -196,14 +229,9 @@ class PostgresMediaJobRepository(MediaJobRepository):
             if existing_job is None:
                 msg = "Persisted media upload is missing its processing job."
                 raise RuntimeError(msg)
-            existing_status = existing_job.status
             if not _same_upload(existing, upload):
-                raise MediaUploadConflictError(
-                    upload.id,
-                    existing_source_object_key=existing.source_object_key,
-                    existing_status=existing_status,
-                )
-            return MediaEnqueueOutcome(created=False, status=existing_status)
+                raise MediaUploadConflictError(upload.id)
+            return MediaEnqueueOutcome(created=False, status=existing_job.status)
 
         if draft_status not in {DraftStatus.EDITING, DraftStatus.NEEDS_ATTENTION}:
             raise MediaDraftStateConflictError(draft_status)
@@ -824,7 +852,6 @@ def _same_upload(record: MediaUploadRecord, upload: MediaUploadMetadata) -> bool
         and record.source_content_type == upload.source_content_type
         and record.source_byte_size == upload.source_byte_size
         and record.source_sha256 == upload.source_sha256
-        and record.source_object_key == upload.source_object_key
     )
 
 
