@@ -1,5 +1,6 @@
 // Draws public/share-card.png, the share image for pages without their own: bun run share-card
 // Everything is pixel art on one grid, so the output does not depend on installed fonts.
+import { readFile } from "node:fs/promises";
 import sharp from "sharp";
 
 const WIDTH = 1200;
@@ -57,19 +58,19 @@ function wordCells(word: string, left: number, top: number): Cell[] {
     const glyph = GLYPHS[letter];
     if (!glyph) throw new Error(`No glyph for ${letter}`);
     glyph.forEach((row, dy) => {
-      [...row].forEach((pixel, dx) => {
+      Array.from(row).forEach((pixel, dx) => {
         if (pixel === "#") cells.push([x + dx, top + dy]);
       });
     });
-    x += glyph[0]!.length + 1;
+    x += Math.max(...glyph.map((row) => row.length)) + 1;
   }
   return cells;
 }
 
 // The squid comes from the favicon: a 16-cell grid drawn in a 64-unit box.
-const favicon = await Bun.file(new URL("../src/ui/favicon.svg", import.meta.url)).text();
+const favicon = await readFile(new URL("../src/ui/favicon.svg", import.meta.url), "utf8");
 const squidPaths = favicon.match(/<path [^>]+\/>/g)?.join("") ?? "";
-if (!squidPaths) throw new Error("No squid paths in favicon.svg");
+if (squidPaths === "") throw new Error("No squid paths in favicon.svg");
 
 // The squid, wire and lamp share a 10 px grid; the squid's cells are 2×2 of it.
 const squidLeft = 13;
@@ -94,10 +95,11 @@ const lampFills: Record<string, string> = {
   c: COLORS.lampCore,
 };
 const lampCells = LAMP.flatMap((row, dy) =>
-  [...row].map((key, dx) => ({
-    cell: [lampLeft + dx, lampTop + dy] as Cell,
-    fill: lampFills[key]!,
-  })),
+  Array.from(row, (key, dx) => {
+    const fill = lampFills[key];
+    if (fill === undefined) throw new Error(`No lamp colour for ${key}`);
+    return { cell: [lampLeft + dx, lampTop + dy] as Cell, fill };
+  }),
 );
 const squidCenter = { x: (squidLeft + 16) * CELL, y: (squidTop + 16) * CELL };
 const lampCenter = { x: (lampLeft + 4.5) * CELL, y: (lampTop + 4.5) * CELL };
@@ -128,7 +130,7 @@ const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${
     ${wire.map((cell, i) => rect(cell, i % 3 === 0 ? COLORS.dustLit : COLORS.dust, CELL)).join("")}
     ${lampCells.map(({ cell, fill }) => rect(cell, fill, CELL)).join("")}
     <g transform="translate(${squidLeft * CELL} ${squidTop * CELL}) scale(${(2 * CELL) / 4})">${squidPaths}</g>
-    ${textCells.map(([x, y]) => rect([x + 1, y + 1], COLORS.textShadow, TEXT_CELL)).join("")}
+    <g transform="translate(4 4)">${textCells.map((cell) => rect(cell, COLORS.textShadow, TEXT_CELL)).join("")}</g>
     ${textCells.map((cell) => rect(cell, COLORS.text, TEXT_CELL)).join("")}
   </g>
 </svg>`;
