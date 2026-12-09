@@ -12,6 +12,7 @@ from squid.core.actors import UserActor
 from squid.core.builds.form import CheckedInFormManifestRegistry
 from squid.core.errors import ConflictError
 from squid.core.media.domain import MediaLimits
+from squid.core.media.domain.jobs import MediaJobStatus
 from squid.core.submissions.application.drafts import SubmissionDraftService
 from squid.core.submissions.application.intake import SubmissionAttachmentIntake, SuppliedAttachment
 from squid.core.submissions.application.schematics import DraftSchematicService
@@ -185,3 +186,47 @@ async def test_committed_processor_registration_recovers_intake_for_its_draft(
     assert (await service.list(draft.snapshot.id))[0].status is IntakeStatus.READY
     await service.discard(draft.snapshot.id, source.id)
     assert (await service.list(draft.snapshot.id))[0].status is IntakeStatus.DISCARDED
+
+
+@pytest.mark.parametrize("schematic", [False, True], ids=["media", "schematic"])
+async def test_late_shared_registration_preserves_target_draft_discard(
+    migrated_session_factory: async_sessionmaker[AsyncSession], schematic: bool
+) -> None:
+    sessions = migrated_session_factory
+    owner = await seed_account_and_version(sessions)
+    source = await create_draft(sessions, owner)
+    target = await create_draft(sessions, owner)
+    factory = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
+    file = SuppliedAttachment(
+        uuid4(),
+        "design.schem" if schematic else "image.jpg",
+        "schematic" if schematic else "image",
+        IntakeStatus.PENDING,
+    )
+    async with factory() as uow:
+        await uow.attachment_intake.reserve(target, file)
+        if schematic:
+            artifact = DraftSchematic(file.id, file.filename, "a" * 64, 3, DraftSchematicState.UPLOADING)
+            await uow.draft_schematics.register(source, artifact, owner)
+            await uow.draft_schematics.finish_upload(file.id, succeeded=True)
+        else:
+            await uow.media_jobs.enqueue(upload(upload_id=file.id, draft_id=source.snapshot.id), MediaLimits())
+        await uow.commit()
+    async with factory() as uow:
+        await uow.attachment_intake.set_status(target.snapshot.id, file.id, IntakeStatus.DISCARDED)
+        await uow.commit()
+
+    discarded = await reload(sessions, target)
+    async with factory() as uow:
+        if schematic:
+            await uow.draft_schematics.attach(await reload(sessions, source), discarded, file.id)
+        else:
+            assert await uow.media_jobs.attach(source.snapshot.id, target.snapshot.id, file.id, MediaLimits())
+        await uow.commit()
+    async with factory() as uow:
+        assert (await uow.attachment_intake.list(target.snapshot.id))[0].status is IntakeStatus.DISCARDED
+        if schematic:
+            assert (await uow.draft_schematics.list(target.snapshot.id))[0].discarded
+        else:
+            assert (await uow.media_jobs.list_for_draft(target.snapshot.id))[0].status is MediaJobStatus.DISCARDED
+    assert (await reload(sessions, target)).snapshot.revision == discarded.snapshot.revision

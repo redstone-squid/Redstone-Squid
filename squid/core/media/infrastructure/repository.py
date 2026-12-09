@@ -417,6 +417,15 @@ class PostgresMediaJobRepository(MediaJobRepository):
             session.add(MediaDraftReference(draft_id=source_id, upload_id=upload_id))
             await session.flush()
         reference = await session.get(MediaDraftReference, (target_id, upload_id))
+        intent = await session.get(SubmissionSuppliedAttachment, (target_id, upload_id))
+        if intent is not None and intent.discarded:
+            # The user removed this file while registration was in flight. Preserve the
+            # reference for undo without restoring it to the draft or charging capacity.
+            if reference is None:
+                session.add(MediaDraftReference(draft_id=target_id, upload_id=upload_id, discarded=True))
+            else:
+                reference.discarded = True
+            return True
         if reference is not None and not reference.discarded:
             return True
         totals = await self._active_totals(target_id)
@@ -438,7 +447,8 @@ class PostgresMediaJobRepository(MediaJobRepository):
             session.add(MediaDraftReference(draft_id=target_id, upload_id=upload_id))
         else:
             reference.discarded = False
-        await self._membership_changed(target_id)
+        if intent is None:
+            await self._membership_changed(target_id)
         return True
 
     @override
