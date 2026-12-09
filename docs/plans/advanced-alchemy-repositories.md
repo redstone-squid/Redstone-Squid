@@ -33,15 +33,6 @@ access. These rules also apply when an adapter calls Advanced Alchemy.
 [Transaction composition](../../squid/bootstrap/unit_of_work.py) ·
 [Entity and transaction conventions](../models.md)
 
-**Method contracts.** For new methods, use `get` for an optional single result, qualify
-alternate keys (`get_by_message`), and say when a read takes a lock (`get_for_update`).
-Use a domain verb for a conditional write such as `consume`, `settle` or `claim`.
-For bulk and paginated reads, specify ordering, duplicate IDs, missing rows, visibility
-and totals where they matter. For example, build `get_many` repeats duplicate IDs and
-omits missing rows, while `get_builds_by_id` preserves holes. The only direct caller of
-the latter found in tracked Python is a query-count test. Revisit that contract when moving
-these reads. Existing names can move with their callers during feature work.
-
 **Advanced Alchemy.** The lockfile selects 1.12.0. Voting's private
 `_VoteSessionModelRepository` uses the active session and the same relationship loads for
 lookup by ID and listing open sessions. Voting still owns the snapshot returned to callers.
@@ -53,6 +44,64 @@ projections and lock ordering. A service base that forwards CRUD would expose op
 without deciding who may perform them.
 [Voting adapter](../../squid/core/voting/infrastructure/repository.py) ·
 [Advanced Alchemy repository guide](https://advanced-alchemy.litestar.dev/latest/usage/repositories/basics.html)
+
+## Naming repositories, services and their callers
+
+Use these conventions for Python application and persistence code. Read a proposed name at
+its call site. In `await uow.builds.get(build_id)`, the receiver supplies the subject, the
+verb tells the reader a lookup can miss, and the argument identifies the key. Keep a qualifier
+when it changes what a caller can see or what happens in the transaction.
+
+### Classes and attributes
+
+| Role | Convention | Current name → proposed name or retained example |
+|---|---|---|
+| Application workflow | `<Subject>Service`. Use the workflow as the subject when the aggregate supports several workflows. | Move compatibility operations from `BuildService` to `BuildCompatibilityService`. Keep `BuildService` for aggregate operations. |
+| Application read service | `<Subject>QueryService` when callers need authorized or composed reads. | Keep `BuildQueryService` and `services.build_queries`. |
+| Full repository interface and adapter | Application protocol `<Subject>Repository`, concrete PostgreSQL implementation `Postgres<Subject>Repository`. | Keep the `AccountRepository` protocol. Rename the infrastructure class of the same name to `PostgresAccountRepository`. Diagnostics already follows this convention. |
+| Projection queries and queues | Use `<Subject>Queries` for a dedicated projection port and `<Subject>Queue` for a claim/acknowledgement port. Prefix concrete adapters with `Postgres`. | Projection portion of `BuildQueryRepository` → `BuildQueries` / `PostgresBuildQueries`. `RecordQueueRepository` → `RecordQueue`, matching `PostgresRecordQueue`. |
+| Narrow consumer protocol | Name the capability the consumer uses. A protocol used solely to read vote outcomes can be a `VoteOutcomeReader`. | Keep the worker's `VoteOutcomeReader` and `BuildStatusWriter`. They deliberately expose only part of a service. |
+| Composition properties | Use the plural entity or named capability. The receiver already identifies a service container or unit of work. | `services.version_service` → `services.versions`; `services.embedding_service` → `services.build_embeddings`. Keep `uow.versions` and `uow.build_locks`. |
+| Conditional dependencies | Name the condition when two accessors expose the same type with different availability. | `Services.media_job_service` → `media_jobs` for always-available metadata access. Current optional `Services.media_jobs` → `enabled_media_jobs`. Migrate both sets of callers together. |
+
+Use `<Workflow>UnitOfWork` for the protocol that groups capabilities needed in one transaction.
+Test doubles can name the role they implement, such as `FakeAccountRepository`. An internal
+Advanced Alchemy subclass can keep a private model-specific name like
+`_VoteSessionModelRepository`. Only the adapter needs to know it exists.
+
+### Methods
+
+| Operation and contract | Preferred spelling | Current name → proposed name or retained example |
+|---|---|---|
+| Look up one entity by its primary key, returning `None` on a miss | `get` | `uow.builds.get_by_id(build_id)` → `uow.builds.get(build_id)`. |
+| Use an alternate key, require a result, or take a lock | `get_by_<key>`, `require`, `get_for_update` respectively. A required lookup raises the domain missing-entity error. | Keep `get_by_identity(provider, subject)` and `builds.get_for_update(build_id)`. |
+| Search by criteria and select one match | `find_<selection>` when several rows may match | Error reports' `find(reference, ...)` → `find_latest_matching(reference, ...)`. The newest unexpired match wins. |
+| Load IDs in bulk | `get_many` for an ordered sequence of found entities, `map_by_id` for an ID-keyed mapping | Keep build `get_many(build_ids)`, which repeats duplicate IDs. Account repository `get_many(account_ids)` → `map_by_id(account_ids)`. |
+| List or page matches and count them | `list_<subject>` for a sequence, `page_<subject>` for a `Page`, `count_<subject>` for a total | Error reports' `list_recent` → `page_recent`. Keep `count_recent`. Vote repository `get_role_weights` → `list_role_weights`. |
+| Stage an entity or create one from inputs | `add(entity)` to stage one supplied by the caller, `create(...)` to construct and persist one | Error report repository `save(report)` → `add(report)`. API-key repository `add(key_id=..., ...)` → `create(...)`. Keep build `save(build)`, which coordinates aggregate persistence. |
+| Perform a business transition or conditional write | Use the domain verb and its object where needed | Keep `cast_vote`, `consume_merge_ticket` and `touch_last_used`. On the proposed compatibility service, `report_compatibility` → `report` and `settle_version_results` → `settle_reports`. |
+
+A bulk lookup that preserves missing positions has a different contract. The build adapter's
+`get_builds_by_id` returns one slot per input ID, including `None`. Its only direct caller
+found in tracked Python is a query-count test. If a feature needs that behavior, use
+`get_many_aligned` and document the missing slots. Otherwise retire it when splitting the adapter.
+At service boundaries retain qualifiers such as `public` where visibility changes the result.
+
+### Parameters and local variables
+
+| What the variable holds | Use | Current name → proposed name or retained example |
+|---|---|---|
+| A transaction factory, active transaction, or SQL session | `uow_factory`, `uow`, `session` | Keep `async with self._uow_factory() as uow`. In SQL adapters rename the callable `self._session` to `self._active_session` so `session = self._active_session()` reads correctly. This accessor returns the existing transaction's session. |
+| One entity or several entities | The domain noun, singular or plural | In API-key creation, `model` → `api_key`. In account loading, `models` → `accounts`. Use `row` or `rows` for actual SQL result rows. |
+| A collection, mapping, or page | Plural noun for a sequence, `<values>_by_<key>` for a mapping, `<subject>_page` for a page | In the version review queue, `results` → `pending_results_page`, `builds` → `summaries_by_build_id`, and iteration variable `r` → `pending_result`. |
+| A key or authority | Qualify by domain role and identifier | Keep `build_id`, `reviewer_id`, `actor` and `public_account_id`. Use `account_id` for the internal key when both account identifiers are in scope. |
+| A SQL expression or executed result | `statement` for a query being built, a domain noun for the loaded value | In build lookup, `stmt` → `statement` and `sql_build` → `build`. Use `result` while consuming a SQLAlchemy result object. |
+
+For a rename, follow the symbol through its protocol, adapter, unit-of-work property, bootstrap,
+callers, fixtures and test doubles. Python-local names can change independently of HTTP fields,
+command names, stored keys and database columns. Changes to those contracts are a separate
+product decision. The [shared package vocabulary](../squid-vocabulary.md) covers the standalone
+libraries.
 
 ## Findings across the codebase
 
