@@ -56,7 +56,7 @@
 </script>
 
 <Layout pattern="stack" gap="xl">
-  {#each series as group (`${String(group.release?.version_id)}:${String(group.series_id)}`)}
+  {#each series as group, groupIndex (`${String(group.release?.version_id)}:${String(group.series_id)}`)}
     <Section
       title={group.catalogue_name.formal.first_line}
       description={group.catalogue_name.formal.second_line ?? undefined}
@@ -72,9 +72,9 @@
         <!-- Two columns on a phone, so a long series isn't a column of large cards. The taller
              row gap leaves room for a shared run's label. -->
         <Layout as="ul" pattern="grid" min="tile-pair" rowGap="lg">
-          {#each group.records as record (record.record_id)}
+          {#each group.records as record, recordIndex (record.record_id)}
             {@const value = recordMeasurements(record)[0]?.value}
-            {#each slots(record) as slot (slot.key)}
+            {#each slots(record) as slot, slotIndex (slot.key)}
               <Card
                 as="li"
                 run={slot.run}
@@ -88,6 +88,7 @@
                     <BuildPreview
                       build={holderBuild(slot.holder)}
                       thumbnail="wide"
+                      priority={groupIndex === 0 && recordIndex === 0 && slotIndex === 0}
                       class="w-full"
                     />
                   {/if}

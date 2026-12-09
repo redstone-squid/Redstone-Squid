@@ -509,6 +509,28 @@ describe("records page", () => {
     expect(within(three).getByText(m.recordNoneYet())).toBeVisible();
   });
 
+  it("prioritizes only the first series card's thumbnail", () => {
+    const holder = recordFixtures()[0]?.holders[0];
+    if (!holder) throw new Error("The workbench needs a held record fixture.");
+    const mention = { ...holder, author_name: holder.author_name ?? null };
+    render(RecordSeriesList, {
+      series: [
+        series([sized(1, 2, [mention, { ...mention, build_id: 99 }]), sized(2, 3, [mention])]),
+        { ...series([sized(3, 5, [mention])]), series_id: 4 },
+      ],
+    });
+
+    const images = screen.getAllByRole("img");
+    const [first, ...later] = images;
+    expect(images).toHaveLength(4);
+    expect(first).toHaveAttribute("loading", "eager");
+    expect(first).toHaveAttribute("fetchpriority", "high");
+    for (const image of later) {
+      expect(image).toHaveAttribute("loading", "lazy");
+      expect(image).not.toHaveAttribute("fetchpriority");
+    }
+  });
+
   it("lists every frontier point of a size, each linking to its build", () => {
     const [record] = recordFixtures();
     const holder = record?.holders[0];
