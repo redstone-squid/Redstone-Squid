@@ -90,6 +90,7 @@ async def test_review_votes_carry_the_build_its_submitter_and_the_callers_ballot
     first, deleted = page.items
     assert votes.filters == [ReviewFilters(frozenset({ReviewKind.BUILD, ReviewKind.BUILD_EDIT}), (VoteStatus.OPEN,))]
     assert first.build is not None
+    assert first.created_at == session.created_at.to_stdlib()
     assert (first.build.id, first.submitted_by) == (42, SUBMITTER)
     assert first.own_selection is not None
     assert first.own_selection.option_id == "approve"

@@ -47,6 +47,11 @@
           {/if}
         </Layout>
       {/snippet}
+      <Text size="sm" tone="muted">
+        <time datetime={vote.created_at}
+          >{m.submissionSubmittedOn({ date: new Date(vote.created_at) })}</time
+        >
+      </Text>
       {#if vote.tallies}
         <Text size="sm" tone="muted">
           {m.reviewTally({

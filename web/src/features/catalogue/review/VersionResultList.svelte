@@ -12,7 +12,8 @@
 <List {label}>
   {#each items as item (item.id)}
     <ListItem
-      title={m.submissionBuildNumber({ id: Number(item.subject_id) })}
+      title={item.build?.catalogue_name.inline ??
+        m.submissionBuildNumber({ id: Number(item.subject_id) })}
       href={buildHref(Number(item.subject_id))}
       description={m.reviewVersionPending({ version: item.description ?? "" })}
     />

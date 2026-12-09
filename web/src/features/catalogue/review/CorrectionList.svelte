@@ -22,9 +22,10 @@
 <List {label}>
   {#each proposals as proposal (proposal.id)}
     <ListItem
-      title={proposal.build_id == null
-        ? m.reviewUnmatched()
-        : m.submissionBuildNumber({ id: proposal.build_id })}
+      title={proposal.build?.catalogue_name.inline ??
+        (proposal.build_id == null
+          ? m.reviewUnmatched()
+          : m.submissionBuildNumber({ id: proposal.build_id }))}
       href={proposal.build_id == null ? undefined : buildHref(proposal.build_id)}
     >
       {#snippet meta()}

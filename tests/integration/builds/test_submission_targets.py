@@ -42,6 +42,7 @@ from squid.core.notifications.models import (
     NotificationDeliveryRecord,
     NotificationProfile,
 )
+from squid.core.pagination import FIRST_PAGE, PageSelector
 from squid.core.permissions.domain import BuiltinRoleKeys
 from squid.core.permissions.models import (
     PermissionAuditEntry,
@@ -1554,6 +1555,12 @@ async def test_compatibility_tracks_attestations_failures_and_breaking_releases(
         assert await uow.builds.pending_version_results(saved.id) == [
             PendingVersionResults(saved.id, "Java 1.21.4", works=0, fails=2)
         ]
+        page = await uow.builds.version_result_page(FIRST_PAGE, 1)
+        assert page.items == (PendingVersionResults(saved.id, "Java 1.21.4", works=0, fails=2),)
+        assert page.total == 1
+        empty = await uow.builds.version_result_page(PageSelector(offset=1), 1)
+        assert empty.total == 1
+        assert not empty.items
         reporters = await uow.builds.settle_version_results(
             saved.id, "Java 1.21.4", compatible=False, reviewer_id=account
         )

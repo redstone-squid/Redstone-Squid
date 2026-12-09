@@ -54,10 +54,9 @@ type Items = {
   tags: TagProposalDetail;
   claims: CreditClaimReview;
 };
-/** `total` is null for queues the API pages without counting. */
 type Page<T> = {
   items: T[];
-  total: number | null;
+  total: number;
   prev: PageAnchor | null;
   next: PageAnchor | null;
 };
@@ -128,8 +127,7 @@ export async function loadReviewQueue(context: Context) {
   // the tab can say "20+".
   const probes = await Promise.all(
     visible.map(async (key) => {
-      const page_size = key === "reports" || key === "versions" ? address.page_size : 1;
-      return { key, ...(await list(key, { offset: 0, page_size })) };
+      return { key, ...(await list(key, { offset: 0, page_size: 1 })) };
     }),
   );
   const tab =
@@ -143,28 +141,20 @@ export async function loadReviewQueue(context: Context) {
   ]);
   if (listing.items.length === 0 && address.offset > 0) throw new ApiError(404);
 
-  const links =
-    listing.total === null
-      ? null
-      : pageLinks(context.url, address, { ...listing, total: listing.total });
+  const links = pageLinks(context.url, address, listing);
   const pagination = {
     prevHref: listing.prev && pageHref(context.url, listing.prev),
     nextHref: listing.next && pageHref(context.url, listing.next),
-    pages: links?.pages,
-    range: links?.range,
+    pages: links.pages,
+    range: links.range,
   };
 
   const done = reviewRoute.read(context.url).done ?? "";
   return {
     tab,
-    tabs: probes.map(({ key, total, items, next }) => ({
+    tabs: probes.map(({ key, total }) => ({
       key,
-      count:
-        total !== null
-          ? m.reviewCount({ count: total })
-          : next === null
-            ? m.reviewCount({ count: items.length })
-            : m.reviewCountMore({ count: items.length }),
+      count: m.reviewCount({ count: total }),
       href: reviewRoute.href({ query: { tab: key } }),
     })),
     listing,
@@ -230,32 +220,26 @@ export async function loadReviewQueue(context: Context) {
       case "reports": {
         return {
           tab,
-          ...uncounted(
-            await load(
-              catalogueReportList({
-                client,
-                headers,
-                query: { offset: address.offset, limit: address.page_size + 1 },
-              }),
-            ),
-            address,
-          ),
+          ...(await load(
+            catalogueReportList({
+              client,
+              headers,
+              query: address,
+            }),
+          )),
         };
       }
       case "versions": {
         return {
           tab,
-          ...uncounted(
-            await load(
-              reviewQueueItems({
-                client,
-                headers,
-                path: { queue_key: "versions" },
-                query: { offset: address.offset, limit: address.page_size + 1 },
-              }),
-            ),
-            address,
-          ),
+          ...(await load(
+            reviewQueueItems({
+              client,
+              headers,
+              path: { queue_key: "versions" },
+              query: address,
+            }),
+          )),
         };
       }
     }
@@ -344,14 +328,4 @@ export async function loadReviewQueue(context: Context) {
       }
     }
   }
-}
-
-/** Page a list fetched one item past the page, which says whether there is a next page. */
-function uncounted<T>(items: T[], { offset, page_size }: Address): Page<T> {
-  return {
-    items: items.slice(0, page_size),
-    total: null,
-    prev: offset > 0 ? { offset: Math.max(0, offset - page_size) } : null,
-    next: items.length > page_size ? { offset: offset + page_size } : null,
-  };
 }

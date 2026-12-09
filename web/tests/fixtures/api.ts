@@ -1163,6 +1163,7 @@ async function routeRequest(request: Request): Promise<Response> {
   }
 
   if (url.pathname === "/v1/builds") return json(buildPage(url) satisfies BuildsListResponse);
+  if (url.pathname === "/v1/builds/choices") return json(recordChoices(url));
   if (url.pathname === "/v1/builds/openings")
     return json([
       { expression: "5x5", builds: 1 },
@@ -1205,7 +1206,8 @@ async function routeRequest(request: Request): Promise<Response> {
   if (url.pathname.startsWith("/v1/review-queues/reports") && session(request).user !== null) {
     const user = cookie(request, "__Host-squid_session") ?? "";
     if (url.pathname === "/v1/review-queues/reports" && request.method === "GET")
-      return json(
+      return reviewPage(
+        url,
         (
           [
             {
@@ -1402,6 +1404,7 @@ async function routeRequest(request: Request): Promise<Response> {
             id: "tag:1",
             title: "Seamless",
             metadata_kind: "tag",
+            slug: "seamless",
             description: "A seamless opening.",
             aliases: ["full seamless"],
           },
@@ -1480,10 +1483,21 @@ server.listen(port, "0.0.0.0");
 
 console.info(JSON.stringify({ event: "fixture_api_started", port, frozen_date: frozenDate }));
 
+function reviewPage(url: URL, items: unknown[]) {
+  const offset = Number(url.searchParams.get("offset") ?? 0);
+  const size = Number(url.searchParams.get("page_size") ?? 20);
+  return json({
+    items: items.slice(offset, offset + size),
+    total: items.length,
+    prev: offset ? { offset: Math.max(offset - size, 0) } : null,
+    next: offset + size < items.length ? { offset: offset + size } : null,
+  });
+}
+
 /** One waiting item in each staff queue other than reports, for the moderator. */
 function reviewQueueItem(request: Request, url: URL): Response | undefined {
   if (!session(request).permissions.includes("catalogue.report.list")) return undefined;
-  const page = (items: unknown[]) => json({ items, total: items.length, next: null, prev: null });
+  const page = (items: unknown[]) => reviewPage(url, items);
   const actor = { display_name: "squidder", account_id: "00000000-0000-4000-8000-000000000011" };
   const week = new Date(Date.now() - 7 * 86_400_000).toISOString();
   if (request.method === "POST" && url.pathname === "/v1/tags/proposals/5/approve")
@@ -1508,6 +1522,7 @@ function reviewQueueItem(request: Request, url: URL): Response | undefined {
           voters: null,
           build: { ...detail, status: "pending" },
           submitted_by: actor,
+          created_at: week,
         },
       ] satisfies ReviewVoteSummary[]);
     }
@@ -1570,6 +1585,10 @@ function reviewQueueItem(request: Request, url: URL): Response | undefined {
           id: "00000000-0000-4000-8000-000000000041",
           run_id: "00000000-0000-4000-8000-000000000042",
           source_message_id: 1,
+          source_content: null,
+          source_link: null,
+          linked_builds: [detail],
+          build: detail,
           spec: {},
           build_id: 1,
           expected_revision: 1,
@@ -1581,8 +1600,14 @@ function reviewQueueItem(request: Request, url: URL): Response | undefined {
       ] satisfies RecalculationProposalResponse[]);
     }
     case "/v1/review-queues/versions/items": {
-      return json([
-        { id: "1:Java 1.21.4", subject: "build", subject_id: "1", description: "Java 1.21.4" },
+      return page([
+        {
+          build: detail,
+          id: "1:Java 1.21.4",
+          subject: "build",
+          subject_id: "1",
+          description: "Java 1.21.4",
+        },
       ] satisfies ReviewItem[]);
     }
     case "/v1/tags/proposals": {
