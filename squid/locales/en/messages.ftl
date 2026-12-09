@@ -1217,10 +1217,10 @@ bot-starboard-screen-up = Up
 # squid/bot/catalogue/browse.py:310, squid/bot/catalogue/browse.py:353
 bot-submission-build-browse-approve = Approve
 
-# squid/bot/catalogue/browse.py:486
+# squid/bot/catalogue/browse.py:487
 bot-submission-build-browse-build-catalogue = Build catalogue
 
-# squid/bot/catalogue/browse.py:1223
+# squid/bot/catalogue/browse.py:1227
 bot-submission-build-browse-build-id = Build ID
 
 # squid/bot/catalogue/browse.py:361
@@ -1238,16 +1238,16 @@ bot-submission-build-browse-download-result = Download result
 # squid/bot/catalogue/schematics/tools.py:96
 bot-submission-build-browse-download-schematic = Download
 
-# squid/bot/catalogue/browse.py:887
+# squid/bot/catalogue/browse.py:888
 bot-submission-build-browse-edit = Edit
 
 # squid/bot/catalogue/browse.py:256
 bot-submission-build-browse-loading-build = Loading build.
 
-# squid/bot/catalogue/browse.py:1221
+# squid/bot/catalogue/browse.py:1225
 bot-submission-build-browse-open-build = Open build
 
-# squid/bot/catalogue/browse.py:705
+# squid/bot/catalogue/browse.py:706
 bot-submission-build-browse-open-by-id = Open by ID
 
 # squid/bot/catalogue/schematics/tools.py:368
@@ -1789,13 +1789,13 @@ bot-voting-vote-deletion-vote-opened = Deletion vote opened.
 # squid/bot/voting/cog.py:174
 bot-voting-vote-you-may-no-longer-publish-a-poll = You may no longer publish a poll to every server.
 
-# squid/bot/catalogue/browse.py:1184
+# squid/bot/catalogue/browse.py:1188
 browse-query-all-builds = All builds
 
-# squid/bot/catalogue/browse.py:1184
+# squid/bot/catalogue/browse.py:1188
 browse-query-all-records = All records
 
-# squid/bot/catalogue/browse.py:765
+# squid/bot/catalogue/browse.py:766
 browse-query-summary = { $query } · { $sort }
 
 # squid/bot/submission/attachments.py:63
@@ -1804,28 +1804,28 @@ build-attachment-type-rejected = `{ $filename }` is not a file type this command
 # squid/bot/submission/attachments.py:69
 build-attachment-types-help = Attach an image, a video, or a Minecraft schematic file.
 
-# squid/bot/catalogue/browse.py:682
+# squid/bot/catalogue/browse.py:683
 build-browse-all-builds = Builds
 
 # squid/bot/catalogue/browse.py:292
 build-browse-iterate = Submit an iteration
 
-# squid/bot/catalogue/browse.py:698
+# squid/bot/catalogue/browse.py:699
 build-browse-record-tools = Record tools
 
-# squid/bot/catalogue/browse.py:690
+# squid/bot/catalogue/browse.py:691
 build-browse-records = Records
 
 # squid/bot/catalogue/browse.py:284
 build-browse-view-web = View build on web
 
-# squid/bot/catalogue/browse.py:712
+# squid/bot/catalogue/browse.py:713
 build-browse-web = Browse on web
 
-# squid/bot/catalogue/browse.py:769
+# squid/bot/catalogue/browse.py:770
 build-browser-close-search = Done
 
-# squid/bot/catalogue/browse.py:771
+# squid/bot/catalogue/browse.py:772
 build-browser-edit-search = Edit search
 
 # squid/bot/submission/ui/category_change.py:96
@@ -1897,13 +1897,13 @@ build-compatibility-report-saved = Compatibility report saved.
 # squid/bot/catalogue/build_feedback.py:250, squid/bot/submission/cog.py:430
 build-compatibility-works = Works
 
-# squid/bot/catalogue/browse.py:1135
+# squid/bot/catalogue/browse.py:1139
 build-creators-heading = Creators of { $title }
 
-# squid/bot/catalogue/browse.py:1152
+# squid/bot/catalogue/browse.py:1156
 build-credit-open-page = Open creator page
 
-# squid/bot/catalogue/browse.py:1154
+# squid/bot/catalogue/browse.py:1158
 build-credit-search-name = Builds credited to this name
 
 # squid/bot/submission/ui/saved_drafts.py:66
@@ -2059,7 +2059,7 @@ build-editor-stale-form = These answers changed while the form was open. Open it
 # squid/bot/submission/ui/build_edit.py:481
 build-editor-unlisted = Not in the catalogue: { $names }
 
-# squid/bot/catalogue/browse.py:754, squid/bot/catalogue/browse.py:952
+# squid/bot/catalogue/browse.py:755, squid/bot/catalogue/browse.py:953
 build-id-not-visible = No visible build has that ID.
 
 # squid/bot/submission/build_card.py:281
@@ -2074,16 +2074,16 @@ build-input-time-invalid = Enter a time such as 30gt, 15rt, or 1.5s.
 # squid/core/builds/application/input.py:19
 build-input-time-unit = Add a unit: gt for game ticks, rt for redstone ticks, or s for seconds.
 
-# squid/bot/catalogue/browse.py:487
+# squid/bot/catalogue/browse.py:488
 build-list-empty = No builds are available.
 
 # squid/bot/posts/renderers.py:59
 build-post-creators = Creators
 
-# squid/bot/catalogue/browse.py:902, squid/bot/posts/renderers.py:69
+# squid/bot/catalogue/browse.py:903, squid/bot/posts/renderers.py:69
 build-post-report = Report
 
-# squid/bot/catalogue/browse.py:895, squid/bot/posts/renderers.py:64
+# squid/bot/catalogue/browse.py:896, squid/bot/posts/renderers.py:64
 build-post-versions = Versions
 
 # squid/bot/catalogue/build_feedback.py:94
@@ -2328,10 +2328,10 @@ catalogue-command-private-name = private
 # squid/core/catalogue/domain/titles.py:366
 catalogue-piston-extender-length = Piston extender length must be positive.
 
-# squid/bot/catalogue/browse.py:838, squid/bot/catalogue/search/help.py:225
+# squid/bot/catalogue/browse.py:839, squid/bot/catalogue/search/help.py:225
 catalogue-search-help = Search help
 
-# squid/bot/catalogue/browse.py:643
+# squid/bot/catalogue/browse.py:644
 catalogue-search-help-close = Close help
 
 # squid/core/catalogue/domain/title_terms.py:26
@@ -2577,13 +2577,13 @@ cli-auth-too-many-cli = Too many CLI authorization requests are active.
 # squid/core/cli_auth/errors.py:73
 cli-cli-device-proof-invalid = The CLI device proof is invalid.
 
-# squid/core/collections/infrastructure/repository.py:371
+# squid/core/collections/infrastructure/repository.py:372
 collection-duplicate-entry = This item is already in the collection.
 
-# squid/core/collections/service.py:248
+# squid/core/collections/service.py:250
 collection-entry-limit = A collection can hold up to 500 entries.
 
-# squid/core/collections/service.py:172
+# squid/core/collections/service.py:174
 collection-limit = You can have up to 200 collections.
 
 # squid/bot/permissions_cog.py:48
@@ -3379,7 +3379,7 @@ diagnostics-delete-warning = This permanently deletes reports that have not expi
 # squid/core/diagnostics/domain.py:27
 diagnostics-error-report-not-found = Error report not found
 
-# squid/core/diagnostics/application.py:86
+# squid/core/diagnostics/application.py:88
 diagnostics-error-report-retention = Error report retention must be at least one hour.
 
 # squid/bot/diagnostics/screen.py:243
@@ -4171,7 +4171,7 @@ guided-search-query-title = Search query
 # squid/bot/catalogue/search/filters.py:270
 guided-search-remove-clause = Remove
 
-# squid/bot/catalogue/browse.py:844
+# squid/bot/catalogue/browse.py:845
 guided-search-reset = Reset
 
 # squid/bot/catalogue/search/filters.py:500
@@ -4843,7 +4843,7 @@ minecraft-auth-server-profile-length = Server profile { $label } must contain 1 
 # squid/core/minecraft_auth/errors.py:131
 minecraft-auth-too-many-authorization = Too many authorization challenges are active.
 
-# squid/bot/catalogue/browse.py:1128, squid/bot/catalogue/browse.py:623, squid/bot/catalogue/build_feedback.py:44
+# squid/bot/catalogue/browse.py:1132, squid/bot/catalogue/browse.py:624, squid/bot/catalogue/build_feedback.py:44
 navigation-build-unavailable = That build is unavailable.
 
 # squid/bot/submission/ui/drafts.py:584
@@ -5661,7 +5661,7 @@ record-browse-tie-count = { $count } tied builds
 # squid/bot/catalogue/record_browser.py:142, squid/bot/catalogue/search/results.py:434
 record-browse-title = Records
 
-# squid/bot/catalogue/browse.py:805
+# squid/bot/catalogue/browse.py:806
 record-browser-all = All criteria
 
 # squid/bot/catalogue/record_display.py:105
