@@ -77,11 +77,21 @@ class PostgresAttachmentIntake:
         if for_update:
             # Registration takes the same draft lock before adding a processor reference.
             await _locked_draft(session, draft_id)
-        rows = await session.scalars(
-            select(SubmissionSuppliedAttachment)
-            .where(SubmissionSuppliedAttachment.draft_id == draft_id)
-            .order_by(SubmissionSuppliedAttachment.source_id)
-        )
+        return await self._attachments(session, draft_id)
+
+    async def get(self, draft_id: UUID, source_id: UUID) -> SuppliedAttachment:
+        attachments = await self._attachments(self._active_session(), draft_id, source_id)
+        if not attachments:
+            raise NotFoundError
+        return attachments[0]
+
+    async def _attachments(
+        self, session: AsyncSession, draft_id: UUID, source_id: UUID | None = None
+    ) -> tuple[SuppliedAttachment, ...]:
+        query = select(SubmissionSuppliedAttachment).where(SubmissionSuppliedAttachment.draft_id == draft_id)
+        if source_id is not None:
+            query = query.where(SubmissionSuppliedAttachment.source_id == source_id)
+        rows = await session.scalars(query.order_by(SubmissionSuppliedAttachment.source_id))
         retained = {
             row.source_id: SuppliedAttachment(
                 row.source_id,
@@ -95,6 +105,8 @@ class PostgresAttachmentIntake:
         draft = await session.get(SubmissionDraft, draft_id)
         if draft is not None:
             for source in TypeAdapter(tuple[SubmissionSourceFile, ...]).validate_python(draft.source_files):
+                if source_id is not None and source.id != source_id:
+                    continue
                 actual = retained.get(source.id)
                 retained[source.id] = SuppliedAttachment(
                     source.id,

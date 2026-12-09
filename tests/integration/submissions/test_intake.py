@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.actors import UserActor
 from squid.core.builds.form import CheckedInFormManifestRegistry
-from squid.core.errors import ConflictError
+from squid.core.errors import ConflictError, NotFoundError
 from squid.core.media.domain import MediaLimits
 from squid.core.media.domain.jobs import MediaJobStatus
 from squid.core.submissions.application.drafts import SubmissionDraftService
@@ -119,6 +119,9 @@ async def test_source_manifest_blocks_even_if_process_dies_before_reserving_down
     intake = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
     assert await transact(intake, lambda uow: uow.attachment_intake.issues_for_draft(draft.snapshot.id))
     pending = (await transact(intake, lambda uow: uow.attachment_intake.list(draft.snapshot.id)))[0]
+    assert await transact(intake, lambda uow: uow.attachment_intake.get(draft.snapshot.id, source.id)) == pending
+    with pytest.raises(NotFoundError):
+        await transact(intake, lambda uow: uow.attachment_intake.get(draft.snapshot.id, uuid4()))
     assert pending.status is IntakeStatus.PENDING
     assert pending.source == source
     await transact(intake, lambda uow: uow.attachment_intake.reserve(draft, pending), commit=True)

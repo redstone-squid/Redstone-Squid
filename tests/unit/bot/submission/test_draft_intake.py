@@ -44,8 +44,8 @@ class Intake(SubmissionAttachmentIntake):
         return self.files[source_id]
 
     @override
-    async def list(self, draft_id: UUID) -> tuple[SuppliedAttachment, ...]:
-        return tuple(self.files.values())
+    async def get(self, draft_id: UUID, source_id: UUID) -> SuppliedAttachment:
+        return self.files[source_id]
 
     @override
     async def register_file(self, draft_id: UUID, source_id: UUID, path: Path, content_type: str | None) -> None:

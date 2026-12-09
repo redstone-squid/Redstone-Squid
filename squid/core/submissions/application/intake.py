@@ -42,6 +42,7 @@ class AttachmentIntakeRepository(Protocol):
 
     async def issues_for_draft(self, draft_id: UUID) -> tuple[SubmissionAttentionIssue, ...]: ...
     async def reserve(self, draft: StoredDraft, attachment: SuppliedAttachment) -> None: ...
+    async def get(self, draft_id: UUID, source_id: UUID) -> SuppliedAttachment: ...
     async def list(self, draft_id: UUID, *, for_update: bool = False) -> tuple[SuppliedAttachment, ...]: ...
     async def set_status(self, draft_id: UUID, source_id: UUID, status: IntakeStatus) -> None: ...
 
@@ -99,11 +100,7 @@ class SubmissionAttachmentIntake:
         actor = self._actor
         async with self._uow_factory() as uow:
             draft = await self._drafts.get_accessible_in(uow, draft_id, actor)
-            attachment = next(
-                (item for item in await uow.attachment_intake.list(draft_id) if item.id == source_id), None
-            )
-        if attachment is None:
-            raise NotFoundError
+            attachment = await uow.attachment_intake.get(draft_id, source_id)
         if attachment.status is IntakeStatus.DISCARDED and not attachment.history_managed:
             message = "This supplied file was discarded; supply a new file identifier."
             raise ConflictError(message)
@@ -166,6 +163,11 @@ class SubmissionAttachmentIntake:
             await self._drafts.get_accessible_in(uow, draft_id, actor)
             await uow.attachment_intake.set_status(draft_id, source_id, IntakeStatus.FAILED)
             await uow.commit()
+
+    async def get(self, draft_id: UUID, source_id: UUID) -> SuppliedAttachment:
+        async with self._uow_factory() as uow:
+            await self._drafts.get_accessible_in(uow, draft_id, self._actor)
+            return await uow.attachment_intake.get(draft_id, source_id)
 
     async def list(self, draft_id: UUID) -> tuple[SuppliedAttachment, ...]:
         actor = self._actor

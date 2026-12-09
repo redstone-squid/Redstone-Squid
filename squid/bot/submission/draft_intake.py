@@ -106,7 +106,7 @@ async def receive_attachment(
     Download and registration failures are recorded and logged instead of raised,
     allowing the rest of an attachment bundle to continue. Cancellation propagates.
     """
-    retained = next(item for item in await application.submission_intake.list(draft_id) if item.id == source_id)
+    retained = await application.submission_intake.get(draft_id, source_id)
     if retained.status is IntakeStatus.READY:
         return
     try:
@@ -157,7 +157,7 @@ async def receive_retained_file(application: BotApplication, draft_id: UUID, sou
     Ready and discarded sources need no work. Download failures are recorded and
     re-raised so the caller can offer replacement or discard controls.
     """
-    attachment = next(item for item in await application.submission_intake.list(draft_id) if item.id == source_id)
+    attachment = await application.submission_intake.get(draft_id, source_id)
     if attachment.status in {IntakeStatus.READY, IntakeStatus.DISCARDED}:
         return
     source = attachment.source
