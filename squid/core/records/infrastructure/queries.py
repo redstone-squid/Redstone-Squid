@@ -498,9 +498,8 @@ class PostgresRecordQueries:
         """The published patterns, restrictions and showcase tags the listing could be narrowed to.
 
         Patterns and restrictions come from the categories in the listing's scope, available when
-        a category matching the filters other than their own has them. A door category with an
-        expansion subtype also offers the generic Expandable tag. Showcase tags come from current
-        holders' builds.
+        a category matching the filters other than their own has them or a narrower tier.
+        Showcase tags come from current holders' builds.
         """
         session = self._active_session()
         # Adding an alternative can bring back categories excluded by the current tag selection.
@@ -515,16 +514,29 @@ class PostgresRecordQueries:
             version=filters.version,
         )
         tags = (await session.scalars(select(TagDefinition).where(~TagDefinition.withdrawn))).all()
-        expandable = OFFICIAL_TAGS.expansion(Expansion.EXPANDABLE).key
-        subtypes = {tag.id for tag in tags if tag.stable_key in OFFICIAL_TAGS.expansion_keys - {expandable}}
-        expandable_ids = {tag.id for tag in tags if tag.stable_key == expandable}
+        parents: dict[int, set[int]] = defaultdict(set)
+        for child, parent in await session.execute(
+            select(TagRelation.source_tag_id, TagRelation.target_tag_id).where(TagRelation.relation_kind == "is_a")
+        ):
+            parents[child].add(parent)
+
+        def with_broader(ids: set[int]) -> set[int]:
+            expanded = ids.copy()
+            pending = list(ids)
+            while pending:
+                for parent in parents.get(pending.pop(), ()):
+                    if parent not in expanded:
+                        expanded.add(parent)
+                        pending.append(parent)
+            return expanded
+
         pattern_filters = replace(tag_filters, pattern_slugs=())
         restriction_filters = replace(tag_filters, unrestricted=False)
         found: dict[RecordListFilters, tuple[set[int], set[int]]] = {}
         for each in (scope, pattern_filters, restriction_filters):
             if each not in found:
-                types, restrictions, door_restrictions = await self._category_tags(each)
-                found[each] = types, restrictions | (expandable_ids if door_restrictions & subtypes else set())
+                types, restrictions = await self._category_tags(each)
+                found[each] = types, with_broader(restrictions)
         known_types, known_restrictions = found[scope]
         types = found[pattern_filters][0]
         restrictions = found[restriction_filters][1]
@@ -562,20 +574,15 @@ class PostgresRecordQueries:
             "tags": options(TagSemanticKind.SHOWCASE, showcase, showcase),
         }
 
-    async def _category_tags(self, filters: RecordListFilters) -> tuple[set[int], set[int], set[int]]:
-        """The type IDs, restriction IDs and door restriction IDs of the categories matching `filters`."""
+    async def _category_tags(self, filters: RecordListFilters) -> tuple[set[int], set[int]]:
+        """The type and restriction IDs of the categories matching `filters`."""
         types: set[int] = set()
         restrictions: set[int] = set()
-        door_restrictions: set[int] = set()
-        rows = (await self._current(filters)).with_only_columns(
-            RecordCategory.build_kind, RecordCategory.type_ids, RecordCategory.restriction_ids
-        )
-        for kind, type_ids, restriction_ids in await self._active_session().execute(rows.distinct()):
+        rows = (await self._current(filters)).with_only_columns(RecordCategory.type_ids, RecordCategory.restriction_ids)
+        for type_ids, restriction_ids in await self._active_session().execute(rows.distinct()):
             types.update(type_ids)
             restrictions.update(restriction_ids)
-            if kind == BuildKind.DOOR:
-                door_restrictions.update(restriction_ids)
-        return types, restrictions, door_restrictions
+        return types, restrictions
 
     async def list_holder_changes(
         self, *, filters: RecordListFilters = ALL_RECORDS, limit: int
