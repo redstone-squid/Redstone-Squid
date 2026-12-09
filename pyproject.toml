@@ -407,6 +407,7 @@ markers = [
   "docker: requires a local Unix-socket Docker daemon",
   "external: opt-in tests that require live third-party services",
   "schematic: requires the optional native schematic engine",
+  "storage_postgres: exercises the PostgreSQL storage backend",
   "render: requires the schematic engine plus a resource pack and a working GPU adapter",
 ]
 

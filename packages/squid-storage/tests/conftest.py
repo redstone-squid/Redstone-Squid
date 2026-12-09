@@ -40,7 +40,7 @@ async def postgres_pool(storage_postgres_dsn: str) -> AsyncIterator[Pool]:
         yield pool
 
 
-@pytest.fixture(params=["memory", "sqlite", "postgres"])
+@pytest.fixture(params=["memory", "sqlite", pytest.param("postgres", marks=pytest.mark.storage_postgres)])
 async def backend(request: pytest.FixtureRequest, tmp_path: Path) -> AsyncIterator[StorageBackend]:
     async with AsyncExitStack() as stack:
         pool = None

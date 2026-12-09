@@ -3,9 +3,12 @@
 from datetime import timedelta
 
 import anyio
+import pytest
 from asyncpg import Pool
 
 from squid_storage import AdmissionToken, ClaimToken, PostgresScopedStore, PostgresSessionStore, Slot, json_codec
+
+pytestmark = pytest.mark.storage_postgres
 
 
 async def test_postgres_admissions_serialize_unused_destination_keys(postgres_pool: Pool) -> None:
