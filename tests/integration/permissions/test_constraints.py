@@ -2,53 +2,14 @@
 
 from collections.abc import Iterator
 
-import psycopg2
 import pytest
-from alembic import command
-from alembic.config import Config
-from sqlalchemy import create_engine, text
+from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.exc import DBAPIError
-from testcontainers.postgres import PostgresContainer
-
-PERMISSION_DATABASE = "redstone_squid_permissions"
 
 
 @pytest.fixture
-def permission_database_url(postgres_container: PostgresContainer) -> Iterator[str]:
-    """Create an empty isolated database; migrated_engine applies the migration chain."""
-    admin_url = postgres_container.get_connection_url(driver="psycopg2")
-    admin_dsn = admin_url.replace("postgresql+psycopg2://", "postgresql://")
-    connection = psycopg2.connect(admin_dsn)
-    try:
-        connection.autocommit = True
-        with connection.cursor() as cursor:
-            cursor.execute(f'CREATE DATABASE "{PERMISSION_DATABASE}"')
-    finally:
-        connection.close()
-
-    url = admin_url.rsplit("/", maxsplit=1)[0] + f"/{PERMISSION_DATABASE}"
-    try:
-        yield url
-    finally:
-        connection = psycopg2.connect(admin_dsn)
-        try:
-            connection.autocommit = True
-            with connection.cursor() as cursor:
-                cursor.execute(
-                    "SELECT pg_terminate_backend(pid) FROM pg_stat_activity "
-                    "WHERE datname = %s AND pid <> pg_backend_pid()",
-                    (PERMISSION_DATABASE,),
-                )
-                cursor.execute(f'DROP DATABASE "{PERMISSION_DATABASE}"')
-        finally:
-            connection.close()
-
-
-@pytest.fixture
-def migrated_engine(permission_database_url: str, monkeypatch: pytest.MonkeyPatch):
-    monkeypatch.setenv("SQUID_DATABASE_URL", permission_database_url)
-    command.upgrade(Config(toml_file="pyproject.toml"), "head")
-    engine = create_engine(permission_database_url)
+def migrated_engine(migrated_database_url: str) -> Iterator[Engine]:
+    engine = create_engine(migrated_database_url)
     try:
         yield engine
     finally:

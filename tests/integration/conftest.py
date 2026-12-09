@@ -60,10 +60,10 @@ def migrated_database_admin_url(postgres_container: PostgresContainer) -> str:
 
 
 @pytest.fixture
-async def migrated_session_factory(
+def migrated_database_url(
     migrated_database_admin_url: str,
     monkeypatch: pytest.MonkeyPatch,
-) -> AsyncIterator[async_sessionmaker[AsyncSession]]:
+) -> Generator[str]:
     """Give each test its own database at Alembic head."""
     database_name = f"redstone_squid_{uuid.uuid4().hex}"
     database = sql.Identifier(database_name)
@@ -75,10 +75,17 @@ async def migrated_session_factory(
         connection.autocommit = True
         with connection.cursor() as cursor:
             cursor.execute(sql.SQL("CREATE DATABASE {} TEMPLATE squid_test_template").format(database))
-        engine = create_async_engine(database_url.replace("postgresql+psycopg2://", "postgresql+asyncpg://"))
         try:
-            yield async_sessionmaker(engine, expire_on_commit=False)
+            yield database_url
         finally:
-            await engine.dispose()
             with connection.cursor() as cursor:
                 cursor.execute(sql.SQL("DROP DATABASE {} WITH (FORCE)").format(database))
+
+
+@pytest.fixture
+async def migrated_session_factory(migrated_database_url: str) -> AsyncIterator[async_sessionmaker[AsyncSession]]:
+    engine = create_async_engine(migrated_database_url.replace("postgresql+psycopg2://", "postgresql+asyncpg://"))
+    try:
+        yield async_sessionmaker(engine, expire_on_commit=False)
+    finally:
+        await engine.dispose()
