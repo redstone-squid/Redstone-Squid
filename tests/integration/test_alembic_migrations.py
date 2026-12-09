@@ -1353,15 +1353,12 @@ def test_sponsor_migration_refuses_unresolved_legacy_attribution(
 
 
 def test_alembic_detects_managed_function_and_trigger_drift(
-    migration_database_url: str,
-    monkeypatch: pytest.MonkeyPatch,
+    migrated_database_url: str,
 ) -> None:
     """Changed functions and missing triggers are surfaced by Alembic autogenerate."""
-    monkeypatch.setenv("SQUID_DATABASE_URL", migration_database_url)
     config = Config(toml_file="pyproject.toml")
-    command.upgrade(config, "head")
 
-    engine = create_engine(migration_database_url)
+    engine = create_engine(migrated_database_url)
     try:
         with engine.begin() as connection:
             connection.execute(
@@ -1715,13 +1712,10 @@ def test_migration_history_records_the_chain_and_guards_edited_scripts(
 
 
 def test_schema_audit_constraints(
-    migration_database_url: str,
-    monkeypatch: pytest.MonkeyPatch,
+    migrated_database_url: str,
 ) -> None:
     """Reject invalid categories, aliases, and object keys at the database boundary."""
-    monkeypatch.setenv("SQUID_DATABASE_URL", migration_database_url)
-    command.upgrade(Config(toml_file="pyproject.toml"), "head")
-    engine = create_engine(migration_database_url)
+    engine = create_engine(migrated_database_url)
     try:
         with engine.begin() as connection:
             _begin_build_edit(connection)
@@ -1970,13 +1964,10 @@ def _begin_build_edit(connection: Connection) -> None:
 
 
 def test_deleting_a_build_removes_only_its_vote_sessions(
-    migration_database_url: str,
-    monkeypatch: pytest.MonkeyPatch,
+    migrated_database_url: str,
 ) -> None:
     """A build delete must not take generic polls or delete-log votes with it."""
-    monkeypatch.setenv("SQUID_DATABASE_URL", migration_database_url)
-    command.upgrade(Config(toml_file="pyproject.toml"), "head")
-    engine = create_engine(migration_database_url)
+    engine = create_engine(migrated_database_url)
     try:
         with engine.begin() as connection:
             _begin_build_edit(connection)
@@ -2020,13 +2011,10 @@ def test_deleting_a_build_removes_only_its_vote_sessions(
 
 
 def test_role_includes_stay_within_one_guild(
-    migration_database_url: str,
-    monkeypatch: pytest.MonkeyPatch,
+    migrated_database_url: str,
 ) -> None:
     """A role may include global roles and roles of its own guild, but no other guild's roles."""
-    monkeypatch.setenv("SQUID_DATABASE_URL", migration_database_url)
-    command.upgrade(Config(toml_file="pyproject.toml"), "head")
-    engine = create_engine(migration_database_url)
+    engine = create_engine(migrated_database_url)
     try:
         with engine.begin() as connection:
             ids = dict(
@@ -2050,13 +2038,10 @@ def test_role_includes_stay_within_one_guild(
 
 
 def test_build_lease_and_embedding_writes_queue_nothing(
-    migration_database_url: str,
-    monkeypatch: pytest.MonkeyPatch,
+    migrated_database_url: str,
 ) -> None:
     """Only a visible change to a build may queue search, recompute, or Discord work."""
-    monkeypatch.setenv("SQUID_DATABASE_URL", migration_database_url)
-    command.upgrade(Config(toml_file="pyproject.toml"), "head")
-    engine = create_engine(migration_database_url)
+    engine = create_engine(migrated_database_url)
     queues = ("search_projection_queue", "record_recompute_queue", "discord_sync_queue")
     try:
         with engine.begin() as connection:
@@ -2086,13 +2071,10 @@ def test_build_lease_and_embedding_writes_queue_nothing(
 
 
 def test_hardening_constraints(
-    migration_database_url: str,
-    monkeypatch: pytest.MonkeyPatch,
+    migrated_database_url: str,
 ) -> None:
     """Reject builds without their category's subtype row, duplicate versions, and duplicate valid codes."""
-    monkeypatch.setenv("SQUID_DATABASE_URL", migration_database_url)
-    command.upgrade(Config(toml_file="pyproject.toml"), "head")
-    engine = create_engine(migration_database_url)
+    engine = create_engine(migrated_database_url)
     try:
         with engine.begin() as connection:
             account = connection.execute(text("INSERT INTO accounts DEFAULT VALUES RETURNING id")).scalar_one()
