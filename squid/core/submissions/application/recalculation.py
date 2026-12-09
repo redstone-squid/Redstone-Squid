@@ -26,6 +26,7 @@ from squid.core.pagination import FIRST_PAGE, ChronologicalSort, Page, PageSelec
 from squid.core.permissions.application import PermissionService
 from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_EDIT, BUILD_SUBMISSION_RECALC
 from squid.core.submissions.application.recalculation_values import (
+    CorrectionSource,
     RecalculationProposal,
     RecalculationProposalFilters,
     RecalculationProposalSort,
@@ -36,6 +37,7 @@ from squid.core.unit_of_work import UnitOfWorkFactory
 class RecalculationProposalRepository(Protocol):
     """Retain candidates and atomically commit their approved build revision."""
 
+    async def sources(self, message_ids: set[int]) -> dict[int, CorrectionSource]: ...
     async def create(self, proposal: RecalculationProposal) -> RecalculationProposal: ...
     async def get(self, proposal_id: UUID) -> RecalculationProposal | None: ...
     async def list_for_source(self, source_message_id: int) -> tuple[RecalculationProposal, ...]: ...
@@ -114,6 +116,12 @@ class RecalculationProposalService:
                 raise NotFoundError
             await self._require_read_access(uow, (proposal,), actor)
             return proposal
+
+    async def sources(self, proposals: Sequence[RecalculationProposal]) -> dict[int, CorrectionSource]:
+        """Load evidence for the proposals the caller can review."""
+        async with self._uow_factory() as uow:
+            await self._require_read_access(uow, proposals, self._actor)
+            return await uow.recalculation_proposals.sources({p.source_message_id for p in proposals})
 
     async def list_for_source(
         self,

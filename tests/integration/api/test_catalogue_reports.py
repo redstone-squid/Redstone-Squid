@@ -12,6 +12,7 @@ from squid.core.builds.domain import BuildCategory, BuildStatus
 from squid.core.builds.models import OtherBuild
 from squid.core.edits.application import EditRunner
 from squid.core.errors import AuthenticationError, AuthorizationError, NotFoundError, ValidationError
+from squid.core.pagination import FIRST_PAGE
 from squid.core.permissions.application import PermissionService
 from squid.core.records.application.queries import PublicRecordQueryService
 from squid.core.records.domain import BuildKind, RecordCriterion
@@ -91,7 +92,7 @@ async def test_reports_group_by_build_and_kind_until_resolved(
     )
 
     builds.get_many.return_value = [build]
-    cases = await reports(actor=as_(staff.id, owner=True).effective).open_cases(0, 10)
+    cases = (await reports(actor=as_(staff.id, owner=True).effective).open_cases(FIRST_PAGE, 10)).items
     assert [(c.group.kind, [r.note for r in c.group.reports]) for c in cases] == [
         (ReportKind.INCORRECT_DATA, ["3x3", "Slower"]),
         (ReportKind.WRONG_CATEGORY, [None]),
@@ -201,7 +202,11 @@ async def test_signed_out_visitors_report_after_the_human_check(
     assert first != second
 
     builds.get_many.return_value = [build]
-    cases = await reports(human_check)(actor=UserActor(account_id=submitter.id, is_bot_owner=True)).open_cases(0, 10)
+    cases = (
+        await reports(human_check)(actor=UserActor(account_id=submitter.id, is_bot_owner=True)).open_cases(
+            FIRST_PAGE, 10
+        )
+    ).items
     assert [[case.reporter(r) for r in case.group.reports] for case in cases] == [[None, None]]
 
 
@@ -280,7 +285,7 @@ async def test_record_reports_name_another_build_and_only_moderators_close_them(
     )
     assert again == first
 
-    [case] = await reports(actor=as_moderator.effective).open_cases(0, 10)
+    [case] = (await reports(actor=as_moderator.effective).open_cases(FIRST_PAGE, 10)).items
     assert (case.build, case.record, case.group.kind) == (None, detail, ReportKind.BETTER_BUILD)
     assert [r.note for r in case.group.reports] == ["An unsubmitted 0.4s door on my server"]
 
@@ -288,4 +293,4 @@ async def test_record_reports_name_another_build_and_only_moderators_close_them(
         await reports(actor=as_member.effective).resolve_record(title.id, ReportStatus.DISMISSED)
     closed = await reports(actor=as_moderator.effective).resolve_record(title.id, ReportStatus.ACTIONED)
     assert [r.id for r in closed] == [first]
-    assert await reports(actor=as_moderator.effective).open_cases(0, 10) == []
+    assert (await reports(actor=as_moderator.effective).open_cases(FIRST_PAGE, 10)).items == ()

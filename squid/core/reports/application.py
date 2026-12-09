@@ -16,6 +16,7 @@ from squid.core.edits.application import EditRunner
 from squid.core.edits.domain import EditCommand, EditValues, LatestRevision
 from squid.core.errors import AuthenticationError, NotFoundError, ValidationError
 from squid.core.i18n import tr
+from squid.core.pagination import Page, PageSelector
 from squid.core.permissions.application import PermissionService
 from squid.core.permissions.domain import PermissionCheck
 from squid.core.permissions.domain.catalogue import (
@@ -38,7 +39,9 @@ class CatalogueReportRepository(Protocol):
     async def inbox_group(
         self, offset: int, *, all_builds: bool, submitter_id: int | None
     ) -> tuple[ReportGroup | None, bool]: ...
-    async def open_groups(self, offset: int, limit: int) -> list[ReportGroup]: ...
+    async def open_groups(
+        self, selector: PageSelector, page_size: int, *, all_builds: bool, submitter_id: int | None
+    ) -> Page[ReportGroup]: ...
     async def open_for_build(self, build_id: int) -> list[CatalogueReport]: ...
     async def resolve_build(
         self, build_id: int, kind: ReportKind | None, status: ReportStatus, reviewer_id: int
@@ -146,10 +149,17 @@ class CatalogueReports:
             CatalogueReport(record_id=record_id, kind=ReportKind.BETTER_BUILD, note=note, reporter_id=reporter_id)
         )
 
-    async def open_groups(self, offset: int, limit: int) -> list[ReportGroup]:
-        await self.permissions.require(self._actor, REPORT_LIST)
+    async def open_groups(self, selector: PageSelector, page_size: int) -> Page[ReportGroup]:
+        grants = await self.permissions.check(self._actor, REPORT_LIST, BUILD_SUBMISSION_VIEW_PENDING)
+        can_list, can_view_pending = grants.decisions
+        require_check(PermissionCheck((can_list,)))
         async with self._uow_factory() as uow:
-            return await uow.catalogue_reports.open_groups(offset, limit)
+            return await uow.catalogue_reports.open_groups(
+                selector,
+                page_size,
+                all_builds=isinstance(self._actor, WorkerActor) or can_view_pending.allowed,
+                submitter_id=private_build_submitter(self._actor),
+            )
 
     async def inbox_case(self, offset: int) -> tuple[ReportCase | None, bool]:
         """Load the visible case at offset and report whether another visible case follows."""
@@ -164,12 +174,13 @@ class CatalogueReports:
         cases = await self._cases((group,)) if group is not None else []
         return (cases[0], more) if cases else (None, False)
 
-    async def open_cases(self, offset: int, limit: int) -> list[ReportCase]:
+    async def open_cases(self, selector: PageSelector, page_size: int) -> Page[ReportCase]:
         """Page open groups as `open_groups` does, with their subjects and reporters loaded for moderators.
 
         A group whose build or record has left the public catalogue is left out.
         """
-        return await self._cases(await self.open_groups(offset, limit))
+        page = await self.open_groups(selector, page_size)
+        return Page(tuple(await self._cases(page.items)), page.total, page.next, page.prev)
 
     async def _cases(self, groups: Sequence[ReportGroup]) -> list[ReportCase]:
         build_ids = [g.build_id for g in groups if g.build_id is not None]

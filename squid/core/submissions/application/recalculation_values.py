@@ -14,6 +14,13 @@ from squid.core.builds.models import Build
 from squid.core.errors import JSONValue, ValidationError
 
 
+@dataclass(frozen=True, slots=True)
+class CorrectionSource:
+    content: str | None
+    link: str | None
+    build_ids: tuple[int, ...]
+
+
 class RecalculationProposalStatus(StrEnum):
     """Review state of a proposal; pending ones may still lack a matched build."""
 

@@ -13,6 +13,7 @@ from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.compatibility import PendingVersionResults
 from squid.core.builds.history import BuildEditActor, HistoryOperation
 from squid.core.builds.models import Build
+from squid.core.pagination import Page, PageSelector
 from squid.core.permissions.application.ports import PermissionUnitOfWork
 from squid.core.unit_of_work import UnitOfWork
 
@@ -86,6 +87,8 @@ class BuildRepository(BuildEditing, Protocol):
     async def pending_version_results(
         self, build_id: int | None, offset: int = 0, limit: int | None = None
     ) -> list[PendingVersionResults]: ...
+
+    async def version_result_page(self, selector: PageSelector, page_size: int) -> Page[PendingVersionResults]: ...
 
     async def settle_version_results(
         self, build_id: int, version: str, *, compatible: bool | None, reviewer_id: int

@@ -32,6 +32,7 @@ from squid.core.errors import (
     NotFoundError,
     ValidationError,
 )
+from squid.core.pagination import Page, PageSelector
 from squid.core.permissions.application.services import PermissionService
 from squid.core.permissions.domain.catalogue import (
     BUILD_SUBMISSION_APPROVE,
@@ -198,13 +199,13 @@ class BuildService:
             build = await uow.builds.get_by_id(build_id)
             return build is not None and await self._settles_results(build, self._actor, uow)
 
-    async def pending_version_result_page(self, offset: int, limit: int) -> list[PendingVersionResults]:
+    async def pending_version_result_page(self, selector: PageSelector, page_size: int) -> Page[PendingVersionResults]:
         """Unconfirmed results on every build, grouped by build and release, oldest first."""
         if self._permissions is None:
             raise AuthorizationError
         await self._permissions.require(self._actor, BUILD_SUBMISSION_EDIT)
         async with self._uow_factory() as uow:
-            return await uow.builds.pending_version_results(None, offset, limit)
+            return await uow.builds.version_result_page(selector, page_size)
 
     async def settle_version_results(self, build_id: int, version: str, *, compatible: bool | None) -> list[int | None]:
         """Confirm the waiting results on a release that agree with `compatible`, and reject the rest.

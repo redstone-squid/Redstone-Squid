@@ -1,15 +1,16 @@
 """Discover accessible review queues and report published builds and records."""
 
-from typing import Annotated, Literal, Self
+from typing import Literal, Self
 
 from litestar import Router, get, post
-from litestar.params import FromPath, JSONBody, QueryParameter
+from litestar.params import FromPath, JSONBody
 from pydantic import BaseModel, ConfigDict, Field
 from whenever import Instant
 
 from squid.api.contract import ANONYMOUS, DEVICE, WEB, WEB_WRITE, contract, transport_only
 from squid.api.dependencies import Application, CurrentCaller
 from squid.api.idempotency import reserve_idempotent_before_request
+from squid.api.pagination import CursorParam, OffsetParam, Page, PageSizeParam, resolve_selector
 from squid.api.private_responses import PRIVATE_RESPONSE
 from squid.api.security import requires
 from squid.core.accounts.domain import IdentityProvider
@@ -195,13 +196,14 @@ async def resolve_record_reports(
 async def open_reports(
     caller: CurrentCaller,
     application: Application,
-    offset: Annotated[int, QueryParameter(ge=0)] = 0,
-    limit: Annotated[int, QueryParameter(ge=1, le=100)] = 20,
-) -> list[ReportGroupView]:
+    offset: OffsetParam = None,
+    cursor: CursorParam = None,
+    page_size: PageSizeParam = 20,
+) -> Page[ReportGroupView]:
     """Page open reports grouped by build or record and kind, oldest first."""
     caller.require_account_id()
-    cases = await application.catalogue_reports.open_cases(offset, limit)
-    return [ReportGroupView.from_case(case) for case in cases]
+    cases = await application.catalogue_reports.open_cases(resolve_selector(offset=offset, cursor=cursor), page_size)
+    return Page.from_domain(cases, ReportGroupView.from_case)
 
 
 @get(
@@ -266,15 +268,23 @@ async def list_items(
     queue_key: FromPath[str],
     caller: CurrentCaller,
     application: Application,
-    offset: Annotated[int, QueryParameter(ge=0)] = 0,
-    limit: Annotated[int, QueryParameter(ge=1, le=100)] = 20,
-) -> list[ReviewItem]:
+    offset: OffsetParam = None,
+    cursor: CursorParam = None,
+    page_size: PageSizeParam = 20,
+) -> Page[ReviewItem]:
     """Page the queue's pending decisions oldest first."""
     caller.require_account_id()
     for queue in REVIEW_QUEUES:
         if queue.key == queue_key:
             await caller.require(application.permissions, queue.read)
-            return await queue.items(application, offset, limit, actor=caller.context().effective)
+            return Page.from_domain(
+                await queue.items(
+                    application,
+                    resolve_selector(offset=offset, cursor=cursor),
+                    page_size,
+                    actor=caller.context().effective,
+                )
+            )
     raise NotFoundError
 
 

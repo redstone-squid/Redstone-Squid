@@ -5,8 +5,9 @@ from dataclasses import dataclass
 from typing import Protocol, override
 
 from squid.core.actors import Actor
-from squid.core.builds.application import BuildService
-from squid.core.pagination import ChronologicalSort, PageSelector
+from squid.core.builds.application import BuildQueryService, BuildService
+from squid.core.builds.application.queries import PublicBuildSummary
+from squid.core.pagination import ChronologicalSort, Page, PageSelector
 from squid.core.permissions.application import PermissionService
 from squid.core.permissions.domain.catalogue import (
     BUILD_SUBMISSION_EDIT,
@@ -39,12 +40,14 @@ class ReviewQueue(ABC):
     submit: PermissionNode | None = None
     submit_path: str | None = None
 
-    async def items(self, sources: QueueSources, offset: int, limit: int, *, actor: Actor) -> list[ReviewItem]:
+    async def items(
+        self, sources: QueueSources, selector: PageSelector, page_size: int, *, actor: Actor
+    ) -> Page[ReviewItem]:
         await sources.permissions.require(actor, self.read)
-        return await self._pending(sources, offset, limit)
+        return await self._pending(sources, selector, page_size)
 
     @abstractmethod
-    async def _pending(self, sources: QueueSources, offset: int, limit: int) -> list[ReviewItem]: ...
+    async def _pending(self, sources: QueueSources, selector: PageSelector, page_size: int) -> Page[ReviewItem]: ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -55,9 +58,12 @@ class ReviewItem:
     subject: str
     subject_id: str
     description: str | None = None
+    build: PublicBuildSummary | None = None
 
 
 class QueueSources(Protocol):
+    @property
+    def build_queries(self) -> BuildQueryService: ...
     @property
     def permissions(self) -> PermissionService: ...
     @property
@@ -74,73 +80,78 @@ class QueueSources(Protocol):
 
 class BuildReviewQueue(ReviewQueue):
     @override
-    async def _pending(self, sources: QueueSources, offset: int, limit: int) -> list[ReviewItem]:
+    async def _pending(self, sources: QueueSources, selector: PageSelector, page_size: int) -> Page[ReviewItem]:
         votes = await sources.votes.list_reviews(
             ReviewFilters(statuses=(VoteStatus.OPEN,)),
             sort=ReviewSort.OLDEST,
-            selector=PageSelector(offset=offset),
-            page_size=limit,
+            selector=selector,
+            page_size=page_size,
         )
-        return [
+        items = (
             ReviewItem(str(vote.id), "build", str(vote.target.build_id))
             for vote in votes.items
             if isinstance(vote.target, BuildVoteTarget | BuildEditVoteTarget)
-        ]
+        )
+        return Page(tuple(items), votes.total, votes.next, votes.prev)
 
 
 class RecalculationQueue(ReviewQueue):
     @override
-    async def _pending(self, sources: QueueSources, offset: int, limit: int) -> list[ReviewItem]:
+    async def _pending(self, sources: QueueSources, selector: PageSelector, page_size: int) -> Page[ReviewItem]:
         proposals = await sources.submission_recalculations.list_page(
             RecalculationProposalFilters(statuses=(RecalculationProposalStatus.PENDING,)),
             sort=RecalculationProposalSort.OLDEST,
-            selector=PageSelector(offset=offset),
-            page_size=limit,
+            selector=selector,
+            page_size=page_size,
         )
-        return [
+        items = (
             ReviewItem(str(row.id), "build", str(row.build_id))
             if row.build_id is not None
             else ReviewItem(str(row.id), "message", str(row.source_message_id))
             for row in proposals.items
-        ]
+        )
+        return Page(tuple(items), proposals.total, proposals.next, proposals.prev)
 
 
 class TagProposalQueue(ReviewQueue):
     @override
-    async def _pending(self, sources: QueueSources, offset: int, limit: int) -> list[ReviewItem]:
+    async def _pending(self, sources: QueueSources, selector: PageSelector, page_size: int) -> Page[ReviewItem]:
         tags = await sources.tags.proposal_page(
             TagModerationStatus.PENDING,
             sort=ChronologicalSort.OLDEST,
-            selector=PageSelector(offset=offset),
-            page_size=limit,
+            selector=selector,
+            page_size=page_size,
         )
-        return [
+        items = (
             ReviewItem(str(tag.definition.id), "tag", str(tag.definition.id), tag.definition.display_name)
             for tag in tags.items
-        ]
+        )
+        return Page(tuple(items), tags.total, tags.next, tags.prev)
 
 
 class CatalogueReportQueue(ReviewQueue):
     @override
-    async def _pending(self, sources: QueueSources, offset: int, limit: int) -> list[ReviewItem]:
-        groups = await sources.catalogue_reports.open_groups(offset, limit)
+    async def _pending(self, sources: QueueSources, selector: PageSelector, page_size: int) -> Page[ReviewItem]:
+        groups = await sources.catalogue_reports.open_groups(selector, page_size)
         items = []
-        for group in groups:
+        for group in groups.items:
             subject, subject_id = (
                 ("build", group.build_id) if group.build_id is not None else ("record", group.record_id)
             )
             items.append(ReviewItem(f"{subject_id}:{group.kind}", subject, str(subject_id), group.kind.value))
-        return items
+        return Page(tuple(items), groups.total, groups.next, groups.prev)
 
 
 class VersionResultQueue(ReviewQueue):
     @override
-    async def _pending(self, sources: QueueSources, offset: int, limit: int) -> list[ReviewItem]:
-        results = await sources.builds.pending_version_result_page(offset, limit)
-        return [
-            ReviewItem(f"{result.build_id}:{result.version}", "build", str(result.build_id), result.version)
-            for result in results
-        ]
+    async def _pending(self, sources: QueueSources, selector: PageSelector, page_size: int) -> Page[ReviewItem]:
+        results = await sources.builds.pending_version_result_page(selector, page_size)
+        builds = {b.id: b for b in await sources.build_queries.get_summaries([r.build_id for r in results.items])}
+        items = tuple(
+            ReviewItem(f"{r.build_id}:{r.version}", "build", str(r.build_id), r.version, builds.get(r.build_id))
+            for r in results.items
+        )
+        return Page(items, results.total, results.next, results.prev)
 
 
 REVIEW_QUEUES = (

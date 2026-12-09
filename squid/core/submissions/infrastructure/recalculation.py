@@ -13,11 +13,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from whenever import Instant
 
 from squid.core.builds.domain import BuildSpec
+from squid.core.builds.models import BuildSourceMessage
 from squid.core.errors import AuthorizationError, ConflictError, NotFoundError
+from squid.core.messages.domain import MessageRef
+from squid.core.messages.models import Message
 from squid.core.pagination import Page, PageSelector
 from squid.core.persistence.advisory_locks import AdvisoryLockNamespace, lock_uuid
 from squid.core.persistence.paging import KeysetOrder
 from squid.core.submissions.application.recalculation_values import (
+    CorrectionSource,
     RecalculationProposal,
     RecalculationProposalFilters,
     RecalculationProposalSort,
@@ -35,6 +39,26 @@ class PostgresRecalculationProposals:
 
     def __init__(self, session: Callable[[], AsyncSession]) -> None:
         self._session = session
+
+    async def sources(self, message_ids: set[int]) -> dict[int, CorrectionSource]:
+        session = self._session()
+        links = await session.execute(
+            select(BuildSourceMessage.message_id, BuildSourceMessage.build_id)
+            .where(BuildSourceMessage.message_id.in_(message_ids))
+            .order_by(BuildSourceMessage.build_id)
+        )
+        builds: dict[int, list[int]] = {}
+        for message_id, build_id in links:
+            builds.setdefault(message_id, []).append(build_id)
+        messages = await session.scalars(select(Message).where(Message.id.in_(message_ids)))
+        return {
+            m.id: CorrectionSource(
+                m.content,
+                MessageRef(m.id, m.channel_id, m.guild_id).link if m.guild_id else None,
+                tuple(builds.get(m.id, ())),
+            )
+            for m in messages
+        }
 
     async def create(self, proposal: RecalculationProposal) -> RecalculationProposal:
         session = self._session()

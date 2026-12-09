@@ -892,6 +892,35 @@ class BuildRepository:
         rows = await self._session().execute(query)
         return [PendingVersionResults(build, version.name, works, fails) for build, version, works, fails in rows]
 
+    async def version_result_page(self, selector: PageSelector, page_size: int) -> Page[PendingVersionResults]:
+        report = BuildVersionReport
+        groups = (
+            select(
+                report.build_id,
+                report.version_id,
+                func.min(report.id).label("oldest"),
+                func.count().filter(report.outcome == "attested").label("works"),
+                func.count().filter(report.outcome != "attested").label("fails"),
+            )
+            .where(report.status == VersionResultStatus.PENDING)
+            .group_by(report.build_id, report.version_id)
+            .subquery()
+        )
+        session = self._session()
+        total = await session.scalar(select(func.count()).select_from(groups))
+        key = groups.c.oldest
+        page = await KeysetOrder("versions_oldest", key, key, descending=False).page(
+            session,
+            select(groups.c.build_id, Version, groups.c.works, groups.c.fails).join(
+                Version, groups.c.version_id == Version.id
+            ),
+            selector,
+            page_size=page_size,
+            total=total or 0,
+        )
+        items = tuple(PendingVersionResults(b, v.name, w, f) for b, v, w, f in page.items)
+        return Page(items, page.total, page.next, page.prev)
+
     async def settle_version_results(
         self, build_id: int, version: str, *, compatible: bool | None, reviewer_id: int
     ) -> list[int | None]:
