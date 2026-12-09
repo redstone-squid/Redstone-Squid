@@ -61,9 +61,10 @@ async def test_tag_review_and_restriction_alias(
     context = ActingContext.direct(UserActor(account_id=account.id, is_bot_owner=True))
     caller = Caller(kind="account", subject="reviewer", account_id=account.id, nodes=UNBOUNDED, acting_context=context)
     app = route_app([router], overrides={}, caller=caller)
+    application = build_application()
     app.state.runtime = SimpleNamespace(
         open=lambda context: replace(
-            build_application(),
+            application,
             tags=TagService(uow_factory=factory),
             edits=edits(actor=context.effective),
             permissions=permissions,

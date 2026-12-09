@@ -63,12 +63,12 @@ async def test_mixed_collection_through_rest(
     async with factory() as uow:
         record = (await uow.record_queries.list_published_records(page_size=1)).items[0]
 
+    application = build_application()
+
     def client_for(caller: Caller) -> httpx.AsyncClient:
         app = route_app([router, accounts_router], overrides={}, caller=caller)
         app.state.runtime = SimpleNamespace(
-            open=lambda context: replace(
-                build_application(), collections=CollectionService(factory, actor=context.effective)
-            )
+            open=lambda context: replace(application, collections=CollectionService(factory, actor=context.effective))
         )
         return httpx.AsyncClient(transport=asgi_transport(app), base_url="http://test")
 
@@ -134,16 +134,17 @@ async def test_mixed_collection_through_rest(
         async with sessions.begin() as session:
             session.add(AccountProfile(account_id=owner.id, hidden=True))
         assert (await visitor.get(discovery_path)).json()["items"] == []
-        shared = (await visitor.get(path)).json()["entries"]
-        assert all(entry["target"] for entry in shared)
-        assert len(shared) == 3
-        assert (await client.get(path)).json()["entries"][-1]["target"] is None
-        # A hidden profile hides the owner, but its owner can still tell the collection is theirs.
-        assert (await client.get(path)).json()["owner"] is None
-        assert (await client.get(path)).json()["owned"] is True
-        assert (await visitor.get(path)).json()["owned"] is False
-
+        shared = (await visitor.get(path)).json()
+        assert all(entry["target"] for entry in shared["entries"])
+        assert len(shared["entries"]) == 3
+        assert shared["owned"] is False
         before = await client.get(path)
+        private_detail = before.json()
+        assert private_detail["entries"][-1]["target"] is None
+        # A hidden profile hides the owner, but its owner can still tell the collection is theirs.
+        assert private_detail["owner"] is None
+        assert private_detail["owned"] is True
+
         async with sessions.begin() as session:
             await session.execute(delete(TagDefinition).where(TagDefinition.id == tag.id))
         after = await client.get(path)
