@@ -6,7 +6,7 @@ from functools import partial
 from typing import Any, override
 from uuid import uuid4
 
-import anyio
+from anyio import sleep
 
 import squid_ui as sl
 import squid_ui.ext.discord as sd
@@ -285,9 +285,9 @@ class Workbench(InspectablePanel):
 
         async def publish(progress: sl.operations.ProgressReporter[str]) -> tuple[BuildSample, frozenset[str]]:
             progress.report("checking build")
-            await anyio.sleep(0.6)
+            await sleep(0.6)
             progress.report("sending captured revision")
-            await anyio.sleep(0.6)
+            await sleep(0.6)
             if fail:
                 message = "Simulated connection failure"
                 raise RuntimeError(message)

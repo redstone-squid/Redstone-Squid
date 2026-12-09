@@ -97,7 +97,11 @@ async def test_publish_captures_revision_and_rejects_duplicate_start() -> None:
     assert draft.publication_text() == "Draft changed · publish again"
 
 
-async def test_failed_publication_can_retry() -> None:
+async def test_failed_publication_can_retry(monkeypatch: pytest.MonkeyPatch) -> None:
+    async def skip_demo_delay(delay: float) -> None:
+        await anyio.sleep(0)
+
+    monkeypatch.setattr("squid.bot.showcase.workbench.sleep", skip_demo_delay)
     draft, editor, writer, _, _ = workbench()
     await writer.send(delivered_to(message_harness()))
     await writer.dispatch("fail", interaction_harness(user_id=7))
