@@ -12,11 +12,13 @@ from squid.core.actors import Actor
 from squid.core.posts.domain import StarboardEntryKey
 from squid.core.starboard.application.services import StarboardVoteResult
 from squid.core.voting.domain import CastVoteResult, VoteMessage, Voter, VoteSelection, VoteVisibility
+from squid.core.worker_context import worker_execution
 from squid_ui.ext.discord.testing import AsyncCallRecorder
-from tests.e2e.discord.community_services import Boards, CommunityVotes, EmptyDomainEvents, ObservedMessages, VotePosts
+from tests.e2e.discord.community_services import Boards, CommunityVotes, EmptyDomainEvents, ObservedMessages
 from tests.e2e.discord.environment import allow_idle_reaction_workers, command_environment
 from tests.e2e.discord.workspace_services import staff_permissions
 from tests.support.accounts import FakeAccountRepository, InMemoryAccountService
+from tests.support.posts import FakePosts
 from tests.support.services import bot_application
 from tests.support.voting import poll_snapshot
 
@@ -48,7 +50,7 @@ async def test_message_edit_and_delete_reach_tracking_and_starboard(monkeypatch:
 
 
 async def test_public_poll_reaction_casts_and_withdraws_a_ballot(monkeypatch: pytest.MonkeyPatch) -> None:
-    accounts, votes, posts = FakeAccountRepository(), CommunityVotes(), VotePosts()
+    accounts, votes, posts = FakeAccountRepository(), CommunityVotes(), FakePosts()
     application = bot_application(
         accounts=InMemoryAccountService(accounts),
         permissions=staff_permissions(),
@@ -66,7 +68,6 @@ async def test_public_poll_reaction_casts_and_withdraws_a_ballot(monkeypatch: py
         accounts.seed_account(voter.id, account_id=18, consent=PrivacyNoticeReceipt.grant_current())
 
         await author.slash(channel, "poll", question="Ready?", visibility=VoteVisibility.VISIBLE_LIVE.value)
-        (card,) = channel.history()
         (creation,) = votes.poll_creations.records
         assert creation.kwargs["visibility"] is VoteVisibility.VISIBLE_LIVE
         session = poll_snapshot(
@@ -75,8 +76,25 @@ async def test_public_poll_reaction_casts_and_withdraws_a_ballot(monkeypatch: py
             guild_id=env.guild.id,
             visibility=VoteVisibility.VISIBLE_LIVE,
             menu=creation.kwargs["menu"],
-            messages=(VoteMessage(card.id, channel.id, env.guild.id),),
+            messages=(),
         )
+
+        assert session.poll is not None
+        session = replace(
+            session,
+            poll=replace(
+                session.poll,
+                publication_channel_id=creation.kwargs["publication_channel_id"],
+                publication_guild_id=env.guild.id,
+            ),
+        )
+        monkeypatch.setattr(votes, "get_session", AsyncCallRecorder(callback=lambda session_id: session))
+        with worker_execution("discord-reconciliation"):
+            await bot.post_reconciler.reconcile("vote_session", str(session.id), 1)
+        (card,) = channel.history()
+        assert posts.posts[card.id].channel_id == channel.id
+        assert card.components[0].to_dict().get("id") == 1048576
+        session = replace(session, messages=(VoteMessage(card.id, channel.id, env.guild.id),))
 
         def cast(session_id: int, option_id: str, *, emoji: str) -> CastVoteResult:
             nonlocal session
@@ -94,11 +112,6 @@ async def test_public_poll_reaction_casts_and_withdraws_a_ballot(monkeypatch: py
             "get_session_for_message",
             AsyncCallRecorder(callback=lambda message_id: session if message_id == card.id else None),
         )
-        monkeypatch.setattr(
-            votes,
-            "get_session",
-            AsyncCallRecorder(callback=lambda session_id: session if session_id == session.id else None),
-        )
 
         await voter.react(card, "👍")
         selection = session.selection_for(Voter.account(18))
@@ -113,7 +126,7 @@ async def test_public_poll_reaction_casts_and_withdraws_a_ballot(monkeypatch: py
 
 
 async def test_starboard_reaction_records_and_withdraws_a_vote(monkeypatch: pytest.MonkeyPatch) -> None:
-    boards, posts = Boards(), VotePosts()
+    boards, posts = Boards(), FakePosts()
     voters: list[Actor] = []
     record = AsyncCallRecorder(callback=lambda *_: (voters.append(boards.acting_actor()), record.result)[1])
     withdraw = AsyncCallRecorder(callback=lambda *_: (voters.append(boards.acting_actor()), withdraw.result)[1])

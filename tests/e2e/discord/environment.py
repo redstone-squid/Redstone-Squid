@@ -1,10 +1,11 @@
+import asyncio
 import importlib.metadata
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from dataclasses import replace
 from functools import partial
 from typing import Any, override
-from unittest.mock import create_autospec
+from unittest.mock import create_autospec, patch
 
 import discord
 import pytest
@@ -17,7 +18,7 @@ from squid.bot.app import RedstoneSquid
 from squid.bot.extensions import Extension, ExtensionManager
 from squid.core.permissions.application.services import PermissionService
 from squid.core.settings.application import SettingsService
-from squid.runtime import BotApplication
+from squid.runtime import BotApplication, _wait_for_wake
 from tests.support.accounts import InMemoryAccountService
 from tests.support.database import TEST_WORKER
 from tests.support.runtime import ServingRuntime
@@ -77,13 +78,21 @@ async def command_environment(
         application = replace(application, settings=settings)
     bot = CommandTestBot(ServingRuntime(application).open, development_mode=development_mode)
     bot.extension_manager = ExtensionManager(extensions)
-    async with bot.background_tasks.running(), bot.ui.running(), simcord.run(bot, settle_timeout=SETTLE_TIMEOUT) as env:
-        try:
-            await bot.tree.sync()
-            env.create_guild()
-            yield bot, env
-        finally:
-            await bot.close()
+    simulated = simcord.run(bot, settle_timeout=SETTLE_TIMEOUT)
+
+    async def wait_for_job(wake: asyncio.Event, interval: float) -> None:
+        # A periodic job parks until its next tick or an explicit application wake.
+        # Mark that external input before simulated login starts extension workers.
+        await simulated._env.external_wait(_wait_for_wake(wake, interval), reason="next background job run")
+
+    with patch("squid.runtime._wait_for_wake", wait_for_job):
+        async with bot.background_tasks.running(), bot.ui.running(), simulated as env:
+            try:
+                await bot.tree.sync()
+                env.create_guild()
+                yield bot, env
+            finally:
+                await bot.close()
 
 
 def allow_idle_reaction_workers(bot: RedstoneSquid, env: simcord.Env, monkeypatch: pytest.MonkeyPatch) -> None:

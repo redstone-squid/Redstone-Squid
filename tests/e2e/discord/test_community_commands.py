@@ -29,11 +29,11 @@ from tests.e2e.discord.community_services import (
     ObservedMessages,
     OwnerReports,
     PublishedTags,
-    VotePosts,
 )
 from tests.e2e.discord.environment import allow_idle_reaction_workers, command_environment, displayed_text
 from tests.e2e.discord.workspace_services import staff_permissions
 from tests.support.accounts import FakeAccountRepository, InMemoryAccountService
+from tests.support.posts import FakePosts
 from tests.support.services import bot_application
 from tests.support.voting import build_snapshot
 
@@ -333,7 +333,7 @@ async def test_question_only_publishes_a_poll_with_default_settings() -> None:
         votes=votes,
         domain_events=EmptyDomainEvents(),
         messages=messages,
-        posts=VotePosts(),
+        posts=FakePosts(),
     )
     async with command_environment(events_extension, vote_extension, application=application) as (_, env):
         channel = env.guild.create_text_channel("voting")
@@ -418,7 +418,7 @@ async def test_poll_preview_shows_question_and_options_without_posting_a_card() 
 async def test_message_deletion_vote_posts_a_public_card_for_the_selected_message() -> None:
     accounts = FakeAccountRepository()
     votes = CommunityVotes()
-    posts = VotePosts()
+    posts = FakePosts()
     messages = ObservedMessages()
     application = bot_application(
         accounts=InMemoryAccountService(accounts),

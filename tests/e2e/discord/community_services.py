@@ -10,8 +10,6 @@ from squid.core.errors import JSONValue
 from squid.core.events.application import DomainEventDelivery, DomainEventService
 from squid.core.messages.application import MessageService
 from squid.core.messages.domain import MessageSnapshot
-from squid.core.posts.application import PostService
-from squid.core.posts.domain import ResourceKind, Surface
 from squid.core.starboard.application import StarboardService
 from squid.core.starboard.application.snapshots import StarboardSnapshot
 from squid.core.starboard.models import StarboardConfig
@@ -116,26 +114,6 @@ class CommunityVotes(ActorBound, VoteService):
         actor = self.acting_actor()
         self.deletion_targets.append((actor.require_account_id(), server_id, channel_id, message_id))
         return 42
-
-
-class VotePosts(PostService):
-    def __init__(self) -> None:
-        self.cards: dict[str, tuple[int, int]] = {}
-
-    @override
-    async def record(
-        self,
-        *,
-        message_id: int,
-        channel_id: int,
-        resource_kind: ResourceKind,
-        resource_key: str,
-        surface: Surface,
-        applied_revision: int,
-    ) -> None:
-        assert resource_kind == "vote_session"
-        assert surface == "vote_card"
-        self.cards[resource_key] = channel_id, message_id
 
 
 class ObservedMessages(MessageService):
