@@ -17,11 +17,13 @@ from squid.core.events.models import DomainEvent
 from squid.core.notifications.domain import NotificationMessage, SubscriptionKind
 from squid.core.notifications.models import InboxNotification, NotificationProfile, NotificationSubscription
 from squid.core.records.application.computation.release_history import ReleasePeriod
+from squid.core.records.application.read_models import RecordListFilters
 from squid.core.records.application.standings import StandingHolder, StandingOutcome
 from squid.core.records.domain import BuildKind, RecordCriterion, RecordRelease
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape, ExtenderShape
 from squid.core.records.domain.events import RecordChange, RecordChangeKind, RecordRunPublished
 from squid.core.records.domain.frontier import FrontierPoint, FrontierResolution
+from squid.core.records.infrastructure.queries import PostgresRecordQueries
 from squid.core.records.infrastructure.reads import (
     build_title_counts,
     build_titles,
@@ -87,6 +89,18 @@ async def test_release_timeline_lookup_and_replacement(migrated_session_factory:
         assert await lookup(version_id=middle, at=start) is None
         assert await lookup(version_id=first, at=switch) == successor.outcome
         assert await lookup(version_id=first) == live.outcome
+
+        listings = PostgresRecordQueries(lambda: session)
+        filters = RecordListFilters(edition="Java", version=str(first))
+        releases = await listings.list_releases()
+        assert await listings.record_criteria(filters=filters) == (RecordCriterion.SMALLEST,)
+        retirement = await session.begin_nested()
+        await publish([])
+        assert await listings.record_criteria(filters=filters) == ()
+        assert all(not edition.releases for edition in await listings.list_releases())
+        await retirement.rollback()
+        assert await listings.list_releases() == releases
+        assert await listings.record_criteria(filters=filters) == (RecordCriterion.SMALLEST,)
 
         additional = replace(
             live,

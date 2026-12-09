@@ -152,17 +152,24 @@ class PostgresRecordQueries:
         cached = PostgresRecordQueries._covered_releases
         if cached is not None and cached[0] == fingerprint:
             return cached[1]
+        ranges = (
+            select(RecordCategory.edition, TimelineCurrent.releases)
+            .join_from(TimelineCurrent, RecordCategory, RecordCategory.id == TimelineCurrent.category_id)
+            .where(TimelineCurrent.releases.is_not(None))
+            .distinct()
+            .subquery()
+        )
+        editions = (
+            select(ranges.c.edition, func.range_agg(ranges.c.releases).label("covered"))
+            .group_by(ranges.c.edition)
+            .subquery()
+        )
         covered = frozenset(
             await session.scalars(
-                select(Version.id).where(
-                    select(TimelineCurrent.id)
-                    .join(TimelineTitle, TimelineTitle.id == TimelineCurrent.title_id)
-                    .where(
-                        TimelineTitle.edition == Version.edition,
-                        TimelineCurrent.releases.contains(sql_cast(Version.id, Integer)),
-                    )
-                    .correlate(Version)
-                    .exists()
+                select(Version.id).join(
+                    editions,
+                    (Version.edition == editions.c.edition)
+                    & editions.c.covered.bool_op("@>")(sql_cast(Version.id, Integer)),
                 )
             )
         )
