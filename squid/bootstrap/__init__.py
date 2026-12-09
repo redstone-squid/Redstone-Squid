@@ -22,6 +22,7 @@ import anyio
 import httpx
 from whenever import Instant
 
+from squid.bootstrap.records import RecordServices
 from squid.bootstrap.schematics import SchematicResources, create_schematic_service
 from squid.bootstrap.submissions import SubmissionServices
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
@@ -134,14 +135,9 @@ from squid.core.persistence.topic_bridge import open_topic_bridge
 from squid.core.persistence.unit_of_work import ExportSnapshots, UnitOfWorkBuilder, export_snapshot
 from squid.core.persistence.wake_listener import WORKER_JOBS_CHANNEL, PostgresWakeListener
 from squid.core.posts.application import PostService
-from squid.core.records.application import (
-    PublicRecordQueryService,
-    RecordAdministrationService,
-    RecordComputationService,
-    RecordService,
-)
+from squid.core.records.application import PublicRecordQueryService
 from squid.core.records.application.doors.queries import DoorRecordQueryService
-from squid.core.records.application.preview import CandidateCache, RecordPreviews
+from squid.core.records.application.preview import CandidateCache
 from squid.core.records.application.queries import RecordChoiceCache
 from squid.core.reports.application import CatalogueReports
 from squid.core.schematics.application import SchematicJobService, SchematicRenderJobService, SchematicService
@@ -577,13 +573,8 @@ class Services:
         )
 
     @cached_property
-    def record_computation(self) -> RecordComputationService:
-        return RecordComputationService(
-            uow_factory=self.uow_factory,
-            compute_limiter=self.infra.record_compute_limiter,
-            attempts=lambda attempt: self.infra.open(attempt).record_computation,
-            actor=self.context.effective,
-        )
+    def records(self) -> RecordServices:
+        return RecordServices(self)
 
     @cached_property
     def range_publication(self) -> RangePublicationService:
@@ -596,21 +587,6 @@ class Services:
             live_lookups=self.infra.range_live_lookups,
             attempts=lambda attempt: self.infra.open(attempt).range_publication,
             actor=self.context.effective,
-        )
-
-    @cached_property
-    def records(self) -> RecordService:
-        return RecordService(
-            self.record_computation,
-            permissions=self.permissions,
-            uow_factory=self.uow_factory,
-            actor=self.context.effective,
-        )
-
-    @cached_property
-    def record_administration(self) -> RecordAdministrationService:
-        return RecordAdministrationService(
-            self.record_computation, self.permissions, uow_factory=self.uow_factory, actor=self.context.effective
         )
 
     @cached_property
@@ -903,14 +879,7 @@ def create_api_applications(
             account_exports=AccountExports(services.snapshots, actor=context.effective),
             impersonation=services.impersonation,
             viewer_queries=services.viewer_queries,
-            record_previews=RecordPreviews(
-                services.record_computation,
-                services.versions,
-                submissions.drafts,
-                services.viewer_queries,
-                uow_factory=services.uow_factory,
-                candidates=infra.preview_candidates,
-            ),
+            record_previews=services.records.previews,
             submission_reviews=SubmissionReviews(
                 services.viewer_queries,
                 services.edits,
@@ -932,8 +901,8 @@ def create_api_applications(
             permissions=services.permissions,
             permission_admin=services.permission_admin,
             permission_epoch=infra.permission_epoch,
-            records=services.records,
-            record_administration=services.record_administration,
+            records=services.records.standings,
+            record_administration=services.records.administration,
             public_records=services.public_records,
             catalogue_stats=CatalogueStatsService(uow_factory=services.uow_factory),
             door_record_queries=services.door_record_queries,
@@ -995,9 +964,9 @@ def create_bot_applications(
             permissions=services.permissions,
             permission_admin=services.permission_admin,
             permission_epoch=infra.permission_epoch,
-            records=services.records,
+            records=services.records.standings,
             public_records=services.public_records,
-            record_administration=services.record_administration,
+            record_administration=services.records.administration,
             schematics=services.schematics,
             published_build_media=services.published_build_media,
             schematic_summaries=SchematicServiceSummaryProvider(services.schematics, public_base_url=summary_base_url),
@@ -1065,7 +1034,7 @@ def create_worker_applications(
             votes=services.votes,
             ballot_recounter=services.rest_ballot_recounter,
             range_publication=services.range_publication,
-            records=services.record_computation,
+            records=services.records.computation,
             events=services.domain_events,
             event_wake_listener=event_wake_listener,
             job_wake_listener=job_wake_listener,
