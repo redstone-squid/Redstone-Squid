@@ -1,6 +1,6 @@
 import * as m from "@/locales/messages.gen";
 import { signInAs } from "@tests/support/session";
-import { expect, test } from "@tests/support/test";
+import { expect, openNavigation, test } from "@tests/support/test";
 
 test.use({ reducedMotion: "reduce" });
 
@@ -10,6 +10,7 @@ test("a moderator opens the review queue on the oldest queue with work and takes
 }) => {
   await signInAs(context, "moderator");
   await page.goto("/");
+  await openNavigation(page, "en");
   await page.getByRole("button", { name: "Lamp Keeper" }).click();
   await page.getByRole("link", { name: m.submissionReviewQueue("en") }).click();
   await expect(page).toHaveURL(/\/review$/);
@@ -83,6 +84,7 @@ test("members who can't read any queue don't see the review queue in their menu"
 }) => {
   await signInAs(context, "member");
   await page.goto("/");
+  await openNavigation(page, "en");
   await page.getByRole("button", { name: "Copper Fan" }).click();
   await expect(page.getByRole("link", { name: m.submissionReviewQueue("en") })).toHaveCount(0);
 });

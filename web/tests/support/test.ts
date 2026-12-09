@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { test as base, expect as baseExpect, type Page } from "@playwright/test";
+import * as m from "@/locales/messages.gen";
 import { misalignedRows } from "./alignment";
 
 /**
@@ -66,6 +67,14 @@ export const test = base.extend<{
     { auto: true },
   ],
 });
+
+/** Open the primary links and account actions when the header has collapsed. */
+export async function openNavigation(page: Page, locale: "en" | "zh-CN") {
+  const navigation = page.getByRole("navigation", { name: m.navPrimary(locale) });
+  const menu = navigation.getByRole("button", { name: m.navMenu(locale), exact: true });
+  if (await menu.isVisible()) await menu.click();
+  return navigation;
+}
 
 export const expect = baseExpect.extend({
   async toHaveAlignedControls(page: Page) {

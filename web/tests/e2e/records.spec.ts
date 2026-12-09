@@ -1,6 +1,6 @@
 import * as m from "@/locales/messages.gen";
 import { buildKindLabel, recordCriterionLabel, versionScopeLabel } from "@/locales/vocabulary.gen";
-import { expect, test } from "@tests/support/test";
+import { expect, openNavigation, test } from "@tests/support/test";
 import { signInAs } from "@tests/support/session";
 
 // Fixture records from tests/fixtures/api.ts.
@@ -94,10 +94,8 @@ test("opens the records section on Java and switches to Bedrock with the filters
   await expect(page).toHaveURL("/zh-cn/records/bedrock?kind=extender");
   await expect(page.getByText(m.recordsNoMatch("zh-CN"))).toBeVisible();
   await page.goto("/zh-cn/about");
-  await page
-    .getByRole("navigation", { name: m.navPrimary("zh-CN") })
-    .getByRole("link", { name: m.navRecords("zh-CN") })
-    .click();
+  const navigation = await openNavigation(page, "zh-CN");
+  await navigation.getByRole("link", { name: m.navRecords("zh-CN") }).click();
   await expect(page).toHaveURL("/zh-cn/records/bedrock");
 });
 
@@ -217,10 +215,8 @@ test.describe("without JavaScript", () => {
     await page.getByRole("link", { name: "12 gt", exact: true }).click();
     await expect(page).toHaveURL(/\/records\/java\/11-[^?]+\?version=6$/);
 
-    await page
-      .getByRole("navigation", { name: m.navPrimary("en") })
-      .getByRole("link", { name: m.navRecords("en") })
-      .click();
+    const navigation = await openNavigation(page, "en");
+    await navigation.getByRole("link", { name: m.navRecords("en") }).click();
     await expect(page).toHaveURL("/records/java?scope=6");
     await page.goBack();
     await expect(page).toHaveURL(/\/records\/java\/11-[^?]+\?version=6$/);
