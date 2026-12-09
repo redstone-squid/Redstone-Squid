@@ -24,6 +24,17 @@ def upgrade() -> None:
         " AND opposite_names = ARRAY['Slimeful', 'Uses Slime']"
     )
 
+    # Previously published cards inferred an exception from every missing build tag.
+    op.execute("""
+        SELECT public.upsert_discord_sync_request(resource_kind, resource_key, 'refresh')
+        FROM (
+            SELECT DISTINCT resource_kind, resource_key FROM discord_posts
+            WHERE resource_kind IN ('build', 'vote_session') AND suppressed_at IS NULL
+              AND EXISTS (SELECT FROM runtime_settings WHERE cardinality(title_baseline) > 0)
+            ORDER BY resource_kind, resource_key
+        ) AS live_posts
+    """)
+
 
 def downgrade() -> None:
     op.execute("ALTER TABLE runtime_settings ALTER COLUMN title_baseline DROP DEFAULT")
