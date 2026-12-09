@@ -357,11 +357,11 @@ async def test_clear_finishes_once_with_a_terminal_count() -> None:
     screen = make_screen((make_report(),), can_clear=True)
     async with sd.testing.stage(screen) as ui:
         await ui.press("clear")
-        key = ui.control("clear-errors.confirm").key
-        await ui.press(key)
+        control = ui.control("clear-errors.confirm")
+        await ui.press(control)
         assert await screen.wait() == sd.Completed(3)
         assert ui.root.finished
-        await ui.root.dispatch(key, interaction_harness(user_id=1))
+        await ui.root.dispatch(control.key, interaction_harness(user_id=1))
 
     assert screen.cleared_count == 3
     assert isinstance(cast(ErrorReportRecorder, await screen._open_reports()), ErrorReportRecorder)

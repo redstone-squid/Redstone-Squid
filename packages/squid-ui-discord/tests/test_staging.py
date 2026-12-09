@@ -152,7 +152,10 @@ async def test_long_semantic_keys_survive_native_id_shortening() -> None:
         control = ui.control("editor.add")
         assert control.key == f"{namespace}.editor.add"
         assert len(control.custom_id) <= 100
-        await ui.press("editor.add")
+        await ui.press(control)
+        assert ui.control("editor.add").custom_id != control.custom_id
+        with pytest.raises(KeyError, match="captured control"):
+            await ui.press(control)
         assert parent.editor.count == 1
 
 

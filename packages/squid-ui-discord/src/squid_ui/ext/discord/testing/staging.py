@@ -199,10 +199,11 @@ class StagedUI[ComponentT: Component[ComponentsV2Target, Request[Any, Any]]]:
         """Select one currently rendered control by stable semantic key."""
         return self._located(key)[0]
 
-    def _located(self, key: str) -> tuple[StagedControl, int, int | None]:
+    def _located(self, target: str | StagedControl) -> tuple[StagedControl, int, int | None]:
         """A control with the generation and message id a press on it would carry."""
         keys = self.root.snapshot().handler_keys
-        if key not in keys:
+        key = target.key if isinstance(target, StagedControl) else target
+        if isinstance(target, str) and key not in keys:
             matches = [candidate for candidate in keys if candidate.endswith(f".{key}")]
             if len(matches) > 1:
                 message = f"ambiguous control {key!r}; matching semantic keys: {', '.join(matches)}"
@@ -211,10 +212,15 @@ class StagedUI[ComponentT: Component[ComponentsV2Target, Request[Any, Any]]]:
                 key = matches[0]
         for view, generation, message_id in self._views():
             expected = control_id(self.root.id, generation, key)
+            if isinstance(target, StagedControl) and expected != target.custom_id:
+                continue
             payloads = iter_component_payloads(view.to_components())
             payload = next((candidate for candidate in payloads if candidate.get("custom_id") == expected), None)
             if payload is not None:
                 return StagedControl(key, expected, payload), generation, message_id
+        if isinstance(target, StagedControl):
+            message = f"captured control {key!r} is not present in the delivered views"
+            raise KeyError(message)
         available = ", ".join(keys)
         message = f"no rendered control {key!r}; available semantic keys: {available}"
         raise KeyError(message)
@@ -239,19 +245,26 @@ class StagedUI[ComponentT: Component[ComponentsV2Target, Request[Any, Any]]]:
         raise ValueError(message)
 
     @overload
-    async def press(self, key: str, *, user_id: int | None = None) -> InteractionHarness: ...
+    async def press(self, key: str | StagedControl, *, user_id: int | None = None) -> InteractionHarness: ...
 
     @overload
     async def press(self, *, selector: Selector[Any] | str, user_id: int | None = None) -> InteractionHarness: ...
 
     async def press(
-        self, key: str | None = None, *, selector: Selector[Any] | str | None = None, user_id: int | None = None
+        self,
+        key: str | StagedControl | None = None,
+        *,
+        selector: Selector[Any] | str | None = None,
+        user_id: int | None = None,
     ) -> InteractionHarness:
-        """Press a button by semantic key or by a selector matching one delivered button."""
+        """Press by semantic key, captured control, or selector matching one delivered button.
+
+        A captured control must still have its original rendered ID.
+        """
         if key is not None and selector is None:
             control, generation, message_id = self._located(key)
             if control.payload.get("type") != 2:
-                message = f"control {key!r} is not a button"
+                message = f"control {control.key!r} is not a button"
                 raise TypeError(message)
             key = control.key
         elif selector is not None and key is None:

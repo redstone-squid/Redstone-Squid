@@ -86,8 +86,8 @@ async def test_wizard_finishes_publication_once() -> None:
     await complete_wizard(screen)
 
     async with sd.testing.stage(screen) as ui:
-        key = ui.control("poll.finish").key
-        await ui.press(key)
+        control = ui.control("poll.finish")
+        await ui.press(control)
         assert await screen.wait() == sd.Completed("https://discord.com/channels/1/2/3")
         assert ui.root.finished
         payload = render_payload(screen.render())
@@ -95,7 +95,7 @@ async def test_wizard_finishes_publication_once() -> None:
             child.content for child in payload.layout.walk_children() if isinstance(child, discord.ui.TextDisplay)
         )
         assert "Poll created in [https://discord.com/channels/1/2/3](https://discord.com/channels/1/2/3)" in text
-        await ui.root.dispatch(key, interaction_harness(user_id=1))
+        await ui.root.dispatch(control.key, interaction_harness(user_id=1))
 
     cast(AsyncCallRecorder, screen._resolve_options).assert_awaited_once_with(("One", "Two"))
     cast(AsyncCallRecorder, screen._publish).assert_awaited_once_with(
