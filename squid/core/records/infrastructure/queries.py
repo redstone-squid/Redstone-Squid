@@ -326,50 +326,32 @@ class PostgresRecordQueries:
             category.catalogue_order,
             func.cardinality(category.restriction_ids).label("restrictions"),
             func.min(category.id).over(partition_by=category.series()).label("series"),
-            _changed_at().label("changed_at"),
-        ).subquery()
-        series = (
-            select(
-                categories.c.series,
-                func.min(categories.c.restrictions).label("restrictions"),
-                func.count(categories.c.category_id.distinct()).label("size"),
-                func.max(categories.c.changed_at).label("changed_at"),
-            )
-            .group_by(categories.c.series)
-            .subquery()
-        )
+        ).group_by(category.id)
+        if sort is RecordCategorySort.RECENTLY_CHANGED:
+            categories = categories.add_columns(func.max(_changed_at()).label("changed_at"))
+        members = categories.subquery()
+        series = select(
+            members.c.series,
+            func.array_agg(members.c.category_id).aggregate_order_by(members.c.catalogue_order, members.c.category_id),
+            func.count().over(),
+        ).group_by(members.c.series)
         order = (
-            (series.c.restrictions, series.c.size.desc())
+            (func.min(members.c.restrictions), func.count().desc())
             if sort is RecordCategorySort.CATALOGUE
-            else (series.c.changed_at.desc().nulls_last(),)
+            else (func.max(members.c.changed_at).desc().nulls_last(),)
         )
         offset = selector.offset or 0
-        page = (
-            await session.execute(
-                select(series.c.series, func.count().over())
-                .order_by(*order, series.c.series)
-                .offset(offset)
-                .limit(page_size)
-            )
-        ).all()
+        page = (await session.execute(series.order_by(*order, members.c.series).offset(offset).limit(page_size))).all()
         if not page:
-            # There is no window count to read when the requested offset skips every series.
-            total = await session.scalar(select(func.count()).select_from(series)) or 0
-            return offset_page((), offset=offset, page_size=page_size, total=total)
-        members = (
-            await session.execute(
-                select(categories.c.series, categories.c.category_id)
-                .group_by(categories.c.series, categories.c.category_id, categories.c.catalogue_order)
-                .where(categories.c.series.in_([id_ for id_, _ in page]))
-                .order_by(categories.c.series, categories.c.catalogue_order)
-            )
-        ).all()
-        by_category = await self._grouped([category_id for _, category_id in members], filters)
-        by_series: dict[int, list[GroupedStanding]] = defaultdict(list)
-        for series_id, category_id in members:
-            by_series[series_id].extend(by_category[category_id])
-        items = tuple((id_, tuple(by_series[id_])) for id_, _ in page if by_series[id_])
-        return offset_page(items, offset=offset, page_size=page_size, total=page[0][1])
+            total = await session.scalar(select(func.count(members.c.series.distinct()))) if offset else 0
+            return offset_page((), offset=offset, page_size=page_size, total=total or 0)
+        by_category = await self._grouped([id_ for _, ids, _ in page for id_ in ids], filters)
+        items = tuple(
+            (series_id, standings)
+            for series_id, ids, _ in page
+            if (standings := tuple(record for id_ in ids for record in by_category[id_]))
+        )
+        return offset_page(items, offset=offset, page_size=page_size, total=page[0][2])
 
     async def _search_match(self, query: str) -> ColumnElement[bool]:
         keys = await PostgresSearchBackend(self._session).matching_record_keys(query)
