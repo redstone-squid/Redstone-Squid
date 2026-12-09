@@ -72,10 +72,29 @@ test("lists builds with their filters as pills that clear one filter", async ({ 
   );
   await expect(page.getByRole("button", { name: `${m.buildsTags("en")} Zero tick` })).toBeVisible();
   await page
-    .getByRole("link", { name: m.buildsRemoveFilter({ filter: m.buildsTags("en") }, "en") })
+    .getByRole("link", { name: m.recordsFilterClear({ filter: m.recordsTags("en") }, "en") })
     .click();
   await expect(page).toHaveURL(/\/builds\?kind=door&opening=3x3$/);
   await expect(page).toPassAxe();
+});
+
+test("keeps a door search and its filters together when selecting a release", async ({ page }) => {
+  await page.goto("/builds?kind=door&opening=nxn&creator=1&creator_match=exact");
+  const search = page.getByRole("main").getByRole("searchbox", { name: m.navSearchBuilds("en") });
+  await expect(page.locator("astro-island[ssr]").filter({ has: search })).toHaveCount(0);
+  await search.fill("piston");
+  await expect(page).toHaveURL(/q=piston/);
+  await page.getByRole("button", { name: new RegExp(m.workbenchMinecraftVersion("en")) }).click();
+  await page.getByRole("radio", { name: "Java 1.21", exact: true }).check();
+  await expect(page).toHaveURL(/version=1/);
+  const params = new URL(page.url()).searchParams;
+  expect(Object.fromEntries(params)).toMatchObject({
+    kind: "door",
+    opening: "nxn",
+    q: "piston",
+    creator: "1",
+    creator_match: "exact",
+  });
 });
 
 test("drops blank filter fields from the address", async ({ page }) => {

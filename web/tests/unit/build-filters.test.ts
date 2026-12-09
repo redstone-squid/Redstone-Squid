@@ -7,6 +7,7 @@ it("shows the builds page's opening and tags, each removable on its own", () => 
   const url = new URL("https://catalogue.test/builds?kind=door&opening=3x3&tag=zero-tick&page=2");
   render(BuildFilters, {
     url,
+    apiBaseUrl: "https://catalogue.test",
     choices: {
       patterns: [],
       restrictions: [],
@@ -21,7 +22,7 @@ it("shows the builds page's opening and tags, each removable on its own", () => 
     "/builds?kind=door&tag=zero-tick",
   );
   expect(
-    screen.getByRole("link", { name: m.buildsRemoveFilter({ filter: m.buildsTags() }) }),
+    screen.getByRole("link", { name: m.recordsFilterClear({ filter: m.recordsTags() }) }),
   ).toHaveAttribute("href", "/builds?kind=door&opening=3x3");
   expect(screen.getByRole("link", { name: m.buildsClearFilters() })).toHaveAttribute(
     "href",

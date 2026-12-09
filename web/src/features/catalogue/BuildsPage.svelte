@@ -22,7 +22,7 @@
     type BuildsState,
   } from "./builds-route";
   import { categoryLabel } from "./presentation";
-  import { BUILD_KINDS } from "./records-route";
+  import { BUILD_KINDS, hasFilters, NO_FILTERS } from "./records-route";
   import { searchRoute } from "./search-route";
 
   /**
@@ -50,7 +50,7 @@
   const kinds = $derived(
     [null, ...BUILD_KINDS].map((kind) => ({
       label: kind === null ? m.buildsKindAll() : buildKindLabel(kind),
-      href: go({ kind, opening: null }),
+      href: go({ ...NO_FILTERS, tag: state.tags, edition: null, version: null, q: null, kind }),
       current: kind === state.kind,
     })),
   );
@@ -70,8 +70,13 @@
     })),
   });
 
-  const filtered = $derived(state.opening !== "" || state.tags.length > 0);
-  const clearFilters = $derived(go({ opening: null, tag: null }));
+  const filtered = $derived(
+    hasFilters(state) ||
+      state.q !== "" ||
+      state.edition !== undefined ||
+      state.version !== undefined,
+  );
+  const clearFilters = $derived(go({ ...NO_FILTERS, edition: null, version: null, q: null }));
   const query = $derived(buildsSearchQuery(state, tagNames));
 </script>
 

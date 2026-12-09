@@ -6,7 +6,15 @@ import type {
   RecordView,
   SetMatchMode,
 } from "@/generated/types.gen";
-import { integer, oneOf, repeated, scalar, text, trimmedText } from "@/navigation/query";
+import {
+  type QueryState,
+  integer,
+  oneOf,
+  repeated,
+  scalar,
+  text,
+  trimmedText,
+} from "@/navigation/query";
 import { defineDynamicRoute, defineRoute } from "@/navigation/route";
 
 export type Edition = RecordView["edition"];
@@ -135,22 +143,11 @@ const boundFields = Object.fromEntries(bounds.map((key) => [key, integer])) as R
   Bound,
   typeof integer
 >;
-export type RecordsState = {
-  edition: Edition;
-  kind: RecordsKind;
-  scope: string;
-  /** Always `grid` for every kind together, since series compare one kind's sizes. */
-  view: RecordsView;
-  /**
-   * Criteria to list, in column order; empty lists every criterion. The series view always
-   * names exactly one, smallest unless the query picks another.
-   */
-  criteria: RecordCriterion[];
+export type CatalogueFilters = {
   /** The door opening expression to list, such as `3x3`; empty for any, and for other kinds. */
   opening: string;
   /** The door type to list; null for any, and always null for other kinds. */
   doorType: DoorType | null;
-  sort: RecordCategorySort;
   patterns: string[];
   patternMatch: SetMatchMode;
   /** Lists only records without restrictions. Ignored when `restrictions` names any. */
@@ -163,6 +160,20 @@ export type RecordsState = {
   creators: string[];
   creatorMatch: SetMatchMode;
   measurements: Partial<Record<Bound, number>>;
+};
+
+export type RecordsState = CatalogueFilters & {
+  edition: Edition;
+  kind: RecordsKind;
+  scope: string;
+  /** Always `grid` for every kind together, since series compare one kind's sizes. */
+  view: RecordsView;
+  /**
+   * Criteria to list, in column order; empty lists every criterion. The series view always
+   * names exactly one, smallest unless the query picks another.
+   */
+  criteria: RecordCriterion[];
+  sort: RecordCategorySort;
 };
 
 /** A query update that removes every filter, keeping the kind, scope, view and sort. */
@@ -180,7 +191,7 @@ export const NO_FILTERS = {
 } as const;
 
 /** Whether `state` narrows the listing beyond its kind and scope. */
-export function hasFilters(state: RecordsState): boolean {
+export function hasFilters(state: CatalogueFilters): boolean {
   return (
     Object.keys(state.measurements).length > 0 ||
     state.opening !== "" ||
@@ -193,25 +204,29 @@ export function hasFilters(state: RecordsState): boolean {
   );
 }
 
+export const filterFields = {
+  ...boundFields,
+  q: trimmedText,
+  opening: trimmedText,
+  door_type: oneOf(DOOR_TYPES),
+  pattern: repeated,
+  pattern_match: oneOf(["all", "exact"]),
+  restrictions: oneOf(["none"]),
+  restriction: repeated,
+  tag: repeated,
+  creator: repeatedIds,
+  creator_match: oneOf(["all", "exact"]),
+} as const;
+
 const listing = defineDynamicRoute(
   "/records/:edition",
   {
-    ...boundFields,
-    q: trimmedText,
+    ...filterFields,
     kind: oneOf(RECORD_KINDS),
     scope: scalar(readRecordScope),
     view: oneOf(RECORD_VIEWS),
     criterion: repeatedCriteria,
-    opening: trimmedText,
-    door_type: oneOf(DOOR_TYPES),
     sort: oneOf(SORTS),
-    pattern: repeated,
-    pattern_match: oneOf(["all", "exact"]),
-    restrictions: oneOf(["none"]),
-    restriction: repeated,
-    tag: repeated,
-    creator: repeatedIds,
-    creator_match: oneOf(["all", "exact"]),
     page: integer,
   },
   ({ recordScope }, { edition }) =>
@@ -236,7 +251,22 @@ export function readRecordsState(edition: Edition, params: URLSearchParams): Rec
   const query = recordsRoute(edition).read(params);
   const kind = query.kind ?? "door";
   const view = kind === "all" ? "grid" : (query.view ?? "series");
-  const { size, speed } = measurementsFor(kind);
+  return {
+    ...readCatalogueFilters(query, kind),
+    edition,
+    kind,
+    scope: query.scope,
+    view,
+    criteria: view === "series" ? [query.criterion[0] ?? "smallest"] : [...query.criterion],
+    sort: query.sort ?? "catalogue",
+  };
+}
+
+export function readCatalogueFilters(
+  query: QueryState<typeof filterFields>,
+  kind: RecordsKind | null,
+): CatalogueFilters {
+  const { size, speed } = measurementsFor(kind ?? "all");
   const measurements: RecordsState["measurements"] = {};
   for (const bound of boundsFor([...size, ...speed])) {
     const value = query[bound];
@@ -245,14 +275,8 @@ export function readRecordsState(edition: Edition, params: URLSearchParams): Rec
   const restrictions = [...new Set(query.restriction)];
   return {
     measurements,
-    edition,
-    kind,
-    scope: query.scope,
-    view,
-    criteria: view === "series" ? [query.criterion[0] ?? "smallest"] : [...query.criterion],
     opening: kind === "door" ? query.opening : "",
     doorType: kind === "door" ? (query.door_type ?? null) : null,
-    sort: query.sort ?? "catalogue",
     patterns: [...new Set(query.pattern)],
     patternMatch: query.pattern_match ?? "any",
     unrestricted: restrictions.length === 0 && query.restrictions === "none",
@@ -265,13 +289,19 @@ export function readRecordsState(edition: Edition, params: URLSearchParams): Rec
 
 /** The records API's filter parameters for `state`, as `/categories` and `/choices` take them. */
 export function recordsFilterQuery(state: RecordsState) {
-  const tags = [...state.restrictions, ...state.tags];
   return {
-    ...state.measurements,
+    ...catalogueFilterQuery(state),
     edition: state.edition,
     version: state.scope,
     build_kind: state.kind === "all" ? undefined : [state.kind],
     criterion: state.criteria.length > 0 ? state.criteria : undefined,
+  };
+}
+
+export function catalogueFilterQuery(state: CatalogueFilters) {
+  const tags = [...state.restrictions, ...state.tags];
+  return {
+    ...state.measurements,
     opening: state.opening === "" ? undefined : state.opening,
     door_orientation: state.doorType === null ? undefined : [state.doorType],
     tag_slug: tags.length > 0 ? tags : undefined,

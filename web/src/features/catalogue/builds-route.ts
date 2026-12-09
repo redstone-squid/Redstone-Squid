@@ -1,8 +1,14 @@
 import type { BuildCategory, BuildKind, BuildListSort } from "@/generated/types.gen";
-import { integer, oneOf, repeated, trimmedText } from "@/navigation/query";
+import { integer, oneOf } from "@/navigation/query";
 import { defineRoute } from "@/navigation/route";
 import { openingSearchClauses } from "./door-opening";
-import { BUILD_KINDS } from "./records-route";
+import {
+  BUILD_KINDS,
+  catalogueFilterQuery,
+  filterFields,
+  readCatalogueFilters,
+  type CatalogueFilters,
+} from "./records-route";
 
 /** Orders the builds page offers, default first. */
 export const BUILD_SORTS = [
@@ -13,20 +19,20 @@ export const BUILD_SORTS = [
 ] as const satisfies readonly BuildListSort[];
 export type BuildSort = (typeof BUILD_SORTS)[number];
 
-export type BuildsState = {
+export type BuildsState = CatalogueFilters & {
+  q: string;
+  version?: number;
+  edition?: "Java" | "Bedrock";
   /** Null lists every kind, including builds filed as other. */
   kind: BuildKind | null;
-  /** The door opening expression to list, such as `3x3`; empty for any, and for other kinds. */
-  opening: string;
-  /** Tag slugs a build must all carry. */
-  tags: string[];
   sort: BuildSort;
 };
 
 export const buildsRoute = defineRoute("/builds", {
   kind: oneOf(BUILD_KINDS),
-  opening: trimmedText,
-  tag: repeated,
+  ...filterFields,
+  version: integer,
+  edition: oneOf(["Java", "Bedrock"]),
   sort: oneOf(BUILD_SORTS),
   page: integer,
 });
@@ -43,19 +49,26 @@ export function readBuildsState(params: URLSearchParams): BuildsState {
   const query = buildsRoute.read(params);
   return {
     kind: query.kind ?? null,
-    opening: query.kind === "door" ? query.opening : "",
-    tags: [...query.tag],
+    ...readCatalogueFilters(query, query.kind ?? null),
+    q: query.q,
+    edition: query.edition,
+    version: query.version !== undefined && query.version > 0 ? query.version : undefined,
     sort: query.sort ?? "newest",
   };
 }
 
 /** The `/v1/builds` filters and order for `state`. */
 export function buildsQuery(state: BuildsState) {
+  return { ...buildsFilterQuery(state), sort: state.sort };
+}
+
+export function buildsFilterQuery(state: BuildsState) {
   return {
     category: state.kind === null ? undefined : [CATEGORIES[state.kind]],
-    opening: state.opening === "" ? undefined : state.opening,
-    tag_slug: state.tags.length > 0 ? state.tags : undefined,
-    sort: state.sort,
+    ...catalogueFilterQuery(state),
+    q: state.q === "" ? undefined : state.q,
+    edition: state.edition,
+    version_id: state.version === undefined ? undefined : [state.version],
   };
 }
 
@@ -68,6 +81,18 @@ export function buildsSearchQuery(
   state: BuildsState,
   tagNames: Record<string, string>,
 ): string | null {
+  if (
+    state.version !== undefined ||
+    state.q !== "" ||
+    state.edition !== undefined ||
+    state.doorType !== null ||
+    state.patterns.length > 0 ||
+    state.restrictions.length > 0 ||
+    state.creators.length > 0 ||
+    state.unrestricted ||
+    Object.keys(state.measurements).length > 0
+  )
+    return null;
   const opening = state.opening === "" ? [] : openingSearchClauses(state.opening);
   if (opening === null) return null;
   return [

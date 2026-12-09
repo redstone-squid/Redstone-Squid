@@ -1196,11 +1196,20 @@ async function routeRequest(request: Request): Promise<Response> {
   if (tagged !== undefined) return tagged;
 
   if (url.pathname === "/v1/builds") return json(buildPage(url) satisfies BuildsListResponse);
+  if (url.pathname === "/v1/versions")
+    return json({
+      items: [{ id: 1, edition: "Java", display_name: "Java 1.21" }],
+      total: 1,
+      next: null,
+      prev: null,
+    });
   if (url.pathname === "/v1/builds/choices") {
     return json({
       patterns: filterOptions.patterns.map((option) => ({ ...option, available: true })),
       restrictions: filterOptions.restrictions.map((option) => ({ ...option, available: true })),
       tags: filterOptions.tags.map((option) => ({ ...option, available: true })),
+      door_orientations: ["Door", "Trapdoor"],
+      creators: filterOptions.creators.map((option) => ({ ...option, available: true })),
     } satisfies BuildsChoicesResponse);
   }
   if (url.pathname === "/v1/builds/openings")
@@ -1530,7 +1539,7 @@ function reviewPage(url: URL, items: unknown[]) {
   return json({
     items: items.slice(offset, offset + size),
     total: items.length,
-    prev: offset ? { offset: Math.max(offset - size, 0) } : null,
+    prev: offset > 0 ? { offset: Math.max(offset - size, 0) } : null,
     next: offset + size < items.length ? { offset: offset + size } : null,
   });
 }

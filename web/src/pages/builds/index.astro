@@ -1,6 +1,11 @@
 ---
 import BuildFilters from "@/features/catalogue/BuildFilters.svelte";
-import { buildsQuery, buildsRoute, readBuildsState } from "@/features/catalogue/builds-route";
+import {
+  buildsFilterQuery,
+  buildsQuery,
+  buildsRoute,
+  readBuildsState,
+} from "@/features/catalogue/builds-route";
 import BuildsPage from "@/features/catalogue/BuildsPage.svelte";
 import { ApiError } from "@/api-client/api-error";
 import { buildsChoices, buildsList, buildsOpenings } from "@/generated/sdk.gen";
@@ -19,24 +24,40 @@ const listingFor = () =>
 // listing ignores it. The page is still a whole listing, so it answers 200: the filters swap
 // it in place, and the browser would log a 400 as an error.
 let openingError: string | undefined;
-const [listing, openings] = await Promise.all([
-  listingFor().catch((caught: unknown) => {
-    if (!(caught instanceof ApiError) || caught.status !== 400 || state.opening === "")
+let queryError: string | undefined;
+const listing = await listingFor()
+  .catch((caught: unknown) => {
+    if (
+      !(caught instanceof ApiError) ||
+      caught.status !== 400 ||
+      !state.opening ||
+      caught.problem?.code !== "INVALID_QUERY" ||
+      caught.problem.context?.position !== undefined
+    )
       throw caught;
     openingError = caught.message;
     state = { ...state, opening: "" };
     return listingFor();
-  }),
-  state.kind === "door"
-    ? load(
-        buildsOpenings({
-          client: Astro.locals.api,
-          query: { category: ["Door"], tag_slug: state.tags.length > 0 ? state.tags : undefined },
-        }),
+  })
+  .catch((caught: unknown) => {
+    if (
+      !(caught instanceof ApiError) ||
+      !state.q ||
+      !(
+        caught.problem?.code === "INVALID_QUERY" ||
+        (state.q.length > 1000 && [400, 422].includes(caught.status))
       )
-    : [],
+    )
+      throw caught;
+    queryError = caught.message;
+    return { items: [], total: 0, prev: null, next: null };
+  });
+const { opening, ...query } = buildsFilterQuery(state);
+if (queryError) query.q = undefined;
+const [choices, openings] = await Promise.all([
+  load(buildsChoices({ client: Astro.locals.api, query: { ...query, opening } })),
+  state.kind === "door" ? load(buildsOpenings({ client: Astro.locals.api, query })) : [],
 ]);
-const choices = await load(buildsChoices({ client: Astro.locals.api, query: buildsQuery(state) }));
 const tagNames = Object.fromEntries(
   [...choices.patterns, ...choices.restrictions, ...choices.tags].map(({ value, name }) => [
     value,
@@ -62,6 +83,15 @@ if (pastEnd) Astro.response.status = 404;
     {pagination}
     lastPage={pastEnd ? last : null}
   >
-    <BuildFilters slot="filters" client:idle url={Astro.url} {choices} {openings} {openingError} />
+    <BuildFilters
+      slot="filters"
+      apiBaseUrl={Astro.locals.config.apiBaseUrl}
+      client:load
+      url={Astro.url}
+      {choices}
+      {openings}
+      {openingError}
+      {queryError}
+    />
   </BuildsPage>
 </CatalogueLayout>
