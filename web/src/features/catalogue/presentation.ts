@@ -1,5 +1,5 @@
 import { creditedNameRoute, creatorRoute } from "@/navigation/accounts";
-import { buildRoute } from "@/navigation/builds";
+import { buildRoute, tagRoute } from "@/navigation/builds";
 import type {
   BuildCategory,
   BuildKind,
@@ -8,6 +8,7 @@ import type {
   CreatorStats,
   ExpansionBranch,
   ExpansionBuildDimensions,
+  MetadataSearchEntry,
   MinecraftVersion,
   PublicBuildCreator,
   PublicBuildDimensions,
@@ -172,6 +173,11 @@ export function buildVersions(build: Pick<PublicBuildSummary, "version_ranges" |
 
 /** The builds credited under a name, whoever owns them. */
 export const creditedNameHref = (name: string): string => creditedNameRoute({ name }).href();
+
+export function metadataHref(hit: MetadataSearchEntry): string | undefined {
+  if (hit.slug != null) return tagRoute({ slug: hit.slug }).href();
+  return hit.metadata_kind === "creator" ? creditedNameHref(hit.title) : undefined;
+}
 
 /** The owner's page once someone owns the credit, otherwise the credited name's. */
 export const creatorHref = (creator: Pick<PublicBuildCreator, "name" | "account_id">): string =>

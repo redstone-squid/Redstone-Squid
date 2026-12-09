@@ -34,6 +34,7 @@ function searchResults(): SearchResultPage {
           description: null,
           aliases: [],
           metadata_kind: "showcase",
+          slug: "seamless",
         },
       },
     ],
@@ -53,7 +54,10 @@ it("changes search scope, keeps the query and drops the old page", () => {
   render(SearchPage, { ...props, results: searchResults() });
   const list = screen.getByRole("list", { name: m.searchResults() });
   expect(list.children).toHaveLength(3);
-  expect(within(list).getByText("Seamless")).toBeInTheDocument();
+  expect(within(list).getByRole("link", { name: "Seamless" })).toHaveAttribute(
+    "href",
+    "/tags/seamless",
+  );
   expect(within(list).getByRole("link", { name: m.storySmallestIris() })).toHaveAttribute(
     "href",
     "/records/java/902-smallest-iris-door?version=7",
@@ -117,8 +121,11 @@ it("filters palette commands and cycles keyboard focus through matching destinat
   expect(input).toHaveFocus();
   await fireEvent.input(input, { target: { value: "door" } });
   const hits = await screen.findByRole("list", { name: m.searchTitle() });
-  expect(within(hits).getAllByRole("listitem")).toHaveLength(2);
-  expect(screen.queryByText("Seamless")).toBeNull();
+  expect(within(hits).getAllByRole("listitem")).toHaveLength(3);
+  expect(within(hits).getByRole("link", { name: "Seamless" })).toHaveAttribute(
+    "href",
+    "/tags/seamless",
+  );
   expect(screen.queryByText("Browse records")).toBeNull();
   expect(
     screen.getByRole("link", { name: m.commandPaletteSeeAll({ query: "door" }) }),

@@ -101,8 +101,10 @@ test("palette lists matching builds and records as the visitor types", async ({ 
       name: "Fastest Smallest Observerless 5×5 seamless door (Directional)",
     }),
   ).toBeVisible();
-  // The tag hit has no page to link to yet.
-  await expect(palette.getByText("Seamless", { exact: true })).toHaveCount(0);
+  await expect(hits.getByRole("link", { name: "Seamless", exact: true })).toHaveAttribute(
+    "href",
+    "/tags/seamless",
+  );
 
   await filter.press("ArrowDown");
   await expect(hits.getByRole("link", { name: m.buildPreviewAlt({ title }, "en") })).toBeFocused();

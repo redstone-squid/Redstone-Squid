@@ -7,9 +7,9 @@
   import { BrowserApi } from "@/api-client/mutation";
   import BuildRow from "./BuildRow.svelte";
   import RecordRow from "./RecordRow.svelte";
-  import { recordHref } from "./presentation";
+  import { metadataHref, recordHref } from "./presentation";
   import { searchExecute } from "@/generated/sdk.gen";
-  import type { BuildSearchResult, RecordSearchResult } from "@/generated/types.gen";
+  import ListItem from "@/ui/data/ListItem.svelte";
   import * as m from "@/locales/messages.gen";
   import Button from "@/ui/actions/Button.svelte";
   import Link from "@/ui/content/Link.svelte";
@@ -63,12 +63,11 @@
     }),
     () => pageQueryClient(),
   );
-  // Tag, creator and version hits have no link target yet (docs/plans/web-components/api-gaps.md, item 61).
   const hits = $derived(
     query.current === ""
       ? []
       : (search.data?.items ?? []).filter(
-          (item): item is BuildSearchResult | RecordSearchResult => !("metadata" in item),
+          (item) => !("metadata" in item) || metadataHref(item.metadata) !== undefined,
         ),
   );
   const showHits = $derived(hits.length > 0 && !search.isError);
@@ -144,19 +143,13 @@
       <p role="status" class={showHits ? "sr-only" : "text-sm text-fg-muted"}>{status}</p>
       {#if showHits}
         <List label={m.searchTitle()} surface={false}>
-          {#each hits as hit ("build" in hit ? `build:${hit.build.id}` : recordHref(hit.record))}
+          {#each hits as hit ("build" in hit ? `build:${hit.build.id}` : "record" in hit ? recordHref(hit.record) : hit.metadata.id)}
             {#if "build" in hit}
               <BuildRow build={hit.build} density="compact" />
+            {:else if "record" in hit}
+              <RecordRow record={hit.record} />
             {:else}
-              <RecordRow
-                record={{
-                  record_id: hit.record.record_id,
-                  catalogue_name: hit.record.catalogue_name,
-                  edition: hit.record.edition,
-                  holders: hit.record.holders,
-                  release: hit.record.release,
-                }}
-              />
+              <ListItem href={metadataHref(hit.metadata)} title={hit.metadata.title} />
             {/if}
           {/each}
         </List>

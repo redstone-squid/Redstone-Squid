@@ -5,7 +5,7 @@
   import SearchX from "@lucide/svelte/icons/search-x";
   import BuildRow from "./BuildRow.svelte";
   import RecordRow from "./RecordRow.svelte";
-  import { recordHref } from "./presentation";
+  import { metadataHref, recordHref } from "./presentation";
   import type { BaselineRestriction, SearchResultPage } from "@/generated/types.gen";
   import { searchFieldLabel } from "@/locales/vocabulary.gen";
   import * as m from "@/locales/messages.gen";
@@ -101,6 +101,7 @@
               {:else}
                 {@const kind = metadataKind(item.metadata.metadata_kind)}
                 <ListItem
+                  href={metadataHref(item.metadata)}
                   title={item.metadata.title}
                   description={item.metadata.description ?? undefined}
                 >
