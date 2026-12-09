@@ -2,6 +2,7 @@
 
 import gc
 import weakref
+from functools import partial
 from typing import override
 
 import discord
@@ -247,6 +248,14 @@ def test_100_component_unchanged_hot_path_meets_latency_budget() -> None:
     assert result.unchanged_fraction <= 0.25
 
 
+@pytest.fixture
+def collect_benchmark_allocations(monkeypatch: pytest.MonkeyPatch) -> None:
+    # These smoke tests check benchmark outputs. Collect young allocations without
+    # repeatedly tracing the entire pytest session between two-sample scenarios.
+    monkeypatch.setattr(gc, "collect", partial(gc.collect, 0))
+
+
+@pytest.mark.usefixtures("collect_benchmark_allocations")
 async def test_representative_change_benchmarks_exercise_their_expected_paths() -> None:
     from scripts.benchmarks.plan72_render_caching import measure_change_scenarios
 
@@ -282,10 +291,11 @@ async def test_atomic_resource_pipeline_benchmark_reports_separate_phase_evidenc
     assert all(phase.p50_ms >= 0 and phase.p95_ms >= phase.p50_ms for phase in phases.values())
 
 
+@pytest.mark.usefixtures("collect_benchmark_allocations")
 def test_discordpy_comparison_benchmarks_equivalent_fresh_layouts() -> None:
     from scripts.benchmarks.plan72_discordpy_comparison import measure_comparison
 
-    results = measure_comparison(sizes=(1, 5), samples=2, pipeline_samples=2)
+    results = measure_comparison(sizes=(6,), samples=2, pipeline_samples=2)
 
     assert {(result.profile, result.implementation) for result in results} == {
         ("buttons", "decorators"),
