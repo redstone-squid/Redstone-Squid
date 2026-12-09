@@ -17,6 +17,8 @@ from functools import cache
 from pathlib import Path
 from types import ModuleType
 
+import pytest
+
 import squid_reactivity
 import squid_replication
 import squid_storage
@@ -316,8 +318,8 @@ def test_ui_public_callables_have_docstrings() -> None:
     assert not missing, f"exported UI callables without docstrings: {sorted(missing)}"
 
 
-@cache
-def _classes_in_source() -> list[tuple[Path, ast.ClassDef]]:
+@pytest.fixture(scope="module")
+def classes_in_source() -> list[tuple[Path, ast.ClassDef]]:
     return [
         (path, node)
         for root in PACKAGE_SOURCE_ROOTS
@@ -352,21 +354,19 @@ def test_one_public_name_means_one_class() -> None:
     )
 
 
-def test_no_class_claims_to_end_itself_twice() -> None:
+def test_no_class_claims_to_end_itself_twice(classes_in_source: list[tuple[Path, ast.ClassDef]]) -> None:
     """`close` and `finish` both mean "this object is done", so a class picks one."""
     offenders = [
-        f"{path}::{node.name}"
-        for path, node in _classes_in_source()
-        if len(_method_names(node) & OBJECT_ENDING_VERBS) > 1
+        f"{path}::{node.name}" for path, node in classes_in_source if len(_method_names(node) & OBJECT_ENDING_VERBS) > 1
     ]
     assert not offenders, f"both close() and finish() on one class: {offenders}"
 
 
-def test_termination_uses_the_agreed_verbs() -> None:
+def test_termination_uses_the_agreed_verbs(classes_in_source: list[tuple[Path, ast.ClassDef]]) -> None:
     """Reject the listed alternative lifetime verbs on classes."""
     offenders = [
         f"{path}::{node.name}.{verb}"
-        for path, node in _classes_in_source()
+        for path, node in classes_in_source
         for verb in sorted(_method_names(node) & DISCOURAGED_VERBS)
         if not verb.startswith("_")
     ]
@@ -378,19 +378,19 @@ def _last_word(name: str) -> str:
     return words[-1] if words else name
 
 
-def test_retired_words_stay_retired() -> None:
+def test_retired_words_stay_retired(classes_in_source: list[tuple[Path, ast.ClassDef]]) -> None:
     """Reject retired class suffixes except the explicitly allowed names."""
     offenders = [
         f"{path}::{node.name}"
-        for path, node in _classes_in_source()
+        for path, node in classes_in_source
         if _last_word(node.name) in RETIRED_SUFFIXES and node.name not in RETIRED_SUFFIX_EXEMPTIONS
     ]
     assert not offenders, f"these words retired into the suffix table; see docs/squid-vocabulary.md: {offenders}"
 
 
-def test_replaced_concept_names_stay_retired() -> None:
+def test_replaced_concept_names_stay_retired(classes_in_source: list[tuple[Path, ast.ClassDef]]) -> None:
     """Exact old concepts cannot return while their ordinary words remain available."""
-    offenders = [f"{path}::{node.name}" for path, node in _classes_in_source() if node.name in RETIRED_CLASS_NAMES]
+    offenders = [f"{path}::{node.name}" for path, node in classes_in_source if node.name in RETIRED_CLASS_NAMES]
     assert not offenders, f"use the current concept vocabulary: {offenders}"
 
 
@@ -538,9 +538,7 @@ def test_agent_nouns_name_a_verb_the_dictionary_has() -> None:
     )
 
 
-def test_no_single_letter_prefixes() -> None:
+def test_no_single_letter_prefixes(classes_in_source: list[tuple[Path, ast.ClassDef]]) -> None:
     """Reject class names beginning with two capitals followed by a lowercase letter."""
-    offenders = [
-        f"{path}::{node.name}" for path, node in _classes_in_source() if re.match(r"^[A-Z][A-Z][a-z]", node.name)
-    ]
+    offenders = [f"{path}::{node.name}" for path, node in classes_in_source if re.match(r"^[A-Z][A-Z][a-z]", node.name)]
     assert not offenders, f"spell the prefix as a word: {offenders}"
