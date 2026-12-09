@@ -196,6 +196,10 @@ class RecordQueryRepository(Protocol):
         """Count the titles each build holds and formerly held, as `build_titles` groups them."""
         ...
 
+    async def pattern_holders(self, tag_ids: Sequence[int]) -> Mapping[int, Sequence[int]]:
+        """Distinct approved all-time holders by pattern, newest build first."""
+        ...
+
     async def list_published_records(
         self, *, selector: PageSelector, sort: RecordListSort, filters: RecordListFilters, page_size: int
     ) -> Page[TitleStanding]: ...

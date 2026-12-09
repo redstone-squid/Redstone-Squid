@@ -11,6 +11,7 @@ from squid.core.builds.application.queries import PublicBuildMention
 from squid.core.errors import DataIntegrityError
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector
 from squid.core.records.application.doors.live import DoorRecordQuery
+from squid.core.records.application.metrics import PatternExample
 from squid.core.records.application.ports import (
     PublicRecordUnitOfWork,
     RangeCoverage,
@@ -92,6 +93,34 @@ class PublicRecordQueryService:
         }
         items = tuple(PublicRecordSummary.from_standing(standing, builds) for standing in page.items)
         return Page(items, page.total, page.next, page.prev)
+
+    async def pattern_examples(self, tag_ids: Sequence[int]) -> dict[int, PatternExample]:
+        """Choose the newest visible holder with a preview for each pattern."""
+        if not tag_ids:
+            return {}
+        async with self._uow_factory() as uow:
+            candidates = await uow.record_queries.pattern_holders(tag_ids)
+
+        examples: dict[int, PatternExample] = {}
+        # Check the first few holders of every pattern together. Only read deeper
+        # into the list for patterns whose holders did not have a public preview.
+        offset = 0
+        while remaining := {
+            tag: ids[offset : offset + 4]
+            for tag, ids in candidates.items()
+            if tag not in examples and len(ids) > offset
+        }:
+            build_ids = tuple(dict.fromkeys(id for ids in remaining.values() for id in ids))
+            previews = {
+                build.id: PatternExample(build.id, build.author_name or build.catalogue_name.inline, build.preview)
+                for build in await self._builds.get_public_summaries(build_ids, include_record_counts=False)
+                if build.preview is not None
+            }
+            for tag, ids in remaining.items():
+                if example := next((previews[id] for id in ids if id in previews), None):
+                    examples[tag] = example
+            offset += 4
+        return examples
 
     async def list_categories(
         self,

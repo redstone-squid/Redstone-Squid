@@ -103,6 +103,7 @@ async def test_listing_filters_sorts_and_reports_holder_facts(
 
     async with factory() as uow:
         records = uow.record_queries
+        assert await records.pattern_holders((pattern.id,)) == {pattern.id: [small_id]}
         glossary = await uow.tags.get(pattern.id)
         assert glossary is not None
         assert glossary.build_count == 1

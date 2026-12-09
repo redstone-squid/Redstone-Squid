@@ -15,6 +15,7 @@ from squid.core.builds.application.queries import (
     BuildRecordSummary,
     PublicBuildDimensions,
     PublicBuildMention,
+    PublicBuildPreview,
     PublicBuildStatus,
     PublicBuildSummary,
 )
@@ -52,6 +53,7 @@ from squid.core.records.application.doors.lines import DoorLineAnalysis
 from squid.core.records.application.doors.live import DoorRecordLookup, DoorRecordQuery
 from squid.core.records.application.doors.region_publications import DoorRegionAttempt, DoorRegionPublication
 from squid.core.records.application.inspection import RecomputeItem, RecordDrift, RecordGap, RecordNameDiagnostic
+from squid.core.records.application.metrics import PatternExample
 from squid.core.records.application.ports import RecomputeLease, StoredRecord
 from squid.core.records.application.read_models import (
     ALL_RECORDS,
@@ -230,6 +232,18 @@ class FakeRuns:
 
     async def build_title_counts(self, build_ids: Collection[int]) -> dict[int, BuildRecordSummary]:
         return {}
+
+    async def pattern_holders(self, tag_ids: Sequence[int]) -> dict[int, list[int]]:
+        holders = {
+            tag: {
+                build_id
+                for standing in self.listed
+                if standing.version_id is None and tag in standing.category.shape.type_ids
+                for build_id in standing.holder_build_ids
+            }
+            for tag in tag_ids
+        }
+        return {tag: sorted(ids, reverse=True) for tag, ids in holders.items()}
 
     async def list_published_records(
         self,
@@ -727,6 +741,29 @@ async def test_gaps_delegates_active_result_query() -> None:
     )
 
     assert await service.gaps(kind=BuildKind.DOOR) == (gap,)
+
+
+async def test_pattern_examples_choose_the_newest_public_holder_with_a_preview() -> None:
+    runs = FakeRuns()
+    category = CategoryIdentity(DoorShape("2x3", "Door", (9, 10)))
+    runs.listed = [
+        replace(_standing(41, 42, 43), category=category),
+        replace(_standing(44, version_id=2), category=category),
+    ]
+    preview = PublicBuildPreview("image", "https://example.com/door.png")
+    # 43 is no longer public and 42 has no image. 44 holds only the release-specific record.
+    builds = FakePublicBuilds(
+        (
+            replace(_public_build(41), author_name="The Gate", preview=preview),
+            _public_build(42),
+            replace(_public_build(44), preview=preview),
+        )
+    )
+    service = PublicRecordQueryService(builds, uow_factory=lambda: RecordQueryScope(runs))
+
+    example = PatternExample(41, "The Gate", preview)
+    assert await service.pattern_examples((9, 10, 11)) == {9: example, 10: example}
+    assert builds.requests == [(43, 42, 41)]
 
 
 @pytest.mark.asyncio

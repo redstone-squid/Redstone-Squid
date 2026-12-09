@@ -73,6 +73,15 @@ def holder_metrics(kind: str, snapshot: Mapping[str, object]) -> dict[str, Recor
 
 
 @dataclass(frozen=True, slots=True)
+class PatternExample:
+    """A public holder whose preview illustrates a pattern."""
+
+    build_id: int
+    name: str
+    preview: PublicBuildPreview
+
+
+@dataclass(frozen=True, slots=True)
 class RecordHolderSummary:
     """The public card facts for a build that holds or held a record."""
 

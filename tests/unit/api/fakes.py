@@ -80,6 +80,7 @@ from squid.core.permissions.application.ports import PermissionSubject
 from squid.core.permissions.domain import Pattern
 from squid.core.records.application import PublicRecordQueryService, RecordAdministrationService, RecordService
 from squid.core.records.application.doors.queries import DoorRecordQueryService
+from squid.core.records.application.metrics import PatternExample
 from squid.core.records.application.preview import RecordPreviews
 from squid.core.records.application.read_models import (
     ALL_RECORDS,
@@ -582,6 +583,10 @@ class MockCatalogueStats(CatalogueStatsService):
 class MockPublicRecords(PublicRecordQueryService):
     def __init__(self) -> None:
         """Publish no records."""
+
+    @override
+    async def pattern_examples(self, tag_ids: Sequence[int]) -> dict[int, PatternExample]:
+        return {}
 
     @override
     async def build_titles(self, build_id: int) -> BuildRecords:

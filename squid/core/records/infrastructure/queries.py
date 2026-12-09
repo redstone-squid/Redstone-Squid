@@ -205,6 +205,28 @@ class PostgresRecordQueries:
         approved = select(Build.id).where(Build.id.in_(build_ids), Build.submission_status == BuildStatus.APPROVED)
         return list(await self._active_session().scalars(approved))
 
+    async def pattern_holders(self, tag_ids: Sequence[int]) -> dict[int, list[int]]:
+        holders: dict[int, list[int]] = defaultdict(list)
+        patterns = TagRelation.subtype_pairs(select(TagDefinition.id).where(TagDefinition.id.in_(tag_ids)))
+        rows = await self._active_session().execute(
+            select(patterns.c.ancestor_id, Build.id)
+            .select_from(RecordCategory)
+            .join(patterns, RecordCategory.has_tag(patterns.c.tag_id))
+            .join(TimelineCurrent, TimelineCurrent.category_id == RecordCategory.id)
+            .join(TimelineOutcomeBuild, TimelineOutcomeBuild.outcome_id == TimelineCurrent.outcome_id)
+            .join(Build, Build.id == TimelineOutcomeBuild.build_id)
+            .where(
+                TimelineCurrent.releases.is_(None),
+                ~TimelineOutcomeBuild.tied,
+                Build.submission_status == BuildStatus.APPROVED,
+            )
+            .distinct()
+            .order_by(patterns.c.ancestor_id, Build.id.desc())
+        )
+        for tag_id, build_id in rows:
+            holders[tag_id].append(build_id)
+        return holders
+
     async def list_published_records(
         self,
         *,
