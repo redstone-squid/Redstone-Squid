@@ -76,7 +76,7 @@ Each screen lists only the fields that say something: *Goal*, *Layout* (reading 
 - *States:*
   - Pending or rejected: `builds/{id}` answers 404. For a signed-in viewer the page tries `submissions/{id}` and redirects to S3 if that succeeds; otherwise it is a 404. Notification links keep working and pending builds stay hidden.
   - No media: the facts span the width.
-- *Actions:* download (primary), save, share (copies the link; one action, not two). "Add to collection…" sits in the overflow (see A11). Edit and "Suggest a correction" are one button labelled by `viewer.edit_mode` that posts to M4; it is primary for owners and staff. Anonymous visitors get "Suggest a correction", which links to sign-in.
+- *Actions:* download (primary), favourite, share (copies the link; one action, not two). "Add to collection…" sits in the overflow (see A11). Edit and "Suggest a correction" are one button labelled by `viewer.edit_mode` that posts to M4; it is primary for owners and staff. Anonymous visitors get "Suggest a correction", which links to sign-in.
 - Following lives on P13 and voting on S3. Previews render automatically; video generation stays off the web for now.
 - *Data:* `builds/{id}` (items 7, 59), `builds/{id}/schematics` (item 42).
 
@@ -180,7 +180,7 @@ Creator pages are about people: `/creators/[id]` takes a public account ID. A na
 
 **P18. Collection `/collections/[id]?edit=`**
 - *Goal:* read a list someone curated and open what is in it. For the owner, shape the list.
-- A collection is an ordered, annotated list of builds, records, creators and tags. Saved builds (A11) are the private one-click bookmark; collections are what people arrange, explain and share.
+- A collection is an ordered, annotated list of builds, records, creators and tags. Favourites (A11) are the one-click "I like this", like a like on social media; collections are what people arrange, explain and share.
 - *Layout:*
   1. Header: the title, "by *owner*" linking to P13, the entry count and "updated *date*". The owner also sees a visibility badge. A description follows when written.
   2. Entries in the owner's order, one column at reading width on every screen. The order is the point, so entries are never grouped or sorted by kind.
@@ -298,21 +298,21 @@ Settings is a set of short pages under `/settings`; [settings.md](settings.md) o
 
 **A10. Collections `/me/collections`**
 - *Goal:* find one's lists and start a new one.
-- *Layout:* a header with "New collection" (primary), then cards: "Saved builds" first with its count, linking to A11, then collections, most recently updated first. A card shows the title, entry count, visibility, "updated *date*" and up to four thumbnails from its first builds.
+- *Layout:* a header with "New collection" (primary), then cards: "Favourites" first with its count, linking to A11, then collections, most recently updated first. A card shows the title, entry count, visibility, "updated *date*" and up to four thumbnails from its first builds.
 - *Actions:* "New collection" asks for a title and visibility (Private by default) and opens the new list in P18's edit mode. Without JavaScript it is a form on `/me/collections/new`.
-- *Empty state:* says what collections are for and offers "New collection"; the Saved builds card stays.
+- *Empty state:* says what collections are for and offers "New collection"; the Favourites card stays.
 - The account menu links here after My builds.
 - *Data:* `GET /v1/collections`, `GET /v1/accounts/me/favourites` for the count, item 103.
 
-**A11. Saved builds `/me/saved?view=&cursor=`**
-- *Goal:* get back to builds the user bookmarked.
-- *Layout:* build cards, newest save first, with a table toggle and previous and next pages.
-- *Needs:* each card can be unsaved in place, with "Removed · Undo".
-- *Empty state:* "Save builds from their page to find them here", with a link to P4.
+**A11. Favourites `/me/favourites?view=&cursor=`**
+- *Goal:* get back to builds the user favourited.
+- *Layout:* build cards, newest first, with a table toggle and previous and next pages.
+- *Needs:* each card can be unfavourited in place, with "Removed · Undo".
+- *Empty state:* "Favourite builds from their page to find them here", with a link to P4.
 - *Data:* `GET/PUT/DELETE /v1/accounts/me/favourites`.
 
-**Saving and adding to collections (P5, P8, P12, P13)**
-- P5 shows "Save" beside the download: a toggle that bookmarks the build to A11 at once (optimistic). P5, P8, P12 and P13 put "Add to collection…" in their overflow menu.
+**Favouriting and adding to collections (P5, P8, P12, P13)**
+- P5 shows a "Favourite" star toggle beside the download that adds the build to A11 at once (optimistic). It is not called Save, which would blur it with adding to a collection. P5, P8, P12 and P13 put "Add to collection…" in their overflow menu.
 - "Add to collection…" opens a picker listing the viewer's collections, each checked when it holds the item. Checking adds the item at the end and unchecking removes it, at once. A filter box appears past eight collections. "New collection" names a list inline and creates it with the item in it. Notes are written on P18.
 - Without JavaScript, and for anonymous visitors after sign-in, both actions go to `/collections/add?build=|record=|creator=|tag=`, which shows the same checkboxes as one form.
 - *Data:* item 105, `GET /v1/accounts/me/favourites/matching`.

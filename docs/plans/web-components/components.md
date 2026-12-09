@@ -754,7 +754,7 @@ The primitives each one composes are listed after the arrow.
 - `CollectionEntry`: one row per target kind plus the note; in edit mode a drag handle, TextareaField and Menu.
 - `CollectionCard`: Card, Image, Badge.
 - `CollectionPicker`: Popover, CheckField list, TextField, Button.
-- `SaveButton`: Button toggle, optimistic.
+- `FavouriteButton`: Button toggle, optimistic.
 
 **`features/creators`**
 
