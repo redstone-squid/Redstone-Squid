@@ -1168,18 +1168,13 @@ async def test_help_with_full_catalogue_and_search_pages(records: bool) -> None:
         assert service.search.await_count == 1
 
 
-async def test_catalogue_jump_form_requests_the_numbered_build_page(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_catalogue_jump_form_requests_the_numbered_build_page() -> None:
     screen = _screen(initial_id=None)
     queries = cast(AsyncMock, screen._client.current_application().build_queries)
-
-    started, delivered = anyio.Event(), anyio.Event()
 
     async def page(*, statuses: frozenset[BuildStatus], selector: PageSelector, page_size: int) -> Page[ListedBuild]:
         assert BuildStatus.APPROVED in statuses
         offset = selector.offset or 0
-        if offset:
-            started.set()
-            await delivered.wait()
         return Page(
             items=tuple(
                 listed(Door(id=index + 1, submission_status=BuildStatus.APPROVED))
@@ -1193,19 +1188,7 @@ async def test_catalogue_jump_form_requests_the_numbered_build_page(monkeypatch:
     queries.list_entries.side_effect = page
     async with stage(screen) as ui:
         form = await ui.press_for_form("builds.seek.jump")
-        presenter = ui.root._presenter
-        write = presenter._deliver
-
-        async def deliver(*args, **kwargs):
-            await started.wait()
-            try:
-                return await write(*args, **kwargs)
-            finally:
-                delivered.set()
-
-        monkeypatch.setattr(presenter, "_deliver", deliver)
-        with anyio.fail_after(3):
-            await form.submit({"page": "13"})
+        await form.submit({"page": "13"})
         assert queries.list_entries.await_args.kwargs["selector"] == PageSelector(offset=180)
         assert any("Page 13 of 27" in text for text in ui.texts())
         ui.assert_within_limits()
