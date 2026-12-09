@@ -37,11 +37,11 @@ class PostgresRecalculationProposals:
     methods neither authorize the actor nor commit on their own.
     """
 
-    def __init__(self, session: Callable[[], AsyncSession]) -> None:
-        self._session = session
+    def __init__(self, active_session: Callable[[], AsyncSession]) -> None:
+        self._active_session = active_session
 
     async def sources(self, message_ids: set[int]) -> dict[int, CorrectionSource]:
-        session = self._session()
+        session = self._active_session()
         links = await session.execute(
             select(BuildSourceMessage.message_id, BuildSourceMessage.build_id)
             .where(BuildSourceMessage.message_id.in_(message_ids))
@@ -61,7 +61,7 @@ class PostgresRecalculationProposals:
         }
 
     async def create(self, proposal: RecalculationProposal) -> RecalculationProposal:
-        session = self._session()
+        session = self._active_session()
         await lock_uuid(session, proposal.id, namespace=AdvisoryLockNamespace.SUBMISSION_RECALCULATION_PROPOSAL)
         existing = await session.get(SubmissionRecalculationProposal, proposal.id)
         if existing is not None:
@@ -75,12 +75,12 @@ class PostgresRecalculationProposals:
         return _snapshot(model)
 
     async def get(self, proposal_id: UUID) -> RecalculationProposal | None:
-        session = self._session()
+        session = self._active_session()
         model = await session.get(SubmissionRecalculationProposal, proposal_id)
         return _snapshot(model) if model is not None else None
 
     async def list_for_source(self, source_message_id: int) -> tuple[RecalculationProposal, ...]:
-        session = self._session()
+        session = self._active_session()
         rows = await session.scalars(
             select(SubmissionRecalculationProposal)
             .where(
@@ -99,7 +99,7 @@ class PostgresRecalculationProposals:
         page_size: int,
         now: Instant,
     ) -> Page[RecalculationProposal]:
-        session = self._session()
+        session = self._active_session()
         proposal = SubmissionRecalculationProposal
         order = (
             KeysetOrder(sort, proposal.id, proposal.id, descending=True)
@@ -113,7 +113,7 @@ class PostgresRecalculationProposals:
         return replace(page, items=tuple(_snapshot(row) for row in page.items))
 
     async def match(self, proposal: RecalculationProposal) -> RecalculationProposal:
-        session = self._session()
+        session = self._active_session()
         model = await session.scalar(
             select(SubmissionRecalculationProposal)
             .where(SubmissionRecalculationProposal.id == proposal.id)
@@ -131,7 +131,7 @@ class PostgresRecalculationProposals:
         return _snapshot(model)
 
     async def get_for_update(self, proposal_id: UUID) -> RecalculationProposal | None:
-        model = await self._session().scalar(
+        model = await self._active_session().scalar(
             select(SubmissionRecalculationProposal)
             .where(SubmissionRecalculationProposal.id == proposal_id)
             .with_for_update()
@@ -139,7 +139,7 @@ class PostgresRecalculationProposals:
         return _snapshot(model) if model is not None else None
 
     async def mark_approved(self, proposal_id: UUID, *, account_id: int, revision: int) -> RecalculationProposal:
-        session = self._session()
+        session = self._active_session()
         model = await session.get(SubmissionRecalculationProposal, proposal_id)
         if model is None:
             raise NotFoundError

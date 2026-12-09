@@ -190,18 +190,18 @@ class PostgresNotificationRepository:
     The service commits each operation; this repository does not send messages.
     """
 
-    def __init__(self, session: Callable[[], AsyncSession]) -> None:
-        self._session = session
+    def __init__(self, active_session: Callable[[], AsyncSession]) -> None:
+        self._active_session = active_session
         self._deliveries = ClaimedRowQueue(NOTIFICATION_DELIVERY_QUEUE_SPEC)
 
     async def lock_settings(self, account_id: int) -> int:
-        session = self._session()
+        session = self._active_session()
         await session.get(Account, account_id, with_for_update=True)
         row = await session.get(NotificationProfile, account_id, with_for_update=True)
         return 0 if row is None else row.revision
 
     async def advance_settings(self, account_id: int) -> int:
-        row = await self._session().scalar(
+        row = await self._active_session().scalar(
             insert(NotificationProfile)
             .values(account_id=account_id)
             .on_conflict_do_update(
@@ -214,7 +214,7 @@ class PostgresNotificationRepository:
         return row.revision
 
     async def subscription(self, account_id: int, subscription_id: int) -> NotificationSubscription | None:
-        return await self._session().scalar(
+        return await self._active_session().scalar(
             select(NotificationSubscription).where(
                 NotificationSubscription.account_id == account_id, NotificationSubscription.id == subscription_id
             )
@@ -225,7 +225,7 @@ class PostgresNotificationRepository:
         account_id: int,
         target: SubscriptionTarget,
     ) -> NotificationSubscription | None:
-        return await self._session().scalar(
+        return await self._active_session().scalar(
             select(NotificationSubscription)
             .where(
                 NotificationSubscription.account_id == account_id,
@@ -240,7 +240,7 @@ class PostgresNotificationRepository:
         )
 
     async def reserve_subscription_id(self) -> int:
-        result = await self._session().scalar(
+        result = await self._active_session().scalar(
             select(func.nextval(func.pg_get_serial_sequence("notification_subscriptions", "id")))
         )
         assert isinstance(result, int)
@@ -248,7 +248,7 @@ class PostgresNotificationRepository:
 
     async def save_subscription(self, row: NotificationSubscription) -> None:
         await self.lock_settings(row.account_id)
-        session = self._session()
+        session = self._active_session()
         session.add(row)
         await session.flush()
         if not row.enabled:
@@ -276,7 +276,7 @@ class PostgresNotificationRepository:
         self, account_id: int, ids: tuple[int, ...], *, visibility: InboxVisibility
     ) -> Sequence[InboxNotification]:
         return (
-            await self._session().scalars(
+            await self._active_session().scalars(
                 select(InboxNotification)
                 .where(InboxNotification.id.in_(ids), *inbox_predicates(account_id, visibility))
                 .order_by(InboxNotification.id)
@@ -285,10 +285,10 @@ class PostgresNotificationRepository:
         ).all()
 
     async def flush_inbox(self) -> None:
-        await self._session().flush()
+        await self._active_session().flush()
 
     async def get_preferences(self, account_id: int) -> NotificationPreferences:
-        session = self._session()
+        session = self._active_session()
         profile = await session.get(NotificationProfile, account_id)
         return _preferences(account_id, profile)
 
@@ -300,7 +300,7 @@ class PostgresNotificationRepository:
         Return None when the account does not exist. Enabling
         DMs clears a previous suspension; disabling them terminates pending deliveries.
         """
-        session = self._session()
+        session = self._active_session()
         if await session.get(Account, account_id, with_for_update=True) is None:
             return None
         profile = (
@@ -360,10 +360,10 @@ class PostgresNotificationRepository:
             statement = select(title)
         else:
             return True
-        return bool(await self._session().scalar(statement))
+        return bool(await self._active_session().scalar(statement))
 
     async def list_subscriptions(self, account_id: int) -> Sequence[NotificationSubscription]:
-        session = self._session()
+        session = self._active_session()
         rows = (
             await session.scalars(
                 select(NotificationSubscription)
@@ -405,7 +405,7 @@ class PostgresNotificationRepository:
             .subquery()
         )
         label = func.coalesce(latest.c.title, aliases.c.name)
-        rows = await self._session().execute(
+        rows = await self._active_session().execute(
             select(NotificationSubscription.id, label, latest.c.title_parts, latest.c.edition)
             .outerjoin(
                 latest,
@@ -428,7 +428,7 @@ class PostgresNotificationRepository:
     async def tag_names(self, tag_ids: set[int]) -> Mapping[int, str]:
         if not tag_ids:
             return {}
-        rows = await self._session().execute(
+        rows = await self._active_session().execute(
             select(TagDefinition.id, TagDefinition.display_name).where(TagDefinition.id.in_(tag_ids))
         )
         return {tag_id: name for tag_id, name in rows}
@@ -448,11 +448,11 @@ class PostgresNotificationRepository:
         )
         order = KeysetOrder("newest", InboxNotification.id, InboxNotification.id, descending=True)
         total = await self.count_inbox(account_id, visibility=visibility, unread_only=filters.unread_only)
-        return await order.page(self._session(), statement, selector, page_size=page_size, total=total)
+        return await order.page(self._active_session(), statement, selector, page_size=page_size, total=total)
 
     async def count_inbox(self, account_id: int, *, visibility: InboxVisibility, unread_only: bool = False) -> int:
         """Count web-visible inbox items, mirroring the visibility rules of `list_inbox`."""
-        session = self._session()
+        session = self._active_session()
         statement = _inbox_filter(
             select(func.count()).select_from(InboxNotification),
             account_id=account_id,
@@ -469,12 +469,12 @@ class PostgresNotificationRepository:
         )
         if through_id is not None:
             statement = statement.where(InboxNotification.id <= through_id)
-        return (await self._session().scalars(statement.order_by(InboxNotification.id))).all()
+        return (await self._active_session().scalars(statement.order_by(InboxNotification.id))).all()
 
     # Create notifications from events and expire retained notifications.
 
     async def materialize(self, event: DomainEvent) -> None:
-        session = self._session()
+        session = self._active_session()
         if event.event_type == "build.submitted":
             await self._materialize_staff_submission(session, event)
         elif event.event_type in {"build.confirmed", "build.denied"}:
@@ -485,7 +485,7 @@ class PostgresNotificationRepository:
             await self._materialize_draft_shared(session, event)
 
     async def cleanup(self, *, retention_days: int) -> int:
-        session = self._session()
+        session = self._active_session()
         cutoff = func.now() - func.make_interval(0, 0, 0, retention_days)
         removed_rows = (
             delete(InboxNotification)
@@ -499,7 +499,7 @@ class PostgresNotificationRepository:
     # DM claims reserve work; completion and failure apply only to the current claim.
 
     async def claim_deliveries(self, *, limit: int) -> Sequence[PendingNotificationDelivery]:
-        session = self._session()
+        session = self._active_session()
         rows = await self._deliveries.claim(limit=limit, session=session)
         if not rows:
             return ()
@@ -543,7 +543,7 @@ class PostgresNotificationRepository:
             _delivery_identity(delivery),
             delivery.claim_token,
             values={"sent_at": func.now(), "last_error": None},
-            session=self._session(),
+            session=self._active_session(),
         )
         return outcome.applied
 
@@ -554,12 +554,12 @@ class PostgresNotificationRepository:
             attempts=delivery.attempts,
             error=error,
             max_attempts=max_attempts,
-            session=self._session(),
+            session=self._active_session(),
         )
         return outcome.dead_lettered
 
     async def suspend_dm(self, delivery: PendingNotificationDelivery, error: str) -> bool:
-        session = self._session()
+        session = self._active_session()
         # Settings changes lock the account before delivery rows. Follow that order,
         # then recheck the claim: an account merge may have moved it while we waited.
         account_id = await session.scalar(
@@ -632,7 +632,7 @@ class PostgresNotificationRepository:
         return decision == SubmissionStatus.CANCELLED
 
     async def _materialize_staff_submission(self, session: AsyncSession, event: DomainEvent) -> None:
-        build = await BuildRepository(self._session).get_by_id(event.aggregate_id)
+        build = await BuildRepository(self._active_session).get_by_id(event.aggregate_id)
         if build is None or build.submission_status != BuildStatus.PENDING:
             return
         staff_account_ids = (
@@ -666,7 +666,7 @@ class PostgresNotificationRepository:
         )
 
     async def _materialize_build_outcome(self, session: AsyncSession, event: DomainEvent) -> None:
-        build = await BuildRepository(self._session).get_by_id(event.aggregate_id)
+        build = await BuildRepository(self._active_session).get_by_id(event.aggregate_id)
         expected_status = BuildStatus.APPROVED if event.event_type == "build.confirmed" else BuildStatus.REJECTED
         if (
             build is None
@@ -810,7 +810,7 @@ class PostgresNotificationRepository:
         grouped = {build_id: tuple(titles.values()) for build_id, titles in gains.items()}
         recipients_by_build = await self._record_gain_recipients(session, grouped)
         candidates: list[NotificationCandidate] = []
-        holders = await BuildRepository(self._session).get_many(sorted(recipients_by_build))
+        holders = await BuildRepository(self._active_session).get_many(sorted(recipients_by_build))
         snapshots = {
             build.id: NotifiedBuild.snapshot(build)
             for build in holders

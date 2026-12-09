@@ -25,19 +25,19 @@ from squid.core.submissions.models.schematics import DraftSchematicLink, DraftSc
 
 
 class BuildFileEditor:
-    def __init__(self, session: Callable[[], AsyncSession]) -> None:
-        self._session = session
+    def __init__(self, active_session: Callable[[], AsyncSession]) -> None:
+        self._active_session = active_session
 
     async def current_media(self, build_id: int) -> set[UUID]:
         return set(
-            await self._session().scalars(
+            await self._active_session().scalars(
                 text("SELECT upload_id FROM build_retained_media WHERE build_id = :build_id"), {"build_id": build_id}
             )
         )
 
     async def capture(self, draft_id: UUID, build_id: int, selection: EditFileSelection) -> DraftFileEdit | None:
-        session = self._session()
-        jobs = await PostgresMediaJobRepository(self._session).list_for_draft(draft_id)
+        session = self._active_session()
+        jobs = await PostgresMediaJobRepository(self._active_session).list_for_draft(draft_id)
         media, issues = assess_media(draft_id, jobs, MediaLimits())
         rows = (
             await session.execute(
@@ -81,7 +81,7 @@ class BuildFileEditor:
         )
 
     async def apply(self, build: Build, files: DraftFileEdit, author_account_id: int) -> None:
-        session = self._session()
+        session = self._active_session()
         if files.media or files.selection.remove_media:
             current = await self.current_media(build.id)
             await session.execute(
@@ -92,7 +92,7 @@ class BuildFileEditor:
         if files.selection.remove_schematics:
             removing = BuildSchematic.id.in_(files.selection.remove_schematics) & (BuildSchematic.build_id == build.id)
             if await session.scalar(select(BuildSchematic.id).where(removing, BuildSchematic.is_primary)):
-                await PostgresSchematicPreviewRepository(self._session).featured_attachment_changed(build.id)
+                await PostgresSchematicPreviewRepository(self._active_session).featured_attachment_changed(build.id)
             await session.execute(delete(BuildSchematic).where(removing))
         policy = files.selection.schematic_policy
         now = Instant.now()
@@ -108,7 +108,7 @@ class BuildFileEditor:
         ).all()
         if len(sources) != len(files.schematics):
             raise DraftArtifactsChangedError
-        repository = PostgresSchematicRepository(self._session)
+        repository = PostgresSchematicRepository(self._active_session)
         for source in sorted(sources, key=lambda source: source.id == files.primary):
             if source.sha256 is None or source.analysis is None or source.state is not DraftSchematicState.READY:
                 raise DraftArtifactsChangedError

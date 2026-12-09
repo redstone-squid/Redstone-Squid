@@ -56,12 +56,12 @@ RANGE_RECOMPUTE_QUEUE_SPEC = QueueSpec(
 
 
 class PostgresRangePublicationRepository:
-    def __init__(self, session: Callable[[], AsyncSession]) -> None:
-        self._session = session
+    def __init__(self, active_session: Callable[[], AsyncSession]) -> None:
+        self._active_session = active_session
         self._queue = ClaimedRowQueue(RANGE_RECOMPUTE_QUEUE_SPEC)
 
     async def register(self, query: DoorRangeQuery) -> int:
-        session = self._session()
+        session = self._active_session()
         canonical = canonical_range_query(query)
         key = hashlib.sha256(canonical.encode()).hexdigest()
         query_id = await session.scalar(
@@ -78,7 +78,7 @@ class PostgresRangePublicationRepository:
         return query_id
 
     async def request_refresh(self, query_id: int) -> bool:
-        exists = await self._session().scalar(
+        exists = await self._active_session().scalar(
             select(DoorRangeRegistration.id).where(DoorRangeRegistration.id == query_id)
         )
         if exists is None:
@@ -87,7 +87,7 @@ class PostgresRangePublicationRepository:
         return True
 
     async def _enqueue(self, query_id: int) -> None:
-        await self._session().execute(
+        await self._active_session().execute(
             insert(DoorRangeRecomputeQueueItem)
             .values(query_id=query_id)
             .on_conflict_do_update(
@@ -102,28 +102,28 @@ class PostgresRangePublicationRepository:
         )
 
     async def claim_refresh(self) -> RangeRefreshClaim | None:
-        rows = await self._queue.claim(limit=1, session=self._session())
+        rows = await self._queue.claim(limit=1, session=self._active_session())
         if not rows:
             return None
         row = rows[0]
-        registration = await self._session().get(DoorRangeRegistration, row.query_id)
+        registration = await self._active_session().get(DoorRangeRegistration, row.query_id)
         assert registration is not None
         return RangeRefreshClaim(
             row.query_id, self._queue.token_of(row), DoorRangeQuery.model_validate(registration.query)
         )
 
     async def complete_refresh(self, claim: RangeRefreshClaim) -> None:
-        await self._queue.complete_batch((claim.token,), session=self._session())
+        await self._queue.complete_batch((claim.token,), session=self._active_session())
 
     async def fail_refresh(self, claim: RangeRefreshClaim, error: str) -> None:
-        await self._queue.fail_batch((claim.token,), error=error, session=self._session())
+        await self._queue.fail_batch((claim.token,), error=error, session=self._active_session())
 
     async def list_registered(self) -> Sequence[tuple[int, DoorRangeQuery]]:
-        rows = await self._session().execute(select(DoorRangeRegistration).order_by(DoorRangeRegistration.id))
+        rows = await self._active_session().execute(select(DoorRangeRegistration).order_by(DoorRangeRegistration.id))
         return tuple((r.id, DoorRangeQuery.model_validate(r.query)) for r in rows.scalars())
 
     async def begin(self, query_id: int, rules_revision_id: int) -> RangeAttempt:
-        session = self._session()
+        session = self._active_session()
         registration = (
             await session.execute(
                 select(DoorRangeRegistration)
@@ -139,7 +139,7 @@ class PostgresRangePublicationRepository:
         return _attempt(run, None)
 
     async def save_snapshot(self, run_id: int, document: RangeSnapshotDocument) -> None:
-        session = self._session()
+        session = self._active_session()
         run = (
             await session.execute(select(DoorRangeRun).where(DoorRangeRun.id == run_id).with_for_update())
         ).scalar_one()
@@ -159,11 +159,11 @@ class PostgresRangePublicationRepository:
         await session.flush()
 
     async def get_snapshot(self, run_id: int) -> RangeSnapshotDocument | None:
-        snapshot = await self._session().get(DoorRangeSnapshot, run_id)
+        snapshot = await self._active_session().get(DoorRangeSnapshot, run_id)
         return None if snapshot is None else RangeSnapshotDocument.model_validate(snapshot.document)
 
     async def finish(self, run_id: int, result: DoorLineAnalysis | None, *, error: str | None = None) -> None:
-        session = self._session()
+        session = self._active_session()
         await session.execute(
             select(func.pg_advisory_xact_lock(func.hashtextextended("record-rules-revision-activation", 0)))
         )
@@ -248,7 +248,7 @@ class PostgresRangePublicationRepository:
     async def get(self, query_id: int) -> RangePublication | None:
         # One statement prevents activation between reading active and latest.
         rows = (
-            await self._session().execute(
+            await self._active_session().execute(
                 select(
                     DoorRangeRegistration,
                     DoorRangeRun,
@@ -290,7 +290,7 @@ class PostgresRangePublicationRepository:
     async def list_registrations(
         self, filters: RangeListFilters, *, selector: PageSelector, page_size: int
     ) -> Page[RangeRegistration]:
-        session = self._session()
+        session = self._active_session()
         active = aliased(DoorRangeRun)
         pending = select(DoorRangeRecomputeQueueItem.query_id).where(
             DoorRangeRecomputeQueueItem.query_id == DoorRangeRegistration.id
@@ -319,7 +319,7 @@ class PostgresRangePublicationRepository:
         )
 
     async def labels(self, queries: Sequence[tuple[DoorRecordCategory, int | None]]) -> tuple[RangeLabels, ...]:
-        session = self._session()
+        session = self._active_session()
         tag_ids = {tag_id for query, _ in queries for tag_id in (*query.type_ids, *query.restriction_ids)}
         version_ids = {version_id for _, version_id in queries if version_id is not None}
         tags = {

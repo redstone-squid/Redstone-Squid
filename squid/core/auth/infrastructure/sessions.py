@@ -21,19 +21,19 @@ class PostgresWebSessionRepository(WebSessionRepository):
     consumption before performing an external OAuth exchange.
     """
 
-    def __init__(self, session: Callable[[], AsyncSession]) -> None:
-        self._session = session
+    def __init__(self, active_session: Callable[[], AsyncSession]) -> None:
+        self._active_session = active_session
 
     @override
     async def save_state(self, state: OAuthState) -> None:
-        session = self._session()
+        session = self._active_session()
         session.add(state)
         await session.flush()
 
     @override
     async def consume_state(self, state: str, *, now: Instant) -> OAuthState | None:
         """Delete the state and return it if unexpired; expired state is also deleted."""
-        session = self._session()
+        session = self._active_session()
         model = await session.scalar(delete(OAuthState).where(OAuthState.state == state).returning(OAuthState))
         await session.flush()
         if model is None or model.expires_at <= now:
@@ -49,7 +49,7 @@ class PostgresWebSessionRepository(WebSessionRepository):
         expires_at: Instant,
         user_agent: str | None,
     ) -> str:
-        session = self._session()
+        session = self._active_session()
         model = WebSession(
             token_hash=token_hash,
             account_id=account_id,
@@ -62,7 +62,7 @@ class PostgresWebSessionRepository(WebSessionRepository):
 
     @override
     async def authenticate(self, token_hash: bytes, *, now: Instant, seen_before: Instant) -> WebSessionIdentity | None:
-        session = self._session()
+        session = self._active_session()
         row = (
             await session.execute(
                 select(WebSession, Account)
@@ -88,20 +88,20 @@ class PostgresWebSessionRepository(WebSessionRepository):
 
     @override
     async def revoke(self, token_hash: bytes, *, now: Instant) -> None:
-        session = self._session()
+        session = self._active_session()
         await session.execute(update(WebSession).where(WebSession.token_hash == token_hash).values(revoked_at=now))
         await session.flush()
 
     @override
     async def list_active(self, account_id: int, *, now: Instant) -> Sequence[WebSession]:
-        rows = await self._session().scalars(
+        rows = await self._active_session().scalars(
             select(WebSession).where(*self._active(account_id, now)).order_by(WebSession.created_at, WebSession.id)
         )
         return rows.all()
 
     @override
     async def revoke_owned(self, account_id: int, *, now: Instant, session_id: UUID) -> bool:
-        revoked = await self._session().scalar(
+        revoked = await self._active_session().scalar(
             update(WebSession)
             .where(*self._active(account_id, now), WebSession.id == session_id)
             .values(revoked_at=now)
@@ -111,7 +111,7 @@ class PostgresWebSessionRepository(WebSessionRepository):
 
     @override
     async def revoke_others(self, account_id: int, *, now: Instant, keep_session_id: UUID) -> int:
-        revoked = await self._session().scalars(
+        revoked = await self._active_session().scalars(
             update(WebSession)
             .where(*self._active(account_id, now), WebSession.id != keep_session_id)
             .values(revoked_at=now)
@@ -129,16 +129,16 @@ class PostgresWebSessionRepository(WebSessionRepository):
 
 
 class PostgresImpersonationRepository(ImpersonationRepository):
-    def __init__(self, session: Callable[[], AsyncSession]) -> None:
-        self._session = session
+    def __init__(self, active_session: Callable[[], AsyncSession]) -> None:
+        self._active_session = active_session
 
     @override
     async def add(self, session: ImpersonationSession) -> None:
-        self._session().add(session)
+        self._active_session().add(session)
 
     @override
     async def locked(self, session_id: UUID, operator_id: int, binding: str) -> ImpersonationSession | None:
-        return await self._session().scalar(
+        return await self._active_session().scalar(
             select(ImpersonationSession)
             .where(
                 ImpersonationSession.id == session_id,
@@ -151,11 +151,11 @@ class PostgresImpersonationRepository(ImpersonationRepository):
     @override
     async def record_use(self, session_id: UUID, operation: str) -> UUID:
         use = ImpersonationUse(session_id=session_id, operation=operation)
-        self._session().add(use)
+        self._active_session().add(use)
         return use.id
 
     async def count_commit(self, use_id: UUID) -> None:
         """Count a transaction committed under this impersonated use."""
-        await self._session().execute(
+        await self._active_session().execute(
             update(ImpersonationUse).where(ImpersonationUse.id == use_id).values(commits=ImpersonationUse.commits + 1)
         )

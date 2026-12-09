@@ -12,12 +12,12 @@ from squid.core.builds.models import Build
 class PostgresBuildLockRepository:
     """Change five-minute build leases within the caller's transaction."""
 
-    def __init__(self, session: Callable[[], AsyncSession]) -> None:
-        self._session = session
+    def __init__(self, active_session: Callable[[], AsyncSession]) -> None:
+        self._active_session = active_session
 
     async def acquire(self, build_id: int, token: UUID) -> bool:
         """Claim an unlocked or expired build; return False if busy or missing."""
-        session = self._session()
+        session = self._active_session()
         acquired = await session.scalar(
             update(Build)
             .where(Build.id == build_id, or_(Build.lock_token.is_(None), Build.lock_expires_at < func.now()))
@@ -28,7 +28,7 @@ class PostgresBuildLockRepository:
 
     async def release(self, build_id: int, token: UUID) -> None:
         """Clear a lease only if its token still matches this worker's claim."""
-        session = self._session()
+        session = self._active_session()
         await session.execute(
             update(Build)
             .where(Build.id == build_id, Build.lock_token == token)
@@ -37,7 +37,7 @@ class PostgresBuildLockRepository:
 
     async def clean_stale(self) -> Collection[int]:
         """Clear expired leases using the database clock and return their build IDs."""
-        session = self._session()
+        session = self._active_session()
         reclaimed = await session.scalars(
             update(Build)
             .where(Build.lock_expires_at < func.now())

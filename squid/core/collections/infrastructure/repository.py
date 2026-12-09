@@ -69,12 +69,12 @@ async def public_people(session: AsyncSession, account_ids: set[int]) -> dict[in
 
 
 class PostgresCollectionRepository:
-    def __init__(self, session: Callable[[], AsyncSession], builds: BuildRepository):
-        self._session = session
+    def __init__(self, active_session: Callable[[], AsyncSession], builds: BuildRepository):
+        self._active_session = active_session
         self._builds = builds
 
     async def lock_owner_and_count(self, owner: int) -> int:
-        session = self._session()
+        session = self._active_session()
         await session.execute(select(Account.id).where(Account.id == owner).with_for_update())
         return (
             await session.execute(
@@ -83,14 +83,14 @@ class PostgresCollectionRepository:
         ).scalar_one()
 
     def add(self, collection: Collection) -> None:
-        self._session().add(collection)
+        self._active_session().add(collection)
 
     async def delete(self, row: Collection) -> None:
-        await self._session().delete(row)
+        await self._active_session().delete(row)
 
     async def remove_entry(self, collection: Collection, entry: CollectionEntry) -> None:
         # Cascades and explicit removals share a trigger that advances the parent revision.
-        session = self._session()
+        session = self._active_session()
         await session.delete(entry)
         await session.flush()
         await session.refresh(collection, ["revision", "updated_at"])
@@ -119,7 +119,7 @@ class PostgresCollectionRepository:
             )
         else:
             statement = statement.where(Collection.owner_account_id == owner)
-        rows = (await self._session().scalars(statement)).all()
+        rows = (await self._active_session().scalars(statement)).all()
         page = (selector.sort or ChronologicalSort.NEWEST).page(
             rows,
             selector=selector,
@@ -137,7 +137,7 @@ class PostgresCollectionRepository:
         """Only hydrate the first four visible builds in each header."""
         if not rows:
             return []
-        session = self._session()
+        session = self._active_session()
         owner_ids = {row.owner_account_id for row in rows}
         people = await public_people(session, owner_ids)
         e = CollectionEntry
@@ -222,7 +222,7 @@ class PostgresCollectionRepository:
         ]
 
     async def detail(self, row: Collection, *, owned: bool) -> CollectionDetail:
-        session = self._session()
+        session = self._active_session()
         await session.flush()
         entries = await self.entries(row.id)
         items = tuple(item for item in await self.resolve(entries) if owned or item.target is not None)
@@ -244,11 +244,11 @@ class PostgresCollectionRepository:
         )
 
     async def get(self, collection_id: UUID, *, editing: bool) -> Collection | None:
-        return await self._session().get(Collection, collection_id, with_for_update={"read": not editing})
+        return await self._active_session().get(Collection, collection_id, with_for_update={"read": not editing})
 
     async def entries(self, collection_id: UUID) -> list[CollectionEntry]:
         return list(
-            await self._session().scalars(
+            await self._active_session().scalars(
                 select(CollectionEntry)
                 .where(CollectionEntry.collection_id == collection_id)
                 .order_by(CollectionEntry.position)
@@ -257,7 +257,7 @@ class PostgresCollectionRepository:
 
     async def resolve(self, entries: Sequence[CollectionEntry]) -> tuple[CollectionItem, ...]:
         build_ids = {row.build_id for row in entries if row.build_id is not None}
-        session = self._session()
+        session = self._active_session()
         builds = self._builds
         counts = await build_title_counts(session, build_ids)
         summaries = {
@@ -349,7 +349,7 @@ class PostgresCollectionRepository:
         match target:
             case CreatorTarget():
                 ids = public_account_ids()
-                entry.creator_id = await self._session().scalar(
+                entry.creator_id = await self._active_session().scalar(
                     select(ids.c.account_id).where(ids.c.public_id == target.id)
                 )
             case CatalogueTarget(kind="build"):
@@ -367,10 +367,10 @@ class PostgresCollectionRepository:
             .where(CollectionEntry.collection_id == collection_id, target_column == identifier)
             .limit(1)
         )
-        if await self._session().scalar(duplicate) is not None:
+        if await self._active_session().scalar(duplicate) is not None:
             raise ConflictError(
                 tr(t"collection-duplicate-entry = This item is already in the collection."),
                 code=ErrorCode.COLLECTION_DUPLICATE_ENTRY,
             )
-        self._session().add(entry)
+        self._active_session().add(entry)
         return entry

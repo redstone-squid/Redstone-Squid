@@ -192,11 +192,11 @@ class BuildImageSourceFetcher:
 
 
 class PostgresImageMirrorRepository:
-    def __init__(self, session: Callable[[], AsyncSession]) -> None:
-        self._session = session
+    def __init__(self, active_session: Callable[[], AsyncSession]) -> None:
+        self._active_session = active_session
 
     async def source_messages(self, build_id: int) -> list[tuple[int, int]]:
-        rows = await self._session().execute(
+        rows = await self._active_session().execute(
             text("""
                 SELECT m.channel_id, m.id FROM messages m JOIN build_source_messages s ON s.message_id=m.id
                 WHERE s.build_id=:build AND m.channel_id IS NOT NULL AND m.deleted_at IS NULL
@@ -211,7 +211,7 @@ class PostgresImageMirrorRepository:
         # A claim expires after a crash. The attempt count fences late workers, and link deletion cascades.
         cooldowns = dict(
             (
-                await self._session().execute(
+                await self._active_session().execute(
                     text("SELECT host,retry_at FROM image_mirror_host_cooldowns WHERE retry_at>now()")
                 )
             )
@@ -220,7 +220,7 @@ class PostgresImageMirrorRepository:
         )
         can_read_embeds = read_embeds and DISCORD_IMAGE_PROXIES.isdisjoint(cooldowns)
         row = (
-            await self._session().execute(
+            await self._active_session().execute(
                 text("""
             INSERT INTO build_image_mirrors (build_id,url)
             SELECT l.build_id,l.url FROM build_links l
@@ -248,7 +248,7 @@ class PostgresImageMirrorRepository:
         )
 
     async def defer(self, claim: MirrorClaim, until: datetime) -> None:
-        await self._session().execute(
+        await self._active_session().execute(
             text("""
             UPDATE build_image_mirrors SET attempts=attempts-1, retry_at=:until
             WHERE id=:id AND attempts=:attempts AND content IS NULL
@@ -257,7 +257,7 @@ class PostgresImageMirrorRepository:
         )
 
     async def back_off(self, claim: MirrorClaim, host: str | None, delay: timedelta) -> None:
-        await self._session().execute(
+        await self._active_session().execute(
             text("""
             INSERT INTO image_mirror_host_cooldowns (host,retry_at)
             VALUES (:host, now()+CAST(:delay AS interval))
@@ -265,7 +265,7 @@ class PostgresImageMirrorRepository:
         """),
             {"host": host, "delay": delay},
         )
-        await self._session().execute(
+        await self._active_session().execute(
             text("""
             UPDATE build_image_mirrors SET attempts=attempts-1, retry_at=now()+CAST(:delay AS interval)
             WHERE id=:id AND attempts=:attempts AND content IS NULL
@@ -275,7 +275,7 @@ class PostgresImageMirrorRepository:
 
     async def store(self, claim: MirrorClaim, content: bytes, content_type: str, public_url: str) -> None:
         """Save the copy unless a later claim has taken the link over."""
-        await self._session().execute(
+        await self._active_session().execute(
             text("""
             UPDATE build_image_mirrors SET content=:content, content_type=:mime, public_url=:public_url
             WHERE id=:id AND attempts=:attempts
@@ -292,7 +292,7 @@ class PostgresImageMirrorRepository:
     async def claim_thumbnail(self) -> tuple[MirrorClaim, bytes | None] | None:
         """Claim an approved image or render, including links mirrored before thumbnails existed."""
         row = (
-            await self._session().execute(
+            await self._active_session().execute(
                 text("""
             INSERT INTO build_image_mirrors
                 (build_id, url, attempts, retry_at, thumbnail_attempts, thumbnail_retry_at)
@@ -320,7 +320,7 @@ class PostgresImageMirrorRepository:
         )
 
     async def store_previews(self, claim: MirrorClaim, square: bytes, medium: bytes, base_url: str) -> None:
-        await self._session().execute(
+        await self._active_session().execute(
             text("""
             UPDATE build_image_mirrors SET thumbnail_content = :square, thumbnail_url = :base_url,
                 medium_content = :medium, medium_url = :medium_url

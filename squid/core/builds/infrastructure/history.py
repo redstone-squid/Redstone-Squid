@@ -35,11 +35,11 @@ from squid.core.voting.models import BuildVoteSession, VoteSession
 class BuildHistoryQueries:
     """Trusted transaction-bound queries; snapshots are loaded only for entry detail."""
 
-    def __init__(self, session: Callable[[], AsyncSession]) -> None:
-        self._session = session
+    def __init__(self, active_session: Callable[[], AsyncSession]) -> None:
+        self._active_session = active_session
 
     async def publication(self, build: Build) -> BuildPublication:
-        session = self._session()
+        session = self._active_session()
         subject = (
             await session.execute(
                 select(Account.public_account_id, AccountProfile.display_name)
@@ -98,7 +98,7 @@ class BuildHistoryQueries:
         return BuildPublication(approved.to_stdlib() if approved else None, submitter, edit, count, vote)
 
     async def submitters(self, build_ids: Sequence[int]) -> dict[int, HistoryActor]:
-        rows = await self._session().execute(
+        rows = await self._active_session().execute(
             select(Build.id, Account.public_account_id, AccountProfile.display_name)
             .join(Account, Account.id == Build.submitter_account_id)
             .outerjoin(AccountProfile, (AccountProfile.account_id == Account.id) & AccountProfile.hidden.is_(False))
@@ -123,7 +123,7 @@ class BuildHistoryQueries:
                 after.snapshot["build"]["submission_status"].as_integer() == BuildStatus.APPROVED.value,
             )
         )
-        session = self._session()
+        session = self._active_session()
         total = await session.scalar(select(func.count()).select_from(statement.subquery()))
         page = await KeysetOrder("newest", BuildHistoryEntry.id, BuildHistoryEntry.id, descending=True).page(
             session, statement, selector, page_size=page_size, total=total or 0
@@ -237,7 +237,7 @@ class BuildHistoryQueries:
             .outerjoin(after, after.id == BuildHistoryEntry.after_state_id)
             .where(BuildHistoryEntry.build_id == build_id)
         )
-        session = self._session()
+        session = self._active_session()
         total = await session.scalar(
             select(func.count()).select_from(BuildHistoryEntry).where(BuildHistoryEntry.build_id == build_id)
         )
@@ -246,7 +246,7 @@ class BuildHistoryQueries:
         return replace(page, items=tuple(_summary(record, old, new) for record, old, new in page.items))
 
     async def get_history_entry(self, build_id: int, entry_id: int) -> BuildHistoryDetail | None:
-        session = self._session()
+        session = self._active_session()
         record = await session.scalar(
             select(BuildHistoryEntry).where(BuildHistoryEntry.id == entry_id, BuildHistoryEntry.build_id == build_id)
         )

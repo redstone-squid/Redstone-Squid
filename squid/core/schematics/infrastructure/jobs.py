@@ -47,8 +47,8 @@ class PostgresSchematicJobRepository:
     matches; completed rows remain available for client polling until retention expires.
     """
 
-    def __init__(self, session: Callable[[], AsyncSession]) -> None:
-        self._session = session
+    def __init__(self, active_session: Callable[[], AsyncSession]) -> None:
+        self._active_session = active_session
         self._queue = ClaimedRowQueue(SCHEMATIC_JOB_SPEC)
 
     async def submit(
@@ -57,7 +57,7 @@ class PostgresSchematicJobRepository:
         params: Mapping[str, Any],
         input_keys: Sequence[str],
     ) -> int:
-        session = self._session()
+        session = self._active_session()
         owner = params.get("video", {}).get("account_id") if operation == "render_video" else None
         if owner is not None:
             # Serialize account admission so simultaneous requests cannot exceed the queue budget.
@@ -79,19 +79,19 @@ class PostgresSchematicJobRepository:
             .values(operation=operation, params=dict(params), input_keys=list(input_keys), error_context={})
             .returning(SchematicJob.id)
         )
-        session = self._session()
+        session = self._active_session()
         job_id = await session.scalar(statement)
         assert job_id is not None
         return job_id
 
     async def get(self, job_id: int) -> SchematicJobSnapshot | None:
-        row = await self._session().get(SchematicJob, job_id)
+        row = await self._active_session().get(SchematicJob, job_id)
         return None if row is None else _snapshot(row)
 
     async def list_videos(
         self, account_id: int, *, filters: VideoListFilters, selector: PageSelector, page_size: int
     ) -> Page[SchematicJobSnapshot]:
-        session = self._session()
+        session = self._active_session()
         order = KeysetOrder("newest", SchematicJob.id, SchematicJob.id, descending=True)
         total = await session.scalar(
             _videos(select(func.count()).select_from(SchematicJob), account_id, filters.schematic_ids)
@@ -115,7 +115,7 @@ class PostgresSchematicJobRepository:
                 attempts=row.attempts,
                 claim_token=self._queue.token_of(row),
             )
-            for row in await self._queue.claim(limit=limit, session=self._session())
+            for row in await self._queue.claim(limit=limit, session=self._active_session())
         )
 
     async def renew(self, job: ClaimedSchematicJob) -> bool:
@@ -130,7 +130,7 @@ class PostgresSchematicJobRepository:
             .values(claimed_at=database_now())
             .returning(SchematicJob.id)
         )
-        return await self._session().scalar(statement) is not None
+        return await self._active_session().scalar(statement) is not None
 
     async def register_result_object(self, job: ClaimedSchematicJob, object_key: str) -> bool:
         statement = (
@@ -143,7 +143,7 @@ class PostgresSchematicJobRepository:
             )
             .returning(SchematicJob.id)
         )
-        session = self._session()
+        session = self._active_session()
         return await session.scalar(statement) is not None
 
     async def complete(
@@ -159,7 +159,7 @@ class PostgresSchematicJobRepository:
         outcome = await self._queue.complete(
             (SchematicJob.id == job.id,),
             job.claim_token,
-            session=self._session(),
+            session=self._active_session(),
             values={
                 "result": dict(result),
                 "result_object_key": result_object_key,
@@ -187,7 +187,7 @@ class PostgresSchematicJobRepository:
         outcome = await self._queue.fail(
             (SchematicJob.id == job.id,),
             job.claim_token,
-            session=self._session(),
+            session=self._active_session(),
             attempts=job.attempts,
             error=error,
             max_attempts=max_attempts,
@@ -202,7 +202,7 @@ class PostgresSchematicJobRepository:
 
         Input keys are shared content-addressed objects and are not owned by an individual job.
         """
-        session = self._session()
+        session = self._active_session()
         jobs = (
             await session.scalars(
                 select(SchematicJob)
@@ -224,7 +224,7 @@ class PostgresSchematicJobRepository:
         return tuple(claims)
 
     async def complete_cleanup(self, jobs: Sequence[SchematicCleanupClaim]) -> int:
-        session = self._session()
+        session = self._active_session()
         removed = 0
         for job in jobs:
             removed += int(
@@ -242,7 +242,7 @@ class PostgresSchematicJobRepository:
         return removed
 
     async def release_cleanup(self, jobs: Sequence[SchematicCleanupClaim]) -> None:
-        session = self._session()
+        session = self._active_session()
         for job in jobs:
             await session.execute(
                 update(SchematicJob)

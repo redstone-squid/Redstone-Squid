@@ -14,19 +14,19 @@ from squid.core.replay import REPLAY_RETENTION_HOURS
 
 
 class PostgresEditRepository:
-    def __init__(self, session: Callable[[], AsyncSession], impersonation_use: UUID | None = None) -> None:
-        self._session = session
+    def __init__(self, active_session: Callable[[], AsyncSession], impersonation_use: UUID | None = None) -> None:
+        self._active_session = active_session
         self._impersonation_use = impersonation_use
 
     async def lock_operation(self, operation_id: UUID) -> None:
         # The same lock is taken for execution and reconciliation. Its release
         # proves that a missing outcome is not an operation still committing.
-        await self._session().execute(
+        await self._active_session().execute(
             select(func.pg_advisory_xact_lock(func.hashtextextended("squid-edit:" + str(operation_id), 0)))
         )
 
     async def outcome(self, operation_id: UUID) -> EditOutcome | None:
-        row = await self._session().get(EditOperation, operation_id)
+        row = await self._active_session().get(EditOperation, operation_id)
         if row is None:
             return None
         return EditOutcome(
@@ -49,8 +49,10 @@ class PostgresEditRepository:
             for version in outcome.revisions
         ]
         if use_id := self._impersonation_use:
-            self._session().add(ImpersonatedEdit(operation_id=outcome.operation_id, use_id=use_id, revisions=revisions))
-        self._session().add(
+            self._active_session().add(
+                ImpersonatedEdit(operation_id=outcome.operation_id, use_id=use_id, revisions=revisions)
+            )
+        self._active_session().add(
             EditOperation(
                 id=outcome.operation_id,
                 actor=outcome.actor,
@@ -63,10 +65,10 @@ class PostgresEditRepository:
                 expires_at=now.add(hours=REPLAY_RETENTION_HOURS),
             )
         )
-        await self._session().flush()
+        await self._active_session().flush()
 
     async def purge_expired(self, *, now: Instant) -> int:
-        removed = await self._session().scalars(
+        removed = await self._active_session().scalars(
             delete(EditOperation).where(EditOperation.expires_at <= now).returning(EditOperation.id)
         )
         return len(removed.all())

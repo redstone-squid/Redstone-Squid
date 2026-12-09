@@ -32,8 +32,8 @@ class PostgresStarboardRepository:
     The lock lasts until the caller commits or rolls back.
     """
 
-    def __init__(self, session: Callable[[], AsyncSession]) -> None:
-        self._session = session
+    def __init__(self, active_session: Callable[[], AsyncSession]) -> None:
+        self._active_session = active_session
 
     @staticmethod
     async def _lock_active_boards(session: AsyncSession, ids: set[int]) -> set[int]:
@@ -50,7 +50,7 @@ class PostgresStarboardRepository:
         )
 
     async def relevant_emojis(self, guild_id: int) -> frozenset[str]:
-        session = self._session()
+        session = self._active_session()
         values = await session.scalars(
             select(StarboardEmoji.emoji)
             .join(StarboardConfig, StarboardConfig.id == StarboardEmoji.starboard_id)
@@ -62,7 +62,7 @@ class PostgresStarboardRepository:
 
     async def configs_for_source(self, guild_id: int, channel_id: int) -> Sequence[StarboardConfig]:
         """Lock the matched configurations until their votes finish using these rules."""
-        session = self._session()
+        session = self._active_session()
         sources = select(StarboardSource.starboard_id).where(
             StarboardSource.guild_id == guild_id,
             or_(StarboardSource.channel_id == 0, StarboardSource.channel_id == channel_id),
@@ -82,7 +82,7 @@ class PostgresStarboardRepository:
         return await self._configs(session, rows)
 
     async def role_multipliers(self, starboard_id: int) -> Mapping[int, float]:
-        session = self._session()
+        session = self._active_session()
         rows = (
             await session.scalars(
                 select(StarboardRoleMultiplier).where(StarboardRoleMultiplier.starboard_id == starboard_id)
@@ -93,7 +93,7 @@ class PostgresStarboardRepository:
     async def record_votes(
         self, origin: OriginMessage, user_id: int, votes: Sequence[PendingVote]
     ) -> Sequence[EntryKey]:
-        session = self._session()
+        session = self._active_session()
         if not votes:
             return ()
         active = await self._lock_active_boards(session, {vote.config.id for vote in votes})
@@ -131,7 +131,7 @@ class PostgresStarboardRepository:
         )
 
     async def withdraw_vote(self, origin_message_id: int, user_id: int, emoji: str) -> Sequence[EntryKey]:
-        session = self._session()
+        session = self._active_session()
         await self._lock(session, origin_message_id)
         starboard_ids = set(
             await session.scalars(
@@ -149,7 +149,7 @@ class PostgresStarboardRepository:
     async def recount_votes(
         self, origin: OriginMessage, votes: Sequence[tuple[int, PendingVote]]
     ) -> Sequence[EntryKey]:
-        session = self._session()
+        session = self._active_session()
         active = await self._lock_active_boards(session, {vote.config.id for _, vote in votes})
         await self._lock(session, origin.id)
         votes = tuple((user_id, vote) for user_id, vote in votes if vote.config.id in active)
@@ -182,7 +182,7 @@ class PostgresStarboardRepository:
         return await self._refresh_locked(session, origin.id, starboard_ids, force=True, origin=origin)
 
     async def clear_votes(self, origin_message_id: int, emoji: str | None = None) -> Sequence[EntryKey]:
-        session = self._session()
+        session = self._active_session()
         await self._lock(session, origin_message_id)
         statement = delete(StarboardVote).where(StarboardVote.origin_message_id == origin_message_id)
         if emoji is not None:
@@ -191,12 +191,12 @@ class PostgresStarboardRepository:
         return await self._refresh_locked(session, origin_message_id, starboard_ids, force=False)
 
     async def refresh(self, origin_message_id: int, *, force: bool = False) -> Sequence[EntryKey]:
-        session = self._session()
+        session = self._active_session()
         await self._lock(session, origin_message_id)
         return await self._refresh_locked(session, origin_message_id, None, force=force)
 
     async def mark_origin_deleted(self, origin_message_id: int) -> Sequence[EntryKey]:
-        session = self._session()
+        session = self._active_session()
         await self._lock(session, origin_message_id)
         changed = await session.execute(
             update(Message)
@@ -209,7 +209,7 @@ class PostgresStarboardRepository:
         return await self._refresh_locked(session, origin_message_id, None, force=True)
 
     async def mark_rendered(self, starboard_id: int, origin_message_id: int, score: float) -> None:
-        session = self._session()
+        session = self._active_session()
         await session.execute(
             update(StarboardEntry)
             .where(
@@ -221,7 +221,7 @@ class PostgresStarboardRepository:
 
     async def entry_state(self, starboard_id: int, origin_message_id: int) -> EntryState | None:
         """Load one entry with its board configuration and origin facts."""
-        session = self._session()
+        session = self._active_session()
         entry_row = await session.get(StarboardEntry, (starboard_id, origin_message_id))
         origin_row = await session.get(OriginMessage, origin_message_id, options=[selectinload(OriginMessage.message)])
         if entry_row is None or origin_row is None:
@@ -233,7 +233,7 @@ class PostgresStarboardRepository:
         return EntryState(config, origin_row, entry_row)
 
     async def referenced_channels(self, guild_id: int) -> frozenset[int]:
-        session = self._session()
+        session = self._active_session()
         destinations = select(StarboardConfig.channel_id).where(
             StarboardConfig.guild_id == guild_id, StarboardConfig.enabled, ~StarboardConfig.archived
         )
@@ -244,7 +244,7 @@ class PostgresStarboardRepository:
 
     async def forget_channels(self, guild_id: int, channel_ids: Collection[int]) -> bool:
         """Remove vanished channels while advancing each affected board's revision."""
-        session = self._session()
+        session = self._active_session()
         destinations = select(StarboardConfig.id).where(
             StarboardConfig.guild_id == guild_id,
             StarboardConfig.channel_id.in_(channel_ids),
@@ -279,7 +279,7 @@ class PostgresStarboardRepository:
     async def get_by_id(
         self, starboard_id: int, *, for_update: bool = False, include_archived: bool = False
     ) -> StarboardConfig | None:
-        session = self._session()
+        session = self._active_session()
         statement = select(StarboardConfig).where(StarboardConfig.id == starboard_id)
         if not include_archived:
             statement = statement.where(~StarboardConfig.archived)
@@ -289,20 +289,22 @@ class PostgresStarboardRepository:
         return None if row is None else await self._with_emojis(session, row)
 
     async def lock_names(self, guild_id: int) -> None:
-        await self._session().execute(
+        await self._active_session().execute(
             select(func.pg_advisory_xact_lock(func.hashtextextended(f"starboard-names:{guild_id}", 0)))
         )
 
     async def reserve_id(self) -> int:
-        value = await self._session().scalar(select(func.nextval(func.pg_get_serial_sequence("starboards", "id"))))
+        value = await self._active_session().scalar(
+            select(func.nextval(func.pg_get_serial_sequence("starboards", "id")))
+        )
         assert isinstance(value, int)
         return value
 
     async def flush_revision(self, config: StarboardConfig, expected: Revision) -> Revision:
-        return await flush_revision(self._session(), config, expected)
+        return await flush_revision(self._active_session(), config, expected)
 
     async def create_reserved(self, config: StarboardConfig) -> None:
-        session = self._session()
+        session = self._active_session()
         await self.lock_names(config.guild_id)
         await ensure_server_settings(session, (config.guild_id,))
         session.add(config)
@@ -313,7 +315,7 @@ class PostgresStarboardRepository:
         await self._replace_emojis(session, config.id, config.emojis)
 
     async def is_unused(self, starboard_id: int) -> bool:
-        session = self._session()
+        session = self._active_session()
         if (
             await session.scalar(
                 select(StarboardEntry.starboard_id).where(StarboardEntry.starboard_id == starboard_id).limit(1)
@@ -328,7 +330,7 @@ class PostgresStarboardRepository:
 
     async def create(self, config: StarboardConfig) -> StarboardConfig:
         """Assign an ID and subscribe the new board to all channels in its guild."""
-        session = self._session()
+        session = self._active_session()
         await self.lock_names(config.guild_id)
         await ensure_server_settings(session, (config.guild_id,))
         del config.id
@@ -346,11 +348,11 @@ class PostgresStarboardRepository:
         if row is None:
             return False
         row.archived = True
-        await self._session().flush()
+        await self._active_session().flush()
         return True
 
     async def list_for_guild(self, guild_id: int) -> Sequence[StarboardConfig]:
-        session = self._session()
+        session = self._active_session()
         rows = (
             await session.scalars(
                 select(StarboardConfig)
@@ -361,7 +363,7 @@ class PostgresStarboardRepository:
         return await self._configs(session, rows)
 
     async def get(self, guild_id: int, name: str, *, for_update: bool = False) -> StarboardConfig | None:
-        session = self._session()
+        session = self._active_session()
         statement = select(StarboardConfig).where(
             StarboardConfig.guild_id == guild_id,
             func.lower(StarboardConfig.name) == name.lower(),
@@ -373,7 +375,7 @@ class PostgresStarboardRepository:
         return await self._with_emojis(session, row) if row is not None else None
 
     async def set_emojis(self, starboard_id: int, emojis: Sequence[StarboardEmoji]) -> None:
-        session = self._session()
+        session = self._active_session()
         row = await session.get(StarboardConfig, starboard_id, with_for_update=True)
         assert row is not None
         expected = Revision(EditTarget("starboard", str(starboard_id)), row.revision)
@@ -381,7 +383,7 @@ class PostgresStarboardRepository:
         await flush_revision(session, row, expected)
 
     async def set_role_multiplier(self, starboard_id: int, role_id: int, multiplier: float | None) -> None:
-        session = self._session()
+        session = self._active_session()
         row = await session.get(StarboardConfig, starboard_id, with_for_update=True)
         assert row is not None
         expected = Revision(EditTarget("starboard", str(starboard_id)), row.revision)

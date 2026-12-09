@@ -30,13 +30,13 @@ RECORD_KINDS = (BuildKind.DOOR, BuildKind.EXTENDER)
 class PostgresRecordSettings:
     """The active rules revision and the release aliases records are published at."""
 
-    def __init__(self, session: Callable[[], AsyncSession], queue: PostgresRecordQueue) -> None:
-        self._session = session
+    def __init__(self, active_session: Callable[[], AsyncSession], queue: PostgresRecordQueue) -> None:
+        self._active_session = active_session
         self._queue = queue
 
     async def active_rules_revision_id(self) -> int:
         """Return the active rules revision, activating it and queuing full recomputes when needed."""
-        session = self._session()
+        session = self._active_session()
         await session.execute(
             select(func.pg_advisory_xact_lock(func.hashtextextended("record-rules-revision-activation", 0)))
         )
@@ -85,7 +85,7 @@ class PostgresRecordSettings:
         """Assign a custom alias and queue publication if its target changed."""
         if fullmatch(r"[a-z][a-z0-9_-]{0,63}", name) is None or name in {"all_time", "up_to_date"}:
             raise ValidationError(context={"reason": "invalid_record_alias", "alias": name})
-        session = self._session()
+        session = self._active_session()
         release = await session.scalar(
             select(Version)
             .where(Version.id == version_id, Version.edition == edition)
@@ -107,7 +107,7 @@ class PostgresRecordSettings:
         return RecordReleaseAlias(name, RecordRelease.from_version(release.id, release.release))
 
     async def active_current_version_id(self, edition: Edition = "Java") -> int | None:
-        return await self._session().scalar(
+        return await self._active_session().scalar(
             select(RecordVersionAlias.version_id).where(
                 RecordVersionAlias.edition == edition, RecordVersionAlias.name == RecordVersionShortcut.UP_TO_DATE
             )
@@ -115,7 +115,7 @@ class PostgresRecordSettings:
 
     async def refresh_current_version(self) -> None:
         """Point each edition's up-to-date alias at its newest catalogued release."""
-        session = self._session()
+        session = self._active_session()
         releases = (
             select(Version.id, Version.edition)
             .distinct(Version.edition)

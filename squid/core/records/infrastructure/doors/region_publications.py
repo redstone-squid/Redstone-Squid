@@ -63,12 +63,14 @@ class _Proof:
 
 
 class PostgresDoorRecordRegions:
-    def __init__(self, session: Callable[[], AsyncSession]) -> None:
-        self._session = session
+    def __init__(self, active_session: Callable[[], AsyncSession]) -> None:
+        self._active_session = active_session
 
     async def registered(self) -> tuple[DoorRecordQuery, ...]:
         """Include retired queries so a new eligible fixed build can revive one."""
-        rows = await self._session().scalars(select(DoorRegionQuery.identity_document).order_by(DoorRegionQuery.id))
+        rows = await self._active_session().scalars(
+            select(DoorRegionQuery.identity_document).order_by(DoorRegionQuery.id)
+        )
         return tuple(DoorRecordQuery.model_validate(row) for row in rows)
 
     async def publish(
@@ -78,7 +80,7 @@ class PostgresDoorRecordRegions:
         now: Instant,
     ) -> None:
         """Replace every regional record query while the caller holds the door publication lock."""
-        session = self._session()
+        session = self._active_session()
         by_key = {item.query.key: item for item in computed}
         existing = {r.identity_key: r for r in await session.scalars(select(DoorRegionQuery))}
         new_keys = sorted(by_key.keys() - existing.keys())
@@ -194,12 +196,12 @@ class PostgresDoorRecordRegions:
         )
 
     async def current(self, query: DoorRecordQuery) -> DoorRegionPublication | None:
-        rows = await self._session().execute(self._listing().where(DoorRegionQuery.identity_key == query.key))
+        rows = await self._active_session().execute(self._listing().where(DoorRegionQuery.identity_key == query.key))
         row = rows.one_or_none()
         return None if row is None else _publication(*row)
 
     async def history(self, query: DoorRecordQuery, opening: tuple[int, int, int]) -> tuple[PointPublication, ...]:
-        rows = await self._session().stream(
+        rows = await self._active_session().stream(
             select(DoorRegionAttemptRow, ComputationRun)
             .join(ComputationRun, ComputationRun.id == DoorRegionAttemptRow.run_id)
             .join(DoorRegionQuery, DoorRegionQuery.id == DoorRegionAttemptRow.query_id)

@@ -28,14 +28,14 @@ from squid.core.submissions.models.schematics import DraftSchematicLink, DraftSc
 
 
 class PostgresAttachmentEdits:
-    def __init__(self, session: Callable[[], AsyncSession]) -> None:
-        self._session = session
+    def __init__(self, active_session: Callable[[], AsyncSession]) -> None:
+        self._active_session = active_session
 
     async def lock(self, draft_id: UUID) -> None:
-        await _locked_draft(self._session(), draft_id)
+        await _locked_draft(self._active_session(), draft_id)
 
     async def stage(self, draft: StoredDraft, files: tuple[FileMembership, ...]) -> None:
-        session = self._session()
+        session = self._active_session()
         await _editable(session, draft)
         if not 0 < len(files) <= 10 or len({item.source_id for item in files}) != len(files):
             raise ValidationError
@@ -58,9 +58,11 @@ class PostgresAttachmentEdits:
         await session.flush()
 
     async def read(self, draft: StoredDraft, files: tuple[FileMembership, ...]) -> AttachmentValues:
-        session = self._session()
+        session = self._active_session()
         await _editable(session, draft)
-        supplied = {item.id: item for item in await PostgresAttachmentIntake(self._session).list(draft.snapshot.id)}
+        supplied = {
+            item.id: item for item in await PostgresAttachmentIntake(self._active_session).list(draft.snapshot.id)
+        }
         schematics = {
             row.source_id: row
             for row in await session.scalars(
@@ -98,8 +100,10 @@ class PostgresAttachmentEdits:
         return AttachmentValues(files=tuple(captured), primary=primary, select_primary=True)
 
     async def validate(self, draft: StoredDraft, values: AttachmentValues, limits: MediaLimits) -> AttachmentValues:
-        session = self._session()
-        supplied = {item.id: item for item in await PostgresAttachmentIntake(self._session).list(draft.snapshot.id)}
+        session = self._active_session()
+        supplied = {
+            item.id: item for item in await PostgresAttachmentIntake(self._active_session).list(draft.snapshot.id)
+        }
         membership = {item.source_id: item.present for item in values.files}
         for item in values.files:
             if item.present and item.filename is not None and item.kind is None:
@@ -170,9 +174,11 @@ class PostgresAttachmentEdits:
         return values.model_copy(update={"primary": primary})
 
     async def write(self, draft: StoredDraft, values: AttachmentValues) -> int:
-        session = self._session()
+        session = self._active_session()
         model = await _editable(session, draft)
-        supplied = {item.id: item for item in await PostgresAttachmentIntake(self._session).list(draft.snapshot.id)}
+        supplied = {
+            item.id: item for item in await PostgresAttachmentIntake(self._active_session).list(draft.snapshot.id)
+        }
         # Clear the unique primary slot before restoring another reference.
         await session.execute(
             update(DraftSchematicLink).where(DraftSchematicLink.draft_id == draft.snapshot.id).values(is_primary=False)

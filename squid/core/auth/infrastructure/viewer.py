@@ -41,8 +41,8 @@ from squid.core.voting.models import BuildVoteSession, Vote, VoteSession
 
 
 class PostgresViewerRepository:
-    def __init__(self, session: Callable[[], AsyncSession]):
-        self._session = session
+    def __init__(self, active_session: Callable[[], AsyncSession]):
+        self._active_session = active_session
 
     async def portfolio(self, account_id: int, selector: PageSelector, page_size: int) -> Page[CreditedBuild]:
         credits = attributed_credits(viewer_account_id=account_id)
@@ -52,14 +52,14 @@ class PostgresViewerRepository:
             .where(credits.c.account_id == account_id, Build.submission_status == BuildStatus.APPROVED)
             .group_by(Build.id)
         )
-        session = self._session()
+        session = self._active_session()
         total = await session.scalar(select(func.count()).select_from(rows.subquery()))
         page = await KeysetOrder("credited_builds", Build.id, Build.id, descending=True).page(
             session, rows, selector, page_size=page_size, total=total or 0
         )
         summaries = {
             build.id: build
-            for build in await BuildRepository(self._session).get_public_summaries(
+            for build in await BuildRepository(self._active_session).get_public_summaries(
                 [identifier for identifier, _ in page.items]
             )
         }
@@ -101,7 +101,7 @@ class PostgresViewerRepository:
         *,
         filters: SubmissionListFilters = ALL_SUBMISSIONS,
     ) -> Page[SubmissionSummary]:
-        session = self._session()
+        session = self._active_session()
         where = BuildSubmission.submitter_account_id == account_id if account_id is not None else true()
         if filters.statuses:
             where = where & BuildSubmission.decision.in_(filters.statuses)
@@ -122,7 +122,7 @@ class PostgresViewerRepository:
     async def submission(
         self, identifier: UUID, owner: int | None, review_session_id: int | None = None
     ) -> SubmissionDetail | None:
-        session = self._session()
+        session = self._active_session()
         query = (
             select(BuildSubmission, Build.display_name, Build.submission_status, Build.revision)
             .outerjoin(Build, Build.id == BuildSubmission.build_id)
@@ -226,7 +226,7 @@ class PostgresViewerRepository:
             )
             .where(Account.id == account_id)
         )
-        session = self._session()
+        session = self._active_session()
         row = (await session.execute(query)).one_or_none()
         if row is None:
             raise AccountNotFoundError(account_id)
@@ -254,7 +254,7 @@ class PostgresViewerRepository:
         ballot = select(Vote.vote_session_id, Vote.option_identifier).where(
             Vote.account_id == account_id, Vote.vote_session_id == active.scalar_subquery()
         )
-        session = self._session()
+        session = self._active_session()
         subscriptions = {key: value for key, value in await session.execute(follows) if key is not None}
         row = (await session.execute(ballot)).one_or_none()
         return subscriptions, ViewerBallot(*row) if row else None
@@ -268,7 +268,7 @@ class PostgresViewerRepository:
             NotificationSubscription.record_id.is_not_distinct_from(target.record_id),
             NotificationSubscription.record_filter.is_not_distinct_from(target.record_filter),
         )
-        session = self._session()
+        session = self._active_session()
         return await session.scalar(query)
 
     async def creator(self, account_id: int, public_id: UUID) -> CreatorViewer:
@@ -281,7 +281,7 @@ class PostgresViewerRepository:
             )
             .scalar_subquery()
         )
-        session = self._session()
+        session = self._active_session()
         is_self, subscription = (
             await session.execute(select(Account.public_account_id == public_id, sub).where(Account.id == account_id))
         ).one()

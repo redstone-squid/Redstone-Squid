@@ -19,15 +19,15 @@ from squid.core.tags.models import TagAlias, TagApplicability, TagAssignment, Ta
 class PostgresBuildTags:
     """Validate inferred restriction and pattern names."""
 
-    def __init__(self, session: Callable[[], AsyncSession]):
-        self._session = session
+    def __init__(self, active_session: Callable[[], AsyncSession]):
+        self._active_session = active_session
 
     async def get_restriction_id(self, name_or_alias: str) -> int | None:
-        session = self._session()
+        session = self._active_session()
         return await get_restriction_id(session, name_or_alias)
 
     async def fetch_all_restrictions(self) -> list[TagDefinition]:
-        session = self._session()
+        session = self._active_session()
         result = await session.execute(
             select(TagDefinition)
             .options(selectinload(TagDefinition.aliases))
@@ -40,11 +40,11 @@ class PostgresBuildTags:
         return list(result.scalars().all())
 
     async def add_restriction_alias_by_id(self, restriction_id: int, alias: str) -> None:
-        session = self._session()
+        session = self._active_session()
         definition = await session.get(TagDefinition, restriction_id)
         if definition is None:
             raise RestrictionNotFoundError(str(restriction_id))
-        await RestrictionRepository(self._session).add_alias(definition.display_name, alias)
+        await RestrictionRepository(self._active_session).add_alias(definition.display_name, alias)
 
     async def add_restriction_alias(self, name_or_alias: str, alias: str) -> None:
         rid = await self.get_restriction_id(name_or_alias)
@@ -58,7 +58,7 @@ class PostgresBuildTags:
         await self.add_restriction_alias_by_id(rid, alias)
 
     async def get_valid_restrictions(self, type: RestrictionTypeLiteral) -> Sequence[str]:
-        session = self._session()
+        session = self._active_session()
         return (
             await session.scalars(
                 select(TagDefinition.display_name).where(
@@ -71,7 +71,7 @@ class PostgresBuildTags:
         ).all()
 
     async def get_valid_door_types(self) -> Sequence[str]:
-        session = self._session()
+        session = self._active_session()
         return (
             await session.scalars(
                 select(TagDefinition.display_name).where(
@@ -108,7 +108,7 @@ class PostgresBuildTags:
         )
 
     async def showcase_definitions(self, keys: Sequence[str]) -> Sequence[TagDefinition]:
-        session = self._session()
+        session = self._active_session()
         return (
             await session.scalars(
                 select(TagDefinition)
@@ -133,7 +133,7 @@ class PostgresBuildTags:
         Only unambiguous names select tags. Return selected rows in display order
         and normalized names that could not be resolved, separated by semantic kind.
         """
-        session = self._session()
+        session = self._active_session()
         restriction_names = {normalize_tag_name(name) for name in restrictions}
         pattern_names = {normalize_tag_name(name) for name in patterns}
         if not restriction_names and not pattern_names:

@@ -67,8 +67,8 @@ async def bind_work_attribution(session: AsyncSession, context: ActingContext | 
 class PostgresWorkActivityRepository:
     """Retention for the work activity log."""
 
-    def __init__(self, session: Callable[[], AsyncSession]) -> None:
-        self._session = session
+    def __init__(self, active_session: Callable[[], AsyncSession]) -> None:
+        self._active_session = active_session
 
     async def delete_before(self, cutoff: Instant, *, limit: int) -> int:
         """Delete up to `limit` rows that occurred before `cutoff`, oldest first."""
@@ -82,6 +82,7 @@ class PostgresWorkActivityRepository:
             .scalar_subquery()
         )
         result = cast(
-            CursorResult[Any], await self._session().execute(delete(WorkActivity).where(WorkActivity.id.in_(expired)))
+            CursorResult[Any],
+            await self._active_session().execute(delete(WorkActivity).where(WorkActivity.id.in_(expired))),
         )
         return result.rowcount

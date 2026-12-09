@@ -69,11 +69,11 @@ EPOCH_CHANNEL = "squid_permissions"
 class PostgresPermissionRepository:
     """Load permission rule sources and the epoch they were read at."""
 
-    def __init__(self, session: Callable[[], AsyncSession]):
-        self._session = session
+    def __init__(self, active_session: Callable[[], AsyncSession]):
+        self._active_session = active_session
 
     async def epoch(self) -> int:
-        session = self._session()
+        session = self._active_session()
         version = await session.scalar(select(PermissionEpoch.version).where(PermissionEpoch.id == 1))
         return version or 0
 
@@ -87,7 +87,7 @@ class PostgresPermissionRepository:
         guild_id = subject.guild_id
         role_ids = tuple(sorted(subject.discord_role_ids))
 
-        session = self._session()
+        session = self._active_session()
         # Read the epoch first so a concurrent write leaves an older stamp.
         # The cache discards these rules once it observes the newer epoch.
         epoch = await session.scalar(select(PermissionEpoch.version).where(PermissionEpoch.id == 1)) or 0
@@ -149,8 +149,8 @@ class PostgresPermissionAdminRepository:
     Methods flush changes but leave commit and rollback to the unit of work.
     """
 
-    def __init__(self, session: Callable[[], AsyncSession]):
-        self._session = session
+    def __init__(self, active_session: Callable[[], AsyncSession]):
+        self._active_session = active_session
 
     @staticmethod
     def _audit(entry: AuditEntry) -> PermissionAuditEntry:
@@ -170,7 +170,7 @@ class PostgresPermissionAdminRepository:
         )
 
     async def lock_graph(self) -> int:
-        version = await self._session().scalar(
+        version = await self._active_session().scalar(
             select(PermissionEpoch.version).where(PermissionEpoch.id == 1).with_for_update()
         )
         assert version is not None
@@ -190,7 +190,7 @@ class PostgresPermissionAdminRepository:
         reason: str | None,
         audit: AuditEntry,
     ) -> None:
-        session = self._session()
+        session = self._active_session()
         existing = await session.scalar(
             select(PermissionGrant).where(
                 PermissionGrant.pattern == pattern,
@@ -230,7 +230,7 @@ class PostgresPermissionAdminRepository:
         scope_guild_id: int | None,
         audit: AuditEntry,
     ) -> bool:
-        session = self._session()
+        session = self._active_session()
         result = await session.execute(
             delete(PermissionGrant)
             .where(
@@ -264,7 +264,7 @@ class PostgresPermissionAdminRepository:
                     PermissionGrant.scope_guild_id.in_(filters.guild_ids),
                 )
             )
-        session = self._session()
+        session = self._active_session()
         rows = (await session.scalars(statement.order_by(PermissionGrant.id))).all()
         return tuple(row for row in rows)
 
@@ -293,7 +293,7 @@ class PostgresPermissionAdminRepository:
                     PermissionRoleAssignment.subject_account_id.is_not(None),
                 )
             )
-        session = self._session()
+        session = self._active_session()
         rows = (await session.execute(statement.order_by(PermissionRoleAssignment.id))).all()
         for assignment, slug in rows:
             assignment.role_slug = slug
@@ -305,7 +305,7 @@ class PostgresPermissionAdminRepository:
             statement = statement.where(
                 or_(PermissionRole.guild_id.is_(None), PermissionRole.guild_id.in_(filters.guild_ids))
             )
-        session = self._session()
+        session = self._active_session()
         return _role_records((await session.execute(statement)).all())
 
     async def get_role(self, slug: str, *, guild_id: int | None = None) -> PermissionRole | None:
@@ -318,17 +318,17 @@ class PostgresPermissionAdminRepository:
         return candidates[0] if candidates else None
 
     async def reserve_role_identity(self) -> int:
-        identity = await self._session().scalar(
+        identity = await self._active_session().scalar(
             text("SELECT nextval(pg_get_serial_sequence('permission_roles', 'id'))")
         )
         assert isinstance(identity, int)
         return identity
 
     async def role_identity(self, role_id: int) -> PermissionRole | None:
-        return await self._session().get(PermissionRole, role_id)
+        return await self._active_session().get(PermissionRole, role_id)
 
     async def unused_role(self, role_id: int) -> bool:
-        used = await self._session().scalar(
+        used = await self._active_session().scalar(
             select(
                 or_(
                     exists().where(PermissionRolePattern.role_id == role_id),
@@ -343,7 +343,7 @@ class PostgresPermissionAdminRepository:
 
     async def role_slug_available(self, slug: str, guild_id: int | None, role_id: int) -> bool:
         return (
-            await self._session().scalar(
+            await self._active_session().scalar(
                 select(PermissionRole.id).where(
                     PermissionRole.slug == slug,
                     PermissionRole.guild_id.is_not_distinct_from(guild_id),
@@ -354,7 +354,7 @@ class PostgresPermissionAdminRepository:
         )
 
     async def save_role_presence(self, role: PermissionRole, *, audit: AuditEntry) -> None:
-        session = self._session()
+        session = self._active_session()
         session.add(role)
         session.add(self._audit(audit))
         await session.flush()
@@ -370,7 +370,7 @@ class PostgresPermissionAdminRepository:
         created_by_account_id: int | None,
         audit: AuditEntry,
     ) -> PermissionRole:
-        session = self._session()
+        session = self._active_session()
         role = PermissionRole(
             slug=slug,
             name=name,
@@ -386,7 +386,7 @@ class PostgresPermissionAdminRepository:
         return role
 
     async def delete_role(self, role_id: int, *, audit: AuditEntry) -> bool:
-        session = self._session()
+        session = self._active_session()
         result = await session.execute(
             delete(PermissionRole).where(PermissionRole.id == role_id).returning(PermissionRole.id)
         )
@@ -397,7 +397,7 @@ class PostgresPermissionAdminRepository:
         return removed
 
     async def set_role_rank(self, role_id: int, rank: int, *, audit: AuditEntry) -> None:
-        session = self._session()
+        session = self._active_session()
         await session.execute(update(PermissionRole).where(PermissionRole.id == role_id).values(rank=rank))
         session.add(self._audit(audit))
         await session.flush()
@@ -411,7 +411,7 @@ class PostgresPermissionAdminRepository:
         added_by_account_id: int | None,
         audit: AuditEntry,
     ) -> None:
-        session = self._session()
+        session = self._active_session()
         # One mode per pattern per role, so a role can never contradict
         # itself: re-adding with the other mode replaces rather than stacks.
         await session.execute(
@@ -423,7 +423,7 @@ class PostgresPermissionAdminRepository:
         await session.flush()
 
     async def remove_role_pattern(self, role_id: int, pattern: str, *, audit: AuditEntry) -> bool:
-        session = self._session()
+        session = self._active_session()
         result = await session.execute(
             delete(PermissionRolePattern)
             .where(PermissionRolePattern.role_id == role_id, PermissionRolePattern.pattern == pattern)
@@ -443,7 +443,7 @@ class PostgresPermissionAdminRepository:
         added_by_account_id: int | None,
         audit: AuditEntry,
     ) -> None:
-        session = self._session()
+        session = self._active_session()
         await session.execute(
             insert(PermissionRoleInclude)
             .values(role_id=role_id, included_role_id=included_role_id, added_by_account_id=added_by_account_id)
@@ -453,7 +453,7 @@ class PostgresPermissionAdminRepository:
         await session.flush()
 
     async def remove_role_include(self, role_id: int, included_role_id: int, *, audit: AuditEntry) -> bool:
-        session = self._session()
+        session = self._active_session()
         result = await session.execute(
             delete(PermissionRoleInclude)
             .where(
@@ -481,7 +481,7 @@ class PostgresPermissionAdminRepository:
         reason: str | None,
         audit: AuditEntry,
     ) -> None:
-        session = self._session()
+        session = self._active_session()
         existing = await session.scalar(
             select(PermissionRoleAssignment).where(
                 PermissionRoleAssignment.role_id == role_id,
@@ -519,7 +519,7 @@ class PostgresPermissionAdminRepository:
         scope_guild_id: int | None,
         audit: AuditEntry,
     ) -> bool:
-        session = self._session()
+        session = self._active_session()
         result = await session.execute(
             delete(PermissionRoleAssignment)
             .where(
@@ -539,7 +539,7 @@ class PostgresPermissionAdminRepository:
     async def list_audit(
         self, *, filters: GuildListFilters = ALL_GUILDS, selector: PageSelector = FIRST_PAGE, page_size: int = 20
     ) -> Page[PermissionAuditEntry]:
-        session = self._session()
+        session = self._active_session()
         order = KeysetOrder("newest", PermissionAuditEntry.at, PermissionAuditEntry.id, descending=True)
         total = await session.scalar(_audit_in(select(func.count()).select_from(PermissionAuditEntry), filters))
         return await order.page(

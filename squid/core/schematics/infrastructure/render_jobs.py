@@ -25,19 +25,19 @@ SCHEMATIC_RENDER_QUEUE_SPEC = QueueSpec(
 class PostgresSchematicRenderJobRepository:
     """Persist preview jobs, accepting worker outcomes only while their claim token matches."""
 
-    def __init__(self, session: Callable[[], AsyncSession]) -> None:
-        self._session = session
+    def __init__(self, active_session: Callable[[], AsyncSession]) -> None:
+        self._active_session = active_session
         self._queue = ClaimedRowQueue(SCHEMATIC_RENDER_QUEUE_SPEC)
 
     async def claim(self, *, limit: int) -> tuple[ClaimedRenderJob, ...]:
-        rows = await self._queue.claim(limit=limit, session=self._session())
+        rows = await self._queue.claim(limit=limit, session=self._active_session())
         return tuple(ClaimedRenderJob(row.build_id, row.attempts, self._queue.token_of(row)) for row in rows)
 
     async def complete(self, job: ClaimedRenderJob) -> bool:
         outcome = await self._queue.complete(
             (SchematicRenderQueueItem.build_id == job.build_id,),
             job.claim_token,
-            session=self._session(),
+            session=self._active_session(),
         )
         return outcome.applied
 
@@ -45,7 +45,7 @@ class PostgresSchematicRenderJobRepository:
         outcome = await self._queue.fail(
             (SchematicRenderQueueItem.build_id == job.build_id,),
             job.claim_token,
-            session=self._session(),
+            session=self._active_session(),
             attempts=job.attempts,
             error=error,
             max_attempts=max_attempts,

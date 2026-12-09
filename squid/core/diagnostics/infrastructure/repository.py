@@ -21,17 +21,17 @@ class PostgresErrorReportRepository(ErrorReportRepository):
     The caller owns the transaction, including the commit after writes.
     """
 
-    def __init__(self, session: Callable[[], AsyncSession]) -> None:
-        self._session = session
+    def __init__(self, active_session: Callable[[], AsyncSession]) -> None:
+        self._active_session = active_session
 
     @override
     async def save(self, report: ErrorReport) -> None:
-        session = self._session()
+        session = self._active_session()
         session.add(report)
 
     @override
     async def find(self, reference: str, *, now: Instant, prefix: bool = False) -> ErrorReport | None:
-        session = self._session()
+        session = self._active_session()
         return await session.scalar(
             select(ErrorReport)
             .where(_matches(reference, prefix=prefix), ErrorReport.expires_at > now)
@@ -41,7 +41,7 @@ class PostgresErrorReportRepository(ErrorReportRepository):
 
     @override
     async def count_matching(self, reference: str, *, now: Instant, prefix: bool = False) -> int:
-        session = self._session()
+        session = self._active_session()
         total = await session.scalar(
             select(func.count())
             .select_from(ErrorReport)
@@ -56,11 +56,11 @@ class PostgresErrorReportRepository(ErrorReportRepository):
         order = KeysetOrder("newest", ErrorReport.occurred_at, ErrorReport.id, descending=True)
         listing = _unexpired(select(ErrorReport), now, filters)
         total = await self.count_recent(now=now, filters=filters)
-        return await order.page(self._session(), listing, selector, page_size=page_size, total=total)
+        return await order.page(self._active_session(), listing, selector, page_size=page_size, total=total)
 
     async def count_recent(self, *, now: Instant, filters: ErrorReportFilters = EVERY_REPORT) -> int:
         statement = _unexpired(select(func.count()).select_from(ErrorReport), now, filters)
-        return await self._session().scalar(statement) or 0
+        return await self._active_session().scalar(statement) or 0
 
     @override
     async def daily_counts(self, *, now: Instant) -> Sequence[ErrorReportDayCount]:
@@ -71,20 +71,20 @@ class PostgresErrorReportRepository(ErrorReportRepository):
             .group_by(day, ErrorReport.surface)
             .order_by(day, ErrorReport.surface)
         )
-        rows = (await self._session().execute(statement)).all()
+        rows = (await self._active_session().execute(statement)).all()
         return [
             ErrorReportDayCount(day=Date(day_value), surface=surface, count=count) for day_value, surface, count in rows
         ]
 
     @override
     async def purge_expired(self, *, now: Instant) -> int:
-        session = self._session()
+        session = self._active_session()
         result = await session.execute(delete(ErrorReport).where(ErrorReport.expires_at <= now))
         return cast(CursorResult[tuple[()]], result).rowcount
 
     @override
     async def clear_all(self) -> int:
-        session = self._session()
+        session = self._active_session()
         result = await session.execute(delete(ErrorReport))
         return cast(CursorResult[tuple[()]], result).rowcount
 

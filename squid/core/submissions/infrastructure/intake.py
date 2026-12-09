@@ -28,11 +28,11 @@ from squid.core.submissions.models.schematics import DraftSchematicLink, DraftSc
 class PostgresAttachmentIntake:
     """Keep failed or interrupted downloads visible to preparation and every draft renderer."""
 
-    def __init__(self, session: Callable[[], AsyncSession]) -> None:
-        self._session = session
+    def __init__(self, active_session: Callable[[], AsyncSession]) -> None:
+        self._active_session = active_session
 
     async def reserve(self, draft: StoredDraft, attachment: SuppliedAttachment) -> None:
-        session = self._session()
+        session = self._active_session()
         model = await _editable(session, draft)
         existing = await session.get(SubmissionSuppliedAttachment, (draft.snapshot.id, attachment.id))
         if existing is not None:
@@ -73,7 +73,7 @@ class PostgresAttachmentIntake:
             _changed(model)
 
     async def list(self, draft_id: UUID, *, for_update: bool = False) -> tuple[SuppliedAttachment, ...]:
-        session = self._session()
+        session = self._active_session()
         if for_update:
             # Registration takes the same draft lock before adding a processor reference.
             await _locked_draft(session, draft_id)
@@ -141,7 +141,7 @@ class PostgresAttachmentIntake:
 
     async def set_status(self, draft_id: UUID, source_id: UUID, status: IntakeStatus) -> None:
         """Update intake status without undoing a discard or replacing ready with failed."""
-        session = self._session()
+        session = self._active_session()
         draft = await _locked_draft(session, draft_id) if status is IntakeStatus.DISCARDED else None
         model = await session.scalar(
             select(SubmissionSuppliedAttachment)
@@ -167,7 +167,7 @@ class PostgresAttachmentIntake:
         unresolved = [
             item for item in await self.list(draft_id) if item.status in {IntakeStatus.PENDING, IntakeStatus.FAILED}
         ]
-        session = self._session()
+        session = self._active_session()
         draft = await session.get(SubmissionDraft, draft_id)
         issues = (
             tuple(

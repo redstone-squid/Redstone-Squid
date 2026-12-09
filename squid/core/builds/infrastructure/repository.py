@@ -224,18 +224,18 @@ def _public_summary_from_selected_row(
 class BuildRepository:
     """Load and save build entities within the caller's transaction."""
 
-    __slots__ = ("_loader", "_session")
+    __slots__ = ("_active_session", "_loader")
 
-    def __init__(self, session: Callable[[], AsyncSession], *, media_base_url: str | None = None) -> None:
-        self._session = session
+    def __init__(self, active_session: Callable[[], AsyncSession], *, media_base_url: str | None = None) -> None:
+        self._active_session = active_session
         self._loader = BuildLoader(media_base_url)
 
     async def apply_files(self, build: Build, files: DraftFileEdit, author_account_id: int) -> None:
-        await BuildFileEditor(self._session).apply(build, files, author_account_id)
+        await BuildFileEditor(self._active_session).apply(build, files, author_account_id)
 
     async def get_by_id(self, build_id: int) -> Build | None:
         """Load a build and its related display facts, or return None if missing."""
-        session = self._session()
+        session = self._active_session()
         stmt = select(Build).where(Build.id == build_id).options(*_mapper_load_options())
         result = await session.execute(stmt)
         sql_build = result.unique().scalar_one_or_none()
@@ -245,7 +245,7 @@ class BuildRepository:
 
     async def get_for_update(self, build_id: int) -> Build | None:
         """Load a build and hold its row lock until the caller's transaction ends."""
-        session = self._session()
+        session = self._active_session()
         await session.execute(
             select(func.pg_advisory_xact_lock_shared(func.hashtextextended("build compatibility", 0)))
         )
@@ -258,7 +258,7 @@ class BuildRepository:
         """Load builds in requested order, repeating duplicate IDs and omitting missing rows."""
         if not build_ids:
             return []
-        session = self._session()
+        session = self._active_session()
         rows = (
             (await session.scalars(select(Build).where(Build.id.in_(build_ids)).options(*_mapper_load_options())))
             .unique()
@@ -283,7 +283,7 @@ class BuildRepository:
 
     async def approved_successors(self, build_id: int) -> Sequence[int]:
         return (
-            await self._session().scalars(
+            await self._active_session().scalars(
                 select(Build.id)
                 .where(Build.predecessor_id == build_id, Build.submission_status == BuildStatus.APPROVED)
                 .order_by(Build.id)
@@ -293,7 +293,7 @@ class BuildRepository:
     async def get_public_links(self, build_id: int) -> Sequence[BuildLink]:
         builds = Build.__table__
         return (
-            await self._session().scalars(
+            await self._active_session().scalars(
                 select(BuildLink)
                 .join(builds, builds.c.id == BuildLink.build_id)
                 .where(BuildLink.build_id == build_id, builds.c.submission_status == BuildStatus.APPROVED)
@@ -313,7 +313,7 @@ class BuildRepository:
         entrance = Entrance.__table__
         door = Door.__table__
         extender = Extender.__table__
-        session = self._session()
+        session = self._active_session()
         rows = (
             (
                 await session.execute(
@@ -481,7 +481,7 @@ class BuildRepository:
 
     async def get_by_source_submission_draft_id(self, draft_id: uuid.UUID) -> Build | None:
         """Load the build already created from a synchronized submission draft."""
-        session = self._session()
+        session = self._active_session()
         return await self._source(session, draft_id)
 
     async def _source(self, session: AsyncSession, draft_id: uuid.UUID) -> Build | None:
@@ -507,7 +507,7 @@ class BuildRepository:
 
         Ties in the sort value fall back to the ID and unknown values sort last, so every sort is total.
         """
-        session = self._session()
+        session = self._active_session()
         listing = filter_build_listing(
             select(Build), statuses=statuses, submitter_account_id=submitter_account_id, filters=filters
         )
@@ -556,7 +556,7 @@ class BuildRepository:
             select(Build.id), statuses=statuses, submitter_account_id=submitter_account_id, filters=filters
         )
         page = await _build_order(sort).page(
-            self._session(),
+            self._active_session(),
             listing,
             selector,
             page_size=page_size,
@@ -576,7 +576,7 @@ class BuildRepository:
         """Count the builds a listing can display under a visibility policy."""
         if not statuses:
             return 0
-        session = self._session()
+        session = self._active_session()
         statement = filter_build_listing(
             select(func.count()).select_from(Build),
             statuses=statuses,
@@ -588,7 +588,7 @@ class BuildRepository:
     async def tag_choices(
         self, statuses: frozenset[BuildStatus], submitter_account_id: int | None, filters: BuildListFilters
     ) -> BuildTagChoices:
-        session = self._session()
+        session = self._active_session()
         definitions = (
             await session.scalars(
                 select(TagDefinition)
@@ -668,10 +668,10 @@ class BuildRepository:
             submitter_account_id=None,
             filters=replace(filters, door_opening=ANY_DOOR_OPENING),
         )
-        return await count_opening_choices(self._session(), rows.subquery())
+        return await count_opening_choices(self._active_session(), rows.subquery())
 
     async def creator_builds(self, filters: BuildListFilters) -> CreatorBuilds:
-        session = self._session()
+        session = self._active_session()
         query = filter_build_listing(
             select(Build.id),
             statuses=frozenset({BuildStatus.APPROVED}),
@@ -762,11 +762,11 @@ class BuildRepository:
                 BuildCredit.role.in_((CreditRole.CREATOR, CreditRole.DESIGNER)),
             )
         )
-        return await self._session().scalar(statement) or 0
+        return await self._active_session().scalar(statement) or 0
 
     async def next_attachment_review(self, after: int) -> int | None:
         builds = Build.__table__.c
-        return await self._session().scalar(
+        return await self._active_session().scalar(
             select(builds.id)
             .where(
                 builds.id > after,
@@ -792,7 +792,9 @@ class BuildRepository:
         return await self._access(select(Build.id).where(Build.id.in_(build_ids)).order_by(Build.id))
 
     async def _access(self, statement: Select[int]) -> Sequence[BuildAccess]:
-        rows = await self._session().execute(statement.add_columns(Build.submission_status, Build.submitter_account_id))
+        rows = await self._active_session().execute(
+            statement.add_columns(Build.submission_status, Build.submitter_account_id)
+        )
         return tuple(BuildAccess(*row) for row in rows)
 
     def editing(
@@ -818,7 +820,7 @@ class BuildRepository:
             correlation_kind=correlation_kind,
             correlation_id=correlation_id,
         )
-        return build_edit_scope(self._session(), context)
+        return build_edit_scope(self._active_session(), context)
 
     async def save(self, build: Build) -> None:
         """Insert a new build or update an existing build in the caller's transaction.
@@ -830,7 +832,7 @@ class BuildRepository:
         build.edited_time = Instant.now()
         build.embedding = None
 
-        session = self._session()
+        session = self._active_session()
         # A release registered mid-save must see this build or vice versa.
         await session.execute(
             select(func.pg_advisory_xact_lock_shared(func.hashtextextended("build compatibility", 0)))
@@ -847,7 +849,7 @@ class BuildRepository:
     async def report_compatibility(
         self, build_id: int, version: str, *, compatible: bool, account_id: int, confirmed: bool
     ) -> None:
-        session = self._session()
+        session = self._active_session()
         await session.execute(
             select(func.pg_advisory_xact_lock_shared(func.hashtextextended("build compatibility", 0)))
         )
@@ -894,7 +896,7 @@ class BuildRepository:
         )
         if build_id is not None:
             query = query.where(BuildVersionReport.build_id == build_id)
-        rows = await self._session().execute(query)
+        rows = await self._active_session().execute(query)
         return [PendingVersionResults(build, version.name, works, fails) for build, version, works, fails in rows]
 
     async def version_result_page(self, selector: PageSelector, page_size: int) -> Page[PendingVersionResults]:
@@ -911,7 +913,7 @@ class BuildRepository:
             .group_by(report.build_id, report.version_id)
             .subquery()
         )
-        session = self._session()
+        session = self._active_session()
         total = await session.scalar(select(func.count()).select_from(groups))
         key = groups.c.oldest
         page = await KeysetOrder("versions_oldest", key, key, descending=False).page(
@@ -933,7 +935,7 @@ class BuildRepository:
 
         None rejects every pending result. A reporter is None once their account is deleted.
         """
-        session = self._session()
+        session = self._active_session()
         await session.execute(
             select(func.pg_advisory_xact_lock_shared(func.hashtextextended("build compatibility", 0)))
         )
@@ -986,7 +988,7 @@ class BuildRepository:
     async def change_category(self, current: Build, target: Build) -> int:
         """Replace a locked subtype in the active attributed build-edit transaction."""
         assert current.id == target.id and current.category is not target.category
-        session = self._session()
+        session = self._active_session()
         builds = cast(Table, Build.__table__)
         current_type = cast(Table, type(current).__table__)
         target_type = cast(Table, type(target).__table__)
@@ -1408,7 +1410,7 @@ class BuildRepository:
 
     async def get_submission_for_update(self, submission_id: uuid.UUID) -> BuildSubmission | None:
         """Lock the review target before its submission, as moderation and vote closure do."""
-        session = self._session()
+        session = self._active_session()
         target = (
             await session.execute(
                 select(BuildSubmission.build_id, BuildSubmission.edit_vote_id).where(
@@ -1428,7 +1430,7 @@ class BuildRepository:
     async def set_status(self, build: Build, status: BuildStatus, *, feedback: str | None = None) -> None:
         """Write a review status, including PENDING when undoing a decision."""
         await self._set_status(build, status, operation="review")
-        await self._session().execute(
+        await self._active_session().execute(
             update(BuildSubmission)
             .where(BuildSubmission.build_id == build.id, BuildSubmission.edit_vote_id.is_(None))
             .values(feedback=feedback)
@@ -1437,7 +1439,7 @@ class BuildRepository:
     async def _set_status(self, build: Build, status: BuildStatus, *, operation: str) -> None:
         assert build.id is not None
         edited_time = Instant.now()
-        session = self._session()
+        session = self._active_session()
         statement = (
             update(Build)
             .where(Build.id == build.id, Build.revision == build.revision)
@@ -1470,7 +1472,7 @@ class BuildRepository:
         if len(build_ids) == 0:
             return []
 
-        session = self._session()
+        session = self._active_session()
         stmt = select(Build).options(*_mapper_load_options()).where(Build.id.in_(build_ids))
         result = await session.execute(stmt)
         sql_builds = list(result.unique().scalars().all())

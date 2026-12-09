@@ -84,9 +84,9 @@ class PostgresRecordPublication:
     """Stage a computed batch's titles, standings and memberships in the caller's transaction."""
 
     def __init__(
-        self, session: Callable[[], AsyncSession], queue: PostgresRecordQueue, regions: PostgresDoorRecordRegions
+        self, active_session: Callable[[], AsyncSession], queue: PostgresRecordQueue, regions: PostgresDoorRecordRegions
     ) -> None:
-        self._session = session
+        self._active_session = active_session
         self._queue = queue
         self.regions = regions
 
@@ -98,14 +98,14 @@ class PostgresRecordPublication:
                 RecordCategoryMembership.build_kind == kind, RecordCategoryMembership.version_id.is_not(None)
             ),
         ).subquery()
-        releases = await self._session().scalars(
+        releases = await self._active_session().scalars(
             select(Version).join(targets, targets.c.version_id == Version.id).order_by(Version.id)
         )
         return {release.id: release.name for release in releases}
 
     async def input_generation(self, kind: BuildKind) -> int:
         return (
-            await self._session().execute(
+            await self._active_session().execute(
                 select(RecordInputGeneration.generation).where(RecordInputGeneration.build_kind == kind)
             )
         ).scalar_one()
@@ -115,7 +115,7 @@ class PostgresRecordPublication:
 
         A category is live in a catalogue scope while one of its titles has a current standing there.
         """
-        session = self._session()
+        session = self._active_session()
         releases = await self.catalogue_releases(kind)
         live: set[ScopedCategory] = set()
         for category, ranges in await session.execute(
@@ -152,7 +152,7 @@ class PostgresRecordPublication:
     async def record_categories(self, record_ids: frozenset[int]) -> frozenset[ScopedCategory]:
         if not record_ids:
             return frozenset()
-        categories = await self._session().scalars(
+        categories = await self._active_session().scalars(
             select(RecordCategory)
             .join(TimelineTitle, TimelineTitle.category_id == RecordCategory.id)
             .where(_id_in(TimelineTitle.id, record_ids))
@@ -169,7 +169,7 @@ class PostgresRecordPublication:
         batch records drift for scopes outside `batch.expected_changes`. Changed
         standings become one `RecordRunPublished` event.
         """
-        session = self._session()
+        session = self._active_session()
         await session.execute(
             select(func.pg_advisory_xact_lock_shared(func.hashtextextended("record-rules-revision-activation", 0)))
         )
@@ -329,7 +329,7 @@ class PostgresRecordPublication:
 
     async def list_requested_categories(self, kind: BuildKind) -> Sequence[CategoryIdentity]:
         """Return exact categories previously accepted through public lookup."""
-        categories = await self._session().scalars(
+        categories = await self._active_session().scalars(
             select(RecordCategory)
             .join(TimelineTitle, TimelineTitle.category_id == RecordCategory.id)
             .join(RecordDefinition, RecordDefinition.record_id == TimelineTitle.id)
@@ -348,7 +348,7 @@ class PostgresRecordPublication:
         titles: Mapping[RecordCriterion, FormattedTitle],
     ) -> int:
         """Persist an accepted category's titles and queue them; return how many titles it has."""
-        session = self._session()
+        session = self._active_session()
         ids = await category_ids(session, category.kind, [category])
         definitions = await self._write_definitions(
             session,

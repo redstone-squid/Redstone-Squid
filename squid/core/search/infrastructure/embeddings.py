@@ -32,17 +32,17 @@ class PostgresSearchEmbeddingQueue:
     commits these queue and document updates in its unit of work.
     """
 
-    def __init__(self, session: Callable[[], AsyncSession]) -> None:
-        self._session = session
+    def __init__(self, active_session: Callable[[], AsyncSession]) -> None:
+        self._active_session = active_session
         self._queue = ClaimedRowQueue(SEARCH_EMBEDDING_QUEUE_SPEC)
 
     async def claim(self, *, limit: int) -> Sequence[SearchEmbeddingJob]:
-        rows = await self._queue.claim(limit=limit, session=self._session())
+        rows = await self._queue.claim(limit=limit, session=self._active_session())
         if not rows:
             return ()
         # Read text from the document after claiming its queue row. If the document
         # changes while embedding runs, complete() rejects the old text's hash.
-        session = self._session()
+        session = self._active_session()
         documents = {
             document.id: document
             for document in (
@@ -65,7 +65,7 @@ class PostgresSearchEmbeddingQueue:
 
     async def complete(self, job: SearchEmbeddingJob, embedding: list[float], model: str) -> bool:
         """Save the vector and remove the job; return False if its claim or source is stale."""
-        session = self._session()
+        session = self._active_session()
         # Projection updates lock documents before queue rows. Keep that order.
         document = await session.scalar(
             select(SearchDocument)
@@ -89,7 +89,7 @@ class PostgresSearchEmbeddingQueue:
             attempts=job.attempts,
             error=error,
             max_attempts=max_attempts,
-            session=self._session(),
+            session=self._active_session(),
         )
         return outcome.dead_lettered
 

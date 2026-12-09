@@ -112,12 +112,12 @@ class PostgresRecordQueries:
 
     _criteria: ClassVar[OrderedDict[tuple[Any, ...], tuple[RecordCriterion, ...]]] = OrderedDict()
 
-    def __init__(self, session: Callable[[], AsyncSession]) -> None:
-        self._session = session
+    def __init__(self, active_session: Callable[[], AsyncSession]) -> None:
+        self._active_session = active_session
 
     async def list_releases(self) -> tuple[RecordEditionReleases, ...]:
         """List each edition's aliases and the releases with current standings."""
-        session = self._session()
+        session = self._active_session()
         aliases = (
             await session.execute(
                 select(RecordVersionAlias.name, Version)
@@ -147,7 +147,7 @@ class PostgresRecordQueries:
 
     async def _covered_release_ids(self) -> frozenset[int]:
         """The IDs of releases with current standings in their edition."""
-        session = self._session()
+        session = self._active_session()
         fingerprint = await self.publication_marker()
         cached = PostgresRecordQueries._covered_releases
         if cached is not None and cached[0] == fingerprint:
@@ -181,30 +181,32 @@ class PostgresRecordQueries:
         self, title_id: int, version: str, *, at: datetime | None = None, as_published_at: datetime | None = None
     ) -> TitleStanding | None:
         return await title_standing(
-            self._session(), title_id=title_id, version=version, at=at, as_published_at=as_published_at
+            self._active_session(), title_id=title_id, version=version, at=at, as_published_at=as_published_at
         )
 
     async def list_release_runs(self, title_id: int) -> tuple[ReleaseRun, ...]:
-        return await release_runs(self._session(), title_id)
+        return await release_runs(self._active_session(), title_id)
 
     async def list_title_criteria(self, title_id: int) -> tuple[RecordCriterionTab, ...]:
-        return await title_criteria(self._session(), title_id)
+        return await title_criteria(self._active_session(), title_id)
 
     async def refresh_pending(self, kind: BuildKind) -> bool:
-        return bool(await self._session().scalar(select(exists().where(RecordRecomputeQueueItem.build_kind == kind))))
+        return bool(
+            await self._active_session().scalar(select(exists().where(RecordRecomputeQueueItem.build_kind == kind)))
+        )
 
     async def build_titles(self, build_ids: Collection[int]) -> dict[int, BuildRecords]:
-        return await reads.build_titles(self._session(), await self._approved(build_ids))
+        return await reads.build_titles(self._active_session(), await self._approved(build_ids))
 
     async def build_title_counts(self, build_ids: Collection[int]) -> dict[int, BuildRecordSummary]:
-        return await reads.build_title_counts(self._session(), await self._approved(build_ids))
+        return await reads.build_title_counts(self._active_session(), await self._approved(build_ids))
 
     async def _approved(self, build_ids: Collection[int]) -> list[int]:
         # A build withdrawn after holding a title keeps its outcomes but shows no titles.
         if not build_ids:
             return []
         approved = select(Build.id).where(Build.id.in_(build_ids), Build.submission_status == BuildStatus.APPROVED)
-        return list(await self._session().scalars(approved))
+        return list(await self._active_session().scalars(approved))
 
     async def list_published_records(
         self,
@@ -215,7 +217,7 @@ class PostgresRecordQueries:
         page_size: int,
     ) -> Page[TitleStanding]:
         """List one page of current standings in display order; ties fall back to the title ID."""
-        session = self._session()
+        session = self._active_session()
         scope = await self._scope(filters)
         current = await self._filtered(current_rows(scope), filters)
         total = await session.scalar(select(func.count()).select_from(current.subquery())) or 0
@@ -261,7 +263,7 @@ class PostgresRecordQueries:
     async def count_published_records(self, *, filters: RecordListFilters = ALL_RECORDS) -> int:
         """Count current standings."""
         listing = (await self._current(filters)).subquery()
-        return await self._session().scalar(select(func.count()).select_from(listing)) or 0
+        return await self._active_session().scalar(select(func.count()).select_from(listing)) or 0
 
     async def list_record_categories(
         self,
@@ -272,7 +274,7 @@ class PostgresRecordQueries:
         page_size: int,
     ) -> Page[tuple[GroupedStanding, ...]]:
         """List one offset-addressed page of categories, each as its current standings in criterion order."""
-        session = self._session()
+        session = self._active_session()
         key = RecordCategory.id
         current = await self._current(filters)
         match = await self._search_match(filters.query) if filters.query else None
@@ -323,7 +325,7 @@ class PostgresRecordQueries:
         restrictions first, then larger series; within a series, smaller sizes come first.
         Pass one criterion in `filters`, since a series compares one measurement.
         """
-        session = self._session()
+        session = self._active_session()
         category = RecordCategory
         current = await self._current(filters)
         if filters.query:
@@ -361,7 +363,7 @@ class PostgresRecordQueries:
         return offset_page(items, offset=offset, page_size=page_size, total=page[0][2])
 
     async def _search_match(self, query: str) -> ColumnElement[bool]:
-        keys = await PostgresSearchBackend(self._session).matching_record_keys(query)
+        keys = await PostgresSearchBackend(self._active_session).matching_record_keys(query)
         key = func.concat(
             "record:", TimelineCurrent.title_id, func.coalesce(literal("@") + sql_cast(Version.id, String), "")
         )
@@ -371,7 +373,7 @@ class PostgresRecordQueries:
         self, category_ids: Sequence[int], filters: RecordListFilters
     ) -> dict[int, list[GroupedStanding]]:
         """Load the current standings in `category_ids` that match `filters`, in criterion order."""
-        session = self._session()
+        session = self._active_session()
         listing = (await self._standings(replace(filters, door_opening=ANY_DOOR_OPENING))).where(
             TimelineCurrent.category_id.in_(category_ids)
         )
@@ -396,7 +398,7 @@ class PostgresRecordQueries:
 
     async def record_criteria(self, *, filters: RecordListFilters = ALL_RECORDS) -> tuple[RecordCriterion, ...]:
         """The criteria a listing could show, ignoring its criterion filter, in criterion order."""
-        session = self._session()
+        session = self._active_session()
         filters = replace(filters, criteria=(), query="")
         scope = await self._scope(filters)
         # Holder measurements, tags and credits can change independently of record publication.
@@ -425,12 +427,12 @@ class PostgresRecordQueries:
 
     async def publication_marker(self) -> tuple[int, str]:
         """Identify the visible standings, categories, releases and alias targets in this database."""
-        database, revision = (await self._session().execute(_LISTING_REVISION)).one()
+        database, revision = (await self._active_session().execute(_LISTING_REVISION)).one()
         return database, revision
 
     async def record_category_choices(self, *, filters: RecordListFilters = ALL_RECORDS) -> RecordCategoryChoices:
         """Find structural choices without joining holders to count builds."""
-        session = self._session()
+        session = self._active_session()
         broad = replace(filters, criteria=(), door_opening=ANY_DOOR_OPENING, door_orientations=())
         category = RecordCategory
         dimensions = (
@@ -490,7 +492,7 @@ class PostgresRecordQueries:
             .distinct()
             .order_by(CreatorAlias.name, CreatorAlias.id)
         )
-        return tuple(RecordFilterOption(str(id_), name) for id_, name in await self._session().execute(creators))
+        return tuple(RecordFilterOption(str(id_), name) for id_, name in await self._active_session().execute(creators))
 
     async def _tag_options(self, filters: RecordListFilters) -> dict[str, tuple[RecordFilterOption, ...]]:
         """The published patterns, restrictions and showcase tags the listing could be narrowed to.
@@ -500,7 +502,7 @@ class PostgresRecordQueries:
         expansion subtype also offers the generic Expandable tag. Showcase tags come from current
         holders' builds.
         """
-        session = self._session()
+        session = self._active_session()
         # Adding an alternative can bring back categories excluded by the current tag selection.
         tag_filters = filters
         if filters.tag_match is MatchMode.ANY and (filters.tag_ids or filters.tag_slugs):
@@ -568,7 +570,7 @@ class PostgresRecordQueries:
         rows = (await self._current(filters)).with_only_columns(
             RecordCategory.build_kind, RecordCategory.type_ids, RecordCategory.restriction_ids
         )
-        for kind, type_ids, restriction_ids in await self._session().execute(rows.distinct()):
+        for kind, type_ids, restriction_ids in await self._active_session().execute(rows.distinct()):
             types.update(type_ids)
             restrictions.update(restriction_ids)
             if kind == BuildKind.DOOR:
@@ -624,8 +626,8 @@ class PostgresRecordQueries:
             .order_by(publication.published_at.desc(), TimelineTitle.id)
             .limit(limit)
         )
-        rows = (await self._session().execute(listing)).all()
-        standings = await describe_standings(self._session(), [row[:3] for row in rows])
+        rows = (await self._active_session().execute(listing)).all()
+        standings = await describe_standings(self._active_session(), [row[:3] for row in rows])
         result: list[RecordHolderChange] = []
         for standing, (*_, published_at, payload, previous_payload) in zip(standings, rows, strict=True):
             now = StandingOutcome.from_payload(payload)
@@ -658,7 +660,7 @@ class PostgresRecordQueries:
         aliases = select(RecordVersionAlias.version_id).where(
             RecordVersionAlias.name == key, RecordVersionAlias.version_id.is_not(None)
         )
-        return frozenset(cast(int, version) for version in await self._session().scalars(aliases))
+        return frozenset(cast(int, version) for version in await self._active_session().scalars(aliases))
 
     async def _standings(self, filters: RecordListFilters) -> Select[TimelineTitle, dict[str, object], Version | None]:
         """Select the current standings in the filters' scope that match them."""
@@ -802,7 +804,7 @@ class PostgresRecordQueries:
         """
         if not tag_ids and not slugs:
             return {}
-        session = self._session()
+        session = self._active_session()
         by_slug = dict(
             (
                 await session.execute(

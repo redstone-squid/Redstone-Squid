@@ -20,12 +20,12 @@ from squid_i18n import plain
 class PostgresFieldRegistryProvider:
     """Build a current search registry from approved tag definitions."""
 
-    def __init__(self, session: Callable[[], AsyncSession]) -> None:
-        self._session = session
+    def __init__(self, active_session: Callable[[], AsyncSession]) -> None:
+        self._active_session = active_session
 
     async def registry(self) -> FieldRegistry:
         """Add approved tags with query names and typed values to the built-in fields."""
-        session = self._session()
+        session = self._active_session()
         definitions = tuple(
             (
                 await session.scalars(

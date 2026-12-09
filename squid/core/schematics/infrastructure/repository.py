@@ -30,13 +30,13 @@ class PostgresSchematicRepository:
 
     def __init__(
         self,
-        session: Callable[[], AsyncSession],
+        active_session: Callable[[], AsyncSession],
     ) -> None:
-        self._session = session
-        self._previews = PostgresSchematicPreviewRepository(session)
+        self._active_session = active_session
+        self._previews = PostgresSchematicPreviewRepository(active_session)
 
     async def register_file(self, file: SchematicFile) -> None:
-        await self._session().execute(
+        await self._active_session().execute(
             insert(SchematicFile)
             .values(
                 sha256=file.sha256,
@@ -48,7 +48,7 @@ class PostgresSchematicRepository:
         )
 
     async def get_file_metadata(self, sha256: str) -> SchematicFile | None:
-        return await self._session().get(SchematicFile, sha256)
+        return await self._active_session().get(SchematicFile, sha256)
 
     async def record_analysis(
         self,
@@ -94,7 +94,7 @@ class PostgresSchematicRepository:
             )
             .returning(BuildSchematic.id)
         )
-        session = self._session()
+        session = self._active_session()
         if primary:
             await session.scalar(select(Build.id).where(Build.id == build_id).with_for_update())
             # The partial unique index allows only one primary per build, so the previous
@@ -194,7 +194,7 @@ class PostgresSchematicRepository:
 
     async def record_simulation(self, schematic_id: int, result: SimulationResult) -> None:
         """Replace the latest moderator-triggered evidence for one schematic."""
-        session = self._session()
+        session = self._active_session()
         await session.execute(
             update(BuildSchematic)
             .where(BuildSchematic.id == schematic_id)
@@ -210,7 +210,7 @@ class PostgresSchematicRepository:
         )
 
     async def _fetch(self, statement: Select[BuildSchematic, str, int]) -> list[StoredSchematic]:
-        session = self._session()
+        session = self._active_session()
         rows = (await session.execute(statement)).all()
         return [
             to_stored_schematic(row, source_format=source_format, byte_size=byte_size)

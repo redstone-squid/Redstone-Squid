@@ -84,12 +84,12 @@ class PostgresDraftRepository(DraftRepository):
     have per-account capacity; inferred drafts share one global capacity limit.
     """
 
-    def __init__(self, session: Callable[[], AsyncSession]) -> None:
-        self._session = session
+    def __init__(self, active_session: Callable[[], AsyncSession]) -> None:
+        self._active_session = active_session
 
     @override
     async def list_attention(self, *, selector: PageSelector, page_size: int, now: Instant) -> Page[StoredDraft]:
-        session = self._session()
+        session = self._active_session()
         order = KeysetOrder("oldest", SubmissionDraft.created_at, SubmissionDraft.id, descending=False)
         total = await session.scalar(_needing_attention(select(func.count()).select_from(SubmissionDraft), now))
         page = await order.page(
@@ -100,7 +100,7 @@ class PostgresDraftRepository(DraftRepository):
     @override
     async def capacity_used(self, account_id: int, *, now: Instant) -> int:
         return (
-            await self._session().scalar(
+            await self._active_session().scalar(
                 select(func.count())
                 .select_from(SubmissionDraft)
                 .where(
@@ -124,7 +124,7 @@ class PostgresDraftRepository(DraftRepository):
         if not 1 <= limit <= 10:
             msg = "active draft list limit must be between 1 and 10"
             raise ValueError(msg)
-        session = self._session()
+        session = self._active_session()
         models = tuple(
             (
                 await session.scalars(
@@ -154,7 +154,7 @@ class PostgresDraftRepository(DraftRepository):
             message = "Draft capacity must be positive."
             raise ValueError(message)
         model = _to_model(draft)
-        session = self._session()
+        session = self._active_session()
         await lock_key(
             session,
             "inferred" if draft.inferred else f"account:{draft.snapshot.owner_account_id}",
@@ -220,15 +220,15 @@ class PostgresDraftRepository(DraftRepository):
         return _to_stored(model)
 
     async def file_edit(self, draft_id: UUID, build_id: int, selection: EditFileSelection) -> DraftFileEdit | None:
-        return await BuildFileEditor(self._session).capture(draft_id, build_id, selection)
+        return await BuildFileEditor(self._active_session).capture(draft_id, build_id, selection)
 
     async def lock_edit(self, draft_id: UUID) -> StoredDraft:
-        session = self._session()
+        session = self._active_session()
         await lock_uuid(session, draft_id, namespace=AdvisoryLockNamespace.SUBMISSION_DRAFT_LIFECYCLE)
         return _to_stored(await self._locked(session, draft_id))
 
     async def finish_edit(self, draft_id: UUID, result: DraftEditResult, now: Instant) -> None:
-        model = await self._locked(self._session(), draft_id)
+        model = await self._locked(self._active_session(), draft_id)
         assert model.edit_source is not None
         model.edit_source = {
             **model.edit_source,
@@ -248,7 +248,7 @@ class PostgresDraftRepository(DraftRepository):
         answers: Mapping[str, JSONValue],
         now: Instant,
     ) -> StoredDraft:
-        session = self._session()
+        session = self._active_session()
         model = await self._locked(session, draft_id)
         self._require_owner(model, account_id)
         if model.status not in {DraftStatus.EDITING, DraftStatus.NEEDS_ATTENTION}:
@@ -264,7 +264,7 @@ class PostgresDraftRepository(DraftRepository):
 
     @override
     async def get(self, draft_id: UUID) -> StoredDraft | None:
-        session = self._session()
+        session = self._active_session()
         model = await session.get(SubmissionDraft, draft_id)
         return (await _with_editors(session, (model,)))[0] if model is not None else None
 
@@ -277,7 +277,7 @@ class PostgresDraftRepository(DraftRepository):
         *,
         actor_account_id: int | None = None,
     ) -> AppliedDraftChange | None:
-        session = self._session()
+        session = self._active_session()
         row = (
             await session.execute(
                 select(SubmissionDraft, SubmissionDraftChange)
@@ -306,7 +306,7 @@ class PostgresDraftRepository(DraftRepository):
         expires_at: Instant | None,
         actor_account_id: int | None = None,
     ) -> AppliedDraftChange:
-        session = self._session()
+        session = self._active_session()
         model = await self._locked(session, draft_id)
         self._require_owner(model, account_id)
         replay = await session.scalar(
@@ -358,7 +358,7 @@ class PostgresDraftRepository(DraftRepository):
         updated_at: Instant,
         expires_at: Instant | None,
     ) -> AppliedDraftUpgrade:
-        session = self._session()
+        session = self._active_session()
         model = await self._locked(session, draft_id)
         self._require_owner(model, account_id)
         if model.schema_revision == target_schema_revision:
@@ -382,7 +382,7 @@ class PostgresDraftRepository(DraftRepository):
     @override
     async def delete_owned(self, draft_id: UUID, account_id: int) -> bool:
         """Delete an editable owned draft behind the shared lifecycle fence."""
-        session = self._session()
+        session = self._active_session()
         await lock_uuid(session, draft_id, namespace=AdvisoryLockNamespace.SUBMISSION_DRAFT_LIFECYCLE)
         model = await session.scalar(select(SubmissionDraft).where(SubmissionDraft.id == draft_id).with_for_update())
         if model is None:
@@ -396,7 +396,7 @@ class PostgresDraftRepository(DraftRepository):
 
     @override
     async def add_editor(self, draft_id: UUID, account_id: int, *, limit: int) -> StoredDraft:
-        session = self._session()
+        session = self._active_session()
         model = await self._locked(session, draft_id)
         current = (await _with_editors(session, (model,)))[0]
         if account_id in current.editor_account_ids:
@@ -410,7 +410,7 @@ class PostgresDraftRepository(DraftRepository):
 
     @override
     async def remove_editor(self, draft_id: UUID, account_id: int) -> StoredDraft:
-        session = self._session()
+        session = self._active_session()
         model = await self._locked(session, draft_id)
         await session.execute(
             delete(SubmissionDraftEditor).where(
@@ -425,7 +425,7 @@ class PostgresDraftRepository(DraftRepository):
         if not 1 <= limit <= 1_000:
             msg = "draft expiry limit must be between 1 and 1000"
             raise ValueError(msg)
-        session = self._session()
+        session = self._active_session()
         due = tuple(
             (
                 await session.scalars(

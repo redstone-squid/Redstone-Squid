@@ -92,8 +92,8 @@ class VoteRepository:
     back the transaction; repository methods do not commit on their own.
     """
 
-    def __init__(self, session: Callable[[], AsyncSession]):
-        self._session = session
+    def __init__(self, active_session: Callable[[], AsyncSession]):
+        self._active_session = active_session
 
     async def create_build_edit_session(
         self,
@@ -104,7 +104,7 @@ class VoteRepository:
         target: BuildEditVoteTarget,
         submitter_account_id: int,
     ) -> int:
-        session = self._session()
+        session = self._active_session()
         guild_ids = (
             await session.scalars(
                 select(GuildVoteEmoji.guild_id).where(GuildVoteEmoji.kind == VoteKind.BUILD_EDIT).distinct()
@@ -161,7 +161,7 @@ class VoteRepository:
         transaction open through commit to serialize concurrent creation attempts.
         """
         menu = menu.validated(VoteKind.BUILD)
-        session = self._session()
+        session = self._active_session()
         lock_key = f"build-submission-vote:{build_id}"
         await session.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(lock_key, 0))))
         existing = await session.scalar(
@@ -206,7 +206,7 @@ class VoteRepository:
         menu: VoteMenu = DEFAULT_VOTE_MENU,
     ) -> int:
         menu = menu.validated(VoteKind.BUILD)
-        session = self._session()
+        session = self._active_session()
         session_id = await self._create_session(
             session, author_account_id, VoteKind.BUILD, pass_threshold, fail_threshold, menu
         )
@@ -236,7 +236,7 @@ class VoteRepository:
         menu: VoteMenu = DEFAULT_VOTE_MENU,
     ) -> int:
         menu = menu.validated(VoteKind.DELETE_LOG)
-        session = self._session()
+        session = self._active_session()
         # Match build-review creation: keep this lock through the caller's commit.
         lock_key = f"delete-log-vote:{message_id}"
         await session.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(lock_key, 0))))
@@ -275,7 +275,7 @@ class VoteRepository:
         publication_guild_id: int | None = None,
     ) -> int:
         menu = menu.validated(VoteKind.GENERIC)
-        session = self._session()
+        session = self._active_session()
         session_id = await self._create_session(session, author_account_id, VoteKind.GENERIC, None, None, menu)
         await ensure_server_settings(session, (guild_id,))
         await session.execute(
@@ -301,7 +301,7 @@ class VoteRepository:
         resource for the same message would make the caller believe the wrong card was
         attached, so that case is rejected explicitly.
         """
-        session = self._session()
+        session = self._active_session()
         if await session.scalar(select(VoteSession.id).where(VoteSession.id == vote_session_id)) is None:
             raise VoteSessionNotFoundError(vote_session_id)
         channel_id = await session.scalar(select(Message.channel_id).where(Message.id == message_id))
@@ -416,7 +416,7 @@ class VoteRepository:
         return session_id
 
     async def get_by_message(self, message_id: int) -> VoteSessionSnapshot | None:
-        session = self._session()
+        session = self._active_session()
         statement = (
             select(VoteSession)
             .options(*_LOAD_MENU)
@@ -431,14 +431,14 @@ class VoteRepository:
         return None if row is None else await self._to_snapshot(session, row)
 
     async def get_by_id(self, vote_session_id: int) -> VoteSessionSnapshot | None:
-        session = self._session()
+        session = self._active_session()
         row = await _VoteSessionModelRepository(session=session, load=list(_LOAD_MENU)).get_one_or_none(
             id=vote_session_id
         )
         return None if row is None else await self._to_snapshot(session, row)
 
     async def list_open(self, kind: VoteKind) -> Sequence[VoteSessionSnapshot]:
-        session = self._session()
+        session = self._active_session()
         rows = await _VoteSessionModelRepository(session=session, load=list(_LOAD_MENU)).get_many(
             VoteSession.status == VoteStatus.OPEN, VoteSession.kind == kind
         )
@@ -447,7 +447,7 @@ class VoteRepository:
     async def list_reviews(
         self, filters: ReviewFilters, *, sort: ReviewSort, selector: PageSelector, page_size: int
     ) -> Page[VoteSessionSnapshot]:
-        session = self._session()
+        session = self._active_session()
         order = KeysetOrder(sort, VoteSession.id, VoteSession.id, descending=sort is not ReviewSort.OLDEST)
         total = await session.scalar(_reviews(select(func.count()).select_from(VoteSession), filters))
         page = await order.page(
@@ -471,7 +471,7 @@ class VoteRepository:
         reason: str = "",
         claim: bool = False,
     ) -> VoteSessionSnapshot | None:
-        session = self._session()
+        session = self._active_session()
         row = await self._lock_session_row(session, snapshot.id)
         poll = await session.get(GenericVoteSession, snapshot.id)
         if (
@@ -520,7 +520,7 @@ class VoteRepository:
             .join(Message, Message.id == DiscordPost.message_id)
             .where(DiscordPost.resource_kind == "vote_session", Message.guild_id == guild_id)
         )
-        rows = await self._session().scalars(
+        rows = await self._active_session().scalars(
             select(VoteSession.id)
             .join(GenericVoteSession, GenericVoteSession.vote_session_id == VoteSession.id)
             .where(
@@ -533,7 +533,7 @@ class VoteRepository:
         return rows.all()
 
     async def list_due(self, now: Instant) -> Sequence[VoteSessionSnapshot]:
-        session = self._session()
+        session = self._active_session()
         rows = (
             await session.scalars(
                 select(VoteSession)
@@ -566,7 +566,7 @@ class VoteRepository:
         again removes the ballot unless `toggle` is false. Returned weights are
         positive magnitudes; threshold scoring supplies the option's sign.
         """
-        session = self._session()
+        session = self._active_session()
         row = await self._lock_session_row(session, vote_session_id)
         if row is None:
             return None
@@ -622,7 +622,7 @@ class VoteRepository:
         `change` records why: the voter withdrew it, or staff voided it. Removing a
         ballot the voter does not have records nothing.
         """
-        session = self._session()
+        session = self._active_session()
         row = await self._lock_session_row(session, vote_session_id)
         if row is None or row.status is not VoteStatus.OPEN:
             return None
@@ -674,7 +674,7 @@ class VoteRepository:
 
     async def close(self, vote_session_id: int) -> StoredVoteMutation | None:
         """Close an open session with the CANCELLED result; return None if missing or already closed."""
-        session = self._session()
+        session = self._active_session()
         row = await self._lock_session_row(session, vote_session_id)
         if row is None or row.status is not VoteStatus.OPEN:
             return None
@@ -713,12 +713,12 @@ class VoteRepository:
         return True
 
     async def get_member(self, guild_id: int, account_id: int) -> GuildMember | None:
-        row = await self._session().get(VoterGuildMember, (guild_id, account_id))
+        row = await self._active_session().get(VoterGuildMember, (guild_id, account_id))
         return None if row is None else GuildMember(row.discord_user_id, frozenset(row.role_ids), row.manage_server)
 
     async def record_members(self, guild_id: int, members: Sequence[GuildMember], *, complete: bool) -> None:
         """Store guild roles for members with a linked Discord account."""
-        session = self._session()
+        session = self._active_session()
         synced_at = Instant.now().round("microsecond", mode="floor")
         by_discord_id = {member.discord_user_id: member for member in members}
         for batch in batched(by_discord_id, 5000, strict=False):
@@ -760,20 +760,20 @@ class VoteRepository:
             )
 
     async def forget_member(self, guild_id: int, discord_user_id: int) -> None:
-        await self._session().execute(
+        await self._active_session().execute(
             delete(VoterGuildMember).where(
                 VoterGuildMember.guild_id == guild_id, VoterGuildMember.discord_user_id == discord_user_id
             )
         )
 
     async def lock_configuration(self, guild_id: int) -> None:
-        session = self._session()
+        session = self._active_session()
         await ensure_server_settings(session, (guild_id,))
         await session.scalar(select(ServerSetting).where(ServerSetting.server_id == guild_id).with_for_update())
 
     async def _touch_configuration(self, guild_id: int) -> None:
         # Direct child SQL does not invoke the parent's ORM version mapper.
-        row = await self._session().scalar(select(ServerSetting).where(ServerSetting.server_id == guild_id))
+        row = await self._active_session().scalar(select(ServerSetting).where(ServerSetting.server_id == guild_id))
         assert row is not None
         row.revision += 1
 
@@ -783,7 +783,7 @@ class VoteRepository:
     async def get_emoji_presets(self, guild_ids: Sequence[int], kind: VoteKind) -> dict[int, EmojiPreset]:
         """Read each guild's stored menu; rows sharing an identifier are aliases of one option."""
         rows = (
-            await self._session().scalars(
+            await self._active_session().scalars(
                 select(GuildVoteEmoji)
                 .where(GuildVoteEmoji.guild_id.in_(guild_ids), GuildVoteEmoji.kind == kind)
                 .order_by(GuildVoteEmoji.guild_id, GuildVoteEmoji.position)
@@ -805,7 +805,7 @@ class VoteRepository:
     async def set_emoji_preset(self, preset: EmojiPreset) -> None:
         await self.lock_configuration(preset.guild_id)
         await self._touch_configuration(preset.guild_id)
-        session = self._session()
+        session = self._active_session()
         await ensure_server_settings(session, (preset.guild_id,))
         await session.execute(
             delete(GuildVoteEmoji).where(GuildVoteEmoji.guild_id == preset.guild_id, GuildVoteEmoji.kind == preset.kind)
@@ -827,7 +827,7 @@ class VoteRepository:
         )
 
     async def get_role_weights(self, guild_id: int, kind: VoteKind) -> Sequence[RoleWeight]:
-        session = self._session()
+        session = self._active_session()
         rows = (
             await session.scalars(
                 select(GuildVoteRoleWeight).where(
@@ -840,7 +840,7 @@ class VoteRepository:
     async def set_role_weight(self, weight: RoleWeight) -> None:
         await self.lock_configuration(weight.guild_id)
         await self._touch_configuration(weight.guild_id)
-        session = self._session()
+        session = self._active_session()
         await ensure_server_settings(session, (weight.guild_id,))
         await session.execute(
             pg_insert(GuildVoteRoleWeight)
@@ -863,7 +863,7 @@ class VoteRepository:
     async def remove_role_weight(self, guild_id: int, kind: VoteKind, role_id: int) -> None:
         await self.lock_configuration(guild_id)
         await self._touch_configuration(guild_id)
-        session = self._session()
+        session = self._active_session()
         await session.execute(
             delete(GuildVoteRoleWeight).where(
                 GuildVoteRoleWeight.guild_id == guild_id,
@@ -875,7 +875,7 @@ class VoteRepository:
     async def reset_configuration(self, guild_id: int, kind: VoteKind | None = None) -> None:
         await self.lock_configuration(guild_id)
         await self._touch_configuration(guild_id)
-        session = self._session()
+        session = self._active_session()
         emoji = delete(GuildVoteEmoji).where(GuildVoteEmoji.guild_id == guild_id)
         weights = delete(GuildVoteRoleWeight).where(GuildVoteRoleWeight.guild_id == guild_id)
         if kind is not None:

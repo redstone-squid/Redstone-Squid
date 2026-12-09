@@ -35,8 +35,8 @@ class PostgresCliAuthorizationRepository:
     CliAuthorizationService commits the unit of work; methods here only flush.
     """
 
-    def __init__(self, session: Callable[[], AsyncSession]) -> None:
-        self._session = session
+    def __init__(self, active_session: Callable[[], AsyncSession]) -> None:
+        self._active_session = active_session
 
     async def add_enrollment(self, enrollment: CliDeviceEnrollment, *, max_active: int) -> CliDeviceEnrollment:
         """Insert an enrollment without exceeding the client's active-enrollment limit.
@@ -44,7 +44,7 @@ class PostgresCliAuthorizationRepository:
         The advisory lock covers both counting and insertion, so concurrent requests
         for the same client instance cannot each consume the last available slot.
         """
-        session = self._session()
+        session = self._active_session()
         await session.execute(select(func.pg_advisory_xact_lock(_bytes_lock_key(enrollment.client_instance_id.bytes))))
         active = await session.scalar(
             select(func.count())
@@ -65,12 +65,12 @@ class PostgresCliAuthorizationRepository:
 
     async def get_enrollment_by_user_code_hash(self, code_hash: bytes) -> CliDeviceEnrollment | None:
         """Resolve a keyed human-code digest."""
-        session = self._session()
+        session = self._active_session()
         return await session.scalar(select(CliDeviceEnrollment).where(CliDeviceEnrollment.user_code_hash == code_hash))
 
     async def get_enrollment_by_device_code_hash(self, code_hash: bytes) -> CliDeviceEnrollment | None:
         """Resolve a keyed device-code digest."""
-        session = self._session()
+        session = self._active_session()
         return await session.scalar(
             select(CliDeviceEnrollment).where(CliDeviceEnrollment.device_code_hash == code_hash)
         )
@@ -83,7 +83,7 @@ class PostgresCliAuthorizationRepository:
         approved_at: Instant,
     ) -> CliDeviceEnrollment:
         """Approve a live enrollment idempotently for the same account."""
-        session = self._session()
+        session = self._active_session()
         record = await session.get(CliDeviceEnrollment, enrollment_id, with_for_update=True)
         if record is None or record.revoked_at is not None:
             raise InvalidCliEnrollmentError
@@ -115,7 +115,7 @@ class PostgresCliAuthorizationRepository:
         client instance. Reject a key owned by another account or a revoked device.
         The public-key advisory lock also serializes concurrent first enrollments.
         """
-        db = self._session()
+        db = self._active_session()
         record = await db.get(CliDeviceEnrollment, enrollment_id, with_for_update=True)
         if (
             record is None
@@ -162,7 +162,7 @@ class PostgresCliAuthorizationRepository:
         max_active: int,
     ) -> CliSessionChallenge:
         """Issue a nonce only for an active device and within its outstanding limit."""
-        session = self._session()
+        session = self._active_session()
         device = await session.get(CliDevice, challenge.device_id, with_for_update=True)
         if device is None or device.revoked_at is not None:
             raise CliDeviceUnavailableError
@@ -184,7 +184,7 @@ class PostgresCliAuthorizationRepository:
 
     async def get_device(self, device_id: UUID) -> CliDevice | None:
         """Return the device, including its owner ID and revocation state, or None."""
-        session = self._session()
+        session = self._active_session()
         return await session.get(CliDevice, device_id)
 
     async def consume_session_challenge(
@@ -197,7 +197,7 @@ class PostgresCliAuthorizationRepository:
         consumed_at: Instant,
     ) -> tuple[CliDevice, CliSession]:
         """Consume a matching nonce and create a bearer session atomically."""
-        db = self._session()
+        db = self._active_session()
         challenge = await db.get(CliSessionChallenge, challenge_id, with_for_update=True)
         if (
             challenge is None
@@ -220,7 +220,7 @@ class PostgresCliAuthorizationRepository:
 
     async def get_session_with_device(self, session_id: UUID) -> tuple[CliSession, CliDevice] | None:
         """Load a session and its device; the caller checks their validity and revocation."""
-        session = self._session()
+        session = self._active_session()
         row = (
             await session.execute(
                 select(CliSession, CliDevice)
@@ -234,7 +234,7 @@ class PostgresCliAuthorizationRepository:
 
     async def list_devices(self, account_id: int) -> tuple[CliDevice, ...]:
         """List all active and revoked devices for account self-service."""
-        session = self._session()
+        session = self._active_session()
         records = (
             await session.scalars(
                 select(CliDevice)
@@ -246,7 +246,7 @@ class PostgresCliAuthorizationRepository:
 
     async def revoke_device(self, *, device_id: UUID, account_id: int, revoked_at: Instant) -> bool:
         """Revoke an account-owned device and every still-active session."""
-        session = self._session()
+        session = self._active_session()
         device = await session.scalar(
             select(CliDevice).where(CliDevice.id == device_id, CliDevice.account_id == account_id).with_for_update()
         )
@@ -264,7 +264,7 @@ class PostgresCliAuthorizationRepository:
 
     async def revoke_session(self, *, session_id: UUID, device_id: UUID, revoked_at: Instant) -> bool:
         """Revoke one exact device session idempotently."""
-        session = self._session()
+        session = self._active_session()
         record = await session.scalar(
             select(CliSession).where(CliSession.id == session_id, CliSession.device_id == device_id).with_for_update()
         )

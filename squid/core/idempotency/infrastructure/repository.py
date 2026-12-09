@@ -39,10 +39,10 @@ class PostgresIdempotencyRepository(IdempotencyRepository):
 
     def __init__(
         self,
-        session: Callable[[], AsyncSession],
+        active_session: Callable[[], AsyncSession],
         cipher: IdempotencyResponseCipher | None = None,
     ) -> None:
-        self._session = session
+        self._active_session = active_session
         self._cipher = cipher
 
     @override
@@ -59,7 +59,7 @@ class PostgresIdempotencyRepository(IdempotencyRepository):
     ) -> Reservation:
         """Remove expired records, then insert a reservation or read the existing one."""
         candidate_id = uuid4()
-        session = self._session()
+        session = self._active_session()
         await session.execute(delete(IdempotencyRequest).where(IdempotencyRequest.expires_at <= now))
         request_id = await session.scalar(
             insert(IdempotencyRequest)
@@ -96,7 +96,7 @@ class PostgresIdempotencyRepository(IdempotencyRepository):
         their last value.
         """
         headers = dict(response.headers)
-        session = self._session()
+        session = self._active_session()
         existing = await session.scalar(
             select(IdempotencyRequest).where(IdempotencyRequest.id == request.request_id).with_for_update()
         )
@@ -121,7 +121,7 @@ class PostgresIdempotencyRepository(IdempotencyRepository):
     @override
     async def purge_expired(self, *, now: Instant) -> int:
         """Delete expired reservations independently of incoming API traffic."""
-        session = self._session()
+        session = self._active_session()
         result = cast(
             CursorResult[Any],
             await session.execute(delete(IdempotencyRequest).where(IdempotencyRequest.expires_at <= now)),

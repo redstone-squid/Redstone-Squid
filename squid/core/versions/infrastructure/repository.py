@@ -23,8 +23,8 @@ _FOREIGN_KEY_VIOLATION = "23503"
 class VersionRepository:
     """Stage versions and query the catalog in the caller's transaction."""
 
-    def __init__(self, session: Callable[[], AsyncSession]) -> None:
-        self._session = session
+    def __init__(self, active_session: Callable[[], AsyncSession]) -> None:
+        self._active_session = active_session
 
     async def add(
         self, version: MinecraftVersion, *, released_at: Instant | None = None, breaks_compatibility: bool = False
@@ -33,7 +33,7 @@ class VersionRepository:
 
         Raises VersionExistsError when the catalogue already has the release.
         """
-        await self._session().execute(
+        await self._active_session().execute(
             select(func.pg_advisory_xact_lock(func.hashtextextended("build compatibility", 0)))
         )
         row = Version(
@@ -44,13 +44,13 @@ class VersionRepository:
             released_at=released_at,
             breaks_compatibility=breaks_compatibility,
         )
-        self._session().add(row)
+        self._active_session().add(row)
         await self._flush(version)
-        await self._session().execute(select(func.refresh_build_compatibility(None)))
+        await self._active_session().execute(select(func.refresh_build_compatibility(None)))
         return self._to_entry(row)
 
     async def get(self, version_id: int) -> VersionEntry | None:
-        row = await self._session().get(Version, version_id)
+        row = await self._active_session().get(Version, version_id)
         return None if row is None else self._to_entry(row)
 
     async def update(self, entry: VersionEntry) -> VersionEntry | None:
@@ -59,17 +59,17 @@ class VersionRepository:
         Returns None for an unknown entry. Raises VersionExistsError for a duplicate,
         or ConflictError when a custom record alias prevents changing editions.
         """
-        row = await self._session().get(Version, entry.id)
+        row = await self._active_session().get(Version, entry.id)
         if row is None:
             return None
-        await self._session().execute(
+        await self._active_session().execute(
             select(func.pg_advisory_xact_lock(func.hashtextextended("build compatibility", 0)))
         )
         previous_label = row.name
         edition_changed = row.edition != entry.version.edition
         if edition_changed:
             # The automatic shortcut can be recalculated; staff must retarget a custom alias.
-            await self._session().execute(
+            await self._active_session().execute(
                 update(RecordVersionAlias)
                 .where(RecordVersionAlias.version_id == row.id, RecordVersionAlias.name == "up_to_date")
                 .values(version_id=None)
@@ -93,10 +93,10 @@ class VersionRepository:
                     context={"version_id": entry.id},
                 ) from error
             raise
-        await self._session().execute(select(func.refresh_build_compatibility(None)))
+        await self._active_session().execute(select(func.refresh_build_compatibility(None)))
         if row.name != previous_label:
             # Record documents at this release show its number.
-            await self._session().execute(
+            await self._active_session().execute(
                 select(
                     func.upsert_search_projection_requests(
                         "record", func.array_agg(SearchDocument.source_key), "upsert"
@@ -110,11 +110,11 @@ class VersionRepository:
 
         Raises VersionInUseError when builds or records still refer to it.
         """
-        session = self._session()
+        session = self._active_session()
         row = await session.get(Version, version_id)
         if row is None:
             return False
-        await self._session().execute(
+        await self._active_session().execute(
             select(func.pg_advisory_xact_lock(func.hashtextextended("build compatibility", 0)))
         )
         await session.delete(row)
@@ -129,7 +129,7 @@ class VersionRepository:
 
     async def list(self, edition: Edition) -> builtins.list[VersionEntry]:
         statement = select(Version).where(Version.edition == edition).order_by(Version.sort_order)
-        return [self._to_entry(row) for row in (await self._session().scalars(statement)).all()]
+        return [self._to_entry(row) for row in (await self._active_session().scalars(statement)).all()]
 
     async def _position(self, version: MinecraftVersion, *, exclude: int | None = None) -> int:
         if version.position is not None:
@@ -153,7 +153,7 @@ class VersionRepository:
 
     async def _flush(self, version: MinecraftVersion) -> None:
         try:
-            await self._session().flush()
+            await self._active_session().flush()
         except IntegrityError as error:
             if getattr(error.orig, "sqlstate", None) == _UNIQUE_VIOLATION:
                 raise VersionExistsError(str(version)) from error
@@ -180,7 +180,7 @@ class VersionRepository:
             Version.edition == version.edition,
             func.lower(Version.label) == version.number.lower(),
         )
-        session = self._session()
+        session = self._active_session()
         return await session.scalar(statement)
 
     async def label_for_data_version(self, data_version: int) -> str | None:
@@ -189,7 +189,7 @@ class VersionRepository:
         Multiple releases can share a data version. Catalogue order breaks the tie.
         """
         statement = select(Version).where(Version.data_version == data_version).order_by(Version.sort_order).limit(1)
-        session = self._session()
+        session = self._active_session()
         version = await session.scalar(statement)
         if version is None:
             return None

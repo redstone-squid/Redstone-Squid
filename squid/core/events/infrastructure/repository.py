@@ -67,12 +67,12 @@ class PostgresDomainEventRepository:
     The caller must commit changes made by these methods.
     """
 
-    def __init__(self, session: Callable[[], AsyncSession]) -> None:
-        self._session = session
+    def __init__(self, active_session: Callable[[], AsyncSession]) -> None:
+        self._active_session = active_session
         self._queue = ClaimedRowQueue(DOMAIN_EVENT_DELIVERY_SPEC)
 
     async def claim(self, *, consumer: str, limit: int) -> tuple[DomainEventDelivery, ...]:
-        session = self._session()
+        session = self._active_session()
         deliveries = await self._queue.claim(
             limit=limit,
             where=(DomainEventDeliveryRecord.consumer == consumer,),
@@ -95,14 +95,14 @@ class PostgresDomainEventRepository:
         )
 
     async def complete(self, delivery: DomainEventDelivery) -> bool:
-        self._session()
+        self._active_session()
         if delivery.claim_token is None:
             return False
-        outcome = await self._queue.complete(_identity(delivery), delivery.claim_token, session=self._session())
+        outcome = await self._queue.complete(_identity(delivery), delivery.claim_token, session=self._active_session())
         return outcome.applied
 
     async def fail(self, delivery: DomainEventDelivery, error: str, *, max_attempts: int) -> bool:
-        self._session()
+        self._active_session()
         if delivery.claim_token is None:
             return False
         outcome = await self._queue.fail(
@@ -111,13 +111,13 @@ class PostgresDomainEventRepository:
             attempts=delivery.attempts,
             error=error,
             max_attempts=max_attempts,
-            session=self._session(),
+            session=self._active_session(),
         )
         return outcome.dead_lettered
 
     async def reject(self, delivery: DomainEventDelivery, error: str) -> bool:
         """Dead-letter a delivery this consumer will never accept."""
-        self._session()
+        self._active_session()
         if delivery.claim_token is None:
             return False
         outcome = await self._queue.fail(
@@ -127,7 +127,7 @@ class PostgresDomainEventRepository:
             error=error,
             max_attempts=None,
             terminal=True,
-            session=self._session(),
+            session=self._active_session(),
         )
         return outcome.dead_lettered
 

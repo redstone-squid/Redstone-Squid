@@ -29,15 +29,15 @@ class PostgresSchematicPreviewRepository:
     reusing bytes while deletion is in progress.
     """
 
-    def __init__(self, session: Callable[[], AsyncSession]) -> None:
-        self._session = session
+    def __init__(self, active_session: Callable[[], AsyncSession]) -> None:
+        self._active_session = active_session
 
     async def featured_attachment_changed(self, build_id: int) -> None:
         """Clear the old generated link and queue its replacement.
 
         The caller must already hold the build-row lock used by publication.
         """
-        session = self._session()
+        session = self._active_session()
         await self._clear_generated_preview_link(session, build_id)
         render_job = insert(SchematicRenderQueueItem).values(build_id=build_id)
         await session.execute(
@@ -58,7 +58,7 @@ class PostgresSchematicPreviewRepository:
     async def get_render(
         self, schematic_id: int, recipe_hash: str
     ) -> tuple[StoredRender, SchematicPreviewObject] | None:
-        session = self._session()
+        session = self._active_session()
         row = await session.scalar(
             select(SchematicRender).where(
                 and_(
@@ -86,7 +86,7 @@ class PostgresSchematicPreviewRepository:
         Metadata for a referenced object is immutable. An unreferenced object can be reserved with
         new metadata, which clears readiness and requires a new upload.
         """
-        session = self._session()
+        session = self._active_session()
         seen_at = Instant.now()
         await session.execute(
             insert(SchematicPreviewObject)
@@ -125,7 +125,7 @@ class PostgresSchematicPreviewRepository:
         inspect object storage.
         """
         ready_at = Instant.now()
-        session = self._session()
+        session = self._active_session()
         row = await session.scalar(
             select(SchematicPreviewObject)
             .where(SchematicPreviewObject.object_key == reservation.object_key)
@@ -184,7 +184,7 @@ class PostgresSchematicPreviewRepository:
             )
             .returning(SchematicRender)
         )
-        session = self._session()
+        session = self._active_session()
         build_id = await session.scalar(select(BuildSchematic.build_id).where(BuildSchematic.id == schematic_id))
         if build_id is None:
             return None
@@ -222,7 +222,7 @@ class PostgresSchematicPreviewRepository:
 
     async def publish_cached_preview(self, schematic_id: int, recipe_hash: str, url: str) -> bool:
         """Publish an existing recipe only if its source remains featured."""
-        session = self._session()
+        session = self._active_session()
         build_id = await session.scalar(select(BuildSchematic.build_id).where(BuildSchematic.id == schematic_id))
         if build_id is None:
             return False
@@ -326,7 +326,7 @@ class PostgresSchematicPreviewRepository:
         )
 
     async def render_object(self, recipe_hash: str) -> SchematicPreviewObject | None:
-        return await self._session().scalar(
+        return await self._active_session().scalar(
             select(SchematicPreviewObject)
             .join(SchematicRender, SchematicRender.object_key == SchematicPreviewObject.object_key)
             .where(SchematicRender.recipe_hash == recipe_hash)
@@ -339,7 +339,7 @@ class PostgresSchematicPreviewRepository:
         Skip locked rows and allow reclaiming cleanup leases older than five minutes. The caller must
         commit before deleting the object from storage.
         """
-        session = self._session()
+        session = self._active_session()
         row = await session.scalar(
             select(SchematicPreviewObject)
             .where(
@@ -367,7 +367,7 @@ class PostgresSchematicPreviewRepository:
     async def complete_cleanup(self, claim: PreviewCleanupClaim) -> bool:
         """Delete metadata if this cleanup token still owns the object, returning whether it applied."""
         return (
-            await self._session().scalar(
+            await self._active_session().scalar(
                 delete(SchematicPreviewObject)
                 .where(
                     SchematicPreviewObject.object_key == claim.object_key,
@@ -379,7 +379,7 @@ class PostgresSchematicPreviewRepository:
         )
 
     async def release_cleanup(self, claim: PreviewCleanupClaim) -> None:
-        await self._session().execute(
+        await self._active_session().execute(
             update(SchematicPreviewObject)
             .where(
                 SchematicPreviewObject.object_key == claim.object_key,
@@ -389,7 +389,7 @@ class PostgresSchematicPreviewRepository:
         )
 
     async def mark_object_not_ready(self, object_key: str) -> None:
-        session = self._session()
+        session = self._active_session()
         await session.execute(
             update(SchematicPreviewObject)
             .where(SchematicPreviewObject.object_key == object_key)

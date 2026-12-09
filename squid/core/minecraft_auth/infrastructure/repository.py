@@ -40,12 +40,12 @@ class PostgresMinecraftAuthorizationRepository:
     rechecks approval, expiry, and installation version while holding the locks.
     """
 
-    def __init__(self, session: Callable[[], AsyncSession]) -> None:
-        self._session = session
+    def __init__(self, active_session: Callable[[], AsyncSession]) -> None:
+        self._active_session = active_session
 
     async def add_installation(self, installation: PaperInstallation) -> PaperInstallation:
         """Insert one account-owned Paper installation."""
-        session = self._session()
+        session = self._active_session()
         record = installation
         session.add(record)
         await session.flush()
@@ -53,13 +53,13 @@ class PostgresMinecraftAuthorizationRepository:
 
     async def get_installation(self, installation_id: UUID) -> PaperInstallation | None:
         """Return one installation without exposing any plaintext credential."""
-        session = self._session()
+        session = self._active_session()
         record = await session.get(PaperInstallation, installation_id)
         return None if record is None else record
 
     async def list_installations(self, owner_account_id: int) -> tuple[PaperInstallation, ...]:
         """List one account's installations, including revoked entries for audit."""
-        session = self._session()
+        session = self._active_session()
         records = (
             await session.scalars(
                 select(PaperInstallation)
@@ -71,7 +71,7 @@ class PostgresMinecraftAuthorizationRepository:
 
     async def list_public_servers(self) -> tuple[PublishedPaperServer, ...]:
         """Return explicit, active public profiles without credential or owner internals."""
-        session = self._session()
+        session = self._active_session()
         records = (
             await session.scalars(
                 select(PaperInstallation)
@@ -89,7 +89,7 @@ class PostgresMinecraftAuthorizationRepository:
 
     async def get_public_server(self, installation_id: UUID) -> PublishedPaperServer | None:
         """Return one sponsor-enabled active public profile without loading the public directory."""
-        session = self._session()
+        session = self._active_session()
         record = await session.scalar(
             select(PaperInstallation).where(
                 PaperInstallation.id == installation_id,
@@ -111,7 +111,7 @@ class PostgresMinecraftAuthorizationRepository:
         rotated_at: Instant,
     ) -> PaperInstallation | None:
         """Replace the secret and revoke outstanding challenges and grants for the installation."""
-        session = self._session()
+        session = self._active_session()
         record = await self._owned_installation(session, installation_id, owner_account_id)
         if record is None or record.revoked_at is not None:
             return None
@@ -130,7 +130,7 @@ class PostgresMinecraftAuthorizationRepository:
         revoked_at: Instant,
     ) -> PaperInstallation | None:
         """Revoke an owned installation and all authorization derived from it."""
-        session = self._session()
+        session = self._active_session()
         record = await self._owned_installation(session, installation_id, owner_account_id)
         if record is None:
             return None
@@ -148,7 +148,7 @@ class PostgresMinecraftAuthorizationRepository:
         profile: PublicServerProfile,
     ) -> PaperInstallation | None:
         """Replace an active installation's opt-in public metadata."""
-        session = self._session()
+        session = self._active_session()
         record = await self._owned_installation(session, installation_id, owner_account_id)
         if record is None or record.revoked_at is not None:
             return None
@@ -172,7 +172,7 @@ class PostgresMinecraftAuthorizationRepository:
         The lock covers counting and insertion. Paper challenges also require the
         installation's current credential version, checked under its row lock.
         """
-        session = self._session()
+        session = self._active_session()
         # Counting and inserting are one invariant: without this lock, two
         # requests can both observe room and exceed the per-client bound.
         await lock_key(
@@ -215,7 +215,7 @@ class PostgresMinecraftAuthorizationRepository:
 
     async def get_challenge_by_user_code_hash(self, code_hash: bytes) -> PlayerAuthorizationChallenge | None:
         """Resolve a keyed user-code digest."""
-        session = self._session()
+        session = self._active_session()
         record = await session.scalar(
             select(PlayerAuthorizationChallenge).where(PlayerAuthorizationChallenge.user_code_hash == code_hash)
         )
@@ -223,7 +223,7 @@ class PostgresMinecraftAuthorizationRepository:
 
     async def get_challenge_by_device_code_hash(self, code_hash: bytes) -> PlayerAuthorizationChallenge | None:
         """Resolve a keyed device-code digest."""
-        session = self._session()
+        session = self._active_session()
         record = await session.scalar(
             select(PlayerAuthorizationChallenge).where(PlayerAuthorizationChallenge.device_code_hash == code_hash)
         )
@@ -237,7 +237,7 @@ class PostgresMinecraftAuthorizationRepository:
         approved_at: Instant,
     ) -> PlayerAuthorizationChallenge:
         """Approve one still-live challenge, idempotently for the same account."""
-        session = self._session()
+        session = self._active_session()
         record = await session.get(PlayerAuthorizationChallenge, challenge_id, with_for_update=True)
         if record is None or record.revoked_at is not None:
             raise InvalidChallengeError
@@ -266,7 +266,7 @@ class PostgresMinecraftAuthorizationRepository:
         exchanged_at: Instant,
     ) -> PlayerGrant:
         """Consume one approval and insert its hash-only grant in the same transaction."""
-        session = self._session()
+        session = self._active_session()
         record = await session.get(PlayerAuthorizationChallenge, challenge_id, with_for_update=True)
         if (
             record is None
@@ -302,12 +302,12 @@ class PostgresMinecraftAuthorizationRepository:
 
     async def get_grant(self, grant_id: UUID) -> PlayerGrant | None:
         """Return a player grant without its plaintext bearer secret."""
-        session = self._session()
+        session = self._active_session()
         record = await session.get(PlayerGrant, grant_id)
         return None if record is None else record
 
     async def list_active_grants(self, *, account_id: int, now: Instant) -> tuple[PlayerGrantSummary, ...]:
-        rows = await self._session().execute(
+        rows = await self._active_session().execute(
             select(
                 PlayerGrant.id,
                 PlayerGrant.origin,
@@ -340,7 +340,7 @@ class PostgresMinecraftAuthorizationRepository:
 
     async def revoke_grant(self, *, grant_id: UUID, account_id: int, revoked_at: Instant) -> bool:
         """Revoke one account-owned grant, idempotently."""
-        session = self._session()
+        session = self._active_session()
         record = await session.scalar(
             select(PlayerGrant)
             .where(PlayerGrant.id == grant_id, PlayerGrant.account_id == account_id)
@@ -355,7 +355,7 @@ class PostgresMinecraftAuthorizationRepository:
 
     async def revoke_account_grants(self, *, account_id: int, revoked_at: Instant) -> int:
         """Revoke all unrevoked grants for the account, including expired ones, and return the count."""
-        session = self._session()
+        session = self._active_session()
         result = cast(
             CursorResult[Any],
             await session.execute(

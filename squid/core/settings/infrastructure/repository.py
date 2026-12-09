@@ -49,8 +49,8 @@ async def ensure_server_settings(session: AsyncSession, server_ids: Iterable[int
 class PostgresSettingsRepository:
     """Load settings within the caller's unit of work."""
 
-    def __init__(self, session: Callable[[], AsyncSession]) -> None:
-        self._session = session
+    def __init__(self, active_session: Callable[[], AsyncSession]) -> None:
+        self._active_session = active_session
 
     async def baseline_options(self, ids: Collection[int] | None = None) -> tuple[BaselineRestriction, ...]:
         statement = select(TagDefinition).where(
@@ -70,7 +70,7 @@ class PostgresSettingsRepository:
             statement = statement.options(
                 selectinload(TagDefinition.aliases), selectinload(TagDefinition.applicabilities)
             )
-        rows = (await self._session().scalars(statement)).unique()
+        rows = (await self._active_session().scalars(statement)).unique()
         return tuple(
             BaselineRestriction(
                 row.id,
@@ -84,9 +84,9 @@ class PostgresSettingsRepository:
 
     async def title_preference(self, account: int | None, discord: int | None) -> tuple[int, ...] | None:
         if account is not None:
-            return await self._session().scalar(select(Account.title_baseline).where(Account.id == account))
+            return await self._active_session().scalar(select(Account.title_baseline).where(Account.id == account))
         if discord is not None:
-            return await self._session().scalar(
+            return await self._active_session().scalar(
                 select(DiscordTitlePreference.title_baseline).where(DiscordTitlePreference.discord_id == discord)
             )
         return None
@@ -94,7 +94,7 @@ class PostgresSettingsRepository:
     async def save_title_preference(
         self, account: int | None, discord: int | None, value: tuple[int, ...] | None
     ) -> None:
-        session = self._session()
+        session = self._active_session()
         if account is not None:
             await session.execute(update(Account).where(Account.id == account).values(title_baseline=value))
         elif discord is not None:
@@ -110,7 +110,7 @@ class PostgresSettingsRepository:
                 )
 
     async def runtime(self, defaults: RuntimeSettings, *, for_update: bool = False) -> RuntimeSetting:
-        session = self._session()
+        session = self._active_session()
         statement = select(RuntimeSetting).where(RuntimeSetting.id == 1)
         if for_update:
             statement = statement.with_for_update()
@@ -122,15 +122,15 @@ class PostgresSettingsRepository:
         return (await session.scalars(statement)).one()
 
     async def flush_runtime_revision(self, row: RuntimeSetting, expected: Revision) -> Revision:
-        return await flush_revision(self._session(), row, expected)
+        return await flush_revision(self._active_session(), row, expected)
 
     async def flush_guild_revision(self, row: ServerSetting, expected: Revision) -> Revision:
-        return await flush_revision(self._session(), row, expected)
+        return await flush_revision(self._active_session(), row, expected)
 
     async def record_runtime_change(
         self, actor_account_id: int, before: RuntimeSettings, after: RuntimeSettings
     ) -> None:
-        session = self._session()
+        session = self._active_session()
         if before.title_baseline != after.title_baseline:
             await session.execute(
                 text("""
@@ -154,16 +154,16 @@ class PostgresSettingsRepository:
         statement = select(ServerSetting).where(ServerSetting.server_id == server_id)
         if for_update:
             statement = statement.with_for_update()
-        return await self._session().scalar(statement)
+        return await self._active_session().scalar(statement)
 
     async def get_many(self, server_ids: Iterable[int]) -> Sequence[ServerSetting]:
         return (
-            await self._session().scalars(select(ServerSetting).where(ServerSetting.server_id.in_(server_ids)))
+            await self._active_session().scalars(select(ServerSetting).where(ServerSetting.server_id.in_(server_ids)))
         ).all()
 
     async def get_or_create_for_update(self, server_id: int) -> ServerSetting:
         """Create a missing row safely under concurrent first writes, then lock it."""
-        session = self._session()
+        session = self._active_session()
         await ensure_server_settings(session, (server_id,))
         return (
             await session.scalars(select(ServerSetting).where(ServerSetting.server_id == server_id).with_for_update())
@@ -176,7 +176,7 @@ class PostgresSettingsRepository:
             The guilds that became present (including newly created rows) and the guilds
             that became absent.
         """
-        session = self._session()
+        session = self._active_session()
         ids = list(present_server_ids)
         created = set(await ensure_server_settings(session, ids))
         present = ServerSetting.server_id.in_(ids)

@@ -89,12 +89,12 @@ class OpenAIEmbeddingModel:
 class PostgresBuildIndex:
     """Read and update vectors on build rows within the caller's transaction."""
 
-    def __init__(self, session: Callable[[], AsyncSession]) -> None:
-        self._session = session
+    def __init__(self, active_session: Callable[[], AsyncSession]) -> None:
+        self._active_session = active_session
 
     async def needs_vector(self, build_id: int) -> bool:
         """Whether the build exists without a vector."""
-        session = self._session()
+        session = self._active_session()
         return await session.scalar(select(Build.id).where(Build.id == build_id, Build.embedding.is_(None))) is not None
 
     async def fill_missing(self, build_id: int, revision: int, embedding: list[float]) -> bool:
@@ -102,7 +102,7 @@ class PostgresBuildIndex:
         if len(embedding) != EMBEDDING_DIMENSION:
             msg = f"Build embedding must contain exactly {EMBEDDING_DIMENSION} values."
             raise ValueError(msg)
-        session = self._session()
+        session = self._active_session()
         updated = await session.scalar(
             update(Build)
             .where(Build.id == build_id, Build.revision == revision, Build.embedding.is_(None))
@@ -125,5 +125,5 @@ class PostgresBuildIndex:
             .order_by(Build.embedding.cosine_distance(embedding))
             .limit(1)
         )
-        session = self._session()
+        session = self._active_session()
         return await session.scalar(statement)

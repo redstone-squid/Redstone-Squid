@@ -64,8 +64,8 @@ class PostgresSearchBackend(SearchBackend):
     everything that matches.
     """
 
-    def __init__(self, session: Callable[[], AsyncSession]) -> None:
-        self._session = session
+    def __init__(self, active_session: Callable[[], AsyncSession]) -> None:
+        self._active_session = active_session
 
     @override
     async def search(
@@ -77,7 +77,7 @@ class PostgresSearchBackend(SearchBackend):
         query_embedding: QueryEmbedding | None = None,
     ) -> SearchSlice:
         """Search indexed documents and return the window starting at `request.offset`."""
-        session = self._session()
+        session = self._active_session()
         expansion = await self._expansion(session, query)
         predicate = self.compile_predicate(request, query, expansion)
         order: ResultOrder = sort_field
@@ -106,7 +106,7 @@ class PostgresSearchBackend(SearchBackend):
         if request.scope is not SearchScope.BUILDS or not request.group_by_build:
             msg = "Only grouped build searches have a related record preview."
             raise ValueError(msg)
-        session = self._session()
+        session = self._active_session()
         title = await session.scalar(
             select(SearchDocument.title).where(
                 SearchDocument.resource_kind == "build",
@@ -125,15 +125,15 @@ class PostgresSearchBackend(SearchBackend):
 
     async def matching_record_keys(self, source: str) -> Select[str]:
         """Select every matching record document for a catalogue-ordered listing."""
-        registry = await PostgresFieldRegistryProvider(self._session).registry()
+        registry = await PostgresFieldRegistryProvider(self._active_session).registry()
         query = SearchQueryParser(registry, scope=SearchScope.RECORDS).parse(source)
-        expansion = await self._expansion(self._session(), query)
+        expansion = await self._expansion(self._active_session(), query)
         predicate = self.compile_predicate(SearchRequest(source, scope=SearchScope.RECORDS), query, expansion)
         return select(SearchDocument.source_key).where(predicate, SearchDocument.status == "current")
 
     @override
     async def histogram(self, request: SearchRequest, query: SearchQuery, field: str) -> list[tuple[int, int, int]]:
-        session = self._session()
+        session = self._active_session()
         expansion = await self._expansion(session, query)
         measurement = aliased(SearchValue)
         value = measurement.numeric_value
@@ -164,7 +164,7 @@ class PostgresSearchBackend(SearchBackend):
 
     @override
     async def count(self, request: SearchRequest, query: SearchQuery) -> int:
-        session = self._session()
+        session = self._active_session()
         predicate = self.compile_predicate(request, query, await self._expansion(session, query))
         return await session.scalar(select(func.count(SearchDocument.id)).where(predicate)) or 0
 
@@ -191,7 +191,7 @@ class PostgresSearchBackend(SearchBackend):
         text = _ranking_text(query)
         if not text:
             return ()
-        session = self._session()
+        session = self._active_session()
         similarity = func.similarity(SearchDocument.normalized_title, text)
         statement = (
             select(SearchDocument.title, SearchDocument.document_data["title_parts"].label("parts"))

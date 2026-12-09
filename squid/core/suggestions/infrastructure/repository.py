@@ -32,8 +32,8 @@ TRIGRAM_FLOOR = 0.1
 class PostgresSuggestionRepository:
     """Read tags, search projections, versions, and creators in the caller's session."""
 
-    def __init__(self, session: Callable[[], AsyncSession]) -> None:
-        self._session = session
+    def __init__(self, active_session: Callable[[], AsyncSession]) -> None:
+        self._active_session = active_session
 
     async def tag_entries(
         self,
@@ -62,7 +62,7 @@ class PostgresSuggestionRepository:
             statement = statement.join(TagApplicability, TagApplicability.tag_id == TagDefinition.id).where(
                 TagApplicability.build_kind == build_kind
             )
-        session = self._session()
+        session = self._active_session()
         definitions = (await session.scalars(statement)).unique().all()
         return [
             TagEntry(
@@ -128,7 +128,7 @@ class PostgresSuggestionRepository:
             # No query yet: offer what changed most recently, which is what a moderator working a
             # queue or a submitter revisiting their build is looking for.
             statement = statement.order_by(SearchDocument.refreshed_at.desc())
-        session = self._session()
+        session = self._active_session()
         rows = (await session.execute(statement.limit(limit))).all()
         return [
             DocumentEntry(
@@ -150,7 +150,7 @@ class PostgresSuggestionRepository:
             Version.edition,
             Version.sort_order.desc(),
         )
-        session = self._session()
+        session = self._active_session()
         rows = (await session.execute(statement)).all()
         return [(row.id, f"{row.edition} {row.label}") for row in rows]
 
@@ -161,7 +161,7 @@ class PostgresSuggestionRepository:
             .where(Version.edition == "Java", Version.data_version.is_not(None))
             .order_by(Version.sort_order.desc())
         )
-        rows = (await self._session().scalars(statement)).all()
+        rows = (await self._active_session().scalars(statement)).all()
         return [(version.data_version, f"Java {version.label}") for version in rows if version.data_version is not None]
 
     async def accounts(self, query: str, *, limit: int) -> Sequence[tuple[UUID, str]]:
@@ -194,7 +194,7 @@ class PostgresSuggestionRepository:
             .order_by(func.min(priority), label, Account.id)
             .limit(limit)
         )
-        return [(public_id, name) for public_id, name in (await self._session().execute(statement)).tuples()]
+        return [(public_id, name) for public_id, name in (await self._active_session().execute(statement)).tuples()]
 
     async def creator_profiles(self, query: str, *, limit: int) -> Sequence[tuple[str, str]]:
         """Suggest public accounts by ID, published credit, profile name or visible identity."""
@@ -204,7 +204,7 @@ class PostgresSuggestionRepository:
         except ValueError:
             pass
         else:
-            account = await self._session().scalar(
+            account = await self._active_session().scalar(
                 select(Account.public_account_id)
                 .outerjoin(AccountProfile, AccountProfile.account_id == Account.id)
                 .where(Account.public_account_id == public_id, AccountProfile.hidden.is_not(True))
@@ -246,7 +246,7 @@ class PostgresSuggestionRepository:
             .order_by("name", Account.public_account_id)
             .limit(limit)
         )
-        return [(str(row.public_account_id), row.name) for row in await self._session().execute(statement)]
+        return [(str(row.public_account_id), row.name) for row in await self._active_session().execute(statement)]
 
     async def filter_values(self, field_name: str, prefix: str, *, limit: int) -> Sequence[str]:
         """Return distinct indexed text values for a field, ordered by the database.
@@ -262,7 +262,7 @@ class PostgresSuggestionRepository:
         if normalized:
             statement = statement.where(func.lower(SearchValue.text_value).startswith(normalized))
         statement = statement.distinct().order_by(SearchValue.text_value).limit(limit)
-        session = self._session()
+        session = self._active_session()
         return [value for value in (await session.scalars(statement)).all() if value is not None]
 
     async def record_titles(self, query: str, *, limit: int) -> Sequence[tuple[str, str]]:
@@ -280,7 +280,7 @@ class PostgresSuggestionRepository:
                 condition = or_(condition, TimelineTitle.id == int(terms))
             statement = statement.where(condition)
         statement = statement.order_by(RecordDefinition.inline_name, TimelineTitle.id).limit(limit)
-        rows = await self._session().execute(statement)
+        rows = await self._active_session().execute(statement)
         return [(str(title_id), definition.catalogue_name.inline) for title_id, definition in rows]
 
     async def creators(self, query: str, *, limit: int) -> Sequence[str]:
@@ -298,5 +298,5 @@ class PostgresSuggestionRepository:
         if terms:
             statement = statement.where(CreatorAlias.normalized_name.startswith(terms, autoescape=True))
         statement = statement.order_by(CreatorAlias.normalized_name).limit(limit)
-        session = self._session()
+        session = self._active_session()
         return (await session.scalars(statement)).all()

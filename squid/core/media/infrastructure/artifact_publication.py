@@ -45,8 +45,8 @@ class PostgresArtifactPublicationRepository:
     leases. Its claim token prevents an old deletion result from settling a newer claim.
     """
 
-    def __init__(self, session: Callable[[], AsyncSession]) -> None:
-        self._session = session
+    def __init__(self, active_session: Callable[[], AsyncSession]) -> None:
+        self._active_session = active_session
 
     async def track(self, job: ClaimedMediaJob, artifacts: Sequence[StoredMediaArtifact]) -> bool:
         """Track object keys and return whether the worker still owns its job.
@@ -55,7 +55,7 @@ class PostgresArtifactPublicationRepository:
         keys so cleanup can find objects they may have written before losing ownership.
         A current worker must defer publication while a cleanup claim exists.
         """
-        session = self._session()
+        session = self._active_session()
         current_claim = await session.scalar(
             select(MediaProcessingJobRecord.upload_id).where(*_claim_filter(job)).with_for_update()
         )
@@ -131,7 +131,7 @@ class PostgresArtifactPublicationRepository:
 
     async def renew(self, job: ClaimedMediaJob) -> None:
         """Renew this claim's publication leases after the caller has locked and validated the job."""
-        session = self._session()
+        session = self._active_session()
         await session.execute(
             update(MediaArtifactPublicationRecord)
             .where(
@@ -143,7 +143,7 @@ class PostgresArtifactPublicationRepository:
 
     async def release_claim(self, job: ClaimedMediaJob) -> None:
         """Release every publication lease held by one fenced claim."""
-        session = self._session()
+        session = self._active_session()
         await session.execute(
             sql_delete(MediaArtifactPublicationRecord).where(
                 MediaArtifactPublicationRecord.upload_id == job.upload.id,
@@ -157,7 +157,7 @@ class PostgresArtifactPublicationRepository:
         artifacts: Sequence[StoredMediaArtifact],
     ) -> None:
         """Release a claim's selected object leases in its caller's transaction."""
-        session = self._session()
+        session = self._active_session()
         object_keys = tuple(artifact.object_key for artifact in artifacts)
         if not object_keys:
             return
@@ -175,7 +175,7 @@ class PostgresArtifactPublicationRepository:
 
     async def claim_cleanup(self, *, limit: int) -> tuple[ArtifactCleanupClaim, ...]:
         """Reserve due unreferenced objects before storage deletion."""
-        session = self._session()
+        session = self._active_session()
         await self._revoke_expired(session, limit=limit)
         await self._reconcile_objects(session)
         live_keys = (
@@ -232,7 +232,7 @@ class PostgresArtifactPublicationRepository:
             return
         tokens = {claim.object_key: claim.claim_token for claim, _ in resolutions}
         errors = {claim.object_key: error_name for claim, error_name in resolutions}
-        session = self._session()
+        session = self._active_session()
         candidates = (
             await session.scalars(
                 select(MediaArtifactObjectRecord)

@@ -49,11 +49,11 @@ from squid.core.versions.models import Version
 class PostgresPreviewReader:
     def __init__(
         self,
-        session: Callable[[], AsyncSession],
+        active_session: Callable[[], AsyncSession],
         settings: PostgresRecordSettings,
         publication: PostgresRecordPublication,
     ) -> None:
-        self._session = session
+        self._active_session = active_session
         self._settings = settings
         self._publication = publication
 
@@ -70,8 +70,8 @@ class PostgresPreviewReader:
             build_id, base = (source.build_id, source.revision) if source else (0, None)
         else:
             build_id, base = subject.submission.build_id, subject.review_revision
-        session = self._session()
-        candidates = PostgresRecordCandidateRepository(self._session)
+        session = self._active_session()
+        candidates = PostgresRecordCandidateRepository(self._active_session)
         await candidates.begin_computation()
         definitions = {
             d.id: d for d in await session.scalars(select(TagDefinition).options(*definition_display_options()))
@@ -214,7 +214,7 @@ class PostgresPreviewReader:
         # Narrow by shape columns, then match identities exactly.
         sizes = {i.shape.size for i in identities if isinstance(i.shape, DoorShape)}
         lengths = {i.shape.length for i in identities if isinstance(i.shape, ExtenderShape)}
-        rows = await self._session().execute(
+        rows = await self._active_session().execute(
             select(RecordCategory, TimelineTitle.base_title, TimelineTitle.id)
             .join(RecordCategory, RecordCategory.id == TimelineTitle.category_id)
             .where(

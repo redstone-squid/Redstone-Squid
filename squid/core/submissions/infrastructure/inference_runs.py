@@ -40,12 +40,12 @@ class PostgresInferenceRunRepository(InferenceRunRepository):
     minutes and completion checks both the token and its expiry.
     """
 
-    def __init__(self, session: Callable[[], AsyncSession]) -> None:
-        self._session = session
+    def __init__(self, active_session: Callable[[], AsyncSession]) -> None:
+        self._active_session = active_session
 
     @override
     async def begin(self, run_id: UUID, owner: int, inputs: dict[str, JSONValue], *, capacity: int) -> InferenceClaim:
-        session = self._session()
+        session = self._active_session()
         await lock_key(session, "inference-runs", namespace=AdvisoryLockNamespace.SUBMISSION_DRAFT_CAPACITY)
         now = await session.scalar(select(func.clock_timestamp()))
         assert now is not None
@@ -109,7 +109,7 @@ class PostgresInferenceRunRepository(InferenceRunRepository):
     async def complete(
         self, run_id: UUID, token: UUID, inferred: tuple[InferredSpec, ...]
     ) -> tuple[InferenceCandidate, ...]:
-        session = self._session()
+        session = self._active_session()
         row = await self._claim(session, run_id, token)
         if row is None:
             raise inference_busy()
@@ -124,7 +124,7 @@ class PostgresInferenceRunRepository(InferenceRunRepository):
 
     @override
     async def fail(self, run_id: UUID, token: UUID) -> None:
-        session = self._session()
+        session = self._active_session()
         row = await self._claim(session, run_id, token)
         if row is not None:
             row.state = "failed"
@@ -135,7 +135,7 @@ class PostgresInferenceRunRepository(InferenceRunRepository):
     async def retained(
         self, run_id: UUID
     ) -> tuple[int, dict[str, JSONValue], bool, tuple[InferenceCandidate, ...]] | None:
-        session = self._session()
+        session = self._active_session()
         row = await session.scalar(
             select(SubmissionInferenceRun).where(
                 SubmissionInferenceRun.id == run_id, SubmissionInferenceRun.unexpired(func.now())
@@ -147,7 +147,7 @@ class PostgresInferenceRunRepository(InferenceRunRepository):
 
     @override
     async def get(self, run_id: UUID) -> RetainedCandidates | None:
-        session = self._session()
+        session = self._active_session()
         row = await session.scalar(
             select(SubmissionInferenceRun).where(
                 SubmissionInferenceRun.id == run_id,
@@ -161,7 +161,7 @@ class PostgresInferenceRunRepository(InferenceRunRepository):
 
     @override
     async def public_status(self, run_id: UUID) -> InferenceStatus | None:
-        session = self._session()
+        session = self._active_session()
         row = await session.get(SubmissionInferenceRun, run_id)
         if (
             row is None
@@ -194,7 +194,7 @@ class PostgresInferenceRunRepository(InferenceRunRepository):
 
     @override
     async def list_active(self, owner: int) -> tuple[UUID, ...]:
-        session = self._session()
+        session = self._active_session()
         query = select(SubmissionInferenceRun.id).where(
             SubmissionInferenceRun.unexpired(func.now()),
             SubmissionInferenceRun.inputs["purpose"].astext == "submission",
@@ -205,13 +205,13 @@ class PostgresInferenceRunRepository(InferenceRunRepository):
 
     @override
     async def list_awaiting_review(self) -> tuple[UUID, ...]:
-        session = self._session()
+        session = self._active_session()
         query = select(SubmissionInferenceRun.id).where(SubmissionInferenceRun.expires_at.is_(None))
         return tuple(await session.scalars(query.order_by(SubmissionInferenceRun.id)))
 
     @override
     async def finish_review(self, run_id: UUID, *, expires_at: Instant) -> None:
-        session = self._session()
+        session = self._active_session()
         await session.execute(
             update(SubmissionInferenceRun)
             .where(SubmissionInferenceRun.id == run_id, SubmissionInferenceRun.expires_at.is_(None))
@@ -220,7 +220,7 @@ class PostgresInferenceRunRepository(InferenceRunRepository):
 
     @override
     async def expired(self) -> tuple[tuple[UUID, int], ...]:
-        session = self._session()
+        session = self._active_session()
         rows = await session.scalars(
             select(SubmissionInferenceRun)
             .where(SubmissionInferenceRun.expires_at <= func.now())
@@ -236,7 +236,7 @@ class PostgresInferenceRunRepository(InferenceRunRepository):
 
     @override
     async def delete_expired(self, run_id: UUID) -> None:
-        session = self._session()
+        session = self._active_session()
         await session.execute(
             delete(SubmissionInferenceRun).where(
                 SubmissionInferenceRun.id == run_id, SubmissionInferenceRun.expires_at <= func.now()

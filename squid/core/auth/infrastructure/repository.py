@@ -13,8 +13,8 @@ from squid.core.permissions.domain import Pattern
 class PostgresApiKeyRepository:
     """Store API-key digests and usage metadata in the caller's transaction."""
 
-    def __init__(self, session: Callable[[], AsyncSession]) -> None:
-        self._session = session
+    def __init__(self, active_session: Callable[[], AsyncSession]) -> None:
+        self._active_session = active_session
 
     async def add(
         self,
@@ -28,7 +28,7 @@ class PostgresApiKeyRepository:
         expires_at: Instant | None,
     ) -> ApiKey:
         """Insert and return an API credential."""
-        session = self._session()
+        session = self._active_session()
         model = ApiKey(
             key_id=key_id,
             secret_hash=secret_hash,
@@ -45,7 +45,7 @@ class PostgresApiKeyRepository:
 
     async def get_by_key_id(self, key_id: str) -> ApiKey | None:
         """Return the credential matching its indexed public ID."""
-        session = self._session()
+        session = self._active_session()
         return await session.scalar(select(ApiKey).where(ApiKey.key_id == key_id))
 
     async def touch_last_used(
@@ -57,7 +57,7 @@ class PostgresApiKeyRepository:
         older_than: Instant,
     ) -> None:
         """Update usage metadata at most once per service-defined interval."""
-        session = self._session()
+        session = self._active_session()
         await session.scalar(
             update(ApiKey)
             .where(

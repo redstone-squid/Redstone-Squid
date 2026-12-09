@@ -39,11 +39,11 @@ class PostgresDraftSchematics:
     revision, clear preparation issues, and return the draft to editing.
     """
 
-    def __init__(self, session: Callable[[], AsyncSession]) -> None:
-        self._session = session
+    def __init__(self, active_session: Callable[[], AsyncSession]) -> None:
+        self._active_session = active_session
 
     async def register(self, draft: StoredDraft, source: DraftSchematic, actor_id: int) -> DraftSchematic:
-        session = self._session()
+        session = self._active_session()
         model = await _editable(session, draft)
         await lock_uuid(session, source.id, namespace=AdvisoryLockNamespace.SUBMISSION_SCHEMATIC_SOURCE)
         existing = await session.scalar(
@@ -88,7 +88,7 @@ class PostgresDraftSchematics:
         return _snapshot(existing, link)
 
     async def finish_upload(self, upload_id: UUID, *, succeeded: bool) -> None:
-        session = self._session()
+        session = self._active_session()
         await session.execute(
             update(DraftSchematicSource)
             .where(
@@ -104,7 +104,7 @@ class PostgresDraftSchematics:
         )
 
     async def list(self, draft_id: UUID) -> tuple[DraftSchematic, ...]:
-        session = self._session()
+        session = self._active_session()
         rows = await session.execute(
             select(DraftSchematicSource, DraftSchematicLink)
             .join(
@@ -117,7 +117,7 @@ class PostgresDraftSchematics:
         return tuple(_snapshot(source, link) for source, link in rows)
 
     async def analysis_for_draft(self, draft_id: UUID, upload_id: UUID) -> SchematicAnalysis | None:
-        payload = await self._session().scalar(
+        payload = await self._active_session().scalar(
             select(DraftSchematicSource.analysis)
             .join(DraftSchematicLink, DraftSchematicLink.source_id == DraftSchematicSource.id)
             .where(
@@ -130,7 +130,7 @@ class PostgresDraftSchematics:
         return decode_analysis(payload) if payload is not None else None
 
     async def select_primary(self, draft: StoredDraft, upload_id: UUID) -> None:
-        session = self._session()
+        session = self._active_session()
         model = await _editable(session, draft)
         link = await session.get(DraftSchematicLink, (draft.snapshot.id, upload_id))
         if link is None or link.discarded:
@@ -145,7 +145,7 @@ class PostgresDraftSchematics:
         _changed(model)
 
     async def discard(self, draft: StoredDraft, upload_id: UUID) -> None:
-        session = self._session()
+        session = self._active_session()
         model = await _editable(session, draft)
         link = await session.get(DraftSchematicLink, (draft.snapshot.id, upload_id))
         if link is None:
@@ -169,7 +169,7 @@ class PostgresDraftSchematics:
         _changed(model)
 
     async def attach(self, source: StoredDraft, destination: StoredDraft, upload_id: UUID) -> None:
-        session = self._session()
+        session = self._active_session()
         locked = {
             draft_id: await _locked_draft(session, draft_id)
             for draft_id in sorted({source.snapshot.id, destination.snapshot.id})
@@ -219,7 +219,7 @@ class PostgresDraftSchematics:
         return DraftSchematicSnapshot(SchematicArtifactState.READY, artifact_id=primary.id)
 
     async def pending(self, *, limit: int) -> tuple[DraftSchematic, ...]:
-        rows = await self._session().scalars(
+        rows = await self._active_session().scalars(
             select(DraftSchematicSource)
             .where(DraftSchematicSource.state == DraftSchematicState.PENDING, _has_retained_reference())
             .order_by(DraftSchematicSource.updated_at, DraftSchematicSource.id)
@@ -233,7 +233,7 @@ class PostgresDraftSchematics:
         if result is not None and result.sha256 != source.sha256:
             message = "Analysis does not match the retained schematic bytes."
             raise DataIntegrityError(message)
-        await self._session().execute(
+        await self._active_session().execute(
             update(DraftSchematicSource)
             .where(
                 DraftSchematicSource.id == source.id,
@@ -263,7 +263,7 @@ class PostgresDraftSchematics:
         if not 1 <= limit <= 100:
             msg = "Invalid schematic cleanup batch limit."
             raise ValueError(msg)
-        session = self._session()
+        session = self._active_session()
         candidates = tuple(
             await session.scalars(
                 select(DraftSchematicSource.id)
@@ -316,7 +316,7 @@ class PostgresDraftSchematics:
         return tuple(claimed)
 
     async def mark_deleted(self, upload_id: UUID) -> None:
-        session = self._session()
+        session = self._active_session()
         await session.execute(
             update(DraftSchematicSource)
             .where(

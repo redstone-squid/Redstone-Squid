@@ -68,8 +68,8 @@ class PostgresFinalizationJobRepository(FinalizationJobRepository):
     results. The caller must commit before executing claimed work.
     """
 
-    def __init__(self, session: Callable[[], AsyncSession]) -> None:
-        self._session = session
+    def __init__(self, active_session: Callable[[], AsyncSession]) -> None:
+        self._active_session = active_session
 
     @override
     async def get(self, draft_id: UUID) -> FinalizationJobSnapshot | None:
@@ -79,7 +79,7 @@ class PostgresFinalizationJobRepository(FinalizationJobRepository):
     @override
     async def get_attempt(self, draft_id: UUID, attempt_id: UUID) -> FinalizationJobSnapshot | None:
         statement = _attempts_for_draft(draft_id).where(SubmissionFinalizationJob.id == attempt_id)
-        session = self._session()
+        session = self._active_session()
         row = (await session.execute(statement)).one_or_none()
         return None if row is None else _snapshot(*row)
 
@@ -87,7 +87,7 @@ class PostgresFinalizationJobRepository(FinalizationJobRepository):
     async def list_attempts(
         self, draft_id: UUID, *, selector: PageSelector, page_size: int
     ) -> Page[FinalizationJobSnapshot]:
-        session = self._session()
+        session = self._active_session()
         number = SubmissionFinalizationJob.attempt_number
         total = await session.scalar(select(func.count()).where(SubmissionFinalizationJob.draft_id == draft_id))
         page = await KeysetOrder("newest", number, number, descending=True).page(
@@ -119,7 +119,7 @@ class PostgresFinalizationJobRepository(FinalizationJobRepository):
             raise ValueError(msg)
         encoded = encode_submission(payload)
         digest = submission_payload_digest(encoded)
-        session = self._session()
+        session = self._active_session()
         draft_model = await _locked_draft(session, draft.snapshot.id)
         _require_expected_draft(draft_model, draft)
         await self.require_current_media(draft.snapshot.id, payload.artifacts.normalized_media_upload_ids)
@@ -189,7 +189,7 @@ class PostgresFinalizationJobRepository(FinalizationJobRepository):
         if not normalized_issues:
             msg = "preparation attention requires at least one issue"
             raise ValueError(msg)
-        session = self._session()
+        session = self._active_session()
         draft_model = await _locked_draft(session, draft.snapshot.id)
         _require_expected_draft(draft_model, draft)
         job = await self._locked_job(draft.snapshot.id)
@@ -222,7 +222,7 @@ class PostgresFinalizationJobRepository(FinalizationJobRepository):
         if not 1 <= limit <= MAX_FINALIZATION_JOB_CLAIM:
             message = "Invalid preparation batch limit."
             raise ValueError(message)
-        session = self._session()
+        session = self._active_session()
         drafts = tuple(
             await session.scalars(
                 select(SubmissionDraft)
@@ -257,7 +257,7 @@ class PostgresFinalizationJobRepository(FinalizationJobRepository):
                 SubmissionFinalizationJob.claim_expires_at <= now,
             ),
         )
-        session = self._session()
+        session = self._active_session()
         rows = tuple(
             (
                 await session.execute(
@@ -323,7 +323,7 @@ class PostgresFinalizationJobRepository(FinalizationJobRepository):
         if not normalized_issues:
             msg = "target attention requires at least one issue"
             raise ValueError(msg)
-        session = self._session()
+        session = self._active_session()
         draft = await _locked_draft(session, job.draft_id)
         model = await self._claimed_job(job)
         if model is None:
@@ -362,7 +362,7 @@ class PostgresFinalizationJobRepository(FinalizationJobRepository):
         if max_attempts < 1:
             msg = "finalization attempts must be positive"
             raise ValueError(msg)
-        session = self._session()
+        session = self._active_session()
         draft = await _locked_draft(session, job.draft_id)
         model = await self._claimed_job(job)
         if model is None:
@@ -394,14 +394,14 @@ class PostgresFinalizationJobRepository(FinalizationJobRepository):
 
     async def lock_claim(self, job: ClaimedFinalizationJob) -> StoredDraft | None:
         """Lock the draft and return it only while the worker token still matches."""
-        session = self._session()
+        session = self._active_session()
         draft = await _locked_draft(session, job.draft_id)
         if await self._claimed_job(job) is None:
             return None
         return _to_stored(draft)
 
     async def require_current_media(self, draft_id: UUID, upload_ids: tuple[UUID, ...]) -> None:
-        session = self._session()
+        session = self._active_session()
         rows = tuple(
             (
                 await session.execute(
@@ -432,7 +432,7 @@ class PostgresFinalizationJobRepository(FinalizationJobRepository):
             rights_attested_by_account_id=job.payload.owner_account_id if policy.rights_attested else None,
             published_at=now if policy.rights_attested else None,
         )
-        repository = PostgresSchematicRepository(self._session)
+        repository = PostgresSchematicRepository(self._active_session)
         # Process the primary last: duplicate source files share a build attachment row.
         for source, _link in sorted(rows, key=lambda row: row[1].is_primary):
             assert source.sha256 is not None and source.analysis is not None
@@ -448,7 +448,7 @@ class PostgresFinalizationJobRepository(FinalizationJobRepository):
 
     async def complete(self, job: ClaimedFinalizationJob, result: FinalizedBuild, *, now: Instant) -> bool:
         """Record the result and retain its media, or return False if the claim was replaced."""
-        session = self._session()
+        session = self._active_session()
         if not await self._complete(job, result, now=now):
             return False
         await session.flush()
@@ -459,7 +459,7 @@ class PostgresFinalizationJobRepository(FinalizationJobRepository):
         return True
 
     async def _locked_job(self, draft_id: UUID) -> SubmissionFinalizationJob | None:
-        session = self._session()
+        session = self._active_session()
         return await session.scalar(
             select(SubmissionFinalizationJob)
             .where(SubmissionFinalizationJob.draft_id == draft_id)
@@ -472,7 +472,7 @@ class PostgresFinalizationJobRepository(FinalizationJobRepository):
         self,
         claim: ClaimedFinalizationJob,
     ) -> SubmissionFinalizationJob | None:
-        session = self._session()
+        session = self._active_session()
         return await session.scalar(
             select(SubmissionFinalizationJob)
             .where(
@@ -497,7 +497,7 @@ class PostgresFinalizationJobRepository(FinalizationJobRepository):
         The caller saves the build in the same transaction, so the result and the
         draft's submitted status cannot outlive a failed build write.
         """
-        session = self._session()
+        session = self._active_session()
         draft = await _locked_draft(session, job.draft_id)
         model = await self._claimed_job(job)
         if model is None:
@@ -554,7 +554,7 @@ class PostgresFinalizationJobRepository(FinalizationJobRepository):
         self, draft_id: UUID, expected_primary: UUID | None
     ) -> list[tuple[DraftSchematicSource, DraftSchematicLink]]:
         """Recheck all retained sources while the caller holds the draft lifecycle lock."""
-        session = self._session()
+        session = self._active_session()
         result = await session.execute(
             select(DraftSchematicSource, DraftSchematicLink)
             .join(DraftSchematicLink, DraftSchematicLink.source_id == DraftSchematicSource.id)

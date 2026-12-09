@@ -109,18 +109,18 @@ class AccountRepository:
     removed the last identity, and relies on rollback when that check fails.
     """
 
-    def __init__(self, session: Callable[[], AsyncSession], verification_code_pepper: str):
-        self._session = session
+    def __init__(self, active_session: Callable[[], AsyncSession], verification_code_pepper: str):
+        self._active_session = active_session
         self._verification_code_pepper = verification_code_pepper
 
     # Account lookup and consent.
 
     async def account_exists(self, account_id: int) -> bool:
-        return await self._session().scalar(select(Account.id).where(Account.id == account_id)) is not None
+        return await self._active_session().scalar(select(Account.id).where(Account.id == account_id)) is not None
 
     async def verified_java_identity(self, *, account_id: int, java_uuid: uuid.UUID) -> AccountIdentity | None:
         """Return the account's verified identity for this Java UUID in one query."""
-        return await self._session().scalar(
+        return await self._active_session().scalar(
             select(AccountIdentity).where(
                 AccountIdentity.account_id == account_id,
                 AccountIdentity.provider == IdentityProvider.JAVA,
@@ -136,7 +136,7 @@ class AccountRepository:
         identities: Sequence[AccountIdentity] = (),
     ) -> Account:
         """Insert one account and its verified identities atomically."""
-        session = self._session()
+        session = self._active_session()
         account = Account(
             privacy_notice_version=None if consent is None else consent.version,
             privacy_notice_acknowledged_at=None if consent is None else consent.granted_at,
@@ -152,24 +152,24 @@ class AccountRepository:
         return _hydrate_account(account, sorted(rows, key=lambda row: (row.provider, row.id)))
 
     async def lock_for_edit(self, account_id: int) -> Account:
-        session = self._session()
+        session = self._active_session()
         account = await session.get(Account, account_id, with_for_update=True)
         if account is None:
             raise AccountNotFoundError(account_id)
         return await self._load_account(session, account)
 
     async def flush_edit_revision(self, account: Account, expected: Revision) -> Revision:
-        return await flush_revision(self._session(), account, expected)
+        return await flush_revision(self._active_session(), account, expected)
 
     async def get_by_id(self, account_id: int) -> Account | None:
         """Return an account by internal identifier."""
-        session = self._session()
+        session = self._active_session()
         model = await session.get(Account, account_id)
         return None if model is None else await self._load_account(session, model)
 
     async def get_many(self, account_ids: Sequence[int]) -> dict[int, Account]:
         """Return known accounts and their identities in at most two queries."""
-        session = self._session()
+        session = self._active_session()
         if not account_ids:
             return {}
         models = (
@@ -178,7 +178,7 @@ class AccountRepository:
         return await self._load_accounts(session, models)
 
     async def account_id_for_identity(self, provider: IdentityProvider, subject: str) -> int | None:
-        return await self._session().scalar(
+        return await self._active_session().scalar(
             select(AccountIdentity.account_id).where(
                 AccountIdentity.provider == provider, AccountIdentity.subject == subject
             )
@@ -186,7 +186,7 @@ class AccountRepository:
 
     async def get_by_identity(self, provider: IdentityProvider, subject: str) -> Account | None:
         """Return the account holding one canonical provider subject."""
-        session = self._session()
+        session = self._active_session()
         model = await session.scalar(
             select(Account)
             .join(AccountIdentity, AccountIdentity.account_id == Account.id)
@@ -208,7 +208,7 @@ class AccountRepository:
 
     async def link_browser_identity(self, account_id: int, provider: IdentityProvider, subject: str) -> bool:
         """Attach a verified identity unless another account owns it."""
-        session = self._session()
+        session = self._active_session()
         account = await self.lock_for_edit(account_id)
         identity = AccountIdentity.for_provider(provider, subject)
         inserted = await session.scalar(
@@ -234,7 +234,7 @@ class AccountRepository:
         cannot tell whether the caller asked or merely arrived holding a subject.
         """
         identity = AccountIdentity.for_provider(provider, subject)
-        session = self._session()
+        session = self._active_session()
         existing = await self._find_account(session, identity.provider, identity.subject)
         if existing is not None:
             return await self._load_account(session, existing)
@@ -270,7 +270,7 @@ class AccountRepository:
 
     async def update_consent(self, account_id: int, consent: PrivacyNoticeReceipt) -> Account:
         """Replace an account's privacy-notice receipt."""
-        session = self._session()
+        session = self._active_session()
         model = await session.get(Account, account_id, with_for_update=True)
         if model is None:
             raise AccountNotFoundError(account_id)
@@ -287,7 +287,7 @@ class AccountRepository:
         Addressed by id because a merge can leave multiple identities from the same provider.
         Creator credit is independent of sign-in identities and remains untouched.
         """
-        session = self._session()
+        session = self._active_session()
         # Link and merge paths take this same lock, so concurrent unlinks see each other's
         # deletes before checking what remains.
         model = await session.get(Account, account_id, with_for_update=True)
@@ -306,7 +306,7 @@ class AccountRepository:
 
     async def set_identity_visibility(self, account_id: int, identity_id: int, *, is_public: bool) -> AccountIdentity:
         """Publish or withhold one identity on the account's public profile."""
-        session = self._session()
+        session = self._active_session()
         account = await self.lock_for_edit(account_id)
         updated = await session.scalar(
             update(AccountIdentity)
@@ -328,7 +328,7 @@ class AccountRepository:
         Separate from the profile write because it is not a user edit: the bot refreshes it
         opportunistically whenever it happens to hold a fresh `discord.User`.
         """
-        session = self._session()
+        session = self._active_session()
         account = await self.lock_for_edit(account_id)
         changed = await session.scalar(
             update(AccountIdentity)
@@ -345,14 +345,14 @@ class AccountRepository:
             account.revision += 1
 
     async def catalogue_preferences(self, account_id: int) -> Sequence[CataloguePreference]:
-        rows = await self._session().scalars(
+        rows = await self._active_session().scalars(
             select(CataloguePreference).where(CataloguePreference.account_id == account_id)
         )
         return rows.all()
 
     async def save_catalogue_preference(self, preference: CataloguePreference) -> None:
         if not preference.filters and not preference.sort:
-            await self._session().execute(
+            await self._active_session().execute(
                 delete(CataloguePreference).where(
                     CataloguePreference.account_id == preference.account_id,
                     CataloguePreference.scope == preference.scope,
@@ -362,7 +362,7 @@ class AccountRepository:
         statement = insert(CataloguePreference).values(
             account_id=preference.account_id, scope=preference.scope, filters=preference.filters, sort=preference.sort
         )
-        await self._session().execute(
+        await self._active_session().execute(
             statement.on_conflict_do_update(
                 index_elements=[CataloguePreference.account_id, CataloguePreference.scope],
                 set_={"filters": statement.excluded.filters, "sort": statement.excluded.sort},
@@ -371,7 +371,7 @@ class AccountRepository:
 
     async def get_profile(self, account_id: int) -> AccountProfile | None:
         """Return an account's own profile, visibility flags and all."""
-        session = self._session()
+        session = self._active_session()
         model = await session.get(AccountProfile, account_id)
         # Every account is given a profile row, but a read that predates its creation must
         # render as an empty profile rather than a 500.
@@ -382,7 +382,7 @@ class AccountRepository:
 
     async def upsert_profile(self, account_id: int, update_request: ProfileUpdate) -> AccountProfile:
         """Apply a validated partial edit, creating the profile row if it is somehow missing."""
-        session = self._session()
+        session = self._active_session()
         # Match unlink and merge lock order so an avatar cannot disappear after its ownership check.
         account = await session.get(Account, account_id, with_for_update=True)
         if account is None:
@@ -419,7 +419,7 @@ class AccountRepository:
     async def record_profile_clear(
         self, account_id: int, actor_account_id: int, operation_id: uuid.UUID, revision: int
     ) -> None:
-        self._session().add(
+        self._active_session().add(
             ProfileClearAudit(
                 operation_id=operation_id,
                 account_id=account_id,
@@ -442,7 +442,7 @@ class AccountRepository:
         timestamp = Instant.now()
         expires_at = timestamp.add(seconds=ttl_seconds)
         digest = self.hash_verification_code(code)
-        session = self._session()
+        session = self._active_session()
         account = await session.get(Account, account_id)
         if account is None:
             raise AccountNotFoundError(account_id)
@@ -466,7 +466,7 @@ class AccountRepository:
             "created_at": timestamp,
             "expires_at": expires_at,
         }
-        await self._session().execute(
+        await self._active_session().execute(
             insert(MergeTicket)
             .values(account_id=absorbed_account_id, **values)
             .on_conflict_do_update(index_elements=[MergeTicket.account_id], set_=values)
@@ -480,26 +480,26 @@ class AccountRepository:
 
     async def peek_merge_ticket(self, code: str) -> MergeTicket | None:
         """Return a live code ticket without spending it, for a confirmation screen."""
-        return await self._session().scalar(select(MergeTicket).where(*self._live_code_ticket(code)))
+        return await self._active_session().scalar(select(MergeTicket).where(*self._live_code_ticket(code)))
 
     async def consume_merge_ticket(self, code: str) -> MergeTicket | None:
         """Delete and return a live code ticket, or return None if none matches.
 
         The caller must commit to consume the ticket. Rolling back restores it.
         """
-        return await self._session().scalar(
+        return await self._active_session().scalar(
             delete(MergeTicket).where(*self._live_code_ticket(code)).returning(MergeTicket)
         )
 
     async def peek_merge_offer(self, absorbed_account_id: int, surviving_account_id: int) -> MergeTicket | None:
         """Return the live ticket the absorbed account offers to the surviving one, without spending it."""
-        return await self._session().scalar(
+        return await self._active_session().scalar(
             select(MergeTicket).where(*self._live_offer(absorbed_account_id, surviving_account_id))
         )
 
     async def consume_merge_offer(self, absorbed_account_id: int, surviving_account_id: int) -> MergeTicket | None:
         """Delete and return the live offer between two accounts; the caller must commit."""
-        return await self._session().scalar(
+        return await self._active_session().scalar(
             delete(MergeTicket)
             .where(*self._live_offer(absorbed_account_id, surviving_account_id))
             .returning(MergeTicket)
@@ -522,12 +522,12 @@ class AccountRepository:
 
     async def merge(self, surviving_account_id: int, absorbed_account_id: int) -> AccountMerge:
         """Move resources to one account and preserve the absorbed public ID as a redirect."""
-        session = self._session()
+        session = self._active_session()
         return await merge_accounts(session, AccountMergeContext(surviving_account_id, absorbed_account_id))
 
     async def delete(self, account_id: int, credits: CreditRetention) -> None:
         """Erase the account and leave its row as a tombstone; see `delete_account`."""
-        await delete_account(self._session(), account_id, credits)
+        await delete_account(self._active_session(), account_id, credits)
 
     # Creator credit and staff review of alias claims.
 
@@ -540,7 +540,7 @@ class AccountRepository:
         return await self._hydrated_alias(CreatorAlias.normalized_name == fold_creator_name(name))
 
     async def _hydrated_alias(self, condition: ColumnElement[bool]) -> CreatorAlias | None:
-        return await self._session().scalar(
+        return await self._active_session().scalar(
             select(CreatorAlias).where(
                 condition,
                 select(BuildCredit.id)
@@ -552,7 +552,7 @@ class AccountRepository:
 
     async def credit_ownership(self, alias_id: int, *, viewer_account_id: int | None) -> CreditedNameOwnership:
         """Report who owns the approved credits under an alias, and what the viewer has claimed."""
-        session = self._session()
+        session = self._active_session()
         owners = func.build_credit_accounts().table_valued("build_id", "position", "account_id")
         public = attributed_credits()
         visible = (
@@ -604,13 +604,13 @@ class AccountRepository:
 
     async def account_id_for_public_id(self, public_id: uuid.UUID) -> int | None:
         """Return the account a public ID names, following merge redirects."""
-        account = await self._account_for_public_id(self._session(), public_id)
+        account = await self._account_for_public_id(self._active_session(), public_id)
         return None if account is None else account.id
 
     async def public_ids_for(self, account_ids: Collection[int]) -> dict[int, uuid.UUID]:
         if not account_ids:
             return {}
-        rows = await self._session().execute(
+        rows = await self._active_session().execute(
             select(Account.id, Account.public_account_id).where(Account.id.in_(account_ids))
         )
         return {account_id: public_id for account_id, public_id in rows.tuples()}
@@ -631,7 +631,7 @@ class AccountRepository:
 
     async def get_creator_profile(self, public_id: uuid.UUID) -> CreatorProfile | None:
         """Return aliases for a public ID, including a permanent merge redirect."""
-        session = self._session()
+        session = self._active_session()
         account = await self._account_for_public_id(session, public_id)
         if account is None:
             return None
@@ -654,7 +654,7 @@ class AccountRepository:
         Visibility has not been applied. Use PublicCreatorProfile.from_record before exposing the
         result publicly.
         """
-        session = self._session()
+        session = self._active_session()
         account = await self._account_for_public_id(session, public_id)
         if account is None:
             return None
@@ -692,7 +692,7 @@ class AccountRepository:
     async def credit_owners(self, build_id: int) -> dict[int, uuid.UUID]:
         """Map credit positions to public creator IDs, using the shared attribution rule."""
         attributed = attributed_credits()
-        rows = await self._session().execute(
+        rows = await self._active_session().execute(
             select(attributed.c.position, Account.public_account_id)
             .join(Account, Account.id == attributed.c.account_id)
             .where(attributed.c.build_id == build_id)
@@ -705,7 +705,7 @@ class AccountRepository:
         Credits other accounts own are included; the reviewer decides which to approve. Later
         builds never join a request.
         """
-        session = self._session()
+        session = self._active_session()
         alias = await session.scalar(
             select(CreatorAlias).where(CreatorAlias.normalized_name == fold_creator_name(name)).with_for_update()
         )
@@ -747,7 +747,7 @@ class AccountRepository:
         return _hydrate_claim(claim, alias.name)
 
     async def claim_page(self, *, account_id: int | None, selector: PageSelector, page_size: int) -> Page[AliasClaim]:
-        session = self._session()
+        session = self._active_session()
         pending = account_id is None
         condition = AliasClaim.status == ClaimStatus.PENDING if pending else AliasClaim.account_id == account_id
         statement = (
@@ -769,11 +769,11 @@ class AccountRepository:
         return Page(items, page.total, page.next, page.prev)
 
     async def review_claims(self, claims: Sequence[AliasClaim]) -> tuple[ClaimReview, ...]:
-        session = self._session()
+        session = self._active_session()
         credit_ids = {uuid.UUID(key) for claim in claims for key in claim.selected_credits}
         owners = await _current_owners(session, credit_ids)
         build_ids = sorted({item["build_id"] for claim in claims for item in claim.selected_credits.values()})
-        builds = {build.id: build for build in await BuildRepository(self._session).get_many(build_ids)}
+        builds = {build.id: build for build in await BuildRepository(self._active_session).get_many(build_ids)}
         account_ids = {claim.account_id for claim in claims} | {owner for owner in owners.values() if owner is not None}
         people = {
             account_id: HistoryActor(name, public_id)
@@ -806,7 +806,7 @@ class AccountRepository:
 
     async def get_claim(self, claim_id: int) -> AliasClaim | None:
         """Return one claim by identifier."""
-        session = self._session()
+        session = self._active_session()
         row = (
             await session.execute(
                 select(AliasClaim, CreatorAlias.name)
@@ -822,7 +822,7 @@ class AccountRepository:
         With with_claimants=True, load the accounts and their identities in at most two
         extra queries, rather than querying separately for each claim.
         """
-        session = self._session()
+        session = self._active_session()
         rows = (
             await session.execute(
                 select(AliasClaim, CreatorAlias.name)
@@ -854,7 +854,7 @@ class AccountRepository:
         Reassignment requires explicit confirmation. If another reviewer changed a
         selected credit after filing, the whole decision fails.
         """
-        session = self._session()
+        session = self._active_session()
         claim = await session.get(AliasClaim, claim_id, with_for_update=True)
         if claim is None or claim.status != ClaimStatus.PENDING:
             raise ClaimNotFoundError(claim_id)
@@ -936,7 +936,7 @@ class AccountRepository:
         are rechecked at redemption; neither is frozen by the reservation.
         """
         timestamp = Instant.now()
-        session = self._session()
+        session = self._active_session()
         row = await session.scalar(
             select(VerificationCodeModel)
             .where(
@@ -981,7 +981,7 @@ class AccountRepository:
         Idempotent, and safe to call for a hold that already lapsed or was taken over, because it
         only clears a row whose live token matches.
         """
-        session = self._session()
+        session = self._active_session()
         row = await session.scalar(
             select(VerificationCodeModel)
             .where(VerificationCodeModel.code == self.hash_verification_code(code))
@@ -995,7 +995,7 @@ class AccountRepository:
 
     async def verification_lockout(self, provider: IdentityProvider, subject: str) -> Instant | None:
         """Return when an identity's redemption lockout ends, or `None` when it may try."""
-        session = self._session()
+        session = self._active_session()
         locked_until = await session.scalar(
             select(VerificationAttemptModel.locked_until).where(
                 VerificationAttemptModel.provider == provider,
@@ -1043,14 +1043,14 @@ class AccountRepository:
             )
             .returning(VerificationAttemptModel.locked_until, VerificationAttemptModel.consecutive_failures)
         )
-        session = self._session()
+        session = self._active_session()
         stored_lockout, failures = (await session.execute(statement)).one()
         # Only the attempt that reaches the cap resets the counter to zero.
         return stored_lockout if failures == 0 else None
 
     async def clear_verification_failures(self, provider: IdentityProvider, subject: str) -> None:
         """Forget an identity's failures after a successful redemption."""
-        session = self._session()
+        session = self._active_session()
         await session.execute(
             delete(VerificationAttemptModel).where(
                 VerificationAttemptModel.provider == provider,
@@ -1076,7 +1076,7 @@ class AccountRepository:
         Creator-credit ownership is checked again under locks because it may have
         changed since a reservation preview was shown.
         """
-        session = self._session()
+        session = self._active_session()
         verification_code = await session.scalar(
             select(VerificationCodeModel)
             .where(
@@ -1160,7 +1160,7 @@ class AccountRepository:
         Runs the same reconciliation the link path does, so a rename is handled identically
         whether it is noticed during linking or by an explicit refresh.
         """
-        session = self._session()
+        session = self._active_session()
         account = await session.get(Account, account_id, with_for_update=True)
         if account is None:
             raise AccountNotFoundError(account_id)
@@ -1196,7 +1196,7 @@ class AccountRepository:
             False, with nothing inserted, when another UUID already holds a valid row with this code.
             Lookups match on the code alone, so a duplicate would be ambiguous.
         """
-        session = self._session()
+        session = self._active_session()
         await session.execute(
             delete(VerificationCodeModel).where(VerificationCodeModel.minecraft_uuid == minecraft_uuid)
         )

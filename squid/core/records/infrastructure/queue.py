@@ -35,8 +35,8 @@ RECORD_RECOMPUTE_QUEUE_SPEC = QueueSpec(
 class PostgresRecordQueue:
     """Recompute requests, merged by scope and claimed one build kind at a time."""
 
-    def __init__(self, session: Callable[[], AsyncSession]) -> None:
-        self._session = session
+    def __init__(self, active_session: Callable[[], AsyncSession]) -> None:
+        self._active_session = active_session
         self._rows = ClaimedRowQueue(RECORD_RECOMPUTE_QUEUE_SPEC)
 
     async def enqueue(
@@ -58,7 +58,7 @@ class PostgresRecordQueue:
         statement = insert(RecordRecomputeQueueItem).values(
             scope_key=scope_key, build_kind=kind, target=target, record_id=record_id, reasons=[reason]
         )
-        await self._session().execute(
+        await self._active_session().execute(
             statement.on_conflict_do_update(
                 index_elements=[RecordRecomputeQueueItem.scope_key],
                 set_={
@@ -74,7 +74,7 @@ class PostgresRecordQueue:
         )
 
     async def request_record(self, record_id: int) -> bool:
-        session = self._session()
+        session = self._active_session()
         kind = await session.scalar(select(TimelineTitle.build_kind).where(TimelineTitle.id == record_id))
         if kind is None:
             return False
@@ -91,7 +91,7 @@ class PostgresRecordQueue:
         The caller must commit the claims before computing. Expired claims become
         eligible again through the shared queue visibility timeout.
         """
-        session = self._session()
+        session = self._active_session()
         # Serialize claimers so two cannot both find a kind idle and claim it.
         await session.execute(select(func.pg_advisory_xact_lock(func.hashtextextended("record-recompute-claim", 0))))
         queue = RecordRecomputeQueueItem
@@ -121,14 +121,14 @@ class PostgresRecordQueue:
         Enqueueing resets an item's claim; reclaiming gives it a new token. Either
         change prevents this acknowledgement from deleting the newer work.
         """
-        await self._rows.complete_batch(lease.claim_tokens, session=self._session())
+        await self._rows.complete_batch(lease.claim_tokens, session=self._active_session())
 
     async def fail(self, lease: RecomputeLease, error: str) -> None:
         """Release the failed leases this worker still owns for a later retry."""
-        await self._rows.fail_batch(lease.claim_tokens, error=error, session=self._session())
+        await self._rows.fail_batch(lease.claim_tokens, error=error, session=self._active_session())
 
     async def pending_builds(self, kind: BuildKind) -> frozenset[int]:
-        builds = await self._session().scalars(
+        builds = await self._active_session().scalars(
             select(RecordRecomputeQueueItem.build_id).where(
                 RecordRecomputeQueueItem.build_kind == kind, RecordRecomputeQueueItem.build_id.is_not(None)
             )
@@ -137,7 +137,7 @@ class PostgresRecordQueue:
 
     async def list_items(self, *, selector: PageSelector, page_size: int) -> Page[RecomputeItem]:
         queue = RecordRecomputeQueueItem
-        session = self._session()
+        session = self._active_session()
         total = await session.scalar(select(func.count()).select_from(queue))
         page = await KeysetOrder("oldest", queue.enqueued_at, queue.id, descending=False).page(
             session, select(queue), selector, page_size=page_size, total=total or 0

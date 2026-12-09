@@ -39,15 +39,15 @@ from squid.core.versions.models import Version
 
 
 class PostgresRecordCandidateRepository:
-    def __init__(self, session: Callable[[], AsyncSession]) -> None:
-        self._session = session
+    def __init__(self, active_session: Callable[[], AsyncSession]) -> None:
+        self._active_session = active_session
 
     async def begin_computation(self) -> None:
-        await self._session().execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ"))
+        await self._active_session().execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ"))
 
     async def list_confirmed(self, kind: BuildKind) -> Sequence[CandidateBuild]:
         """Load confirmed doors or extenders; return no candidates for unsupported kinds."""
-        session = self._session()
+        session = self._active_session()
         if kind is BuildKind.DOOR:
             return await self._list_doors(session)
         if kind is BuildKind.EXTENDER:
@@ -66,7 +66,7 @@ class PostgresRecordCandidateRepository:
         maximum: int | None,
     ) -> Sequence[CandidateBuild]:
         """Read fixed doors in a width interval and all potentially matching families."""
-        session = self._session()
+        session = self._active_session()
         # Related facts use separate SELECTs, so pin their view before reading.
         await session.execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"))
         fixed_domain = and_(
@@ -107,7 +107,7 @@ class PostgresRecordCandidateRepository:
         )
 
     async def bedrock_version_ids(self) -> frozenset[int]:
-        return frozenset(await self._session().scalars(select(Version.id).where(Version.edition == "Bedrock")))
+        return frozenset(await self._active_session().scalars(select(Version.id).where(Version.edition == "Bedrock")))
 
     async def _list_doors(self, session: AsyncSession) -> Sequence[CandidateBuild]:
         statement = (
@@ -171,7 +171,7 @@ class PostgresRecordCandidateRepository:
 
     async def _version_ids(self, build_ids: tuple[int, ...]) -> dict[int, frozenset[int]]:
         # Plain rows: ORM objects for every compatible version cost seconds across the catalogue.
-        rows = await self._session().execute(
+        rows = await self._active_session().execute(
             select(BuildCompatibleVersion.build_id, BuildCompatibleVersion.version_id).where(
                 BuildCompatibleVersion.build_id.in_(build_ids)
             )

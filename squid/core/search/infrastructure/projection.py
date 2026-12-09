@@ -777,11 +777,11 @@ class SearchProjectionWorker:
 class PostgresSearchProjection:
     """Run projection work in the transaction supplied by the unit of work."""
 
-    def __init__(self, session: Callable[[], AsyncSession]) -> None:
-        self._session = session
+    def __init__(self, active_session: Callable[[], AsyncSession]) -> None:
+        self._active_session = active_session
 
     async def process_batch(self, *, limit: int = 50) -> tuple[int, int]:
-        return await SearchProjectionWorker(self._session()).process_batch(limit=limit)
+        return await SearchProjectionWorker(self._active_session()).process_batch(limit=limit)
 
 
 def parse_projection_key(resource_kind: str, source_key: str) -> tuple[str, int] | None:

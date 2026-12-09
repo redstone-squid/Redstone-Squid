@@ -73,13 +73,13 @@ class PostgresMediaJobRepository(MediaJobRepository):
     or failing work that has since been claimed again.
     """
 
-    def __init__(self, session: Callable[[], AsyncSession]) -> None:
-        self._session = session
-        self._publications = PostgresArtifactPublicationRepository(session)
+    def __init__(self, active_session: Callable[[], AsyncSession]) -> None:
+        self._active_session = active_session
+        self._publications = PostgresArtifactPublicationRepository(active_session)
 
     async def mirror_content(self, build_id: int, mirror_id: UUID) -> tuple[str, bytes] | None:
         row = (
-            await self._session().execute(
+            await self._active_session().execute(
                 text("""
             SELECT m.content_type,m.content FROM build_image_mirrors m JOIN builds b ON b.id=m.build_id
             JOIN build_links l USING (build_id,url)
@@ -91,7 +91,7 @@ class PostgresMediaJobRepository(MediaJobRepository):
         return (row.content_type, row.content) if row else None
 
     async def thumbnail_content(self, build_id: int, mirror_id: UUID, *, medium: bool) -> bytes | None:
-        return await self._session().scalar(
+        return await self._active_session().scalar(
             text("""
             SELECT CASE WHEN :medium THEN m.medium_content ELSE m.thumbnail_content END FROM build_image_mirrors m
             JOIN builds b ON b.id = m.build_id
@@ -119,10 +119,10 @@ class PostgresMediaJobRepository(MediaJobRepository):
             stmt = stmt.where(_retained_media.c.submission_status == BuildStatus.APPROVED)
         if upload_id is not None:
             stmt = stmt.where(MediaArtifactRecord.upload_id == upload_id)
-        return list(await self._session().scalars(stmt))
+        return list(await self._active_session().scalars(stmt))
 
     async def retained_preview_content(self, build_id: int, upload_id: UUID, *, medium: bool) -> bytes | None:
-        return await self._session().scalar(
+        return await self._active_session().scalar(
             text("""
                 SELECT CASE WHEN :medium THEN p.medium_content ELSE p.square_content END
                 FROM build_retained_media m JOIN retained_media_previews p ON p.artifact_id = m.artifact_id
@@ -134,7 +134,7 @@ class PostgresMediaJobRepository(MediaJobRepository):
 
     async def claim_retained_preview(self) -> RetainedPreviewClaim | None:
         row = (
-            await self._session().execute(
+            await self._active_session().execute(
                 text("""
                     WITH pending AS MATERIALIZED (
                         SELECT a.id FROM media_artifacts a
@@ -169,7 +169,7 @@ class PostgresMediaJobRepository(MediaJobRepository):
         return RetainedPreviewClaim(*row) if row is not None else None
 
     async def store_retained_previews(self, claim: RetainedPreviewClaim, square: bytes, medium: bytes) -> None:
-        await self._session().execute(
+        await self._active_session().execute(
             text("""
                 UPDATE retained_media_previews SET square_content = :square, medium_content = :medium
                 WHERE artifact_id = :id AND attempts = :attempts
@@ -179,7 +179,7 @@ class PostgresMediaJobRepository(MediaJobRepository):
 
     async def stage_source(self, upload: MediaUploadMetadata) -> None:
         """Let the object sweeper recover this attempt if the uploader dies before registration."""
-        await self._session().execute(
+        await self._active_session().execute(
             insert(MediaArtifactObjectRecord).values(
                 object_key=upload.source_object_key,
                 byte_size=upload.source_byte_size,
@@ -192,7 +192,7 @@ class PostgresMediaJobRepository(MediaJobRepository):
 
     async def finish_source_staging(self, object_key: str) -> None:
         """Transfer cleanup to the upload row in the same commit that makes the job runnable."""
-        key = await self._session().scalar(
+        key = await self._active_session().scalar(
             delete(MediaArtifactObjectRecord)
             .where(
                 MediaArtifactObjectRecord.object_key == object_key,
@@ -216,7 +216,7 @@ class PostgresMediaJobRepository(MediaJobRepository):
         authorization: MediaDraftUploadAuthorization | None = None,
     ) -> MediaEnqueueOutcome:
         """Reserve aggregate draft capacity, or accept an identical retry."""
-        session = self._session()
+        session = self._active_session()
         await lock_uuid(session, upload.id, namespace=AdvisoryLockNamespace.MEDIA_UPLOAD_REGISTRATION)
         draft_status = await self._lock_mutable_submission_draft(
             upload.draft_id,
@@ -273,7 +273,7 @@ class PostgresMediaJobRepository(MediaJobRepository):
 
     @override
     async def get(self, upload_id: UUID) -> MediaJobSnapshot | None:
-        session = self._session()
+        session = self._active_session()
         row = (
             await session.execute(
                 select(MediaProcessingJobRecord, MediaUploadRecord)
@@ -296,7 +296,7 @@ class PostgresMediaJobRepository(MediaJobRepository):
 
     @override
     async def list_for_draft(self, draft_id: UUID) -> Sequence[MediaJobSnapshot]:
-        session = self._session()
+        session = self._active_session()
         rows = tuple(
             (
                 await session.execute(
@@ -349,7 +349,7 @@ class PostgresMediaJobRepository(MediaJobRepository):
         Another retained draft reference keeps the shared job alive. Otherwise,
         discard the job and clear its claim so cleanup can remove its objects.
         """
-        session = self._session()
+        session = self._active_session()
         await self._lock_mutable_submission_draft(draft_id)
         row = (
             await session.execute(
@@ -393,7 +393,7 @@ class PostgresMediaJobRepository(MediaJobRepository):
     @override
     async def attach(self, source_id: UUID, target_id: UUID, upload_id: UUID, limits: MediaLimits) -> bool:
         """Share one processing job, preserving per-draft capacity and discard authority."""
-        session = self._session()
+        session = self._active_session()
         for draft_id in sorted({source_id, target_id}):
             await self._lock_mutable_submission_draft(draft_id, require_editable=draft_id == target_id)
         owners = tuple(
@@ -464,7 +464,7 @@ class PostgresMediaJobRepository(MediaJobRepository):
                 MediaProcessingJobRecord.claimed_at < func.now() - VISIBILITY_TIMEOUT,
             ),
         )
-        session = self._session()
+        session = self._active_session()
         # Database time, matching the visibility timeout check above.
         claimed_at = await session.scalar(select(database_now()))
         assert claimed_at is not None
@@ -500,7 +500,7 @@ class PostgresMediaJobRepository(MediaJobRepository):
     @override
     async def heartbeat(self, job: ClaimedMediaJob) -> bool:
         """Renew a current job claim and its crash-recovery publication leases."""
-        session = self._session()
+        session = self._active_session()
         current = await session.scalar(select(MediaProcessingJobRecord).where(*_claim_filter(job)).with_for_update())
         if current is None:
             return False
@@ -525,7 +525,7 @@ class PostgresMediaJobRepository(MediaJobRepository):
                 last_error="artifact_cleanup_in_progress",
             )
         )
-        session = self._session()
+        session = self._active_session()
         outcome = cast(CursorResult[Any], await session.execute(statement))
         if outcome.rowcount:
             await self._publications.release_claim(job)
@@ -540,7 +540,7 @@ class PostgresMediaJobRepository(MediaJobRepository):
     ) -> bool:
         """Atomically persist outputs and complete the job if the claim is current."""
         _validate_completed_artifacts(job.upload.kind, artifacts)
-        session = self._session()
+        session = self._active_session()
         await lock_uuid(
             session,
             job.upload.draft_id,
@@ -668,14 +668,14 @@ class PostgresMediaJobRepository(MediaJobRepository):
                 discarded_at=None,
             )
         statement = update(MediaProcessingJobRecord).where(*_claim_filter(job)).values(**values)
-        session = self._session()
+        session = self._active_session()
         outcome = cast(CursorResult[Any], await session.execute(statement))
         applied = bool(outcome.rowcount)
         return MediaJobFailureOutcome(applied=applied, dead=dead and applied)
 
     async def _discard_unreferenced(self, *, limit: int) -> None:
         """End jobs whose file no draft keeps any more (see `draft_keeps_file`)."""
-        session = self._session()
+        session = self._active_session()
         unreferenced = select(MediaUploadRecord.id).where(
             exists(select(MediaDraftReference.upload_id).where(MediaDraftReference.upload_id == MediaUploadRecord.id)),
             ~retained_elsewhere(UUID(int=0)),
@@ -708,7 +708,7 @@ class PostgresMediaJobRepository(MediaJobRepository):
     @override
     async def terminal_sources(self, *, limit: int) -> Sequence[TerminalMediaSource]:
         """List raw objects whose terminal metadata still lacks cleanup confirmation."""
-        session = self._session()
+        session = self._active_session()
         await self._discard_unreferenced(limit=limit)
         rows = (
             await session.execute(
@@ -758,12 +758,12 @@ class PostgresMediaJobRepository(MediaJobRepository):
             )
             .values(raw_deleted_at=func.now())
         )
-        session = self._session()
+        session = self._active_session()
         outcome = cast(CursorResult[Any], await session.execute(statement))
         return bool(outcome.rowcount)
 
     async def _membership_changed(self, draft_id: UUID) -> None:
-        session = self._session()
+        session = self._active_session()
         await session.execute(
             update(SubmissionDraft)
             .where(SubmissionDraft.id == draft_id)
@@ -783,7 +783,7 @@ class PostgresMediaJobRepository(MediaJobRepository):
         authorization: MediaDraftUploadAuthorization | None = None,
         require_editable: bool = True,
     ) -> DraftStatus:
-        session = self._session()
+        session = self._active_session()
         await lock_uuid(session, draft_id, namespace=AdvisoryLockNamespace.SUBMISSION_DRAFT_LIFECYCLE)
         row = (
             await session.execute(
@@ -806,7 +806,7 @@ class PostgresMediaJobRepository(MediaJobRepository):
         return DraftStatus(status)
 
     async def _active_totals(self, draft_id: UUID) -> MediaBatchTotals:
-        session = self._session()
+        session = self._active_session()
         active = (
             MediaJobStatus.PENDING,
             MediaJobStatus.CLAIMED,

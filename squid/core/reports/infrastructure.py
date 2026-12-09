@@ -19,8 +19,8 @@ _GROUP = (CatalogueReport.kind, func.coalesce(CatalogueReport.build_id, Catalogu
 
 
 class CatalogueReportRepository:
-    def __init__(self, session: Callable[[], AsyncSession]) -> None:
-        self._session = session
+    def __init__(self, active_session: Callable[[], AsyncSession]) -> None:
+        self._active_session = active_session
 
     async def file(self, report: CatalogueReport) -> int:
         """Store an open report, or replace the note and category of the reporter's open one."""
@@ -45,7 +45,7 @@ class CatalogueReportRepository:
                 index_where=text("status = 'open' AND record_id IS NOT NULL"),
                 set_={"note": query.excluded.note},
             )
-        report_id = await self._session().scalar(query.returning(CatalogueReport.id))
+        report_id = await self._active_session().scalar(query.returning(CatalogueReport.id))
         assert report_id is not None
         return report_id
 
@@ -82,7 +82,7 @@ class CatalogueReportRepository:
             .where(CatalogueReport.status == ReportStatus.OPEN, tuple_(*_GROUP).in_(key))
             .order_by(CatalogueReport.id)
         )
-        rows = (await self._session().execute(statement)).all()
+        rows = (await self._active_session().execute(statement)).all()
         if not rows:
             return None, False
         report, has_next = rows[0]
@@ -98,7 +98,7 @@ class CatalogueReportRepository:
             .add_columns(func.min(CatalogueReport.id).label("oldest"))
             .subquery()
         )
-        session = self._session()
+        session = self._active_session()
         total = await session.scalar(select(func.count()).select_from(keys))
         key = keys.c.oldest
         page = await KeysetOrder("reports_oldest", key, key, descending=False).page(
@@ -137,8 +137,8 @@ class CatalogueReportRepository:
             .returning(CatalogueReport)
             .execution_options(synchronize_session=False)
         )
-        return (await self._session().scalars(query)).all()
+        return (await self._active_session().scalars(query)).all()
 
     async def _open(self, condition: ColumnElement[bool]) -> list[CatalogueReport]:
         query = select(CatalogueReport).where(CatalogueReport.status == ReportStatus.OPEN, condition)
-        return list(await self._session().scalars(query.order_by(CatalogueReport.id)))
+        return list(await self._active_session().scalars(query.order_by(CatalogueReport.id)))

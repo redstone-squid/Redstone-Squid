@@ -18,11 +18,11 @@ from squid.core.tags.models import TagAlias, TagDefinition
 class RestrictionRepository:
     """Convert official tag rows into restriction application values."""
 
-    def __init__(self, session: Callable[[], AsyncSession]):
-        self._session = session
+    def __init__(self, active_session: Callable[[], AsyncSession]):
+        self._active_session = active_session
 
     async def fetch_all_restrictions(self) -> list[RestrictionDefinition]:
-        session = self._session()
+        session = self._active_session()
         rows = (
             await session.scalars(
                 select(TagDefinition)
@@ -43,7 +43,7 @@ class RestrictionRepository:
         ]
 
     async def alias_revision(self, restriction: str) -> Revision:
-        session = self._session()
+        session = self._active_session()
         tag_id = await get_restriction_id(session, restriction)
         if tag_id is None:
             raise RestrictionNotFoundError(restriction)
@@ -52,7 +52,7 @@ class RestrictionRepository:
         return Revision(EditTarget("tag", str(tag_id)), revision)
 
     async def lock_alias(self, alias: str) -> None:
-        await self._session().execute(
+        await self._active_session().execute(
             select(
                 func.pg_advisory_xact_lock(func.hashtextextended("restriction-alias:" + normalize_tag_name(alias), 0))
             )
@@ -60,7 +60,7 @@ class RestrictionRepository:
 
     async def has_alias(self, tag_id: int, alias: str) -> bool:
         return (
-            await self._session().scalar(
+            await self._active_session().scalar(
                 select(TagAlias.tag_id).where(
                     TagAlias.tag_id == tag_id, TagAlias.normalized_alias == normalize_tag_name(alias)
                 )
@@ -71,7 +71,7 @@ class RestrictionRepository:
     async def add_alias(self, restriction: str, alias: str) -> None:
         """Add a normalized alias in a savepoint; the caller commits the transaction."""
         normalized_alias = normalize_tag_name(alias)
-        session = self._session()
+        session = self._active_session()
         await self.lock_alias(alias)
         restriction_id = await get_restriction_id(session, restriction)
         alias_restriction_id = await get_restriction_id(session, alias)
@@ -93,7 +93,7 @@ class RestrictionRepository:
             raise AliasAlreadyAddedError(alias, restriction_id) from error
 
     async def replace_alias(self, restriction: str, alias: str, expected: bool, replacement: bool) -> bool:
-        session = self._session()
+        session = self._active_session()
         await self.lock_alias(alias)
         restriction_id = await get_restriction_id(session, restriction)
         if restriction_id is None:

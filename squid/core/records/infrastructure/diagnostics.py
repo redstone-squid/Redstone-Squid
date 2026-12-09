@@ -22,12 +22,12 @@ from squid.core.records.timeline_models import TimelineCurrent, TimelineOutcome,
 class PostgresRecordDiagnostics:
     """Gaps, title diagnostics, stored records and backstop drift for staff."""
 
-    def __init__(self, session: Callable[[], AsyncSession]) -> None:
-        self._session = session
+    def __init__(self, active_session: Callable[[], AsyncSession]) -> None:
+        self._active_session = active_session
 
     async def list_gaps(self, *, kind: BuildKind | None = None) -> Sequence[RecordGap]:
         """List titles whose current standings missing facts could change, merging their scopes' gaps."""
-        session = self._session()
+        session = self._active_session()
         statement = (
             select(TimelineCurrent.title_id, TimelineOutcome.payload["gaps"])
             .join(TimelineOutcome, TimelineOutcome.id == TimelineCurrent.outcome_id)
@@ -55,7 +55,7 @@ class PostgresRecordDiagnostics:
 
     async def list_title_gaps(self, *, kind: BuildKind | None = None) -> Sequence[RecordNameDiagnostic]:
         """List the latest names of titles with current standings that contain formatter diagnostics."""
-        session = self._session()
+        session = self._active_session()
         statement = (
             select(TimelineTitle.id, TimelineTitle.build_kind, RecordDefinition)
             .join(RecordDefinition, RecordDefinition.id == RecordDefinition.latest_id(TimelineTitle.id))
@@ -78,7 +78,7 @@ class PostgresRecordDiagnostics:
         )
 
     async def stored_record(self, title_id: int, version: str = RecordVersionShortcut.ALL_TIME) -> StoredRecord | None:
-        session = self._session()
+        session = self._active_session()
         standing = await title_standing(session, title_id=title_id, version=version)
         if standing is None:
             return None
@@ -103,13 +103,13 @@ class PostgresRecordDiagnostics:
     async def list_drift(self, *, selector: PageSelector = FIRST_PAGE, page_size: int) -> Page[RecordDrift]:
         order = KeysetOrder("newest", RecordDriftRow.id, RecordDriftRow.id, descending=True)
         page = await order.page(
-            self._session(),
+            self._active_session(),
             select(RecordDriftRow, RecordDefinition).outerjoin(
                 RecordDefinition, RecordDefinition.id == RecordDefinition.latest_id(RecordDriftRow.record_id)
             ),
             selector,
             page_size=page_size,
-            total=await self._session().scalar(select(func.count()).select_from(RecordDriftRow)) or 0,
+            total=await self._active_session().scalar(select(func.count()).select_from(RecordDriftRow)) or 0,
         )
         return replace(
             page,

@@ -57,19 +57,19 @@ class PostgresDiscordSyncQueue:
     matches. The caller must commit claims before dispatching jobs to workers.
     """
 
-    def __init__(self, session: Callable[[], AsyncSession]) -> None:
-        self._session = session
+    def __init__(self, active_session: Callable[[], AsyncSession]) -> None:
+        self._active_session = active_session
         self._queue = ClaimedRowQueue(DISCORD_SYNC_QUEUE_SPEC)
 
     async def claim(self, *, limit: int) -> tuple[ReconciliationJob, ...]:
-        self._session()
-        rows = await self._queue.claim(limit=limit, session=self._session())
+        self._active_session()
+        rows = await self._queue.claim(limit=limit, session=self._active_session())
         return tuple(_job(row, self._queue.token_of(row)) for row in rows)
 
     async def complete(self, job: ReconciliationJob) -> bool:
         if await self._release_superseded(job):
             return False
-        outcome = await self._queue.complete(self._identity(job), job.claim_token, session=self._session())
+        outcome = await self._queue.complete(self._identity(job), job.claim_token, session=self._active_session())
         return outcome.applied
 
     async def fail(self, job: ReconciliationJob, error: str, *, max_attempts: int) -> bool:
@@ -81,14 +81,14 @@ class PostgresDiscordSyncQueue:
             attempts=job.attempts,
             error=error,
             max_attempts=max_attempts,
-            session=self._session(),
+            session=self._active_session(),
         )
         return outcome.dead_lettered
 
     async def _release_superseded(self, job: ReconciliationJob) -> bool:
         # Keep the resource leased until its worker returns. Requeueing while a send is
         # in flight must not start a second writer or discard the newer desired state.
-        row = await self._session().scalar(
+        row = await self._active_session().scalar(
             select(DiscordSyncQueueItem)
             .where(DiscordSyncQueueItem.id == job.id, DiscordSyncQueueItem.claim_token == job.claim_token)
             .with_for_update()

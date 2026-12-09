@@ -23,8 +23,8 @@ from squid.core.tags.models import TagAlias, TagApplicability, TagAssignment, Ta
 class PostgresTagDefinitionRepository(TagDefinitionRepository):
     """Persist definitions and assignments in the caller's transaction."""
 
-    def __init__(self, session: Callable[[], AsyncSession]) -> None:
-        self._session = session
+    def __init__(self, active_session: Callable[[], AsyncSession]) -> None:
+        self._active_session = active_session
 
     @override
     async def create_showcase(
@@ -55,14 +55,14 @@ class PostgresTagDefinitionRepository(TagDefinitionRepository):
             created_by_account_id=created_by_account_id,
             archived_at=None,
         )
-        session = self._session()
+        session = self._active_session()
         session.add(row)
         await session.flush()
         return row
 
     @override
     async def proposals(self, status: TagModerationStatus) -> Sequence[TagProposal]:
-        session = self._session()
+        session = self._active_session()
         rows = (
             await session.execute(
                 select(TagDefinition, Account.public_account_id, AccountProfile.display_name)
@@ -114,24 +114,28 @@ class PostgresTagDefinitionRepository(TagDefinitionRepository):
             statement = statement.join(TagSlug, TagSlug.tag_id == TagDefinition.id).where(TagSlug.slug == tag_id)
         else:
             statement = statement.where(TagDefinition.id == tag_id)
-        return await self._session().scalar(statement)
+        return await self._active_session().scalar(statement)
 
     @override
     async def reserve_identity(self) -> int:
-        identity = await self._session().scalar(text("SELECT nextval(pg_get_serial_sequence('tag_definitions', 'id'))"))
+        identity = await self._active_session().scalar(
+            text("SELECT nextval(pg_get_serial_sequence('tag_definitions', 'id'))")
+        )
         assert isinstance(identity, int)
         return identity
 
     async def proposal_for_update(self, tag_id: int) -> TagDefinition | None:
-        await self._session().execute(select(func.pg_advisory_xact_lock(func.hashtextextended(f"tag:{tag_id}", 0))))
+        await self._active_session().execute(
+            select(func.pg_advisory_xact_lock(func.hashtextextended(f"tag:{tag_id}", 0)))
+        )
         return await self.get_for_update(tag_id)
 
     async def create_reserved(self, definition: TagDefinition) -> None:
-        self._session().add(definition)
-        await self._session().flush()
+        self._active_session().add(definition)
+        await self._active_session().flush()
 
     async def query_name_available(self, name: str, tag_id: int) -> bool:
-        session = self._session()
+        session = self._active_session()
         await session.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(f"tag-query:{name}", 0))))
         return (
             await session.scalar(
@@ -141,7 +145,7 @@ class PostgresTagDefinitionRepository(TagDefinitionRepository):
         )
 
     async def is_unused(self, tag_id: int) -> bool:
-        used = await self._session().scalar(
+        used = await self._active_session().scalar(
             select(
                 or_(
                     exists().where(TagAssignment.tag_id == tag_id),
@@ -153,16 +157,16 @@ class PostgresTagDefinitionRepository(TagDefinitionRepository):
         return not used
 
     async def get_for_update(self, tag_id: int) -> TagDefinition | None:
-        return await self._session().get(TagDefinition, tag_id, with_for_update=True)
+        return await self._active_session().get(TagDefinition, tag_id, with_for_update=True)
 
     async def flush_definition_revision(self, definition: TagDefinition, expected: Revision) -> Revision:
-        return await flush_revision(self._session(), definition, expected)
+        return await flush_revision(self._active_session(), definition, expected)
 
     @override
     async def approved(
         self, *, kind: TagSemanticKind | None = None, authority: TagAuthority | None = None, q: str = ""
     ) -> Sequence[TagDefinition]:
-        session = self._session()
+        session = self._active_session()
         statement = self._public_query().where(
             TagDefinition.moderation_status == TagModerationStatus.APPROVED, TagDefinition.withdrawn.is_(False)
         )
@@ -182,7 +186,7 @@ class PostgresTagDefinitionRepository(TagDefinitionRepository):
 
     @override
     async def set_status(self, tag_id: int, status: TagModerationStatus) -> TagDefinition | None:
-        session = self._session()
+        session = self._active_session()
         row = await session.get(TagDefinition, tag_id, with_for_update=True)
         if row is None:
             return None

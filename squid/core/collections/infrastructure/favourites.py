@@ -16,11 +16,11 @@ from squid.core.persistence.paging import KeysetOrder
 
 
 class PostgresFavouriteRepository:
-    def __init__(self, session: Callable[[], AsyncSession]):
-        self._session = session
+    def __init__(self, active_session: Callable[[], AsyncSession]):
+        self._active_session = active_session
 
     async def save(self, owner: int, build_id: int) -> None:
-        session = self._session()
+        session = self._active_session()
         # Share locks allow concurrent saves while serializing with account deletion and merge.
         account = select(Account.id).where(Account.id == owner, Account.deleted_at.is_(None)).with_for_update(read=True)
         build = (
@@ -35,7 +35,7 @@ class PostgresFavouriteRepository:
         )
 
     async def remove(self, owner: int, build_id: int) -> None:
-        await self._session().execute(
+        await self._active_session().execute(
             delete(BuildFavourite).where(BuildFavourite.account_id == owner, BuildFavourite.build_id == build_id)
         )
 
@@ -48,11 +48,11 @@ class PostgresFavouriteRepository:
         )
 
     async def matching(self, owner: int, build_ids: Sequence[int]) -> tuple[int, ...]:
-        rows = await self._session().scalars(self._visible(owner).where(BuildFavourite.build_id.in_(build_ids)))
+        rows = await self._active_session().scalars(self._visible(owner).where(BuildFavourite.build_id.in_(build_ids)))
         return tuple(sorted(rows))
 
     async def page(self, owner: int, selector: PageSelector, page_size: int) -> Page[int]:
-        session = self._session()
+        session = self._active_session()
         visible = self._visible(owner)
         total = await session.scalar(select(func.count()).select_from(visible.subquery()))
         order = KeysetOrder("favourites_newest", BuildFavourite.created_at, BuildFavourite.build_id, descending=True)
