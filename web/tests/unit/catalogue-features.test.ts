@@ -6,7 +6,13 @@ import BuildTable from "@/features/catalogue/BuildTable.svelte";
 import RecordDetail from "@/features/catalogue/RecordDetail.svelte";
 import RecordList from "@/features/catalogue/RecordList.svelte";
 import RecordShowcase from "@/features/catalogue/RecordShowcase.svelte";
-import { buildName, buildShareImage, recordDestination } from "@/features/catalogue/presentation";
+import {
+  buildName,
+  buildShareImage,
+  categoryLabel,
+  recordDestination,
+} from "@/features/catalogue/presentation";
+import { recordCriterionLabel } from "@/locales/vocabulary.gen";
 import type { RecordCategorySummary } from "@/generated/types.gen";
 import * as m from "@/locales/messages.gen";
 import {
@@ -587,6 +593,100 @@ describe("build detail links", () => {
       "https://discord.example/message",
     );
     expect(screen.getByText("No slime")).toBeInTheDocument();
+  });
+});
+
+it("links a record without a holder to its release's contenders", () => {
+  const [, smallest] = recordFixtures();
+  render(RecordDetail, {
+    record: recordDetail(smallest!, [], {
+      contenders: {
+        category: "Door",
+        edition: "Java",
+        opening: "3x3x1",
+        pattern_slug: ["regular"],
+        pattern_match: "exact",
+        version_id: 12,
+      },
+    }),
+  });
+
+  const link = screen.getByRole("link", { name: m.catalogueCategoryBuilds() });
+  expect(new URL(link.getAttribute("href")!, "https://catalogue.test").search).toBe(
+    "?kind=door&opening=3x3x1&pattern=regular&pattern_match=exact&edition=Java&version=12",
+  );
+});
+
+describe("build category links", () => {
+  const category = (edition: "Java" | "Bedrock") => ({
+    edition,
+    contenders: {
+      category: "Door" as const,
+      edition,
+      opening: "3x3x1",
+      door_orientation: "Door" as const,
+      pattern_slug: ["regular"],
+      pattern_match: "exact" as const,
+      tag_slug: ["no-slime"],
+    },
+    records: [
+      {
+        record_id: 9,
+        criterion: "fastest" as const,
+        catalogue_name: recordFixtures()[0]!.catalogue_name,
+      },
+      {
+        record_id: 8,
+        criterion: "smallest" as const,
+        catalogue_name: recordFixtures()[0]!.catalogue_name,
+      },
+    ],
+  });
+  const links = () =>
+    within(screen.getByRole("navigation", { name: m.catalogueCategoryLinks() })).getAllByRole(
+      "link",
+    );
+
+  it("links the kind nowhere and lists the category's builds, then its records in column order", () => {
+    const { door } = buildDetailScenarios();
+    render(BuildDetailPage, { build: { ...door, record_categories: [category("Java")] } });
+
+    expect(screen.getByText(categoryLabel(door.category))).toBeVisible();
+    expect(screen.queryByRole("link", { name: categoryLabel(door.category) })).toBeNull();
+    expect(links().map((link) => link.textContent?.trim())).toEqual([
+      m.catalogueCategoryBuilds(),
+      m.buildCategoryRecord({ criterion: recordCriterionLabel("smallest") }),
+      m.buildCategoryRecord({ criterion: recordCriterionLabel("fastest") }),
+    ]);
+    const search = new URL(links()[0]!.getAttribute("href")!, "https://catalogue.test");
+    expect(search.pathname).toBe("/builds");
+    expect(Object.fromEntries(search.searchParams)).toEqual({
+      kind: "door",
+      opening: "3x3x1",
+      door_type: "Door",
+      pattern: "regular",
+      pattern_match: "exact",
+      restriction: "no-slime",
+      edition: "Java",
+    });
+  });
+
+  it("names editions only when the build has several", () => {
+    const { door } = buildDetailScenarios();
+    render(BuildDetailPage, {
+      build: { ...door, record_categories: [category("Java"), category("Bedrock")] },
+    });
+
+    expect(links()[0]).toHaveTextContent(
+      m.catalogueCategoryBuildsInEdition({ edition: m.recordsEditionJava() }),
+    );
+  });
+
+  it("shows no category strip for a build outside records", () => {
+    const { door } = buildDetailScenarios();
+    render(BuildDetailPage, { build: { ...door, record_categories: [] } });
+
+    expect(screen.queryByRole("navigation", { name: m.catalogueCategoryLinks() })).toBeNull();
   });
 });
 

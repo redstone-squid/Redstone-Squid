@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/svelte";
 import { expect, it } from "vitest";
 import BuildFilters from "@/features/catalogue/BuildFilters.svelte";
+import { contendersHref } from "@/features/catalogue/builds-route";
 import * as m from "@/locales/messages.gen";
 
 it("shows the builds page's opening and tags, each removable on its own", () => {
@@ -28,4 +29,38 @@ it("shows the builds page's opening and tags, each removable on its own", () => 
     "href",
     "/builds?kind=door",
   );
+});
+
+it("shows every filter an extender category link sets, each removable", () => {
+  const href = contendersHref({
+    category: "Extender",
+    edition: "Java",
+    extender_direction: "Upward",
+    length: 6,
+    pattern_slug: ["regular"],
+    pattern_match: "exact",
+    tag_slug: ["no-slime"],
+  });
+  render(BuildFilters, {
+    url: new URL(href, "https://catalogue.test"),
+    apiBaseUrl: "https://catalogue.test",
+    choices: {
+      patterns: [{ value: "regular", name: "Regular", available: true, restriction_type: null }],
+      restrictions: [
+        { value: "no-slime", name: "No slime", available: true, restriction_type: "component" },
+      ],
+      tags: [],
+      extender_directions: ["Upward"],
+    },
+    openings: [],
+  });
+
+  for (const filter of [
+    m.recordsFilterDirection(),
+    m.recordsFilterPattern(),
+    m.recordsFilterRestrictions(),
+    m.recordsFilterSize(),
+    m.recordsEdition(),
+  ])
+    expect(screen.getByRole("link", { name: m.recordsFilterClear({ filter }) })).toBeVisible();
 });
