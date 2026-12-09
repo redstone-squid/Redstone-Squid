@@ -133,15 +133,19 @@ class PostgresMediaJobRepository(MediaJobRepository):
         row = (
             await self._session().execute(
                 text("""
-                    WITH claim AS (
-                        INSERT INTO retained_media_previews (artifact_id, attempts, retry_at)
-                        SELECT m.artifact_id, 1, now() + interval '10 minutes'
-                        FROM build_retained_media m
-                        LEFT JOIN retained_media_previews p ON p.artifact_id = m.artifact_id
-                        WHERE m.submission_status = 1 AND m.content_type IN :content_types
+                    WITH pending AS MATERIALIZED (
+                        SELECT a.id FROM media_artifacts a
+                        LEFT JOIN retained_media_previews p ON p.artifact_id = a.id
+                        WHERE a.role = 'output' AND a.content_type IN :content_types
                             AND p.medium_content IS NULL AND coalesce(p.attempts, 0) < 3
                             AND (p.retry_at IS NULL OR p.retry_at <= now())
-                        ORDER BY m.artifact_id DESC LIMIT 1
+                    ), claim AS (
+                        INSERT INTO retained_media_previews (artifact_id, attempts, retry_at)
+                        SELECT id, 1, now() + interval '10 minutes' FROM pending
+                        -- Probe retention for pending artifacts only; expanding the view scans every build.
+                        WHERE (SELECT true FROM build_retained_media m
+                               WHERE m.artifact_id = pending.id AND m.submission_status = 1 LIMIT 1)
+                        ORDER BY id DESC LIMIT 1
                         ON CONFLICT (artifact_id) DO UPDATE SET
                             attempts = retained_media_previews.attempts + 1,
                             retry_at = now() + interval '10 minutes'
