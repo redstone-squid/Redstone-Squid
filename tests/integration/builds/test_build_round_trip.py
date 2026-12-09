@@ -868,7 +868,8 @@ async def test_one_message_can_source_several_builds(
 
     linked = await transact(repository, lambda uow: uow.builds.list_for_source_message(8000))
     assert [build.id for build in linked] == sorted(build_ids)
-    sources = await transact(repository, lambda uow: uow.recalculation_proposals.sources({shared.id}))
+    async with repository() as uow:
+        sources = await uow.recalculation_proposals.sources({shared.id})
     evidence = sources[shared.id]
     assert evidence.content == shared.content
     assert evidence.link == shared.link

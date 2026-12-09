@@ -180,7 +180,7 @@ async def build_listing(
         statuses = frozenset(item.to_domain() for item in status)
     else:
         statuses = frozenset(BuildStatus) if submitter_id is not None else frozenset({BuildStatus.APPROVED})
-    if statuses != {BuildStatus.APPROVED} and submitter_id is None:
+    if statuses != frozenset({BuildStatus.APPROVED}) and submitter_id is None:
         await _require_pending_view(permissions, caller)
     return (
         statuses,
@@ -444,7 +444,7 @@ async def list_build_tag_choices(
         permissions, caller, door_opening, filters, status, submitted_by, unattributed=unattributed
     )
     choices = await build_queries.tag_choices(statuses, submitter_id, filters)
-    personal = submitter_id is not None or statuses != {BuildStatus.APPROVED}
+    personal = submitter_id is not None or statuses != frozenset({BuildStatus.APPROVED})
     return ListResponse(choices, headers={"Cache-Control": "no-store"} if personal else None)
 
 
@@ -516,7 +516,7 @@ async def list_builds(
         selector=resolve_selector(offset=offset, cursor=cursor),
         page_size=page_size,
     )
-    personal = submitter_id is not None or statuses != {BuildStatus.APPROVED}
+    personal = submitter_id is not None or statuses != frozenset({BuildStatus.APPROVED})
     return ListResponse(
         Page[PublicBuildSummary].from_domain(page),
         headers={"Cache-Control": "no-store"} if personal else None,

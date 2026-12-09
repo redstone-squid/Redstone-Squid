@@ -31,9 +31,11 @@ from squid.core.builds.errors import (
 from squid.core.builds.models import Build, Door, Extender, OtherBuild
 from squid.core.errors import AuthorizationError, InvalidStateError
 from squid.core.messages.domain import MessageRef
+from squid.core.pagination import Page, PageSelector
 from squid.core.permissions.application import PermissionService
 from squid.core.permissions.application.ports import PermissionRepository, PermissionSubject, SubjectRecords
 from squid.core.permissions.models import PermissionGrant
+from squid.core.submissions.domain.build_edit import DraftFileEdit
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
 from squid.core.tags.models import TagAssignment, TagDefinition
 from tests.support.database import TEST_WORKER
@@ -52,6 +54,12 @@ class FakeBuildRepository(FakeBuildEditing):
     async def save(self, build: Build) -> None:
         self.events.append("save")
         self.saved.append(build)
+
+    async def version_result_page(self, selector: PageSelector, page_size: int) -> Page[PendingVersionResults]:
+        raise NotImplementedError
+
+    async def apply_files(self, build: Build, files: DraftFileEdit, author_account_id: int) -> None:
+        raise NotImplementedError
 
     async def report_compatibility(
         self, build_id: int, version: str, *, compatible: bool, account_id: int, confirmed: bool
